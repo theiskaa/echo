@@ -36,13 +36,25 @@ package final class PictureGate: Sendable {
   package func sink(_ renderer: PictureRenderer) -> PictureSink {
     renderer.sink(
       through: { [self] generation, drawable, present in passes(generation, drawable: drawable, present) },
-      lands: { [self] in isOpen }
+      lands: { [self] keep in whileOpen(keep) }
     )
   }
 
-  /// Whether the gate, and every gate it opens within, is open.
-  package var isOpen: Bool {
-    open.withLock { $0 } && outer?.isOpen != false
+  /// Runs `step` if the gate, and every gate it opens within, is open, and before any of them shuts: what shuts one
+  /// waits for it.
+  ///
+  /// - Parameter step: The step.
+  package nonisolated func whileOpen(_ step: () -> Void) {
+    open.withLock { isOpen in
+      guard isOpen else {
+        return
+      }
+      guard let outer else {
+        step()
+        return
+      }
+      outer.whileOpen(step)
+    }
   }
 
   /// Sends a picture to the screen if the gate, and every gate it opens within, is open, and it is of a generation

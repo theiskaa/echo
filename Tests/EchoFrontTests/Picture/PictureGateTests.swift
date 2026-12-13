@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoViewer
 import Testing
 
@@ -24,11 +25,13 @@ struct PictureGateTests {
     let visit = PictureGate()
     let ended = PictureGate(within: visit)
     let next = PictureGate(within: visit)
+    let ran = Recorder<String>()
     ended.shut()
-    #expect(!ended.isOpen)
-    #expect(next.isOpen)
+    ended.whileOpen { ran.record("ended") }
+    next.whileOpen { ran.record("next") }
     visit.shut()
-    #expect(!next.isOpen)
+    next.whileOpen { ran.record("next after its visit") }
+    #expect(ran.all == ["next"])
   }
 
   @Test("a gate that lets every generation through passes every frame, as a Mac's does")

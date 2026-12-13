@@ -35,22 +35,30 @@ struct PictureRendererTests {
   )
   func keptOnlyWhileItLands() async throws {
     let kept = Recorder<Bool>()
+    let keeps = Recorder<Bool>()
     let layer = CAMetalLayer()
     layer.device = MTLCreateSystemDefaultDevice()
     layer.pixelFormat = .bgra8Unorm
     layer.drawableSize = CGSize(width: 64, height: 40)
     let renderer = try #require(PictureRenderer(layer: layer) { _, tag in kept.record(tag.generation == 2) })
     let picture = try #require(Self.picture())
-    for (generation, lands) in [(UInt32(1), false), (2, true)] {
-      let sink = renderer.sink(
-        through: { _, _, present in
-          present()
-          return true
-        },
-        lands: { lands }
-      )
+    let sink = renderer.sink(
+      through: { _, _, present in
+        present()
+        return true
+      },
+      lands: { keep in
+        if keeps.last == true {
+          keep()
+        }
+      }
+    )
+    // Each picture is sent while pictures are kept; the first lands only once they no longer are.
+    for (generation, landsKept) in [(UInt32(1), false), (2, true)] {
+      keeps.record(true)
       let (shown, show) = AsyncStream<Void>.makeStream()
-      #expect(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _ in show.yield() })
+      try #require(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _ in show.yield() })
+      keeps.record(landsKept)
       var landing = shown.makeAsyncIterator()
       await landing.next()
     }
