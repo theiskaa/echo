@@ -120,6 +120,14 @@ extension VisitState {
     guard let displays = watched?.displays, displays.indices.contains(index) else {
       return nil
     }
+    // Another display than the one showing, or any while a switch is on its way: input waits for a start after now,
+    // or after the switch already on its way.
+    if let watching = watched {
+      let pending = switchStarts.flatMap { $0 < watching.starts ? nil : $0 }
+      if pending != nil || watching.stream?.display != displays[index].id {
+        switchStarts = pending ?? watching.starts
+      }
+    }
     chosenDisplay = displays[index].id
     requested = displays[index].id
     return DisplayAsk(display: displays[index], newSession: false, actualSize: scale == .actual)
@@ -128,6 +136,7 @@ extension VisitState {
   /// A new session starts, on the Mac's first display: nothing has been asked of it yet.
   mutating func startSession() {
     requested = nil
+    switchStarts = nil
   }
 
   /// A session gives way to the next, or to none: what its link carried is kept, so the visit's count goes on.

@@ -33,6 +33,9 @@ public struct Watching: Equatable, Sendable {
   public var drawnDisplay: UInt32?
   /// The generation of the picture drawn last, whose start may come after it: the display it is of is known from then.
   public var drawnGeneration: UInt32?
+  /// How many pictures the Mac said it started this session, the same one said again too: one asked for after another
+  /// display was asked for has started only once a start comes after that ask.
+  public var starts = 0
   /// Whether the picture was asked for again, until it starts or fails again.
   public var retrying = false
   /// Whether something was copied there that macOS there wouldn't let Echo read.
@@ -105,6 +108,7 @@ public struct Watching: Equatable, Sendable {
   public mutating func pictureStarted(_ started: StreamStarted) {
     pictureProblem = nil
     retrying = false
+    starts += 1
     stream = started
     drawnDisplay = drawnGeneration == started.generation ? started.display : nil
     display = displays.first { $0.id == started.display } ?? display

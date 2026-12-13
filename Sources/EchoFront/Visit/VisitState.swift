@@ -53,6 +53,9 @@ struct VisitState {
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
   var requested: UInt32?
+  /// The pictures the Mac had said it started as the person asked for another display than the one showing: until a
+  /// start after them, the Mac may be on its way to a display asked for in between, so no input lands at a place.
+  var switchStarts: Int?
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
   var onStage = false
@@ -248,7 +251,9 @@ struct VisitState {
   /// Whether input that lands at a place goes: only once a picture of the display asked for has drawn, so a click aimed
   /// at the picture of the display before never lands on the one after.
   var placesInput: Bool {
-    guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay else {
+    guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay,
+      switchStarts.map({ watching.starts > $0 }) ?? true
+    else {
       return false
     }
     return drawn == (requested ?? watching.display?.id)
