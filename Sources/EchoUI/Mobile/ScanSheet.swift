@@ -2,18 +2,18 @@ import SwiftUI
 
 /// The sheet for adding a Mac on iOS. Where the device can scan it shows a bar with its title and Cancel, the camera,
 /// under it how to scan, or for a moment what was wrong with the last read, and Type Your Mac's Name, and it stands
-/// exactly as tall as those (``ScanLayout/fittedHeight(bar:content:least:foot:)``). Type Your Mac's Name puts the camera
-/// away and shows the field for a Mac's name in its place, ready to type in, the sheet's height following on the same
-/// spring. Where the camera can't scan, or where the person asked for the other ways, it shows every way to add a Mac
-/// at the whole height, as the page for adding a Mac has them: why the camera can't scan where it can't, the Macs
+/// exactly as tall as those (``ScanLayout/fittedHeight(bar:content:least:foot:)``). Type Your Mac's Name puts the
+/// camera away and shows the field for a Mac's name in its place, ready to type in, the sheet's height following on the
+/// same spring. Where the camera can't scan, or where the person asked for the other ways, it shows every way to add a
+/// Mac at the whole height, as the page for adding a Mac has them: why the camera can't scan where it can't, the Macs
 /// found nearby, a Mac by its name, and where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet
-/// from the foot; in a regular width, as on an iPad or an unfolded iPhone Duo, the system makes it a form in the middle,
-/// as tall as what it shows. A swipe down puts it away as Cancel does, and the camera stops. After a read that opens a
-/// visit the sheet stays, so the person keeps looking where they scanned: the camera gives way to a tick in a green ring
-/// where the code was, over the Mac's name, and a card rises from the foot that says where the visit stands, with the
-/// sheet's one Cancel, which leaves the bar for it. It is generic over the camera's view, as ``MobileMainView`` is over
-/// the picture: the camera is the front end's. Its bar is the one Help › Gestures' sheet has. Its words keep one colour
-/// in either appearance.
+/// from the foot; in a regular width, as on an iPad or an unfolded iPhone Duo, the system makes it a form in the
+/// middle, as tall as what it shows. A swipe down puts it away as Cancel does, and the camera stops. After a read that
+/// opens a visit the sheet stays, so the person keeps looking where they scanned: the camera gives way to a tick in a
+/// green ring where the code was, over the Mac's name, and a card rises from the foot that says where the visit stands,
+/// with the sheet's one Cancel, which leaves the bar for it. It is generic over the camera's view, as
+/// ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the one Help › Gestures' sheet
+/// has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   /// Whether it rises from the foot, as in a window of a compact width; in a regular width the system makes it a form

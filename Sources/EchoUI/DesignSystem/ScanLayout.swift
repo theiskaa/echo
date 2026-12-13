@@ -45,6 +45,7 @@ enum ScanLayout {
     guard bar > .zero, content > .zero, content >= least else {
       return nil
     }
-    return (bar + content + max(Spacing.l - foot, .zero)).rounded()
+    let height = bar + content + max(Spacing.l - foot, .zero)
+    return height.rounded()
   }
 }

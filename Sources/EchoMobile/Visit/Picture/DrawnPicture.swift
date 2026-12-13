@@ -202,7 +202,8 @@ nonisolated final class DrawnPicture: Sendable {
     kept.withLock { kept in
       let newest = kept.newest.flatMap { $0.generation == generation ? $0.frame : nil }
       let stale = kept.awaited == generation ? kept.stale : nil
-      return [newest, stale].compactMap(\.self).max()
+      return [newest, stale].compactMap(\.self)
+        .max()
     }
   }
 
