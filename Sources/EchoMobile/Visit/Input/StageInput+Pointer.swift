@@ -44,11 +44,11 @@ extension StageInput {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
     case .goes:
-      clicked(button, at: point, in: picture)
       let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
         pressed.insert(button)
+        clicked(button, at: point, in: picture)
       }
       for message in messages {
         send(message)
