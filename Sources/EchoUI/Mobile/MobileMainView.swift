@@ -197,7 +197,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         fits: fitsRoom,
         besideRail: stand != nil,
-        skipLesson: { send(.skipLesson) }
+        skipLesson: { send(.skipLesson) },
+        take: { send(.main(.viewer(.control))) }
       ) {
         picture
       }
@@ -315,13 +316,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
-  // may control, the watching bar in the row's place, which Take Control turns into the row. Its height is its own,
-  // measured as it lays out, and the bar's is the row's, so the picture's room is the same for both.
+  // may control, the watching bar in the row's place, which Take Control turns into the row; where the trackpad under
+  // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. Its height is
+  // its own, measured as it lays out, and the bar's is the row's, so the picture's room is the same for both.
   @ViewBuilder private var keyRow: some View {
     if showsSlot {
       KeyRowSlot(
         keys: showsRow ? state.keys : nil,
-        watching: watchingBar,
+        watching: deckTakes ? nil : watchingBar,
         strip: strip,
         send: { send(.keys($0)) },
         take: { send(.main(.viewer(.control))) }
@@ -430,7 +432,23 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // Whether the keys row's place shows at the picture's foot: with the row, or with the watching bar in its place.
   private var showsSlot: Bool {
-    showsRow || watchingBar != nil
+    showsRow || watchingBar != nil && !deckTakes
+  }
+
+  // Whether the trackpad under the picture holds Take Control while the person watches, the keys row standing dimmed
+  // in its place, so taking control moves nothing (``PictureRoom/hasDeck(display:)``).
+  // The room is asked with the row's place in it, as the deck stands the same with the row or the bar in it.
+  private var deckTakes: Bool {
+    guard watchingBar != nil else {
+      return false
+    }
+    let room = PictureRoom(
+      whole: wholeRoom,
+      row: rowHeight,
+      rail: stand?.side,
+      deck: state.picture?.trackpadRoom ?? false
+    )
+    return room.hasDeck(display: state.picture?.shape ?? .zero)
   }
 
   // Whether the picture's card has risen, its top under the bar.

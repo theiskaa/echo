@@ -90,6 +90,7 @@
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
     ///     sample's own.
+    ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -97,9 +98,13 @@
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
-      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil
+      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil,
+      lift: CGFloat? = nil
     ) -> MobileMainState {
       var scaled = state
+      if let lift {
+        scaled.picture?.lift = lift
+      }
       scaled.picture?.chrome.scale = scale
       scaled.picture?.padPresses = presses
       scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight

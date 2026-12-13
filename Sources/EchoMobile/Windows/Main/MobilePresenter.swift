@@ -63,8 +63,10 @@ enum MobilePresenter {
   ///   - gestures: Help › Gestures, while open.
   ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
-  ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
-  ///   - lesson: The trackpad lesson's step under way, while it runs; it shows only while the room is a trackpad.
+  ///   - trackpadRoom: Whether the picture's room is laid out as a trackpad, watching or controlling.
+  ///   - settled: The visit's chrome as it last settled the picture's room (``SettledChrome``), which the watching bar
+  ///     goes by through a reconnect.
+  ///   - lesson: The trackpad lesson's step under way, while the person practises it on the trackpad.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
   ///   - padPlaces: The pad's corner as the person has it.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
@@ -105,6 +107,7 @@ enum MobilePresenter {
     savingOpen: Bool,
     between: Bool = false,
     trackpadRoom: Bool = false,
+    settled: ViewerChromeState? = nil,
     lesson: PadGesture? = nil,
     padPresses: Int = 0,
     padPlaces: PadPlacesState = PadPlacesState(),
@@ -244,6 +247,7 @@ enum MobilePresenter {
           cover: footCover,
           last: last,
           trackpadRoom: trackpadRoom,
+          settled: settled,
           lesson: lesson,
           padPresses: padPresses,
           padPlaces: padPlaces,
@@ -406,6 +410,7 @@ enum MobilePresenter {
     cover: CGFloat,
     last: LastInput?,
     trackpadRoom: Bool,
+    settled: ViewerChromeState?,
     lesson: PadGesture?,
     padPresses: Int,
     padPlaces: PadPlacesState,
@@ -423,7 +428,7 @@ enum MobilePresenter {
     } else if last != .keyOrClick {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
-    let watching = watchingBar(visit, last: last, cards: rowCards)
+    let watching = watchingBar(visit, settled: settled, last: last, cards: rowCards)
     var picture = MobilePictureState(
       shape: shape,
       chrome: chrome,
@@ -446,9 +451,15 @@ enum MobilePresenter {
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
   // shows: that touches stay here, and Take Control at the thumb, with the control shortcut beside it once a hardware
   // keyboard or pointer was used, standing where the row's cards will.
-  private static func watchingBar(_ visit: VisitShown, last: LastInput?, cards: KeyRowCards) -> WatchingBarState? {
-    let chrome = visit.chrome
-    guard visit.onStage, chrome.hasPicture, chrome.canControl, chrome.chosen == .watching else {
+  private static func watchingBar(
+    _ visit: VisitShown,
+    settled: ViewerChromeState?,
+    last: LastInput?,
+    cards: KeyRowCards
+  ) -> WatchingBarState? {
+    guard let chrome = SettledChrome.room(visit.chrome, settled: settled), visit.onStage, chrome.hasPicture,
+      chrome.canControl, chrome.chosen == .watching
+    else {
       return nil
     }
     return WatchingBarState(

@@ -285,12 +285,13 @@ struct StagePaneZoomTests {
   }
 
   @Test(
-    "at Fit the picture stands at the room's top over a deck, else centred with the row; past it, in the whole room"
+    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, in the whole room"
   )
   func stands() throws {
     let (pane, _, _) = pane()
     pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
     pane.show(display: builtIn)
+    pane.pick(.touch)
     let fit = try #require(pane.stands(at: .fit))
     #expect(fit.frame.minY == 0)
     #expect(fit.frame.height < 700)
@@ -323,6 +324,26 @@ struct StagePaneZoomTests {
     pane.pick(.touch)
     #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.whole)
     #expect(pane.covered.bottom == room.foot)
+  }
+
+  @Test(
+    "in Trackpad mode, watching and controlling stand the picture and the pad alike, so taking control moves nothing"
+  )
+  func watchingStandsAsControlling() throws {
+    let (pane, _, _) = pane()
+    pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
+    pane.show(display: builtIn)
+    pane.pick(.trackpad)
+    let fit = try #require(pane.fit)
+    let stood = [ViewerMode.controlling, .watching, .controlling, .watching]
+      .map { mode in
+        pane.input.show(mode)
+        return [
+          pane.stands(at: .fit)?.frame, pane.stands(at: .zoomed(fit * 3))?.frame, pane.padSplit(at: fit * 3)?.pad,
+        ]
+      }
+    #expect(stood.allSatisfy { $0 == stood[0] })
+    #expect(pane.input.roomIsTrackpad)
   }
 
   @Test("a finger resting a moment in a pan is told, and one that moves on is not until it rests")

@@ -291,7 +291,7 @@
       watchFingers()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
+      accessibilityHint = pane.input.padIsLive ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
       if let chrome = pane.chrome, zoomActions.isEmpty {
         zoomActions = zoomActions(fit: chrome.fit)
       }

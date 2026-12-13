@@ -217,7 +217,7 @@ final class StageController {
     // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
     // asks for it; it is kept as done only once it ran to its end or was skipped.
     follow { [weak pane] in
-      (pane?.input.roomIsTrackpad ?? false) && !preferences.trackpadLessonDone
+      (pane?.input.padIsLive ?? false) && !preferences.trackpadLessonDone
     } apply: { [weak pane] wanted in
       if wanted {
         pane?.input.startLesson()

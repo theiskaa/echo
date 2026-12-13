@@ -94,11 +94,24 @@ public struct PictureRoom: Equatable, Sendable {
     guard rail == nil else {
       return true
     }
-    let top = PictureFit.frame(display: display, in: fitting, top: true)
-    guard !deck || DeckRule.frame(in: fitting, picture: top) == nil else {
+    guard !hasDeck(display: display) else {
       return true
     }
-    return blockTop(height: top.height) == nil
+    return blockTop(height: PictureFit.frame(display: display, in: fitting, top: true).height) == nil
+  }
+
+  /// Whether a deck stands under the picture at Fit: where the room draws one and has room for it under the picture
+  /// standing at its top (``DeckRule``), and never beside the rail, where the picture is the pad. It goes by the way to
+  /// point and the room's shape alone, so watching, controlling and a reconnect all lay the room out alike.
+  ///
+  /// - Parameter display: The display's size, in any unit: only its shape counts.
+  /// - Returns: Whether one does.
+  public func hasDeck(display: CGSize) -> Bool {
+    guard deck, rail == nil else {
+      return false
+    }
+    let top = PictureFit.frame(display: display, in: fitting, top: true)
+    return DeckRule.frame(in: fitting, picture: top) != nil
   }
 
   /// The picture's frame at Fit: at the top of ``fitting`` as ``standsAtTop(display:)`` says, else the top of the block

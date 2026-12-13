@@ -133,10 +133,15 @@ final class StageInput {
       trackpadRoomChanged()
     }
   }
-  /// Whether the picture's room is a trackpad now: while the person controls the Mac in Trackpad mode, when a finger
-  /// anywhere in it moves the pointer.
+  /// Whether the picture's room is laid out as a trackpad: wherever fingers point in Trackpad mode, watching or
+  /// controlling, so taking control, giving it back or a reconnect moves nothing in the room.
   var roomIsTrackpad: Bool {
-    controlling && touchMode == .trackpad
+    touchMode == .trackpad
+  }
+  /// Whether the trackpad takes fingers now: while the person controls the Mac in Trackpad mode, when a finger
+  /// anywhere in the room moves the pointer.
+  var padIsLive: Bool {
+    controlling && roomIsTrackpad
   }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
@@ -171,6 +176,9 @@ final class StageInput {
   // How fingers point, Trackpad mode's pointer and drag, and what the system swipes left open.
   @ObservationIgnored var touch = TouchInput()
   @ObservationIgnored private(set) var chrome: ViewerChromeState?
+  /// The visit's chrome as it last settled the picture's room (``SettledChrome``), kept through a reconnect and
+  /// dropped as the visit ends.
+  private(set) var settled: ViewerChromeState?
   @ObservationIgnored private(set) var covered = false
   /// What waits while another of the Mac's displays is asked for and not yet shown.
   @ObservationIgnored var fence = DisplayFence()
@@ -301,6 +309,7 @@ final class StageInput {
   func end() {
     lastClick = nil
     chrome = nil
+    settled = nil
     route()
     visit = nil
     endTyping()
@@ -311,6 +320,9 @@ final class StageInput {
   /// - Parameter chrome: Its chrome.
   func draw(_ chrome: ViewerChromeState) {
     self.chrome = chrome
+    if SettledChrome.settles(chrome), chrome != settled {
+      settled = chrome
+    }
     route()
     pauseTyping(chrome.dimmed)
     showTyped()
@@ -560,9 +572,9 @@ final class StageInput {
     lessonOver()
   }
 
-  /// Whether the lesson is practised now: while it runs and the room is a trackpad, where it shows.
+  /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
   var practising: Bool {
-    lesson != nil && roomIsTrackpad
+    lesson != nil && padIsLive
   }
 
   // A scroll gesture began, or a wheel stepped: whether it is practice, which leaves the keys row as it is to its end,
@@ -601,10 +613,10 @@ final class StageInput {
     pointer.startOver()
   }
 
-  // The room became a trackpad, or stopped being one, as control or the way to point changed: a lesson coming back
-  // into sight stands its step again before what is done counts.
+  // The trackpad came to take fingers, or stopped, as control or the way to point changed: a lesson coming back into
+  // sight stands its step again before what is done counts.
   private func trackpadRoomChanged() {
-    if roomIsTrackpad {
+    if padIsLive {
       lesson?.shown(at: elapsed())
     }
   }

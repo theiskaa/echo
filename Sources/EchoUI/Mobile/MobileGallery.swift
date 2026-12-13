@@ -56,6 +56,8 @@
     // What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the sample's
     // own.
     private let pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)?
+    // How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
+    private let lift: CGFloat?
     // Skips the live stage's lesson.
     private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
@@ -98,6 +100,7 @@
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
     ///     sample's own.
+    ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
@@ -119,6 +122,7 @@
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil,
+      lift: CGFloat? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },
@@ -134,6 +138,7 @@
       self.zoomedPad = zoomedPad
       self.zoomMoves = zoomMoves
       self.pad = pad
+      self.lift = lift
       self.skip = skip
       self.ask = ask
       self.mode = mode
@@ -178,7 +183,8 @@
             shownHeight: shownHeight,
             zoomedPad: zoomedPad,
             zoomMoves: zoomMoves,
-            pad: pad
+            pad: pad,
+            lift: lift
           ),
           send: answer
         ) {

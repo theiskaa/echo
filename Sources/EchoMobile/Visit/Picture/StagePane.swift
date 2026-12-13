@@ -575,10 +575,11 @@ final class StagePane {
     }
   }
 
-  // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else the way
-  // they chose in Settings, else what the room said as control first started in the visit with the room that way up.
+  // How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
+  // the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
+  // was first known in the visit that way up.
   private func settlePointing() {
-    guard input.controlling, let room, room.whole.width > 0, room.whole.height > 0 else {
+    guard let room, room.whole.width > 0, room.whole.height > 0 else {
       return
     }
     if let mode = pointing.mode(room: room, display: shape, picked: picked(), preferred: preferred()) {

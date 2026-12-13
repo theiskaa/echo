@@ -324,7 +324,8 @@ final class MobileController {
       savingOpen: savingOpen,
       between: stage?.pane.between ?? false,
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
-      lesson: stage?.pane.input.lesson?.step,
+      settled: stage?.pane.input.settled,
+      lesson: stage?.pane.input.practising == true ? stage?.pane.input.lesson?.step : nil,
       padPresses: stage?.pane.padPresses ?? 0,
       padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
@@ -1181,11 +1182,12 @@ final class MobileController {
       return .hidden
     }
     return KeyRowShown.of(
-      visit?.shown?.chrome,
+      SettledChrome.room(visit?.shown?.chrome, settled: input.settled),
       covered: pictureCovered,
       keys: keys,
       helps: rowHelps,
-      sending: input.controlling
+      sending: input.controlling,
+      deck: input.roomIsTrackpad
     )
   }
 

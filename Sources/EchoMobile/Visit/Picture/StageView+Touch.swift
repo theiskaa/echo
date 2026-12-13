@@ -53,7 +53,7 @@
     /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes, and as a
     /// finger lands.
     func watchFingers() {
-      let placing = pane?.input.roomIsTrackpad == true && pad != nil
+      let placing = pane?.input.padIsLive == true && pad != nil
       fingerWatch?.placing = placing
       if !placing {
         marks.pad.light([:], on: nil, dragging: false)
@@ -104,7 +104,7 @@
       if pane?.input.keys.holdsSwitcher == true {
         return .switcher
       }
-      guard pane?.input.roomIsTrackpad == true else {
+      guard pane?.input.padIsLive == true else {
         return .scroll
       }
       return FingerStroke(spot(of: point))
@@ -558,7 +558,7 @@
     // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
     // drags; off the pad, over the picture or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
-      guard let input = pane?.input, input.roomIsTrackpad, let pad else {
+      guard let input = pane?.input, input.padIsLive, let pad else {
         marks.pad.light([:], on: nil, dragging: false)
         return
       }
