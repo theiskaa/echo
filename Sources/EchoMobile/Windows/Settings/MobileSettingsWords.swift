@@ -184,7 +184,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: the menu of when a drag on the trackpad drops"
   )
   static let dragDropsAfterLift = String(
-    localized: "Drops shortly after you lift",
+    localized: "Drops after you lift",
     comment: "Settings › Touch › Dragging: a drag drops a moment after the finger lifts"
   )
   static let dragDropsOnTap = String(

@@ -169,7 +169,7 @@
           ),
           dragging: MenuRowState(
             title: "Dragging",
-            choices: ["Drops shortly after you lift", "Drops when you tap"],
+            choices: ["Drops after you lift", "Drops when you tap"],
             chosen: 0,
             symbol: SettingsRowSymbols.dragging
           ),
