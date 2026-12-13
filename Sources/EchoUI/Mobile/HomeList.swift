@@ -31,6 +31,8 @@ struct HomeList<Live: View>: View {
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
+  // How tall Add a Mac stands, its glass around its side included.
+  @State private var addHeight: CGFloat = 0
   // Where the list's column and the bar's place for the lockup start across the window.
   @State private var columnLeading: CGFloat = 0
   @State private var lockupLeading: CGFloat = 0
@@ -87,10 +89,15 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
       }
       .refreshable { send(.main(.lookAgain)) }
-      .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: .zero) {
+      .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
         if let add = home.add {
           HomeAddButton(add: add, labelled: home.addLabelled, send: send)
             .dynamicTypeSize(...HomeLayout.lockupLargest)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+              proxy.size.height
+            } action: { height in
+              addHeight = height
+            }
             .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: reserved(in: room)))
             .padding(.bottom, HomeLayout.addLift)
         }
@@ -216,9 +223,10 @@ struct HomeList<Live: View>: View {
     HomeLayout.emptyHeight(in: room.height, floating: floating)
   }
 
-  // The height the floating button takes at the foot of the list's room, with its lift; zero while it doesn't float.
+  // The height the floating button takes at the foot of the list's room, with its lift and the gap kept above it;
+  // zero while it doesn't float.
   private var floating: CGFloat {
-    home.add == nil ? .zero : addSide + HomeLayout.addLift
+    home.add == nil ? .zero : max(addSide, addHeight) + HomeLayout.addLift + HomeLayout.addGap
   }
 
   // How wide the list's column may grow: wider for the card beside the other Macs, and for the home with no Mac

@@ -70,6 +70,9 @@ enum HomeLayout {
   /// How wide the list's column may grow with the card beside the other Macs.
   static let besideColumn: CGFloat = 960
   static let addLift = Spacing.s
+  /// The least room kept between the list's end and that button, so the last row, its info button at the same side,
+  /// stands clear of it once the list is scrolled to its end, in any room and at any text size.
+  static let addGap = Spacing.m
   /// From the ends of that button's capsule, where it shows its words, to them.
   static let addWordsInset = Spacing.xl
   /// The least gap kept between Add a Mac and a fold or a camera the display reserves.
