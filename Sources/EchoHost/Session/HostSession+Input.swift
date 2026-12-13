@@ -108,8 +108,9 @@ extension HostSession {
   }
 
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
-  /// fetch, only while it may control this Mac and the screen isn't locked; until then such a copy waits on the
-  /// clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
+  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read and again after
+  /// it, so nothing read across a lock, Accessibility going off or the end from here leaves; until then a copy waits on
+  /// the clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
   /// session.
   ///
   /// - Parameters:
@@ -121,7 +122,12 @@ extension HostSession {
     var saidNotAllowed = false
     var saidUnreadable = false
     for await _ in wires.copies {
-      guard let copy = await posting.copied(OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)) else {
+      let stops = gate.stops
+      guard OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked),
+        let copy = await posting.copied(true),
+        gate.stops == stops,
+        OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+      else {
         continue
       }
       // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.

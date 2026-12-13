@@ -27,6 +27,33 @@ struct VisitInputTests {
     #expect(recorder.all == [.clipboard(text), .key(paste), .key(up)])
   }
 
+  @Test("the other Mac's copy is written here only after a let go, and only if nothing was copied here since")
+  func writesAfterLetGo() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    let first = try #require(ClipboardText("first"))
+    let second = try #require(ClipboardText("second"))
+    #expect(!input.write(first))
+    input.input(.letGo(LetGo()))
+    #expect(input.write(first))
+    #expect(input.write(second))
+    input.input(.letGo(LetGo()))
+    clipboard.copy(.text(try #require(ClipboardText("newer here"))))
+    #expect(!input.write(first))
+    #expect(clipboard.written == [first, second])
+  }
+
+  @Test("each paste of text read here sends that text, then its own ⌘V, whatever comes after")
+  func pasteText() throws {
+    let recorder = Recorder<InputMessage>()
+    let input = VisitInput(clipboard: FakeClipboard().seam) { recorder.record($0) }
+    let a = try #require(ClipboardText("A"))
+    let down = try #require(Key(code: 9, down: true, modifiers: .command))
+    input.paste(a, with: down)
+    input.paste(nil, with: down)
+    #expect(recorder.all == [.clipboard(a), .key(down), .key(down)])
+  }
+
   @Test("arriving in the window sends a new copy only where macOS doesn't ask")
   func arrive() throws {
     let recorder = Recorder<InputMessage>()

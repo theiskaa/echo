@@ -19,6 +19,8 @@ final class FakeHands: Sendable {
   let copies = Mutex<[ClipboardCopy?]>([])
   /// How many times the clipboard was looked at.
   let looks = Mutex(0)
+  /// Whether a look at the clipboard waits for ``letRead()``, as a read macOS is slow to give, and the looks waiting.
+  let readsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times files or a picture were handed back to go again.
   let handedBack = Mutex(0)
   /// The files each posted drop carried, in turn.
@@ -94,6 +96,18 @@ final class FakeHands: Sendable {
       },
       copied: { files in
         self.looks.withLock { $0 += 1 }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+          let goes = self.readsHeld.withLock { held in
+            guard held.on else {
+              return true
+            }
+            held.waiting.append(continuation)
+            return false
+          }
+          if goes {
+            continuation.resume()
+          }
+        }
         return self.copies.withLock { copies in
           guard let first = copies.first else {
             return nil
@@ -142,6 +156,18 @@ final class FakeHands: Sendable {
         self.report.finish()
       }
     )
+  }
+
+  /// Lets every look at the clipboard waiting, and any later, finish.
+  func letRead() {
+    let waiting = readsHeld.withLock { held in
+      held.on = false
+      defer { held.waiting = [] }
+      return held.waiting
+    }
+    for continuation in waiting {
+      continuation.resume()
+    }
   }
 
   func lock(_ locked: Bool) {

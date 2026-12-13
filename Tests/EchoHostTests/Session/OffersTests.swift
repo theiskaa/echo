@@ -197,14 +197,15 @@ struct OffersTests {
     }
   }
 
-  @Test("a copy found while the screen is locked waits on the clipboard, and is offered once it is unlocked")
+  @Test("a copy made while the screen is locked isn't read, waits on the clipboard, and is offered once it is unlocked")
   func waitsForUnlock() async throws {
     let hands = FakeHands()
     try await session(copies: [Self.report], hands: hands) { viewer in
       hands.lock(true)
       while try await viewer.control.receive() != .notice(.locked) {}
       try await viewer.input.send(.letGo(LetGo()))
-      await eventually { hands.looks.withLock { $0 } == 1 }
+      await settle()
+      #expect(hands.looks.withLock { $0 } == 0)
       #expect(hands.copies.withLock { $0.count } == 1)
       hands.lock(false)
       while try await viewer.control.receive() != .notice(.unlocked) {}

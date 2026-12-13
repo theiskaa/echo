@@ -217,6 +217,100 @@ struct HostSessionInputTests {
     _ = await session
   }
 
+  @Test("text read here as the screen locks never leaves, and the next copy after unlocking goes")
+  func clipboardLockedDuringRead() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let first = try #require(ClipboardText("read across the lock"))
+    let next = try #require(ClipboardText("after unlocking"))
+    hands.copies.withLock { $0 = [.text(first), .text(next)] }
+    hands.readsHeld.withLock { $0.on = true }
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.input.send(.letGo(LetGo()))
+    await eventually { hands.readsHeld.withLock { $0.waiting.count } == 1 }
+    hands.lock(true)
+    try await notice(.locked, on: viewer)
+    hands.letRead()
+    await eventually { hands.copies.withLock { $0.count } == 1 }
+    hands.lock(false)
+    try await notice(.unlocked, on: viewer)
+    try await viewer.input.send(.letGo(LetGo()))
+    #expect(try await nextClipboard(on: viewer) == .clipboard(next))
+    close()
+    _ = await session
+  }
+
+  @Test("text read here as Accessibility goes off never leaves")
+  func clipboardRevokedDuringRead() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let first = try #require(ClipboardText("read as control went"))
+    let next = try #require(ClipboardText("after control came back"))
+    hands.copies.withLock { $0 = [.text(first), .text(next)] }
+    hands.readsHeld.withLock { $0.on = true }
+    // Accessibility is checked again on every turn, so its going off and coming back are heard without a clock.
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { _ in await Task.yield() },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    try await viewer.input.send(.letGo(LetGo()))
+    await eventually { hands.readsHeld.withLock { $0.waiting.count } == 1 }
+    hands.allowed.withLock { $0 = false }
+    try await notice(.accessibilityOff, on: viewer)
+    hands.letRead()
+    await eventually { hands.copies.withLock { $0.count } == 1 }
+    hands.allowed.withLock { $0 = true }
+    try await notice(.controlBack, on: viewer)
+    try await viewer.input.send(.letGo(LetGo()))
+    #expect(try await nextClipboard(on: viewer) == .clipboard(next))
+    close()
+    _ = await session
+  }
+
+  @Test("while the screen is locked, a let go reads nothing here, and the copy waits for one after unlocking")
+  func clipboardWaitsForUnlock() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("copied while locked"))
+    hands.copies.withLock { $0 = [.text(text)] }
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    hands.lock(true)
+    try await notice(.locked, on: viewer)
+    try await viewer.input.send(.letGo(LetGo()))
+    await settle()
+    #expect(hands.looks.withLock { $0 } == 0)
+    hands.lock(false)
+    try await notice(.unlocked, on: viewer)
+    try await viewer.input.send(.letGo(LetGo()))
+    #expect(try await nextClipboard(on: viewer) == .clipboard(text))
+    close()
+    _ = await session
+  }
+
+  // Waits for `wanted` among the notices the viewer hears.
+  private func notice(_ wanted: Notice, on viewer: Link) async throws {
+    while true {
+      if case .notice(let notice) = try await viewer.control.receive(), notice == wanted {
+        return
+      }
+    }
+  }
+
+  // The first copy the viewer hears of.
+  private func nextClipboard(on viewer: Link) async throws -> ControlMessage {
+    while true {
+      let message = try await viewer.control.receive()
+      if case .clipboard = message {
+        return message
+      }
+    }
+  }
+
   @Test("a viewer let to watch only never gets what was copied here")
   func clipboardWatchOnly() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

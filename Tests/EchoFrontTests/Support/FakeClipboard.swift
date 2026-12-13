@@ -13,6 +13,8 @@ final class FakeClipboard {
   private var handed: ClipboardCopy?
   /// The text written on it so far, as copies made on the other Mac land here.
   private(set) var written: [ClipboardText] = []
+  /// Its change count, which each copy and each write moves on.
+  private(set) var count = 0
 
   /// A clipboard with nothing copied.
   ///
@@ -26,6 +28,7 @@ final class FakeClipboard {
   /// - Parameter copy: What they copied.
   func copy(_ copy: ClipboardCopy) {
     made = copy
+    count += 1
   }
 
   /// The clipboard as the input reads and writes it.
@@ -39,9 +42,12 @@ final class FakeClipboard {
         return text
       },
       again: { [self] in made = made ?? handed },
-      writeText: { [self] in written.append($0) },
+      writeText: { [self] in
+        written.append($0)
+        count += 1
+      },
       writeFiles: { _ in true },
-      count: { 0 }
+      count: { [self] in count }
     )
   }
 
