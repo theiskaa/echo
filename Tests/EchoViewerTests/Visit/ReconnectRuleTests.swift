@@ -30,7 +30,13 @@ struct ReconnectRuleTests {
   @Test("a drop after the Mac let this one in is tried again every two seconds, for two minutes")
   func retries() {
     #expect(next(after: .closed) == .retry(after: .seconds(2)))
-    #expect(next(after: .unreachable("a"), since: .seconds(119)) == .retry(after: .seconds(2)))
+    #expect(next(after: .unreachable("a"), since: .seconds(117)) == .retry(after: .seconds(2)))
+  }
+
+  @Test("no try is made to start past the two minutes, so none lands after a Stop there let go")
+  func noTryPastTwoMinutes() {
+    #expect(next(after: .unreachable("a"), since: .seconds(118)) == .end(.cantReach(afterDrop: true)))
+    #expect(next(after: .closed, since: .seconds(119), tries: 0) == .retry(after: .zero))
   }
 
   @Test("two minutes of tries after a drop end as a lost connection, not as never reached")
@@ -42,7 +48,7 @@ struct ReconnectRuleTests {
   @Test("Tailscale off here ends a visit that never got in, and is tried again as a drop after the Mac let this one in")
   func tailscaleOff() {
     #expect(next(after: .tailscaleOff("a"), wasIn: false) == .end(.tailscaleOff))
-    #expect(next(after: .tailscaleOff("a"), since: .seconds(119)) == .retry(after: .seconds(2)))
+    #expect(next(after: .tailscaleOff("a"), since: .seconds(117)) == .retry(after: .seconds(2)))
     #expect(next(after: .tailscaleOff("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
   }
 
@@ -73,7 +79,7 @@ struct ReconnectRuleTests {
   @Test("an end while Echo reopens there is tried again every two seconds, never at once, for two minutes")
   func reopening() {
     #expect(next(after: .closed, stopped: true, reopening: true, tries: 0) == .retry(after: .seconds(2)))
-    #expect(next(after: .unreachable("a"), reopening: true, since: .seconds(119)) == .retry(after: .seconds(2)))
+    #expect(next(after: .unreachable("a"), reopening: true, since: .seconds(117)) == .retry(after: .seconds(2)))
     #expect(
       next(after: .unreachable("a"), reopening: true, since: .seconds(120)) == .end(.cantReach(afterDrop: true))
     )

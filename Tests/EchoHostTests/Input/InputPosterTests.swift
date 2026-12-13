@@ -52,6 +52,8 @@ final class InputPosterTests {
     poster.post(Self.ask(.notificationCenter))
     poster.post(Self.ask(.apps))
     poster.post(Self.ask(.lookUp))
+    // The end cuts what is still queued, so each is carried out before it.
+    await eventually { self.refusals.all.count == 4 }
     poster.finish()
     await working
     #expect(refusals.all == [.notificationCenter, .notificationCenter, .apps, .lookUp])

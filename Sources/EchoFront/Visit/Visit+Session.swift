@@ -26,8 +26,10 @@ extension Visit {
     let serial: Int
     let session: ViewerSession
     let gate: PictureGate
-    // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches.
+    // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches, and text
+    // copied there is judged against this visit's let go, never the next one's.
     let fetches: Fetches?
+    let input: VisitInput?
     let redraws: AsyncStream<Void>.Continuation
   }
 
@@ -72,6 +74,7 @@ extension Visit {
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = makeSession(reporting: report)
     let fetches = files?.fetches
+    let input = input
     hold(session)
     ask(session)
     state.startSession()
@@ -95,7 +98,14 @@ extension Visit {
       }
     }
     let (redrawAsks, askRedraw) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let hearing = Hearing(serial: serial, session: session, gate: sessionGate, fetches: fetches, redraws: askRedraw)
+    let hearing = Hearing(
+      serial: serial,
+      session: session,
+      gate: sessionGate,
+      fetches: fetches,
+      input: input,
+      redraws: askRedraw
+    )
     await session.show(with: sessionGate.sink(renderer))
     async let running = Self.run(session, visit, over: standby, report: report) { [weak self] in
       await self?.confirm(serial) ?? false
@@ -214,7 +224,7 @@ extension Visit {
       guard state.writesCopy(from: hearing.serial) else {
         return
       }
-      input?.write(text)
+      hearing.input?.write(text)
     case .offered(let offered, let session):
       hearing.fetches?.offer(offered, from: session, writes: state.writesCopy(from: hearing.serial))
     case .dragged(let drag, let session):
@@ -261,12 +271,15 @@ extension Visit {
       return
     }
     placed = stream
-    guard await started(stream) else {
+    let stands = await started(stream)
+    // Another display asked for meanwhile holds the gate: this generation never opens it again.
+    guard placed == stream else {
+      return
+    }
+    guard stands else {
       // The Mac shows another display than the surface does: none of its pictures go until it shows that one.
-      if placed == stream {
-        placed = nil
-        hearing.gate.hold()
-      }
+      placed = nil
+      hearing.gate.hold()
       return
     }
     let size = PictureSize(width: Int(stream.width), height: Int(stream.height))

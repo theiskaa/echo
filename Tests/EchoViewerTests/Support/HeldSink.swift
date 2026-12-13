@@ -20,7 +20,7 @@ final class HeldSink: Sendable {
         released.wait()
         released.signal()
       }
-      landed(HostTime.now())
+      landed(HostTime.now(), true)
       return true
     }
   }

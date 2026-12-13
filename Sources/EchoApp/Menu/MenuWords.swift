@@ -54,6 +54,10 @@ enum MenuWords {
       """,
     comment: "Setup and Settings: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
+  static let choicesUnread = String(
+    localized: "Echo couldn't read its settings at launch. Check them in Settings.",
+    comment: "Panel and Settings: macOS didn't give back the saved choices, so some may read as new"
+  )
   static let showMacs = String(localized: "Show Macs", comment: "Panel: opens Settings at the Macs")
   static let done = String(localized: "Done", comment: "Panel: puts away that the Macs must pair again")
   static let couldntReopen = String(

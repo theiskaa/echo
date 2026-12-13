@@ -41,9 +41,9 @@ extension ViewerAndSharedMacTests {
       clock: ManualClock(),
       copied: { _ in },
       transfers: transfers,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()

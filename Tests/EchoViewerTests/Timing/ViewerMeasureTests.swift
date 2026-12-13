@@ -40,6 +40,7 @@ struct ViewerMeasureTests {
     let run = "\(String(100 * ms, radix: 16))-\(String(110 * ms, radix: 16))"
     #expect(line?.hasPrefix("run=\(run) side=viewer span=1000") == true)
     #expect(line?.contains("frames=2 keys=1 repairs=0 kb=4 largest=3 skipped=1 dropped=0 unaligned=1") == true)
+    #expect(line?.contains("unaligned=1 clumps=1/0/0/0") == true)
     #expect(line?.contains("transit=1/20/") == true)
     #expect(line?.contains("age=1/30/") == true)
     #expect(line?.contains("queued=1/2/5:1 behind=1/1/1:1 decode=1/8/") == true)

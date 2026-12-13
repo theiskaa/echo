@@ -36,6 +36,8 @@ struct HostMeasure {
   // How many frames waiting for the link a key frame took the place of, so far, and as the last line was made.
   private var dropped = 0
   private var droppedBefore = 0
+  // How frames clumped as they left; a clump still leaving counts in the next line.
+  private var clumps = Clumps()
 
   /// A frame the link took.
   ///
@@ -62,6 +64,7 @@ struct HostMeasure {
     age.add(Self.span(frame.capturedAt, handed))
     behind.add(UInt64(waiting))
     quantizers.add(UInt64(frame.qp))
+    clumps.add(at: handing)
     first = first ?? notes
     last = notes
     slowest = min(slowest, notes.rate)
@@ -104,7 +107,8 @@ struct HostMeasure {
       + "flight=\(inFlight / Self.kilobyte)"
     let counts =
       "frames=\(frames) keys=\(keys) repairs=\(repairs) kb=\(bytes / Self.kilobyte) "
-      + "largest=\(largest / Self.kilobyte) dropped=\(dropped - droppedBefore)"
+      + "largest=\(largest / Self.kilobyte) dropped=\(dropped - droppedBefore) "
+      + "captures=\(last.captures - base.captures) clumps=\(clumps.take())"
     let stages =
       "held=\(held.line) encode=\(encode.line) wait=\(wait.line) handing=\(handover.line) age=\(age.line) "
       + "behind=\(behind.line) qp=\(quantizers.line)"

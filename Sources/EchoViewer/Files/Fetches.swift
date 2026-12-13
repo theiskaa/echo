@@ -223,7 +223,7 @@ public actor Fetches {
   // A fetch's run ended. Cut, it is kept as ``CutRule`` says, its card saying it waits for the connection; else it is
   // over, so.
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
-    Log.files.notice("A fetch ended: \(String(describing: ended), privacy: .public)")
+    Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
     let dropped = queue.withLock { $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding) }
     dropped?.store.discard()

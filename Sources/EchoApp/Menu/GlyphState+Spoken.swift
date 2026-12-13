@@ -12,6 +12,8 @@ extension GlyphState {
       MenuWords.inUse
     case .connecting:
       MacWords.connecting
+    case .notShared:
+      MenuWords.sharingCouldntStart
     }
   }
 }

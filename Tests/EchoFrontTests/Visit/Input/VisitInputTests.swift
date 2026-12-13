@@ -54,6 +54,18 @@ struct VisitInputTests {
     #expect(clipboard.written.isEmpty)
   }
 
+  @Test("files from the other Mac are judged by the first of two let goes, as text is, so a copy between is kept")
+  func filesJudgedByFirstLetGo() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    input.input(.letGo(LetGo()))
+    let first = try #require(input.released)
+    clipboard.copy(.text(try #require(ClipboardText("newer here"))))
+    input.input(.letGo(LetGo()))
+    #expect(input.released == first)
+    #expect(!input.write(.files([URL(filePath: "/tmp/a.pdf")]), since: first))
+  }
+
   @Test("each paste of text read here sends that text, then its own ⌘V, whatever comes after")
   func pasteText() throws {
     let recorder = Recorder<InputMessage>()

@@ -18,11 +18,11 @@ enum MenuGlyph {
   static let sharing = template(active: true)
   static let inUse = capsule()
 
-  /// The image for a state; connecting is the idle mark, breathing.
+  /// The image for a state; connecting is the idle mark, breathing, and not shared the sharing mark, dim.
   static func image(_ state: GlyphState) -> NSImage {
     switch state {
     case .idle, .connecting: idle
-    case .sharing: sharing
+    case .sharing, .notShared: sharing
     case .inUse: inUse
     }
   }

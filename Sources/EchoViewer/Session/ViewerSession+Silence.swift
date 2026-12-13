@@ -34,7 +34,8 @@ extension ViewerSession {
   private func takesOver(_ dialled: Result<Link, LinkError>) -> Link? {
     switch dialled {
     case .success(let next):
-      switch liveness.standbyConnected(at: elapsed(), ending: Task.isCancelled, arrived: arrivals.total) {
+      let arrived = framesArrived.load(ordering: .relaxed)
+      switch liveness.standbyConnected(at: elapsed(), ending: Task.isCancelled, arrived: arrived) {
       case .letGo(let answered):
         if answered {
           Log.viewing.notice("A standby connected after the link answered again, and is let go")
@@ -99,7 +100,7 @@ extension ViewerSession {
 
   // The silence open as the session ends, if one is, is logged with how it ended.
   func endSilence(_ outcome: SilenceLog.Outcome) {
-    if let line = liveness.ended(at: elapsed(), arrived: arrivals.total, outcome) {
+    if let line = liveness.ended(at: elapsed(), arrived: framesArrived.load(ordering: .relaxed), outcome) {
       Log.viewing.notice("\(line, privacy: .public)")
     }
   }

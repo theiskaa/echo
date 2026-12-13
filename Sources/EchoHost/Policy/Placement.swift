@@ -10,6 +10,15 @@ enum Placement: Equatable {
   /// Shown in Finder where they are kept.
   case reveal
 
+  /// The placement for the log, never the folder's path.
+  var logged: String {
+    switch self {
+    case .post: "post"
+    case .save: "save"
+    case .reveal: "reveal"
+    }
+  }
+
   /// What to try first. A drop is posted only while the viewer controls this Mac, onto the window that was there when
   /// they were let go, and never onto one of Echo's own.
   ///

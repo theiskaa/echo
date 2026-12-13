@@ -11,8 +11,11 @@ struct DataCountQUICTests {
       .map { DataCount.Route(.hostPort(host: NWEndpoint.Host($0), port: port)) }
     #expect(
       routes == [
-        .lan, DataCount.Route(ipv6: true, tailnet: false), DataCount.Route(ipv6: false, tailnet: true),
-        DataCount.Route(ipv6: true, tailnet: true), DataCount.Route(ipv6: false, tailnet: true),
+        DataCount.Route(ipv6: false, tailnet: false),
+        DataCount.Route(ipv6: true, tailnet: false),
+        DataCount.Route(ipv6: false, tailnet: true),
+        DataCount.Route(ipv6: true, tailnet: true),
+        DataCount.Route(ipv6: false, tailnet: true),
       ]
     )
     #expect(DataCount.Route(nil) == .unknown)

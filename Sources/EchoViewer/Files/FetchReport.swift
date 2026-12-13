@@ -29,6 +29,24 @@ public struct FetchReport: Equatable, Sendable {
       }
       return false
     }
+
+    /// The stage for the log: a fixed word for each, never a name or a folder, as those say what was copied.
+    var logged: String {
+      switch self {
+      case .asking: "asking"
+      case .tooBig: "too big"
+      case .getting: "getting"
+      case .paused: "paused"
+      case .leftOffClipboard: "left off the clipboard"
+      case .placed: "placed"
+      case .ended(.landed(let landing)): "landed, \(landing.outcome)"
+      case .ended(.refused(let refusal)): "refused, \(refusal)"
+      case .ended(.failed(let failure)): "failed, \(failure)"
+      case .ended(.cut): "cut"
+      case .ended(.dropped): "dropped"
+      case .ended(.notOpened): "not opened"
+      }
+    }
   }
 
   /// The first item's name, as the other Mac offered it.

@@ -79,7 +79,10 @@ struct PreferencesTests {
   func unreadableDefaults() throws {
     let suite = try TestDefaults()
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true], for: suite)
-    let unread = try #require(Preferences.unread(suite.defaults, saved: saved))
+    guard case .fromFile(let unread) = Preferences.read(suite.defaults, saved: saved) else {
+      Issue.record("not taken from the file")
+      return
+    }
     #expect(unread["shareThisMac"] as? Bool == true)
     #expect(unread["setupDone"] as? Bool == true)
   }
@@ -89,7 +92,27 @@ struct PreferencesTests {
     let suite = try TestDefaults()
     suite.defaults.set(false, forKey: "shareThisMac")
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true], for: suite)
-    #expect(Preferences.unread(suite.defaults, saved: saved) == nil)
+    guard case .read = Preferences.read(suite.defaults, saved: saved) else {
+      Issue.record("the file was read")
+      return
+    }
+  }
+
+  @Test("a file that can't be read, while the user defaults give back nothing, is said, and no file is a first launch")
+  func unreadableFile() throws {
+    let suite = try TestDefaults()
+    let saved = try Self.saved(["shareThisMac": true], for: suite)
+    try Data("not a list".utf8)
+      .write(to: saved)
+    guard case .unreadable = Preferences.read(suite.defaults, saved: saved) else {
+      Issue.record("an unreadable file wasn't said")
+      return
+    }
+    try FileManager.default.removeItem(at: saved)
+    guard case .read = Preferences.read(suite.defaults, saved: saved) else {
+      Issue.record("no file wasn't a first launch")
+      return
+    }
   }
 
   // The file macOS would keep `suite` in, holding `values`, in a folder of the test's own.

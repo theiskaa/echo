@@ -45,4 +45,32 @@ extension HostServiceTests {
     await #expect(throws: LinkError.cantListen) { try await running.value }
     #expect(tries.withLock { $0 } == HostService.listenTries)
   }
+
+  @Test("a listener that ran a while before it failed has all its tries again, so outages far apart never add up")
+  func triesStartAgain() async throws {
+    let tries = Mutex(0)
+    let clock = Mutex<ManualClock?>(nil)
+    let (service, _, manual, _) = try make(listen: { _, _ throws(LinkError) in
+      let tried = tries.withLock {
+        $0 += 1
+        return $0
+      }
+      // Every other listen runs a minute first, as one that failed long after it began.
+      if tried.isMultiple(of: 2) {
+        clock.withLock { $0 }?
+          .advance(by: .seconds(60))
+      }
+      throw .cantListen
+    })
+    clock.withLock { $0 = manual }
+    let running = Task { try await service.run() }
+    for tried in 1..<(2 * HostService.listenTries) {
+      await eventually { tries.withLock { $0 } == tried && manual.sleeping == 1 }
+      manual.advance(by: HostService.listenRetry)
+    }
+    await eventually { tries.withLock { $0 } == 2 * HostService.listenTries }
+    #expect(manual.sleeping == 1)
+    running.cancel()
+    await #expect(throws: LinkError.closed) { try await running.value }
+  }
 }

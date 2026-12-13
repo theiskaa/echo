@@ -60,6 +60,32 @@ struct VisitLeftBehindTests {
   }
 
   @Test(
+    "a copy made on a Mac switched from lands here, judged by that Mac's let go and never the next one's",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func switchedFromCopyLands() async throws {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let front = try await RecordedFront.home(paired: [studio, work], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await studioMac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.welcome()
+    await eventually { visit.shown?.letIn == true && visit.shown?.address == "Work.local" }
+    let copy = try #require(ClipboardText("made there"))
+    try await studioMac.control.send(.clipboard(copy))
+    await eventually { front.clipboard.written == [copy] }
+    #expect(front.clipboard.written == [copy])
+  }
+
+  @Test(
     "a copy made on a Mac only watched never lands here, during the visit or as it is left",
     .enabled(if: Frame.pictureDecodes)
   )

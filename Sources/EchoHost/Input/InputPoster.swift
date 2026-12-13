@@ -7,9 +7,9 @@ import Synchronization
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
-/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. A held key's
-/// key that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a repeat
-/// only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Anything
+/// that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a held key's
+/// repeat only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
 /// (``RepeatSpacing``).
 actor InputPoster {
   private enum Order {
@@ -172,14 +172,14 @@ actor InputPoster {
       guard !locked else {
         return
       }
-      if case .key(let key) = message, let ticket, !goes(key, ticket) {
+      if let ticket, !goes(message, ticket) {
         return
       }
       switch message {
       case .clipboard(let text):
         await clipboard.write(text)
       case .systemAction(let request):
-        await carryOut(request.action)
+        await carryOut(request.action, ticket)
       default:
         deliver(message)
       }
@@ -221,7 +221,8 @@ actor InputPoster {
   // Apps is opened; a shortcut macOS's list can judge goes only when it is on there, read afresh, and the others go
   // unchecked. The shortcut goes as a keyboard types it, its modifiers' own keys around it, outside what the viewer
   // holds, which the session is left with.
-  private func carryOut(_ action: SystemAction) async {
+  // A shortcut read for while a release came goes no more.
+  private func carryOut(_ action: SystemAction, _ ticket: WaitingRepeats.Ticket?) async {
     switch SystemActions.route(action) {
     case .open(let app):
       guard await opening.open(app) else {
@@ -235,6 +236,9 @@ actor InputPoster {
           return
         }
       }
+      if let ticket, locked || waiting.withLock({ $0.isStale(ticket) }) {
+        return
+      }
       if SystemActions.followsPointer(action) {
         pointerOntoShown()
       }
@@ -244,9 +248,12 @@ actor InputPoster {
     }
   }
 
-  // Whether a key goes at its turn: none that something queued after it made stale, and a repeat only no sooner than
-  // this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  private func goes(_ key: Key, _ ticket: WaitingRepeats.Ticket) -> Bool {
+  // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
+  // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
+  private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
+    guard case .key(let key) = message else {
+      return !waiting.withLock { $0.isStale(ticket) }
+    }
     guard !waiting.withLock({ $0.isStale(ticket, of: key.code) }) else {
       return false
     }

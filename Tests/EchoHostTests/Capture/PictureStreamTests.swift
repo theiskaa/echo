@@ -32,6 +32,21 @@ struct PictureStreamTests {
     return frame
   }
 
+  // The gates of a held call and of the deadline it is waited for with, which come in either order.
+  private func held(_ call: FakeStreams.Call, until limit: Duration) async -> (FakeStreams.Gate?, FakeStreams.Gate?) {
+    var held: FakeStreams.Gate?
+    var deadline: FakeStreams.Gate?
+    while held == nil || deadline == nil {
+      switch await streams.next({ $0 }) {
+      case .waiting(call, _, let gate): held = gate
+      case .waiting(.sleep, limit, let gate): deadline = gate
+      case nil: return (held, deadline)
+      default: continue
+      }
+    }
+    return (held, deadline)
+  }
+
   @Test("a picture's first frame is a key frame of the stream it was told it started")
   func firstFrame() async throws {
     let picture = picture()
@@ -122,6 +137,34 @@ struct PictureStreamTests {
     }
     #expect(await streams.stopped() == 1)
     await picture.finish()
+  }
+
+  @Test("a start that never answers and brings no picture fails once its time is up, so the viewer can try again")
+  func startUnanswered() async throws {
+    let picture = picture()
+    streams.hold(.start)
+    let starting = Task { try await picture.start(for: viewport) }
+    let (start, deadline) = await held(.start, until: Picture.startLasts)
+    deadline?.open()
+    await #expect(throws: HostError.captureFailed) {
+      try await starting.value
+    }
+    start?.open()
+    #expect(await streams.stopped() == 1)
+    await picture.finish()
+  }
+
+  @Test("a stop that never answers holds up the picture's end only until its time is up")
+  func stopUnanswered() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.stop)
+    async let finished: Void = picture.finish()
+    let (stop, deadline) = await held(.stop, until: Picture.answerLasts)
+    deadline?.open()
+    await finished
+    stop?.open()
+    #expect(await streams.stopped() == 1)
   }
 
   @Test("a listing that fails starts no stream, and the next viewport starts one")

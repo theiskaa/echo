@@ -133,7 +133,11 @@ final class ScreenStream: NSObject, SCStreamOutput {
 
   /// Stops capturing.
   func stop() async {
-    try? await stream.stopCapture()
+    do {
+      try await stream.stopCapture()
+    } catch {
+      Log.picture.error("The stream didn't stop: \(error, privacy: .public)")
+    }
   }
 
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
