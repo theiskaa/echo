@@ -18,6 +18,9 @@ public struct WindowItemsState: Equatable, Sendable {
   /// Whether they stand in a View menu of their own after the controls while the window is two columns wide, as on a
   /// device with no menu bar to hold them.
   public var ownMenu: Bool
+  /// "Back", the way back to the list, where the window's own items stand beside a picture in place of the system's
+  /// bar, which holds it otherwise; nil for none.
+  public var back: String?
 
   /// Creates the state.
   public init(
@@ -27,7 +30,8 @@ public struct WindowItemsState: Equatable, Sendable {
     keyboardUp: Bool = false,
     pointing: PointingItemState? = nil,
     mac: MacItemsState? = nil,
-    ownMenu: Bool = false
+    ownMenu: Bool = false,
+    back: String? = nil
   ) {
     self.keys = keys
     self.customize = customize
@@ -36,5 +40,6 @@ public struct WindowItemsState: Equatable, Sendable {
     self.pointing = pointing
     self.mac = mac
     self.ownMenu = ownMenu
+    self.back = back
   }
 }

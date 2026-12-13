@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// The keys row's keys standing in the rail beside a sideways picture (``RailKeys``): the keys' card, two keys to a
+/// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; and
+/// at the rail's foot, under the thumb, the tools' card, the arrows' joystick and the on-screen keyboard's key. Every
+/// key takes one square cell and presses as on the row (``KeyRowKeyFace``). More's tray, or the row's tip while the
+/// tray is closed, grows from beside the keys' card over the picture's near side, its foot on More's line. While a
+/// finger holds the joystick the other keys dim; while input doesn't go to the Mac its keys, tray and tip are dimmed
+/// and take no touch.
+struct KeyRail: View {
+  let state: KeyRowState
+  /// Which side of the page the rail stands on, so the tray grows toward the picture and the tools face the edge.
+  let side: StageStand.Side
+  /// How wide More's tray is, over the picture's room.
+  let trayWidth: CGFloat
+  let send: (KeyRowEvent) -> Void
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
+  @State private var arrowsHeld = false
+
+  var body: some View {
+    VStack(spacing: RailLayout.spacing) {
+      ViewThatFits(in: .vertical) {
+        keysCard
+          .glassCard(radius: corner)
+        ScrollView(.vertical) {
+          keysCard
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .glassCard(radius: corner)
+      }
+      .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) {
+        beside
+      }
+      if !cards.tools.isEmpty {
+        card(cards.tools)
+          .padding(KeyRowLayout.padding)
+          .glassCard(radius: corner)
+      }
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .disabled(!state.isEnabled)
+    .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+    .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
+    .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
+    .modifier(KeyRowPopupLayer())
+    .sensoryFeedback(.selection, trigger: beat?.count ?? .zero) { _, _ in
+      state.haptics
+    }
+    .dynamicTypeSize(...KeyRowLayout.largestText)
+    .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
+    .animation(Motion.strong(Motion.crossFade), value: state.tip)
+  }
+
+  private var cards: RailKeys.Cards {
+    RailKeys.cards(left: state.left, middle: state.middle, right: state.right, side: side)
+  }
+
+  // The keys' card's keys, line by line, inside its padding; its glass is the card's, still or scrolling.
+  private var keysCard: some View {
+    VStack(spacing: .zero) {
+      ForEach(cards.keys.indices, id: \.self) { line in
+        card(cards.keys[line])
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(KeyRowLayout.padding)
+  }
+
+  // A line of keys, one cell each.
+  private func card(_ keys: [KeyRowKey]) -> some View {
+    HStack(spacing: .zero) {
+      ForEach(keys, id: \.self) { each in
+        key(each, width: square, height: nil)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  // More's tray while it is open, else the row's tip while there is one: beside the keys' card, toward the picture,
+  // its foot on the card's.
+  @ViewBuilder private var beside: some View {
+    Group {
+      if state.trayOpen {
+        let lines = KeyRowFit.tray(state.tray, cells: RailLayout.trayColumns)
+        let cell = KeyRowFit.trayCell(width: trayWidth, key: scaled, lines: lines)
+        KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine)) { each, height in
+          key(each, width: cell, height: height)
+        }
+        .fixedSize()
+        .transition(trayMotion)
+      } else if let tip = state.tip {
+        KeyRowTipView(tip: tip) { send(tip.action) }
+          .frame(width: trayWidth / 2)
+          .transition(AnyTransition(OpacityTransition()))
+      }
+    }
+    .alignmentGuide(side == .leading ? .trailing : .leading) { place in
+      side == .leading ? -RailLayout.gap - RailLayout.side : place.width + RailLayout.gap + RailLayout.side
+    }
+  }
+
+  // A key in a cell, or, given a line's height, in More's tray.
+  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, height: CGFloat?) -> some View {
+    if let cap = state.caps([key])
+      .first
+    {
+      face(cap, width: width, trayLine: height)
+        .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
+        .overlay(alignment: .topTrailing) {
+          if key == .more, state.marksMore {
+            Circle()
+              .fill(Color.accentColor)
+              .frame(width: KeyRowLayout.moreDot, height: KeyRowLayout.moreDot)
+              .padding(KeyRowLayout.moreDotInset)
+              .accessibilityHidden(true)
+          }
+        }
+    }
+  }
+
+  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
+    switch cap.face {
+    case .arrows:
+      ArrowJoystickFace(cap: cap, width: width, height: square, lit: beat?.lit, haptics: state.haptics, send: send)
+    case .word, .symbol, .pageArrow, .more:
+      KeyRowKeyFace(
+        cap: cap,
+        width: width,
+        height: trayLine ?? square,
+        haptics: state.haptics,
+        inTray: trayLine != nil,
+        send: send
+      )
+    }
+  }
+
+  // A line of More's tray, taller where a key in it has its name under its face.
+  private func trayLine(_ keys: [KeyRowKey]) -> CGFloat {
+    let named = state.caps(keys)
+      .contains { $0.calloutName != nil }
+    return KeyRowFit.trayLine(key: scaled, named: named)
+  }
+
+  private var trayMotion: AnyTransition {
+    let fade = AnyTransition(OpacityTransition())
+    let anchor: UnitPoint = side == .leading ? .bottomLeading : .bottomTrailing
+    return reduceMotion
+      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.trayScale, anchor: anchor)))
+  }
+
+  // A key's cell, square, at the person's text size.
+  private var square: CGFloat {
+    KeyRowFit.key(scaled)
+  }
+
+  // The glass's corner, as the row's.
+  private var corner: CGFloat {
+    KeyRowFit.height(key: scaled) / 2
+  }
+}

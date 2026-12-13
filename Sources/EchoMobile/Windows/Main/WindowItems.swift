@@ -25,7 +25,12 @@ nonisolated enum WindowItems {
     menuBar: Bool
   ) -> WindowItemsState {
     guard !menuBar else {
-      return WindowItemsState(keys: keys, customize: KeyRowEditorWords.menuItem, pointing: pointing)
+      return WindowItemsState(
+        keys: keys,
+        customize: KeyRowEditorWords.menuItem,
+        pointing: pointing,
+        back: MobileWords.back
+      )
     }
     return WindowItemsState(
       keys: keys,
@@ -34,7 +39,8 @@ nonisolated enum WindowItems {
       keyboardUp: keyboardUp,
       pointing: pointing,
       mac: mac?.items,
-      ownMenu: true
+      ownMenu: true,
+      back: MobileWords.back
     )
   }
 

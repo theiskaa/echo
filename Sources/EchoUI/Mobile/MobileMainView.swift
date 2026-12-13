@@ -29,6 +29,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var rowHeight: CGFloat?
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
+  // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
+  @State private var pageWhole = CGSize.zero
+  // A key's height at the person's text size, which the rail's width follows.
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaledKey = KeyRowLayout.key
 
   /// Creates the window's content.
   ///
@@ -116,10 +120,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .sensoryFeedback(.success, trigger: state.scanReads)
   }
 
-  // The page beside the list: the picture's room, the stage's page over it, and the visit's bar.
+  // The page beside the list: the picture's room, the stage's page over it, and the visit's bar, or beside a picture
+  // that has the page's whole height, the rail in the bar's place.
   private var page: some View {
     ZStack {
       pictureRoom
+      rail
       stage
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -137,6 +143,16 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       ground
         .ignoresSafeArea()
     }
+    // The page's whole size: its own and its safe area's, which the bar's room is part of while it shows.
+    .onGeometryChange(for: CGSize.self) { proxy in
+      let insets = proxy.safeAreaInsets
+      return CGSize(
+        width: proxy.size.width + insets.leading + insets.trailing,
+        height: proxy.size.height + insets.top + insets.bottom
+      )
+    } action: { size in
+      pageWhole = size
+    }
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
     } action: { width in
@@ -148,6 +164,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     #if os(iOS)
       .toolbarBackground(Palette.page, for: .navigationBar)
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
+      // Beside a picture at the page's whole height the rail holds what the bar would.
+      .toolbarVisibility(stand == nil ? .automatic : .hidden, for: .navigationBar)
     #endif
     .toolbar {
       if let bar = state.bar {
@@ -172,6 +190,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       PictureCard(
         state: state.picture,
         cover: room.cover,
+        besideRail: stand != nil,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) }
       ) {
@@ -193,7 +212,54 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       loneStrip
     }
     .padding(cardInsets)
-    .ignoresSafeArea(edges: [.horizontal, .bottom])
+    .ignoresSafeArea(edges: stand == nil ? [.horizontal, .bottom] : .all)
+  }
+
+  // The rail beside a picture at the page's whole height, where the page gives the picture more room that way.
+  @ViewBuilder private var rail: some View {
+    if let stand, let bar = state.bar {
+      ZStack(alignment: .topLeading) {
+        Color.clear
+        StageRail(
+          bar: bar,
+          items: state.windowItems,
+          keys: state.keys,
+          watching: state.picture?.watching,
+          side: stand.side,
+          trayWidth: stand.picture.width * RailLayout.trayShare,
+          keyboardUp: keyboardRoom > .zero,
+          send: send
+        )
+        .coordinateSpace(KeyRowLayout.room)
+        .frame(width: stand.rail.width, height: stand.rail.height)
+        .offset(x: stand.rail.minX, y: stand.rail.minY)
+        .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
+      }
+      .ignoresSafeArea()
+    }
+  }
+
+  // Where the picture and the rail stand where the page gives the picture more room beside a rail than under the bar,
+  // with the keys row at its foot (``StageStand``); nil while they stand under the bar, and while no picture shows.
+  private var stand: StageStand? {
+    guard showsPicture, state.bar != nil else {
+      return nil
+    }
+    return StageStand.rail(
+      page: pageWhole,
+      insets: windowInsets,
+      key: scaledKey,
+      row: KeyRowFit.height(key: scaledKey),
+      leftHanded: state.picture?.padPlaces.leftHanded ?? false,
+      toEdge: zoomed
+    )
+  }
+
+  // Whether the picture rests zoomed past Fit, where its room runs to the page's outer edge beside the rail: only once
+  // a zoom rests, so the room never changes under a zoom on its way.
+  private var zoomed: Bool {
+    let past = state.picture?.shownHeight != nil || state.picture?.chrome.scale == .actual
+    return past && state.picture?.zoomMoves != true
   }
 
   // The columns in sight, as the state has them; the person's change of them is sent.
@@ -244,7 +310,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The keys row, as wide as the picture's room, whose layout stands it across the room's foot, with the strip of typed
   // text above it, under the row's tip and More's tray. Its height is its own, measured as it lays out.
   @ViewBuilder private var keyRow: some View {
-    if let keys = state.keys {
+    if showsRow, let keys = state.keys {
       KeyRow(state: keys, send: { send(.keys($0)) }, strip: strip)
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
@@ -286,9 +352,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.stage.isListPage ? Palette.listGround : Palette.page
   }
 
-  // The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more.
+  // The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more; beside
+  // the rail, its room on the page.
   private var cardInsets: EdgeInsets {
-    EdgeInsets(
+    if let stand {
+      return EdgeInsets(
+        top: stand.picture.minY,
+        leading: stand.picture.minX,
+        bottom: pageWhole.height - stand.picture.maxY,
+        trailing: pageWhole.width - stand.picture.maxX
+      )
+    }
+    return EdgeInsets(
       top: 0,
       leading: max(WindowChrome.cardInset, windowInsets.leading),
       bottom: max(WindowChrome.cardInset, windowInsets.bottom),
@@ -308,7 +383,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       whole: wholeRoom,
       row: showsRow ? rowHeight : nil,
       keyboard: keyboardReach,
-      strip: stripRoom
+      strip: stripRoom,
+      rail: stand?.side
     )
   }
 
@@ -318,8 +394,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.picture?.chrome.scale != .actual || state.picture?.zoomedPad != nil
   }
 
+  // Whether the keys row stands at the picture's foot: while it shows, under the bar, and beside the rail while Echo's
+  // keyboard is up, which the keys move onto from the rail.
   private var showsRow: Bool {
-    state.keys != nil
+    state.keys != nil && (stand == nil || keyboardRoom > .zero)
   }
 
   // Whether the picture's card has risen, its top under the bar.
