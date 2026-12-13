@@ -20,6 +20,8 @@ extension Picture {
     /// The viewer asks for at most this many new pictures a second, from now on; a kept picture's next session starts
     /// at 60.
     case cap(FrameCap)
+    /// The session passed a frame on to the link: the next may be made.
+    case passedOn
   }
 
   /// Deals with something the session heard, in the order it was heard.
@@ -49,6 +51,8 @@ extension Picture {
       line.schedule.requestKeyFrame()
     case .cap(let cap):
       line.schedule.cap(cap)
+    case .passedOn:
+      break
     }
     proceed()
   }

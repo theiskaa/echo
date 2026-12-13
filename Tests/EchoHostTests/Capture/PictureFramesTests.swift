@@ -17,6 +17,7 @@ struct PictureFramesTests {
   // The next frame, acknowledged as a viewer would.
   private func next(of picture: Picture, on frames: inout FrameQueue<EncodedFrame>.Iterator) async -> EncodedFrame? {
     let frame = await frames.next(isolation: #isolation)
+    frames.passedOn()
     if let frame {
       picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))
     }
@@ -124,6 +125,50 @@ struct PictureFramesTests {
     let sent = streams.encodes
     await streams.capture(from: 1)
     #expect(streams.encodes == sent)
+    await picture.finish()
+  }
+
+  @Test("while a frame waits for the link to take it none is encoded, and once it is passed on the newest capture goes")
+  func waitsForTheLink() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.now.withLock { $0 = 10 }
+    await streams.capture(from: 1)
+    await streams.drained(1)
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    streams.now.withLock { $0 = 30 }
+    await streams.capture(from: 1)
+    await streams.drained(1)
+    #expect(streams.encodes == 1)
+    #expect(ends.frames.count == 1)
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 10)
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 30)
+    #expect(streams.encodes == 2)
+    await picture.finish()
+  }
+
+  @Test("a key frame takes the place of a frame still waiting for the link, which never goes and stops counting")
+  func keyTakesThePlace() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    let started = try await picture.start(for: viewport)
+    streams.now.withLock { $0 = 10 }
+    await streams.capture(from: 1)
+    #expect(await next(of: picture, on: &frames)?.isKey == true)
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    await streams.drained(1)
+    #expect(ends.frames.count == 1)
+    picture.hear(.keyFrame(started.generation))
+    await eventually { ends.frames.dropped == 1 }
+    let key = await next(of: picture, on: &frames)
+    #expect(key?.isKey == true)
+    #expect(key?.capturedAt == 20)
+    #expect(ends.frames.dropped == 1)
     await picture.finish()
   }
 }

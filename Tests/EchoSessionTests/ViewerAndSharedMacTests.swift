@@ -17,7 +17,7 @@ struct ViewerAndSharedMacTests {
   func acknowledged() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -105,7 +105,7 @@ struct ViewerAndSharedMacTests {
     let viewerIdentity = Identity.sample("Home")
     let (viewer, host, close) = Link.memoryPair(viewer: viewerIdentity.keyHash, host: hostIdentity.keyHash)
     let started = Mutex<[Viewport]>([])
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -185,7 +185,7 @@ struct ViewerAndSharedMacTests {
   func droppedFolder() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -303,7 +303,7 @@ struct ViewerAndSharedMacTests {
   func copiedThere() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -414,7 +414,7 @@ struct ViewerAndSharedMacTests {
 
   // A screen that shows nothing, and hands that take no input: a session about files alone.
   private static func stillScreen() -> (capturing: Capturing, posting: Posting) {
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let capturing = Capturing(

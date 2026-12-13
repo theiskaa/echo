@@ -2,21 +2,21 @@ import EchoLink
 import EchoWire
 import Foundation
 
-// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats.
+// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats. A key
+// frame that arrives while frames wait to be decoded takes their place, so a decoder that fell behind catches up at
+// once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
   // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it.
   nonisolated func receive(
     _ link: Link,
-    into decode: FrameQueue<(Frame, FrameRecord)>,
-    counting backlog: FrameBacklog
+    into decode: FrameQueue<(Frame, FrameRecord)>
   ) async throws(LinkError) {
     while true {
       let frame = try await link.video.receive()
       let received = HostTime.now()
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       arrivals.arrived(at: HostTime.now())
-      backlog.arrived()
       let record = FrameRecord(frame, received: received)
       measure.arrived(frame, at: received, bytes: record.bytes)
       decode.put((frame, record))
@@ -26,16 +26,22 @@ extension ViewerSession {
   // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn.
   nonisolated func decode(
     _ frames: FrameQueue<(Frame, FrameRecord)>,
-    counted backlog: FrameBacklog,
     on link: Link,
     shown: AsyncStream<(FrameRecord, UInt64, UInt64)>.Continuation
   ) async throws(LinkError) {
     for await (frame, record) in frames {
-      let newest = backlog.take()
+      let waiting = frames.count
+      let newest = FrameBacklog.draws(behind: waiting)
       if !newest {
         arrivals.skipped()
       }
-      measure.decoding(received: record.received, began: HostTime.now(), waiting: frames.count, drawn: newest)
+      measure.decoding(
+        received: record.received,
+        began: HostTime.now(),
+        waiting: waiting,
+        drawn: newest,
+        dropped: frames.dropped
+      )
       try await show(frame, record, newest: newest, on: link) { decoded, presented in
         shown.yield((record, decoded, presented))
       }

@@ -88,4 +88,17 @@ struct ModelledLinkTests {
     #expect(run.worstDelay < 1_000)
     #expect(run.lastDelay < 110)
   }
+
+  @Test("a link whose own buffer fills as its rate falls tenfold never has frames waiting behind the one it takes")
+  func bufferFills() {
+    var link = ModelledLink(bytesPerSecond: 3_000_000, oneWay: 10 * Self.millisecond)
+    link.slows = (after: 6, bytesPerSecond: 300_000)
+    link.buffer = 32_000
+    let run = link.scroll(changed: Self.scroll, seconds: 12)
+    // Making frames while one waited left them waiting up to 233 ms at the p95, four at once, and 797 ms late at
+    // worst.
+    #expect(run.deepest <= 1)
+    #expect(run.slowWait < 20)
+    #expect(run.worstDelay < 500)
+  }
 }

@@ -7,7 +7,7 @@ extension Capturing {
   /// A screen that starts a picture for any viewport and never sends a frame: for a session tested for its control
   /// lane alone.
   static var still: Capturing {
-    let frames = FrameQueue<EncodedFrame>()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     return Capturing(
       displays: { Displays(firstOf: []) },

@@ -105,6 +105,8 @@ extension HostSession {
       let handing = HostTime.now()
       try await link.video.send(frame)
       let handed = HostTime.now()
+      // The link has it: the picture may make the next.
+      capturing.frames.passedOn()
       if LinkEstimate.isBlocked(waited: handed - handing) {
         capturing.blocked(handed)
       }
@@ -116,7 +118,7 @@ extension HostSession {
       if let line = measure.line(at: handing) {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }
-      measure.left(encoded, handing: handing, handed: handed, waiting: waiting)
+      measure.left(encoded, handing: handing, handed: handed, waiting: waiting, dropped: capturing.frames.dropped)
     }
   }
 

@@ -31,6 +31,9 @@ struct HostMeasure {
   private var slowest = Int.max
   private var fastest = 0
   private var inFlight = 0
+  // How many frames waiting for the link a key frame took the place of, so far, and as the last line was made.
+  private var dropped = 0
+  private var droppedBefore = 0
 
   /// A frame the link took.
   ///
@@ -39,7 +42,9 @@ struct HostMeasure {
   ///   - handing: When handing it to the link began.
   ///   - handed: When the link took it.
   ///   - waiting: How many frames still waited behind it as it was taken.
-  mutating func left(_ frame: EncodedFrame, handing: UInt64, handed: UInt64, waiting: Int) {
+  ///   - dropped: How many frames waiting for the link a key frame took the place of, so far.
+  mutating func left(_ frame: EncodedFrame, handing: UInt64, handed: UInt64, waiting: Int, dropped: Int = 0) {
+    self.dropped = dropped
     let notes = frame.notes
     run = run ?? String(frame.capturedAt, radix: 16)
     since = since ?? handing
@@ -94,7 +99,7 @@ struct HostMeasure {
       + "flight=\(inFlight / Self.kilobyte)"
     let counts =
       "frames=\(frames) keys=\(keys) repairs=\(repairs) kb=\(bytes / Self.kilobyte) "
-      + "largest=\(largest / Self.kilobyte)"
+      + "largest=\(largest / Self.kilobyte) dropped=\(dropped - droppedBefore)"
     let stages =
       "held=\(held.line) encode=\(encode.line) wait=\(wait.line) handing=\(handover.line) age=\(age.line) "
       + "behind=\(behind.line) qp=\(quantizers.line)"
@@ -104,6 +109,7 @@ struct HostMeasure {
   }
 
   private mutating func clear() {
+    droppedBefore = dropped
     since = nil
     frames = 0
     keys = 0

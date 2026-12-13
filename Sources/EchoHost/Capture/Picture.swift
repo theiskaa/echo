@@ -60,7 +60,11 @@ actor Picture {
   nonisolated func attach() -> (
     frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
   ) {
-    let frames = FrameQueue<EncodedFrame>()
+    // A frame the session passed on to the link wakes the picture, which makes none while one is outstanding.
+    let frames = FrameQueue<EncodedFrame>(
+      startsAfresh: { $0.isKey },
+      passedOn: { [weak self] in self?.hear(.passedOn) }
+    )
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (restarts, restart) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let last = outputs.withLock { outputs in
@@ -396,11 +400,19 @@ actor Picture {
     notify?.yield(notice)
   }
 
-  /// Hands a frame to the session.
+  /// How many encoded frames the session hasn't yet passed on to the link, waiting or being handed over.
+  var leaving: Int {
+    outputs.withLock { $0?.frames.outstanding } ?? 0
+  }
+
+  /// Hands a frame to the session. A key frame takes the place of frames still waiting for the link, which then never
+  /// leave and stop counting.
   ///
   /// - Parameter frame: The frame.
   func emit(_ frame: EncodedFrame) {
     let output = outputs.withLock { $0?.frames }
-    output?.put(frame)
+    for left in output?.put(frame) ?? [] {
+      line.schedule.superseded(left.id)
+    }
   }
 }

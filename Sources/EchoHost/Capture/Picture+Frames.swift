@@ -31,7 +31,7 @@ extension Picture {
 
   /// Does what the frame line says comes next: an encode, or a wait for its moment.
   func proceed() {
-    switch line.next(at: streaming.now()) {
+    switch line.next(at: streaming.now(), leaving: leaving) {
     case .encode(let held, let encoder, let request, let step):
       encode(held, with: encoder, as: request, for: step)
     case .wait(let until):

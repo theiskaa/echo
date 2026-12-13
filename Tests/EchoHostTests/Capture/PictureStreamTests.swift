@@ -25,6 +25,7 @@ struct PictureStreamTests {
   ) async -> EncodedFrame? {
     await streams.capture(from: stream, width: width, height: height)
     let frame = await frames.next(isolation: #isolation)
+    frames.passedOn()
     if let frame {
       picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))
     }

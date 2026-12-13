@@ -28,6 +28,13 @@ struct ModelledLink {
     var ahead: Int
     /// From the end of the scroll until a sharpening step at sharp text arrived, in milliseconds; nil if none did.
     var sharpAfter: Double?
+    /// The time from capture to arrival a twentieth of new pictures took longer than, in milliseconds.
+    var slowDelay: Double
+    /// The median and the p95 time a new picture waited, encoded, for the link to begin taking it, in milliseconds.
+    var wait: Double
+    var slowWait: Double
+    /// The most frames that waited for the link at once.
+    var deepest: Int
   }
 
   /// A Wi-Fi radio that holds what crosses it and lets it go in clumps, as a Mac on crowded 2.4 GHz Wi-Fi does: its
@@ -67,6 +74,9 @@ struct ModelledLink {
   var radio: Radio?
   /// The link's rate from this many seconds into the scroll on, as a link that becomes slow or full.
   var slows: (after: UInt64, bytesPerSecond: Double)?
+  /// How many bytes the link's own send buffer holds beyond what crosses it: handing a frame over waits until it fits,
+  /// while the frames after it wait their turn. Nil: the link takes every frame at once.
+  var buffer: Int?
 
   /// Scrolls `changed` pixels every capture for `seconds`, after a still moment, then holds still, and reports the
   /// last part of the scroll and how soon the still picture went sharp.

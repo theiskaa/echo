@@ -24,7 +24,7 @@ final class FakeScreen: Sendable {
   let failedListings = Mutex(0)
   /// How many listings find no display, as while the display sleeps, before they find one.
   let emptyListings = Mutex(0)
-  private let frames = FrameQueue<EncodedFrame>()
+  private let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
   private let notify: AsyncStream<Notice>.Continuation
   private let notices: AsyncStream<Notice>
   private let ids = Mutex<UInt32>(0)

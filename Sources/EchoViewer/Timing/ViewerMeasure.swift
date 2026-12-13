@@ -26,6 +26,8 @@ final class ViewerMeasure: Sendable {
     var largest = 0
     var unaligned = 0
     var skipped = 0
+    var dropped = 0
+    var droppedBefore = 0
     var transit = Spread(.time)
     var age = Spread(.time)
     var queued = Spread(.time)
@@ -87,8 +89,10 @@ final class ViewerMeasure: Sendable {
   ///   - began: When its decode began.
   ///   - waiting: How many frames waited behind it.
   ///   - drawn: Whether it is drawn, not skipped for newer ones waiting.
-  func decoding(received: UInt64, began: UInt64, waiting: Int, drawn: Bool) {
+  ///   - dropped: How many frames waiting to be decoded a key frame took the place of, so far.
+  func decoding(received: UInt64, began: UInt64, waiting: Int, drawn: Bool, dropped: Int = 0) {
     counts.withLock { counts in
+      counts.dropped = dropped
       counts.queued.add(began > received ? began - received : 0)
       counts.behind.add(UInt64(waiting))
       counts.skipped += drawn ? 0 : 1
@@ -142,15 +146,18 @@ final class ViewerMeasure: Sendable {
     let span = (now - min(now, since)) / 1_000_000
     let tally =
       "frames=\(counts.frames) keys=\(counts.keys) repairs=\(counts.repairs) kb=\(counts.bytes / kilobyte) "
-      + "largest=\(counts.largest / kilobyte) skipped=\(counts.skipped) unaligned=\(counts.unaligned)"
+      + "largest=\(counts.largest / kilobyte) skipped=\(counts.skipped) dropped=\(counts.dropped - counts.droppedBefore) "
+      + "unaligned=\(counts.unaligned)"
     let stages =
       "transit=\(counts.transit.line) age=\(counts.age.line) queued=\(counts.queued.line) "
       + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
       + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line)"
-    let offset = counts.offset
+    let kept = (offset: counts.offset, dropped: counts.dropped)
     counts = Counts()
     counts.run = run
-    counts.offset = offset
+    counts.offset = kept.offset
+    counts.dropped = kept.dropped
+    counts.droppedBefore = kept.dropped
     return "run=\(run) side=viewer span=\(span) \(tally) \(stages)"
   }
 
