@@ -79,9 +79,11 @@ final class StagePane {
   @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for its first picture, then for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
-  // Counts each generation placed and each display switched to, so what a wait for pictures tells, or a timer set for
-  // it, acts only while what it was for is still the latest.
+  // Counts each generation placed and each display switched to or resized, so what a wait for pictures tells, or a
+  // timer set for it, acts only while what it was for is still the latest.
   @ObservationIgnored var placings = 0
+  // The placing a wait for a display's start counts from, while one runs.
+  @ObservationIgnored var startAwaited: Int?
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation showed it, and only over its own display.
   @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
@@ -320,7 +322,7 @@ final class StagePane {
     region = nil
     pictures = nil
     forgetPictures()
-    stage.stillsGone()
+    stills.forget(over: metalLayer)
     ask.forget()
     moving = MoveAsk()
     place = nil
@@ -331,9 +333,13 @@ final class StagePane {
     restand()
   }
 
-  /// A new session began, which knows no size yet, and whose first focus only says where things stand.
+  /// A new session began, which knows no size yet, whose Mac may number its pictures afresh, and whose first focus
+  /// only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
+  /// against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
+    drawn.newSession()
+    waitAfresh(forStart: false)
     input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
@@ -375,12 +381,12 @@ final class StagePane {
   /// kept zoom, else at Fit, about its kept middle even at the same size; the home's still of the one before goes,
   /// with every still the stage stands of it. What moved the view, the waits for the Mac's focus and for a
   /// generation's pictures, and the caret of the display before all stop. Switched from a display shown, the layer
-  /// hides until the new display's first picture is drawn, and what lands at a place waits until the Mac starts the
-  /// new display (``DisplayFence``), asking the Mac again while it starts none (``awaitStart(tries:)``). A new size of
-  /// the display shown lets go of the stills of its old size, which would stretch over the new, and hides the layer
-  /// until a new picture of the generation placed is drawn, not the one before drawn again, which the Mac is asked
-  /// for afresh: the stage may ask the same size of it, which it would otherwise never tell again, and the Mac may go
-  /// on with the same generation.
+  /// hides until the new display's first picture is drawn, and what lands at a place waits until then
+  /// (``DisplayFence``), asking the Mac again while it starts none (``awaitStart(tries:)``). A new size of the display
+  /// shown lets go of the stills of its old size, which would stretch over the new, and hides the layer, and what lands
+  /// at a place waits, until a new picture of the generation placed is drawn, not the one before drawn again, which
+  /// the Mac is asked for afresh: the stage may ask the same size of it, which it would otherwise never tell again, and
+  /// the Mac may go on with the same generation.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
@@ -403,15 +409,22 @@ final class StagePane {
         input.fence.awaitDisplay()
         awaitStart()
       } else {
-        stage.stillsGone()
+        stills.forget(over: metalLayer)
       }
     } else if let shape, pixels != shape {
       let now = drawn.now()
       let placed = parts.last?.generation ?? now.tag?.generation ?? now.awaited
-      let stale = now.tag.flatMap { $0.generation == placed ? $0.frame : nil }
+      // Every frame of it drawn so far, even through a size before, is of a size gone.
+      let stale = placed.flatMap(drawn.lastFrame(of:))
       forgetPictures()
       stills.blank(over: metalLayer)
+      input.fence.awaitDisplay()
+      input.forgetPlaces()
+      // A reveal of a frame drawn before, still on its way to the main actor, no longer counts.
+      placings &+= 1
       if let placed {
+        // The Mac may go on with the same generation, which the home's still is made of again.
+        still.shows(placed)
         awaitPictures(of: placed, after: stale)
       }
       report.ask()
@@ -620,9 +633,11 @@ final class StagePane {
     }
   }
 
-  // A visit begins, or begins again: it knows no display yet, and tells its size afresh.
+  // A visit begins, or begins again: it knows no display yet, and tells its size afresh. A resizing by hand whose end
+  // was never said holds it no longer.
   private func newVisit() {
     visits &+= 1
+    report.release(.resizing)
     report.newVisit()
     display = nil
   }

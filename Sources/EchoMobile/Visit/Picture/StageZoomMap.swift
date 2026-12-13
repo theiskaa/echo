@@ -66,12 +66,11 @@
     ///   - reduceMotion: Whether the person asked for less motion.
     func show(_ shown: CGRect, display: CGSize, corner: CGPoint, reduceMotion: Bool) {
       let size = ZoomMap.size(display)
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      frame = CGRect(x: corner.x - size.width, y: corner.y, width: size.width, height: size.height)
-      part.frame = ZoomMap.part(shown, in: size)
-      linePush()
-      CATransaction.commit()
+      CALayer.atOnce {
+        frame = CGRect(x: corner.x - size.width, y: corner.y, width: size.width, height: size.height)
+        part.frame = ZoomMap.part(shown, in: size)
+        linePush()
+      }
       guard !shows else {
         return
       }
@@ -127,10 +126,9 @@
         return
       }
       pushing = way
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      linePush()
-      CATransaction.commit()
+      CALayer.atOnce {
+        linePush()
+      }
     }
 
     override func tintColorDidChange() {

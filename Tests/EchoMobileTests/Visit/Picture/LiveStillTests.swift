@@ -42,6 +42,24 @@ struct LiveStillTests {
     #expect(still.layer.contents != nil)
   }
 
+  @Test("a picture that can't be made into a still leaves the last still in its tile, and a later one replaces it")
+  func unmadeStillKeepsTheLast() async throws {
+    let clock = ManualClock()
+    let (drawn, still) = try showing(clock)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents != nil }
+    let first = still.layer.contents as AnyObject?
+    drawn.drew(try Self.unconvertible(), PictureTag(generation: 1, frame: 2, qp: 22))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HomeLive.beat)
+    await eventually { clock.sleeping == 1 }
+    #expect(still.layer.contents as AnyObject? === first)
+    drawn.drew(try Self.decoded(), PictureTag(generation: 1, frame: 3, qp: 22))
+    clock.advance(by: HomeLive.beat)
+    await eventually { still.layer.contents as AnyObject? !== first }
+    #expect(still.layer.contents != nil)
+  }
+
   @Test("a still is no larger than its tile's pixels")
   func noLargerThanTile() async throws {
     let sample = try #require(await LiveStill.scaled(nil, sample: try Self.sample(), to: tile))
@@ -167,6 +185,20 @@ struct LiveStillTests {
     #expect(pane.drawn.last().image == nil)
   }
 
+  @Test("a new size of the display shown makes a still again of the generation the Mac goes on with")
+  func newSizeKeepsGeneration() async throws {
+    let clock = ManualClock()
+    let pane = try await paneShowing(clock)
+    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1260, pointWidth: 1008, pointHeight: 630)
+    pane.show(display: scaled)
+    #expect(pane.still.layer.contents == nil)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 2, qp: 22))
+    // The still's beat alone: the first picture of the new size took the wait for it away.
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HomeLive.beat)
+    await eventually { pane.still.layer.contents != nil }
+  }
+
   @Test("a picture of the display before, drawn late, makes no still, and the new display's first one does")
   func lateFrameOfDisplayBeforeSkipped() async throws {
     let clock = ManualClock()
@@ -260,6 +292,13 @@ struct LiveStillTests {
     context.setFillColor(red: 0.3, green: 0.3, blue: 0.8, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: 2880, height: 1800))
     return try #require(context.makeImage())
+  }
+
+  // A picture in a format no still is made of, as one a decoder might hand over that can't be converted.
+  private nonisolated static func unconvertible() throws -> CVPixelBuffer {
+    var made: CVPixelBuffer?
+    CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_TwoComponent8, nil, &made)
+    return try #require(made)
   }
 
   // A picture as the decoder hands one over, the size of a 5K display, wider for its height than the tile, light all

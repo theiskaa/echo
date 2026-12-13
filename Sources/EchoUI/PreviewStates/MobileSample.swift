@@ -168,7 +168,7 @@
       case .scan(.cancel):
         state.scan = nil
       case .scan(.typeName):
-        state.scan?.typesName = true
+        state.scan?.nameAsks += 1
       case .skipLesson:
         state.picture?.lesson = nil
       case .showLesson:

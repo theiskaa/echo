@@ -13,9 +13,9 @@ public struct ScanSheetState: Equatable, Sendable {
   /// "Type Your Mac's Name", under how to scan: the other way in, in sight at the camera's height; nil while the
   /// camera doesn't show.
   public var typeName: String?
-  /// Whether the person chose to type a Mac's name: the sheet stands at its full height and the field for it takes
-  /// the keyboard.
-  public var typesName: Bool
+  /// How many times the person chose to type a Mac's name since the sheet went up: each time the sheet stands at its
+  /// full height and the field for it takes the keyboard.
+  public var nameAsks: Int
   /// The other ways to add a Mac: why the camera can't scan where it can't, the Macs found nearby, a Mac by its name,
   /// and where to get Echo for the Mac.
   public var page: AddMacPageState
@@ -31,7 +31,7 @@ public struct ScanSheetState: Equatable, Sendable {
     camera: Bool,
     under: ScanUnder,
     typeName: String? = nil,
-    typesName: Bool = false,
+    nameAsks: Int = 0,
     page: AddMacPageState,
     opensLarge: Bool = false,
     wait: ScanWaitState? = nil
@@ -41,7 +41,7 @@ public struct ScanSheetState: Equatable, Sendable {
     self.camera = camera
     self.under = under
     self.typeName = typeName
-    self.typesName = typesName
+    self.nameAsks = nameAsks
     self.page = page
     self.opensLarge = opensLarge
     self.wait = wait

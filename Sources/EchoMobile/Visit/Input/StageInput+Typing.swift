@@ -40,18 +40,14 @@ extension StageInput {
       }
       return
     }
-    logged("insertText", typed: text) {
-      go(buffer.insert(text))
-    }
+    go(buffer.insert(text))
   }
 
   /// Text written into Line's line as it is, line breaks and all, as a paste writes it.
   ///
   /// - Parameter text: The text.
   func writeLine(_ text: String) {
-    logged("insertText", typed: text) {
-      go(buffer.insert(text))
-    }
+    go(buffer.insert(text))
   }
 
   /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
@@ -68,11 +64,9 @@ extension StageInput {
     guard deletesOnMac || !buffer.unsent.isEmpty else {
       return
     }
-    logged("deleteBackward") {
-      let waited = !buffer.unsent.isEmpty
-      go(buffer.deleteBackward())
-      emptiedWaiting = waited && buffer.unsent.isEmpty
-    }
+    let waited = !buffer.unsent.isEmpty
+    go(buffer.deleteBackward())
+    emptiedWaiting = waited && buffer.unsent.isEmpty
   }
 
   /// The keyboard replaced `range` of its text with `text`.
@@ -84,9 +78,7 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
-    logged("replace", typed: text, range: range) {
-      go(buffer.replace(range, with: text, deleting: keys.deleteRun.isRunning))
-    }
+    go(buffer.replace(range, with: text, deleting: keys.deleteRun.isRunning))
   }
 
   /// An input method composes `text`, with its own selection inside it.
@@ -108,9 +100,8 @@ extension StageInput {
   ///
   /// - Parameter range: The selection, in UTF-16 units of its text.
   func selectTyped(_ range: Range<Int>) {
-    logged("select", range: range) {
-      buffer.select(range)
-    }
+    buffer.select(range)
+    showTyped()
   }
 
   /// Whether the person dictates, whose words wait in the strip until Send and never fix what was sent.
@@ -295,34 +286,6 @@ extension StageInput {
     }
     return down
   }
-
-  // Does what the keyboard called for. In a debug build it also logs the call, for measuring on a device how the
-  // keyboard calls while its Delete is held: when, whether the text input had text, the length of what it typed and of
-  // the range it named, whether that range reached what was sent, and the Delete run (number and call) before and
-  // after. Never what was typed, and nothing in a build that ships, which only does the call.
-  private func logged(_ call: StaticString, typed: String = "", range: Range<Int>? = nil, _ body: () -> Void) {
-    #if DEBUG
-      let length = typed.utf16.count
-      let hadText = keyboardStart < buffer.length
-      let reachesTail = range.map { $0.lowerBound < buffer.tail.utf16.count } ?? false
-      let before = keys.deleteRun
-      let at = elapsed() / .milliseconds(1)
-    #endif
-    body()
-    #if DEBUG
-      let after = keys.deleteRun
-      Log.stage.notice(
-        "Typing \(String(describing: call), privacy: .public) at \(at, format: .fixed(precision: 1), privacy: .public) ms: hasText \(hadText, privacy: .public), typed \(length, privacy: .public), range \(range?.count ?? 0, privacy: .public) reaching sent \(reachesTail, privacy: .public), Delete run \(Self.run(before), privacy: .public) then \(Self.run(after), privacy: .public)"
-      )
-    #endif
-  }
-
-  #if DEBUG
-    // A Delete run as the log reads it: its number and how many calls it had, or none.
-    private static func run(_ run: DeleteRun) -> String {
-      run.isRunning ? "\(run.runs).\(run.calls)" : "none"
-    }
-  #endif
 
   /// What the strip shows, said only as it changes.
   func showTyped() {

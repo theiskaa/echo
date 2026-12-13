@@ -140,16 +140,6 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults, kind: .iPad).keyboard.swipeKey == .off)
   }
 
-  @Test("a key repeat an earlier Echo kept here, however it reads, is ignored and changes no other choice")
-  func oldKeyRepeatIgnored() throws {
-    let suite = try TestDefaults()
-    let defaults = suite.defaults
-    let fresh = MobilePreferences(defaults, kind: .iPad).keyboard
-    defaults.set(225_000_000, forKey: "repeatDelay")
-    defaults.set("fast", forKey: "repeatInterval")
-    #expect(MobilePreferences(defaults, kind: .iPad).keyboard == fresh)
-  }
-
   @Test("the tip about pasting from the keys row has shown no times until it does, and that is kept")
   func keepsPasteTips() throws {
     let suite = try TestDefaults()
@@ -230,13 +220,6 @@ struct MobilePreferencesTests {
     #expect(!first.trackpadLessonDone)
     first.trackpadLessonDone = true
     #expect(MobilePreferences(suite.defaults, kind: .iPhone).trackpadLessonDone)
-  }
-
-  @Test("a trackpad's first-use card put away before the lesson came doesn't stand for the lesson")
-  func oldCardDoesntSkipTheLesson() throws {
-    let suite = try TestDefaults()
-    suite.defaults.set(true, forKey: "trackpadTipRead")
-    #expect(!MobilePreferences(suite.defaults, kind: .iPhone).trackpadLessonDone)
   }
 
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")

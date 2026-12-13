@@ -12,7 +12,9 @@
   /// each generation's own pixels, so what a zoom shows can be read, and are kept as a stream's are, so the stills
   /// the stage stands meanwhile can be looked at on a simulator. They reach the layer through a gate by generation, as
   /// a session's do. Where the stage switches displays, a picture of the generation before still lands a moment after
-  /// each ask, as one already on its way over a network would.
+  /// each ask, as one already on its way over a network would. Its pictures are drawn straight into the layer, never
+  /// decoded, rendered or presented as a session's are: a sample proves where pictures stand and when, never that a
+  /// device's decoder, renderer or display shows them.
   @MainActor
   final class SampleStream {
     private weak var pane: StagePane?
@@ -161,10 +163,9 @@
       let tag = PictureTag(generation: generation, frame: frames, qp: qp, isKey: key, isSharpening: sharpening)
       // At once, as a stream's picture lands, never with a layer's implicit fade from the picture before.
       let went = gate.passes(generation) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        pane.metalLayer.contents = image
-        CATransaction.commit()
+        CALayer.atOnce {
+          pane.metalLayer.contents = image
+        }
       }
       if went {
         pane.drawn.drew(image, tag)

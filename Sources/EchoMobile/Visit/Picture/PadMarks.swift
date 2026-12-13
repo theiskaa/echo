@@ -58,7 +58,7 @@
       let ink = dragging ? tint : UIColor(dark ? Palette.contactInkDark : Palette.contactInkLight)
       let strengths = dark ? Palette.contactDark : Palette.contactLight
       front()
-      at {
+      CALayer.atOnce {
         room.frame = pad
         for (finger, point) in fingers {
           let here = CGPoint(x: point.x - pad.minX, y: point.y - pad.minY)
@@ -102,7 +102,7 @@
       ring.lineWidth = TouchLayout.cursorEdge
       ring.position = CGPoint(x: point.x - pad.minX, y: point.y - pad.minY)
       front()
-      at {
+      CALayer.atOnce {
         room.frame = pad
         for layer in [corner, arc, ring] {
           room.addSublayer(layer)
@@ -202,14 +202,6 @@
       if let stage, stage.layer.sublayers?.last !== room {
         stage.layer.addSublayer(room)
       }
-    }
-
-    // Changes take effect at once, without the implicit animation a sublayer's changes get.
-    private func at(_ change: () -> Void) {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      change()
-      CATransaction.commit()
     }
   }
 #endif

@@ -313,7 +313,7 @@ enum MobilePresenter {
       camera: scan.showsCamera,
       under: under,
       typeName: scan.showsCamera ? MobileWords.typeName : nil,
-      typesName: scan.typesName,
+      nameAsks: scan.nameAsks,
       page: page,
       opensLarge: scan.opensLarge,
       wait: wait

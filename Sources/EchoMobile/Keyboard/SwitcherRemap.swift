@@ -44,7 +44,8 @@ nonisolated struct SwitcherRemap: Equatable {
         return []
       }
       remapping = false
-      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting(.option))
+      // The ⌘ going up is no longer down, as a ⌘ the row holds for the next key isn't yet.
+      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting([.option, .command]))
     }
     if key.code == KeyCode.leftCommand {
       return []
@@ -59,15 +60,6 @@ nonisolated struct SwitcherRemap: Equatable {
   /// - Returns: Whether it is.
   static func remaps(_ code: UInt16) -> Bool {
     starters.contains(code)
-  }
-
-  /// The ⌥ keys are no longer followed, as their ups go elsewhere: a remap under way ends, ⌘ coming up on the Mac in
-  /// ⌥'s place.
-  ///
-  /// - Returns: The keys to send.
-  mutating func release() -> [Key] {
-    defer { letGo() }
-    return remapping ? Self.keys(KeyCode.leftCommand, down: false, []) : []
   }
 
   /// Everything was let go on the Mac: a remap under way ends there, and the ⌥ keys still held here are no longer held

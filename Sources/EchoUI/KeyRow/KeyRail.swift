@@ -90,7 +90,7 @@ struct KeyRail: View {
       } else if state.trayOpen {
         let lines = KeyRowFit.tray(state.tray, cells: RailLayout.trayColumns)
         let cell = KeyRowFit.trayCell(width: trayWidth, key: scaled, lines: lines)
-        KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine)) { each, height in
+        KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine), send: send) { each, height, _ in
           key(each, width: cell, height: height)
         }
         .fixedSize()

@@ -26,6 +26,7 @@ struct TypingStrip: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    .opacity(state.veiled ? 0 : 1)
     .background {
       Text(verbatim: " ")
         .font(Typography.body)

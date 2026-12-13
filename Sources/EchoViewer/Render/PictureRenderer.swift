@@ -158,24 +158,20 @@ public struct PictureRenderer: @unchecked Sendable {
     drawable: CAMetalDrawable,
     presented: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
   ) {
-    #if targetEnvironment(simulator)
-      // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
-      commands.addCompletedHandler { commands in
-        withExtendedLifetime(inUse) {}
-        presented(UInt64(CACurrentMediaTime() * 1_000_000_000), commands.status != .error)
-      }
-    #else
-      let landing = PictureLanding(presented)
-      commands.addCompletedHandler { commands in
-        withExtendedLifetime(inUse) {}
-        landing.finished(drew: commands.status != .error) { UInt64(CACurrentMediaTime() * 1_000_000_000) }
-      }
+    // One landing for a device and the simulator alike. The simulator's drawables can't say they reached the screen,
+    // so there a picture lands a while after the GPU finished it, as on a device whose screen never says.
+    let landing = PictureLanding(presented)
+    #if !targetEnvironment(simulator)
       // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
       drawable.addPresentedHandler { drawable in
         let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
         landing.land(at: UInt64(time * 1_000_000_000))
       }
     #endif
+    commands.addCompletedHandler { commands in
+      withExtendedLifetime(inUse) {}
+      landing.finished(drew: commands.status != .error) { UInt64(CACurrentMediaTime() * 1_000_000_000) }
+    }
   }
 
   /// Where the picture goes in the drawable: centred at its own size when it is the drawable's within a pixel or two,

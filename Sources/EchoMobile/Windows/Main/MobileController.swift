@@ -65,8 +65,8 @@ final class MobileController {
   private var scanned: String?
   // Whether the sheet opened at its full height, the other ways in sight.
   private var opensLarge = false
-  // Whether the person chose, in the scan sheet, to type a Mac's name rather than scan.
-  private var typesName = false
+  // How many times the person chose, in the scan sheet up now, to type a Mac's name rather than scan.
+  private var nameAsks = 0
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
@@ -91,6 +91,8 @@ final class MobileController {
   // Whether the scene is active, as a look that nobody asked for starts only then, and a still of the visit's
   // picture is made for the home's card only then.
   private var isActive = false
+  // Whether the scene is in the background, where the typing row hides what is typed before the system's snapshot.
+  private var inBackground = false
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
   // visit's.
   @ObservationIgnored private var visited: String?
@@ -105,6 +107,9 @@ final class MobileController {
   #endif
   // Takes away what the scan sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
   @ObservationIgnored private var noting: Task<Void, Never>?
+  // The wait for the person's answer about the camera before the sheet for adding a Mac goes up, cancelled as the sheet
+  // is put away or asked for again.
+  @ObservationIgnored private var askingCamera: Task<Void, Never>?
   // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
   @ObservationIgnored private var began = LeaveLanding.home
   @ObservationIgnored private(set) var letIn = false
@@ -288,7 +293,7 @@ final class MobileController {
         isUp: scanSheet.isUp,
         showsCamera: scanSheet.showsCamera,
         opensLarge: opensLarge,
-        typesName: typesName,
+        nameAsks: nameAsks,
         refused: refused,
         waitsFor: scanSheet.waits ? scanned : nil
       ),
@@ -367,6 +372,7 @@ final class MobileController {
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
+    inBackground = phase == .background
     scanSheet.scene(active: isActive)
     if isActive {
       readCamera()
@@ -622,17 +628,20 @@ final class MobileController {
     case .scan(.otherWays):
       addMac(large: true)
     case .scan(.typeName):
-      typesName = scanSheet.isUp
+      if scanSheet.isUp {
+        nameAsks += 1
+      }
     }
   }
 
   // The scan sheet comes down with nothing read, and what it said of the last read goes with it.
   private func closeScan() {
+    askingCamera?.cancel()
     noting?.cancel()
     refused = nil
     scanned = nil
     opensLarge = false
-    typesName = false
+    nameAsks = 0
     scanSheet.close()
   }
 
@@ -661,15 +670,20 @@ final class MobileController {
   // scanner can start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and
   // still can't scan. A device with no camera has the sheet without one at once.
   private func scan() {
-    typesName = false
+    nameAsks = 0
+    askingCamera?.cancel()
     guard cameraAccess != nil else {
       scanSheet.open(camera: false)
       return
     }
-    // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet.
-    Task {
-      if camera.access() == .notAsked {
+    // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet, unless it was
+    // put away or asked for again meanwhile.
+    askingCamera = Task { [weak self, camera] in
+      if !Task.isCancelled, camera.access() == .notAsked {
         await camera.ask()
+      }
+      guard let self, !Task.isCancelled else {
+        return
       }
       readCamera()
       if cameraAccess == .allowed, !camera.isAvailable() {
@@ -679,12 +693,12 @@ final class MobileController {
     }
   }
 
-  // The camera read a code while it ran: one read as the sheet is down or the scene isn't active counts for nothing.
-  // One that isn't a code to act on is said under the camera, a newer Echo's until the next read and anything else
-  // for a moment, and nothing is opened for it. One that is stops the camera, is felt and said, and opens its Mac,
-  // the sheet staying up to wait on it.
+  // The camera read a code while it ran: one read as the sheet is down, the scene isn't active or the person chose to
+  // type the Mac's name counts for nothing. One that isn't a code to act on is said under the camera, a newer Echo's
+  // until the next read and anything else for a moment, and nothing is opened for it. One that is stops the camera, is
+  // felt and said, and opens its Mac, the sheet staying up to wait on it.
   private func read(_ text: String) {
-    guard scanSheet.cameraRuns else {
+    guard scanSheet.cameraRuns, nameAsks == 0 else {
       return
     }
     let read = ScanRule.read(text, paired: search.directory.paired)
@@ -1036,20 +1050,19 @@ final class MobileController {
     }
   }
 
-  // What goes with a Mac's key once it is forgotten: the name and icon chosen for it, the way fingers point on it, the
-  // zooms kept for its displays, all also as kept at its address before it was paired, and the visit to it, left as
-  // Disconnect leaves it.
+  // What goes with a Mac's key once it is forgotten: the visit to it, left as Disconnect leaves it, which keeps its
+  // zoom as it ends, then the name and icon chosen for it, the way fingers point on it, the zooms kept for its displays
+  // and whether it types in Line, all also as kept at its address before it was paired.
   private func forgot(_ mac: PairedMac, id: String) {
-    settings.forgot(id)
-    preferences.macLooks.forget(id, at: mac.address)
-    preferences.pointing[id] = nil
-    preferences.zooms[id] = nil
-    if let address = mac.address {
-      preferences.pointing[address] = nil
-      preferences.zooms[address] = nil
-    }
     if visit?.shown?.choiceID == id {
       send(.main(.viewer(.leave)))
+    }
+    settings.forgot(id)
+    preferences.macLooks.forget(id, at: mac.address)
+    for kept in [id, mac.address].compactMap(\.self) {
+      preferences.pointing[kept] = nil
+      preferences.zooms[kept] = nil
+      preferences.lines.remove(kept)
     }
     // Forgotten from its own page, the page gives way to the visit under way, or with none to the home, where the
     // Mac no longer is.
@@ -1259,14 +1272,16 @@ final class MobileController {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
-    return KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
+    var strip = KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
+    strip?.veiled = inBackground
+    return strip
   }
 
-  // Whether the list of Macs, a page chosen in its place, Settings or Help › Gestures is over a visit's picture, so
-  // nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is the one in front in a
-  // window one column wide: whatever brings a visit's picture into sight puts its page in front.
+  // Whether the list of Macs, a page chosen in its place, Settings, Help › Gestures or the sheet for adding a Mac is
+  // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is
+  // the one in front in a window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
-    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen
+    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen || scanSheet.isUp
   }
 
   // What decides the still on the home's card: the card in sight, the scene active, no sheet over the home, and

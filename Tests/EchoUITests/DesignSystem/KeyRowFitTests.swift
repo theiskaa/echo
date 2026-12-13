@@ -35,8 +35,10 @@ struct KeyRowFitTests {
     let sides = [row.left, row.right]
       .filter { !$0.isEmpty }
     let cards = CGFloat(sides.count + 1)
+    let shown = row.scrolls ? CGFloat(row.whole) + row.cut : CGFloat(row.middle.count)
+    let middleCard = shown * row.cell + KeyRowLayout.padding * 2
     return sides.map { KeyRowFit.card($0.count, cell: row.cell) }
-      .reduce(row.middleCard, +) + (cards - 1) * KeyRowLayout.cardGap
+      .reduce(middleCard, +) + (cards - 1) * KeyRowLayout.cardGap
   }
 
   @Test("where every card fits, every key shows one cell wide and nothing scrolls")

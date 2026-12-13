@@ -22,10 +22,30 @@ enum ScanLayout {
   static let deviceCorner: CGFloat = 16
   static let deviceIcon: CGFloat = 26
   static let dot: CGFloat = 5
-  /// The camera in the sheet for adding a Mac, as tall as it stands at the sheet's first height.
+  /// The camera in the sheet for adding a Mac.
   static let camera: CGFloat = 320
-  /// The sheet's first height before the camera and its words have been measured.
+  /// How small the camera shrinks to as it fades, giving way to the field for a Mac's name.
+  static let cameraLeaves: CGFloat = 0.9
+  /// The sheet's height before what it shows has been measured.
   static let firstHeight: CGFloat = 480
-  /// The sheet's own space, where the foot of the camera's words is measured.
-  nonisolated static let space = "scan sheet"
+
+  /// The sheet's height where it fits what it shows, as on a phone: its bar, what stands under it, and a margin at its
+  /// foot, of which the room the system keeps there, as over a phone's home indicator or a keyboard, is part. Sizes
+  /// alone, so the height is the same however the page has moved. Nil while what it shows isn't laid out yet, or not
+  /// at its least, as the camera and its words in a first report before layout, which would leave the sheet a sliver
+  /// at the screen's foot.
+  ///
+  /// - Parameters:
+  ///   - bar: The height of the sheet's bar.
+  ///   - content: The height of what stands under it.
+  ///   - least: The least that height is once laid out: the camera's, where it shows.
+  ///   - foot: The room the system keeps at the sheet's foot.
+  /// - Returns: The height, or nil for none yet.
+  static func fittedHeight(bar: CGFloat, content: CGFloat, least: CGFloat, foot: CGFloat) -> CGFloat? {
+    guard bar > .zero, content > .zero, content >= least else {
+      return nil
+    }
+    let height = bar + content + max(Spacing.l - foot, .zero)
+    return height.rounded()
+  }
 }
