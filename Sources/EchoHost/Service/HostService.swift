@@ -48,8 +48,9 @@ public actor HostService {
   static let triesPerMinute = 3
   static let minute = Duration.seconds(60)
   // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
-  // turned away rather than let back in.
-  static let stopHolds = Duration.seconds(120)
+  // turned away rather than let back in: a viewer gives a silent link up within 5 s, starts no try past 120 s from
+  // then, and a try is let in within its 5 s dial; the rest is room for a slow hello.
+  static let stopHolds = Duration.seconds(150)
   // Tailscale's answer asked for this recently is used again for a pairing code and by sessions waiting together, so
   // making codes doesn't start Tailscale each time; a session's routes and list come from an ask made after it began.
   static let routesHold = Duration.seconds(60)

@@ -89,7 +89,7 @@ extension HostServiceTests {
     #expect(states.last?.viewer == nil)
   }
 
-  @Test("a Mac stopped whose notice was lost is told it ended when it comes back, and let in again two minutes on")
+  @Test("a Mac stopped whose notice was lost is told it ended when it comes back past its two minutes of tries")
   func stopHolds() async throws {
     let (service, store, clock, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
@@ -114,7 +114,21 @@ extension HostServiceTests {
     again.close()
     await servedAgain
     #expect(told)
-    clock.advance(by: .seconds(121))
+    clock.advance(by: .seconds(130))
+    let late = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedLate: Void = service.serve(late.host)
+    _ = try await Self.enter(late.viewer)
+    var toldLate = false
+    while !toldLate {
+      guard case .notice(let notice) = try await late.viewer.control.receive() else {
+        continue
+      }
+      toldLate = notice == .ended
+    }
+    late.close()
+    await servedLate
+    #expect(toldLate)
+    clock.advance(by: .seconds(21))
     let later = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedLater: Void = service.serve(later.host)
     _ = try await Self.enter(later.viewer)
@@ -148,6 +162,23 @@ extension HostServiceTests {
     close()
     await served
     #expect(hands.posted.withLock { $0.count } == before)
+  }
+
+  @Test("Stop cuts the input queued here before it waits on anything, so no key waiting goes as it ends")
+  func stopCutsBeforeWaiting() async throws {
+    let hands = FakeHands(holdsFinish: true)
+    let (service, store, _, states) = try make(hands: hands)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.stopSession()
+    await eventually { hands.finishing.withLock { $0 } == 1 }
+    #expect(hands.cuts.withLock { $0.finishingAtFirst } == 0)
+    hands.letFinish()
+    close()
+    await served
   }
 
   @Test("a Mac let in while sharing is being turned off is told it ended, and never starts a session")

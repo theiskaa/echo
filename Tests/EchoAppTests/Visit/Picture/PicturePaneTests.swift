@@ -1,11 +1,11 @@
 import AppKit
 import EchoFront
-import EchoHost
 import EchoTestSupport
 import EchoWire
 import Testing
 
 @testable import EchoApp
+@testable import EchoHost
 @testable import EchoLink
 
 @MainActor
@@ -105,5 +105,23 @@ struct PicturePaneTests {
       pane.releaseReports(.fullScreen)
     }
     #expect(told.count == before)
+  }
+
+  @Test("a visit's picture shows only once every picture running here has left its window out")
+  func pictureWaitsForLeftOut() async throws {
+    let hidden = HiddenWindows()
+    let running = hidden.watch {}
+    hidden.left(out: [], by: running)
+    let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+    var shown = PaneWindow.none
+    shown.window = { window }
+    let pane = PicturePane(preferences: Preferences(suite.defaults), leftOut: hidden, events: .none, window: shown)
+    pane.begin(input())
+    await eventually { hidden.waiting == 1 }
+    #expect(pane.metalLayer.opacity == 0)
+    hidden.left(out: [UInt32(window.windowNumber)], by: running)
+    await eventually { pane.metalLayer.opacity == 1 }
+    #expect(pane.metalLayer.opacity == 1)
+    pane.end()
   }
 }

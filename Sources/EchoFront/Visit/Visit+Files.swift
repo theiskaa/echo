@@ -43,8 +43,9 @@ extension Visit {
         guard let self, self.state.sends(input: made) else {
           return
         }
-        if case .letGo = message {
-          fetches.letGo(since: self.input?.count ?? 0)
+        // The count of the let go the input keeps, so a copy made here between two let goes is still newer.
+        if case .letGo = message, let input = self.input {
+          fetches.letGo(since: input.released ?? input.count)
         }
         self.session?.send(message)
       }
@@ -87,9 +88,9 @@ extension Visit {
   // What came from the other Mac goes on this device's clipboard only from the visit it came in, or the one just left,
   // while that visit may write there, and only when nothing was copied here since the clipboard read `since`.
   private func place(_ files: ClipboardFiles, since: Int, from serial: Int) -> Bool {
-    guard state.writesCopy(from: serial), let input, input.count == since else {
+    guard state.writesCopy(from: serial), let input else {
       return false
     }
-    return input.write(files)
+    return input.write(files, since: since)
   }
 }

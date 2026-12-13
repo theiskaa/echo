@@ -103,6 +103,25 @@ final class InputPosterKeyTests {
   }
 
   @Test(
+    "text and a clipboard waiting behind a drop as the session is cut never go, nor change this Mac's clipboard",
+    .enabled(if: hasDisplay)
+  )
+  func cutDropsWaitingTextAndClipboard() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    poster.post(.text(try #require(TypedText("a"))))
+    poster.post(.clipboard(try #require(ClipboardText("copied"))))
+    poster.cut()
+    open.yield()
+    _ = await dropped.value
+    poster.finish()
+    await working
+    #expect(events.all == ["51 down", "51 up"])
+    #expect(pasteboard.string(forType: .string) == nil)
+  }
+
+  @Test(
     "a key sent while the screen was locked counts as nothing, so the same key's press after it goes whole",
     .enabled(if: hasDisplay)
   )

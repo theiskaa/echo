@@ -25,6 +25,8 @@ extension HostSession {
       return
     }
     wires.gate.withdraw()
+    // Before anything waits: a key already queued never goes while the posting finishes.
+    posting.cut()
     await posting.finish()
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
     async let settled: Void = settlePicture(closing, wires)

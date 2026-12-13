@@ -57,10 +57,12 @@ public struct ReconnectRule: Sendable {
     guard end.wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
       return .end(ending)
     }
-    guard end.since < lasting else {
+    let after = end.tries == 0 && !end.reopening && !end.givenUp ? Duration.zero : every
+    // No try starts past the two minutes, so a Mac's Stop, held a little longer than them, outlasts every try.
+    guard end.since + after < lasting else {
       return .end(.cantReach(afterDrop: true))
     }
-    return .retry(after: end.tries == 0 && !end.reopening && !end.givenUp ? .zero : every)
+    return .retry(after: after)
   }
 
   /// Whether an end is Echo reopening on the other Mac: the person there ended nothing, but turned on Screen
