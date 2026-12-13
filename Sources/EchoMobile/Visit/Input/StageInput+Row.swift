@@ -21,9 +21,12 @@ extension StageInput {
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
-    case .slide where lineRowKeys.contains(.arrows) || (typing && lineWaits):
-      // The joystick's press went into the line, or a line began under it, so none of its arrows goes to the Mac.
+    case .slide where lineRowKeys.contains(.arrows):
+      // The joystick's press went into the line, so none of its arrows goes to the Mac.
       break
+    case .slide where typing && lineWaits:
+      // A line began under the joystick: an arrow it held comes up, and none goes down while the line waits.
+      toggles(keys.row { $0.slide(.zero, held: $1) })
     case .press(let key), .activate(let key):
       // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
       // here: an activation is down and up together.

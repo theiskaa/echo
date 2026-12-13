@@ -44,7 +44,8 @@ nonisolated struct SwitcherRemap: Equatable {
         return []
       }
       remapping = false
-      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting(.option))
+      // The ⌘ going up is no longer down, as a ⌘ the row holds for the next key isn't yet.
+      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting([.option, .command]))
     }
     if key.code == KeyCode.leftCommand {
       return []

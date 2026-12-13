@@ -578,12 +578,14 @@ struct StageInputTouchTests {
     #expect(counts == [1, 1])
   }
 
-  @Test("Look Up while a display is awaited looks nowhere, as it would look on the display the Mac still shows")
+  @Test("Look Up by fingers or the row's key while a display is awaited looks nowhere, as on the display before")
   func fencedLookUpWaits() {
     let (input, sent) = StageInput.controlling()
     input.fence.awaitDisplay()
     input.lookUp(at: landed, in: picture)
-    #expect(sent.all.isEmpty)
+    input.row(.press(.lookUp), at: .zero)
+    input.row(.lift(.lookUp), at: .zero)
+    #expect(!sent.all.contains { if case .systemAction = $0 { true } else { false } })
     input.fence.displayShown()
     input.lookUp(at: landed, in: picture)
     #expect(sent.all.contains { if case .systemAction = $0 { true } else { false } })

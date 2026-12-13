@@ -299,8 +299,7 @@ extension StageInput {
       return
     }
     closeTray()
-    // Look Up looks where the pointer is, which waits with everything else that lands at a place.
-    guard !practising, !fence.awaits else {
+    guard !practising else {
       return
     }
     tellPointer(at: middle, in: picture)

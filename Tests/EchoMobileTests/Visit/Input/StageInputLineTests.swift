@@ -192,6 +192,20 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "l")
   }
 
+  @Test("an arrow the joystick held as a line began comes up on the Mac, and no other goes down")
+  func joystickArrowUpAsTheLineBegins() throws {
+    let (input, sent) = writing()
+    input.row(.press(.arrows), at: .zero)
+    input.row(.slide(CGSize(width: 80, height: 0)), at: .milliseconds(50))
+    #expect(try sent() == [.key(KeyCode.right, true)])
+    input.type("l")
+    input.row(.slide(CGSize(width: 0, height: 80)), at: .milliseconds(100))
+    #expect(try sent() == [.key(KeyCode.right, true), .key(KeyCode.right, false)])
+    input.row(.lift(.arrows), at: .milliseconds(150))
+    #expect(try sent() == [.key(KeyCode.right, true), .key(KeyCode.right, false)])
+    #expect(input.typed.waiting == "l")
+  }
+
   @Test("a key activated while a line waits leaves nothing behind, so its next press once the line is gone goes whole")
   func activateLeavesNoPress() throws {
     let (input, sent) = writing()
@@ -224,7 +238,8 @@ struct StageInputLineTests {
     #expect(input.focusWanted)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 0))
     #expect(!input.began(.test(0x05, 0, "b")))
-    #expect(try sent().contains(.key(KeyCode.b, true)))
+    let keys = sent()
+    #expect(try keys.contains(.key(KeyCode.b, true)))
   }
 
   @Test("a hardware key whose up went elsewhere into the line is forgotten, so its next press comes up on the Mac")

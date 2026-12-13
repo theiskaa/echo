@@ -575,7 +575,8 @@ final class StageInput {
   /// Apps' ⌘ comes up; no latch goes with it, and none is used up. It may move the Mac's focus from where waiting text
   /// was typed for.
   func systemAction(_ action: SystemAction) {
-    guard controlling else {
+    // Look Up looks where the pointer is, which waits with everything else that lands at a place.
+    guard controlling, action != .lookUp || !fence.awaits else {
       return
     }
     forgetTail()

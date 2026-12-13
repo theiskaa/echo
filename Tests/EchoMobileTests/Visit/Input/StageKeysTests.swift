@@ -187,6 +187,20 @@ struct StageKeysTests {
     #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
   }
 
+  @Test("the row's ⌘ tapped while ⌥ on a hardware keyboard holds the switcher leaves ⌘ up on the Mac once ⌥ lets go")
+  func rowCommandDuringRemap() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftOption, option))
+    keys.row { $0.press(.tab, at: .zero, held: $1) }
+    keys.row { $0.lift(.tab, at: .milliseconds(100), held: $1) }
+    keys.row { $0.press(.command, at: .milliseconds(200), held: $1) }
+    keys.row { $0.lift(.command, at: .milliseconds(300), held: $1) }
+    _ = keys.ended(.test(leftOption))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+    #expect(keys.heldModifiers.isEmpty)
+  }
+
   @Test("control stopping sends nothing more and stops the repeat")
   func stopSendsNothing() async throws {
     let clock = ManualClock()
