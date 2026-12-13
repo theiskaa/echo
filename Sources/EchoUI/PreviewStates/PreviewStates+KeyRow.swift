@@ -57,7 +57,7 @@
     static var keyRowPasteMissed: KeyRowState {
       var row = keyRow
       row.tip = KeyRowTip(
-        words: "Its app marked the copy on this iPhone private, so Echo doesn't send it.",
+        words: "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it.",
         open: "Paste from Studio",
         action: .pasteMacCopy
       )
