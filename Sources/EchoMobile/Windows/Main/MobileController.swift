@@ -65,8 +65,8 @@ final class MobileController {
   private var scanned: String?
   // Whether the sheet opened at its full height, the other ways in sight.
   private var opensLarge = false
-  // Whether the person chose, in the scan sheet, to type a Mac's name rather than scan.
-  private var typesName = false
+  // How many times the person chose, in the scan sheet up now, to type a Mac's name rather than scan.
+  private var nameAsks = 0
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
@@ -293,7 +293,7 @@ final class MobileController {
         isUp: scanSheet.isUp,
         showsCamera: scanSheet.showsCamera,
         opensLarge: opensLarge,
-        typesName: typesName,
+        nameAsks: nameAsks,
         refused: refused,
         waitsFor: scanSheet.waits ? scanned : nil
       ),
@@ -620,7 +620,9 @@ final class MobileController {
     case .scan(.otherWays):
       addMac(large: true)
     case .scan(.typeName):
-      typesName = scanSheet.isUp
+      if scanSheet.isUp {
+        nameAsks += 1
+      }
     }
   }
 
@@ -631,7 +633,7 @@ final class MobileController {
     refused = nil
     scanned = nil
     opensLarge = false
-    typesName = false
+    nameAsks = 0
     scanSheet.close()
   }
 
@@ -660,7 +662,7 @@ final class MobileController {
   // scanner can start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and
   // still can't scan. A device with no camera has the sheet without one at once.
   private func scan() {
-    typesName = false
+    nameAsks = 0
     askingCamera?.cancel()
     guard cameraAccess != nil else {
       scanSheet.open(camera: false)

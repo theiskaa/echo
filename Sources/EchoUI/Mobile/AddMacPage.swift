@@ -14,8 +14,8 @@ struct AddMacPage: View {
   /// Whether it stands in the sheet for adding a Mac, under the camera: there the sheet's bar has the title and the
   /// camera is Scan Code, so its top says only why the camera can't scan, where it can't.
   var inSheet = false
-  /// Whether the person chose to type a Mac's name, so the field for it takes the keyboard.
-  var typesName = false
+  /// How many times the person chose to type a Mac's name: each time the field for it takes the keyboard.
+  var nameAsks = 0
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
   @FocusState private var nameFocused: Bool
@@ -163,8 +163,8 @@ struct AddMacPage: View {
       }
     }
     .modifier(ClearOfKeyboard())
-    .onChange(of: typesName, initial: true) { _, types in
-      if types {
+    .onChange(of: nameAsks, initial: true) { _, asks in
+      if asks > 0 {
         nameFocused = true
       }
     }

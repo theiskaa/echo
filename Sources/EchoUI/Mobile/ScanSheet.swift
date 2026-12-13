@@ -48,7 +48,7 @@ struct ScanSheet<Camera: View>: View {
           if state.camera || state.wait != nil {
             scanner
           }
-          AddMacPage(page: state.page, inSheet: true, typesName: state.typesName, send: send)
+          AddMacPage(page: state.page, inSheet: true, nameAsks: state.nameAsks, send: send)
             .opacity(state.wait == nil ? 1 : 0)
             .accessibilityHidden(state.wait != nil)
         }
@@ -78,10 +78,8 @@ struct ScanSheet<Camera: View>: View {
     )
     .presentationDragIndicator(rises ? .visible : .hidden)
     .presentationSizing(.form)
-    .onChange(of: state.typesName) { _, types in
-      if types {
-        detent = .large
-      }
+    .onChange(of: state.nameAsks) {
+      detent = .large
     }
   }
 

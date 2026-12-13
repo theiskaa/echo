@@ -9,8 +9,8 @@ nonisolated struct ScanFacts: Equatable {
   var showsCamera = false
   /// Whether it opened at its full height, the other ways in sight.
   var opensLarge = false
-  /// Whether the person chose to type a Mac's name in it, rather than scan.
-  var typesName = false
+  /// How many times the person chose to type a Mac's name in it, rather than scan.
+  var nameAsks = 0
   /// The last read that wasn't a code to act on, while the sheet says so.
   var refused: ScanRead?
   /// What the Mac just scanned is called, while the sheet waits on it, as ``ScanSheetRule`` says.
