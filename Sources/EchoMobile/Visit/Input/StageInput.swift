@@ -557,14 +557,12 @@ final class StageInput {
   /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
     touch.noted(message)
+    if CaretFollow.isTyping(message, held: macModifiers) {
+      tellKeyTyped()
+    }
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
-      if key.down, !KeyCode.isModifier(key.code) {
-        tellKeyTyped()
-      }
-    case .text:
-      tellKeyTyped()
     case .letGo:
       macModifiers = []
     default:
@@ -572,7 +570,8 @@ final class StageInput {
     }
   }
 
-  // A key other than a modifier went down on the Mac, or text went: whoever follows the input is told.
+  // The person typed on the Mac, a character or a key through text, never a shortcut: whoever follows the input is
+  // told.
   private func tellKeyTyped() {
     for follower in followers.values {
       follower.typed()

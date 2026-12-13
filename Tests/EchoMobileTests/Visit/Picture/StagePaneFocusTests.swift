@@ -130,6 +130,25 @@ struct StagePaneFocusTests {
     #expect(followed.all == [caret(at: 200)].compactMap(Self.followed))
   }
 
+  @Test("a copy with ⌘ after the person moved the view keeps the pause, and the next letter typed ends it")
+  func copyKeepsThePause() {
+    let pane = typingOnHardware(on: ManualClock())
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    _ = pane.input.began(.test(0x04, 0, "a"))
+    _ = pane.input.ended(.test(0x04, 0, "a"))
+    pane.movedByHand(to: nil)
+    _ = pane.input.began(.test(0xE3, 0x10_0000))
+    _ = pane.input.began(.test(0x06, 0x10_0000, "c"))
+    _ = pane.input.ended(.test(0x06, 0x10_0000, "c"))
+    _ = pane.input.ended(.test(0xE3))
+    pane.heard(caret(at: 100))
+    #expect(followed.all.isEmpty)
+    _ = pane.input.began(.test(0x05, 0, "b"))
+    pane.heard(caret(at: 200))
+    #expect(followed.all == [caret(at: 200)].compactMap(Self.followed))
+  }
+
   @Test("focus never brings the on-screen keyboard while a hardware keyboard is attached, nor a show it waited for")
   func hardwareKeyboardKeepsTheKeyboard() async {
     let clock = ManualClock()
