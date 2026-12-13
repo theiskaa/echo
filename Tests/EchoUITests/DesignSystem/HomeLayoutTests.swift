@@ -13,11 +13,11 @@ struct HomeLayoutTests {
     #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
   }
 
-  @Test("the lockup stands in to where a centred column starts, and not at all where the column starts first")
+  @Test("the lockup stands in to where the cards' content starts, in a centred column too, and never out of its place")
   func lockupInset() {
-    #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116)
-    #expect(HomeLayout.lockupInset(column: 16, place: 16) == 0)
-    #expect(HomeLayout.lockupInset(column: 10, place: 16) == 0)
+    #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116 + HomeLayout.cardInset)
+    #expect(HomeLayout.lockupInset(column: 16, place: 16) == HomeLayout.cardInset)
+    #expect(HomeLayout.lockupInset(column: 0, place: 16 + HomeLayout.cardInset) == 0)
   }
 
   @Test("add a Mac stands the list's inset in from the trailing side with nothing reserved near it")

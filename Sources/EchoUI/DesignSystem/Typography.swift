@@ -90,6 +90,8 @@ enum Typography {
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
   /// The symbol of Add a Mac, floating at the foot of the home on iOS (``HomeAddButton``).
   static let homeAdd = Font.title.weight(.medium)
+  /// The words of that button on the home with no Mac, "Scan Code".
+  static let homeAddWords = Font.headline
   /// The app's name in About; on iOS a text style, so it grows with the person's text size.
   static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())
 }

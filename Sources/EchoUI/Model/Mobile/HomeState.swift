@@ -4,10 +4,12 @@
 public struct HomeState: Equatable, Sendable {
   /// "Echo".
   public var title: String
-  /// Add a Mac, the button that floats at the list's foot: it scans a Mac's code where the device can scan, and opens
-  /// the page for adding a Mac where it can't; nil while the home has no Mac, where its own buttons, or the page for
-  /// adding a Mac beside it, offer the same.
+  /// The button that floats at the list's foot: it scans a Mac's code where the device can scan, and opens the page
+  /// for adding a Mac where it can't. Its words show only on the home with no Mac, "Scan Code" or "Add a Mac", where it
+  /// is the one thing to do; with a Mac it is its symbol alone, read as "Add a Mac". Nil before the Macs are read.
   public var add: HomeAction?
+  /// Whether the button shows its words, blue, as the one thing to do: on the home with no Mac.
+  public var addLabelled: Bool
   /// "Settings", the bar's gear.
   public var settings: String
   /// The Mac a visit is open to, once that Mac let this device in and until the visit ends.
@@ -32,6 +34,7 @@ public struct HomeState: Equatable, Sendable {
   public init(
     title: String,
     add: HomeAction?,
+    addLabelled: Bool = false,
     settings: String,
     openNow: OpenNowState?,
     heading: String?,
@@ -44,6 +47,7 @@ public struct HomeState: Equatable, Sendable {
   ) {
     self.title = title
     self.add = add
+    self.addLabelled = addLabelled
     self.settings = settings
     self.openNow = openNow
     self.heading = heading
@@ -53,5 +57,14 @@ public struct HomeState: Equatable, Sendable {
     self.hint = hint
     self.menu = menu
     self.editor = editor
+  }
+
+  /// Whether the button floats over the list: not while the home with no Mac has the page for adding a Mac beside
+  /// it, which offers the same.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: Whether it floats.
+  public func floatsAdd(oneColumn: Bool) -> Bool {
+    add != nil && (empty == nil || oneColumn)
   }
 }

@@ -52,6 +52,8 @@ enum HomeLayout {
   /// how far it stands up from that foot, which is above the home indicator.
   static let addButton: CGFloat = 56
   static let addLift = Spacing.s
+  /// From the ends of that button's capsule, where it shows its words, to them.
+  static let addWordsInset = Spacing.xl
   /// The least gap kept between Add a Mac and a fold or a camera the display reserves.
   static let reservedGap = Spacing.m
   /// The app's icon over what the home says while it knows no Mac.
@@ -85,23 +87,27 @@ enum HomeLayout {
     room.width > room.height && room.height < emptyLowRoom
   }
 
-  /// How tall the home with no Mac stands, so its button sits at the foot of the list's room, at the thumb.
+  /// How tall the home with no Mac stands, so its way to the page for adding a Mac sits at the foot of the list's
+  /// room, at the thumb, over the button floating there.
   ///
-  /// - Parameter room: The list's height.
+  /// - Parameters:
+  ///   - room: The list's height.
+  ///   - floating: The height the floating button takes at the room's foot, with its lift; zero with none.
   /// - Returns: The height, inside the list's padding.
-  static func emptyHeight(in room: CGFloat) -> CGFloat {
-    max(.zero, room - listPadding * 2)
+  static func emptyHeight(in room: CGFloat, floating: CGFloat = .zero) -> CGFloat {
+    max(.zero, room - floating - listPadding * 2)
   }
 
-  /// How far Echo's lockup stands in from its place in the bar, so it starts where the list's column does: on a phone
-  /// held sideways and in a wide window the column stands centred, far in from the bar's leading side.
+  /// How far Echo's lockup stands in from its place in the bar, so it starts where what the list's cards and rows
+  /// hold does, ``cardInset`` in from the column: on a phone held sideways and in a wide window the column stands
+  /// centred, far in from the bar's leading side.
   ///
   /// - Parameters:
   ///   - column: Where the list's column starts across the window.
   ///   - place: Where the bar's place for the lockup starts across the window.
-  /// - Returns: The inset; none where the column starts before the place.
+  /// - Returns: The inset; none where the cards' content starts before the place.
   static func lockupInset(column: CGFloat, place: CGFloat) -> CGFloat {
-    max(.zero, column - place)
+    max(.zero, column + cardInset - place)
   }
 
   /// How far Add a Mac stands in from the trailing side of the list's room: the list's inset, or further, so it keeps

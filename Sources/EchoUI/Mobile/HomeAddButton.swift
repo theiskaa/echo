@@ -1,29 +1,58 @@
 import SwiftUI
 
-/// Add a Mac, floating at the foot of the home's list at its trailing side: a round button of the system's prominent
-/// glass, its symbol alone, which VoiceOver reads by its words and a long press shows larger. It grows with the
-/// person's text size as far as the bar's lockup does.
+/// The button that floats at the foot of the home's list at its trailing side. With a Mac it is a round button of the
+/// system's plain glass with scanning's symbol in blue, so the home's own blue buttons stay the first thing to see; on
+/// the home with no Mac, where it is the one thing to do, it grows into a capsule of the system's prominent glass that
+/// says what it does, "Scan Code" or "Add a Mac". VoiceOver reads it by its words, and a long press shows it larger. It
+/// grows with the person's text size as far as the bar's lockup does.
 struct HomeAddButton: View {
   let add: HomeAction
+  /// Whether it shows its words, blue, as the one thing to do.
+  let labelled: Bool
   let send: (MobileEvent) -> Void
   @ScaledMetric(relativeTo: .title) private var side = HomeLayout.addButton
 
   var body: some View {
-    Button {
-      send(add.event)
-    } label: {
-      label
-        .font(Typography.homeAdd)
-        .frame(width: side, height: side)
-        .contentShape(.circle)
+    if labelled {
+      Button {
+        send(add.event)
+      } label: {
+        words
+          .font(Typography.homeAddWords)
+          .padding(.horizontal, HomeLayout.addWordsInset)
+          .frame(minWidth: side, minHeight: side)
+          .contentShape(.capsule)
+      }
+      .buttonStyle(.glassProminent)
+      .buttonBorderShape(.capsule)
+      .accessibilityShowsLargeContentViewer()
+    } else {
+      Button {
+        send(add.event)
+      } label: {
+        symbol
+          .font(Typography.homeAdd)
+          .foregroundStyle(.tint)
+          .frame(width: side, height: side)
+          .contentShape(.circle)
+      }
+      .buttonStyle(.glass)
+      .buttonBorderShape(.circle)
+      .accessibilityShowsLargeContentViewer()
     }
-    .buttonStyle(.glassProminent)
-    .buttonBorderShape(.circle)
-    .accessibilityShowsLargeContentViewer()
+  }
+
+  // The symbol before the words where it has one.
+  @ViewBuilder private var words: some View {
+    if let symbol = add.symbol {
+      Label(add.title, systemImage: symbol)
+    } else {
+      Text(add.title)
+    }
   }
 
   // The symbol alone, named by the words; the words where the button has no symbol.
-  @ViewBuilder private var label: some View {
+  @ViewBuilder private var symbol: some View {
     if let symbol = add.symbol {
       Label(add.title, systemImage: symbol)
         .labelStyle(.iconOnly)
@@ -34,12 +63,15 @@ struct HomeAddButton: View {
 }
 
 #if DEBUG
-  #Preview("Light and dark") {
+  #Preview("With a Mac and with none, light and dark") {
     LightAndDark {
-      if let add = PreviewStates.homeOpen.add {
-        HomeAddButton(add: add) { _ in }
-          .padding()
+      HStack(spacing: Spacing.l) {
+        if let add = PreviewStates.homeOpen.add {
+          HomeAddButton(add: add, labelled: false) { _ in }
+        }
+        HomeAddButton(add: PreviewStates.homeScanCode, labelled: true) { _ in }
       }
+      .padding()
     }
   }
 #endif

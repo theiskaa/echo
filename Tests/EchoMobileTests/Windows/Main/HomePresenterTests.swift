@@ -162,14 +162,15 @@ struct HomePresenterTests {
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )
-    #expect(empty.action == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(shown.addLabelled)
     #expect(empty.other?.title == "Other ways to add a Mac")
     #expect(empty.other?.event == .main(.select(.add)))
     #expect(shown.looking == nil)
     #expect(shown.hint == nil)
   }
 
-  @Test("with no Macs, step 2, the button and the way under it follow whether the camera can scan")
+  @Test("with no Macs, step 2, the floating button's words and the other ways follow whether the camera can scan")
   func noMacsByCamera() throws {
     let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
     let here = "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
@@ -182,9 +183,11 @@ struct HomePresenterTests {
       (nil, here, "Add a Mac", nil),
     ]
     for (camera, step, title, other) in cameras {
-      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
+      let shown = home([], hasPaired: false, camera: camera)
+      let empty = try #require(shown.empty)
       #expect(String(empty.steps[1].characters) == step)
-      #expect(empty.action.title == title)
+      #expect(shown.add?.title == title)
+      #expect(shown.addLabelled)
       #expect(empty.other?.title == other)
     }
     #expect(home([], hasPaired: false, camera: nil).empty?.note == nil)
@@ -201,24 +204,34 @@ struct HomePresenterTests {
       (nil, .main(.select(.add))),
     ]
     for (camera, event) in cameras {
-      let add = try #require(home([studio], camera: camera).add)
+      let shown = home([studio], camera: camera)
+      let add = try #require(shown.add)
       #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: event))
+      #expect(!shown.addLabelled)
     }
     #expect(home([], looking: true).add != nil)
-    #expect(home([], read: false).add != nil)
+    #expect(home([], looking: true).addLabelled == false)
+    #expect(home([], read: false).add == nil)
   }
 
-  @Test("with no Macs the home holds its own buttons, or has the page for adding a Mac beside it, and no add a Mac")
-  func noMacsNoFloatingAdd() {
-    #expect(home([], hasPaired: false).add == nil)
-    #expect(home([], hasPaired: false, camera: .denied).add == nil)
+  @Test("the button floats one column wide, and beside the page unless the home has no Mac, whose page is beside it")
+  func floatsAdd() {
+    let some = home([studio])
+    #expect(some.floatsAdd(oneColumn: true))
+    #expect(some.floatsAdd(oneColumn: false))
+    let none = home([], hasPaired: false)
+    #expect(none.floatsAdd(oneColumn: true))
+    #expect(!none.floatsAdd(oneColumn: false))
+    let unread = home([], read: false)
+    #expect(!unread.floatsAdd(oneColumn: true))
   }
 
   @Test("no button of the home that adds a Mac shows a plus")
   func noPlus() throws {
     for camera: CameraAccess? in [.notAsked, .denied, nil] {
-      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
-      let actions = [home([studio], camera: camera).add, empty.action, empty.other].compactMap(\.self)
+      let shown = home([], hasPaired: false, camera: camera)
+      let empty = try #require(shown.empty)
+      let actions = [home([studio], camera: camera).add, shown.add, empty.other].compactMap(\.self)
       #expect(!actions.isEmpty)
       #expect(actions.allSatisfy { $0.symbol != "plus" })
     }
@@ -235,7 +248,7 @@ struct HomePresenterTests {
       let empty = try #require(home([], hasPaired: false, camera: camera).empty)
       #expect(empty.note == note)
       #expect(empty.openSettings == openSettings)
-      #expect(empty.action.event == .main(.select(.add)))
+      #expect(home([], hasPaired: false, camera: camera).add?.event == .main(.select(.add)))
     }
     #expect(home([], hasPaired: false, camera: .allowed).empty?.note == nil)
   }

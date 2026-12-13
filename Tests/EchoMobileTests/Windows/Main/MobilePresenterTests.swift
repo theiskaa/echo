@@ -260,7 +260,7 @@ struct MobilePresenterTests {
       (.restricted, .main(.select(.add))), (.unavailable, .main(.select(.add))), (nil, .main(.select(.add))),
     ]
     for (camera, event) in cameras {
-      #expect(state([], scan: ScanFacts(camera: camera)).home.empty?.action.event == event)
+      #expect(state([], scan: ScanFacts(camera: camera)).home.add?.event == event)
     }
   }
 

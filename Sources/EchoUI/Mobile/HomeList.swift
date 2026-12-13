@@ -54,7 +54,7 @@ struct HomeList<Live: View>: View {
               sideBySide: HomeLayout.emptySideBySide(in: room.size),
               send: send
             )
-            .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height))
+            .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height, floating: floating))
           }
           menuHint
         }
@@ -66,14 +66,18 @@ struct HomeList<Live: View>: View {
         }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
-        .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
+        .frame(
+          maxWidth: .infinity,
+          minHeight: HomeLayout.emptyHeight(in: room.size.height, floating: floating) + HomeLayout.listPadding * 2,
+          alignment: home.empty == nil ? .top : .center
+        )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: .zero) {
-        if let add = home.add {
-          HomeAddButton(add: add, send: send)
+        if let add = home.add, home.floatsAdd(oneColumn: oneColumn) {
+          HomeAddButton(add: add, labelled: home.addLabelled, send: send)
             .dynamicTypeSize(...HomeLayout.lockupLargest)
             .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: reserved(in: room)))
             .padding(.bottom, HomeLayout.addLift)
@@ -156,6 +160,11 @@ struct HomeList<Live: View>: View {
           )
         }
     }
+  }
+
+  // The height the floating button takes at the foot of the list's room, with its lift; zero while it doesn't float.
+  private var floating: CGFloat {
+    home.floatsAdd(oneColumn: oneColumn) ? addSide + HomeLayout.addLift : .zero
   }
 
   // How wide the list's column may grow: wider for the home with no Mac standing its words beside its steps.

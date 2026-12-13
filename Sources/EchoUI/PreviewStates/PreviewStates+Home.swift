@@ -194,6 +194,9 @@
       ),
     ]
 
+    /// The button floating at the foot of the home with no Mac, on a device that can scan.
+    static let homeScanCode = HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open))
+
     static var homeEmpty: HomeEmptyState {
       HomeEmptyState(
         title: "Add your first Mac",
@@ -204,7 +207,6 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        action: HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)),
         other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .main(.select(.add)))
       )
     }
@@ -216,7 +218,6 @@
       empty.steps[1] = AttributedString(
         localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
-      empty.action = HomeAction(title: "Add a Mac", symbol: nil, event: .main(.select(.add)))
       empty.other = nil
       empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
       empty.openSettings = "Open Settings"
@@ -255,7 +256,10 @@
       var state = atHome(mobileAdd(page))
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
-      state.home.add = looking ? state.home.add : nil
+      if !looking {
+        state.home.add = homeScanCode
+        state.home.addLabelled = true
+      }
       return state
     }
 
@@ -267,7 +271,8 @@
       page.scan?.line = "Type your Mac's Tailscale name below."
       var state = atHome(mobileAdd(page))
       state.home.empty = homeEmptyCameraDenied
-      state.home.add = nil
+      state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .main(.select(.add)))
+      state.home.addLabelled = true
       return state
     }
 
