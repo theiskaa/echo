@@ -6,8 +6,10 @@ import Foundation
 /// Settings' state, and the permission rows Setup shares. Every section's page is made each time, from values already
 /// read, so turning to a section changes only which page shows.
 enum SettingsPresenter {
+  /// The Mac's sections, in their groups in its sidebar, in order.
+  static let groups: [[SettingsSection]] = [[.sharing, .macs], [.picture, .keyboard], [.about]]
   /// The Mac's sections, in its sidebar's order.
-  static let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .about]
+  static let sections = Array(groups.joined())
 
   /// Settings.
   ///
@@ -76,22 +78,16 @@ enum SettingsPresenter {
   }
 
   private static func sidebar(_ session: SettingsSession, _ facts: SettingsFacts) -> SettingsSidebarState {
-    let thisMac = facts.looks.thisDevice
-    return SettingsSidebarState(
+    SettingsSidebarState(
       mode: session.sidebar,
       toggle: SidebarToggleState(
         show: MainWords.showSidebar,
         hide: MainWords.hideSidebar,
         keys: MenuKeys.sidebar.shown
       ),
-      thisMac: DeviceSummary(
-        name: thisMac.shownName(own: facts.name),
-        symbol: thisMac.shownIcon(own: facts.name)
-          .symbol,
-        status: facts.sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
-        isLive: facts.sharing
-      ),
-      sections: sections.map { SettingsSectionRow(section: $0, title: $0.title) },
+      sections: groups.map { group in
+        group.map { SettingsSectionRow(section: $0, title: $0.title) }
+      },
       selected: session.section,
       label: SettingsWords.sections,
       version: SettingsWords.appVersion(facts.version.number)

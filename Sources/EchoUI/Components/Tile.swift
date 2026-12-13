@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// A symbol on a soft square or circle, before a row's name; or on an icon's square in its colour, lit from above as
-/// an app's icon is, the symbol filled in white at a share of the square's side.
+/// A symbol on a soft square or circle, before a row's name; or a setting's row icon, the quiet grey one
+/// (``IconTile``, ``TileLook/row``).
 struct Tile: View {
   enum Shape {
     case square
     case circle
-    /// A square with an app icon's corners, lit from above.
+    /// A setting's icon, in a row's quiet grey.
     case icon
   }
 
@@ -29,19 +29,8 @@ struct Tile: View {
         .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : corner))
         .accessibilityHidden(true)
     case .icon:
-      icon
+      IconTile(symbol: symbol, look: .row, side: side)
     }
-  }
-
-  private var icon: some View {
-    Image(systemName: symbol)
-      .iconSymbol(size: side * IconLayout.iconSymbolShare)
-      .frame(width: side, height: side)
-      .background(
-        Palette.iconGround(background),
-        in: RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
-      )
-      .accessibilityHidden(true)
   }
 }
 
@@ -52,26 +41,5 @@ struct Tile: View {
       Tile(symbol: "laptopcomputer", shape: .square)
     }
     .padding()
-  }
-
-  #Preview("Every section's icon, light and dark") {
-    let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .touch, .about]
-    VStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        HStack(spacing: Spacing.m) {
-          ForEach(sections) { section in
-            Tile(
-              symbol: section.symbol,
-              side: IconLayout.icon,
-              shape: .icon,
-              background: section.tint
-            )
-          }
-        }
-        .padding(Spacing.l)
-        .background(Palette.card)
-        .environment(\.colorScheme, scheme)
-      }
-    }
   }
 #endif

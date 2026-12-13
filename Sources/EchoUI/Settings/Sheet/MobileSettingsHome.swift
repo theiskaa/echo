@@ -20,7 +20,7 @@ struct MobileSettingsHome: View {
             PageLink(
               page: MobileSettingsPage.section(row.section),
               symbol: row.section.symbol,
-              tint: row.section.tint,
+              icon: row.section.tile,
               title: row.title,
               value: row.value,
               badge: row.badge

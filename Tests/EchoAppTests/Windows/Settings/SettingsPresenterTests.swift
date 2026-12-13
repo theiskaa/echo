@@ -92,7 +92,8 @@ struct SettingsPresenterTests {
     let macs = state(.macs)
     let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .about]
     #expect(macs.pages.map(\.section) == sections)
-    #expect(macs.sidebar.sections.map(\.section) == sections)
+    let listed = macs.sidebar.sections.joined()
+    #expect(listed.map(\.section) == sections)
     #expect(macs.sidebar.selected == .macs)
     #expect(macs.sectionTitle == SettingsSection.macs.title)
     #expect(macs.pages.first { $0.section == .about }?.lead == nil)
@@ -110,19 +111,10 @@ struct SettingsPresenterTests {
     #expect(picture.saveEnergyNote == nil)
   }
 
-  @Test("the sidebar says whether this Mac is shared, under the name and icon chosen for it, with no Edit… of its own")
-  func thisMacSummary() {
-    var looks = MacLooks()
-    looks.thisDevice = MacLook(name: "Studio")
-    let shared = state(.about, looks: looks).sidebar.thisMac
-    #expect(shared.name == "Studio")
-    #expect(shared.symbol == MacIcon.macStudio.symbol)
-    #expect(shared.status == SettingsWords.thisMacSharing)
-    #expect(shared.isLive == true)
-    #expect(shared.edit == nil)
-    let alone = state(.about, sharing: false).sidebar.thisMac
-    #expect(alone.status == SettingsWords.thisMacNotShared)
-    #expect(alone.isLive == false)
+  @Test("the sidebar lists Sharing with Macs, Picture with Keyboard, and About alone")
+  func sidebarGroups() {
+    let groups = state(.about).sidebar.sections
+    #expect(groups.map { $0.map(\.section) } == [[.sharing, .macs], [.picture, .keyboard], [.about]])
   }
 
   @Test("the Macs' lists, their Forget questions and this Mac's panel use the names and icons chosen")
