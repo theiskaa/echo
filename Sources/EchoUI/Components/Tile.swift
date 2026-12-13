@@ -55,16 +55,16 @@ struct Tile: View {
   }
 
   #Preview("Every section's icon, light and dark") {
-    let sections: [SettingsSection] = [.general, .sharing, .macs, .picture, .keyboard, .touch, .about]
+    let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .touch, .about]
     VStack(spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
         HStack(spacing: Spacing.m) {
           ForEach(sections) { section in
             Tile(
-              symbol: section.tileSymbol,
+              symbol: section.symbol,
               side: IconLayout.icon,
               shape: .icon,
-              background: section.tile
+              background: section.tint
             )
           }
         }

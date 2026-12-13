@@ -5,11 +5,6 @@ import Foundation
 enum MobileSettingsWords {
   static let title = String(localized: "Settings", comment: "Settings: the title of its first page")
   static let close = String(localized: "Close", comment: "Settings: what VoiceOver reads for the button that closes it")
-  static let name = String(localized: "Name", comment: "Settings › General: this device's name, as the Macs see it")
-  static let nameFootnote = String(
-    localized: "Your Macs see this name.",
-    comment: "Settings › General: under the field for this device's name"
-  )
   static let pairedMacs = String(
     localized: "Paired Macs",
     comment: "Settings › Macs: the group of the Macs this device has paired with"
@@ -65,7 +60,7 @@ enum MobileSettingsWords {
   )
   static let hardwareKeyboard = String(
     localized: "Hardware Keyboard",
-    comment: "Settings › Keyboard: the group over the control shortcut and the keyboard's switches"
+    comment: "Settings › Keyboard: the group over the keyboard's switches"
   )
   static let periodEscapes = String(
     localized: "Use ⌘. as Esc",
@@ -185,16 +180,12 @@ enum MobileSettingsWords {
     comment: "Settings › Picture: where Save Energy stands while it is off"
   )
   static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
-  static let aboutNote = String(
-    localized: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
-    comment: "Settings › About: under the app's version"
-  )
 
   static func thisDevice(_ here: Here) -> String {
     switch here {
-    case .mac, .iPad: String(localized: "This iPad", comment: "Settings › General: the group over this device's name")
+    case .mac, .iPad: String(localized: "This iPad", comment: "Settings: on this device's card, under its name")
     case .iPhone:
-      String(localized: "This iPhone", comment: "Settings › General on an iPhone: the group over this device's name")
+      String(localized: "This iPhone", comment: "Settings on an iPhone: on this device's card, under its name")
     }
   }
 

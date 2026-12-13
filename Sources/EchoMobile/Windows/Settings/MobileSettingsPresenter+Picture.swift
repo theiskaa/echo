@@ -19,7 +19,8 @@ extension MobileSettingsPresenter {
       saveEnergy: SwitchRowState(
         title: MobileSettingsWords.saveEnergy,
         detail: saveEnergyWord(saveEnergy),
-        isOn: saveEnergy
+        isOn: saveEnergy,
+        symbol: SettingsRowSymbols.saveEnergy
       ),
       saveEnergyNote: MobileSettingsWords.saveEnergyNote(
         frames: Int(SavingRule.modeCap.rawValue),

@@ -6,12 +6,15 @@ public struct MenuRowState: Equatable, Sendable {
   public var choices: [String]
   /// Which is chosen, by its place.
   public var chosen: Int
+  /// Its symbol, in its tile; nil where the row has none of its own.
+  public var symbol: String?
 
   /// Creates the row.
-  public init(title: String, choices: [String], chosen: Int) {
+  public init(title: String, choices: [String], chosen: Int, symbol: String? = nil) {
     self.title = title
     self.choices = choices
     self.chosen = chosen
+    self.symbol = symbol
   }
 
   /// The chosen one, as the row shows it; empty where the place has no choice.

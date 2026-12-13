@@ -21,7 +21,7 @@ struct MobileMacPage: View {
               send(.settings(.editor($0)))
             }
         }
-        FormRow(title: state.address) {
+        FormRow(symbol: SettingsRowSymbols.address, title: state.address) {
           Text(mac.detail)
             .font(Typography.rowValue)
             .foregroundStyle(.secondary)
@@ -30,7 +30,7 @@ struct MobileMacPage: View {
         }
       }
       if let pointing = state.pointing[mac.id] {
-        FormGroup(footnote: state.pointingFootnote, look: .sheet, rowsLead: .nothing) {
+        FormGroup(footnote: state.pointingFootnote, look: .sheet) {
           MenuRow(row: pointing) { send(.macPointing(mac.id, $0)) }
         }
       }

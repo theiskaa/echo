@@ -3,8 +3,9 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
-/// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
+/// Settings on iOS, organised as iOS's own: this device's card at the top of the first page, the Mac's own, with Edit…
+/// and the editor of its name while that is open; the first page's rows in their groups, each with where its section
+/// stands; Macs, the paired Macs, each with a page of its own, where the Mac's
 /// editor changes its name and icon, with how fingers point on it and Forget; Picture
 /// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard
 /// (``keyboard(_:shortcut:here:menuBar:)``), with the control shortcut drawn as the Mac's Settings draws it;
@@ -14,16 +15,15 @@ import Foundation
 /// changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The first page's sections, in their groups, in order.
-  static let groups: [[SettingsSection]] = [[.general, .macs], [.picture, .keyboard, .touch], [.about]]
+  static let groups: [[SettingsSection]] = [[.macs], [.picture, .keyboard, .touch], [.about]]
 
   /// Settings.
   ///
   /// - Parameters:
-  ///   - name: This device's name as typed, if it was.
   ///   - ownName: What the Macs call this device until the person names it.
   ///   - paired: The Macs this device is paired with.
-  ///   - looks: The names and icons shown, a Mac's being changed among them as its editor has it.
-  ///   - editing: A Mac's name and icon while they are changed on its page, if they are.
+  ///   - looks: The names and icons shown, this device's and a Mac's being changed among them as the editor has them.
+  ///   - editing: This device's name, or a Mac's name and icon, while they are changed in Settings, if they are.
   ///   - forgetFailed: Why the last Forget failed, if it did.
   ///   - keys: The keyboard's choices, and the shortcut's recording.
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
@@ -37,7 +37,6 @@ enum MobileSettingsPresenter {
   ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from View in the bar.
   /// - Returns: What Settings draws.
   static func state(
-    name: String?,
     ownName: String,
     paired: [PairedMac],
     looks: MacLooks,
@@ -55,6 +54,7 @@ enum MobileSettingsPresenter {
     menuBar: Bool
   ) -> MobileSettingsState {
     let macs = paired.map { remembered($0, looks: looks, here: here) }
+    let pointingMenus = macs.map { ($0.id, pointingMenu(picked: picks[$0.id], symbol: SettingsRowSymbols.pointing)) }
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
       standard: .standard,
@@ -71,8 +71,6 @@ enum MobileSettingsPresenter {
         group.map { section in
           row(
             section,
-            name: name,
-            ownName: ownName,
             paired: macs.count,
             keys: keys.keyboard.shortcut,
             pointing: pointing,
@@ -81,11 +79,14 @@ enum MobileSettingsPresenter {
           )
         }
       },
-      general: MobileGeneralSettingsState(
-        thisDevice: MobileSettingsWords.thisDevice(here),
-        name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: ownName),
-        footnote: MobileSettingsWords.nameFootnote
+      device: DeviceSummary(
+        name: looks.thisDevice.shownName(own: ownName),
+        symbol: (here.ownIcon ?? looks.thisDevice.shownIcon(own: ownName)).symbol,
+        status: MobileSettingsWords.thisDevice(here),
+        isLive: nil,
+        edit: MacEditorWords.edit
       ),
+      deviceEditor: deviceEditor(editing, here: here),
       macs: MobileMacsSettingsState(
         list: MacListState(
           title: MobileSettingsWords.pairedMacs,
@@ -97,7 +98,7 @@ enum MobileSettingsPresenter {
         edit: MacEditorWords.edit,
         editor: editor(editing, paired: macs, here: here),
         address: MobileSettingsWords.address,
-        pointing: Dictionary(uniqueKeysWithValues: macs.map { ($0.id, pointingMenu(picked: picks[$0.id])) }),
+        pointing: Dictionary(uniqueKeysWithValues: pointingMenus),
         pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MacWords.forget
@@ -109,7 +110,7 @@ enum MobileSettingsPresenter {
       about: AboutPageState(
         name: MobileSettingsWords.appName,
         version: AboutWords.version(version.number, version.build),
-        note: MobileSettingsWords.aboutNote,
+        note: AboutWords.note,
         checksForUpdates: nil
       )
     )
@@ -139,13 +140,10 @@ enum MobileSettingsPresenter {
     )
   }
 
-  // A section's row on the first page, with where the section stands: this device's name, how many Macs are paired,
-  // whether Echo saves energy, the control shortcut's keys, how fingers point on a Mac with no pick, or the app's
-  // version.
+  // A section's row on the first page, with where the section stands: how many Macs are paired, whether Echo saves
+  // energy, the control shortcut's keys, how fingers point on a Mac with no pick, or the app's version.
   private static func row(
     _ section: SettingsSection,
-    name: String?,
-    ownName: String,
     paired: Int,
     keys shortcut: ControlShortcut,
     pointing: TouchMode?,
@@ -153,12 +151,6 @@ enum MobileSettingsPresenter {
     version: String
   ) -> SettingsSectionRow {
     switch section {
-    case .general:
-      SettingsSectionRow(
-        section: section,
-        title: section.title,
-        value: name.flatMap { MacName.chosen($0, own: ownName) } ?? ownName
-      )
     case .macs:
       SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)
     case .keyboard:
@@ -172,6 +164,14 @@ enum MobileSettingsPresenter {
     case .sharing:
       SettingsSectionRow(section: section, title: section.title)
     }
+  }
+
+  // The editor of this device's name by its card, while it is changed there.
+  private static func deviceEditor(_ edit: MacEdit?, here: Here) -> MacEditorState? {
+    guard let edit, edit.mac == .thisDevice else {
+      return nil
+    }
+    return MacEditorPresenter.state(edit, target: .thisMac, here: here)
   }
 
   // The editor of a paired Mac's name and icon on its page, while the Mac is changed there and is still paired.

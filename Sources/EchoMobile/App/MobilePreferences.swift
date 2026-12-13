@@ -259,8 +259,19 @@ final class MobilePreferences {
   /// This device's name and icon, and the Macs' as shown here: the device's as chosen, and each Mac's as chosen here,
   /// else its own.
   var looks: MacLooks {
-    var looks = macLooks
-    looks.thisDevice = MacLook(name: name.flatMap { MacName.chosen($0, own: kind.defaultName) }, icon: kind.icon)
+    looks(showing: nil)
+  }
+
+  /// The looks with a draft of a name in place, as everything shows them while it is typed: this device's name, which
+  /// keeps its kind's icon, or a Mac's name and icon.
+  ///
+  /// - Parameter draft: The name being changed, if one is.
+  /// - Returns: The looks shown.
+  func looks(showing draft: MacEdit?) -> MacLooks {
+    var looks = draft.map { $0.shown(over: macLooks) } ?? macLooks
+    let kept = name.flatMap { MacName.chosen($0, own: kind.defaultName) }
+    let named = draft?.mac == .thisDevice ? draft?.look.name : kept
+    looks.thisDevice = MacLook(name: named, icon: kind.icon)
     return looks
   }
 

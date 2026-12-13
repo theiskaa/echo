@@ -5,7 +5,7 @@ public struct SettingsSidebarState: Equatable, Sendable {
   /// The toggle's words.
   public var toggle: SidebarToggleState
   /// This Mac, at the top.
-  public var thisMac: ThisMacSummary
+  public var thisMac: DeviceSummary
   /// The sections, in order.
   public var sections: [SettingsSectionRow]
   /// The section chosen.
@@ -19,7 +19,7 @@ public struct SettingsSidebarState: Equatable, Sendable {
   public init(
     mode: SidebarMode,
     toggle: SidebarToggleState,
-    thisMac: ThisMacSummary,
+    thisMac: DeviceSummary,
     sections: [SettingsSectionRow],
     selected: SettingsSection,
     label: String,

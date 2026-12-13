@@ -8,12 +8,15 @@ public struct SliderRowState: Equatable, Sendable {
   public var step: Int
   /// The step as VoiceOver reads it, in words: "3 of 5".
   public var spoken: String
+  /// Its symbol, in its tile before the slider; nil where the row has none.
+  public var symbol: String?
 
   /// Creates the row.
-  public init(title: String, steps: Int, step: Int, spoken: String) {
+  public init(title: String, steps: Int, step: Int, spoken: String, symbol: String? = nil) {
     self.title = title
     self.steps = steps
     self.step = step
     self.spoken = spoken
+    self.symbol = symbol
   }
 }

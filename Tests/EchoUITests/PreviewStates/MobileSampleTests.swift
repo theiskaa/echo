@@ -49,14 +49,27 @@ struct MobileSampleTests {
     #expect(macs.state.settings == own)
   }
 
-  @Test("changing this device's name opens Settings at General, and going back in Settings follows the person")
-  func settingsPath() throws {
+  @Test("changing this device's name opens Settings with its editor by the card, and Save or Cancel closes the editor")
+  func deviceName() throws {
     var add = try sample("add-found")
     add.answer(.deviceName)
-    #expect(add.state.settings?.path == [.section(.general)])
-    add.answer(.settingsPath([]))
     #expect(add.state.settings?.path == [])
+    #expect(add.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
+    #expect(add.state.settings?.deviceEditor?.choices.isEmpty == true)
+    add.answer(.settings(.editor(.cancel)))
+    #expect(add.state.settings?.deviceEditor == nil)
     #expect(add.state.settings != nil)
+  }
+
+  @Test("going back in Settings follows the person")
+  func settingsPath() throws {
+    var home = try sample("home-few")
+    home.answer(.openSettings)
+    home.answer(.settingsPath([.section(.keyboard)]))
+    #expect(home.state.settings?.path == [.section(.keyboard)])
+    home.answer(.settingsPath([]))
+    #expect(home.state.settings?.path == [])
+    #expect(home.state.settings != nil)
   }
 
   @Test("opening a Mac puts the page that connects to it in front, under the visit's bar")

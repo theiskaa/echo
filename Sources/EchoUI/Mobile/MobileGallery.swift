@@ -8,9 +8,9 @@
   /// one column wide; a row that opens its Mac puts the page that connects to it there instead, and Show the visit.
   /// The system's sidebar button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose
   /// Rename… opens the sample's editor by the row, and Rename… at the foot of a Mac's page opens it there. Scan Code
-  /// opens the scan sheet over the page for adding a Mac, Cancel puts it away, and Change opens Settings on General.
-  /// The gear shows Settings, its rows open their pages, an editor's Save and Cancel put it away, and its close button
-  /// takes it away.
+  /// opens the scan sheet over the page for adding a Mac, Cancel puts it away, and Change opens Settings with the
+  /// editor of this device's name by its card, as the card's Edit… does. The gear shows Settings, its rows open their
+  /// pages, an editor's Save and Cancel put it away, and its close button takes it away.
   /// More on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Hide Keys and Show
   /// Keys, in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. The saving
   /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else

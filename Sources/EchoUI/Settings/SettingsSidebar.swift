@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// Settings' sidebar, straight on the window's ground under the window buttons: This Mac on a card, the sections as
-/// pill rows with round tiles, and the version quietly at the foot. Always laid out at its whole width, so hiding it
-/// cuts it off rather than laying it out again.
+/// pill rows with their icons in their colours, as iOS's first page lists them, and the version quietly at the foot.
+/// Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
   let send: (SettingsEvent) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: MainLayout.rowGap) {
-      ThisMacSummaryCard(summary: state.thisMac)
+      DeviceSummaryCard(summary: state.thisMac)
+        .cardFace(radius: Radius.group)
         .padding(.top, SettingsLayout.thisMacTop)
         .padding(.bottom, MainLayout.sectionGap - MainLayout.rowGap)
       ForEach(state.sections) { row in
@@ -21,7 +22,12 @@ struct SettingsSidebar: View {
           send(.choose(row.section))
         } content: {
           HStack(spacing: MainLayout.iconGap) {
-            Tile(symbol: row.section.symbol, side: SettingsLayout.sectionTile, iconSize: ControlLayout.macRowIcon)
+            Tile(
+              symbol: row.section.symbol,
+              side: SettingsLayout.sectionTile,
+              shape: .icon,
+              background: row.section.tint
+            )
             Text(row.title)
               .font(Typography.name)
           }
@@ -45,7 +51,7 @@ struct SettingsSidebar: View {
 #if DEBUG
   #Preview("Shared and not, light and dark") {
     LightAndDark {
-      ForEach([PreviewStates.settingsSidebar, PreviewStates.settingsSidebarNotShared], id: \.thisMac.isSharing) {
+      ForEach([PreviewStates.settingsSidebar, PreviewStates.settingsSidebarNotShared], id: \.thisMac.isLive) {
         sidebar in
         SettingsSidebar(state: sidebar) { _ in }
           .frame(height: SettingsLayout.size.height)

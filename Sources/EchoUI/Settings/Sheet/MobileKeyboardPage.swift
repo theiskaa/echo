@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Keyboard in Settings on iOS, one page for every device: the way to Customize Keys, when the keys row shows and
-/// whether its keys play haptics; and, under Hardware Keyboard, the control shortcut on the Mac's card, then the
-/// switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and the key that makes a trackpad's swipe the Mac's. Each group has
-/// its note under it. The card's recorder is the view given, which takes the next key typed while the card waits.
+/// Keyboard in Settings on iOS, one page for every device: the control shortcut first on the Mac's card, as the Mac's
+/// Keyboard has it; then the way to Customize Keys, when the keys row shows and whether its keys play haptics; and,
+/// under Hardware Keyboard, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and the key that makes a trackpad's
+/// swipe the Mac's. Every row has its tile, as the Mac's rows do, and each group its note under it. The card's
+/// recorder is the view given, which takes the next key typed while the card waits.
 struct MobileKeyboardPage<Recorder: View>: View {
   let state: MobileKeyboardSettingsState
   let title: String
@@ -12,26 +13,24 @@ struct MobileKeyboardPage<Recorder: View>: View {
 
   var body: some View {
     SheetPage(title: title) {
-      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, rowsLead: .nothing) {
-        PageLink(page: MobileSettingsPage.customizeKeys, title: state.customize)
+      ShortcutCard(state: state.shortcut, send: { send(.settings($0)) }) {
+        recorder
+      }
+      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet) {
+        PageLink(
+          page: MobileSettingsPage.customizeKeys,
+          symbol: SettingsRowSymbols.customizeKeys,
+          title: state.customize
+        )
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
         if let haptics = state.haptics {
           SwitchRow(row: haptics) { send(.haptics($0)) }
         }
       }
-      VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          FormTitle(title: state.hardwareKeyboard, look: .sheet)
-            .padding(.leading, FormLook.sheet.titleInset)
-          ShortcutCard(state: state.shortcut, send: { send(.settings($0)) }) {
-            recorder
-          }
-        }
-        FormGroup(footnote: state.hardwareFootnote, look: .sheet, rowsLead: .nothing) {
-          SwitchRow(row: state.remaps) { send(.remaps($0)) }
-          SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
-          MenuRow(row: state.swipeKey) { send(.swipeKey($0)) }
-        }
+      FormGroup(title: state.hardwareKeyboard, footnote: state.hardwareFootnote, look: .sheet) {
+        SwitchRow(row: state.remaps) { send(.remaps($0)) }
+        SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
+        MenuRow(row: state.swipeKey) { send(.swipeKey($0)) }
       }
     }
     .animation(Motion.strong(Motion.crossFade), value: state)

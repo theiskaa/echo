@@ -55,7 +55,7 @@ enum SettingsPresenter {
       )
     case .about:
       .about(aboutPage(facts))
-    case .general, .touch:
+    case .touch:
       nil
     }
   }
@@ -64,7 +64,7 @@ enum SettingsPresenter {
     AboutPageState(
       name: MenuWords.title,
       version: AboutWords.version(facts.version.number, facts.version.build),
-      note: SettingsWords.aboutNote,
+      note: AboutWords.note,
       checksForUpdates: facts.updates
         ? SwitchRowState(
           title: SettingsWords.checksForUpdates,
@@ -84,12 +84,12 @@ enum SettingsPresenter {
         hide: MainWords.hideSidebar,
         keys: MenuKeys.sidebar.shown
       ),
-      thisMac: ThisMacSummary(
+      thisMac: DeviceSummary(
         name: thisMac.shownName(own: facts.name),
         symbol: thisMac.shownIcon(own: facts.name)
           .symbol,
         status: facts.sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
-        isSharing: facts.sharing
+        isLive: facts.sharing
       ),
       sections: sections.map { SettingsSectionRow(section: $0, title: $0.title) },
       selected: session.section,
@@ -105,7 +105,7 @@ enum SettingsPresenter {
     case .macs: SettingsWords.macsLead
     case .picture: SettingsWords.pictureLead
     case .keyboard: SettingsWords.keyboardLead
-    case .about, .general, .touch: nil
+    case .about, .touch: nil
     }
   }
 

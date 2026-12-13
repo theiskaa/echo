@@ -175,9 +175,4 @@ enum SettingsWords {
       comment: "Settings: Keyboard footnote, with Accessibility's name in System Settings"
     )
   }
-
-  static let aboutNote = String(
-    localized: "Your screen goes straight from Mac to Mac.\nEcho has no account and no servers.",
-    comment: "About"
-  )
 }

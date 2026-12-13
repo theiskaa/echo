@@ -22,21 +22,53 @@ struct MobileSettingsPresenterTests {
     mayConnectHere: false
   )
 
-  @Test(
-    "the first page lists General and Macs, then Picture, Keyboard and Touch, then About, each by the section's name"
-  )
+  @Test("the first page lists Macs, then Picture, Keyboard and Touch, then About, each by the section's name")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.picture, .keyboard, .touch], [.about]])
+    #expect(rows.map { $0.map(\.section) } == [[.macs], [.picture, .keyboard, .touch], [.about]])
     let titles = rows.joined()
       .map(\.title)
-    #expect(titles == ["General", "Macs", "Picture", "Keyboard", "Touch", "About"])
+    #expect(titles == ["Macs", "Picture", "Keyboard", "Touch", "About"])
   }
 
-  @Test("General's row shows this iPad's name as the Macs see it, iPad until one is typed")
-  func generalRow() {
-    #expect(row(.general, in: settings())?.value == "iPad")
-    #expect(row(.general, in: settings(name: "  Maya's iPad "))?.value == "Maya's iPad")
+  @Test("this iPad's card heads the first page with its name as the Macs see it, iPad until one is chosen, and Edit…")
+  func deviceCard() {
+    let own = settings().device
+    #expect(own.name == "iPad")
+    #expect(own.symbol == MacIcon.iPad.symbol)
+    #expect(own.status == "This iPad")
+    #expect(own.isLive == nil)
+    #expect(own.edit == "Edit…")
+    #expect(settings(name: "Maya's iPad").device.name == "Maya's iPad")
+  }
+
+  @Test("this iPad's name being changed shows on its card and opens its editor there, and no Mac's editor")
+  func deviceEditor() throws {
+    let draft = MacEdit(.thisDevice, place: .onRow, own: "iPad", look: MacLook(name: "Desk"))
+    var looks = MacLooks()
+    looks.thisDevice = draft.look
+    let state = settings(looks: looks, editing: draft)
+    let editor = try #require(state.deviceEditor)
+    #expect(editor.shows(.thisMac, at: .onRow))
+    #expect(editor.name == "Desk")
+    #expect(editor.icon == .iPad)
+    #expect(editor.choices.isEmpty)
+    #expect(state.device.name == "Desk")
+    #expect(state.macs.editor == nil)
+    #expect(!state.closesOnEscape)
+    #expect(settings().deviceEditor == nil)
+  }
+
+  @Test("every row of Settings' pages has its symbol, as the Mac's rows do")
+  func rowSymbols() {
+    let state = settings(MobileKeysChoice(playsHaptics: true), paired: [studio])
+    let keyboard = state.keyboard
+    let symbols = [
+      keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.remaps.symbol, keyboard.periodEscapes.symbol,
+      keyboard.swipeKey.symbol, state.picture.saveEnergy?.symbol, state.touch.trackingSpeed.symbol,
+      state.macs.pointing.values.first?.symbol,
+    ]
+    #expect(symbols.allSatisfy { $0?.isEmpty == false })
   }
 
   @Test("Macs' row counts the paired Macs in a badge, and has none with no Mac paired")
@@ -101,7 +133,13 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.macPointing(2) == .touch)
     let id = ListedMac.choiceID(key: studio.key)
     let macs = settings(paired: [studio, desk], picks: [id: .touch]).macs
-    #expect(macs.pointing[id] == MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 2))
+    let touch = MenuRowState(
+      title: "Pointing",
+      choices: ["Default", "Trackpad", "Touch"],
+      chosen: 2,
+      symbol: SettingsRowSymbols.pointing
+    )
+    #expect(macs.pointing[id] == touch)
     #expect(macs.pointing[ListedMac.choiceID(key: desk.key)]?.chosen == 0)
     #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
   }
@@ -111,9 +149,14 @@ struct MobileSettingsPresenterTests {
     #expect(settings().touch.trackingSpeed.step == 2)
     let fastest = MobileSettingsPresenter.touch(.trackpad, tracking: .fastest, here: .iPhone)
     #expect(fastest.trackingSpeedTitle == "Tracking Speed")
-    #expect(
-      fastest.trackingSpeed == SliderRowState(title: "Tracking Speed", steps: 5, step: 4, spoken: "5 of 5")
+    let slider = SliderRowState(
+      title: "Tracking Speed",
+      steps: 5,
+      step: 4,
+      spoken: "5 of 5",
+      symbol: SettingsRowSymbols.trackingSpeed
     )
+    #expect(fastest.trackingSpeed == slider)
   }
 
   @Test("Touch opens the gestures Help › Gestures lists")
@@ -122,22 +165,14 @@ struct MobileSettingsPresenterTests {
     #expect(settings().gestures == GestureListPresenter.state(KeyboardChoice()))
   }
 
-  @Test("About's row shows the version, and its page the app's name with the version and build")
+  @Test("About's row shows the version, and its page the app's name with the version and build, and the Mac's note")
   func about() {
     let state = settings()
     #expect(row(.about, in: state)?.value == "1.0")
     #expect(state.about.name == "Echo")
     #expect(state.about.version == "Version 1.0 (7)")
+    #expect(state.about.note == AboutWords.note)
     #expect(state.about.checksForUpdates == nil)
-  }
-
-  @Test("General's page has this iPad's name in its field under This iPad, with who sees it")
-  func generalPage() {
-    let general = settings(name: "Maya's iPad").general
-    #expect(general.thisDevice == "This iPad")
-    #expect(general.name.text == "Maya's iPad")
-    #expect(general.name.placeholder == "iPad")
-    #expect(general.footnote == "Your Macs see this name.")
   }
 
   @Test(
@@ -289,7 +324,8 @@ struct MobileSettingsPresenterTests {
   @Test("on an iPhone, Settings name this iPhone and iOS")
   func iPhone() throws {
     let state = settings(paired: [studio], here: .iPhone)
-    #expect(state.general.thisDevice == "This iPhone")
+    #expect(state.device.status == "This iPhone")
+    #expect(state.device.symbol == MacIcon.iPhone.symbol)
     #expect(state.keyboard.hardwareFootnote.hasPrefix("iOS keeps ⌘Tab and ⌘Space for itself."))
     #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
     let row = try #require(state.macs.list.macs.first)
@@ -341,8 +377,11 @@ struct MobileSettingsPresenterTests {
     here: Here = .iPad,
     menuBar: Bool = true
   ) -> MobileSettingsState {
-    MobileSettingsPresenter.state(
-      name: name,
+    var looks = looks
+    if let name {
+      looks.thisDevice = MacLook(name: MacName.chosen(name, own: DeviceKind.iPad.defaultName), icon: .iPad)
+    }
+    return MobileSettingsPresenter.state(
       ownName: DeviceKind.iPad.defaultName,
       paired: paired,
       looks: looks,

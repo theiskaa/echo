@@ -1,5 +1,5 @@
-/// Keyboard in Settings on iOS: the way to Customize Keys, when the keys row shows and whether its keys play haptics,
-/// and the hardware keyboard's control shortcut, switches and Trackpad Swipes; and Customize Keys' page itself, with
+/// Keyboard in Settings on iOS: the control shortcut; the way to Customize Keys, when the keys row shows and whether
+/// its keys play haptics; the hardware keyboard's switches and Trackpad Swipes; and Customize Keys' page itself, with
 /// the form for a shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
@@ -16,7 +16,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var haptics: SwitchRowState?
   /// Under the keys row's choices.
   public var keysFootnote: String
-  /// "Hardware Keyboard", over the control shortcut and the switches.
+  /// "Hardware Keyboard", over the switches.
   public var hardwareKeyboard: String
   /// The control shortcut, as the Mac's Settings draws it.
   public var shortcut: ShortcutCardState

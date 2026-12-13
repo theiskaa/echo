@@ -53,8 +53,8 @@ struct PageLink<Page: Hashable>: View {
           ForEach(Array(PreviewStates.mobileSettings.sections.joined())) { row in
             PageLink(
               page: row.section,
-              symbol: row.section.tileSymbol,
-              tint: row.section.tile,
+              symbol: row.section.symbol,
+              tint: row.section.tint,
               title: row.title,
               value: row.value,
               badge: row.badge

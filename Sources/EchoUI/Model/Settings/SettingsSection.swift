@@ -1,8 +1,6 @@
 /// Settings' sections. Each front end shows its own, in its own order: the Mac's sidebar lists sharing, Macs, picture,
-/// keyboard and about; iOS's first page lists general, Macs, picture, keyboard, touch and about.
+/// keyboard and about; iOS's first page lists Macs, picture, keyboard, touch and about, under this device's card.
 public enum SettingsSection: String, Sendable, Identifiable {
-  /// This device's name, on iOS.
-  case general
   /// Sharing this Mac, its name and icon, Open at Login and the permissions.
   case sharing
   /// The Macs allowed to open this one, those it opens, and the others found.
@@ -21,15 +19,15 @@ public enum SettingsSection: String, Sendable, Identifiable {
     rawValue
   }
 
-  /// The section's symbol, on its round tile in the Mac's sidebar.
+  /// The section's symbol, on its icon in its colour wherever Settings lists its sections, which the icon fills where
+  /// it has a filled form.
   public var symbol: String {
     switch self {
-    case .general: "gearshape"
-    case .sharing: "rectangle.on.rectangle"
+    case .sharing: "rectangle.inset.filled.and.person.filled"
     case .macs: "laptopcomputer"
-    case .picture: "photo"
+    case .picture: "display"
     case .keyboard: "keyboard"
-    case .touch: "hand.tap"
+    case .touch: "hand.point.up.left"
     case .about: "info.circle"
     }
   }

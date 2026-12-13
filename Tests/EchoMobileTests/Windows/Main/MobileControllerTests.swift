@@ -849,11 +849,46 @@ struct MobileControllerTests {
     #expect(controller.state.front == .list)
   }
 
-  @Test("Change opens Settings on General")
-  func changeOpensGeneral() async throws {
+  @Test("Change opens Settings on its first page with the editor of this device's name by its card")
+  func changeOpensTheDeviceEditor() async throws {
     let controller = try await controller(nearby: { [] })
     controller.send(.deviceName)
-    #expect(controller.state.settings?.path == [.section(.general)])
+    #expect(controller.state.settings?.path == [])
+    #expect(controller.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
+    #expect(controller.state.settings?.device.name == "iPad")
+  }
+
+  @Test("this device's name typed in its editor shows on its card as it is typed, and Save keeps it as its name")
+  func deviceNameSaved() async throws {
+    let defaults = suite.defaults
+    let controller = try await controller(defaults: defaults, nearby: { [] })
+    controller.send(.openSettings)
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Maya's iPad"))))
+    #expect(controller.state.settings?.device.name == "Maya's iPad")
+    controller.send(.settings(.editor(.save)))
+    #expect(controller.state.settings?.deviceEditor == nil)
+    #expect(MobilePreferences(defaults, kind: .iPad).name == "Maya's iPad")
+    #expect(controller.state.settings?.device.name == "Maya's iPad")
+  }
+
+  @Test("Cancel in this device's editor puts its name back, and Reset gives back its own")
+  func deviceNameCancelAndReset() async throws {
+    let defaults = suite.defaults
+    let controller = try await controller(defaults: defaults, nearby: { [] })
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.cancel)))
+    #expect(controller.state.settings?.device.name == "iPad")
+    #expect(MobilePreferences(defaults, kind: .iPad).name == nil)
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.save)))
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.reset)))
+    controller.send(.settings(.editor(.save)))
+    #expect(controller.state.settings?.device.name == "iPad")
+    #expect(MobilePreferences(defaults, kind: .iPad).name == nil)
   }
 
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")

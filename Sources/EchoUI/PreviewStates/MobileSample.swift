@@ -102,8 +102,11 @@
       case .openSettings:
         state.settings = settings
       case .deviceName:
-        state.settings = settings
-        state.settings?.path = [.section(.general)]
+        let editing = device.samples { PreviewStates.mobileSettingsDeviceEditing }
+        state.settings = state.settings ?? settings
+        state.settings?.device = editing.device
+        state.settings?.deviceEditor = editing.deviceEditor
+        state.settings?.closesOnEscape = false
       case .closeSettings:
         state.settings = nil
       case .settingsPath(let path):
@@ -111,6 +114,7 @@
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state.home.editor = nil
         state.settings?.macs.editor = nil
+        state.settings?.deviceEditor = nil
         state.settings?.closesOnEscape = true
       case .keys(let event):
         answer(event)

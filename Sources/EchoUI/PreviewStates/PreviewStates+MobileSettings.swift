@@ -21,10 +21,7 @@
         closesOnEscape: true,
         path: [],
         sections: [
-          [
-            SettingsSectionRow(section: .general, title: "General", value: SampleDevice.current.name),
-            SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
-          ],
+          [SettingsSectionRow(section: .macs, title: "Macs", badge: "2")],
           [
             SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
             SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
@@ -32,11 +29,14 @@
           ],
           [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
         ],
-        general: MobileGeneralSettingsState(
-          thisDevice: "This \(SampleDevice.current.name)",
-          name: NameFieldState(label: "Name", text: "", placeholder: SampleDevice.current.name),
-          footnote: "Your Macs see this name."
+        device: DeviceSummary(
+          name: SampleDevice.current.name,
+          symbol: SampleDevice.current.symbol,
+          status: "This \(SampleDevice.current.name)",
+          isLive: nil,
+          edit: "Edit…"
         ),
+        deviceEditor: nil,
         macs: MobileMacsSettingsState(
           list: MacListState(
             title: "Paired Macs",
@@ -52,8 +52,8 @@
           editor: nil,
           address: "Address",
           pointing: [
-            "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 0),
-            "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 1),
+            "isswork": pointingMenu(chosen: 0),
+            "Studio": pointingMenu(chosen: 1),
           ],
           pointingFootnote: "Default follows Settings › Touch.",
           forgetMac: "Forget This Mac",
@@ -62,7 +62,12 @@
         picture: PicturePageState(
           title: nil,
           showStats: nil,
-          saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
+          saveEnergy: SwitchRowState(
+            title: "Save Energy",
+            detail: "Automatically",
+            isOn: true,
+            symbol: SettingsRowSymbols.saveEnergy
+          ),
           saveEnergyNote: """
             In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
             this \(SampleDevice.current.name)'s screen sleeps sooner. A warm \(SampleDevice.current.name) slows the \
@@ -74,8 +79,18 @@
           customize: "Customize Keys",
           editor: keyRowEditor,
           shortcutForm: shortcutEditor,
-          showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "Automatically", "Never"], chosen: 1),
-          haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+          showKeys: MenuRowState(
+            title: "Show Keys",
+            choices: ["Always", "Automatically", "Never"],
+            chosen: 1,
+            symbol: SettingsRowSymbols.showKeys
+          ),
+          haptics: SwitchRowState(
+            title: "Haptics",
+            detail: "A light tap as you press a key",
+            isOn: true,
+            symbol: SettingsRowSymbols.haptics
+          ),
           keysFootnote: """
             Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
             them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
@@ -93,10 +108,21 @@
           remaps: SwitchRowState(
             title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
             detail: nil,
-            isOn: true
+            isOn: true,
+            symbol: SettingsRowSymbols.remaps
           ),
-          periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
-          swipeKey: MenuRowState(title: "Trackpad Swipes", choices: ["With ⌃", "With ⌥", "Off"], chosen: 0),
+          periodEscapes: SwitchRowState(
+            title: "Use ⌘. as Esc",
+            detail: nil,
+            isOn: true,
+            symbol: SettingsRowSymbols.periodEscapes
+          ),
+          swipeKey: MenuRowState(
+            title: "Trackpad Swipes",
+            choices: ["With ⌃", "With ⌥", "Off"],
+            chosen: 0,
+            symbol: SettingsRowSymbols.swipeKey
+          ),
           hardwareFootnote: """
             \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
             key can still send it, as in \(SampleDevice.current.system). Hold ⌃ and swipe two fingers on a trackpad \
@@ -122,7 +148,13 @@
             Use Trackpad or Use Touch in the View menu sets it for one Mac.
             """,
           trackingSpeedTitle: "Tracking Speed",
-          trackingSpeed: SliderRowState(title: "Tracking Speed", steps: 5, step: 2, spoken: "3 of 5"),
+          trackingSpeed: SliderRowState(
+            title: "Tracking Speed",
+            steps: 5,
+            step: 2,
+            spoken: "3 of 5",
+            symbol: SettingsRowSymbols.trackingSpeed
+          ),
           gestures: "Gestures",
           lesson: lessonAgain
         ),
@@ -152,6 +184,33 @@
       )
     }
 
+    /// Pointing's menu on a paired Mac's page in Settings, with `chosen` chosen.
+    static func pointingMenu(chosen: Int) -> MenuRowState {
+      MenuRowState(
+        title: "Pointing",
+        choices: ["Default", "Trackpad", "Touch"],
+        chosen: chosen,
+        symbol: SettingsRowSymbols.pointing
+      )
+    }
+
+    /// Settings' first page with the editor of this device's name open by its card, a name typed.
+    static var mobileSettingsDeviceEditing: MobileSettingsState {
+      var settings = mobileSettings
+      var editor = editor(
+        .thisMac,
+        name: "Maya's \(SampleDevice.current.name)",
+        own: SampleDevice.current.name,
+        icon: MacIcon(rawValue: SampleDevice.current.symbol) ?? .iPad,
+        note: "Your Macs see this name."
+      )
+      editor.choices = []
+      settings.deviceEditor = editor
+      settings.device.name = editor.name
+      settings.closesOnEscape = false
+      return settings
+    }
+
     /// Settings with `path` open over its first page.
     static func mobileSettings(at path: [MobileSettingsPage]) -> MobileSettingsState {
       var settings = mobileSettings
@@ -162,7 +221,7 @@
     /// Settings' Macs with none paired: no count on the first page, and the list's sentence in its place.
     static var mobileSettingsNoMacs: MobileSettingsState {
       var settings = mobileSettings(at: [.section(.macs)])
-      settings.sections[0][1].badge = nil
+      settings.sections[0][0].badge = nil
       settings.macs.list.macs = []
       return settings
     }

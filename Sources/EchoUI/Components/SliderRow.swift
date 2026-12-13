@@ -1,23 +1,22 @@
 import SwiftUI
 
-/// A row of a ``FormGroup`` that is the system's slider between a tortoise and a hare, as iOS's own Tracking Speed is,
-/// which moves a step at a time. VoiceOver reads its step in words.
+/// A ``FormRow`` that is the system's slider between a tortoise and a hare, as iOS's own Tracking Speed is, after the
+/// row's tile where it has a symbol, which moves a step at a time. VoiceOver reads its step in words.
 struct SliderRow: View {
   let row: SliderRowState
   let set: (Int) -> Void
-  @Environment(\.formLook) private var look
 
   var body: some View {
-    HStack(spacing: FormLook.rowGap) {
-      end("tortoise")
-      Slider(value: step, in: .zero...Double(max(row.steps - 1, 1)), step: 1) {
-        Text(row.title)
+    FormRow(symbol: row.symbol) {
+      HStack(spacing: FormLook.rowGap) {
+        end("tortoise")
+        Slider(value: step, in: .zero...Double(max(row.steps - 1, 1)), step: 1) {
+          Text(row.title)
+        }
+        .accessibilityValue(row.spoken)
+        end("hare")
       }
-      .accessibilityValue(row.spoken)
-      end("hare")
     }
-    .padding(look.rowInset)
-    .frame(minHeight: look.rowHeight)
   }
 
   private var step: Binding<Double> {
