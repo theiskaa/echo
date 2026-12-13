@@ -44,12 +44,14 @@ actor Playback {
     unsafe queue.asUnownedSerialExecutor()
   }
 
-  /// Draws into this sink from now on, such as a window's layer.
+  /// Draws into this sink from now on, such as a window's layer, and draws the newest picture into it.
   ///
-  /// - Parameter renderer: Where pictures are drawn.
-  func use(_ renderer: PictureSink) {
+  /// - Parameters:
+  ///   - renderer: Where pictures are drawn.
+  ///   - drawn: Told once the sink takes the newest picture, as ``redraw(drawn:)`` tells.
+  func use(_ renderer: PictureSink, drawn: @escaping @Sendable () -> Void = {}) {
     self.renderer = renderer
-    redraw()
+    redraw(drawn: drawn)
   }
 
   /// Draws the newest picture again, as after the window changed size or came back into view.

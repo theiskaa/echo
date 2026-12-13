@@ -7,7 +7,7 @@ extension ViewerSession {
   ///
   /// - Parameter renderer: Where pictures are drawn.
   public func show(with renderer: PictureSink) async {
-    await playback.use(renderer)
+    await playback.use(renderer, drawn: drawnHere)
   }
 
   /// Draws the newest picture again, as once the front end lets its generation through to the screen.

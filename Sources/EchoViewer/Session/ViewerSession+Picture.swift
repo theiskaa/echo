@@ -24,7 +24,8 @@ extension ViewerSession {
   }
 
   // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn, unless the picture
-  // went undrawn too long. A backlog that runs deep asks the Mac for a key frame, once until it drains.
+  // went undrawn too long. A backlog that runs deep asks the Mac for a key frame, once until it drains or a key frame
+  // comes.
   nonisolated func decode(
     _ frames: FrameQueue<(Frame, FrameRecord)>,
     on link: Link,
@@ -41,11 +42,11 @@ extension ViewerSession {
       } else {
         arrivals.skipped()
       }
-      if FrameBacklog.overruns(waiting), !askedKey {
+      if FrameBacklog.overruns(waiting), !askedKey, asks.withLock({ $0.decodes }) {
         askedKey = true
         Log.picture.notice("Frames came faster than they decode, \(waiting) waiting: asked for a key frame")
         try await link.control.send(.keyFrameRequest(KeyFrameRequest(generation: frame.generation)))
-      } else if waiting == 0 {
+      } else if waiting == 0 || frame.flags.contains(.keyFrame) {
         askedKey = false
       }
       measure.decoding(
