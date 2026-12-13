@@ -584,7 +584,7 @@
     // picture in Touch mode the hold's ring begins to fill.
     private func fingerLanded(_ touch: UITouch) {
       catchZoom()
-      stopFollowing()
+      followCut()
       pressFeel.prepare()
       tapFeel.prepare()
       dropFeel.prepare()

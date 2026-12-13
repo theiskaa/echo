@@ -82,4 +82,13 @@ struct TypingZoomTests {
     #expect(TypingZoom.anchor(caret: nil, click: click, pointer: pointer) == click)
     #expect(TypingZoom.anchor(caret: nil, click: nil, pointer: pointer) == pointer)
   }
+
+  @Test("the keyboard's room is still to come as it comes up with none taken, and to go as it goes with room taken")
+  func roomComing() {
+    #expect(TypingZoom.roomComing(keyboardUp: true, keyboard: 0, floating: false))
+    #expect(!TypingZoom.roomComing(keyboardUp: true, keyboard: 300, floating: false))
+    #expect(!TypingZoom.roomComing(keyboardUp: true, keyboard: 0, floating: true))
+    #expect(TypingZoom.roomComing(keyboardUp: false, keyboard: 300, floating: false))
+    #expect(!TypingZoom.roomComing(keyboardUp: false, keyboard: 0, floating: false))
+  }
 }

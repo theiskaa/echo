@@ -5,10 +5,15 @@
   extension StageView {
     /// Moves the view the least that keeps the caret in sight above what covers the picture's foot, and clear of Echo's
     /// keyboard floating over it (``CaretMove``), on the follow spring, which a new caret redirects from its own speed;
-    /// at once with Reduce Motion. The Mac is asked once for where it comes to rest.
+    /// at once with Reduce Motion. The Mac is asked once for where it comes to rest. While the zoom to type settles, it
+    /// is where that comes to rest that keeps the caret in sight (``reaim()``), so the two never pull apart.
     ///
     /// - Parameter caret: The caret, as shares of the display.
     func follow(caret: CGRect) {
+      if case .settling(_, _, _, .typing) = zooming {
+        reaim()
+        return
+      }
       guard zooming.isIdle, !scroller.isDragging, let layout, !layout.fits else {
         return
       }
@@ -21,10 +26,7 @@
       )
       let from = following?.spring.target ?? scroller.contentOffset
       let shown = CGRect(origin: CGPoint(x: from.x, y: from.y + coverTop), size: uncovered.size)
-      let floating = pane?.floating.map { frame in
-        let here = convert(frame, from: nil)
-        return here.offsetBy(dx: -uncovered.minX, dy: -uncovered.minY)
-      }
+      let floating = floatingOver(uncovered.origin)
       guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
         return
       }
@@ -66,6 +68,28 @@
     func stopFollowing() {
       following = nil
       followTicks.stop()
+    }
+
+    /// A finger landed while the view moved to keep the caret in sight: it stops where it is, and the Mac, asked for
+    /// where it was going, is asked for what shows where it stopped.
+    func followCut() {
+      guard following != nil else {
+        return
+      }
+      stopFollowing()
+      rests(at: scroller.contentOffset)
+    }
+
+    /// Where Echo's keyboard floats over what shows of the picture, from its top left at `origin` on the stage, in
+    /// points; nil while it is docked or down.
+    ///
+    /// - Parameter origin: Where what shows starts, on the stage.
+    /// - Returns: The keyboard's frame there.
+    func floatingOver(_ origin: CGPoint) -> CGRect? {
+      pane?.floating.map { frame in
+        convert(frame, from: nil)
+          .offsetBy(dx: -origin.x, dy: -origin.y)
+      }
     }
   }
 #endif
