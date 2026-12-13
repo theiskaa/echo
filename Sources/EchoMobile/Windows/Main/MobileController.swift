@@ -21,8 +21,8 @@ import SwiftUI
 /// keys row hides (``KeyRowShown``); so does Help › Gestures. A tap on the picture under the list puts the list away.
 /// The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by itself
 /// once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the keys row
-/// stays in its place, dimmed. Scan, on the page for adding a Mac, asks for the camera the first time and opens the
-/// scan sheet, which is up, its camera running, only as ``ScanSheetRule`` says; what the camera reads means what
+/// stays in its place, dimmed. Adding a Mac asks for the camera the first time and opens the sheet for adding one,
+/// which is up, its camera running, only as ``ScanSheetRule`` says; what the camera reads means what
 /// ``ScanRule`` says, and a code that is taken opens its Mac carrying the code, where the person scanned. Nothing of
 /// a code is logged.
 @Observable
@@ -61,8 +61,10 @@ final class MobileController {
   private var cameraAccess: CameraAccess?
   // The last read that wasn't a code to act on, while the scan sheet says so.
   private var refused: ScanRead?
-  // What the Mac just scanned is called, which the scan sheet says while it waits on it.
+  // What the Mac just scanned is called, which the sheet says while it waits on it.
   private var scanned: String?
+  // Whether the sheet opened at its full height, the other ways in sight.
+  private var opensLarge = false
   // How many codes were read and taken.
   private var reads = 0
   // Whether the home's card of the Mac open here is in sight, as the view last said.
@@ -279,6 +281,8 @@ final class MobileController {
       scan: ScanFacts(
         camera: cameraAccess,
         isUp: scanSheet.isUp,
+        showsCamera: scanSheet.showsCamera,
+        opensLarge: opensLarge,
         refused: refused,
         reads: reads,
         waitsFor: scanSheet.waits ? scanned : nil
@@ -345,9 +349,10 @@ final class MobileController {
   }
 
   /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
-  /// scene goes to the background, and one runs as it becomes active unless a visit has the stage. The scan sheet's
-  /// camera runs only while the scene is active, and whether Echo may use the camera is read again as it becomes so,
-  /// as the person may have changed it in the system's Settings.
+  /// scene goes to the background, and one runs as it becomes active unless a visit has the stage. The sheet's camera
+  /// runs only while the scene is active, and whether Echo may use the camera is read again as it becomes so, as the
+  /// person may have changed it in the system's Settings: the sheet shows the camera, or goes on without it, as it
+  /// says.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
@@ -355,6 +360,7 @@ final class MobileController {
     scanSheet.scene(active: isActive)
     if isActive {
       readCamera()
+      scanSheet.camera(cameraAccess == .allowed)
     }
     stage?.enter(phase)
     if phase == .background {
@@ -396,7 +402,7 @@ final class MobileController {
     case .show:
       showVisit()
     case .add:
-      showAdd()
+      front = .list
     case .home:
       front = .list
     case .page(let choiceID):
@@ -413,6 +419,10 @@ final class MobileController {
     closeSettings()
     gesturesOpen = false
     _ = stage?.takeLeft(now: .now)
+    // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
+    if step == .add {
+      addMac()
+    }
   }
 
   // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.
@@ -431,7 +441,7 @@ final class MobileController {
     }
     switch event {
     case .main(.select(.add)):
-      showAdd()
+      addMac()
     case .main(.select(.mac(let id))):
       select(id)
     case .main(.lookAgain):
@@ -482,7 +492,7 @@ final class MobileController {
       openPages(path)
     case .addMac:
       closeSettings()
-      showAdd()
+      addMac()
     case .deviceName:
       editDevice()
     case .name(let text):
@@ -593,8 +603,10 @@ final class MobileController {
       }
       closeScan()
     case .scan(.failed):
-      closeScan()
       cameraAccess = .unavailable
+      scanSheet.camera(false)
+    case .scan(.otherWays):
+      addMac(large: true)
     }
   }
 
@@ -603,7 +615,16 @@ final class MobileController {
     noting?.cancel()
     refused = nil
     scanned = nil
+    opensLarge = false
     scanSheet.close()
+  }
+
+  // Adding a Mac, in its sheet: one look begins, after any look under way ends, so a Mac that turned sharing on since
+  // the last one is found nearby, and the sheet goes up, at its full height where `large` says so.
+  private func addMac(large: Bool = false) {
+    lookForMacs(asked: true, afresh: true)
+    opensLarge = large
+    scan()
   }
 
   // Whether Echo may use the camera, as the system says now, kept only when it changed. An allowed camera whose
@@ -619,10 +640,12 @@ final class MobileController {
     }
   }
 
-  // Scan: the person is asked for the camera the first time, and the scan sheet goes up if the scanner can start; if
-  // it can't, the page says why in Scan's place, also when the camera is allowed and still can't scan.
+  // The sheet for adding a Mac goes up: the person is asked for the camera the first time, and the sheet scans if the
+  // scanner can start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and
+  // still can't scan. A device with no camera has the sheet without one at once.
   private func scan() {
     guard cameraAccess != nil else {
+      scanSheet.open(camera: false)
       return
     }
     // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet.
@@ -631,11 +654,10 @@ final class MobileController {
         await camera.ask()
       }
       readCamera()
-      if camera.isAvailable() {
-        scanSheet.scan()
-      } else if cameraAccess == .allowed {
+      if cameraAccess == .allowed, !camera.isAvailable() {
         cameraAccess = .unavailable
       }
+      scanSheet.open(camera: cameraAccess == .allowed)
     }
   }
 
@@ -709,7 +731,7 @@ final class MobileController {
     chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
     aside = nil
-    let began = begins(at: .add) {
+    let began = begins(at: .home) {
       visit?.connect(to: address, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
     }
     // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
@@ -864,14 +886,14 @@ final class MobileController {
   }
 
   // The visit just left gives the window, one column wide, to where ``LeaveLanding`` says. With room for both the
-  // page beside the list stays the Mac's, but for a pairing begun on the page for adding a Mac, which comes back.
+  // page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
   private func land() {
-    switch LeaveLanding.of(letIn: letIn, began: began, anyPaired: !search.directory.paired.isEmpty) {
+    if chosen == .add {
+      chosen = nil
+    }
+    switch LeaveLanding.of(letIn: letIn, began: began) {
     case .home:
       front = .list
-    case .add:
-      chosen = .add
-      front = .page
     case .page:
       front = .page
     }
@@ -892,22 +914,6 @@ final class MobileController {
     return true
   }
 
-  // Every way into the page for adding a Mac: a visit that ended, or an attempt at a Mac not paired that hasn't let
-  // this device in, is closed so the page shows and stays, and one look begins, after any look under way ends, so a
-  // Mac that turned sharing on since the last one is listed there.
-  private func showAdd() {
-    if let shown = visit?.shown {
-      let pairing = !shown.letIn && search.directory.listed.first(where: shown.visits)?.pairedKey == nil
-      if shown.ended || pairing {
-        visit?.send(shown.ended ? .close : .leave)
-      }
-    }
-    chosen = .add
-    front = .page
-    stepAside()
-    lookForMacs(asked: true, afresh: true)
-  }
-
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
   // has a row to come back by steps aside, as one shown where it was asked for has no other place.
   private func stepAside() {
@@ -923,7 +929,11 @@ final class MobileController {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       return
     }
-    open(mac, from: front == .list ? .home : chosen == .add ? .add : .page)
+    // A Mac paired in the sheet for adding one comes back to the home, which the sheet stood over; the sheet gives way
+    // to the visit, whose page shows the code to compare.
+    let place: LeaveLanding = front == .list || scanSheet.isUp ? .home : .page
+    closeScan()
+    open(mac, from: place)
   }
 
   // Opens a listed Mac: its row chosen, its page in front, whatever stood aside put away, and its dial begun, at
@@ -948,7 +958,7 @@ final class MobileController {
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
   // address. Its row is chosen if a look lists it; until one does, or the Mac lets this device in and so says which it
-  // is, the visit shows on the page for adding a Mac.
+  // is, the visit shows where a Mac is added.
   private func pairTyped() {
     guard let address = TypedAddress.address(typed) else {
       return
@@ -956,12 +966,12 @@ final class MobileController {
     let directory = search.directory
     let dial = directory.opening(address)
     let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
-    if let mac = directory.listed.first(where: { $0.choiceID == choiceID || $0.id == address }) {
-      chosen = .mac(choiceID: mac.choiceID)
-    }
+    let listed = directory.listed.first { $0.choiceID == choiceID || $0.id == address }
+    chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
+    closeScan()
     aside = nil
-    begins(at: .add) {
+    begins(at: .home) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     }
   }
@@ -1050,9 +1060,8 @@ final class MobileController {
         letGoUnpaired(paired)
         pairedRead = true
         if paired.isEmpty {
-          // With no Mac to list, the first thing in front is how to add one; going back shows the home.
-          chosen = .add
-          front = .page
+          // With no Mac to list, the first thing in front is the home, which says how to add one.
+          front = .list
         }
         if !settleGlanceOnList() {
           openLeft()

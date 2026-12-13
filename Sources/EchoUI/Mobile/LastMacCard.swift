@@ -1,0 +1,128 @@
+import SwiftUI
+
+/// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
+/// faded while it is away, its name and where it stands, a button at its top trailing corner that opens the Mac's
+/// menu, and one large button, Watch, that opens it. Where the Mac didn't answer, or isn't sharing, the card says what
+/// to check on it, a line each, and the button is Try Again. The button is as wide as the card in a narrow card and as
+/// wide as its words in a wide one. Where text is at an accessibility size the words stand under the tile.
+struct LastMacCard<Actions: View>: View {
+  let card: LastMacState
+  /// The Mac's menu: Rename…, Details and Forget.
+  @ViewBuilder let menu: () -> Actions
+  let send: (MainEvent) -> Void
+  @Environment(\.dynamicTypeSize) private var textSize
+  @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
+  // The card's width, which says whether the button fills it.
+  @State private var width: CGFloat = 0
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Spacing.l) {
+      HStack(alignment: .top, spacing: HomeLayout.gap) {
+        top
+        Spacer(minLength: 0)
+        Menu(content: menu) {
+          Image(systemName: "ellipsis")
+            .font(Typography.headline)
+            .foregroundStyle(.primary)
+            .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
+            .background(Palette.fill, in: .circle)
+            .contentShape(.circle)
+        }
+        .accessibilityLabel(card.more)
+      }
+      if let trouble = card.trouble {
+        checks(trouble)
+      }
+      Button {
+        send(card.action.event(for: card.id))
+      } label: {
+        Label(card.button, systemImage: card.buttonSymbol)
+      }
+      .buttonStyle(.capsule(.primary, .page, fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize))
+    }
+    .padding(.horizontal, HomeLayout.cardInset)
+    .padding(.vertical, HomeLayout.cardPadding)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Palette.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.width
+    } action: { made in
+      width = made
+    }
+  }
+
+  // The tile and the words: side by side, or, where text is at an accessibility size, the words under the tile.
+  private var top: some View {
+    layout {
+      Tile(
+        symbol: card.symbol,
+        side: HomeLayout.cardTile * tileScale,
+        iconSize: HomeLayout.cardTileIcon * tileScale,
+        shape: .square,
+        corner: HomeLayout.cardTileCorner,
+        foreground: card.isDimmed ? Palette.resting : .primary
+      )
+      VStack(alignment: .leading, spacing: Typography.lineGap) {
+        Text(card.name)
+          .font(Typography.cardName)
+          .lineLimit(2)
+        HomeLine(line: card.line, status: card.status, dot: card.dot?.color)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
+          .contentTransition(.opacity)
+      }
+      .multilineTextAlignment(.leading)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(card.spoken)
+  }
+
+  // Why the Mac may not have answered, then what to check on it, a line each, with a thin line between them.
+  private func checks(_ trouble: HomeTroubleState) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.s) {
+      Text(trouble.intro)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(trouble.checks) { check in
+          Label(check.text, systemImage: check.symbol)
+            .font(Typography.small)
+            .padding(.vertical, Spacing.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) {
+              if check.id != trouble.checks.first?.id {
+                Divider()
+              }
+            }
+        }
+      }
+    }
+  }
+
+  private var layout: AnyLayout {
+    textSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
+      : AnyLayout(HStackLayout(spacing: HomeLayout.gap))
+  }
+}
+
+#if DEBUG
+  #Preview("Ready and didn't answer, light and dark") {
+    LightAndDark {
+      VStack(spacing: Spacing.m) {
+        LastMacCard(card: PreviewStates.lastStudio) {
+          Button("Rename…") {}
+        } send: { _ in
+        }
+        LastMacCard(card: PreviewStates.lastUnanswered) {
+          Button("Rename…") {}
+        } send: { _ in
+        }
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth)
+      .background(Palette.listGround)
+    }
+  }
+#endif

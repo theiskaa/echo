@@ -106,7 +106,6 @@ enum MobileWords {
     }
   }
 
-  static let scanTitle = String(localized: "Scan the Code", comment: "The scan sheet's title")
   static let cancel = String(localized: "Cancel", comment: "The scan sheet: puts it away with nothing scanned")
 
   static func scanAim(_ here: Here) -> String {

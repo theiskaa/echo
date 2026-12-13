@@ -17,6 +17,8 @@ package struct VisitShown: Equatable {
   package let letIn: Bool
   /// Whether the visit ended, and shows how.
   package let ended: Bool
+  /// Whether it ended with nothing answering, never let in.
+  package let unanswered: Bool
   /// Whether its picture has the card.
   package let onStage: Bool
   /// Bumped by a click on the picture while watching.
@@ -38,6 +40,7 @@ package struct VisitShown: Equatable {
     chrome: ViewerChromeState,
     letIn: Bool,
     ended: Bool,
+    unanswered: Bool = false,
     onStage: Bool,
     pulse: Int,
     switches: Int = 0,
@@ -51,6 +54,7 @@ package struct VisitShown: Equatable {
     self.chrome = chrome
     self.letIn = letIn
     self.ended = ended
+    self.unanswered = unanswered
     self.onStage = onStage
     self.pulse = pulse
     self.switches = switches

@@ -215,7 +215,7 @@ struct MobilePresenterTests {
     let editor = try #require(drawn.home.editor)
     #expect(editor.shows(.mac("Studio.local"), at: .onRow))
     #expect(editor.note == "Only this iPad uses this name.")
-    #expect(drawn.home.macs.map(\.name) == ["Garage"])
+    #expect(drawn.home.last?.name == "Garage")
     #expect(state([paired]).home.editor == nil)
   }
 
@@ -257,14 +257,16 @@ struct MobilePresenterTests {
     #expect(shown.home.macs.isEmpty)
   }
 
-  @Test("the home with no Mac offers Scan Code while the camera can scan, and Add a Mac once it can't")
+  @Test("the home with no Mac says Scan Code while the camera can scan, and Add a Mac once it can't, both the sheet")
   func emptyHomeScans() {
-    let cameras: [(CameraAccess?, MobileEvent)] = [
-      (.notAsked, .scan(.open)), (.allowed, .scan(.open)), (.denied, .main(.select(.add))),
-      (.restricted, .main(.select(.add))), (.unavailable, .main(.select(.add))), (nil, .main(.select(.add))),
+    let cameras: [(CameraAccess?, String)] = [
+      (.notAsked, "Scan Code"), (.allowed, "Scan Code"), (.denied, "Add a Mac"), (.restricted, "Add a Mac"),
+      (.unavailable, "Add a Mac"), (nil, "Add a Mac"),
     ]
-    for (camera, event) in cameras {
-      #expect(state([], scan: ScanFacts(camera: camera)).home.empty?.action.event == event)
+    for (camera, title) in cameras {
+      let add = state([], scan: ScanFacts(camera: camera)).home.add
+      #expect(add?.title == title)
+      #expect(add?.event == .scan(.open))
     }
   }
 
@@ -360,15 +362,25 @@ struct MobilePresenterTests {
     #expect(lifted.savingCard == nil)
   }
 
-  @Test("the add page shows when no Mac is known")
-  func addPageFirst() {
+  @Test("with no Mac known nothing is chosen and the page is bare, as a Mac is added in its sheet")
+  func bareWithNoMac() {
     let shown = state([], looking: true)
-    #expect(shown.selected == .add)
-    guard case .add(let page) = shown.stage else {
+    #expect(shown.selected == nil)
+    #expect(shown.stage == .ground)
+  }
+
+  @Test("the sheet for adding a Mac holds the page for adding one, whatever is chosen")
+  func sheetHoldsAddPage() throws {
+    let up = ScanFacts(camera: .allowed, isUp: true, showsCamera: true)
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    let sheet = try #require(state([studio], chosen: chosen, scan: up).scan)
+    guard case .add(let page) = state([studio], chosen: .add, scan: up).stage else {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.groups.isEmpty)
+    #expect(sheet.page == page)
+    #expect(sheet.camera)
+    #expect(state([studio], scan: ScanFacts(camera: .denied, isUp: true)).scan?.camera == false)
   }
 
   @Test("until the paired Macs are read, nothing is chosen and the page is bare")
@@ -381,7 +393,7 @@ struct MobilePresenterTests {
   @Test("a Mac found on this network is listed with Pair")
   func foundMacPairs() {
     var shown = state([studio])
-    #expect(shown.home.macs.map(\.id) == ["Studio.local"])
+    #expect(shown.home.nearby.map(\.id) == ["Studio.local"])
     shown = state([studio], chosen: .add)
     guard case .add(let page) = shown.stage else {
       Issue.record("the add page didn't show")
@@ -395,8 +407,8 @@ struct MobilePresenterTests {
 
   @Test("a refused Local Network says so with Open Settings")
   func localNetworkRefused() {
-    guard case .add(let refused) = state([], localNetworkOff: true).stage,
-      case .add(let open) = state([]).stage
+    guard case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
+      case .add(let open) = state([], chosen: .add).stage
     else {
       Issue.record("the add page didn't show")
       return
@@ -412,9 +424,9 @@ struct MobilePresenterTests {
     known.pairedKey = studioKey
     let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
     guard case .add(let found) = state([studio], chosen: .add).stage,
-      case .add(let looking) = state([], looking: true).stage,
-      case .add(let none) = state([]).stage,
-      case .add(let refused) = state([], localNetworkOff: true).stage,
+      case .add(let looking) = state([], chosen: .add, looking: true).stage,
+      case .add(let none) = state([], chosen: .add).stage,
+      case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
       case .add(let onlyPaired) = state([known], paired: paired, chosen: .add).stage
     else {
       Issue.record("the add page didn't show")
@@ -520,7 +532,7 @@ struct MobilePresenterTests {
   @Test("the page says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
   func scanFirst() {
     for camera in [CameraAccess.notAsked, .allowed] {
-      guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
+      guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: camera)).stage else {
         Issue.record("the add page didn't show")
         return
       }
@@ -550,8 +562,8 @@ struct MobilePresenterTests {
 
   @Test("with the camera refused the page says so in place of the button, with Open Settings only where it helps")
   func cameraOff() {
-    guard case .add(let denied) = state([], scan: ScanFacts(camera: .denied)).stage,
-      case .add(let restricted) = state([], scan: ScanFacts(camera: .restricted), here: .iPhone).stage
+    guard case .add(let denied) = state([], chosen: .add, scan: ScanFacts(camera: .denied)).stage,
+      case .add(let restricted) = state([], chosen: .add, scan: ScanFacts(camera: .restricted), here: .iPhone).stage
     else {
       Issue.record("the add page didn't show")
       return
@@ -564,7 +576,7 @@ struct MobilePresenterTests {
 
   @Test("a camera that is allowed and still can't scan says why, with no button")
   func cameraUnavailable() {
-    guard case .add(let page) = state([], scan: ScanFacts(camera: .unavailable)).stage else {
+    guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage else {
       Issue.record("the add page didn't show")
       return
     }
@@ -585,7 +597,7 @@ struct MobilePresenterTests {
     let facts = PageFacts(here: .iPhone, routes: [found.id: .tailnet])
     for camera in [CameraAccess.denied, .restricted, .unavailable] {
       let scan = ScanFacts(camera: camera)
-      guard case .add(let none) = state([], localNetworkOff: true, scan: scan).stage,
+      guard case .add(let none) = state([], chosen: .add, localNetworkOff: true, scan: scan).stage,
         case .add(let listed) = state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage
       else {
         Issue.record("the add page didn't show")
@@ -631,7 +643,7 @@ struct MobilePresenterTests {
   func scanSheet() {
     #expect(state([], scan: ScanFacts(camera: .allowed)).scan == nil)
     let aiming = state([], scan: ScanFacts(camera: .allowed, isUp: true), here: .iPhone).scan
-    #expect(aiming?.title == MobileWords.scanTitle)
+    #expect(aiming?.title == "Add a Mac")
     #expect(aiming?.under == .aim(MobileWords.scanAim(.iPhone)))
     let notEcho = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .notEcho)).scan
     #expect(notEcho?.under == .note(MobileWords.notEchoCode))

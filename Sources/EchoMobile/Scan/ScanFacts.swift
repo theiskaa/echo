@@ -4,8 +4,12 @@
 nonisolated struct ScanFacts: Equatable {
   /// Whether Echo may use the camera; nil where the device can't scan, which shows no Scan.
   var camera: CameraAccess?
-  /// Whether the scan sheet is up, as ``ScanSheetRule`` says.
+  /// Whether the sheet for adding a Mac is up, as ``ScanSheetRule`` says.
   var isUp = false
+  /// Whether it shows the camera, as ``ScanSheetRule`` says.
+  var showsCamera = false
+  /// Whether it opened at its full height, the other ways in sight.
+  var opensLarge = false
   /// The last read that wasn't a code to act on, while the sheet says so.
   var refused: ScanRead?
   /// How many codes were read and taken.

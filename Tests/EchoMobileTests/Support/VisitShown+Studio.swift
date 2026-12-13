@@ -41,6 +41,7 @@ extension VisitShown {
       chrome: chrome,
       letIn: letIn,
       ended: ended,
+      unanswered: phase == .ended(.cantReach(afterDrop: false)),
       onStage: chrome.hasPicture,
       pulse: 0,
       icon: .macStudio

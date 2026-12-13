@@ -67,14 +67,11 @@ struct MobileControllerTests {
     empty.enter(.active)
     refused.enter(.active)
     await eventually { looks.all.count == 1 && empty.state.home.looking == nil }
-    await eventually {
-      guard case .add(let page) = refused.state.stage else {
-        return false
-      }
-      return page.localNetwork != nil
-    }
-    guard case .add(let emptyPage) = empty.state.stage, case .add(let refusedPage) = refused.state.stage else {
-      Issue.record("the add page didn't show")
+    empty.send(.scan(.open))
+    refused.send(.scan(.open))
+    await eventually { refused.state.scan?.page.localNetwork != nil }
+    guard let emptyPage = empty.state.scan?.page, let refusedPage = refused.state.scan?.page else {
+      Issue.record("the sheet for adding a Mac didn't show")
       return
     }
     #expect(emptyPage.localNetwork == nil)
@@ -203,7 +200,7 @@ struct MobileControllerTests {
     await eventually { looks.all.count == 2 }
   }
 
-  @Test("asking for the page for adding a Mac looks again, so a Mac that just turned sharing on is listed there")
+  @Test("adding a Mac looks again, so a Mac that just turned sharing on is listed in its sheet")
   func addLooksAgain() async throws {
     let looks = Recorder<Int>()
     let controller = try await controller(
@@ -220,7 +217,7 @@ struct MobileControllerTests {
     await eventually { addPageMacs(controller) == ["Studio.local"] }
   }
 
-  @Test("every way into the page for adding a Mac closes a visit that ended, shows the page and looks exactly once")
+  @Test("every way into adding a Mac opens its sheet over the window and looks exactly once")
   func everyWayIntoAdd() async throws {
     let ways: [(String, (MobileController) -> Void)] = [
       ("Add a Mac", { $0.send(.main(.select(.add))) }),
@@ -237,54 +234,20 @@ struct MobileControllerTests {
         ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) }
       )
       controller.enter(.active)
-      await eventually { controller.state.home.macs.count == 1 && controller.state.home.looking == nil }
+      await eventually { controller.state.home.everyMac.count == 1 && controller.state.home.looking == nil }
       controller.send(.main(.open(id: "Studio.local")))
       await eventually { controller.stage?.visit.shown?.ended == true }
       let before = looks.all.count
       add(controller)
-      #expect(controller.stage?.visit.shown == nil)
       await eventually { looks.all.count > before && controller.state.home.looking == nil }
       await settle()
       #expect(looks.all.count == before + 1, "\(way) looked \(looks.all.count - before) times")
-      guard case .add = controller.state.stage else {
-        Issue.record("\(way) didn't show the page for adding a Mac: \(controller.state.stage)")
-        continue
-      }
+      #expect(controller.state.scan != nil, "\(way) didn't open the sheet for adding a Mac")
+      #expect(controller.state.settings == nil)
     }
   }
 
-  @Test("asking for the page for adding a Mac ends an attempt at a Mac not paired, so the page stays as the list moves")
-  func addEndsPairing() async throws {
-    let looks = Recorder<Int>()
-    let (hold, release) = AsyncStream<Void>.makeStream()
-    defer { release.finish() }
-    let controller = try await controller(
-      nearby: {
-        looks.record(1)
-        return looks.all.count == 1 ? [FoundMac(name: "studio", address: "Studio.local", online: true)] : []
-      },
-      ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
-      dial: { _, _, _, _, _ throws(LinkError) in
-        var waiting = hold.makeAsyncIterator()
-        _ = await waiting.next()
-        throw .closed
-      }
-    )
-    controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 && controller.state.home.looking == nil }
-    controller.send(.main(.open(id: "Studio.local")))
-    await eventually { controller.stage?.visit.shown != nil }
-    controller.send(.main(.select(.add)))
-    await eventually { looks.all.count == 2 && controller.state.home.looking == nil }
-    await settle()
-    #expect(controller.stage?.visit.shown == nil)
-    guard case .add = controller.state.stage else {
-      Issue.record("the attempt came back over the page for adding a Mac: \(controller.state.stage)")
-      return
-    }
-  }
-
-  @Test("asking for the page for adding a Mac during a look looks once more after it, so a Mac shared meanwhile shows")
+  @Test("adding a Mac during a look looks once more after it, so a Mac shared meanwhile shows in its sheet")
   func addAfterLookUnderWay() async throws {
     let looks = Recorder<Int>()
     let (hold, release) = AsyncStream<Void>.makeStream()
@@ -324,10 +287,8 @@ struct MobileControllerTests {
 
   // The Macs the page for adding a Mac lists to pair with, by id; none while another page shows.
   private func addPageMacs(_ controller: MobileController) -> [String] {
-    guard case .add(let page) = controller.state.stage else {
-      return []
-    }
-    return page.groups.flatMap(\.macs)
+    let groups = controller.state.scan?.page.groups ?? []
+    return groups.flatMap(\.macs)
       .map(\.id)
   }
 
@@ -464,7 +425,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 && controller.state.home.looking == nil }
+    await eventually { controller.state.home.everyMac.count == 1 && controller.state.home.looking == nil }
     controller.send(.main(.select(.add)))
     controller.send(.typed("100.64.0.7"))
     controller.send(.pairTyped)
@@ -523,7 +484,7 @@ struct MobileControllerTests {
     defer { close() }
     controller.send(.main(.viewer(.codesMatch)))
     try await host.control.send(.pairResult(PairResult(allowed: true)))
-    await eventually { controller.state.home.macs.map(\.name) == ["Work", "Studio"] }
+    await eventually { controller.state.home.everyMac.map(\.name) == ["Work", "Studio"] }
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
@@ -585,7 +546,7 @@ struct MobileControllerTests {
       ask: { [denKey = KeyHash.sample("Den")] address, _, _ in address == "Den.local" ? .sharing(denKey) : .noAnswer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 && controller.state.home.looking == nil }
+    await eventually { controller.state.home.everyMac.count == 2 && controller.state.home.looking == nil }
     #expect(controller.state.selected == .mac("Work.local"))
   }
 
@@ -620,12 +581,14 @@ struct MobileControllerTests {
     #expect(MobilePreferences(defaults, kind: .iPad).choice == MobileChoice(chosen: studio, front: .list))
   }
 
-  @Test("choosing the page for adding a Mac puts it in front")
-  func choosingAddShowsItsPage() async throws {
+  @Test("choosing Add a Mac opens its sheet, and what is chosen and in front stays")
+  func choosingAddOpensItsSheet() async throws {
     let controller = try await twoPaired()
+    let (front, selected) = (controller.state.front, controller.state.selected)
     controller.send(.main(.select(.add)))
-    #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.front == front)
+    #expect(controller.state.selected == selected)
   }
 
   @Test("pairing with a Mac by the name typed puts its page in front")
@@ -666,7 +629,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try #require(await host.saysHello())
     #expect(controller.state.front == .page)
@@ -721,18 +684,19 @@ struct MobileControllerTests {
     controller.send(.main(.select(.mac("Work.local"))))
     let forget = try #require(controller.state.home.menu.macs["Work.local"]?.forgetEvent)
     controller.send(.settings(forget))
-    await eventually { controller.state.home.macs.isEmpty }
+    await eventually { controller.state.home.everyMac.isEmpty }
     #expect(controller.state.front == .page)
     #expect(controller.state.bar?.name == "Studio")
   }
 
   @Test("Show brings the visit back in front and puts the list away")
   func showBringsVisitBack() async throws {
-    let (controller, close) = try await visiting()
+    let work = PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)
+    let (controller, close) = try await visiting(with: [work])
     defer { close() }
     controller.send(.goBack)
     controller.send(.columns(.both))
-    controller.send(.main(.select(.add)))
+    controller.send(.main(.select(.mac("Work.local"))))
     controller.send(.goBack)
     #expect(controller.state.home.openNow?.id == "Studio.local")
     #expect(controller.state.bar == nil)
@@ -767,7 +731,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.select(.mac("Studio.local"))))
     controller.send(.main(.open(id: "Studio.local")))
     try await host.showPicture()
@@ -791,7 +755,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.select(.mac("Studio.local"))))
     controller.send(.main(.open(id: "Studio.local")))
     controller.send(.main(.viewer(.leave)))
@@ -811,15 +775,15 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     #expect(controller.state.front == .page)
     controller.send(.main(.viewer(.leave)))
     #expect(controller.state.front == .list)
   }
 
-  @Test("Cancel on a pairing begun in Add a Mac comes back to Add a Mac")
-  func cancelFromAddLandsOnAdd() async throws {
+  @Test("Cancel on a pairing begun in the sheet for adding a Mac comes back to the home")
+  func cancelFromAddLandsHome() async throws {
     let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
     defer { close() }
     let controller = try await controller(
@@ -828,25 +792,27 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
-    #expect(controller.state.selected == .add)
+    await eventually { controller.state.home.everyMac.count == 1 }
+    controller.send(.scan(.open))
+    #expect(controller.state.scan != nil)
     controller.send(.main(.open(id: "Studio.local")))
     #expect(controller.state.selected == .mac("Studio.local"))
-    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.scan == nil)
     #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .list)
   }
 
-  @Test("with no paired Macs, once the list is read, Add a Mac is in front, and going back shows the home")
-  func addInFrontWithNoMacs() async throws {
+  @Test("with no paired Macs, once the list is read, the home is in front saying how to add one, nothing chosen")
+  func homeInFrontWithNoMacs() async throws {
     let controller = try await controller(nearby: { [] })
     #expect(controller.state.front == .list)
     controller.enter(.active)
     await eventually { controller.state.home.empty != nil }
-    #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
-    controller.send(.goBack)
     #expect(controller.state.front == .list)
+    #expect(controller.state.selected == nil)
+    #expect(controller.state.stage == .ground)
   }
 
   @Test("Change opens Settings on its first page with the editor of this device's name by its card")
@@ -932,7 +898,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.closesOnEscape == true)
   }
 
-  @Test("Add a Mac in Settings closes it on the page for adding a Mac")
+  @Test("Add a Mac in Settings closes it and opens the sheet for adding a Mac")
   func addMacFromSettings() async throws {
     let controller = try await twoPaired()
     controller.send(.main(.select(.mac("Studio.local"))))
@@ -940,8 +906,8 @@ struct MobileControllerTests {
     controller.send(.settingsPath([.section(.macs)]))
     controller.send(.addMac)
     #expect(controller.state.settings == nil)
-    #expect(controller.state.selected == .add)
-    #expect(controller.state.front == .page)
+    #expect(controller.state.scan != nil)
+    #expect(controller.state.selected == .mac("Studio.local"))
   }
 
   @Test("Forget on a Mac's page goes back to Macs, where the Mac leaves once forgotten")
@@ -1115,7 +1081,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.editor?.shows(.mac(studio.id), at: .onPage) == true)
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.icon(.iMac))))
-    let names = controller.state.home.macs.map(\.name)
+    let names = controller.state.home.everyMac.map(\.name)
     #expect(names.contains("Desk"))
     #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
     controller.send(.settings(.editor(.save)))
@@ -1144,7 +1110,7 @@ struct MobileControllerTests {
     #expect(controller.state.home.editor?.shows(.mac("Studio.local"), at: .onRow) == true)
     #expect(controller.state.settings == nil)
     controller.send(.settings(.editor(.name("Desk"))))
-    #expect(controller.state.home.macs.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.home.editor == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
@@ -1162,7 +1128,7 @@ struct MobileControllerTests {
     let editor = pageEditor(controller)
     #expect(editor?.shows(.mac("Studio.local"), at: .onPage) == true)
     controller.send(.main(.editor(.name("Desk"))))
-    #expect(controller.state.home.macs.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
     controller.send(.main(.editor(.save)))
     #expect(pageEditor(controller) == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
@@ -1181,7 +1147,7 @@ struct MobileControllerTests {
     let menu = controller.state.home.menu
     let work = try #require(menu.macs["Work.local"]?.forgetEvent)
     controller.send(.settings(work))
-    await eventually { controller.state.home.macs.map(\.name) == ["Studio"] }
+    await eventually { controller.state.home.everyMac.map(\.name) == ["Studio"] }
     #expect(controller.state.settings == nil)
     refuse()
     let studio = try #require(menu.macs["Studio.local"]?.forgetEvent)
@@ -1189,7 +1155,7 @@ struct MobileControllerTests {
     await eventually { controller.state.settings != nil }
     #expect(controller.state.settings?.path == [.section(.macs)])
     #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
-    #expect(controller.state.home.macs.map(\.name) == ["Studio"])
+    #expect(controller.state.home.everyMac.map(\.name) == ["Studio"])
   }
 
   @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
@@ -1204,7 +1170,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
-    #expect(controller.state.home.macs.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
   }
 
   @Test("starting to change a second Mac keeps the first one's name as it shows")
@@ -1267,7 +1233,7 @@ struct MobileControllerTests {
     #expect(links.mac == controller.state.home.menu.macs["Studio.local"])
     #expect(controller.state.front == .page)
     controller.send(.settings(try #require(links.mac.forgetEvent)))
-    await eventually { controller.state.home.macs.map(\.name) == ["Work"] }
+    await eventually { controller.state.home.everyMac.map(\.name) == ["Work"] }
     #expect(controller.state.front == .list)
   }
 
@@ -1295,7 +1261,7 @@ struct MobileControllerTests {
     picked.pointing = [studio: .trackpad, "Studio.local": .trackpad, work: .touch]
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.settings(.forgetOpened(studio)))
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.pointing == [work: .touch])
   }
@@ -1310,7 +1276,7 @@ struct MobileControllerTests {
     picked.zooms = [studio: ["1": kept], "Studio.local": ["1": kept], work: ["1": kept]]
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.settings(.forgetOpened(studio)))
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     #expect(MobilePreferences(defaults, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
@@ -1319,7 +1285,7 @@ struct MobileControllerTests {
     let (controller, _, close) = try await pairFound()
     defer { close() }
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
-    await eventually { controller.state.home.macs.map(\.name) == ["Studio"] }
+    await eventually { controller.state.home.everyMac.map(\.name) == ["Studio"] }
     #expect(controller.stage?.visit.shown != nil)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }
@@ -1327,7 +1293,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Add a Mac chosen from the list during a visit shows its page, and the Mac's row brings the visit back",
+    "Add a Mac chosen from the list during a visit opens its sheet over it, and the Mac's row brings the visit back",
     .enabled(if: Frame.pictureDecodes)
   )
   func addDuringVisit() async throws {
@@ -1336,16 +1302,12 @@ struct MobileControllerTests {
     #expect(controller.state.keys != nil)
     controller.send(.goBack)
     controller.send(.main(.select(.add)))
-    guard case .add = controller.state.stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
-    #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
-    #expect(!controller.state.isOnStage)
-    #expect(controller.state.keys == nil)
+    #expect(controller.state.scan != nil)
+    #expect(controller.state.front == .list)
     #expect(controller.stage?.visit.shown?.ended == false)
-    controller.send(.goBack)
+    controller.send(.scan(.cancel))
+    #expect(controller.state.scan == nil)
+    #expect(controller.stage?.visit.shown?.ended == false)
     controller.send(.main(.select(.mac("Studio.local"))))
     #expect(controller.state.stage == .picture)
     #expect(controller.state.isOnStage)
@@ -1354,7 +1316,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Add a Mac in Settings during a visit closes Settings on the page for adding a Mac, the visit going on",
+    "Add a Mac in Settings during a visit closes Settings and opens the sheet for adding a Mac, the visit going on",
     .enabled(if: Frame.pictureDecodes)
   )
   func addFromSettingsDuringVisit() async throws {
@@ -1363,10 +1325,7 @@ struct MobileControllerTests {
     controller.send(.openSettings)
     controller.send(.addMac)
     #expect(controller.state.settings == nil)
-    guard case .add = controller.state.stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown?.ended == false)
   }
 
@@ -1392,7 +1351,7 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 }
+    await eventually { controller.state.home.everyMac.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
@@ -1490,7 +1449,7 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == others.count + 1 }
+    await eventually { controller.state.home.everyMac.count == others.count + 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.letIn()
     try await host.control.send(.notice(.screenRecordingOff))
@@ -1510,7 +1469,7 @@ struct MobileControllerTests {
       signals: signals
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 1 }
+    await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
@@ -1547,7 +1506,7 @@ struct MobileControllerTests {
       nearby: { [] }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 }
+    await eventually { controller.state.home.everyMac.count == 2 }
     return controller
   }
 
@@ -1576,7 +1535,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 }
+    await eventually { controller.state.home.everyMac.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.pairByHand()
     await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
@@ -1609,11 +1568,11 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.macs.last?.dot == .caution }
+    await eventually { controller.state.home.everyMac.last?.dot == .caution }
     controller.send(.main(.open(id: "Studio.local")))
     await eventually { controller.stage?.visit.shown?.chrome.message?.secondary?.event == .pairAgain }
     controller.send(.main(.viewer(.pairAgain)))
-    await eventually { controller.state.home.macs.map(\.name) == ["Work"] + found.map(\.name) }
+    await eventually { controller.state.home.everyMac.map(\.name) == ["Work"] + found.map(\.name) }
     try await host.pairByHand()
     await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     return (controller, host, close)

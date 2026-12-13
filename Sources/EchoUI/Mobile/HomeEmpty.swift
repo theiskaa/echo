@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The home on iOS while this device knows no Mac: the app's icon, the title and what pairing gives, then what to do on
-/// the Mac in two numbered steps, and at the foot, at the thumb, the one thing to do here, with the page for adding a
-/// Mac under it where that isn't the one thing, and over it why the camera can't scan, with Open Settings where the
-/// person can change that. Where that page already shows beside the home it holds the buttons and says why, so they
-/// don't show here. It takes the whole height it is given, its words standing above the middle; in a low, wide room,
-/// as on a phone held sideways, its words stand beside the steps and buttons instead, so all is in sight at once.
+/// the Mac in two numbered steps, and at the foot, at the thumb, the way to the page for adding a Mac where the button
+/// floating under it scans, and over it why the camera can't scan, with Open Settings where the person can change that.
+/// Where that page already shows beside the home it holds the buttons and says why, so they don't show here. It takes
+/// the whole height it is given, its words standing above the middle; in a low, wide room, as on a phone held sideways,
+/// its words stand beside the steps and buttons instead, so all is in sight at once.
 struct HomeEmpty: View {
   let empty: HomeEmptyState
   /// Whether its buttons show: not where the page for adding a Mac shows beside the home.
@@ -87,26 +87,18 @@ struct HomeEmpty: View {
     }
   }
 
-  // The one thing to do, as wide as the column, and the page for adding a Mac under it.
-  private var buttons: some View {
-    VStack(spacing: Spacing.s) {
+  // The way to the page for adding a Mac, under the steps; the one thing to do floats at the list's foot.
+  @ViewBuilder private var buttons: some View {
+    if let other = empty.other {
       Button {
-        send(empty.action.event)
+        send(other.event)
       } label: {
-        Label(empty.action.title, systemImage: empty.action.symbol)
+        Text(other.title)
+          .frame(minHeight: ControlLayout.pageButton)
+          .contentShape(Rectangle())
       }
-      .buttonStyle(.capsule(.primary, .page, fills: true))
-      if let other = empty.other {
-        Button {
-          send(other.event)
-        } label: {
-          Text(other.title)
-            .frame(minHeight: ControlLayout.pageButton)
-            .contentShape(Rectangle())
-        }
-        .font(Typography.body)
-        .buttonStyle(.borderless)
-      }
+      .font(Typography.body)
+      .buttonStyle(.borderless)
     }
   }
 }

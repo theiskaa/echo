@@ -110,6 +110,7 @@ extension VisitState {
         chrome: chrome,
         letIn: isLetIn,
         ended: isEnded,
+        unanswered: phase == .ended(.cantReach(afterDrop: false)),
         onStage: onStage,
         pulse: pulse,
         switches: switches,

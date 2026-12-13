@@ -1,10 +1,11 @@
 import EchoUI
 
-/// Whether the scan sheet is up, whether its camera runs, and whether it waits on the Mac just scanned. Nothing else
-/// decides any of them: no callback of the camera's, no binding of a view's and no dismissal. The sheet goes up as the
-/// person scans and stays up through a read that isn't a code to act on. At one that is, the camera stops and the
-/// sheet stays, waiting, so the person keeps looking where they scanned: while the visit that read began connects or
-/// waits for Allow, also before its dial has begun. It comes down as that Mac lets this device in, as the visit ends,
+/// Whether the sheet for adding a Mac is up, whether its camera runs, and whether it waits on the Mac just scanned.
+/// Nothing else decides any of them: no callback of the camera's, no binding of a view's and no dismissal. The sheet
+/// goes up as the person adds a Mac, scanning where the camera can and without the camera where it can't, and stays up
+/// through a read that isn't a code to act on. At one that is, the camera stops and the sheet stays, waiting, so the
+/// person keeps looking where they scanned: while the visit that read began connects or waits for Allow, also before
+/// its dial has begun. It comes down as that Mac lets this device in, as the visit ends,
 /// which then shows on the page, as another visit takes its place, as the person puts the sheet away, as another
 /// sheet is asked for, and as its camera can't scan. The camera runs only while the person scans and the scene is
 /// active, so it stops the moment a read is accepted, as the sheet closes, and as the scene deactivates or goes to the
@@ -15,6 +16,8 @@ nonisolated struct ScanSheetRule: Equatable {
     case down
     /// Up, the camera reading.
     case scanning
+    /// Up with no camera, which can't scan: the other ways to add a Mac alone.
+    case adding
     /// Up after a read that opens a visit; `dialled` once that visit has shown.
     case waiting(dialled: Bool)
   }
@@ -30,7 +33,15 @@ nonisolated struct ScanSheetRule: Equatable {
 
   /// Whether the sheet waits on the Mac just scanned, its camera stopped.
   var waits: Bool {
-    standing != .down && standing != .scanning
+    guard case .waiting = standing else {
+      return false
+    }
+    return true
+  }
+
+  /// Whether the sheet shows the camera: while it scans.
+  var showsCamera: Bool {
+    standing == .scanning
   }
 
   /// Whether the camera runs, and so whether a read counts.
@@ -52,9 +63,21 @@ nonisolated struct ScanSheetRule: Equatable {
     }
   }
 
-  /// The person asked to scan, and the camera can.
-  mutating func scan() {
-    standing = .scanning
+  /// The person asked to add a Mac: the sheet goes up, scanning where the camera can.
+  ///
+  /// - Parameter camera: Whether the camera can scan.
+  mutating func open(camera: Bool) {
+    standing = camera ? .scanning : .adding
+  }
+
+  /// Whether the camera can scan now, as it failed or as the scene came back: the sheet, while the person adds a Mac,
+  /// shows the camera or goes on without it. Nothing while it is down or waits.
+  ///
+  /// - Parameter can: Whether the camera can scan.
+  mutating func camera(_ can: Bool) {
+    if standing == .scanning || standing == .adding {
+      standing = can ? .scanning : .adding
+    }
   }
 
   /// The camera read a code; one read while the camera doesn't run changes nothing.

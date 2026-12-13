@@ -2,7 +2,7 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// A Mac's row on the home, with what VoiceOver says of it and of its tap.
+    /// A Mac's row on the home, with what VoiceOver says of it, of its tap and of its info button.
     static func homeMac(
       _ id: String,
       _ name: String,
@@ -10,14 +10,13 @@
       line: String,
       dot: PanelMac.Dot? = nil,
       isDimmed: Bool = false,
-      action: HomeRowAction
+      action: HomeRowAction = .open
     ) -> HomeMacState {
       let hint =
         switch action {
-        case .open("Switch"): "Switches to \(name)."
-        case .open("Pair"): "Pairs with \(name)."
         case .open: "Opens \(name)."
-        case .page: "Shows its details."
+        case .pair(_, opens: true): "Pairs with \(name)."
+        case .page, .pair: "Shows its details."
         case .busy: "Shows where it stands."
         }
       return HomeMacState(
@@ -30,7 +29,8 @@
         isDimmed: isDimmed,
         action: action,
         spoken: "\(name). \(spoken(line)).",
-        hint: hint
+        hint: hint,
+        info: "Details of \(name)"
       )
     }
 
@@ -54,66 +54,147 @@
         .replacing(" · ", with: ", ")
     }
 
-    static let homeWork = homeMac(
-      "isswork",
-      "isswork",
-      "laptopcomputer",
-      line: "Sharing · Tailscale",
-      dot: .live,
-      action: .open("Open")
-    )
     static let homeStudio = homeMac(
       "studio",
       "Studio",
       "macstudio",
-      line: "Sharing · this network",
-      dot: .live,
-      action: .open("Open")
+      line: "Ready · opened 2\u{00A0}h ago",
+      dot: .live
+    )
+    static let homeWork = homeMac(
+      "isswork",
+      "isswork",
+      "laptopcomputer",
+      line: "Ready · opened yesterday",
+      dot: .live
     )
     static let homeAir = homeMac(
       "air",
       "Old MacBook Air",
       "laptopcomputer",
       line: "Can't reach · opened Tuesday",
-      isDimmed: true,
-      action: .page
+      isDimmed: true
     )
-    static let homeNotSharing = homeMac("work", "Work MacBook", "laptopcomputer", line: "Not sharing", action: .page)
+    static let homeNotSharing = homeMac("work", "Work MacBook", "laptopcomputer", line: "Sharing is off", action: .page)
 
     static let homeOtherKey = homeMac(
       "work",
       "Work MacBook",
       "laptopcomputer",
       line: "Not the Mac you paired",
-      dot: .caution,
-      action: .open("Check…")
+      dot: .caution
     )
 
-    /// isswork over Tailscale, Studio on this network, and an old Mac that didn't answer.
-    static let homeMacs = [homeWork, homeStudio, homeAir]
+    /// A Mac found nearby and never paired, which a tap pairs.
+    static let homeFoundNearby = homeMac(
+      "kitchen",
+      "Kitchen iMac",
+      "desktopcomputer",
+      line: "Not paired",
+      action: .pair("Pair", opens: true)
+    )
 
-    /// The home with `macs`, none open: no heading, and the hint under them.
+    /// Studio opened last, isswork, and an old Mac that can't be reached.
+    static let homeMacs = [homeStudio, homeWork, homeAir]
+
+    /// The card of the Mac opened last, from its row: Watch, or, where `trouble` says what to check, Try Again.
+    static func last(
+      _ mac: HomeMacState,
+      heading: String? = "Last opened",
+      trouble: HomeTroubleState? = nil
+    ) -> LastMacState {
+      LastMacState(
+        heading: heading,
+        id: mac.id,
+        name: mac.name,
+        symbol: mac.symbol,
+        status: mac.status,
+        line: mac.line,
+        dot: mac.dot,
+        isDimmed: mac.isDimmed,
+        button: trouble == nil ? "Watch \(mac.name)" : "Try Again",
+        buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
+        action: mac.action == .busy ? .busy : .open,
+        trouble: trouble,
+        more: "More",
+        spoken: mac.spoken
+      )
+    }
+
+    /// What the card says to check on a Mac that didn't answer.
+    static func unanswered(_ name: String) -> HomeTroubleState {
+      HomeTroubleState(
+        intro: "It may be asleep, off, or not sharing. On \(name), check:",
+        checks: [
+          HomeCheckState(symbol: "bolt", text: "It's awake and on power."),
+          HomeCheckState(symbol: "macbook.and.iphone", text: "Share this Mac is on in Echo's menu."),
+          HomeCheckState(
+            symbol: "point.3.connected.trianglepath.dotted",
+            text: "Away from home, Tailscale is on, on both."
+          ),
+        ]
+      )
+    }
+
+    /// Studio's card, opened last and ready.
+    static var lastStudio: LastMacState {
+      last(homeStudio)
+    }
+
+    /// Studio's card once it didn't answer.
+    static var lastUnanswered: LastMacState {
+      last(homeMac(homeStudio, line: "Didn't answer just now", action: .open), trouble: unanswered("Studio"))
+    }
+
+    /// `home` with `macs` as the home lays them out: the Mac open here, or else the first, opened last, in the card,
+    /// and the others under "Other Macs" after it.
+    static func arranged(_ home: HomeState, macs: [HomeMacState]) -> HomeState {
+      var home = home
+      if let open = home.openNow {
+        home.last = nil
+        home.macs = macs.filter { $0.id != open.id }
+      } else {
+        home.last = macs.first.map { last($0) }
+        home.macs = Array(macs.dropFirst())
+      }
+      home.heading = home.macs.isEmpty ? nil : "Other Macs"
+      return home
+    }
+
+    /// All of `home`'s paired Macs as rows, the card's first.
+    static func allMacs(_ home: HomeState) -> [HomeMacState] {
+      let card = home.last.map { last in
+        var row = homeMac(last.id, last.name, last.symbol, line: last.line, dot: last.dot, isDimmed: last.isDimmed)
+        row.status = last.status
+        return row
+      }
+      return (card.map { [$0] } ?? []) + home.macs
+    }
+
+    /// The home with `macs`, none open: the first in the card, opened last, the others under "Other Macs".
     static func home(_ macs: [HomeMacState]) -> HomeState {
-      HomeState(
-        title: "Echo",
-        add: "Add a Mac",
-        settings: "Settings",
-        openNow: nil,
-        heading: nil,
-        macs: macs,
-        looking: nil,
-        empty: nil,
-        hint: "Hold a Mac to rename it, see its details or forget it.",
-        menu: MacRowMenuState(
-          rename: "Rename…",
-          details: "Details",
-          forget: "Forget",
-          macs: [
-            "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
-            "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
-          ]
+      arranged(
+        HomeState(
+          title: "Echo",
+          add: HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)),
+          settings: "Settings",
+          openNow: nil,
+          heading: nil,
+          macs: [],
+          looking: nil,
+          empty: nil,
+          menu: MacRowMenuState(
+            rename: "Rename…",
+            details: "Details",
+            forget: "Forget",
+            macs: [
+              "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
+              "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+            ]
+          ),
+          editor: nil
         ),
-        editor: nil
+        macs: macs
       )
     }
 
@@ -135,16 +216,17 @@
       )
     }
 
-    /// `home` with Studio open here: its card first, the others under "All".
+    /// `home` with Studio open here: its card first, the others under "Other Macs".
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
+      let macs = allMacs(home)
+        .map { mac in
+          var mac = mac
+          mac.hint = mac.action == .open ? "Switches to \(mac.name)." : mac.hint
+          return mac
+        }
       var home = home
       home.openNow = card
-      home.macs = home.macs.filter { $0.id != card.id }
-        .map { mac in
-          mac.action == .open("Open") ? homeMac(mac, action: .open("Switch")) : mac
-        }
-      home.heading = home.macs.isEmpty ? nil : "All"
-      return home
+      return arranged(home, macs: macs)
     }
 
     /// An iPhone's width, in points.
@@ -154,9 +236,8 @@
       "desk",
       "Desk",
       "macmini",
-      line: "Sharing · this network",
-      dot: .live,
-      action: .open("Open")
+      line: "Ready · opened Sunday",
+      dot: .live
     )
     static let homeConnecting = homeMac(homeWork, line: "Connecting…", action: .busy)
     static let homeOffline = homeMac(
@@ -164,35 +245,41 @@
       "Old MacBook Air",
       "laptopcomputer",
       line: "Offline · opened yesterday",
-      isDimmed: true,
-      action: .page
+      isDimmed: true
     )
+    /// Ten Macs, some with long names, for a list that scrolls.
     static let homeLong = [
       homeMac(
         "isswork",
         "Maya's MacBook Pro in the upstairs studio",
         "laptopcomputer",
-        line: "Sharing · this network",
-        dot: .live,
-        action: .open("Switch")
+        line: "Ready · opened yesterday",
+        dot: .live
       ),
+      homeMac("desk", "Desk", "macmini", line: "Sharing is off", action: .page),
+      homeMac("imac", "Living room iMac", "desktopcomputer", line: "Ready · opened Sunday", dot: .live),
+      homeMac("render", "Render Mac mini", "macmini", line: "Offline · opened 2 Dec", isDimmed: true),
       homeMac(
         "air",
         "The old MacBook Air from the kitchen shelf",
         "laptopcomputer",
         line: "Can't reach · opened Wednesday",
-        isDimmed: true,
-        action: .page
+        isDimmed: true
       ),
       homeMac(
         "work",
         "Work MacBook that answers with another key",
         "laptopcomputer",
         line: "Not the Mac you paired",
-        dot: .caution,
-        action: .open("Check…")
+        dot: .caution
       ),
+      homeMac("lab", "Lab Mac mini 2", "macmini", line: "Ready · opened 28 Nov", dot: .live),
+      homeMac("dad", "Dad's iMac", "desktopcomputer", line: "Can't reach · opened 12 Oct", isDimmed: true),
+      homeMac("studio2", "Studio upstairs", "macstudio", line: "Ready", dot: .live),
     ]
+
+    /// The button floating at the foot of the home with no Mac, on a device that can scan.
+    static let homeScanCode = HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open))
 
     static var homeEmpty: HomeEmptyState {
       HomeEmptyState(
@@ -204,8 +291,7 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        action: HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)),
-        other: HomeEmptyAction(title: "Other ways to add a Mac", symbol: "plus", event: .main(.select(.add)))
+        other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .scan(.otherWays))
       )
     }
 
@@ -216,14 +302,13 @@
       empty.steps[1] = AttributedString(
         localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
-      empty.action = HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add)))
       empty.other = nil
       empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
       empty.openSettings = "Open Settings"
       return empty
     }
 
-    /// The home with Studio open and watched, and three Macs under "All".
+    /// The home with Studio open and watched, and three Macs under "Other Macs".
     static var homeOpen: HomeState {
       home(home([homeWork, homeStudio, homeDesk, homeAir]), open: openNow("Watching · this network"))
     }
@@ -235,47 +320,61 @@
       state.front = .list
       state.columns = .both
       if let macs {
-        let open = state.home.openNow
-        state.home.macs = macs
-        state.home = open.map { home(state.home, open: $0) } ?? state.home
+        state.home = arranged(state.home, macs: macs)
       }
       return state
     }
 
-    /// The home before the Macs this device knows are read: its title and its two buttons.
+    /// The home before the Macs this device knows are read: its title, Settings, and Add a Mac at its foot.
     static var mobileHomeReading: MobileMainState {
       atHome(mobileOpening)
     }
 
-    /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: beside it, the
-    /// page for adding a Mac offers Scan Code.
+    /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: Scan Code at
+    /// its foot opens the sheet for adding a Mac, and beside it nothing is chosen.
     static func mobileHomeNone(looking: Bool) -> MobileMainState {
-      var page = addMacNone
-      page.scan = addMacScanOffer
-      var state = atHome(mobileAdd(page))
+      var state = atHome(mobileAdd(addMacNone))
+      state.selected = nil
+      state.stage = .ground
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
+      if !looking {
+        state.home.add = homeScanCode
+        state.home.addLabelled = true
+      }
       return state
     }
 
-    /// The home with no Mac once the person said no to the camera: why, with Open Settings, on the home and on the page
-    /// beside it.
+    /// The home with no Mac once the person said no to the camera: why, with Open Settings, and Add a Mac at its foot,
+    /// which opens the sheet with the other ways.
     static var mobileHomeNoneCameraDenied: MobileMainState {
-      var page = addMacScanDenied
-      page.groups = []
-      page.scan?.line = "Type your Mac's Tailscale name below."
-      var state = atHome(mobileAdd(page))
+      var state = atHome(mobileAdd(addMacNone))
+      state.selected = nil
+      state.stage = .ground
       state.home.empty = homeEmptyCameraDenied
+      state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .scan(.open))
+      state.home.addLabelled = true
       return state
     }
 
-    /// The home with a Mac found on this network that this device never paired with: before its first pairing, when
-    /// a tap shows the Mac's page, and after, when it pairs.
+    /// The home with a Mac found nearby that this device never paired with, under "Nearby": before its first
+    /// pairing, under the steps, when a tap shows the Mac's page, and after, when it pairs.
     static func mobileHomeFound(paired: Bool) -> MobileMainState {
-      let found = homeMac(homeStudio, action: paired ? .open("Pair") : .page)
-      var state = atHome(mobileUnpaired, macs: paired ? [homeWork, found] : [found])
-      state.home.hint = paired ? state.home.hint : nil
-      state.home.menu.macs["studio"] = nil
+      var state = atHome(mobileUnpaired, macs: paired ? [homeStudio, homeWork] : [])
+      state.home.nearbyHeading = "Nearby"
+      state.home.nearby = [homeMac(homeFoundNearby, action: .pair("Pair", opens: paired))]
+      if !paired {
+        state.home.empty = homeEmpty
+        state.home.add = homeScanCode
+        state.home.addLabelled = true
+      }
+      return state
+    }
+
+    /// The home once Studio, opened last, didn't answer: its card says what to check, with Try Again.
+    static var mobileHomeUnanswered: MobileMainState {
+      var state = atHome(mobileHome, macs: [homeStudio, homeWork, homeAir])
+      state.home.last = lastUnanswered
       return state
     }
 
@@ -309,7 +408,8 @@
         PreviewSample(name: "home-other-key", state: atHome(mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey)))),
         PreviewSample(name: "home-found-first", state: mobileHomeFound(paired: false)),
         PreviewSample(name: "home-found", state: mobileHomeFound(paired: true)),
-        PreviewSample(name: "home-long", state: atHome(mobileWatching, macs: [homeStudio] + homeLong)),
+        PreviewSample(name: "home-long", state: atHome(mobileHome, macs: [homeStudio] + homeLong)),
+        PreviewSample(name: "home-didnt-answer", state: mobileHomeUnanswered),
       ]
     }
   }

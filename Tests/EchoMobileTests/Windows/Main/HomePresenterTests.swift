@@ -84,67 +84,189 @@ struct HomePresenterTests {
 
   @Test("the others keep their order while a Mac is open")
   func orderKept() {
-    let before = home([work, studio, desk])
-    let during = home([work, studio, desk], visit: visit(.connected(.studio)))
-    #expect(before.macs.map(\.id) == [work.id, studio.id, desk.id])
+    let opened = [work.choiceID: now.addingTimeInterval(-60 * 60), desk.choiceID: now.addingTimeInterval(-120 * 60)]
+    let during = home([work, studio, desk], visit: visit(.connected(.studio)), lastOpened: opened)
+    #expect(during.last == nil)
     #expect(during.macs.map(\.id) == [work.id, desk.id])
   }
 
-  @Test("the others say Switch beside an open visit")
+  @Test("beside an open visit a tap on another Mac switches to it")
   func othersSwitch() {
     let shown = home([work, studio], visit: visit(.connected(.studio)))
-    #expect(shown.macs.map(\.action) == [.open("Switch")])
+    #expect(shown.macs.map(\.action) == [.open])
     #expect(shown.macs.map(\.hint) == ["Switches to Work."])
   }
 
-  @Test("a visit not let in yet stays in the list and says where it stands")
+  @Test("a visit not let in yet says where it stands, and a tap shows it")
   func openingStaysInList() {
     let connecting = home([work, studio], visit: visit(.connecting))
     #expect(connecting.openNow == nil)
-    #expect(connecting.heading == nil)
-    #expect(connecting.macs.map(\.line) == ["Sharing", "Connecting…"])
-    #expect(connecting.macs.map(\.action) == [.open("Open"), .busy])
-    #expect(connecting.macs[1].dot == nil)
+    #expect(connecting.last?.id == work.id)
+    #expect(connecting.macs.map(\.line) == ["Connecting…"])
+    #expect(connecting.macs.map(\.action) == [.busy])
+    #expect(connecting.macs[0].dot == nil)
     let waiting = home([studio], visit: visit(.waiting(SampleCode.code, matched: true)))
-    #expect(waiting.macs.map(\.line) == ["Waiting for approval"])
+    #expect(waiting.last?.line == "Waiting for approval")
+    #expect(waiting.last?.action == .busy)
   }
 
-  @Test("a visit that ended behind the home says how on its row, and leads to its ending")
+  @Test("a visit that ended behind the home says how on its row, and a tap tries the Mac again")
   func endedSaysHow() {
     let shown = home([work, studio], visit: visit(.ended(.stopped)), routes: [studio.id: .network])
     #expect(shown.openNow == nil)
-    #expect(shown.macs.map(\.id) == [work.id, studio.id])
-    #expect(shown.macs[1].line == "Ended")
-    #expect(shown.macs[1].dot == nil)
-    #expect(shown.macs[1].action == .page)
-    #expect(shown.macs[1].hint == "Shows where it stands.")
+    #expect(shown.macs.map(\.id) == [studio.id])
+    #expect(shown.macs[0].line == "Ended")
+    #expect(shown.macs[0].dot == nil)
+    #expect(shown.macs[0].action == .open)
+    #expect(shown.macs[0].hint == "Opens Studio.")
   }
 
   @Test("once the ending is closed the row says the Mac's own state again")
   func endingClosed() {
     let shown = home([work, studio], routes: [studio.id: .network])
-    #expect(shown.macs[1].line == "Sharing · this network")
-    #expect(shown.macs[1].dot == .live)
-    #expect(shown.macs[1].action == .open("Open"))
+    #expect(shown.macs[0].line == "Ready")
+    #expect(shown.macs[0].dot == .live)
+    #expect(shown.macs[0].action == .open)
   }
 
-  @Test("with no Mac open the home has no heading at all")
+  @Test("the paired Macs stand by when they were last opened here, the latest first, those never opened after")
+  func latestFirst() {
+    let opened = [
+      desk.choiceID: now.addingTimeInterval(-3 * 3600),
+      studio.choiceID: now.addingTimeInterval(-26 * 3600),
+    ]
+    let shown = home([work, studio, desk], lastOpened: opened)
+    #expect(shown.last?.id == desk.id)
+    #expect(shown.macs.map(\.id) == [studio.id, work.id])
+    let never = home([work, studio, desk])
+    #expect(never.last?.id == work.id)
+    #expect(never.macs.map(\.id) == [studio.id, desk.id])
+  }
+
+  @Test("a Mac's state changing moves no Mac; only opening one does")
+  func stateMovesNone() {
+    let opened = [
+      desk.choiceID: now.addingTimeInterval(-3 * 3600),
+      studio.choiceID: now.addingTimeInterval(-26 * 3600),
+    ]
+    var away = desk
+    away.sharing = false
+    var offline = studio
+    (offline.online, offline.sharing) = (false, nil)
+    let shown = home([work, offline, away], lastOpened: opened)
+    #expect(shown.last?.id == desk.id)
+    #expect(shown.macs.map(\.id) == [studio.id, work.id])
+  }
+
+  @Test("a Mac says where it stands in plain words: Ready with when it was opened, or why it can't be opened")
+  func stateWords() {
+    var off = mac("Off")
+    (off.online, off.sharing) = (true, false)
+    var away = mac("Away")
+    away.sharing = false
+    var offline = mac("Gone")
+    (offline.online, offline.sharing) = (false, nil)
+    var otherKey = mac("Other")
+    otherKey.otherKey = true
+    let latest = mac("Latest")
+    let opened = [
+      latest.choiceID: now,
+      studio.choiceID: now.addingTimeInterval(-2 * 3600 - 600),
+      away.choiceID: now.addingTimeInterval(-72 * 3600),
+      offline.choiceID: now.addingTimeInterval(-73 * 3600),
+    ]
+    let shown = home([latest, studio, off, away, offline, otherKey], lastOpened: opened)
+    #expect(shown.last?.line == "Ready · opened just now")
+    #expect(
+      shown.macs.map(\.line) == [
+        "Ready · opened 2\u{00A0}h ago", "Can't reach · opened Tuesday", "Offline · opened Tuesday", "Sharing is off",
+        "Not the Mac you paired",
+      ]
+    )
+    #expect(shown.macs.map(\.dot) == [.live, nil, nil, nil, .caution])
+    #expect(shown.macs.map(\.isDimmed) == [false, true, true, false, false])
+    #expect(shown.macs.map(\.action) == [.open, .open, .open, .page, .open])
+    #expect(shown.macs[0].spoken == "Studio. Ready, opened 2\u{00A0}h ago.")
+    #expect(shown.macs[0].info == "Details of Studio")
+  }
+
+  @Test("a Mac whose visit just now found nothing answering says so, faded, and a tap tries it again")
+  func didntAnswer() {
+    let opened = [work.choiceID: now.addingTimeInterval(-60)]
+    let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
+    #expect(shown.macs.map(\.line) == ["Didn't answer just now"])
+    #expect(shown.macs.map(\.isDimmed) == [true])
+    #expect(shown.macs.map(\.action) == [.open])
+  }
+
+  @Test("the card of the Mac opened last says Watch with its name, which opens it")
+  func lastCard() throws {
+    let opened = [studio.choiceID: now.addingTimeInterval(-2 * 3600 - 600)]
+    let shown = home([work, studio], lastOpened: opened)
+    let card = try #require(shown.last)
+    #expect(card.heading == "Last opened")
+    #expect(card.name == "Studio")
+    #expect(card.line == "Ready · opened 2\u{00A0}h ago")
+    #expect(card.dot == .live)
+    #expect(card.button == "Watch Studio")
+    #expect(card.action == .open)
+    #expect(card.trouble == nil)
+    #expect(card.spoken == "Studio. Ready, opened 2\u{00A0}h ago.")
+    #expect(try #require(home([studio]).last).heading == nil)
+  }
+
+  @Test("when the Mac opened last didn't answer, its card says what to check on it and offers Try Again")
+  func lastDidntAnswer() throws {
+    let opened = [studio.choiceID: now.addingTimeInterval(-3600)]
+    let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
+    let card = try #require(shown.last)
+    #expect(card.id == studio.id)
+    #expect(card.line == "Didn't answer just now")
+    #expect(card.isDimmed)
+    #expect(card.button == "Try Again")
+    #expect(card.action == .open)
+    let trouble = try #require(card.trouble)
+    #expect(trouble.intro == "It may be asleep, off, or not sharing. On Studio, check:")
+    #expect(
+      trouble.checks.map(\.text) == [
+        "It's awake and on power.", "Share this Mac is on in Echo's menu.", "Away from home, Tailscale is on, on both.",
+      ]
+    )
+    #expect(shown.macs.map(\.id) == [work.id])
+  }
+
+  @Test("the card of a Mac there but not sharing says to turn sharing on, with Try Again")
+  func lastNotSharing() throws {
+    var off = studio
+    (off.online, off.sharing) = (true, false)
+    let card = try #require(home([off]).last)
+    #expect(card.line == "Sharing is off")
+    #expect(card.trouble?.intro == "On Studio, turn on Share this Mac in Echo's menu, then try again.")
+    #expect(card.trouble?.checks == [])
+    #expect(card.button == "Try Again")
+  }
+
+  @Test("with one paired Mac its card stands alone, with no heading over other Macs")
   func noHeadings() {
-    let shown = home([work, studio])
+    let shown = home([studio])
     #expect(shown.openNow == nil)
+    #expect(shown.last?.id == studio.id)
+    #expect(shown.macs.isEmpty)
     #expect(shown.heading == nil)
   }
 
-  @Test("All has its heading only under Open now")
-  func allUnderOpenNow() {
-    #expect(home([work, studio], visit: visit(.connected(.studio))).heading == "All")
-    #expect(home([work, studio], visit: visit(.connecting)).heading == nil)
+  @Test("Other Macs has its heading only after a card")
+  func otherMacsUnderCard() {
+    #expect(home([work, studio], visit: visit(.connected(.studio))).heading == "Other Macs")
+    #expect(home([work, studio]).heading == "Other Macs")
+    #expect(home([studio], visit: visit(.connected(.studio))).heading == nil)
   }
 
   @Test("the only Mac, open, leaves the list empty with no heading")
   func onlyMacOpen() {
     let shown = home([studio], visit: visit(.connected(.studio)))
     #expect(shown.openNow != nil)
+    #expect(shown.last == nil)
     #expect(shown.macs.isEmpty)
     #expect(shown.heading == nil)
     #expect(shown.empty == nil)
@@ -162,14 +284,14 @@ struct HomePresenterTests {
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )
-    #expect(empty.action == HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(shown.addLabelled)
     #expect(empty.other?.title == "Other ways to add a Mac")
-    #expect(empty.other?.event == .main(.select(.add)))
+    #expect(empty.other?.event == .scan(.otherWays))
     #expect(shown.looking == nil)
-    #expect(shown.hint == nil)
   }
 
-  @Test("with no Macs, step 2, the button and the way under it follow whether the camera can scan")
+  @Test("with no Macs, step 2, the floating button's words and the other ways follow whether the camera can scan")
   func noMacsByCamera() throws {
     let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
     let here = "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
@@ -182,12 +304,45 @@ struct HomePresenterTests {
       (nil, here, "Add a Mac", nil),
     ]
     for (camera, step, title, other) in cameras {
-      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
+      let shown = home([], hasPaired: false, camera: camera)
+      let empty = try #require(shown.empty)
       #expect(String(empty.steps[1].characters) == step)
-      #expect(empty.action.title == title)
+      #expect(shown.add?.title == title)
+      #expect(shown.addLabelled)
       #expect(empty.other?.title == other)
     }
     #expect(home([], hasPaired: false, camera: nil).empty?.note == nil)
+  }
+
+  @Test("add a Mac floats at the list's foot with the scan symbol and opens the sheet for adding a Mac, camera or none")
+  func addFloats() throws {
+    for camera: CameraAccess? in [.notAsked, .allowed, .denied, .restricted, .unavailable, nil] {
+      let shown = home([studio], camera: camera)
+      let add = try #require(shown.add)
+      #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)))
+      #expect(!shown.addLabelled)
+    }
+    #expect(home([], looking: true).add != nil)
+    #expect(home([], looking: true).addLabelled == false)
+    #expect(home([], read: false).add == nil)
+  }
+
+  @Test("the button floats at any width once the Macs are read, also on the home with no Mac")
+  func floatsAdd() {
+    #expect(home([studio]).add != nil)
+    #expect(home([], hasPaired: false).add != nil)
+    #expect(home([], read: false).add == nil)
+  }
+
+  @Test("no button of the home that adds a Mac shows a plus")
+  func noPlus() throws {
+    for camera: CameraAccess? in [.notAsked, .denied, nil] {
+      let shown = home([], hasPaired: false, camera: camera)
+      let empty = try #require(shown.empty)
+      let actions = [home([studio], camera: camera).add, shown.add, empty.other].compactMap(\.self)
+      #expect(!actions.isEmpty)
+      #expect(actions.allSatisfy { $0.symbol != "plus" })
+    }
   }
 
   @Test("with no Macs once the camera can't scan, the home says why, with Open Settings only where the person said no")
@@ -201,7 +356,7 @@ struct HomePresenterTests {
       let empty = try #require(home([], hasPaired: false, camera: camera).empty)
       #expect(empty.note == note)
       #expect(empty.openSettings == openSettings)
-      #expect(empty.action.event == .main(.select(.add)))
+      #expect(home([], hasPaired: false, camera: camera).add?.event == .scan(.open))
     }
     #expect(home([], hasPaired: false, camera: .allowed).empty?.note == nil)
   }
@@ -225,21 +380,30 @@ struct HomePresenterTests {
     #expect(home([studio], looking: true).looking == nil)
   }
 
-  @Test("a Mac found later joins after the others and moves none")
-  func foundJoinsLast() {
+  @Test("a Mac found nearby goes under Nearby, saying Not paired, a tap pairing it, and moves no paired Mac")
+  func foundNearby() {
     var found = mac("Garage")
     found.pairedKey = nil
     let before = home([work, studio])
     let after = home([work, studio, found])
-    #expect(after.macs.map(\.id) == before.macs.map(\.id) + [found.id])
+    #expect(after.last?.id == before.last?.id)
+    #expect(after.macs.map(\.id) == before.macs.map(\.id))
+    #expect(after.nearbyHeading == "Nearby")
+    #expect(after.nearby.map(\.id) == [found.id])
+    #expect(after.nearby.map(\.line) == ["Not paired"])
+    #expect(after.nearby.map(\.action) == [.pair("Pair", opens: true)])
+    #expect(before.nearbyHeading == nil)
   }
 
-  @Test("the hint shows once a Mac is paired")
-  func hint() {
+  @Test("before the first pairing the steps stay, over the Macs found nearby, whose tap shows the page")
+  func foundBeforeFirstPairing() {
     var found = studio
     found.pairedKey = nil
-    #expect(home([found], hasPaired: false).hint == nil)
-    #expect(home([studio]).hint == "Hold a Mac to rename it, see its details or forget it.")
+    let shown = home([found], hasPaired: false)
+    #expect(shown.empty != nil)
+    #expect(shown.last == nil)
+    #expect(shown.nearby.map(\.action) == [.pair("Pair", opens: false)])
+    #expect(shown.addLabelled)
   }
 
   @Test("a visit no look lists still has its card")
@@ -249,56 +413,23 @@ struct HomePresenterTests {
     #expect(card.id == "Studio.local")
     #expect(card.name == "Studio")
     #expect(shown.macs.map(\.id) == [work.id])
-    #expect(shown.heading == "All")
+    #expect(shown.heading == "Other Macs")
   }
 
-  @Test("a sharing Mac says how it is reached")
-  func sharingSaysRoute() {
+  @Test("a Mac's line says nothing of how it is reached, which its page says")
+  func noRouteInLine() {
     let shown = home([work, studio], routes: [work.id: .tailnet, studio.id: .network])
-    #expect(shown.macs.map(\.line) == ["Sharing · Tailscale", "Sharing · this network"])
-    #expect(shown.macs.map(\.spoken) == ["Work. Sharing, over Tailscale.", "Studio. Sharing, on this network."])
-    #expect(shown.macs.map(\.dot) == [.live, .live])
+    #expect(shown.last?.line == "Ready")
+    #expect(shown.macs.map(\.line) == ["Ready"])
+    #expect(shown.macs.map(\.spoken) == ["Studio. Ready."])
   }
 
-  @Test("a sharing Mac no look found a route for says Sharing alone")
-  func sharingAlone() {
-    let shown = home([studio])
-    #expect(shown.macs.map(\.line) == ["Sharing"])
-  }
-
-  @Test("a Mac that didn't answer says when it was last opened here, and is dimmed")
-  func cantReachSaysOpened() {
-    var away = studio
-    away.sharing = false
-    let opened = [away.choiceID: now.addingTimeInterval(-72 * 3600)]
-    let shown = home([away], routes: [away.id: .network], lastOpened: opened)
-    #expect(shown.macs.map(\.line) == ["Can't reach · opened Tuesday"])
-    #expect(shown.macs.map(\.status) == ["Can't reach"])
-    #expect(shown.macs.map(\.spoken) == ["Studio. Can't reach, opened Tuesday."])
-    #expect(shown.macs.map(\.isDimmed) == [true])
-    #expect(shown.macs.map(\.action) == [.page])
-    var offline = studio
-    (offline.online, offline.sharing) = (false, nil)
-    let off = home([offline], lastOpened: opened)
-    #expect(off.macs.map(\.line) == ["Offline · opened Tuesday"])
-  }
-
-  @Test("a Mac never opened says only that it can't be reached")
+  @Test("a Mac away and never opened says only that it can't be reached")
   func cantReachAlone() {
     var away = studio
     away.sharing = false
-    let shown = home([away])
+    let shown = home([work, away])
     #expect(shown.macs.map(\.line) == ["Can't reach"])
-  }
-
-  @Test("a Mac not sharing says so with no dot, and is not dimmed")
-  func notSharing() {
-    var closed = studio
-    (closed.online, closed.sharing) = (true, false)
-    let shown = home([closed], lastOpened: [closed.choiceID: now])
-    #expect(shown.macs.map(\.line) == ["Not sharing"])
-    #expect(shown.macs.map(\.isDimmed) == [false])
-    #expect(shown.macs.map(\.dot) == [nil])
   }
 
   @Test("the open visit says where it stands, then how it is reached")

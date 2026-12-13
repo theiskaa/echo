@@ -34,20 +34,46 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
-  /// The text style Echo's name grows with beside its mark, the bar's title, and the mark's height there at the
-  /// default text size: the bar's own title, the headline at 17 pt, and its cap height, 17 pt × 0.705.
-  static let lockupGrowth = Font.TextStyle.headline
-  static let lockupCapHeight: CGFloat = 12
+  /// The text style Echo's name grows with beside its mark, the bar's title at its leading end, and the mark's height
+  /// there at the default text size: a touch larger than the bar's own title, the third title at 20 pt, and its cap
+  /// height, 20 pt × 0.705.
+  static let lockupGrowth = Font.TextStyle.title3
+  static let lockupCapHeight: CGFloat = 14
   /// Between the mark and the name.
   static let lockupGap = Spacing.xs + Spacing.xxs
-  /// The largest text size the lockup grows to, as the bar's own title stops growing: the headline at 23 pt, which
-  /// the bar's row holds with room to spare, so it is never cut.
+  /// The largest text size the lockup and Add a Mac grow to, as the bar's own title stops growing: the third title
+  /// at 26 pt, which the bar's row holds, so it is never cut.
   static let lockupLargest = DynamicTypeSize.xxxLarge
-  /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row also
-  /// holds the window's controls before Settings, so the lockup stands centred clear of both ends. Measured on iPadOS
-  /// 26.5 in a window: the controls and Settings take the row's first 101 points, Add a Mac and the sidebar's button
-  /// its last 112, and the lockup between them is 63 wide.
+  /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row
+  /// holds the window's controls and the lockup at its leading end, and Settings and the sidebar's button at its
+  /// trailing end.
   static let listColumn: CGFloat = 344
+  /// Add a Mac, floating at the foot of the list's room at its trailing side: its side at the default text size, and
+  /// how far it stands up from that foot, which is above the home indicator.
+  static let addButton: CGFloat = 56
+  /// The card of the Mac opened last: its padding above and below, in from its sides as a row's content is
+  /// (``cardInset``), its corner, its tile, the tile's corner and symbol, and the
+  /// button at its corner that opens the Mac's menu.
+  static let cardPadding = Spacing.l
+  static let cardCorner: CGFloat = 28
+  static let cardTile: CGFloat = 60
+  static let cardTileCorner: CGFloat = 16
+  static let cardTileIcon: CGFloat = 32
+  static let cardMore: CGFloat = 32
+  /// The info button at the end of a Mac's row, as wide as tall, and from it to the row's end.
+  static let info: CGFloat = 44
+  static let infoInset = Spacing.xs
+  /// The widest a card's button stands as wide as the card; past it the button is as wide as its words.
+  static let watchFillsBelow: CGFloat = 500
+  /// The narrowest list in which the card stands beside the other Macs, the card taking the leading half.
+  static let cardBesideFrom: CGFloat = 700
+  /// How wide the list's column may grow with the card beside the other Macs.
+  static let besideColumn: CGFloat = 960
+  static let addLift = Spacing.s
+  /// From the ends of that button's capsule, where it shows its words, to them.
+  static let addWordsInset = Spacing.xl
+  /// The least gap kept between Add a Mac and a fold or a camera the display reserves.
+  static let reservedGap = Spacing.m
   /// The app's icon over what the home says while it knows no Mac.
   static let emptyIcon: CGFloat = 72
   /// Above and below the home's sections.
@@ -79,12 +105,56 @@ enum HomeLayout {
     room.width > room.height && room.height < emptyLowRoom
   }
 
-  /// How tall the home with no Mac stands, so its button sits at the foot of the list's room, at the thumb.
+  /// How tall the home with no Mac stands, so its way to the page for adding a Mac sits at the foot of the list's
+  /// room, at the thumb, over the button floating there.
   ///
-  /// - Parameter room: The list's height.
+  /// - Parameters:
+  ///   - room: The list's height.
+  ///   - floating: The height the floating button takes at the room's foot, with its lift; zero with none.
   /// - Returns: The height, inside the list's padding.
-  static func emptyHeight(in room: CGFloat) -> CGFloat {
-    max(.zero, room - listPadding * 2)
+  static func emptyHeight(in room: CGFloat, floating: CGFloat = .zero) -> CGFloat {
+    max(.zero, room - floating - listPadding * 2)
+  }
+
+  /// How far Echo's lockup stands in from its place in the bar, so it starts where what the list's cards and rows
+  /// hold does, ``cardInset`` in from the column: on a phone held sideways and in a wide window the column stands
+  /// centred, far in from the bar's leading side.
+  ///
+  /// - Parameters:
+  ///   - column: Where the list's column starts across the window.
+  ///   - place: Where the bar's place for the lockup starts across the window.
+  /// - Returns: The inset; none where the cards' content starts before the place.
+  static func lockupInset(column: CGFloat, place: CGFloat) -> CGFloat {
+    max(.zero, column + cardInset - place)
+  }
+
+  /// How far Add a Mac stands in from the trailing side of the list's room: the list's inset, or further, so it keeps
+  /// ``reservedGap`` clear of each place the display reserves, as the fold of a device partly open, that its place at
+  /// the room's foot would come near.
+  ///
+  /// - Parameters:
+  ///   - side: The button's side.
+  ///   - room: The list's room, inside its safe area.
+  ///   - reserved: The places the display reserves, in the room's space, each with its margins, its leading side's
+  ///     distance measured from the room's leading side.
+  /// - Returns: The distance from the room's trailing side to the button's, never so far that the button leaves the
+  ///   room's leading inset.
+  static func addTrailing(side: CGFloat, in room: CGSize, clear reserved: [CGRect]) -> CGFloat {
+    var trailing = inset
+    var moved = true
+    while moved {
+      moved = false
+      let place = CGRect(x: room.width - trailing - side, y: room.height - addLift - side, width: side, height: side)
+        .insetBy(dx: -reservedGap, dy: -reservedGap)
+      for region in reserved where region.intersects(place) {
+        let clear = room.width - region.minX + reservedGap
+        if clear > trailing {
+          trailing = clear
+          moved = true
+        }
+      }
+    }
+    return min(trailing, max(inset, room.width - side - inset))
   }
 
   /// Where the line between two rows that share a card starts: past the tile, under the words.
@@ -93,5 +163,33 @@ enum HomeLayout {
   /// - Returns: The line's inset from the card's leading side.
   static func lineInset(tileScale: CGFloat) -> CGFloat {
     cardInset + tile * tileScale + gap
+  }
+
+  /// Whether a card's button stands as wide as the card: in a narrow card, as on a phone held upright.
+  ///
+  /// - Parameter card: The card's width.
+  /// - Returns: Whether it fills.
+  static func watchFills(in card: CGFloat) -> Bool {
+    card < watchFillsBelow
+  }
+
+  /// Whether the card stands beside the other Macs, taking the leading half: in a wide list, as one column wide on an
+  /// iPad, on a phone held sideways, or on an open iPhone Duo; never in the sidebar.
+  ///
+  /// - Parameter room: The list's width.
+  /// - Returns: Whether it stands beside them.
+  static func cardBeside(in room: CGFloat) -> Bool {
+    room >= cardBesideFrom
+  }
+
+  /// The gap between the card and the other Macs standing beside it: wide enough to keep both clear of a fold that
+  /// divides the display, as on an iPhone Duo partly open, so nothing stands on the hinge.
+  ///
+  /// - Parameter divisions: The places the display reserves where it divides, with their margins, in the list's room.
+  /// - Returns: The gap.
+  static func besideGap(clear divisions: [CGRect]) -> CGFloat {
+    let folds = divisions.filter { $0.height > $0.width }
+    let widest = folds.map(\.width)
+    return max(sectionGap, widest.max() ?? .zero)
   }
 }

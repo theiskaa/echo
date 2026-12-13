@@ -22,76 +22,67 @@ struct HomeTapTests {
     return mac
   }
 
-  // What a tap does on `mac`'s row.
+  // What a tap does on `mac`.
   private func tap(
     _ mac: ListedMac,
     opening: Bool = false,
     visiting: Bool = false,
-    ended: Bool = false,
     hasPaired: Bool = true
   ) -> HomeTap {
-    HomeTap.of(mac, opening: opening, ended: ended, visiting: visiting, hasPaired: hasPaired)
+    HomeTap.of(mac, opening: opening, visiting: visiting, hasPaired: hasPaired)
   }
 
-  @Test("a Mac that can be opened opens on a tap, and says so with its word")
+  @Test("a tap opens a paired Mac watching, also one that answered with another key, which the visit explains")
   func opens() {
     #expect(tap(studio) == .open)
-    #expect(HomeTap.open.action == .open("Open"))
+    #expect(HomeTap.open.action == .open)
     var unanswered = studio
     unanswered.sharing = nil
     #expect(tap(unanswered) == .open)
     var otherKey = studio
     otherKey.otherKey = true
-    #expect(tap(otherKey) == .check)
-    #expect(HomeTap.check.action == .open("Check…"))
+    #expect(tap(otherKey) == .open)
   }
 
-  @Test("beside an open visit the word is Switch")
+  @Test("beside an open visit a tap switches to the Mac")
   func switches() {
     #expect(tap(studio, visiting: true) == .switchTo)
-    #expect(HomeTap.switchTo.action == .open("Switch"))
+    #expect(HomeTap.switchTo.action == .open)
   }
 
-  @Test("a Mac that didn't answer leads to its page")
-  func outOfReach() {
-    var mac = studio
-    mac.sharing = false
-    #expect(mac.isOutOfReach)
-    #expect(tap(mac) == .page)
-    #expect(HomeTap.page.action == .page)
+  @Test("a tap tries a Mac away again: out of reach or offline")
+  func away() {
+    var outOfReach = studio
+    outOfReach.sharing = false
+    #expect(outOfReach.isOutOfReach)
+    #expect(tap(outOfReach) == .open)
+    var offline = studio
+    (offline.online, offline.sharing) = (false, nil)
+    #expect(tap(offline) == .open)
   }
 
-  @Test("a Mac not sharing, or offline, leads to its page")
-  func closed() {
+  @Test("a tap on a Mac there but not sharing leads to its page, which says how to turn sharing on")
+  func notSharing() {
     var notSharing = studio
     (notSharing.online, notSharing.sharing) = (true, false)
     #expect(tap(notSharing) == .page)
-    var offline = studio
-    (offline.online, offline.sharing) = (false, nil)
-    #expect(tap(offline) == .page)
+    #expect(HomeTap.page.action == .page)
   }
 
-  @Test("a Mac never paired leads to its page until this device has paired with one")
-  func foundBeforeFirstPairing() {
+  @Test("a Mac found nearby says Pair: a tap leads to its page before this device's first pairing, and pairs after")
+  func found() {
     var found = studio
     found.pairedKey = nil
-    #expect(tap(found, hasPaired: false) == .page)
-  }
-
-  @Test("a Mac never paired says Pair once this device has paired with one")
-  func foundPairs() {
-    var found = studio
-    found.pairedKey = nil
+    #expect(tap(found, hasPaired: false) == .nameFirst)
+    #expect(HomeTap.nameFirst.action == .pair("Pair", opens: false))
     #expect(tap(found, hasPaired: true) == .pair)
     #expect(tap(found, visiting: true, hasPaired: true) == .pair)
-    #expect(HomeTap.pair.action == .open("Pair"))
+    #expect(HomeTap.pair.action == .pair("Pair", opens: true))
   }
 
-  @Test("a Mac being opened shows a spinner, and one whose visit ended leads to how it ended")
-  func visited() {
+  @Test("a Mac being opened shows a spinner, and a tap shows the visit where it stands")
+  func opening() {
     #expect(tap(studio, opening: true) == .busy)
     #expect(HomeTap.busy.action == .busy)
-    #expect(tap(studio, ended: true) == .ended)
-    #expect(HomeTap.ended.action == .page)
   }
 }

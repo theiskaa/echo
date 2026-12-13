@@ -77,7 +77,7 @@ struct MobileControllerGlanceTests {
   private func window(camera: ScanCamera = .none) async throws -> (MobileController, MobilePreferences) {
     let (controller, preferences) = try await made(camera: camera)
     controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 }
+    await eventually { controller.state.home.everyMac.count == 2 }
     return (controller, preferences)
   }
 
@@ -172,7 +172,7 @@ struct MobileControllerGlanceTests {
     await eventually { controller.stage?.visit.shown != nil }
     await settle()
     await dialled(["Mini.local"])
-    let listed = states.filter { !$0.home.macs.isEmpty }
+    let listed = states.filter { !$0.home.everyMac.isEmpty }
     #expect(!listed.isEmpty)
     for state in listed {
       #expect(state.front == .page)
@@ -275,8 +275,8 @@ struct MobileControllerGlanceTests {
   @Test("an ask for a Mac the last look called out of reach still dials it, as that look is stale by then")
   func dialsWhateverTheLookSaid() async throws {
     let (controller, _) = try await window()
-    await eventually { controller.state.home.looking == nil && controller.state.home.macs.allSatisfy(\.isDimmed) }
-    #expect(controller.state.home.macs.count == 2)
+    await eventually { controller.state.home.looking == nil && controller.state.home.everyMac.allSatisfy(\.isDimmed) }
+    #expect(controller.state.home.everyMac.count == 2)
     controller.glance(.mac(choiceID: id(studio)))
     await dialled(["Studio.local"])
   }

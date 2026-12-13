@@ -1,4 +1,4 @@
-/// A visit as the scan sheet follows it while it waits on the Mac just scanned (``ScanSheetRule``).
+/// A visit as the sheet for adding a Mac follows it while it waits on the Mac just scanned (``ScanSheetRule``).
 nonisolated struct ScanVisit: Equatable {
   /// Whether it began with a scan.
   var scanned: Bool
