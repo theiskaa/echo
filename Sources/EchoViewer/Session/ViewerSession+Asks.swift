@@ -12,7 +12,7 @@ extension ViewerSession {
 
   /// Draws the newest picture again, as once the front end lets its generation through to the screen.
   public nonisolated func redraw() async {
-    await playback.redraw()
+    await playback.redraw(drawn: drawnHere)
   }
 
   /// Sends the person's input to the shared Mac, in order, on the input lane with the acknowledgements, stamped with

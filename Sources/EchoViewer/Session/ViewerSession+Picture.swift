@@ -75,7 +75,7 @@ extension ViewerSession {
     let began = HostTime.now()
     let measure = measure
     // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
-    let decoded = await playback.present(frame, draws: draws) { decodedAt, presented in
+    let decoded = await playback.present(frame, draws: draws, drawn: drawnHere) { decodedAt, presented in
       measure.decoded(began: began, ended: decodedAt)
       shown(decodedAt, presented)
     }
@@ -84,9 +84,6 @@ extension ViewerSession {
     }
     if decoded {
       tries.decoded(isKey: isKey)
-      if draws {
-        pictureDrawn()
-      }
       if isKey, watching?.cantDecode == true {
         watching?.pictureDecoded()
         publish()
@@ -138,6 +135,15 @@ extension ViewerSession {
 
   private static func hold(_ options: ProcessInfo.ActivityOptions) -> any NSObjectProtocol {
     ProcessInfo.processInfo.beginActivity(options: options, reason: "Showing another Mac")
+  }
+
+  // What a picture the sink took tells: the session's picture is drawn, on the session. Only a picture the window's
+  // gate let through and the layer took counts, never one only meant to draw.
+  nonisolated var drawnHere: @Sendable () -> Void {
+    { [weak self] in
+      // Unstructured: the render queue tells the session, never waits for it.
+      Task { await self?.pictureDrawn() }
+    }
   }
 
   // A frame of this session reached the window: from now on it shows the picture rather than Connecting.

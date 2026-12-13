@@ -132,7 +132,7 @@ extension ViewerSession {
 
   private nonisolated func redrawWhenAsked() async {
     for await _ in redraws.values {
-      await playback.redraw()
+      await playback.redraw(drawn: drawnHere)
     }
   }
 
@@ -157,9 +157,9 @@ extension ViewerSession {
     for await visible in sights.values {
       await pictureSeen(visible)
       // Frames go on being decoded while hidden, so the newest is here: drawing it again is enough. A session
-      // whose first frames came while the window was hidden shows its picture now it is drawn.
-      if visible, await playback.redraw() {
-        await pictureDrawn()
+      // whose first frames came while the window was hidden shows its picture once it is drawn.
+      if visible {
+        await playback.redraw(drawn: drawnHere)
       }
     }
   }

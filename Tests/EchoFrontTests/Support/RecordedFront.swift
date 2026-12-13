@@ -94,6 +94,8 @@ final class RecordedFront {
     self.store = store
     self.dials = dials
     PictureLayer.setUp(layer)
+    // The size of the sample picture, as a window's layer has one: a layer of no size has no drawable to take it.
+    layer.drawableSize = CGSize(width: 64, height: 64)
   }
 
   /// A front end for this device whose dials go as `dial` says.

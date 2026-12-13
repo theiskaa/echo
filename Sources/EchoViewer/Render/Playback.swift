@@ -12,10 +12,12 @@ actor Playback {
     let tag: PictureTag
   }
 
-  // A picture to draw, of its frame, and what to tell once it reaches the screen. Unchecked as `Decoded` is.
+  // A picture to draw, of its frame, what to tell once the sink takes it, and what once it reaches the screen.
+  // Unchecked as `Decoded` is.
   private struct Drawing: @unchecked Sendable {
     let picture: CVPixelBuffer
     let tag: PictureTag
+    let drawn: @Sendable () -> Void
     let shown: @Sendable (UInt64) -> Void
   }
 
@@ -52,13 +54,14 @@ actor Playback {
 
   /// Draws the newest picture again, as after the window changed size or came back into view.
   ///
+  /// - Parameter drawn: Told once the sink takes it, which one whose gate is shut, or with no drawable, never does.
   /// - Returns: Whether there was a picture to draw.
   @discardableResult
-  func redraw() -> Bool {
+  func redraw(drawn: @escaping @Sendable () -> Void = {}) -> Bool {
     guard let last, renderer != nil else {
       return false
     }
-    show(Drawing(picture: last.picture, tag: last.tag) { _ in })
+    show(Drawing(picture: last.picture, tag: last.tag, drawn: drawn) { _ in })
     return true
   }
 
@@ -68,11 +71,13 @@ actor Playback {
   /// - Parameters:
   ///   - frame: The frame.
   ///   - draws: Whether it is drawn: not while newer frames wait, or a key frame is awaited.
+  ///   - drawn: Told once the sink takes it, which one whose gate is shut, or with no drawable, never does.
   ///   - shown: Receives the decode and presentation times, on no particular thread.
   /// - Returns: Whether it decoded; one that didn't needs a key frame.
   func present(
     _ frame: Frame,
     draws: Bool,
+    drawn: @escaping @Sendable () -> Void = {},
     shown: @escaping @Sendable (_ decoded: UInt64, _ presented: UInt64) -> Void
   ) -> Bool {
     let interval = Log.signposter.beginInterval("Decode", id: Log.signposter.makeSignpostID())
@@ -85,7 +90,7 @@ actor Playback {
     let tag = PictureTag(frame)
     last = Decoded(picture: picture, tag: tag)
     if draws {
-      show(Drawing(picture: picture, tag: tag) { presented in shown(decoded, presented) })
+      show(Drawing(picture: picture, tag: tag, drawn: drawn) { presented in shown(decoded, presented) })
     }
     return true
   }
@@ -132,7 +137,9 @@ actor Playback {
       // on this actor.
       Task { await self?.reachedScreen(presented) }
     }
-    if drawn != true {
+    if drawn == true {
+      drawing.drawn()
+    } else {
       pacing.notDrawn()
     }
   }
