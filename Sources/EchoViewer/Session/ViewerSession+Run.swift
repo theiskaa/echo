@@ -69,6 +69,7 @@ extension ViewerSession {
         add { try await self.decode(frames, counted: backlog, on: link, shown: show) }
         add { await self.record(shown) }
         add { try await self.tellAsks(link) }
+        add { await self.redrawWhenAsked() }
         add { await self.tick() }
         add { await self.readHealth(of: link) }
         add { try await self.watchSilence(of: link, wantStandby: standbysWanted) }
@@ -110,15 +111,22 @@ extension ViewerSession {
   }
 
   // Tells the shared Mac what waits to be told, each time something is asked: the cap and whether focus is wanted
-  // first, then the viewport, before which the picture is drawn again.
+  // first, then the viewport. Each is taken just before it is sent, so a viewport given while another message was on
+  // its way leaves in its place; the picture is drawn again for a new viewport without the viewport waiting for it.
   private nonisolated func tellAsks(_ link: Link) async throws(LinkError) {
     for await _ in asked.values {
-      for message in asks.withLock({ $0.take() }) {
+      while let message = asks.withLock({ $0.next() }) {
         if case .viewport = message {
-          await playback.redraw()
+          redraws.say()
         }
         try await link.control.send(message)
       }
+    }
+  }
+
+  private nonisolated func redrawWhenAsked() async {
+    for await _ in redraws.values {
+      await playback.redraw()
     }
   }
 
