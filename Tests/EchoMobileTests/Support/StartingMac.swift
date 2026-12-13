@@ -35,22 +35,22 @@ final class StartingMac: Sendable {
     state.withLock { $0.viewports }
   }
 
-  /// Lets the paired viewer in as Studio and tells it `display`, then answers from then on.
+  /// Lets the paired viewer in as Studio and tells it `displays`, then answers from then on.
   ///
-  /// - Parameter display: The Mac's one display.
+  /// - Parameter displays: The Mac's displays, the one shown first.
   /// - Throws: When the link fails.
-  func letIn(showing display: DisplayInfo) async throws {
+  func letIn(showing displays: [DisplayInfo]) async throws {
     try await link.welcome()
-    try await describe(display)
+    try await link.control.send(.displays(Displays(firstOf: displays)))
     answerUntilClosed()
   }
 
-  /// Tells the viewer its one display again, as after its mode changed.
+  /// Tells the viewer its displays again, as after a display's mode changed.
   ///
-  /// - Parameter display: The display as it is now.
+  /// - Parameter displays: The displays as they are now.
   /// - Throws: When the link fails.
-  func describe(_ display: DisplayInfo) async throws {
-    try await link.control.send(.displays(Displays(firstOf: [display])))
+  func describe(_ displays: [DisplayInfo]) async throws {
+    try await link.control.send(.displays(Displays(firstOf: displays)))
   }
 
   private func answerUntilClosed() {

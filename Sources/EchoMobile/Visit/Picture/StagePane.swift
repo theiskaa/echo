@@ -366,7 +366,9 @@ final class StagePane {
   /// generation's pictures, and the caret of the display before all stop. Switched from a display shown, the layer
   /// hides until the new display's first picture is drawn, and what lands at a place waits until the Mac starts the
   /// new display (``DisplayFence``). A new size of the display shown lets go of the stills of its old size, which
-  /// would stretch over the new.
+  /// would stretch over the new, and hides the layer until the next picture of the generation placed is drawn, which
+  /// the Mac is asked for afresh: the stage may ask the same size of it, which it would otherwise never tell again,
+  /// and the Mac may go on with the same generation.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
@@ -390,8 +392,13 @@ final class StagePane {
         stage.stillsGone()
       }
     } else if let shape, pixels != shape {
+      let placed = parts.last?.generation
       forgetPictures()
       stills.blank(over: metalLayer)
+      if let placed {
+        awaitPictures(of: placed)
+      }
+      report.ask()
     }
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     if points != self.points {

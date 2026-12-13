@@ -64,12 +64,33 @@ struct StagePictureShowsTests {
     await eventually { stage.visit.shown?.chrome.hasPicture == true }
   }
 
-  // Opens Studio on the stage, `mac` letting it in, and lays the stage out once the display's shape is known, which
-  // tells the Mac the stage's size.
-  private func open(_ stage: StageController, at mac: StartingMac) async throws {
+  @Test(
+    "a new size of the display shown, at the same shape, shows the Mac's next picture",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func newSizeShowsAgain() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, reveals) = try await makeStage { _, _, _, _, _ throws(LinkError) in link }
+    let mac = StartingMac(host)
+    try await open(stage, at: mac)
+    await eventually { reveals.all.count == 1 }
+    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 128, pixelHeight: 128, pointWidth: 64, pointHeight: 64)
+    try await mac.describe([scaled])
+    await eventually { stage.pane.shape?.width == 128 }
+    stage.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
+    await eventually { reveals.all.count == 2 }
+    #expect(stage.pane.metalLayer.opacity == 1)
+    #expect(mac.viewports.count == 2)
+  }
+
+  // Opens Studio on the stage, `mac` letting it in with `displays`, and lays the stage out once the shape of the one
+  // shown is known, which tells the Mac the stage's size.
+  private func open(_ stage: StageController, at mac: StartingMac, showing displays: DisplayInfo...) async throws {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await mac.letIn(showing: display)
+    try await mac.letIn(showing: displays.isEmpty ? [display] : displays)
     await eventually { stage.pane.shape != nil }
     stage.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
   }
