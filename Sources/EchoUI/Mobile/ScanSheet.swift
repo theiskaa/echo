@@ -148,13 +148,16 @@ struct ScanSheet<Camera: View>: View {
     return reduceMotion ? AnyTransition(.opacity) : AnyTransition(rise.combined(with: .opacity))
   }
 
-  @ViewBuilder private var under: some View {
-    switch state.under {
-    case .aim(let line):
-      Text(line)
-        .foregroundStyle(.secondary)
-    case .note(let note):
-      Text(note)
+  // How to scan, or what was wrong with the last read, in one place, the one giving way to the other there.
+  private var under: some View {
+    StateSlot(value: state.under) { under in
+      switch under {
+      case .aim(let line):
+        Text(line)
+          .foregroundStyle(.secondary)
+      case .note(let note):
+        Text(note)
+      }
     }
   }
 

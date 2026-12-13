@@ -4,7 +4,8 @@ import SwiftUI
 /// page, the same at any width; its icon on a tile, faded for a Mac away, its name, and where it stands in one line
 /// that keeps to its first half where the row is narrow (``HomeLine``). At its end a paired Mac has the info button, a
 /// button of its own that shows the Mac's page; a Mac found nearby has "Pair" in blue, a sign, not a second button; and
-/// a Mac being opened a spinner. Beside the page it is drawn chosen while its page shows. Where text is at an
+/// a Mac being opened a spinner, in the info button's place, so the one gives way to the other there and the words
+/// stay where they are. Beside the page it is drawn chosen while its page shows. Where text is at an
 /// accessibility size the words stand under the tile, the tile grows with the text, and the word for pairing goes under
 /// them where the two don't fit side by side.
 struct HomeMacRow: View {
@@ -23,28 +24,11 @@ struct HomeMacRow: View {
 
   var body: some View {
     Button(action: tap) {
-      HStack(spacing: HomeLayout.gap) {
-        if mac.action.hasInfo {
-          lead
-          Spacer(minLength: 0)
-          // The info button's room; the button stands over it, a button of its own.
-          Color.clear
-            .frame(width: infoSide, height: infoSide)
-        } else if ControlLayout.controlMayGoUnder(at: textSize) {
-          BesideOrUnderLayout(gap: HomeLayout.gap, spacing: Spacing.s) {
-            lead
-            end
-          }
-        } else {
-          lead
-          Spacer(minLength: 0)
-          end
-        }
-      }
-      .padding(.leading, HomeLayout.cardInset)
-      .padding(.trailing, mac.action.hasInfo ? HomeLayout.infoInset : HomeLayout.cardInset)
-      .padding(.vertical, Spacing.s)
-      .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
+      row
+        .padding(.leading, HomeLayout.cardInset)
+        .padding(.trailing, mac.action.endsInSlot ? HomeLayout.infoInset : HomeLayout.cardInset)
+        .padding(.vertical, Spacing.s)
+        .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
     .buttonStyle(PillRowStyle(isSelected: isChosen, outline: RoundedRectangle(cornerRadius: corner)))
     .overlay(alignment: .trailing) {
@@ -58,12 +42,31 @@ struct HomeMacRow: View {
         .buttonStyle(.borderless)
         .padding(.trailing, HomeLayout.infoInset)
         .accessibilityLabel(mac.info)
+        .transition(.opacity)
       }
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.strong(Motion.crossFade), value: mac)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: mac)
     .accessibilityLabel(mac.spoken)
     .accessibilityHint(mac.hint)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+
+  // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes
+  // under them where the two don't fit side by side. The words stay one view whatever the end, so a change of where the
+  // Mac stands changes them in place.
+  @ViewBuilder private var row: some View {
+    if !mac.action.endsInSlot && ControlLayout.controlMayGoUnder(at: textSize) {
+      BesideOrUnderLayout(gap: HomeLayout.gap, spacing: Spacing.s) {
+        lead
+        end
+      }
+    } else {
+      HStack(spacing: HomeLayout.gap) {
+        lead
+        Spacer(minLength: 0)
+        end
+      }
+    }
   }
 
   private var words: some View {
@@ -102,7 +105,8 @@ struct HomeMacRow: View {
       : AnyLayout(HStackLayout(spacing: HomeLayout.gap))
   }
 
-  // The end of a row with no info button: the word for pairing, or a spinner.
+  // The row's end: the word for pairing, or the info button's room, where a spinner turns while the Mac opens and the
+  // info button, a button of its own over the row, stands otherwise.
   @ViewBuilder private var end: some View {
     switch mac.action {
     case .pair(let word, _):
@@ -111,11 +115,13 @@ struct HomeMacRow: View {
         .foregroundStyle(.tint)
         .accessibilityHidden(true)
         .transition(.opacity)
-    case .busy:
-      ProgressView()
-        .transition(.opacity)
-    case .open, .page:
-      EmptyView()
+    case .busy, .open, .page:
+      StateSlot(value: mac.action == .busy) { busy in
+        if busy {
+          ProgressView()
+        }
+      }
+      .frame(width: infoSide, height: infoSide)
     }
   }
 }

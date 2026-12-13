@@ -19,6 +19,7 @@ struct AddMacPage: View {
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
   @FocusState private var nameFocused: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -37,6 +38,11 @@ struct AddMacPage: View {
     .padding(.top, Spacing.s)
     .padding(.bottom, Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
+    // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
+    // the camera's note giving way to Scan Code.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
   }
 
   // Echo's icon and the title, centred, then what to do on the Mac and Scan Code, or why the camera can't scan.

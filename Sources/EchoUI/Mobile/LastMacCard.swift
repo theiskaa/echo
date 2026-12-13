@@ -3,7 +3,8 @@ import SwiftUI
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
 /// faded while it is away, its name and where it stands, a button at its top trailing corner that opens the Mac's
 /// menu, and one large button, Watch, that opens it. Where the Mac didn't answer, or isn't sharing, the card says what
-/// to check on it, a line each, and the button is Try Again. The button is as wide as the card in a narrow card and as
+/// to check on it, a line each, and the button is Try Again; the one gives way to the other in place, the card's top
+/// staying where it is. The button is as wide as the card in a narrow card and as
 /// wide as its words in a wide one. Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
@@ -11,6 +12,7 @@ struct LastMacCard<Actions: View>: View {
   @ViewBuilder let menu: () -> Actions
   let send: (MainEvent) -> Void
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
   // The card's width, which says whether the button fills it.
   @State private var width: CGFloat = 0
@@ -32,6 +34,7 @@ struct LastMacCard<Actions: View>: View {
       }
       if let trouble = card.trouble {
         checks(trouble)
+          .transition(.opacity)
       }
       Button {
         send(card.action.event(for: card.id))
@@ -44,6 +47,9 @@ struct LastMacCard<Actions: View>: View {
     .padding(.vertical, HomeLayout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(Palette.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
+    // Watch giving way to Try Again and what to check, and back, in place: the card's top stays, and it grows or
+    // shrinks at its foot.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
     } action: { made in

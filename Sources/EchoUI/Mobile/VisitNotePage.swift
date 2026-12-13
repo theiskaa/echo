@@ -29,7 +29,7 @@ struct VisitNotePage: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .multilineTextAlignment(.center)
-    .animation(reduceMotion ? Motion.reduced : Motion.strong(Motion.cardReshape), value: note)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: note)
     .modifier(MessageEscape(escape: note.escape, send: send))
   }
 
