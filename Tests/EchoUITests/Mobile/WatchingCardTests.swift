@@ -28,11 +28,23 @@ struct WatchingCardTests {
     #expect(try width(of: button, offered: 1_000) == WatchingCardLayout.button)
   }
 
+  @Test("Take Control in the pill is a large button, a whole finger tall on iOS, so it reads as the main action")
+  func pillButtonHeight() throws {
+    let pill = WatchingCard(card: card, look: .pill) {}
+    let least = ControlLayout.largeButton + WatchingCardLayout.pillPadding * 2
+    #expect(try size(of: pill, offered: 1_000).height >= least)
+  }
+
   // How wide a view draws, offered a width; a view that draws nothing fails the test.
   private func width(of view: some View, offered: CGFloat) throws -> CGFloat {
+    try size(of: view, offered: offered).width
+  }
+
+  // How big a view draws, offered a width; a view that draws nothing fails the test.
+  private func size(of view: some View, offered: CGFloat) throws -> CGSize {
     let renderer = ImageRenderer(content: view)
     renderer.proposedSize = ProposedViewSize(width: offered, height: nil)
     let image = try #require(renderer.cgImage)
-    return CGFloat(image.width) / renderer.scale
+    return CGSize(width: CGFloat(image.width) / renderer.scale, height: CGFloat(image.height) / renderer.scale)
   }
 }
