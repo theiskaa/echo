@@ -17,6 +17,30 @@ struct TypingRowLayoutTests {
     }
   }
 
+  @Test(
+    "over the keys row the row stands across the cards, edge to edge, centred with them",
+    arguments: [377, 728, 804, 1164] as [CGFloat]
+  )
+  func acrossTheCards(width: CGFloat) {
+    let row = PreviewStates.keyRow
+    let layout = KeyRowFit.layout(
+      width: width,
+      key: KeyRowLayout.key,
+      left: row.left,
+      middle: row.middle,
+      right: row.right
+    )
+    let across = TypingRowLayout.width(over: layout, in: width)
+    let cards = [row.left, row.middle, row.right]
+      .filter { !$0.isEmpty }
+      .map { KeyRowFit.card($0.count, cell: layout.cell) }
+    let span = cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
+    // Both centred in the row's width, so equal widths are equal edges.
+    #expect(across == (layout.scrolls ? width : span))
+    #expect(across <= width)
+    #expect((width - across) / 2 == (width - (layout.scrolls ? width : span)) / 2)
+  }
+
   @Test("a circle is a segment's height, standing in the field as a segment stands in the switch")
   func circleMatchesSegment() {
     #expect(TypingRowLayout.circle(text: 22) == ControlLayout.segment)

@@ -15,8 +15,8 @@ public enum PadRoom {
   ///   - room: The picture's room, as at Fit: above the keys row while it shows.
   ///   - display: The shown display's shape.
   ///   - zoom: How many times Fit the zoom is; under 1 counts as Fit.
-  ///   - cover: The top of what stands on a keyboard at the room's foot, as a height in the room
-  ///     (``PictureRoom/cover``); nil while no keyboard is up.
+  ///   - cover: The top of what stands at the room's foot past the keys row, the strip over it or a keyboard, as a
+  ///     height in the room (``PictureRoom/cover``); nil while neither shows.
   /// - Returns: The picture's room from the room's top, and the pad under it, nil where a keyboard leaves it too
   ///   little; nil where no pad stands under the picture at Fit.
   public static func split(

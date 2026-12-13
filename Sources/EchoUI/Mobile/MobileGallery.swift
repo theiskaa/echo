@@ -37,6 +37,8 @@
     private let ask: (ViewerScale) -> Void
     // Tells the live stage the mode Watch or Control switched the sample to, in the switch's own transaction.
     private let mode: (ViewerMode) -> Void
+    // Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key does.
+    private let keyboard: () -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -56,6 +58,8 @@
     // What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the sample's
     // own.
     private let pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)?
+    // How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
+    private let lift: CGFloat?
     // Skips the live stage's lesson.
     private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
@@ -98,8 +102,10 @@
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
     ///     sample's own.
+    ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
+    ///   - keyboard: Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key asks.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -119,8 +125,10 @@
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil,
+      lift: CGFloat? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
+      keyboard: @escaping () -> Void = {},
       mode: @escaping (ViewerMode) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
@@ -134,9 +142,11 @@
       self.zoomedPad = zoomedPad
       self.zoomMoves = zoomMoves
       self.pad = pad
+      self.lift = lift
       self.skip = skip
       self.ask = ask
       self.mode = mode
+      self.keyboard = keyboard
       self.room = room
       self.width = width
       self.compact = compact
@@ -178,7 +188,8 @@
             shownHeight: shownHeight,
             zoomedPad: zoomedPad,
             zoomMoves: zoomMoves,
-            pad: pad
+            pad: pad,
+            lift: lift
           ),
           send: answer
         ) {
@@ -237,6 +248,9 @@
         }
       case .skipLesson:
         skip()
+      case .keys(.press(.keyboard)), .keys(.activate(.keyboard)):
+        keyboard()
+        sample?.answer(event)
       default:
         sample?.answer(event)
       }

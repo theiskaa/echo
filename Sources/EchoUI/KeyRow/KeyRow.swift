@@ -74,8 +74,9 @@ struct KeyRow<Strip: View>: View {
               .disabled(!state.isEnabled)
               .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
-                // Centred over the row, as the row's cards are where they fit.
+                // Across the row's cards, edge to edge, centred as they are where they fit.
                 strip
+                  .frame(width: TypingRowLayout.width(over: layout, in: width))
                   .frame(maxWidth: .infinity)
                   .transition(trayMotion)
               }

@@ -296,14 +296,15 @@ struct StageInputTouchTests {
     #expect(input.lesson?.step == .drag)
   }
 
-  @Test("the room is a trackpad only while the person controls in Trackpad mode")
+  @Test("the room lays out as a trackpad in Trackpad mode watching or controlling, and takes fingers only controlling")
   func roomIsTrackpad() {
     let (input, _) = StageInput.controlling()
     for mode in [TouchMode.touch, .trackpad] {
       input.touchMode = mode
       for watching in [false, true] {
         input.show(watching ? .watching : .controlling)
-        #expect(input.roomIsTrackpad == (mode == .trackpad && !watching))
+        #expect(input.roomIsTrackpad == (mode == .trackpad))
+        #expect(input.padIsLive == (mode == .trackpad && !watching))
       }
     }
   }

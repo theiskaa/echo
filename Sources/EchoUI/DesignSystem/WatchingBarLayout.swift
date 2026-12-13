@@ -20,4 +20,6 @@ enum WatchingBarLayout {
   static let railButton = CapsuleButtonStyle.Size.page
   /// Between Take Control at the rail's foot and its words under it.
   static let railGap = Spacing.xs
+  /// Between Take Control in the trackpad's middle and the note under it.
+  static let deckGap = Spacing.s
 }
