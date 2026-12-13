@@ -104,6 +104,27 @@ struct VisitLoopTests {
     #expect(attempts == 61)
   }
 
+  @Test("a visit whose every connection answers a few seconds and drops before its picture ends two minutes after")
+  func inButNeverDrawn() async {
+    var time = Duration.zero
+    var attempts = 0
+    var shown = Watching(name: "work")
+    shown.pictureShown = true
+    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
+    let ending = await loop.run(
+      isCurrent: { true },
+      attempt: { _ in
+        attempts += 1
+        time += .seconds(3)
+        return .ended(.closed, inFor: .seconds(3))
+      },
+      watched: { attempts == 1 ? shown : Watching(name: "work") },
+      pausing: { _ in }
+    )
+    #expect(ending == .cantReach(afterDrop: true))
+    #expect(attempts < 30)
+  }
+
   @Test("a connection that lasted once in starts a new two minutes when it drops")
   func lastedStartsAgain() async {
     var time = Duration.zero

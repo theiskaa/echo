@@ -55,7 +55,7 @@ public struct VisitLoop {
       let ended: ReconnectRule.End
       switch end {
       case .handedOver(let link, let lasted):
-        guard tries.handedOver(after: lasted, at: at, lasting: rule.lasting) else {
+        guard tries.handedOver(after: lasted, showing: wasIn, at: at, lasting: rule.lasting) else {
           link.discard()
           return .cantReach(afterDrop: true)
         }

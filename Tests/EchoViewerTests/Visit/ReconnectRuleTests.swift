@@ -69,6 +69,13 @@ struct ReconnectRuleTests {
     #expect(next(after: .otherKey("a")) == .end(.otherKey))
   }
 
+  @Test("a try the Mac ends before its welcome, once it had let this one in, is tried again as a drop")
+  func silentReconnect() {
+    #expect(next(after: .refused("a")) == .retry(after: .seconds(2)))
+    #expect(next(after: .refused("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
+    #expect(next(after: .refused("a"), wasIn: false) == .end(.notApproved))
+  }
+
   @Test("a scanned code that is good no more ends the visit, and is never tried again, as only a new code can help")
   func inviteSpent() {
     #expect(next(after: .inviteSpent("a", used: true)) == .end(.inviteSpent(used: true)))

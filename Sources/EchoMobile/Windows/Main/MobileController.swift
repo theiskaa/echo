@@ -736,9 +736,10 @@ final class MobileController {
   }
 
   // Opens the Mac a code is for, carrying the code. A paired Mac opens as Open opens it, its row chosen, expecting the
-  // key it was paired with, so a code for another key ends saying so, with nothing dialled. Any other pairs by the
-  // code where the person scanned, as a name typed does: its row is chosen if a look lists it; until one does, or the
-  // Mac lets this device in and so says which it is, the visit shows on the page for adding a Mac.
+  // key it was paired with, so a code for another key ends saying so, with nothing dialled; it is dialled first at the
+  // name the code gives, the newest word on where it is, as after a rename there, then where it is kept. Any other
+  // pairs by the code where the person scanned, as a name typed does: its row is chosen if a look lists it; until one
+  // does, or the Mac lets this device in and so says which it is, the visit shows on the page for adding a Mac.
   private func open(_ invite: Invite, of mac: PairedMac?) {
     guard let address = mac?.address ?? invite.address else {
       return
@@ -748,8 +749,9 @@ final class MobileController {
     chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
     aside = nil
+    let dialled = invite.host ?? address
     let began = begins(at: .home) {
-      visit?.connect(to: address, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
+      visit?.connect(to: dialled, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
     }
     // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
     // visited shows that visit, and the sheet comes down.

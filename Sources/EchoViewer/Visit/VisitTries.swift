@@ -7,10 +7,14 @@ struct VisitTries {
   // The goodbyes taken as the copy quitting there: the first try waits two seconds, so a copy still there to say one is
   // slow to quit, and gone by the next.
   private static let quittingGoodbyes = 1
-  // A session whose link answered this long was a working one: its end starts the two minutes afresh, where one that
-  // ended or handed over sooner counts toward the two minutes of the drop before, so a link that keeps failing at once
-  // can't be tried at handshake speed for ever.
+  // A session whose link answered this long, and that drew its picture or said why it has none, was a working one: its
+  // end starts the two minutes afresh, where one that ended or handed over sooner counts toward the two minutes of the
+  // drop before, so a link that keeps failing at once can't be tried at handshake speed for ever.
   private static let settled = Duration.seconds(2)
+  // One that showed nothing, as each try that answers the clock a while and drops before its picture, counts as working
+  // only once in this long, as a session with its picture hidden here is; so tries that never bring the picture back
+  // end two minutes after the drop.
+  private static let settledUnseen = Duration.seconds(30)
 
   private var droppedAt: Duration?
   private var tries = 0
@@ -26,11 +30,12 @@ struct VisitTries {
   ///
   /// - Parameters:
   ///   - lasted: How long its link answered once in.
+  ///   - wasIn: What the visit showed as it handed over.
   ///   - at: When it handed over.
   ///   - lasting: How long a visit tries after a drop.
   /// - Returns: Whether the visit goes on with the standby: not once the drop is that long ago.
-  mutating func handedOver(after lasted: Duration, at: Duration, lasting: Duration) -> Bool {
-    if lasted >= Self.settled {
+  mutating func handedOver(after lasted: Duration, showing wasIn: Watching?, at: Duration, lasting: Duration) -> Bool {
+    if Self.settled(lasted, showing: wasIn) {
       self = VisitTries()
     } else if let since = droppedAt, at - since >= lasting {
       return false
@@ -56,7 +61,7 @@ struct VisitTries {
     showing wasIn: Watching?,
     at: Duration
   ) -> ReconnectRule.End {
-    let stayed = (inFor ?? .zero) >= Self.settled
+    let stayed = Self.settled(inFor ?? .zero, showing: wasIn)
     if stayed || wasIn != nil && droppedAt == nil {
       droppedAt = at
       tries = 0
@@ -80,5 +85,11 @@ struct VisitTries {
       tries: tries,
       givenUp: givenUp
     )
+  }
+
+  // Whether a session that answered this long, showing this, was a working one.
+  private static func settled(_ lasted: Duration, showing wasIn: Watching?) -> Bool {
+    let shown = wasIn.map { $0.pictureShown || $0.locked || $0.pictureProblem != nil } ?? false
+    return lasted >= (shown ? settled : settledUnseen)
   }
 }

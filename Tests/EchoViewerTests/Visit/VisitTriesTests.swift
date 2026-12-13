@@ -5,7 +5,11 @@ import Testing
 @testable import EchoViewer
 
 struct VisitTriesTests {
-  private static let shown = Watching(name: "Studio")
+  private static var shown: Watching {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    return watching
+  }
 
   private static var stopped: Watching {
     var watching = shown
@@ -69,23 +73,38 @@ struct VisitTriesTests {
   @Test("a handover at once counts from the first, and the visit stops going on two minutes after it")
   func handoversAtOnce() {
     var tries = VisitTries()
-    var goesOn = tries.handedOver(after: .zero, at: .seconds(10), lasting: .seconds(120))
+    var goesOn = tries.handedOver(after: .zero, showing: Self.shown, at: .seconds(10), lasting: .seconds(120))
     #expect(goesOn)
-    goesOn = tries.handedOver(after: .seconds(1), at: .seconds(129), lasting: .seconds(120))
+    goesOn = tries.handedOver(after: .seconds(1), showing: Self.shown, at: .seconds(129), lasting: .seconds(120))
     #expect(goesOn)
-    goesOn = tries.handedOver(after: .seconds(1), at: .seconds(130), lasting: .seconds(120))
+    goesOn = tries.handedOver(after: .seconds(1), showing: Self.shown, at: .seconds(130), lasting: .seconds(120))
     #expect(!goesOn)
   }
 
   @Test("a handover from a session that lasted starts the two minutes afresh")
   func handoverAfterLasting() {
     var tries = VisitTries()
-    _ = tries.handedOver(after: .zero, at: .seconds(10), lasting: .seconds(120))
-    var goesOn = tries.handedOver(after: .seconds(2), at: .seconds(200), lasting: .seconds(120))
+    _ = tries.handedOver(after: .zero, showing: Self.shown, at: .seconds(10), lasting: .seconds(120))
+    var goesOn = tries.handedOver(after: .seconds(2), showing: Self.shown, at: .seconds(200), lasting: .seconds(120))
     #expect(goesOn)
-    goesOn = tries.handedOver(after: .zero, at: .seconds(300), lasting: .seconds(120))
+    goesOn = tries.handedOver(after: .zero, showing: Self.shown, at: .seconds(300), lasting: .seconds(120))
     #expect(goesOn)
     let end = tries.ended(.closed, inFor: .zero, givenUp: false, showing: Self.shown, at: .seconds(310))
     #expect(end.since == .seconds(10) && end.tries == 0)
+  }
+
+  @Test("a session in a while that never drew its picture nor said why has none counts toward the drop before")
+  func inWithoutAPicture() {
+    var tries = VisitTries()
+    _ = tries.ended(.closed, inFor: .seconds(30), givenUp: false, showing: Self.shown, at: .seconds(40))
+    let unseen = Watching(name: "Studio")
+    let blank = tries.ended(.closed, inFor: .seconds(5), givenUp: false, showing: unseen, at: .seconds(50))
+    #expect(blank.tries == 1 && blank.since == .seconds(10))
+    var locked = unseen
+    locked.locked = true
+    let waiting = tries.ended(.closed, inFor: .seconds(5), givenUp: false, showing: locked, at: .seconds(60))
+    #expect(waiting.tries == 0 && waiting.since == .zero)
+    let long = tries.ended(.closed, inFor: .seconds(30), givenUp: false, showing: unseen, at: .seconds(100))
+    #expect(long.tries == 0 && long.since == .zero)
   }
 }

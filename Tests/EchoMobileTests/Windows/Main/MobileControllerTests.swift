@@ -1285,7 +1285,7 @@ struct MobileControllerTests {
     let (controller, _, close) = try await pairFound()
     defer { close() }
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Studio"] }
+    await eventually { Array(controller.state.home.menu.macs.keys) == ["Studio.local"] }
     #expect(controller.stage?.visit.shown != nil)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }
@@ -1540,6 +1540,8 @@ struct MobileControllerTests {
     try await host.pairByHand()
     await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
+    try await host.welcomeAgain()
+    host.answer()
     await eventually { controller.state.home.menu.macs["Studio.local"] != nil }
     return (controller, host, close)
   }

@@ -51,7 +51,12 @@ public struct ReconnectRule: Sendable {
     if end.stopped, !end.reopening {
       return .end(.stopped)
     }
-    let ending = ViewerEnding(end.error)
+    // A Mac that let this one in and then ends a try before its welcome said no to nothing: a paired Mac's welcome is
+    // at once, so that is a link that went, as any drop.
+    var ending = ViewerEnding(end.error)
+    if case .refused = end.error, end.wasIn {
+      ending = .cantReach(afterDrop: false)
+    }
     // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens. Tailscale off here
     // is no answer: the Mac may yet be back on this network.
     guard end.wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {

@@ -477,7 +477,9 @@ struct MobileControllerScanTests {
     #expect(controller.stage?.visit.shown?.letIn == true)
   }
 
-  @Test("a paired Mac's code opens that Mac, its row chosen, expecting the key it was paired with")
+  @Test(
+    "a paired Mac's code opens that Mac, its row chosen, dialled first at the name the code gives, as after a rename"
+  )
   func opensPaired() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     defer { close() }
@@ -486,7 +488,7 @@ struct MobileControllerScanTests {
     try await host.welcome()
     await eventually { controller.stage?.visit.shown?.letIn == true }
     #expect(controller.state.selected == .mac("studio.local"))
-    #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
+    #expect(dials.all.first == Dialled(address: "office.local", key: studioKey))
   }
 
   @Test("Scan Again leaves the visit that ended and opens the scanner")
