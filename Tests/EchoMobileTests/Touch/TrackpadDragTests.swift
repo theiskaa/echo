@@ -1,0 +1,240 @@
+import CoreGraphics
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+/// The pad's drags, from the finger's own samples down to what goes to the Mac: a tap, a pause and a move, its grace
+/// and regrip, the single hold, the lock, and every way a press is let go.
+@MainActor
+struct TrackpadDragTests {
+  private let picture = CGSize(width: 1000, height: 500)
+  private let origin = CGPoint(x: 100, y: 100)
+  private let rests = Duration.milliseconds(200) + OneFinger.rest
+
+  @Test("a tap, a pause and a move press once, counted one, where the pointer rested, and move with it held")
+  func tapPauseMoveDrags() {
+    let (input, sent) = trackpad()
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    land(input, at: .milliseconds(200))
+    let resting = input.pointerPoint(in: picture)
+    _ = input.padWoke(at: rests, in: travel)
+    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(16))], in: travel)
+    let downs = downs(sent)
+    #expect(downs.map(\.count) == [1, 1])
+    #expect(downs.last?.x == Pointer.position(resting.x / picture.width))
+    #expect(input.padHolds)
+    let last = moves(sent).last
+    #expect(last?.buttons == [.left])
+  }
+
+  @Test("a pause then a still lift within the tap time is a double click, and after it nothing")
+  func pauseThenLift() {
+    let (input, sent) = trackpad()
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    land(input, at: .milliseconds(80))
+    _ = input.padWoke(at: .milliseconds(80) + OneFinger.rest, in: travel)
+    _ = input.padLifted(sample(.zero, at: .milliseconds(320)), cancelled: false, in: travel)
+    #expect(clicks(sent, \.count) == [1, 1, 2, 2])
+    let (late, lateSent) = trackpad()
+    tap(late, landing: .zero, lifting: .milliseconds(60))
+    land(late, at: .milliseconds(200))
+    _ = late.padWoke(at: rests, in: travel)
+    _ = late.padLifted(sample(.zero, at: .milliseconds(600)), cancelled: false, in: travel)
+    #expect(clicks(lateSent).count == 2)
+    #expect(!late.padHolds)
+  }
+
+  @Test("a corner tap, a placement or two fingers' tap arm nothing")
+  func othersArmNothing() {
+    let (corner, cornerSent) = trackpad()
+    land(corner, at: .zero, stroke: .pointer(Click.secondary))
+    _ = corner.padLifted(sample(.zero, at: .milliseconds(60)), cancelled: false, in: travel)
+    restAndMove(corner)
+    #expect(!corner.padHolds)
+    #expect(downs(cornerSent).count == 1)
+    let (placed, _) = trackpad()
+    tap(placed, landing: .zero, lifting: .milliseconds(60))
+    placed.pointerPlaced(at: CGPoint(x: 500, y: 250), in: picture)
+    restAndMove(placed)
+    #expect(!placed.padHolds)
+    let (two, _) = trackpad()
+    two.tap(Click.secondary, at: origin, in: picture, time: .milliseconds(60))
+    restAndMove(two)
+    #expect(!two.padHolds)
+  }
+
+  @Test("a finger back within the grace carries the drag on with no second press, and a still tap there drops it")
+  func regrip() {
+    let (input, sent) = trackpad()
+    drag(input)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    #expect(input.padHolds)
+    land(input, at: .milliseconds(600))
+    _ = input.padMoved([sample(CGPoint(x: 30, y: 0), at: .milliseconds(700))], in: travel)
+    _ = input.padLifted(sample(CGPoint(x: 30, y: 0), at: .milliseconds(720)), cancelled: false, in: travel)
+    land(input, at: .milliseconds(800))
+    let dropped = input.padLifted(sample(.zero, at: .milliseconds(860)), cancelled: false, in: travel)
+    let presses = clicks(sent)
+    #expect(presses.map(\.down) == [true, false, true, false])
+    #expect(dropped.contains(.released))
+    #expect(!input.padHolds)
+    #expect(input.padDeadline == nil)
+  }
+
+  @Test("a drag left alone drops once at the grace's end, and a still touch that came back drops once too")
+  func graceEnds() {
+    let (input, sent) = trackpad()
+    drag(input)
+    let lift = Duration.milliseconds(500)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: lift), cancelled: false, in: travel)
+    #expect(input.padDeadline == lift + PadDrag.grace)
+    _ = input.padWoke(at: lift + PadDrag.grace, in: travel)
+    _ = input.padWoke(at: lift + PadDrag.grace + .milliseconds(10), in: travel)
+    #expect(ups(sent).count == 2)
+    let (back, backSent) = trackpad()
+    drag(back)
+    _ = back.padLifted(sample(CGPoint(x: 20, y: 0), at: lift), cancelled: false, in: travel)
+    land(back, at: lift + .milliseconds(300))
+    let ends = lift + .milliseconds(300) + OneFinger.tapTime
+    _ = back.padWoke(at: ends, in: travel)
+    _ = back.padLifted(sample(.zero, at: ends + .milliseconds(100)), cancelled: false, in: travel)
+    #expect(ups(backSent).count == 2)
+    #expect(!back.padHolds)
+  }
+
+  @Test("the single hold lets go at once on its lift, still or moved")
+  func singleHold() {
+    for moves in [false, true] {
+      let (input, sent) = trackpad()
+      land(input, at: .zero)
+      _ = input.padWoke(at: OneFinger.holdTime, in: travel)
+      let to = CGPoint(x: moves ? 30 : 0, y: 0)
+      if moves {
+        _ = input.padMoved([sample(to, at: OneFinger.holdTime + .milliseconds(30))], in: travel)
+      }
+      _ = input.padLifted(sample(to, at: OneFinger.holdTime + .milliseconds(60)), cancelled: false, in: travel)
+      #expect(clicks(sent, \.down) == [true, false])
+      #expect(input.padDeadline == nil)
+    }
+  }
+
+  @Test("with the lock on a moved drag holds until a tap, and a still press never locks")
+  func lock() {
+    let (input, sent) = trackpad()
+    drag(input, locks: true)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    #expect(input.padDeadline == nil)
+    land(input, at: .seconds(5), locks: true)
+    _ = input.padLifted(sample(.zero, at: .seconds(5) + .milliseconds(60)), cancelled: false, in: travel)
+    #expect(clicks(sent, \.down) == [true, false, true, false])
+    let (still, stillSent) = trackpad()
+    land(still, at: .zero, locks: true)
+    _ = still.padWoke(at: OneFinger.holdTime, in: travel)
+    _ = still.padLifted(sample(.zero, at: OneFinger.holdTime + .milliseconds(60)), cancelled: false, in: travel)
+    #expect(clicks(stillSent, \.down) == [true, false])
+  }
+
+  @Test("a second finger during a drag lets its button up first, and the fingers hold off until all lift")
+  func secondFingerReleases() {
+    let (input, sent) = trackpad()
+    drag(input)
+    let joined = input.padJoined(in: travel, at: .milliseconds(500))
+    #expect(joined.contains(.released))
+    #expect(joined.last == .holdOff)
+    #expect(clicks(sent, \.down) == [true, false, true, false])
+    #expect(!input.padHolds)
+  }
+
+  @Test("every let go lets the drag's button up once, forgets the armed tap, and leaves no wake")
+  func letGoes() {
+    let ways: [(StageInput) -> Void] = [
+      { $0.letGo() },
+      { $0.windowResignedKey(in: CGSize(width: 1000, height: 500)) },
+      { $0.displaySwitched() },
+      { $0.viewMoved(in: CGSize(width: 1000, height: 500)) },
+    ]
+    for way in ways {
+      let (input, sent) = trackpad()
+      drag(input)
+      _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+      way(input)
+      #expect(!input.padHolds)
+      #expect(input.padDeadline == nil)
+      land(input, at: .milliseconds(600))
+      _ = input.padWoke(at: .seconds(1), in: travel)
+      let ups = ups(sent)
+      #expect(ups.count <= 2)
+    }
+  }
+
+  private var travel: PadTravel {
+    PadTravel(picture: picture, display: picture, width: picture.width)
+  }
+
+  private func trackpad() -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    return (input, sent)
+  }
+
+  private func sample(_ moved: CGPoint, at time: Duration) -> FingerSample {
+    FingerSample(point: CGPoint(x: origin.x + moved.x, y: origin.y + moved.y), time: time)
+  }
+
+  // One finger lands on the pad, with the drag lock on or off.
+  private func land(
+    _ input: StageInput,
+    at time: Duration,
+    stroke: FingerStroke = .pointer(Click.primary),
+    locks: Bool = false
+  ) {
+    input.fingerLanded(at: time)
+    input.padLanded(sample(.zero, at: time), stroke: stroke, locks: locks, in: picture)
+  }
+
+  private func tap(_ input: StageInput, landing: Duration, lifting: Duration, locks: Bool = false) {
+    land(input, at: landing, locks: locks)
+    _ = input.padLifted(sample(.zero, at: lifting), cancelled: false, in: travel)
+  }
+
+  // A tap, then a touch that rests, is prepared and moves: a drag, its button down.
+  private func drag(_ input: StageInput, locks: Bool = false) {
+    tap(input, landing: .zero, lifting: .milliseconds(60), locks: locks)
+    land(input, at: .milliseconds(200), locks: locks)
+    _ = input.padWoke(at: rests, in: travel)
+    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(16))], in: travel)
+  }
+
+  // A touch soon after that rests and moves: a drag if a tap armed it.
+  private func restAndMove(_ input: StageInput) {
+    land(input, at: .milliseconds(200))
+    _ = input.padWoke(at: rests, in: travel)
+    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(16))], in: travel)
+  }
+
+  private func clicks(_ sent: Recorder<InputMessage>) -> [Click] {
+    sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
+  }
+
+  private func clicks<Value>(_ sent: Recorder<InputMessage>, _ value: KeyPath<Click, Value>) -> [Value] {
+    let all = clicks(sent)
+    return all.map { $0[keyPath: value] }
+  }
+
+  private func downs(_ sent: Recorder<InputMessage>) -> [Click] {
+    let all = clicks(sent)
+    return all.filter(\.down)
+  }
+
+  private func ups(_ sent: Recorder<InputMessage>) -> [Click] {
+    let all = clicks(sent)
+    return all.filter { !$0.down }
+  }
+
+  private func moves(_ sent: Recorder<InputMessage>) -> [Pointer] {
+    sent.all.compactMap { if case .pointer(let pointer) = $0 { pointer } else { nil } }
+  }
+}

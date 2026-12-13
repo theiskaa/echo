@@ -45,6 +45,7 @@ final class MobilePreferences {
     static let trackingSpeed = "trackingSpeed"
     static let trackpadLesson = "trackpadLessonDone"
     static let leftHanded = "leftHanded"
+    static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
   }
 
@@ -194,6 +195,12 @@ final class MobilePreferences {
     didSet { defaults.set(trackingSpeed.rawValue, forKey: Key.trackingSpeed) }
   }
 
+  /// Whether a drag on Trackpad mode's pad that moved holds after its finger lifts until a tap drops it, as Settings ›
+  /// Touch's Dragging says: off, so it drops shortly after the lift, until the person chooses.
+  var dragLock: Bool {
+    didSet { defaults.set(dragLock, forKey: Key.dragLock) }
+  }
+
   /// The corner on Trackpad mode's pad as the person has it: on its left with Left Hand on in Settings › Touch, and
   /// whether it was ever used, as it shows faintly until it first is.
   var padPlaces: PadPlacesState {
@@ -257,6 +264,7 @@ final class MobilePreferences {
     typingZoom = defaults.double(forKey: Key.typingZoom)
     zoomsToType = defaults.bool(forKey: Key.zoomsToType)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
+    dragLock = defaults.bool(forKey: Key.dragLock)
     padPlaces = PadPlacesState(
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)

@@ -155,6 +155,14 @@
       watcher = watch
     }
 
+    /// Another finger let go of a press one held on the pad: the fingers' gestures under way are cut short, and none
+    /// takes a touch until every finger lifts.
+    func holdOff() {
+      if hold.holdOff() {
+        cutFingers()
+      }
+    }
+
     /// Every finger lifted from the stage: the fingers' gestures take touches again.
     func fingersLifted() {
       hold.lifted()
@@ -253,7 +261,7 @@
       let at = Duration.seconds(touch.timestamp)
       if aside(touch) {
         let direct = touch.type == .direct
-        if direct, hold.landedAside() {
+        if direct, hold.holdOff() {
           cutFingers()
         }
         if landing != at {

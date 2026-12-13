@@ -164,6 +164,7 @@ final class StageController {
     pane.input.haptics.player = seams.haptics
     pane.input.haptics.allowed = { playsHaptics && preferences.haptics }
     pane.trackingSpeed = { preferences.trackingSpeed }
+    pane.dragLock = { preferences.dragLock }
     pane.padPlaces = { preferences.padPlaces }
     pane.usedPlace = { place in
       let used = preferences.padPlaces.using(place)

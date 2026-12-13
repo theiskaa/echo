@@ -19,12 +19,13 @@ final class StagePane {
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
-  /// A new zoom starts the clicks' row over, as what is under a place on the glass changed.
+  /// A new zoom starts the clicks' row over and disarms a tap's drag, as what is under a place on the glass changed.
   private(set) var zoom = StageZoom.fit {
     didSet {
       input.zoomed = zoom != .fit
       if zoom != oldValue {
         input.pointer.startOver()
+        input.padDrag.disarm()
       }
     }
   }
@@ -122,6 +123,8 @@ final class StagePane {
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
+  /// Reads whether a drag on Trackpad mode's pad holds after its lift until a tap, as the person chose in Settings.
+  @ObservationIgnored var dragLock: () -> Bool = { false }
   /// Reads the pad's corner as the person has it: on which side, and whether it was used.
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.

@@ -14,4 +14,6 @@ nonisolated enum PadSign: Equatable {
   case released
   /// The stroke's motion ended.
   case ended
+  /// The fingers hold off until every one lifts, as another let go of what the pad held.
+  case holdOff
 }

@@ -29,6 +29,7 @@ enum MobileSettingsPresenter {
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   ///   - tracking: How fast Trackpad mode's pointer goes, as the person set it.
   ///   - leftHanded: Whether the pad's corner stands on its left.
+  ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
   ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
@@ -47,6 +48,7 @@ enum MobileSettingsPresenter {
     pointing: TouchMode?,
     tracking: TrackingSpeed = .standard,
     leftHanded: Bool = false,
+    dragLock: Bool = false,
     picks: [String: TouchMode],
     saveEnergy: Bool,
     sleepsSooner: Bool,
@@ -107,7 +109,7 @@ enum MobileSettingsPresenter {
       ),
       picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
       keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar),
-      touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, here: here),
+      touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, dragLock: dragLock, here: here),
       gestures: GestureListPresenter.state(keys.keyboard),
       about: AboutPageState(
         name: MobileSettingsWords.appName,

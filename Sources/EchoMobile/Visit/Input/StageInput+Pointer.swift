@@ -80,14 +80,11 @@ extension StageInput {
     touch.pointerTold = false
   }
 
-  /// Another display is switched to: a coast under way ends where it went, before what lands at a place waits for
-  /// the new one, so it never carries on over another display.
+  /// Another display is switched to: before what lands at a place waits for the new one, a coast under way ends where
+  /// it went, so it never carries on over another display, every button held comes up, and the pad's drag and the
+  /// gestures under way end.
   func displaySwitched() {
-    guard pointer.isCoasting else {
-      return
-    }
-    send(pointer.endCoast())
-    measured { $0.coastEnded(.cut, at: elapsed()) }
+    letGoOfPointer()
   }
 
   /// A press of `button` went at `point`: a primary one, not practice, is the last click.
@@ -151,6 +148,7 @@ extension StageInput {
     for button in pressed.sorted() {
       release(button, at: pointerPoint(in: picture), in: picture)
     }
+    forgetPad()
   }
 
   /// A button came up: it comes up on the Mac only if its press went down there. One pressed as practice for the

@@ -21,6 +21,8 @@ public enum SettingsRowSymbols {
   public static let trackingSpeed = "cursorarrow.motionlines"
   /// Left Hand, on Touch: the pad's corner on its left.
   public static let leftHand = "hand.raised"
+  /// Dragging, on Touch: when a drag on the pad drops.
+  public static let dragging = "cursorarrow.and.square.on.square.dashed"
   /// The gestures, on Touch.
   public static let gestures = "hand.tap"
   /// Where a paired Mac is reached, on its page.

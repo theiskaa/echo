@@ -195,8 +195,9 @@ final class StageInput {
   @ObservationIgnored var padStroke = FingerStroke.pointer(Click.primary)
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
-  /// Whether the pad's single hold holds the primary button.
-  @ObservationIgnored var padHolds = false
+  /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
+  @ObservationIgnored var padDrag = PadDrag()
+  @ObservationIgnored var padLocks = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -359,11 +360,12 @@ final class StageInput {
     releaseHeld("Stage window resigned key while taking keys: held keys come up")
   }
 
-  /// Every button held comes up on the Mac where the pointer is and a coast ends there, and the views following the
-  /// input cut short what their gestures have under way, though control goes on.
+  /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag and the tap
+  /// that armed one are forgotten, and the views following the input cut short what their gestures have under way,
+  /// though control goes on.
   ///
-  /// - Parameter picture: The picture's size.
-  func letGoOfPointer(in picture: CGSize) {
+  /// - Parameter picture: The picture's size, or any: the pointer is kept as a share of it.
+  func letGoOfPointer(in picture: CGSize = CGSize(width: 1, height: 1)) {
     for button in pressed.sorted() {
       release(button, at: pointerPoint(in: picture), in: picture)
     }
@@ -371,6 +373,7 @@ final class StageInput {
       send(pointer.endCoast())
       measured { $0.coastEnded(.cut, at: elapsed()) }
     }
+    forgetPad()
     for follower in followers.values {
       follower.cut()
     }
@@ -656,6 +659,8 @@ final class StageInput {
   /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
   /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``).
   func send(_ message: InputMessage?) {
+    // Anything going after a tap's click, a move, a key, a scroll or a press elsewhere, disarms its drag.
+    padDrag.disarm()
     guard controlling, let message, practice.passes(message, practising: practising),
       let message = fence.admit(message)
     else {

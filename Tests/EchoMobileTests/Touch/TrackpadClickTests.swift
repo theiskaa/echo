@@ -128,7 +128,7 @@ struct TrackpadClickTests {
   // One finger lands on the pad, as the stage tells it.
   private func land(_ input: StageInput, at time: Duration) {
     input.fingerLanded(at: time)
-    input.padLanded(sample(.zero, at: time), stroke: .pointer(Click.primary))
+    input.padLanded(sample(.zero, at: time), stroke: .pointer(Click.primary), in: picture)
   }
 
   // One finger's still tap on the pad.

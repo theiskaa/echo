@@ -5,7 +5,8 @@
 
   extension StageView {
     /// A first finger landed on Trackpad mode's pad, beginning its stroke: from now on its own samples decide it
-    /// (``OneFinger``), told by the watch of every finger, and nothing races for it.
+    /// (``OneFinger``), told by the watch of every finger, and nothing races for it; the button's life across strokes,
+    /// a drag's grace and its lock, is the input's (``PadDrag``), its one wake the stage's.
     ///
     /// - Parameters:
     ///   - touch: Its touch.
@@ -17,7 +18,8 @@
       let here = touch.location(in: self)
       fingers.lead = ObjectIdentifier(touch)
       fingers.leadPoint = here
-      input.padLanded(FingerSample(point: here, time: .seconds(touch.timestamp)), stroke: stroke)
+      let sample = FingerSample(point: here, time: .seconds(touch.timestamp))
+      show(input.padLanded(sample, stroke: stroke, locks: pane?.dragLock() == true, in: canvas.bounds.size))
       wakePad()
     }
 
@@ -119,6 +121,8 @@
         case .ended:
           followFinger(nil)
           pushEnded()
+        case .holdOff:
+          gestures.holdOff()
         }
       }
     }

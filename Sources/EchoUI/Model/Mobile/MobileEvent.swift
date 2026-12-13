@@ -68,6 +68,8 @@ public enum MobileEvent: Equatable, Sendable {
   case trackingSpeed(Int)
   /// Whether the pad's corner stands on its left: Left Hand's switch in Settings › Touch.
   case leftHanded(Bool)
+  /// When a drag on the pad drops: Dragging's choice in Settings › Touch, by its place.
+  case dragging(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.
