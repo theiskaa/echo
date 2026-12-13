@@ -313,6 +313,7 @@ final class MobileController {
       padPresses: stage?.pane.padPresses ?? 0,
       padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
+      zoomMoves: stage?.pane.zoomMoves ?? false,
       picks: preferences.pointing
     )
   }

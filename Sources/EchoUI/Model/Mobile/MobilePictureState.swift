@@ -42,6 +42,10 @@ public struct MobilePictureState: Equatable, Sendable {
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
   /// keeps a short zoomed picture at the room's top; nil at Fit.
   public var shownHeight: CGFloat?
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it in the whole
+  /// room, ahead of the zoom the window lays out, so the room under the picture at Fit is no deck (``DeckRule``) and
+  /// the watching card stands as its pill.
+  public var zoomMoves = false
 
   /// Creates the state.
   public init(

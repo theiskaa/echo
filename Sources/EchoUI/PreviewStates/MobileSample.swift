@@ -63,6 +63,7 @@
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
+    ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its
     ///     places; nil for the sample's own.
     /// - Returns: The state to draw.
@@ -70,12 +71,14 @@
       at scale: ViewerScale,
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
+      zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)? = nil
     ) -> MobileMainState {
       var scaled = state
       scaled.picture?.chrome.scale = scale
       scaled.picture?.padPresses = presses
       scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight
+      scaled.picture?.zoomMoves = zoomMoves
       if let pad {
         scaled.picture?.trackpadRoom = pad.room
         scaled.picture?.lesson = pad.room ? pad.lesson : nil

@@ -12,7 +12,8 @@ import SwiftUI
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
 /// foot. While the room is a trackpad, the room under the picture is drawn as the pad (``DeckRule``,
 /// ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks, ends above
-/// what a keyboard brings to the room's foot and is gone once a zoom gives the picture the whole room. The trackpad's
+/// what a keyboard brings to the room's foot and is gone while a zoom gives the picture the whole room, from the
+/// moment one moves it past Fit till it rests at Fit again, as the stage then shows it over the deck. The trackpad's
 /// lesson stands on the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and
 /// each step passed is felt. While the
 /// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
@@ -35,7 +36,12 @@ struct PictureCard<Picture: View>: View {
   var body: some View {
     GeometryReader { room in
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
-      let deck = DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover)
+      let deck = DeckRule.frame(
+        in: room.size,
+        picture: lifted(frame),
+        cover: cover,
+        zoomMoves: state?.zoomMoves ?? false
+      )
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
