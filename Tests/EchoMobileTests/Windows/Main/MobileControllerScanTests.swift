@@ -99,6 +99,27 @@ struct MobileControllerScanTests {
     #expect(controller.cameraRuns)
   }
 
+  @Test("a sheet put away while the person is still asked about the camera doesn't go up once they answer")
+  func putAwayWhileAsked() async throws {
+    let (answers, answer) = AsyncStream<Void>.makeStream()
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { true },
+      access: { .notAsked },
+      ask: {
+        for await _ in answers {
+          break
+        }
+      }
+    )
+    let (controller, _) = try await window(camera: camera)
+    controller.send(.scan(.open))
+    controller.send(.scan(.cancel))
+    answer.yield()
+    await settle()
+    #expect(controller.state.scan == nil)
+  }
+
   @Test("a person who says no to the camera gets the sheet without it, saying where to turn the camera on")
   func deniedOnTheTap() async throws {
     let (controller, _) = try await window(camera: .test(.notAsked, answer: .denied))

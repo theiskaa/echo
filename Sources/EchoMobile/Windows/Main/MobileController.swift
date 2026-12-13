@@ -107,6 +107,9 @@ final class MobileController {
   #endif
   // Takes away what the scan sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
   @ObservationIgnored private var noting: Task<Void, Never>?
+  // The wait for the person's answer about the camera before the sheet for adding a Mac goes up, cancelled as the sheet
+  // is put away or asked for again.
+  @ObservationIgnored private var askingCamera: Task<Void, Never>?
   // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
   @ObservationIgnored private var began = LeaveLanding.home
   @ObservationIgnored private(set) var letIn = false
@@ -623,6 +626,7 @@ final class MobileController {
 
   // The scan sheet comes down with nothing read, and what it said of the last read goes with it.
   private func closeScan() {
+    askingCamera?.cancel()
     noting?.cancel()
     refused = nil
     scanned = nil
@@ -657,14 +661,19 @@ final class MobileController {
   // still can't scan. A device with no camera has the sheet without one at once.
   private func scan() {
     typesName = false
+    askingCamera?.cancel()
     guard cameraAccess != nil else {
       scanSheet.open(camera: false)
       return
     }
-    // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet.
-    Task {
+    // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet, unless it was
+    // put away or asked for again meanwhile.
+    askingCamera = Task { [weak self, camera] in
       if camera.access() == .notAsked {
         await camera.ask()
+      }
+      guard let self, !Task.isCancelled else {
+        return
       }
       readCamera()
       if cameraAccess == .allowed, !camera.isAvailable() {
@@ -1258,11 +1267,11 @@ final class MobileController {
     return strip
   }
 
-  // Whether the list of Macs, a page chosen in its place, Settings or Help › Gestures is over a visit's picture, so
-  // nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is the one in front in a
-  // window one column wide: whatever brings a visit's picture into sight puts its page in front.
+  // Whether the list of Macs, a page chosen in its place, Settings, Help › Gestures or the sheet for adding a Mac is
+  // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is
+  // the one in front in a window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
-    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen
+    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen || scanSheet.isUp
   }
 
   // What decides the still on the home's card: the card in sight, the scene active, no sheet over the home, and

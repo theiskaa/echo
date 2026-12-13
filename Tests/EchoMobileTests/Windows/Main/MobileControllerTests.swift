@@ -1339,11 +1339,15 @@ struct MobileControllerTests {
   func addFromSettingsDuringVisit() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
+    let input = try #require(controller.stage?.pane.input)
     controller.send(.openSettings)
     controller.send(.addMac)
     #expect(controller.state.settings == nil)
     #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown?.ended == false)
+    // The sheet covers the picture, so nothing goes to the Mac under it.
+    await settle()
+    #expect(!input.controlling)
   }
 
   @Test(
