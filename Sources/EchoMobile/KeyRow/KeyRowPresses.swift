@@ -141,7 +141,8 @@ nonisolated struct KeyRowPresses {
     case .switchApps:
       let keys = switchApps(held: held)
       // Only while ⌘ stays down does the Mac's switcher show, for a slide to step or Q to quit in.
-      switcher = modifiers.union(held).contains(.command) ? SwitcherSlide(landed: time) : nil
+      let down = modifiers.union(held)
+      switcher = down.contains(.command) ? SwitcherSlide(landed: time) : nil
       return keys
     case .spotlight:
       return spotlight(held: held)
@@ -581,7 +582,8 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: Whether it does.
   func switcherShows(held: Modifiers) -> Bool {
-    switcher != nil && modifiers.union(held).contains(.command)
+    let down = modifiers.union(held)
+    return switcher != nil && down.contains(.command)
   }
 
   /// A finger on the pad slid while Switch Apps is held: the Mac's switcher steps, an app for each

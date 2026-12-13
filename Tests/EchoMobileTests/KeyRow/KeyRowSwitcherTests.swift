@@ -94,7 +94,8 @@ struct KeyRowSwitcherTests {
   func shows() {
     let row = holding()
     #expect(row.switcherShows(held: []))
-    #expect(!KeyRowPresses().switcherShows(held: .command))
+    let idle = KeyRowPresses()
+    #expect(!idle.switcherShows(held: .command))
   }
 
   @Test("Switch Apps held over a ⌘ held once lets ⌘ go with its Tab, so a slide after it sends nothing")
