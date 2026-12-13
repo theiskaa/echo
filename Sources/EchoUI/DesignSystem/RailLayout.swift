@@ -12,7 +12,7 @@ enum RailLayout {
   /// The rail's top and foot from the page's.
   static let inset = Spacing.s
   /// Between the rail's parts, top to bottom.
-  static let spacing = Spacing.s
+  static let spacing = Spacing.xs
   /// Between the two ways out at the rail's top.
   static let waysOutGap = Spacing.s
   /// About how far down the system's bar reaches over a visit's page, which the picture's room starts under where the
@@ -20,7 +20,8 @@ enum RailLayout {
   static let barReach: CGFloat = 78
   /// How much more of the picture the rail must give for it to stand: at least this many times the area.
   static let gain: CGFloat = 1.15
-  /// The shape of Mac the rule weighs the two by, a MacBook's 16:10, so the choice never changes with the display shown.
+  /// The shape of Mac the rule weighs the two by, a MacBook's 16:10, so the choice never changes with the display
+  /// shown.
   static let usualDisplay = CGSize(width: 16, height: 10)
   /// How many cells across a line of More's tray beside the rail holds.
   static let trayColumns = 6

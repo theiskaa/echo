@@ -1,7 +1,7 @@
 /// The keys row's keys as the rail beside the picture holds them (``StageStand``): the keys' card, every key of the
 /// row's left card and middle and More, in the row's order, two to a line; and under it the tools' card, the arrows'
-/// joystick and the on-screen keyboard's key, the keyboard's on the screen's edge side, the joystick toward the picture.
-/// Pure.
+/// joystick and the on-screen keyboard's key, the keyboard's on the screen's edge side, the joystick toward the
+/// picture. Pure.
 enum RailKeys {
   /// The rail's two cards.
   struct Cards: Equatable {
@@ -22,7 +22,8 @@ enum RailKeys {
   static func cards(left: [KeyRowKey], middle: [KeyRowKey], right: [KeyRowKey], side: StageStand.Side) -> Cards {
     let more = right.filter { $0 == .more }
     let keys = left + middle + more
-    let lines = stride(from: .zero, to: keys.count, by: RailLayout.columns).map { start in
+    let starts = stride(from: .zero, to: keys.count, by: RailLayout.columns)
+    let lines = starts.map { start in
       Array(keys[start..<min(start + RailLayout.columns, keys.count)])
     }
     let tools = right.filter { $0 != .more }
