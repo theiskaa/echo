@@ -12,6 +12,8 @@ struct PreferenceStore: KeptValues {
   var register: ([String: Any]) -> Void
   /// What the domain named holds as kept, without what is registered; nil when it holds nothing.
   var domain: (String) -> [String: Any]?
+  /// Whether the choice kept, or else registered, under a key is on; off when there is none.
+  var isOn: (String) -> Bool
 
   /// The app's own user defaults.
   static var standard: PreferenceStore {
@@ -27,7 +29,8 @@ struct PreferenceStore: KeptValues {
       value: defaults.object(forKey:),
       keep: defaults.set(_:forKey:),
       register: defaults.register(defaults:),
-      domain: defaults.persistentDomain(forName:)
+      domain: defaults.persistentDomain(forName:),
+      isOn: defaults.bool(forKey:)
     )
   }
 
@@ -41,7 +44,8 @@ struct PreferenceStore: KeptValues {
       value: { key in kept[key] ?? registered[key] },
       keep: { value, key in kept[key] = value },
       register: { values in registered.merge(values) { _, new in new } },
-      domain: { _ in kept.isEmpty ? nil : kept }
+      domain: { _ in kept.isEmpty ? nil : kept },
+      isOn: { key in (kept[key] ?? registered[key]) as? Bool ?? false }
     )
   }
 
@@ -67,6 +71,6 @@ struct PreferenceStore: KeptValues {
   /// - Parameter key: The key.
   /// - Returns: Whether it is on.
   func bool(forKey key: String) -> Bool {
-    value(key) as? Bool ?? false
+    isOn(key)
   }
 }
