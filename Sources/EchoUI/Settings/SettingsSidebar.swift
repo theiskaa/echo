@@ -41,7 +41,7 @@ struct SettingsSidebar: View {
       send(.choose(row.section))
     } content: {
       HStack(spacing: SettingsLayout.sectionGap) {
-        IconTile(symbol: row.section.symbol, tint: row.section.tint, side: SettingsLayout.sectionTile)
+        IconTile(symbol: row.section.symbol, look: row.section.tile, side: SettingsLayout.sectionTile)
         Text(row.title)
           .font(Typography.name)
       }

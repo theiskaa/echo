@@ -9,7 +9,7 @@ struct RememberedMacRow: View {
   let ask: (RememberedMac) -> Void
 
   var body: some View {
-    FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
+    FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail) {
       if mac.forgetEvent != nil {
         Button(forget) { ask(mac) }
           .buttonStyle(.capsule(.quiet, .small))

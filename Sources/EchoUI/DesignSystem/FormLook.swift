@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// How a group of rows is drawn: on a window's ground with square tiles, as Setup's, or on a card with round tiles and
-/// quiet buttons, as Settings', in the main window's style.
-/// A third stands on a page's ground, where the group is itself the card and a row is a finger's height, as on iOS's
-/// pages. A fourth is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as close as a list's
-/// on iOS, and their names are in running text.
+/// How a group of rows is drawn: on a window's ground with square tiles, as Setup's, or on a card with settings' icons
+/// and quiet buttons, as Settings', in the main window's style.
+/// A third stands on a page's ground with round tiles, where the group is itself the card and a row is a finger's
+/// height, as on iOS's pages. A fourth is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as
+/// close as a list's on iOS, with settings' icons, and their names are in running text.
 enum FormLook {
   /// On the window's ground.
   case window
@@ -20,6 +20,8 @@ enum FormLook {
   /// What a row's tile grows by where text grows: the text style that grows least, so the tile grows beside its words
   /// without taking their room.
   static let tileGrowth = Font.TextStyle.largeTitle
+  /// A device's symbol on its round tile, as a share of the tile's side, where a setting's tile is an icon.
+  static let deviceSymbolShare: CGFloat = 0.55
 
   /// The group's ground.
   var ground: Color {
@@ -30,20 +32,21 @@ enum FormLook {
     }
   }
 
-  /// The shape of the tile before a row's name.
+  /// The shape of the tile before a row's name: a setting's icon in Settings, on the Mac's card and iOS's sheet.
   var tileShape: Tile.Shape {
     switch self {
     case .window: .square
-    case .card, .page, .sheet: .circle
+    case .card, .sheet: .icon
+    case .page: .circle
     }
   }
 
-  /// The tile's side.
+  /// The tile's side: a setting's icon is 24 on the Mac's card, and on iOS's sheet as large as a section's.
   var tile: CGFloat {
     switch self {
-    case .window: ControlLayout.tile
-    case .card: 30
-    case .page, .sheet: ControlLayout.tile
+    case .window, .page: ControlLayout.tile
+    case .card: 24
+    case .sheet: IconLayout.icon
     }
   }
 

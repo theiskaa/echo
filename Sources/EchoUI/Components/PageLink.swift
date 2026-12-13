@@ -8,8 +8,10 @@ struct PageLink<Page: Hashable>: View {
   /// The page it opens.
   let page: Page
   var symbol: String?
-  /// The tile's colour, for an icon of its own; nil for the group's look.
-  var tint: Color?
+  /// The icon's look, for a section's icon of its own; nil for the group's look.
+  var icon: TileLook?
+  /// Whether the symbol is a device's, which keeps a round tile.
+  var isDevice = false
   let title: String
   var detail: String?
   /// Where it stands, before the chevron.
@@ -19,7 +21,7 @@ struct PageLink<Page: Hashable>: View {
 
   var body: some View {
     NavigationLink(value: page) {
-      FormRow(symbol: symbol, tint: tint, title: title, detail: detail) {
+      FormRow(symbol: symbol, icon: icon, isDevice: isDevice, title: title, detail: detail) {
         HStack(spacing: Spacing.s) {
           if let badge {
             CountBadge(count: badge)
@@ -54,7 +56,7 @@ struct PageLink<Page: Hashable>: View {
             PageLink(
               page: row.section,
               symbol: row.section.symbol,
-              tint: row.section.tint,
+              icon: row.section.tile,
               title: row.title,
               value: row.value,
               badge: row.badge

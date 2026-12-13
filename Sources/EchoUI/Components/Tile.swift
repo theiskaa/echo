@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// A symbol on a soft square or circle, before a row's name; or an icon in its colour (``IconTile``).
+/// A symbol on a soft square or circle, before a row's name; or a setting's row icon, the quiet grey one
+/// (``IconTile``, ``TileLook/row``).
 struct Tile: View {
   enum Shape {
     case square
     case circle
-    /// A square with an app icon's corners, lit from above.
+    /// A setting's icon, in a row's quiet grey.
     case icon
   }
 
@@ -28,7 +29,7 @@ struct Tile: View {
         .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : corner))
         .accessibilityHidden(true)
     case .icon:
-      IconTile(symbol: symbol, tint: background, side: side)
+      IconTile(symbol: symbol, look: .row, side: side)
     }
   }
 }
