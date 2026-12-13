@@ -8,7 +8,7 @@ import EchoViewer
 final class AppContainer {
   let updates: UpdateController
   let echo: EchoController
-  let preferences = Preferences(macOSKeeps: KeyCapture.macOSShortcuts())
+  let preferences = Preferences(saved: Preferences.savedFile, macOSKeeps: KeyCapture.macOSShortcuts())
   let permissions = PermissionWatch()
   let configuration: Configuration
   /// Echo's windows the picture this Mac shares leaves out.

@@ -5,7 +5,8 @@ import Testing
 public final class TestDefaults {
   /// The suite.
   public let defaults: UserDefaults
-  private let name = UUID().uuidString
+  /// The suite's name, which its file is named for.
+  public let name = UUID().uuidString
 
   /// Makes the suite.
   public init() throws {

@@ -96,4 +96,37 @@ struct PreferencesTests {
     defaults.set(Data("[1, 2]".utf8), forKey: "macLooks")
     #expect(Preferences(defaults).looks == MacLooks())
   }
+
+  @Test("choices the user defaults can't give back, as when macOS turns Echo away at launch, are read from their file")
+  func unreadableDefaults() throws {
+    let suite = try TestDefaults()
+    let saved = try Self.saved(["shareThisMac": true, "setupDone": true, "newMacsControl": false], for: suite)
+    let preferences = Preferences(suite.defaults, saved: saved)
+    #expect(preferences.shareThisMac)
+    #expect(preferences.setupDone)
+    #expect(!preferences.newMacsControl)
+    #expect(preferences.systemShortcuts)
+  }
+
+  @Test("the file is left alone while the user defaults give back what it holds")
+  func readableDefaults() throws {
+    let suite = try TestDefaults()
+    suite.defaults.set(false, forKey: "shareThisMac")
+    let saved = try Self.saved(["shareThisMac": true, "setupDone": true], for: suite)
+    let preferences = Preferences(suite.defaults, saved: saved)
+    #expect(!preferences.shareThisMac)
+    #expect(!preferences.setupDone)
+  }
+
+  // The file macOS would keep `suite` in, holding `values`, in a folder of the test's own.
+  private static func saved(_ values: [String: Any], for suite: TestDefaults) throws -> URL {
+    let folder = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: suite.name)
+      .appendingPathExtension("plist")
+    try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+      .write(to: file)
+    return file
+  }
 }
