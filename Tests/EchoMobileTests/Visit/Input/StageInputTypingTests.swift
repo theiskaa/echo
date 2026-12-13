@@ -267,20 +267,62 @@ struct StageInputTypingTests {
     #expect(!input.typed.shows)
   }
 
-  @Test("text the strip sent just before a pause comes back to wait, with its note, and Clear empties it")
-  func sentBeforePauseComesBack() {
-    let (input, _) = StageInput.controlling()
-    input.draw(paused)
-    input.type("hi")
-    input.draw(.studio(.controlling))
+  // Dictates `words`, which wait in the strip.
+  private func draft(_ input: StageInput, _ words: String) {
+    input.dictating(true)
+    input.type(words)
+    input.dictating(false)
+  }
+
+  @Test("sends just before a pause are kept apart with their Return, the unsent draft untouched, and resume sends none")
+  func sentBeforePauseKeptApart() {
+    let (input, sent) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: true)
+    draft(input, "B")
     input.sendTyped(returning: false)
+    draft(input, "C")
+    let before = sent.all.count
     input.draw(paused)
     input.draw(.studio(.controlling))
-    #expect(input.typed.waiting == "hi")
-    #expect(input.typed.note == .mayNotHaveReached)
+    #expect(sent.all.dropFirst(before).allSatisfy { $0 == .letGo(LetGo()) })
+    #expect(input.typed.waiting == "C")
+    #expect(input.typed.attempts == [.init(text: "A", returned: true), .init(text: "B", returned: false)])
+  }
+
+  @Test("an uncertain send comes back to edit only into an empty draft, without its Return, to send deliberately once")
+  func editAttempt() throws {
+    let (input, sent) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: true)
+    draft(input, "C")
+    input.draw(paused)
+    input.draw(.studio(.controlling))
+    input.editAttempt(0)
+    #expect(input.typed.waiting == "C")
     input.clearTyped()
+    input.editAttempt(0)
+    #expect(input.typed.waiting == "A")
+    #expect(input.typed.attempts.isEmpty)
+    #expect(input.typed.note == .moved)
+    let before = sent.all.count
+    input.sendTyped(returning: false)
+    #expect(try Array(sent.all.dropFirst(before)) == [text("A")])
+  }
+
+  @Test("a discarded uncertain send is gone, and the visit ending leaves none")
+  func discardAttempt() {
+    let (input, _) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: false)
+    draft(input, "B")
+    input.sendTyped(returning: true)
+    input.draw(paused)
+    input.discardAttempt(0)
+    #expect(input.typed.attempts == [.init(text: "B", returned: true)])
+    input.end()
+    #expect(input.typed.attempts.isEmpty)
     #expect(!input.typed.shows)
-    #expect(input.typed.note == nil)
   }
 
   @Test("the on-screen keyboard comes only while controlling, and goes as control is given back or the visit ends")

@@ -7,7 +7,7 @@ struct HeldTextTests {
   func paused() {
     var hold = HeldText()
     #expect(!hold.holds)
-    _ = hold.pause(at: .seconds(10))
+    hold.pause(at: .seconds(10))
     #expect(hold.holds)
     #expect(hold.note == .paused)
   }
@@ -15,31 +15,44 @@ struct HeldTextTests {
   @Test("the picture coming back stops holding and drops the paused note")
   func resumes() {
     var hold = HeldText()
-    _ = hold.pause(at: .seconds(10))
+    hold.pause(at: .seconds(10))
     hold.resume()
     #expect(!hold.holds)
     #expect(hold.note == nil)
   }
 
-  @Test("text sent just before a pause comes back with its note")
-  func comesBack() {
+  @Test("each send just before a pause is kept apart, with whether Return was asked for, and nothing else changes")
+  func keptApart() {
     var hold = HeldText()
-    hold.sent("make test", at: .seconds(9))
-    let result = hold.pause(at: .seconds(10))
-    #expect(result == "make test")
+    hold.sent("make", returned: true, at: .seconds(9))
+    hold.sent("test", returned: false, at: .milliseconds(9500))
+    hold.pause(at: .seconds(10))
+    #expect(hold.attempts == [.init(text: "make", returned: true), .init(text: "test", returned: false)])
     hold.resume()
-    #expect(hold.note == .mayNotHaveReached)
-    hold.cleared()
     #expect(hold.note == nil)
+    #expect(hold.attempts.count == 2)
   }
 
-  @Test("text sent well before a pause stays sent")
-  func staysSent() {
+  @Test("a send exactly at the cutoff before a pause is uncertain, and one just past it stays sent")
+  func cutoff() {
     var hold = HeldText()
-    hold.sent("ls", at: .seconds(1))
-    hold.sent("pwd", at: .seconds(8))
-    let result = hold.pause(at: .seconds(10))
-    #expect(result == "pwd")
+    hold.sent("ls", returned: true, at: .seconds(8) - .milliseconds(1))
+    hold.sent("pwd", returned: true, at: .seconds(8))
+    hold.pause(at: .seconds(10))
+    #expect(hold.attempts == [.init(text: "pwd", returned: true)])
+  }
+
+  @Test("Clear leaves the uncertain sends, and each goes by its own discard")
+  func discards() {
+    var hold = HeldText()
+    hold.sent("a", returned: false, at: .seconds(9))
+    hold.sent("b", returned: true, at: .seconds(9))
+    hold.pause(at: .seconds(10))
+    hold.cleared()
+    #expect(hold.attempts.count == 2)
+    #expect(hold.dropAttempt(0) == .init(text: "a", returned: false))
+    #expect(hold.attempts == [.init(text: "b", returned: true)])
+    #expect(hold.dropAttempt(5) == nil)
   }
 
   @Test("dictation holds what it writes until Send")

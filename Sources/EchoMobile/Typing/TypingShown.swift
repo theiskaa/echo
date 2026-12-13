@@ -11,6 +11,8 @@ nonisolated struct TypingShown: Equatable {
   var note: HeldText.Note?
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
+  /// The sends that may not have reached the Mac, oldest first.
+  var attempts: [HeldText.Attempt] = []
 
   /// What the strip shows of `buffer` and `hold`.
   ///
@@ -23,6 +25,7 @@ nonisolated struct TypingShown: Equatable {
     afterComposing = buffer.marked.map { buffer.text(in: $0.upperBound..<buffer.length) } ?? ""
     note = hold.note
     secret = buffer.secret
+    attempts = hold.attempts
   }
 
   /// Nothing typed.
@@ -38,9 +41,19 @@ nonisolated struct TypingShown: Equatable {
     String(waiting.utf16.dropLast(afterComposing.utf16.count)) ?? waiting
   }
 
-  /// Whether the strip shows: only while something typed waits here.
+  /// Whether the strip shows: only while something typed waits here, or a send may not have reached the Mac.
   var shows: Bool {
+    drafts || !attempts.isEmpty
+  }
+
+  /// Whether something typed waits here: text, or a word being chosen.
+  var drafts: Bool {
     !waiting.isEmpty || !composing.isEmpty
+  }
+
+  /// Whether an uncertain send's text can come back to edit: nothing else waits, and no password field takes it.
+  var edits: Bool {
+    !drafts && !secret
   }
 
   /// Whether Send sends now: text waits that goes whole, no word is still being chosen in it, the picture isn't

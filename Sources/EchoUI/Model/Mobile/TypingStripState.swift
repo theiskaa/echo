@@ -17,6 +17,19 @@ public struct TypingStripState: Equatable, Sendable {
   public var clear: String
   /// Whether Send and Send and Return send now: text waits and the picture isn't paused.
   public var canSend: Bool
+  /// The sends that may not have reached the Mac, oldest first, each to look at, edit again or discard.
+  public var attempts: [TypingStripAttempt]
+  /// "Edit", which brings an attempt's text back to send again, without its Return.
+  public var edit: String
+  /// "Discard", which lets an attempt go.
+  public var discard: String
+  /// Whether Edit brings an attempt back now: nothing else is typed.
+  public var canEdit: Bool
+
+  /// Whether the line of what is typed now shows: text waits, a word is being chosen, or a note says why none does.
+  public var showsTyped: Bool {
+    !waiting.isEmpty || !composing.isEmpty || !after.isEmpty || note != nil
+  }
 
   /// Creates the state.
   public init(
@@ -27,7 +40,11 @@ public struct TypingStripState: Equatable, Sendable {
     send: String,
     sendAndReturn: String,
     clear: String,
-    canSend: Bool
+    canSend: Bool,
+    attempts: [TypingStripAttempt] = [],
+    edit: String = "",
+    discard: String = "",
+    canEdit: Bool = false
   ) {
     self.waiting = waiting
     self.composing = composing
@@ -37,5 +54,9 @@ public struct TypingStripState: Equatable, Sendable {
     self.sendAndReturn = sendAndReturn
     self.clear = clear
     self.canSend = canSend
+    self.attempts = attempts
+    self.edit = edit
+    self.discard = discard
+    self.canEdit = canEdit
   }
 }

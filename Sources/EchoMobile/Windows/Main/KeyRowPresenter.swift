@@ -105,8 +105,9 @@ nonisolated enum KeyRowPresenter {
 
   /// The strip of typed text over the row: what waits, a line break or tab in it shown by its symbol, an input
   /// method's composition, and the note, in the Mac's name, or what to remove before it can go; only while text is
-  /// held, and not while More's tray stands in its place. Send sends only while input goes to the Mac. While the Mac's
-  /// field is a password field, the text is hidden and nothing sends.
+  /// held, and not while More's tray stands in its place unless a send may not have reached the Mac, which stays in
+  /// reach, apart, to edit again or discard. Send sends only while input goes to the Mac. While the Mac's field is a
+  /// password field, all of it is hidden and nothing sends.
   ///
   /// - Parameters:
   ///   - typed: What the strip shows of what is typed.
@@ -115,7 +116,7 @@ nonisolated enum KeyRowPresenter {
   ///   - sending: Whether input goes to the Mac now.
   /// - Returns: The strip; nil while it doesn't show.
   static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool, sending: Bool) -> TypingStripState? {
-    guard typed.shows, !trayOpen else {
+    guard typed.shows, !trayOpen || !typed.attempts.isEmpty else {
       return nil
     }
     guard !typed.secret else {
@@ -133,7 +134,6 @@ nonisolated enum KeyRowPresenter {
       switch (typed.note, typed.problem) {
       case (.paused, _): KeyRowWords.typingPaused
       case (_, let problem?): KeyRowWords.draftProblem(problem)
-      case (.mayNotHaveReached, nil): KeyRowWords.mayNotHaveReached(mac)
       case (.moved, nil): KeyRowWords.typedMoved(mac)
       case (nil, nil): nil
       }
@@ -145,7 +145,16 @@ nonisolated enum KeyRowPresenter {
       send: typed.note == .moved ? KeyRowWords.sendHere : KeyRowWords.send,
       sendAndReturn: typed.note == .moved ? KeyRowWords.sendHereAndReturn : KeyRowWords.sendAndReturn,
       clear: KeyRowWords.clear,
-      canSend: typed.sends && sending
+      canSend: typed.sends && sending,
+      attempts: typed.attempts.map { attempt in
+        TypingStripAttempt(
+          text: shown(attempt.text),
+          detail: KeyRowWords.mayNotHaveReached(mac, returned: attempt.returned)
+        )
+      },
+      edit: KeyRowWords.edit,
+      discard: KeyRowWords.discard,
+      canEdit: typed.edits
     )
   }
 

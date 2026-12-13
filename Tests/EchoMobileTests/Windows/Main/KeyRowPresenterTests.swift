@@ -191,19 +191,37 @@ struct KeyRowPresenterTests {
     #expect(strip?.canSend == false)
   }
 
-  @Test("while paused what is typed waits and Send waits; after, the strip says it may not have reached the Mac")
+  @Test("while paused what is typed waits and Send waits, with the note that says so")
   func notes() {
     let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", trayOpen: false, sending: true)
     #expect(paused?.note == "The picture is paused. What you type waits here.")
     #expect(paused?.canSend == false)
-    let back = KeyRowPresenter.strip(
-      shown("hi", note: .mayNotHaveReached),
-      mac: "Studio",
-      trayOpen: false,
-      sending: true
+  }
+
+  @Test("sends that may not have reached the Mac show apart from what is typed, from their start, with their Return")
+  func attempts() {
+    var typed = shown("C")
+    typed.attempts = [.init(text: "rm -rf build", returned: true), .init(text: "B", returned: false)]
+    let strip = KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: true, sending: true)
+    #expect(strip?.waiting == "C")
+    #expect(
+      strip?.attempts == [
+        TypingStripAttempt(text: "rm -rf build", detail: "May not have reached Studio. Return was asked for too."),
+        TypingStripAttempt(text: "B", detail: "May not have reached Studio."),
+      ]
     )
-    #expect(back?.note == "This may not have reached Studio.")
-    #expect(back?.canSend == true)
+    #expect(strip?.canEdit == false)
+    typed.waiting = ""
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.canEdit == true)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.showsTyped == false)
+  }
+
+  @Test("sends that may not have reached the Mac are hidden with everything else in a password field")
+  func attemptsHiddenInPasswordField() {
+    var typed = shown("")
+    typed.attempts = [.init(text: "my notes", returned: false)]
+    typed.secret = true
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.attempts.isEmpty == true)
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")

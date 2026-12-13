@@ -328,7 +328,8 @@ final class StageController {
     }
   }
 
-  /// What the person does on the strip of typed text: Send, Send and Return, or Clear.
+  /// What the person does on the strip of typed text: Send, Send and Return, Clear, or Edit or Discard on a send that
+  /// may not have reached the Mac.
   ///
   /// - Parameter event: What they did.
   func strip(_ event: TypingStripEvent) {
@@ -339,6 +340,10 @@ final class StageController {
       pane.input.sendTyped(returning: true)
     case .clear:
       pane.input.clearTyped()
+    case .editAttempt(let index):
+      pane.input.editAttempt(index)
+    case .discardAttempt(let index):
+      pane.input.discardAttempt(index)
     }
   }
 

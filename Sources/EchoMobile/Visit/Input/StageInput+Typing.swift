@@ -109,7 +109,7 @@ extension StageInput {
       return
     }
     let text = buffer.take()
-    hold.sent(text, at: elapsed())
+    hold.sent(text, returned: returning, at: elapsed())
     if buffer.unsent.isEmpty {
       hold.moved = false
     }
@@ -134,22 +134,40 @@ extension StageInput {
     }
   }
 
-  /// The picture paused or came back: while paused committed text waits, and what the strip sent just before comes
-  /// back; nothing waiting goes by itself after.
+  /// The picture paused or came back: while paused committed text waits, and what the strip sent just before is kept
+  /// apart as uncertain, never joining what is typed; nothing goes by itself after.
   func pauseTyping(_ paused: Bool) {
     guard paused != hold.paused else {
       return
     }
     if paused {
       typedMayMove()
-      let back = hold.pause(at: elapsed())
+      hold.pause(at: elapsed())
       _ = buffer.forgetTail()
-      if !back.isEmpty {
-        buffer.putBack(back)
-      }
     } else {
       hold.resume()
     }
+    tellTyped()
+  }
+
+  /// An uncertain send is let go, sent nowhere.
+  ///
+  /// - Parameter index: Which, oldest first.
+  func discardAttempt(_ index: Int) {
+    hold.dropAttempt(index)
+    tellTyped()
+  }
+
+  /// An uncertain send's text comes back to edit, without its Return, while nothing else waits and the Mac's field
+  /// isn't a password field: where it goes is checked again before it is sent.
+  ///
+  /// - Parameter index: Which, oldest first.
+  func editAttempt(_ index: Int) {
+    guard buffer.unsent.isEmpty, !secret, let attempt = hold.dropAttempt(index) else {
+      return
+    }
+    buffer.putBack(attempt.text)
+    hold.moved = true
     tellTyped()
   }
 

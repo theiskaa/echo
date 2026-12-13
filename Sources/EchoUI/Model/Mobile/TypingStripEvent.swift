@@ -6,4 +6,8 @@ public enum TypingStripEvent: Equatable, Sendable {
   case sendAndReturn
   /// Clear: the text goes, sent nowhere.
   case clear
+  /// Edit on a send that may not have reached the Mac, by its place, oldest first: its text comes back to send again.
+  case editAttempt(Int)
+  /// Discard on a send that may not have reached the Mac, by its place, oldest first: it goes, sent nowhere.
+  case discardAttempt(Int)
 }

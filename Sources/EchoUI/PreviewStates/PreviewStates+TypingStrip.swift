@@ -3,7 +3,7 @@
     /// The strip of typed text: dictation waiting, an input method composing inside it, text kept through a pause, and
     /// text with a line break that can't go until it is removed.
     static var typingStrips: [TypingStripState] {
-      [stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden]
+      [stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts]
     }
 
     /// Dictation waiting.
@@ -54,9 +54,24 @@
       )
     }
 
+    /// Two sends that may not have reached Studio, kept apart from what is typed after them.
+    static var stripAttempts: TypingStripState {
+      var strip = strip("git status", composing: "", note: nil, canSend: true)
+      strip.attempts = [
+        TypingStripAttempt(
+          text: "git commit -m \"fix the build\"",
+          detail: "May not have reached Studio. Return was asked for too."
+        ),
+        TypingStripAttempt(text: "and push it", detail: "May not have reached Studio."),
+      ]
+      strip.edit = "Edit"
+      strip.discard = "Discard"
+      return strip
+    }
+
     /// Studio's picture while controlling, with the strip over the keys row.
-    static func mobileKeysStrip(_ strip: TypingStripState) -> MobileMainState {
-      var state = mobileKeys(PreviewStates.keyRowTyping(keyRow))
+    static func mobileKeysStrip(_ strip: TypingStripState, row: KeyRowState = keyRow) -> MobileMainState {
+      var state = mobileKeys(PreviewStates.keyRowTyping(row))
       state.strip = strip
       return state
     }
