@@ -108,10 +108,10 @@ extension HostSession {
   }
 
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
-  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and,
-  /// for text, again as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going
-  /// off or the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
-  /// session.
+  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and, for
+  /// text, again as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
+  /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing.
+  /// Each notice of a copy that can't go is said once a session.
   ///
   /// - Parameters:
   ///   - wires: What the session's tasks share.

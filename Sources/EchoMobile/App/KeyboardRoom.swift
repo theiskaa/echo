@@ -6,8 +6,9 @@ import CoreGraphics
 /// keyboard, or the bar a hardware keyboard leaves, stands on the screen's foot, across the whole screen or in its
 /// corner, so it is wider or narrower than a window beside another app or one that runs off the screen's side, and
 /// covers the window's foot where it stands over it. A floating or undocked keyboard doesn't reach the screen's foot
-/// and covers none of its foot; where it stands over the window is told apart (``floating(keyboard:isLocal:window:screen:)``),
-/// so the caret can be kept clear of it. Pure, so it is tested without a keyboard.
+/// and covers none of its foot; where it stands over the window is told apart
+/// (``floating(keyboard:isLocal:window:screen:)``), so the caret can be kept clear of it. Pure, so it is tested without
+/// a keyboard.
 nonisolated enum KeyboardRoom {
   /// How far up the window's foot the keyboard reaches.
   ///

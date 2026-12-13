@@ -32,8 +32,8 @@
 
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
     /// `offset`, standing in the top trailing corner of what shows of the picture, while zoomed past Fit and Echo's
-    /// keyboard is down, or the person asked for it back; otherwise it goes. While the keyboard is up, Show Map stands in
-    /// its place, and Back to Last Click beside it, or beside the map.
+    /// keyboard is down, or the person asked for it back; otherwise it goes. While the keyboard is up, Show Map stands
+    /// in its place, and Back to Last Click beside it, or beside the map.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.

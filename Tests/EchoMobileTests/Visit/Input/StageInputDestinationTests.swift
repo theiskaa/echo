@@ -146,6 +146,7 @@ struct StageInputDestinationTests {
     let before = sent.all.count
     input.typeReplacing(0..<3, with: "Cat")
     let delete = try InputMessage.key(KeyCode.delete, true)
-    #expect(!sent.all.dropFirst(before).contains(delete))
+    let after = sent.all.dropFirst(before)
+    #expect(!after.contains(delete))
   }
 }

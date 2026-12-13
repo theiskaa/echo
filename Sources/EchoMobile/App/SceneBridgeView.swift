@@ -3,15 +3,15 @@
   import SwiftUI
   import UIKit
 
-  /// What the window's app and its scene tell each other. It tells the scene what the system shows of it: its title,
-  /// in the app switcher and the window's menus, and the least size its window may be made, where windows can be
-  /// resized at all. It reads whether the window fills its screen, as it is laid out whenever its
-  /// window's room changes: as the device turns, the window is made smaller or put beside another app, or the device
-  /// folds. It says the scene's phase in the system's own notifications, before they return, so what must happen
-  /// before the system takes the app's snapshot has. And it says how far up the window's foot Echo's own keyboard
-  /// reaches (``KeyboardRoom``), from the keyboard's own notifications, which iPadOS sends every app in sight of a
-  /// keyboard: another app's leaves it at zero; and where Echo's own floats over the window, as it moves. From the same,
-  /// it says whether Echo's own keyboard tells of a hardware keyboard (``KeyboardShown``).
+  /// What the window's app and its scene tell each other. It tells the scene what the system shows of it: its title, in
+  /// the app switcher and the window's menus, and the least size its window may be made, where windows can be resized
+  /// at all. It reads whether the window fills its screen, as it is laid out whenever its window's room changes: as the
+  /// device turns, the window is made smaller or put beside another app, or the device folds. It says the scene's phase
+  /// in the system's own notifications, before they return, so what must happen before the system takes the app's
+  /// snapshot has. And it says how far up the window's foot Echo's own keyboard reaches (``KeyboardRoom``), from the
+  /// keyboard's own notifications, which iPadOS sends every app in sight of a keyboard: another app's leaves it at
+  /// zero; and where Echo's own floats over the window, as it moves. From the same, it says whether Echo's own keyboard
+  /// tells of a hardware keyboard (``KeyboardShown``).
   final class SceneBridgeView: UIView {
     /// The scene's title; nil for the app's name.
     var title: String? {

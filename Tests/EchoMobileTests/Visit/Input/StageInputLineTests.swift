@@ -6,7 +6,8 @@ import Testing
 
 @testable import EchoMobile
 
-/// Line: a line written here, with the keyboard's corrections, that reaches the Mac only by Insert or Insert and Return.
+/// Line: a line written here, with the keyboard's corrections, that reaches the Mac only by Insert or Insert and
+/// Return.
 @MainActor
 struct StageInputLineTests {
   private func text(_ text: String) throws -> InputMessage {
@@ -102,7 +103,8 @@ struct StageInputLineTests {
     input.sendTyped(returning: false)
     input.line = false
     input.paste()
-    #expect(sent().contains(.clipboard(try #require(ClipboardText("hello")))))
+    let messages = sent()
+    #expect(messages.contains(.clipboard(try #require(ClipboardText("hello")))))
   }
 
   @Test("the row's Delete, Space and Return write a waiting line, and none of them reaches the Mac")
@@ -142,7 +144,8 @@ struct StageInputLineTests {
     paused.controlReturns = true
     input.draw(paused)
     input.draw(.studio(.controlling))
-    #expect(sent().allSatisfy { $0 == .letGo(LetGo()) })
+    let messages = sent()
+    #expect(messages.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "deploy")
     let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
     #expect(strip.modes?.canSwitch == false)

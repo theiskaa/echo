@@ -1,9 +1,10 @@
 /// When typed text waits in the strip rather than going: while the picture is paused, while the person dictates or
-/// writes a line in Line, and once where it goes may have changed. Send waits while paused and never goes by itself once the picture is back. What
-/// the strip sent just before a pause was seen may have been dropped there as late, so each such send is kept apart from
-/// what is typed, as an attempt with whether Return was asked for, to look at, edit again or discard; none ever goes
-/// again by itself. A pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of
-/// it is kept on disk. Characters typed straight through aren't kept, as keys aren't. Pure.
+/// writes a line in Line, and once where it goes may have changed. Send waits while paused and never goes by itself
+/// once the picture is back. What the strip sent just before a pause was seen may have been dropped there as late, so
+/// each such send is kept apart from what is typed, as an attempt with whether Return was asked for, to look at, edit
+/// again or discard; none ever goes again by itself. A pause never empties the strip; only Clear, a discard and the end
+/// of the visit do, and nothing of it is kept on disk. Characters typed straight through aren't kept, as keys aren't.
+/// Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {

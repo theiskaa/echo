@@ -150,7 +150,7 @@ struct StagePaneFocusTests {
   }
 
   @Test("a floating keyboard moving while the caret is followed has it looked at again, and not after a move by hand")
-  func floatingKeyboardRechecks() {
+  func floatingKeyboardRechecks() throws {
     let pane = typingOnHardware(on: ManualClock())
     let followed = Recorder<CGRect>()
     pane.stage.followCaret = { followed.record($0) }
@@ -160,7 +160,8 @@ struct StagePaneFocusTests {
     pane.keyboard(floatsOver: floating)
     pane.keyboard(floatsOver: floating)
     pane.keyboard(floatsOver: floating.offsetBy(dx: 0, dy: 40))
-    #expect(followed.all == Array(repeating: Self.followed(caret(at: 100)), count: 3).compactMap { $0 })
+    let once = try #require(Self.followed(caret(at: 100)))
+    #expect(followed.all == Array(repeating: once, count: 3))
     pane.movedByHand(to: nil)
     pane.keyboard(floatsOver: floating)
     pane.keyboard(floatsOver: nil)

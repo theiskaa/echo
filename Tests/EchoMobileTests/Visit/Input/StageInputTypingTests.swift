@@ -285,7 +285,8 @@ struct StageInputTypingTests {
     let before = sent.all.count
     input.draw(paused)
     input.draw(.studio(.controlling))
-    #expect(sent.all.dropFirst(before).allSatisfy { $0 == .letGo(LetGo()) })
+    let after = sent.all.dropFirst(before)
+    #expect(after.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "C")
     #expect(input.typed.attempts == [.init(text: "A", returned: true), .init(text: "B", returned: false)])
   }
