@@ -35,15 +35,15 @@ enum HomeLayout {
   static let dimmed = 0.5
 
   /// The text style Echo's name grows with beside its mark, the bar's title at its leading end, and the mark's height
-  /// there at the default text size: a touch larger than the bar's own title, the third title at 20 pt, and its cap
-  /// height, 20 pt × 0.705.
-  static let lockupGrowth = Font.TextStyle.title3
-  static let lockupCapHeight: CGFloat = 14
+  /// there at the default text size: larger than the bar's own title, the second title at 22 pt, and its cap height,
+  /// 22 pt × 0.705.
+  static let lockupGrowth = Font.TextStyle.title2
+  static let lockupCapHeight: CGFloat = 15.5
   /// Between the mark and the name.
   static let lockupGap = Spacing.xs + Spacing.xxs
-  /// The largest text size the lockup and Add a Mac grow to, as the bar's own title stops growing: the third title
+  /// The largest text size the lockup and Add a Mac grow to, as the bar's own title stops growing: the second title
   /// at 26 pt, which the bar's row holds, so it is never cut.
-  static let lockupLargest = DynamicTypeSize.xxxLarge
+  static let lockupLargest = DynamicTypeSize.xxLarge
   /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row
   /// holds the window's controls and the lockup at its leading end, and Settings and the sidebar's button at its
   /// trailing end.
