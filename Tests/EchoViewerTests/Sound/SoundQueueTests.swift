@@ -1,0 +1,63 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoViewer
+
+struct SoundQueueTests {
+  private static func packet(_ sequence: UInt32, run: UInt32 = 1, epoch: UInt32 = 3) throws -> SoundPacketArrival {
+    let opus = Data([UInt8(truncatingIfNeeded: sequence) | 0x80])
+    return SoundPacketArrival(
+      try #require(SoundPacket(epoch: epoch, run: run, sequence: sequence, firstSample: 0, opus: opus))
+    )
+  }
+
+  private static func sound(_ sequence: UInt32) -> SoundPiece {
+    .sound(Data([UInt8(truncatingIfNeeded: sequence) | 0x80]))
+  }
+
+  @Test("over datagrams that lose, repeat and delay, what plays is in order, once each, with the lost one missing")
+  func throughFaults() async throws {
+    let fates: [Int: DatagramFate] = [5: .lost, 7: .twice, 10: .late(2)]
+    let (mac, viewer, close) = Datagrams.memoryPair { fates[$0] ?? .arrives }
+    #expect(await viewer.open())
+    for sequence in UInt32(0)..<20 {
+      let packet = try #require(
+        SoundPacket(epoch: 3, run: 1, sequence: sequence, firstSample: 0, opus: Data([UInt8(sequence) | 0x80]))
+      )
+      try await mac.send(packet.datagram())
+    }
+    var queue = SoundQueue(epoch: 3, depth: 4)
+    var played: [SoundPiece] = []
+    // Nineteen of twenty arrive, one of them twice, and the tenth after the twelfth.
+    for _ in 0..<20 {
+      played += queue.put(SoundPacketArrival(try SoundPacket(datagram: try await viewer.receive())))
+    }
+    close()
+    let sequences = UInt32(0)..<20
+    let expected = sequences.map { $0 == 5 ? SoundPiece.missing : Self.sound($0) }
+    #expect(played == expected)
+  }
+
+  @Test("another setup's packets, an earlier run's, and one later than its turn are dropped")
+  func dropped() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4)
+    #expect(queue.put(try Self.packet(0, epoch: 2)).isEmpty)
+    #expect(queue.put(try Self.packet(0, run: 2)) == [Self.sound(0)])
+    #expect(queue.put(try Self.packet(1, run: 1)).isEmpty)
+    #expect(queue.put(try Self.packet(1, run: 2)) == [Self.sound(1)])
+    #expect(queue.put(try Self.packet(0, run: 2)).isEmpty)
+  }
+
+  @Test("a packet past what may wait gives up the one missing before it, and a jump further restarts the run")
+  func bounded() throws {
+    var queue = SoundQueue(epoch: 3, depth: 2)
+    _ = queue.put(try Self.packet(0))
+    #expect(queue.put(try Self.packet(2)).isEmpty)
+    #expect(queue.put(try Self.packet(3)) == [.missing, Self.sound(2), Self.sound(3)])
+    #expect(queue.put(try Self.packet(5)).isEmpty)
+    #expect(queue.put(try Self.packet(1_000)) == [Self.sound(5), .quiet, Self.sound(1_000)])
+  }
+}

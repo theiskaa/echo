@@ -115,6 +115,7 @@ extension LinkDialer {
       control: control,
       input: input,
       video: video,
+      datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
       ending: ending,
       opening: { () async throws(LinkError) -> SideStream<FileMessage> in
         try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {

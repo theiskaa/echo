@@ -72,6 +72,9 @@ public actor ViewerSession {
   let routeLists = Newest<Routes>()
   // What counts the link the session runs on, once in: read from the app without waiting, and kept once the link goes.
   let counting = Mutex(LinkTally?.none)
+  // What the session's sound hears, in order: the person's asks, and what the control lane's reader passes on.
+  let sounds: AsyncStream<SoundEvent>
+  let hearSound: AsyncStream<SoundEvent>.Continuation
   var watching: Watching?
   private var published: Watching?
   // Counts the person's asks for the picture again, so only the latest one's wait for an answer acts.
@@ -147,6 +150,7 @@ public actor ViewerSession {
     self.clock = clock
     elapsed = clock.elapsed()
     outbox = InputOutbox(clock: clock)
+    (sounds, hearSound) = AsyncStream.makeStream()
     playback = Playback(clock: clock, now: HostTime.now)
     calls = SessionCalls(
       report: report,

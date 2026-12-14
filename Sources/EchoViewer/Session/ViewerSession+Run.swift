@@ -69,6 +69,7 @@ extension ViewerSession {
           }
         }
         add { try await Self.probe(link, every: self.clock) }
+        add { try await self.listen(link) }
         add { await self.keepRoutes(for: link) }
         add { try await self.receive(link, into: frames) }
         add { try await self.sendInput(on: link) }

@@ -7,6 +7,7 @@ extension ViewerSession {
     var tailnet = TailnetAsk()
     var dropped = 0
     var repeatAsked = false
+    var welcomed = false
     while true {
       // A kind a later shared Mac added is dropped.
       let message = try await link.control.receiveKnown(dropped: &dropped)
@@ -25,10 +26,18 @@ extension ViewerSession {
           repeatAsked = true
           try await link.control.send(.keyRepeatWanted(KeyRepeatWanted()))
         }
+        // Sound is asked only of a Mac that welcomed again, which drops an ask it doesn't read.
+        if !welcomed {
+          welcomed = true
+          hearSound.yield(.welcomed)
+        }
         continue
       }
       // The second welcome comes as the viewer is let in, before the session takes its streams; all else comes from the
       // session, the first word of a Mac from before the second welcome too.
+      if !spoken.hasEnded, !welcomed {
+        hearSound.yield(.spoke)
+      }
       spoken.finish()
       if case .clockProbe(let probe) = message {
         // The shared Mac times the path with these for its pacing: answered at once, from this reader.
@@ -45,6 +54,10 @@ extension ViewerSession {
       }
       if case .routes(let routes) = message {
         tailnet.heard(routes)
+      }
+      if case .sound(let state) = message {
+        hearSound.yield(.answered(state))
+        continue
       }
       if try heard(message) {
         publish()
@@ -102,11 +115,11 @@ extension ViewerSession {
     case .keyRepeatPace(let pace):
       calls.keyRepeat?(pace)
       return false
-    // Pairing ends before the session starts, a probe, a welcome and the tailnet's Macs were taken by the reader, and
-    // what only a viewer sends was refused there.
+    // Pairing ends before the session starts, a probe, a welcome, the tailnet's Macs and sound were taken by the
+    // reader, and what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
-      .clockProbe:
+      .clockProbe, .soundWanted, .sound, .soundReady:
       break
     }
     return true

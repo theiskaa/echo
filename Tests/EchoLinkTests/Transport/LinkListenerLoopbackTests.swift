@@ -472,6 +472,49 @@
     // Room for a few connections' parts.
     private static let room = 100 * EndedConnections.unread
 
+    @Test(
+      "the shared Mac's datagrams reach a viewer that opened its channel first, each as it was sent, beside the lanes",
+      .timeLimit(.minutes(1))
+    )
+    func datagramsArrive() async throws {
+      let host = Identity.sample("host")
+      let viewer = Identity.sample("viewer")
+      let port = UInt16.random(in: 40_000...60_000)
+      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
+      let listening = Task {
+        defer { arrived.finish() }
+        try await Self.listener(as: host, on: port)
+          .run { link in
+            arrived.yield(link)
+            await link.untilClosed()
+          }
+      }
+      defer { listening.cancel() }
+      let dialled = try await Self.dial("127.0.0.1", port: port, as: viewer)
+      var taken = links.makeAsyncIterator()
+      let shared = try #require(await taken.next())
+      #expect(await dialled.datagrams.open())
+      let sent = Mutex(0)
+      let heard = Mutex<Set<UInt8>>([])
+      // A real connection's time is real: the wait for what it carries is bounded on the system's clock.
+      let clock = ContinuousClock()
+      let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+      _ = try? await withDeadline(.seconds(5), failure: LinkError.closed, cancelled: .closed, pause: pause) {
+        () async throws(LinkError) -> Void in
+        for index in 0..<20 {
+          try await shared.datagrams.send(Data(repeating: UInt8(index), count: 200))
+          sent.withLock { $0 += 1 }
+        }
+        while heard.withLock({ $0.count }) < 15 {
+          let datagram = try await dialled.datagrams.receive()
+          heard.withLock { _ = $0.insert(datagram[datagram.startIndex]) }
+        }
+      }
+      #expect(sent.withLock { $0 } == 20)
+      #expect(heard.withLock { $0.count } >= 15)
+      withExtendedLifetime(dialled) {}
+    }
+
     private static func keeping(most: Int = .max) -> KeptParts {
       let kept = KeptParts(most: most, forGood: true)
       held.withLock { $0.append(kept) }

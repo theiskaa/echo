@@ -23,9 +23,14 @@ enum LinkParameters {
   // on the worst Wi-Fi measured (p95 150 ms, a few hundred in its bad moments), well past. On one such link the grant
   // stopped coming for good after some thousands of streams, which only this bounds.
   static let sideLimit = Duration.seconds(2)
+  // The largest datagram frame this Mac takes, offered as the connection is made: QUIC's smallest packet, which every
+  // path Echo crosses carries, and more than the longest datagram Echo sends (``Datagrams/longest``). A Mac that offers
+  // them connects as before to one that doesn't, and a side that wasn't offered them can't open their channel (macOS
+  // 27, loopback), so a build from before is untouched.
+  static let datagramFrame = 1_200
 
-  /// The parameters both sides use: QUIC with this Mac's certificate and a check of the other's key, marked as
-  /// interactive video so the network schedules it ahead of bulk traffic.
+  /// The parameters both sides use: QUIC with this Mac's certificate, a check of the other's key and datagrams offered,
+  /// marked as interactive video so the network schedules it ahead of bulk traffic.
   ///
   /// - Parameters:
   ///   - identity: This Mac's certificate.
@@ -38,6 +43,7 @@ enum LinkParameters {
     NWParametersBuilder<QUIC>.parameters {
       QUIC(alpn: [alpn])
         .initialMaxBidirectionalStreams(streams)
+        .maxDatagramFrameSize(datagramFrame)
         .tls.localIdentity(identity.tls)
         .tls.peerAuthentication(.required)
         .tls.certificateValidator { _, trust in
