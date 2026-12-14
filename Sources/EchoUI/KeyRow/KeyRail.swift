@@ -74,25 +74,28 @@ struct KeyRail: View {
     )
   }
 
-  // The keys' card's lines above More's, which scroll where they don't all fit. A cell whose key changes as More
-  // swaps the pages cross-fades in place.
+  // The keys' card's lines above More's, which scroll where they don't all fit, in the columns' room centred on the
+  // card, which the rail's other parts can make wider. A cell whose key changes as More swaps the pages cross-fades in
+  // place.
   private var lines: some View {
     VStack(spacing: .zero) {
       ForEach(cards.keys.indices, id: \.self) { index in
         line(cards.keys[index])
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(width: grid, alignment: .leading)
+    .frame(maxWidth: .infinity)
   }
 
-  // A line of the keys' card, one cell each.
+  // A line of the keys' card, one cell each, from the leading column, in the columns' room centred on the card.
   private func line(_ cells: [RailCell]) -> some View {
     HStack(spacing: .zero) {
       ForEach(cells.indices, id: \.self) { index in
         cell(cells[index])
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(width: grid, alignment: .leading)
+    .frame(maxWidth: .infinity)
   }
 
   // A cell of the keys' card: its key on each page, or nothing where the shorter page leaves it empty; a key the same
@@ -117,14 +120,15 @@ struct KeyRail: View {
     .frame(width: square, height: square)
   }
 
-  // A line of keys, one cell each.
+  // A line of keys, one cell each, from the leading column, in the columns' room centred on the card.
   private func card(_ keys: [KeyRowKey]) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
         key(each, width: square)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(width: grid, alignment: .leading)
+    .frame(maxWidth: .infinity)
   }
 
   // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the keys' card,
@@ -185,6 +189,11 @@ struct KeyRail: View {
   // A key's cell, square, at the person's text size.
   private var square: CGFloat {
     KeyRowFit.key(scaled)
+  }
+
+  // The columns' room across: a cell for each.
+  private var grid: CGFloat {
+    square * CGFloat(RailLayout.columns)
   }
 
   // The glass's corner, as the row's.
