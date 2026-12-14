@@ -72,7 +72,7 @@ struct MobileRoot: View {
           #if os(iOS)
             // Hosted from the start, so its size is known before the first picture comes.
             if let pane = controller.stage?.pane {
-              StagePicture(pane: pane, controlling: state.picture?.chrome.mode == .controlling)
+              StagePicture(pane: pane, controlling: StagePicture.rings(state.picture?.chrome))
             }
           #endif
         } recorder: {
