@@ -21,6 +21,9 @@
       /// The most bytes the bottleneck queues before it drops, as a router's buffer; a quarter second of the rate
       /// unless said.
       var queue: Int?
+      /// Stalls, as Wi-Fi's retries and power saving make them: on average this often, in seconds, the way holds
+      /// everything for up to `most` milliseconds, at random, then lets it go at once, in order. None unless said.
+      var stalls: (every: Double, most: Double)?
     }
 
     private struct Held {
@@ -36,6 +39,9 @@
       var last: UInt64 = 0
       var held: [Held] = []
       var dropped = 0
+      // When the next stall starts, and until when the one now holds, in uptime nanoseconds.
+      var stallAt: UInt64?
+      var stalledUntil: UInt64 = 0
     }
 
     private struct State {
@@ -176,7 +182,17 @@
           direction.free = departs
         }
         let jitter = direction.way.jitter > 0 ? Double.random(in: 0...direction.way.jitter) : 0
-        let arrives = max(departs + UInt64((direction.way.delay + jitter) * 1e6), direction.last)
+        if let stalls = direction.way.stalls {
+          let next = direction.stallAt ?? now + Self.wait(every: stalls.every)
+          if now >= next {
+            direction.stalledUntil = now + UInt64(Double.random(in: (stalls.most / 4)...stalls.most) * 1e6)
+            direction.stallAt = now + Self.wait(every: stalls.every)
+          } else {
+            direction.stallAt = next
+          }
+        }
+        let freed = max(departs, direction.stalledUntil)
+        let arrives = max(freed + UInt64((direction.way.delay + jitter) * 1e6), direction.last)
         direction.last = arrives
         direction.held.append(Held(at: arrives, bytes: bytes, to: to, socket: socket))
       }
@@ -233,6 +249,11 @@
       address.sin_port = port.bigEndian
       address.sin_addr.s_addr = inet_addr("127.0.0.1")
       return address
+    }
+
+    // A wait drawn as the time between events that come on average this often, in seconds, as nanoseconds.
+    private static func wait(every: Double) -> UInt64 {
+      UInt64(-log(Double.random(in: 0.001...1)) * every * 1e9)
     }
 
     private static func now() -> UInt64 {

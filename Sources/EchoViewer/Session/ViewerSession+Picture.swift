@@ -197,9 +197,13 @@ extension ViewerSession {
     publish()
   }
 
+  // How many ticks go between two log lines of the sound playing: one every 5 s.
+  private static let ticksPerSoundLog = 5
+
   // Every second the picture's stats are worked out and logged, at notice so the log keeps them on disk, and how a
   // session went can be read from either Mac's log afterwards; they are shown, and so published, only while the
-  // overlay is on. Whether the screen should stay awake is judged on the same tick, and published when it flips.
+  // overlay is on. While sound plays its counts are logged every few ticks, so a run that never stops cleanly still
+  // leaves them. Whether the screen should stay awake is judged on the same tick, and published when it flips.
   func publishStats() {
     let summary = stats.summary(at: HostTime.now())
     if let summary, summary.framesPerSecond > 0 {
@@ -208,6 +212,11 @@ extension ViewerSession {
     if let line = measure.line(at: HostTime.now()) {
       Log.picture.notice("Measured: \(line, privacy: .public)")
     }
+    let heard = soundCounts
+    soundTicks = heard == nil ? 0 : soundTicks + 1
+    if let heard, soundTicks.isMultiple(of: Self.ticksPerSoundLog) {
+      Log.sound.notice("Hearing: \(heard.logLine, privacy: .public)")
+    }
     let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.pictureVisible, $0.screenQuiet) }
     let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: pictureVisible, quietAfter: quiet)
     guard showsStats || flipped else {
@@ -215,6 +224,7 @@ extension ViewerSession {
     }
     if showsStats {
       watching?.stats = summary
+      watching?.soundCounts = heard
     }
     publish()
   }

@@ -25,7 +25,19 @@ extension ViewerPresenter {
       StatsLine(label: ViewerWords.quality, value: summary.map { ViewerWords.qp($0.qp) } ?? none),
       StatsLine(label: ViewerWords.late, value: summary.map { ViewerWords.lateFrames($0.late) } ?? none),
     ]
-    return lines + device
+    return lines + soundLines(watching) + device
+  }
+
+  // A debug build's line for the sound playing: how much waits of what it aims at, and what it did to keep going.
+  private static func soundLines(_ watching: Watching) -> [StatsLine] {
+    #if DEBUG
+      guard let counts = watching.soundCounts else {
+        return []
+      }
+      return [StatsLine(label: ViewerWords.sound, value: ViewerWords.soundCounts(counts))]
+    #else
+      return []
+    #endif
   }
 
   /// The device's own lines, where it saves: why it saves, and the data the visit has used both ways.

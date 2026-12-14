@@ -6,6 +6,7 @@ extension HostSession {
   private struct Served {
     let request: UInt32
     let epoch: UInt32
+    let profile: SoundProfile
     let listening: Listening
     let line: SoundLine
     var started = false
@@ -120,7 +121,13 @@ extension HostSession {
     else {
       return answer(wanted.request, .unavailable, wires)
     }
-    owned.served = Served(request: wanted.request, epoch: epoch, listening: listening, line: line)
+    owned.served = Served(
+      request: wanted.request,
+      epoch: epoch,
+      profile: profile,
+      listening: listening,
+      line: line
+    )
     answer(wanted.request, .configured(setup), wires)
   }
 
@@ -133,7 +140,7 @@ extension HostSession {
     }
     served.started = true
     wires.soundGuard.leaseStarts()
-    served.lease = lease(served.request, wires)
+    served.lease = lease(served.request, tally: served.line.tally, wires)
     owned.served = served
     let (request, soundGuard) = (served.request, wires.soundGuard)
     let stands: @Sendable () -> Bool = { soundGuard.news.admits(request) }
@@ -149,6 +156,7 @@ extension HostSession {
       await stop(&owned.served, wires)
       return abandon(served.request, as: .stopped, wires)
     }
+    Log.sound.notice("Sound started: profile \(served.profile.rawValue, privacy: .public)")
     answer(served.request, .listening, wires)
   }
 
@@ -174,12 +182,18 @@ extension HostSession {
 
   // Checks, from an ask's ready while its sound starts and goes, that the viewer is still heard and this Mac's screen
   // still reads as unlocked with this account in front: a mute that can't reach this Mac, a sleep or a switch of
-  // users no notice told of ends the ask. It ends only its own ask, never a newer one.
-  private func lease(_ request: UInt32, _ wires: Wires) -> Task<Void, Never> {
+  // users no notice told of ends the ask. It ends only its own ask, never a newer one. Every few checks it logs what
+  // went so far, so a run that never stops cleanly still leaves its numbers.
+  private func lease(_ request: UInt32, tally: SoundTally, _ wires: Wires) -> Task<Void, Never> {
     let (pause, sounding) = (waits.pause, sounding)
     // Unstructured: runs only while sound starts and goes, cancelled as it stops.
     return Task {
+      var checks = 0
       while (try? await pause(SoundLimits.leaseCheck)) != nil {
+        checks += 1
+        if checks.isMultiple(of: SoundLimits.checksPerLog) {
+          Log.sound.notice("Sound going: \(tally.logLine, privacy: .public)")
+        }
         let unlocked = sounding.unlockedHere()
         if wires.soundGuard.lapse(request, after: SoundLimits.leaseChecks, unlocked: unlocked) {
           return

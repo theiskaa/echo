@@ -20,4 +20,23 @@ struct HearingTally: Sendable, Equatable {
       + "\(playout.underruns) underruns, \(ms(playout.concealed)) ms concealed, \(ms(playout.trimmed)) ms trimmed, "
       + "\(ms(playout.steered)) ms steered"
   }
+
+  /// The counts so far, with what the queue dropped and where the playout stands.
+  ///
+  /// - Parameters:
+  ///   - queue: The setup's queue.
+  ///   - playout: Its playout.
+  /// - Returns: The counts.
+  func counts(queue: SoundQueue, playout: Playout) -> SoundCounts {
+    let ms = { (frames: Int) in frames / 48 }
+    var counts = SoundCounts()
+    counts.waiting = ms(playout.level)
+    counts.target = ms(playout.target)
+    counts.arrived = arrived
+    counts.underruns = playout.counts.underruns
+    counts.trimmed = ms(playout.counts.trimmed)
+    counts.late = queue.dropped
+    counts.concealed = ms(playout.counts.concealed)
+    return counts
+  }
 }

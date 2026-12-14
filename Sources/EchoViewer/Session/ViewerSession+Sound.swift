@@ -22,6 +22,12 @@ extension ViewerSession {
     held?.line.yield(.pressed(wanted))
   }
 
+  /// What the sound playing now has done so far; nil while none plays.
+  nonisolated var soundCounts: SoundCounts? {
+    sound.withLock { $0?.hearing }?
+      .counts
+  }
+
   nonisolated func hearSound(_ event: SoundEvent) {
     let held = sound.withLock { $0 }
     held?.line.yield(event)

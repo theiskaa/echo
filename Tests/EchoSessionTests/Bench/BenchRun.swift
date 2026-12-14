@@ -25,6 +25,10 @@
     var pans: [(after: Duration, region: Region)] = []
     /// A key typed this often while the screen takes keys.
     var keyEvery = Duration.milliseconds(250)
+    /// Sound from the made-up Mac, asked for once the first picture shows; none unless said.
+    var sound: BenchSound?
+    /// The kind of link the viewer reads its path as, which picks the sound's profile; loopback's own unless said.
+    var interface: LinkInterface?
 
     private static let size = (width: 2560, height: 1440)
 
@@ -48,12 +52,20 @@
         kept: EndedConnections.kept,
         clock: ContinuousClock()
       )
+      let admits = sound != nil
       let serving = Task {
         try await listener.run { link in
+          // Sound is asked only of a Mac that let the viewer in and welcomed it again.
+          if admits {
+            let known = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
+            let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+            _ = try? await Admission.admit(link, as: "bench host", paired: true, approval: known, pause: pause)
+          }
           try? await HostSession.run(
             link,
             capturing: capturing,
             posting: posting,
+            sounding: sound?.sounding ?? .none,
             mayControl: true,
             pause: { try await clock.sleep(for: $0) },
             ended: AsyncStream { _ in },
@@ -76,6 +88,7 @@
         store: PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make()),
         clock: ContinuousClock(),
         copied: { _ in },
+        soundOutput: sound?.output ?? .none,
         awake: .activities,
         report: { _ in }
       )
@@ -83,7 +96,7 @@
       await viewer.show(with: display.sink)
       viewer.resize(Viewport(display: 1, width: UInt32(Self.size.width), height: UInt32(Self.size.height)))
       try await clock.sleep(for: .milliseconds(300))
-      let link = try await LinkDialer.dial(
+      let dialledLink = try await LinkDialer.dial(
         "127.0.0.1",
         port: dialled,
         name: "bench host",
@@ -91,6 +104,13 @@
         expecting: nil,
         within: .seconds(10)
       )
+      let link = interface.map { dialledLink.reporting($0) } ?? dialledLink
+      if admits {
+        let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+        _ = try await Admission.enter(link, calling: "bench host", as: "bench", knowsMac: true, pause: pause) { _ in
+          true
+        }
+      }
       let watching = Task { try await viewer.run(link, name: "bench") }
       defer {
         watching.cancel()
@@ -101,6 +121,13 @@
         try await clock.sleep(for: .milliseconds(10))
       }
       try await clock.sleep(for: .seconds(1))
+      if sound != nil {
+        // The press counts once the session reads its picture as live; asked again until sound plays.
+        for _ in 0..<50 where viewer.soundCounts == nil {
+          viewer.wantSound(true)
+          try await clock.sleep(for: .milliseconds(200))
+        }
+      }
       relay?.begin()
       let before = Self.cpu()
       async let panned: Void = pan(viewer, ledger, from: clock.now, on: clock)
@@ -126,6 +153,7 @@
       try await stalled
       let end = HostTime.now()
       let cpu = Self.cpu() - before
+      sound?.keep(viewer.soundCounts)
       return (ledger.outcome(end: end), cpu, (relay?.dropped.back ?? 0) + (relay?.dropped.forth ?? 0))
     }
 
@@ -256,7 +284,9 @@
     }
 
     private static func posting(_ scene: BenchScene, _ ledger: BenchLedger) -> Posting {
-      let (locks, _) = AsyncStream<Bool>.makeStream()
+      // Unlocked from the start, as sound waits until the lock is read.
+      let (locks, told) = AsyncStream<Bool>.makeStream()
+      told.yield(false)
       return Posting(
         post: { message in
           if case .key(let key) = message, key.down {

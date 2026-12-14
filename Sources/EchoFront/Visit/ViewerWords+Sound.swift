@@ -1,3 +1,4 @@
+import EchoViewer
 import Foundation
 
 /// The viewer's words for the speaker at the picture's top right. `name` is the other Mac's name.
@@ -61,4 +62,15 @@ extension ViewerWords {
     localized: "Not available",
     comment: "Viewer: what VoiceOver says the speaker stands at when the other Mac's sound can't come"
   )
+
+  static let sound = String(localized: "Sound", comment: "Stats, debug builds: the other Mac's sound as it plays")
+
+  static func soundCounts(_ counts: SoundCounts) -> String {
+    let (waiting, target, dry) = (counts.waiting, counts.target, counts.underruns)
+    let (cut, late, filled) = (counts.trimmed, counts.late, counts.concealed)
+    return String(
+      localized: "\(waiting)/\(target) ms · \(dry) dry · \(cut) ms cut · \(late) late · \(filled) ms filled",
+      comment: "Stats, debug builds: sound waiting of its aim, times it ran dry, sound cut, late packets, gaps filled"
+    )
+  }
 }

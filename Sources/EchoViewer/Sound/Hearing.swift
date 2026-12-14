@@ -187,6 +187,16 @@ final class Hearing: Sendable {
     await stopping.withLock { $0.take() }?.value
   }
 
+  /// What the setup playing now has done so far; nil while nothing plays.
+  var counts: SoundCounts? {
+    playing.withLock { playing in
+      guard let current = playing, current.plays else {
+        return nil
+      }
+      return current.tally.counts(queue: current.queue, playout: current.playout)
+    }
+  }
+
   /// Waits for the first setup.
   ///
   /// - Returns: True once it is ready; false when cancelled first.

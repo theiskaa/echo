@@ -86,6 +86,8 @@ public actor ViewerSession {
   var retries = 0
   var clocks = ClockAlignment()
   var stats = Stats()
+  // Stats ticks since sound began playing, for its log lines.
+  var soundTicks = 0
   var tries = KeyFrameTries()
   var liveness = Liveness()
   var refresh = RefreshRule()

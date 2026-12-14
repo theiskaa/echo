@@ -11,6 +11,8 @@ enum SoundLimits {
   /// How many lease checks the viewer may go unheard on the control lane before its sound stops: a mute that can't
   /// reach this Mac ends the capture within this many seconds. Its probe replies come every 50 ms while it listens.
   static let leaseChecks = 5
+  /// How many lease checks go between two log lines of what was sent so far: one every 10 s.
+  static let checksPerLog = 10
   /// How many datagrams in a row the connection may refuse before sound is unavailable for the ask.
   static let failuresInARow = 50
   /// How many capture callbacks' batches wait for the sender, the newest kept: about 85 ms at ScreenCaptureKit's

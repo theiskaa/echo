@@ -207,5 +207,29 @@ public struct Link: Sendable {
         interface: interface
       )
     }
+
+    /// The same connection, as if its path went over `interface`: what a bench on loopback names to stand for a link
+    /// of that kind.
+    ///
+    /// - Parameter interface: The interface it reports.
+    /// - Returns: The link.
+    package func reporting(_ interface: LinkInterface?) -> Link {
+      Link(
+        local: local,
+        peer: peer,
+        control: control,
+        input: input,
+        video: video,
+        datagrams: datagrams,
+        ending: ending,
+        opening: opening,
+        arrivals: arrivals,
+        cleared: cleared,
+        quiet: quiet,
+        health: readHealth,
+        tally: tally,
+        interface: interface
+      )
+    }
   }
 #endif
