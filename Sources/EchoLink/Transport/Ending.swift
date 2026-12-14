@@ -20,15 +20,20 @@ package final class Ending: Sendable {
   }
 
   /// Marks the connection ended.
-  package func finish() {
-    let waiting = state.withLock { state in
+  ///
+  /// - Returns: Whether this call ended it, rather than an earlier one.
+  @discardableResult
+  package func finish() -> Bool {
+    let (first, waiting) = state.withLock { state in
+      let first = !state.ended
       state.ended = true
       defer { state.waiting.removeAll() }
-      return Array(state.waiting.values)
+      return (first, Array(state.waiting.values))
     }
     for continuation in waiting {
       continuation.resume()
     }
+    return first
   }
 
   /// Returns once the connection has ended, or this task is cancelled.

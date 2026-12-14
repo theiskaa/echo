@@ -1,0 +1,83 @@
+import Testing
+
+@testable import EchoHost
+
+struct SoundCutterTests {
+  // A codec that numbers what it is handed, primes on the first after each reset, and fails when told.
+  private final class Codec: SoundCodec {
+    let channels = 1
+    let frames = 4
+    var handed: [[Float]] = []
+    var resets = 0
+    var fails: Set<Int> = []
+    private var primed = false
+
+    func encode(_ samples: [Float]) -> [UInt8]? {
+      handed.append(samples)
+      guard primed else {
+        primed = true
+        return nil
+      }
+      return fails.contains(handed.count) ? nil : [UInt8(handed.count)]
+    }
+
+    func reset() {
+      resets += 1
+      primed = false
+    }
+  }
+
+  // Nanoseconds for frames at 48 kHz.
+  private static func at(_ frames: Int) -> UInt64 {
+    UInt64(frames) * 1_000_000_000 / 48_000
+  }
+
+  @Test("sound is cut into packets timed by their first sample, the codec's first one priming, across callbacks")
+  func packets() {
+    let codec = Codec()
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    var chunks = cutter.take([1, 1, 1, 1, 1, 1], at: 0, codec: codec)
+    chunks += cutter.take([1, 1, 1, 1, 1, 1], at: Self.at(6), codec: codec)
+    #expect(codec.handed.count == 3)
+    #expect(chunks == [.sound([2], at: Self.at(4)), .sound([3], at: Self.at(8))])
+  }
+
+  @Test("silence after sound carries out the codec's last moments in one silent packet, then quiet, then afresh")
+  func silenceEndsTheRun() {
+    let codec = Codec()
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    _ = cutter.take([1, 1, 1, 1, 1, 1, 1, 1], at: 0, codec: codec)
+    let ending = cutter.take([0, 0, 0, 0, 0, 0, 0, 0], at: Self.at(8), codec: codec)
+    #expect(ending == [.sound([3], at: Self.at(8)), .quiet(at: Self.at(8) + Self.at(4))])
+    #expect(codec.resets == 1)
+    #expect(codec.handed.count == 3)
+  }
+
+  @Test("silence from the start makes nothing at all")
+  func silenceFirst() {
+    let codec = Codec()
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    #expect(cutter.take([Float](repeating: 0, count: 16), at: 0, codec: codec).isEmpty)
+    #expect(codec.handed.isEmpty)
+  }
+
+  @Test("a packet the codec makes nothing of, once primed, still takes its time as lost")
+  func lost() {
+    let codec = Codec()
+    codec.fails = [3]
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    let chunks = cutter.take([Float](repeating: 1, count: 16), at: 0, codec: codec)
+    #expect(chunks == [.sound([2], at: Self.at(4)), .lost(at: Self.at(8)), .sound([4], at: Self.at(12))])
+  }
+
+  @Test("a jump in the capture's times fills out what was cut with silence and ends the run, never joining the two")
+  func jump() {
+    let codec = Codec()
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    _ = cutter.take([1, 1, 1, 1, 1, 1], at: 0, codec: codec)
+    let after = cutter.take([1, 1, 1, 1], at: Self.at(6) + 1_000_000_000, codec: codec)
+    #expect(codec.handed[1] == [1, 1, 0, 0])
+    #expect(after.contains(.quiet(at: Self.at(4) + Self.at(4))))
+    #expect(codec.resets == 1)
+  }
+}

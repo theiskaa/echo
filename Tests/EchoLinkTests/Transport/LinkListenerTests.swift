@@ -242,7 +242,7 @@ struct LinkListenerTests {
     #expect(await sessions.start())
     let listening = Task {
       defer { ended.finish() }
-      try await LinkListener.listening(until: full, sessions: sessions, stopTaking: stopped.finish) {
+      try await LinkListener.listening(until: full, sessions: sessions, stopTaking: { stopped.finish() }) {
         try await ManualClock.never(.seconds(1))
       }
     }

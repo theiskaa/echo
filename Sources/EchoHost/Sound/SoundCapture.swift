@@ -1,12 +1,15 @@
 import CoreMedia
+import EchoLink
 import EchoWire
 import ScreenCaptureKit
 import Synchronization
 
 /// ScreenCaptureKit's capture of what this Mac plays, without Echo's own sound or the microphone, in a stream of its
 /// own beside the picture's, so starting and stopping it never touches the picture. Each buffer is encoded on the
-/// sound's queue and its chunks handed on there. The Mac's own speakers, volume and output are left as they are. The
-/// encoder is behind a mutex only the sound's queue takes, and the stream on an actor of its own.
+/// sound's queue and its chunks handed on there, all of one callback together. The Mac's own speakers, volume and
+/// output are left as they are. The encoder is behind a mutex only the sound's queue takes, and the stream on an actor
+/// of its own. Once stopping, nothing more is read or encoded; a buffer in a form the encoder can't take stops it, as
+/// failed, once.
 final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   // The stream must have a picture; the smallest, as rarely as it allows, as nothing reads it.
   private static let pictureSide = 2
@@ -14,8 +17,11 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
 
   /// The bytes the viewer's decoder is told before the first packet.
   let cookie: Data
-  private let encoder: Mutex<SoundEncoder>
+  private let encoding: Mutex<(cutter: SoundCutter, encoder: SoundEncoder)>
   private let channels: Int
+  // Ended as it stops, or fails: what comes after is neither read nor handed on.
+  private let closed = Ending()
+  private let failed: @Sendable () -> Void
   private let carry: @Sendable ([SoundChunk]) -> Void
   // Told when macOS stops the stream; the stream holds it weakly.
   private let stops: StreamStops
@@ -37,12 +43,19 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
       return nil
     }
     cookie = encoder.cookie
-    self.encoder = Mutex(encoder)
+    encoding = Mutex((SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder))
     channels = profile.channels
     self.carry = carry
+    let closed = closed
+    let failedOnce: @Sendable () -> Void = {
+      if closed.finish() {
+        failed()
+      }
+    }
+    self.failed = failedOnce
     stops = StreamStops { reason in
       Log.sound.error("Sound stopped: \(String(describing: reason), privacy: .public)")
-      failed()
+      failedOnce()
     }
   }
 
@@ -78,8 +91,9 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     return made
   }
 
-  /// Stops capturing.
+  /// Stops capturing: nothing more is read or handed on from now.
   func stop() async {
+    closed.finish()
     await stream.stop()
   }
 
@@ -98,13 +112,22 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   }
 
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-    guard type == .audio, let samples = SoundSamples.interleaved(sample, channels: channels) else {
+    guard type == .audio, !closed.hasEnded else {
       return
     }
-    let time = sample.presentationTimeStamp.convertScale(1_000_000_000, method: .roundHalfAwayFromZero)
-    let chunks = encoder.withLock { $0.take(samples, at: UInt64(max(0, time.value))) }
-    if !chunks.isEmpty {
-      carry(chunks)
+    switch SoundSamples.read(sample, channels: channels) {
+    case .samples(let samples):
+      let time = sample.presentationTimeStamp.convertScale(1_000_000_000, method: .roundHalfAwayFromZero)
+      let at = UInt64(max(0, time.value))
+      let chunks = encoding.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
+      if !chunks.isEmpty {
+        carry(chunks)
+      }
+    case .unreadable:
+      return
+    case .unsupported:
+      Log.sound.error("Sound came in a form that can't be sent")
+      failed()
     }
   }
 }

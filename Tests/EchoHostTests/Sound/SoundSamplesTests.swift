@@ -1,3 +1,4 @@
+import CoreMedia
 import Testing
 
 @testable import EchoHost
@@ -27,5 +28,36 @@ struct SoundSamplesTests {
     let bytes = Self.bytes([1, 2, 3])
     #expect(SoundSamples.interleaved(bytes, frames: 2, channels: 2, planar: true) == nil)
     #expect(SoundSamples.interleaved([], frames: 0, channels: 2, planar: true) == nil)
+  }
+
+  @Test("more channels mix down to one, or keep their first two; one channel plays on two")
+  func fitted() {
+    #expect(SoundSamples.fit([1, 3, 2, 4], from: 2, to: 1) == [2, 3])
+    #expect(SoundSamples.fit([1, 2, 3, 4, 5, 6], from: 3, to: 2) == [1, 2, 4, 5])
+    #expect(SoundSamples.fit([1, 2], from: 1, to: 2) == [1, 1, 2, 2])
+    #expect(SoundSamples.fit([1, 2], from: 2, to: 2) == [1, 2])
+  }
+
+  @Test("only 48 kHz little-endian 32-bit float is taken, interleaved or one channel after another")
+  func formats() {
+    let flags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
+    func format(rate: Double = 48_000, flags: AudioFormatFlags, bits: UInt32 = 32) -> AudioStreamBasicDescription {
+      AudioStreamBasicDescription(
+        mSampleRate: rate,
+        mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: flags,
+        mBytesPerPacket: 8,
+        mFramesPerPacket: 1,
+        mBytesPerFrame: 8,
+        mChannelsPerFrame: 2,
+        mBitsPerChannel: bits,
+        mReserved: 0
+      )
+    }
+    #expect(SoundSamples.layout(format(flags: flags)) == false)
+    #expect(SoundSamples.layout(format(flags: flags | kAudioFormatFlagIsNonInterleaved)) == true)
+    #expect(SoundSamples.layout(format(rate: 44_100, flags: flags)) == nil)
+    #expect(SoundSamples.layout(format(flags: flags | kAudioFormatFlagIsBigEndian)) == nil)
+    #expect(SoundSamples.layout(format(flags: kAudioFormatFlagIsSignedInteger, bits: 16)) == nil)
   }
 }

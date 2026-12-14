@@ -110,7 +110,7 @@ extension ViewerSession {
       return
     }
     while let datagram = try? await link.datagrams.receive() {
-      await hearing.take(datagram)
+      hearing.take(datagram)
     }
     line.yield(.unheard)
   }

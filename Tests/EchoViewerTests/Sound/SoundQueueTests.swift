@@ -29,11 +29,11 @@ struct SoundQueueTests {
       )
       try await mac.send(packet.datagram())
     }
-    var queue = SoundQueue(epoch: 3, depth: 4)
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
     var played: [SoundPiece] = []
     // Nineteen of twenty arrive, one of them twice, and the tenth after the twelfth.
     for _ in 0..<20 {
-      played += queue.put(SoundPacketArrival(try SoundPacket(datagram: try await viewer.receive())))
+      played += queue.put(SoundPacketArrival(try SoundPacket(datagram: try await viewer.receive())), at: .zero)
     }
     close()
     let sequences = UInt32(0)..<20
@@ -41,34 +41,66 @@ struct SoundQueueTests {
     #expect(played == expected)
   }
 
-  @Test("another setup's packets, an earlier run's, and one later than its turn are dropped")
+  @Test("another setup's packets, an earlier run's, and one later than its turn are dropped, and counted")
   func dropped() throws {
-    var queue = SoundQueue(epoch: 3, depth: 4)
-    #expect(queue.put(try Self.packet(0, epoch: 2)).isEmpty)
-    #expect(queue.put(try Self.packet(0, run: 2)) == [Self.sound(0)])
-    #expect(queue.put(try Self.packet(1, run: 1)).isEmpty)
-    #expect(queue.put(try Self.packet(1, run: 2)) == [Self.sound(1)])
-    #expect(queue.put(try Self.packet(0, run: 2)).isEmpty)
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    #expect(queue.put(try Self.packet(0, epoch: 2), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(0, run: 2), at: .zero) == [Self.sound(0)])
+    #expect(queue.put(try Self.packet(1, run: 1), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(1, run: 2), at: .zero) == [Self.sound(1)])
+    #expect(queue.put(try Self.packet(0, run: 2), at: .zero).isEmpty)
+    #expect(queue.dropped == 3)
   }
 
-  @Test("a packet past what may wait gives up the one missing before it, and a jump further restarts the run")
+  @Test("a missing packet is given up once the next has waited the reorder wait, and a later gap waits its own time")
+  func deadline() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.put(try Self.packet(2), at: .milliseconds(10)).isEmpty)
+    #expect(queue.put(try Self.packet(4), at: .milliseconds(15)).isEmpty)
+    #expect(queue.due(at: .milliseconds(29)).isEmpty)
+    #expect(queue.due(at: .milliseconds(30)) == [.missing, Self.sound(2)])
+    #expect(queue.due(at: .milliseconds(49)).isEmpty)
+    #expect(queue.due(at: .milliseconds(50)) == [.missing, Self.sound(4)])
+  }
+
+  @Test("a run's first packet to arrive waits for the earlier ones of it, down to its first")
+  func runStartWaits() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    #expect(queue.put(try Self.packet(1, run: 2), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(0, run: 2), at: .milliseconds(5)) == [Self.sound(0), Self.sound(1)])
+  }
+
+  @Test("after a quiet packet nothing more of its run plays")
+  func quietIsTerminal() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    let silent = try #require(SoundPacket(epoch: 3, run: 1, sequence: 1, firstSample: 0, opus: Data()))
+    #expect(queue.put(SoundPacketArrival(silent), at: .zero) == [.quiet])
+    #expect(queue.put(try Self.packet(2), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(0, run: 2), at: .zero) == [Self.sound(0)])
+  }
+
+  @Test(
+    "a packet past what may wait gives up the one missing before it; a jump further drops what waited and starts afresh"
+  )
   func bounded() throws {
-    var queue = SoundQueue(epoch: 3, depth: 2)
-    _ = queue.put(try Self.packet(0))
-    #expect(queue.put(try Self.packet(2)).isEmpty)
-    #expect(queue.put(try Self.packet(3)) == [.missing, Self.sound(2), Self.sound(3)])
-    #expect(queue.put(try Self.packet(5)).isEmpty)
-    #expect(queue.put(try Self.packet(1_000)) == [Self.sound(5), .quiet, Self.sound(1_000)])
+    var queue = SoundQueue(epoch: 3, depth: 2, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.put(try Self.packet(2), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(3), at: .zero) == [.missing, Self.sound(2), Self.sound(3)])
+    #expect(queue.put(try Self.packet(5), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(1_000), at: .zero) == [.quiet, Self.sound(1_000)])
   }
 
   @Test("a quiet packet gives up what is missing before it, so nothing waits for one that comes later")
   func quietEnds() throws {
-    var queue = SoundQueue(epoch: 3, depth: 4)
-    _ = queue.put(try Self.packet(0))
-    #expect(queue.put(try Self.packet(2)).isEmpty)
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.put(try Self.packet(2), at: .zero).isEmpty)
     let silent = try #require(SoundPacket(epoch: 3, run: 1, sequence: 3, firstSample: 0, opus: Data()))
     let quiet = SoundPacketArrival(silent)
-    #expect(queue.put(quiet) == [.missing, Self.sound(2), .quiet])
-    #expect(queue.put(try Self.packet(1)).isEmpty)
+    #expect(queue.put(quiet, at: .zero) == [.missing, Self.sound(2), .quiet])
+    #expect(queue.put(try Self.packet(1), at: .zero).isEmpty)
   }
 }

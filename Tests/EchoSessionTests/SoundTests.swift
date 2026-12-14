@@ -14,22 +14,38 @@ import Testing
 struct SoundTests {
   private let seal = TestSeal.make()
 
-  // A speaker that counts what it was opened for, played and stopped, and waits as it opens when told to.
+  // A speaker that counts what it was opened for and stopped, and the frames of sound it played, not silence, when
+  // the test plays a chunk; it waits as it opens when told to.
   private final class Speaker: Sendable {
     let counts = Mutex((opened: 0, frames: 0, stopped: 0))
     let opening = Mutex<(@Sendable () async -> Void)?>(nil)
+    private let pulling = Mutex<(pull: SoundOutput.Pull, channels: Int)?>(nil)
 
     var output: SoundOutput {
-      SoundOutput { channels, _ in
+      SoundOutput { channels, pull, _ in
         self.counts.withLock { $0.opened += 1 }
         if let opening = self.opening.withLock({ $0 }) {
           await opening()
         }
-        return SoundSink(
-          play: { samples in self.counts.withLock { $0.frames += samples.count / channels } },
-          stop: { self.counts.withLock { $0.stopped += 1 } }
-        )
+        self.pulling.withLock { $0 = (pull, channels) }
+        return SoundSink {
+          self.pulling.withLock { $0 = nil }
+          self.counts.withLock { $0.stopped += 1 }
+        }
       }
+    }
+
+    // Plays one 10 ms chunk, as the speaker's clock would.
+    func playChunk() {
+      guard let (pull, channels) = pulling.withLock({ $0 }) else {
+        return
+      }
+      var chunk = [Float](repeating: 0, count: 480 * channels)
+      pull(&chunk)
+      let sounding = stride(from: 0, to: chunk.count, by: channels)
+        .filter { chunk[$0] != 0 }
+        .count
+      counts.withLock { $0.frames += sounding }
     }
   }
 
@@ -45,7 +61,7 @@ struct SoundTests {
             return nil
           }
           let cookie = encoder.cookie
-          let held = Mutex(encoder)
+          let held = Mutex((cutter: SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder: encoder))
           let clock = Mutex<UInt64>(0)
           self.carry.withLock { line in
             line = { samples in
@@ -53,7 +69,7 @@ struct SoundTests {
                 defer { time += 10_000_000 }
                 return time
               }
-              let chunks = held.withLock { $0.take(samples, at: at) }
+              let chunks = held.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
               carry(chunks)
             }
           }
@@ -139,9 +155,10 @@ struct SoundTests {
     #expect(speaker.counts.withLock { $0.opened } == 0)
     session.wantSound(true)
     await eventually { Self.sound(states) == .on }
-    for _ in 0..<10 where speaker.counts.withLock({ $0.frames }) == 0 {
+    for _ in 0..<20 where speaker.counts.withLock({ $0.frames }) == 0 {
       mac.play(Self.tone(packets: 5))
       await settle()
+      speaker.playChunk()
     }
     #expect(speaker.counts.withLock { $0.frames } > 0)
     session.wantSound(false)
