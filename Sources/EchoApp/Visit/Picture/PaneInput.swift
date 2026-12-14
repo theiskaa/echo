@@ -6,8 +6,9 @@ import EchoWire
 /// Where the person's input goes while a visit shows: to the other Mac only while controlling with the window key and
 /// on the Space on screen, the picture uncovered and this Mac at its screen; keys through the tap when system shortcuts
 /// are on, and the key ups AppKit holds back while ⌘ is down. The modifier keys held as control starts go first, as
-/// the other Mac never saw them go down, and anything held is let go when it stops. A held key repeats at the other
-/// Mac's pace, not this Mac's: this Mac's own repeats never go.
+/// the other Mac never saw them go down, but for the control shortcut's own while its key is down, and anything held
+/// is let go when it stops. A held key repeats at the other Mac's pace, not this Mac's: this Mac's own repeats never
+/// go.
 final class PaneInput {
   private let picture: PictureView
   private let preferences: Preferences
@@ -21,6 +22,8 @@ final class PaneInput {
   private var keyUps: Any?
   // The keys and modifier keys whose downs went to the other Mac and whose ups haven't.
   private var sentDown: Set<UInt16> = []
+  // The modifier keys of the control shortcut that took control, still held here and never sent.
+  private var withheld: Set<UInt16> = []
   // This Mac locked, asleep or switched to another user counts as the window not being key.
   private lazy var away = AwayWatch { [weak self] in
     self?.route()
@@ -45,6 +48,7 @@ final class PaneInput {
     }
   }
   private let catchesKeys: () -> Bool
+  private let heldFlags: () -> NSEvent.ModifierFlags
 
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
@@ -59,6 +63,7 @@ final class PaneInput {
   ///   - controlChanged: Called as control starts or stops reaching the other Mac.
   ///   - clock: What held keys' repeats are timed on.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on.
+  ///   - heldFlags: The modifier flags held on this Mac now, with their device-dependent bits.
   init(
     picture: PictureView,
     preferences: Preferences,
@@ -66,9 +71,13 @@ final class PaneInput {
     onToggle: @escaping () -> Void,
     controlChanged: @escaping () -> Void,
     clock: any Clock<Duration> = ContinuousClock(),
-    catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() }
+    catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
+    heldFlags: @escaping () -> NSEvent.ModifierFlags = {
+      NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.combinedSessionState).rawValue))
+    }
   ) {
     self.catchesKeys = catchesKeys
+    self.heldFlags = heldFlags
     self.picture = picture
     self.preferences = preferences
     self.window = window
@@ -107,8 +116,10 @@ final class PaneInput {
     }
     var key = key
     if key.down {
+      sendWithheld(for: key, to: input)
       sentDown.insert(key.code)
     } else if sentDown.remove(key.code) == nil {
+      withheld.remove(key.code)
       repeater.lifted(key.code)
       return
     } else if let up = Key(code: key.code, down: false, modifiers: heldThere(with: key.modifiers)) {
@@ -150,6 +161,7 @@ final class PaneInput {
     stopInput()
     repeater.stop()
     sentDown = []
+    withheld = []
     let wasControlling = controlling
     controlling = false
     away.start()
@@ -165,6 +177,7 @@ final class PaneInput {
     stopInput()
     repeater.stop()
     sentDown = []
+    withheld = []
     keys.stop()
     away.stop()
     spaces.stop()
@@ -203,10 +216,16 @@ final class PaneInput {
       window?.makeFirstResponder(picture)
       picture.isTakingInput = true
       input.arrive()
-      let flags = CGEventSource.flagsState(.combinedSessionState)
-      for key in InputMapping.held(NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue))) {
-        sentDown.insert(key.code)
-        input.input(.key(key))
+      // The control shortcut taking control, its key still down, holds only its own modifiers: they stay here, so
+      // the way in sends nothing, until a key they modify goes.
+      let held = InputMapping.held(heldFlags())
+      if keys.holdsShortcut || picture.holdsShortcut {
+        withheld = Set(held.map(\.code))
+      } else {
+        for key in held {
+          sentDown.insert(key.code)
+          input.input(.key(key))
+        }
       }
       keyUps = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
         guard let self, let window = self.window(), event.window === window, event.modifierFlags.contains(.command)
@@ -258,7 +277,23 @@ final class PaneInput {
   private func letGo() {
     repeater.stop()
     sentDown = []
+    withheld = []
     input?.input(.letGo(LetGo()))
+  }
+
+  // A key going down with a modifier the control shortcut held back: that modifier's key goes down first, so it comes
+  // up there after the key, as on a keyboard.
+  private func sendWithheld(for key: Key, to input: VisitInput) {
+    guard !withheld.isEmpty, !KeyCode.isModifier(key.code) else {
+      return
+    }
+    for code in withheld.sorted() where key.modifiers.isSuperset(of: InputMapping.modifiers(of: [code])) {
+      withheld.remove(code)
+      if let down = Key(code: code, down: true, modifiers: key.modifiers) {
+        sentDown.insert(code)
+        input.input(.key(down))
+      }
+    }
   }
 
   // The modifiers held on the other Mac, by the modifier keys whose downs went there; Caps Lock and Fn, which are no

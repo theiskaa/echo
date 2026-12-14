@@ -85,6 +85,11 @@ final class KeyCapture {
     tap != nil
   }
 
+  /// Whether the control shortcut's key is down, from its press here to its key up.
+  var holdsShortcut: Bool {
+    held != nil
+  }
+
   /// The shortcuts macOS has on now, which the control shortcut can't take; empty when they can't be read.
   static func macOSShortcuts() -> Set<KeyChord> {
     KeyChord.shortcuts(SymbolicHotKeys.read() ?? [])

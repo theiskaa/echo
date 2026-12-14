@@ -162,6 +162,23 @@ struct KeyCaptureTests {
     #expect(decision == .send(down, isPaste: false))
   }
 
+  @Test("⌘Esc taking control, every key caught after it: ⌘ let go first, then Esc, switches once and Esc never goes")
+  func takeOverCommandFirst() throws {
+    var held: UInt16?
+    let pressed = try key(53, flags: .maskCommand)
+    #expect(KeyCapture.decide(.keyDown, pressed, everything: false, shortcut: .standard, held: &held) == .toggle)
+    pressed.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    #expect(KeyCapture.decide(.keyDown, pressed, everything: true, shortcut: .standard, held: &held) == .swallow)
+    let command = try key(55, flags: [])
+    let commandUp = try #require(Key(code: 55, down: false, modifiers: []))
+    let decision = KeyCapture.decide(.flagsChanged, command, everything: true, shortcut: .standard, held: &held)
+    #expect(decision == .send(commandUp, isPaste: false))
+    let escape = try key(53, flags: [])
+    escape.type = .keyUp
+    #expect(KeyCapture.decide(.keyUp, escape, everything: true, shortcut: .standard, held: &held) == .lift(53))
+    #expect(held == nil)
+  }
+
   @Test("held down after its modifiers are let go, the shortcut's key repeats here, never to the other Mac")
   func repeatAfterModifiers() throws {
     var held: UInt16?

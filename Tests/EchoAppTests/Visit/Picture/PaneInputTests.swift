@@ -345,6 +345,107 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("⌘Esc held through taking control switches once and sends nothing, Esc let go first")
+  func takeOverEscFirst() throws {
+    let (routing, picture, toggles, recorder) = try takenByShortcut()
+    picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: [])), isPaste: false)
+    #expect(toggles.all == [.toggleControl])
+    #expect(!recorder.all.contains { if case .key = $0 { true } else { false } })
+    routing.end()
+  }
+
+  @Test("⌘Esc held through taking control switches once and sends nothing, ⌘ let go first")
+  func takeOverCommandFirst() throws {
+    let (routing, picture, toggles, recorder) = try takenByShortcut()
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: [])), isPaste: false)
+    picture.keyUp(with: try event(KeyCode.escape, "\u{1B}", [], isARepeat: false, type: .keyUp))
+    #expect(toggles.all == [.toggleControl])
+    #expect(!recorder.all.contains { if case .key = $0 { true } else { false } })
+    routing.end()
+  }
+
+  @Test("⌘ still held after ⌘Esc took control goes down before a key it modifies, and comes up after it")
+  func takeOverThenCommandKey() throws {
+    let (routing, picture, _, recorder) = try takenByShortcut()
+    picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    let sent = recorder.all.count
+    let command = try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))
+    let down = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
+    let up = try #require(Key(code: KeyCode.c, down: false, modifiers: .command))
+    let commandUp = try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: []))
+    routing.caught(down, isPaste: false)
+    routing.caught(up, isPaste: false)
+    routing.caught(commandUp, isPaste: false)
+    #expect(Array(recorder.all.dropFirst(sent)) == [.key(command), .key(down), .key(up), .key(commandUp)])
+    routing.end()
+  }
+
+  @Test("⌘Esc while controlling gives control back once, sends no Esc, and lets go of the ⌘ that went")
+  func wayOut() throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let window = KeyWindow()
+    let toggles = Recorder<ViewerEvent>()
+    var events = PaneEvents.none
+    events.event = { toggles.record($0) }
+    let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: ManualClock(),
+      catchesKeys: { false },
+      heldFlags: { [] }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    let command = try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))
+    routing.caught(command, isPaste: false)
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false)))
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: true)))
+    var watching = PreviewStates.controlling
+    watching.mode = .watching
+    routing.route(watching, covered: false)
+    picture.keyUp(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: [])), isPaste: false)
+    #expect(toggles.all == [.toggleControl])
+    let keys = recorder.all.filter { if case .key = $0 { true } else { false } }
+    #expect(keys == [.key(command)])
+    #expect(recorder.all.last == .letGo(LetGo()))
+    routing.end()
+  }
+
+  // A visit whose control ⌘Esc took through the picture, ⌘ and Esc still down, its repeat come too.
+  private func takenByShortcut() throws -> (PaneInput, PictureView, Recorder<ViewerEvent>, Recorder<InputMessage>) {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let window = KeyWindow()
+    let toggles = Recorder<ViewerEvent>()
+    var events = PaneEvents.none
+    events.event = { toggles.record($0) }
+    let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: ManualClock(),
+      catchesKeys: { false },
+      heldFlags: { NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08) }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false)))
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: true)))
+    return (routing, picture, toggles, recorder)
+  }
+
   // A visit controlled through the picture, no keys caught by a tap, with repeats on a clock the test moves.
   private func controlling(in window: KeyWindow = KeyWindow()) throws -> (
     PaneInput, Recorder<InputMessage>, ManualClock
