@@ -38,7 +38,7 @@ struct KeyRowTray<Key: View>: View {
         keys(nil)
       }
     }
-    .glassCard(radius: KeyRowLayout.trayCorner)
+    .glassCardApart(radius: KeyRowLayout.trayCorner)
   }
 
   // Its lines, padded, each key telling its touch where `waiting` is given.
