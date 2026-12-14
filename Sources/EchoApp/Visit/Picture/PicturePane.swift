@@ -230,6 +230,11 @@ final class PicturePane: NSView {
     relayOut()
   }
 
+  /// Whether a key that went to the other Mac is still down there, so the menu named for it sends no command.
+  var holdsKeys: Bool {
+    input.holdsKeys
+  }
+
   /// One of the Mac's commands, from the menu named for it: sent once with its own keys alone, while control reaches
   /// the other Mac.
   ///

@@ -25,14 +25,25 @@ extension Visit {
     current.trailing
   }
 
-  /// The items of the menu named for this visit's Mac, as a Mac's menu bar shows them, while the visit is under way.
-  package var macItems: MacItemsState? {
+  /// The items of the menu named for this visit's Mac, as a Mac's menu bar shows them, while the visit is under way:
+  /// greyed out while something covers the picture, and while a key that went to the Mac is still held.
+  ///
+  /// - Parameter holding: Whether a key that went to the Mac is still held.
+  /// - Returns: The items; nil without a visit under way.
+  package func macItems(holding: Bool) -> MacItemsState? {
     guard macMenuName != nil else {
       return nil
     }
     let chrome = current
     // A Mac's menu bar draws a menu's title as words alone.
-    return MacItemsPresenter.state(name: chrome.name, symbol: "", viewer: state.menu(chrome), recording: false)
+    return MacItemsPresenter.state(
+      name: chrome.name,
+      symbol: "",
+      viewer: state.menu(chrome),
+      recording: false,
+      covered: covered,
+      holding: holding
+    )
   }
 
   /// Does what the person asks of the visit: on its header, its messages, or the picture.

@@ -5,20 +5,43 @@ import EchoUI
 /// The menu named for the visited Mac in the main menu, while a visit is under way, as iOS's menu bar has it: Switch
 /// Apps, Spotlight and the Mac's commands, each sent with its own keys alone, so each is a click away while macOS keeps
 /// its key, as with system shortcuts off; greyed out under the reason while they can't reach the Mac; and the way out.
-/// None has a key: while controlling, every key goes to the other Mac anyway. The menu keeps this as its delegate and
-/// its item's represented object, since a delegate is held weakly.
+/// None has a key: while controlling, every key goes to the other Mac anyway. The item that opens it keeps it as its
+/// represented object, since a menu holds its delegate weakly, and it keeps nothing that keeps it: it goes with the
+/// main menu.
 final class MacMenu: NSObject, NSMenuDelegate {
-  /// The main menu's item that opens it, named for the Mac, hidden without a visit.
-  let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   private let actions: MainMenuActions
   private let reason = NSMenuItem.sectionHeader(title: "")
 
-  /// Builds the menu.
+  private init(_ actions: MainMenuActions) {
+    self.actions = actions
+  }
+
+  /// The main menu's item that opens the menu, named for the Mac, hidden without a visit.
   ///
   /// - Parameter actions: What its items read and do.
-  init(_ actions: MainMenuActions) {
-    self.actions = actions
-    super.init()
+  /// - Returns: The item.
+  static func item(_ actions: MainMenuActions) -> NSMenuItem {
+    let mac = MacMenu(actions)
+    let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    item.submenu = mac.menu()
+    item.representedObject = mac
+    follow(actions.macName) { [weak item] name in
+      item?.title = name ?? ""
+      item?.submenu?.title = name ?? ""
+      item?.isHidden = name == nil
+    }
+    return item
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    let why = actions.macItems()?.reason
+    reason.title = why ?? ""
+    reason.isHidden = why == nil
+  }
+
+  // The menu: the reason, the Mac's items, and the way out.
+  private func menu() -> NSMenu {
+    let actions = actions
     let menu = NSMenu()
     menu.delegate = self
     menu.addItem(reason)
@@ -37,18 +60,6 @@ final class MacMenu: NSObject, NSMenuDelegate {
         action: actions.leave
       )
     )
-    item.submenu = menu
-    item.representedObject = self
-    follow(actions.macName) { [item] name in
-      item.title = name ?? ""
-      item.submenu?.title = name ?? ""
-      item.isHidden = name == nil
-    }
-  }
-
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    let why = actions.macItems()?.reason
-    reason.title = why ?? ""
-    reason.isHidden = why == nil
+    return menu
   }
 }

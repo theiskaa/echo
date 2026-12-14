@@ -12,6 +12,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies (``WindowItems``).
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
+  ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
@@ -21,7 +22,8 @@ nonisolated enum MobileMenuPresenter {
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
     between: Bool,
-    pointing: TouchMode?
+    pointing: TouchMode?,
+    covered: Bool = false
   ) -> MobileMenuState {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
@@ -55,7 +57,8 @@ nonisolated enum MobileMenuPresenter {
         name: chrome.name,
         symbol: visit.icon.symbol,
         viewer: viewer,
-        recording: keys.recording
+        recording: keys.recording,
+        covered: covered
       ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,

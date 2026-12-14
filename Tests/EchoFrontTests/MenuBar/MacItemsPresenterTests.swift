@@ -33,6 +33,21 @@ struct MacItemsPresenterTests {
     #expect(items.reason == MacMenuWords.paused)
   }
 
+  @Test("the Mac's items don't apply while something covers the picture, nor while a key sent there is still held")
+  func coveredOrHolding() {
+    let covered = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false, covered: true)
+    #expect(!covered.sends)
+    #expect(covered.reason == MacMenuWords.covered)
+    let holding = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false, holding: true)
+    #expect(!holding.sends)
+    #expect(holding.reason == MacMenuWords.holding)
+    var watching = live
+    watching.sends = false
+    watching.controlling = false
+    #expect(MacItemsPresenter.reason(watching, recording: false, covered: true) == MacMenuWords.covered)
+    #expect(MacItemsPresenter.reason(watching, recording: false, holding: true) == MacMenuWords.watching)
+  }
+
   @Test("the menu offers what this device keeps or may keep: Find, ⌘B, Close, Minimize, Hide, Quit and ⇧⌘5")
   func commands() {
     let written = MacItemsPresenter.commands.map(MacCommandKeys.written)

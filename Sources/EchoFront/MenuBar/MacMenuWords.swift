@@ -24,6 +24,14 @@ package enum MacMenuWords {
     localized: "Waiting for the picture",
     comment: "Menu named for the Mac: why its commands are greyed out while the picture is paused or not yet shown"
   )
+  package static let covered = String(
+    localized: "Go back to the picture to use these",
+    comment: "Menu named for the Mac: why its commands are greyed out while Settings covers the picture"
+  )
+  package static let holding = String(
+    localized: "Let go of the keys to use these",
+    comment: "Menu named for the Mac: why its commands are greyed out while a key sent to the Mac is still held"
+  )
   package static let recording = String(
     localized: "Not while a shortcut is recorded",
     comment: "Menu named for the Mac: why its commands are greyed out while Settings records a shortcut"

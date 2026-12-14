@@ -181,7 +181,7 @@ final class MobileController {
     )
     owner = self
     follow { [weak self] in
-      self.map { $0.pictureCovered || $0.savingOpen } ?? false
+      self?.inputCovered ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
@@ -366,7 +366,8 @@ final class MobileController {
       keys: keysChoice,
       keyboard: keyboardItem,
       between: stage?.pane.between ?? false,
-      pointing: stage?.pane.input.touchMode
+      pointing: stage?.pane.input.touchMode,
+      covered: inputCovered
     )
   }
 
@@ -1297,6 +1298,11 @@ final class MobileController {
   // the one in front in a window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
     listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen || scanSheet.isUp
+  }
+
+  // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
+  private var inputCovered: Bool {
+    pictureCovered || savingOpen
   }
 
   // What decides the still on the home's card: the card in sight, the scene active, no sheet over the home, and

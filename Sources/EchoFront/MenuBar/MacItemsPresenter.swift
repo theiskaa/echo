@@ -17,9 +17,18 @@ package enum MacItemsPresenter {
   ///   - symbol: The symbol of the Mac's icon.
   ///   - viewer: The visit as the View menu has it; nil with none to say.
   ///   - recording: Whether Settings records a shortcut, when no key goes anywhere.
+  ///   - covered: Whether something covers the picture, as Settings or the list of Macs, when nothing goes to the Mac.
+  ///   - holding: Whether a key that went to the Mac is still held, which would change a command's keys there.
   /// - Returns: The items, which apply only while they reach the Mac.
-  package static func state(name: String, symbol: String, viewer: ViewerMenuState?, recording: Bool) -> MacItemsState {
-    let reason = reason(viewer, recording: recording)
+  package static func state(
+    name: String,
+    symbol: String,
+    viewer: ViewerMenuState?,
+    recording: Bool,
+    covered: Bool = false,
+    holding: Bool = false
+  ) -> MacItemsState {
+    let reason = reason(viewer, recording: recording, covered: covered, holding: holding)
     return MacItemsState(
       name: name,
       symbol: symbol,
@@ -36,13 +45,26 @@ package enum MacItemsPresenter {
   /// - Parameters:
   ///   - viewer: The visit as the View menu has it; nil with none to say.
   ///   - recording: Whether Settings records a shortcut.
+  ///   - covered: Whether something covers the picture.
+  ///   - holding: Whether a key that went to the Mac is still held.
   /// - Returns: The reason; nil while they reach the Mac.
-  package static func reason(_ viewer: ViewerMenuState?, recording: Bool) -> String? {
+  package static func reason(
+    _ viewer: ViewerMenuState?,
+    recording: Bool,
+    covered: Bool = false,
+    holding: Bool = false
+  ) -> String? {
     if recording {
       return MacMenuWords.recording
     }
+    if covered {
+      return MacMenuWords.covered
+    }
     guard let viewer, !viewer.sends else {
-      return viewer == nil ? MacMenuWords.watching : nil
+      if viewer == nil {
+        return MacMenuWords.watching
+      }
+      return holding ? MacMenuWords.holding : nil
     }
     if viewer.controlling || !viewer.connected {
       return MacMenuWords.paused

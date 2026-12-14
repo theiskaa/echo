@@ -53,7 +53,8 @@ struct MobileMenuPresenterTests {
     visit: VisitShown?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
-    pointing: TouchMode? = nil
+    pointing: TouchMode? = nil,
+    covered: Bool = false
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: viewer,
@@ -61,7 +62,8 @@ struct MobileMenuPresenterTests {
       keys: keys,
       keyboard: keyboard,
       between: false,
-      pointing: pointing
+      pointing: pointing,
+      covered: covered
     )
   }
 
@@ -175,6 +177,20 @@ struct MobileMenuPresenterTests {
     let mac = try #require(menu(viewer: paused, visit: visit(.connected(watching))).mac)
     #expect(!mac.items.sends)
     #expect(mac.items.reason == MacMenuWords.paused)
+  }
+
+  @Test("while Settings or the list of Macs covers the picture, the Mac's menu is greyed out and says to go back")
+  func macMenuGreyWhileCovered() throws {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    controlling.sends = true
+    let mac = try #require(menu(viewer: controlling, visit: visit(.connected(watching)), covered: true).mac)
+    #expect(!mac.items.sends)
+    #expect(mac.items.reason == MacMenuWords.covered)
+    #expect(mac.leave == visit(.connected(watching)).chrome.trailing)
   }
 
   @Test("View gains Show Keyboard as it is given while a visit is under way, and not once it ended")

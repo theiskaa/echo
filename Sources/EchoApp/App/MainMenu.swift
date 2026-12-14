@@ -23,7 +23,7 @@ enum MainMenu {
         fillWindowView(view, actions)
       }
     )
-    menu.addItem(MacMenu(actions).item)
+    menu.addItem(MacMenu.item(actions))
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
     NSApplication.shared.windowsMenu = window.submenu

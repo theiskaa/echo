@@ -309,6 +309,18 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("the pane holds keys while a key that went to the Mac is down there, so the menu named for it greys out")
+  func holdsKeysWhileDown() throws {
+    let (routing, _, _) = try controlling()
+    #expect(!routing.holdsKeys)
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
+    routing.caught(shift, isPaste: false)
+    #expect(routing.holdsKeys)
+    routing.caught(try #require(Key(code: KeyCode.leftShift, down: false, modifiers: [])), isPaste: false)
+    #expect(!routing.holdsKeys)
+    routing.end()
+  }
+
   @Test("⌘W held on a Mac viewer goes once, never repeating to close one window after another, while ⇧→ repeats")
   func commandHeldGoesOnce() async throws {
     let (routing, recorder, clock) = try controlling()

@@ -76,6 +76,19 @@ struct MainMenuTests {
     #expect(ran == [.quitApp])
   }
 
+  @Test("the menu named for the Mac goes with the main menu, keeping nothing that keeps it")
+  func macMenuGoesWithTheMainMenu() throws {
+    weak var mac: MacMenu?
+    weak var item: NSMenuItem?
+    autoreleasepool {
+      let menu = MainMenu.make(actions())
+      item = menu.items.first { $0.submenu?.delegate is MacMenu }
+      mac = item?.submenu?.delegate as? MacMenu
+    }
+    #expect(item == nil)
+    #expect(mac == nil)
+  }
+
   private func actions(
     viewer: @escaping () -> ViewerMenuState? = { nil },
     macName: @escaping @MainActor () -> String? = { nil },

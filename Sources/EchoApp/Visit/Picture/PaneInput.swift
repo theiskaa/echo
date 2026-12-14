@@ -53,6 +53,12 @@ final class PaneInput {
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
 
+  /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
+  /// would carry it, so none goes (``send(letter:code:modifiers:)``).
+  var holdsKeys: Bool {
+    !sentDown.isEmpty
+  }
+
   /// Creates the routing for `picture`.
   ///
   /// - Parameters:

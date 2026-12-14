@@ -287,6 +287,23 @@ struct VisitTests {
     #expect(visit.macMenuName == "Studio")
   }
 
+  @Test("the Mac's items say to go back to the picture while it is covered, and to let go while a key is held")
+  func macItemsCoveredOrHolding() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    try await mac.letIn()
+    await eventually { visit.shown?.letIn == true }
+    #expect(visit.macItems(holding: false)?.reason != MacMenuWords.covered)
+    visit.cover(true)
+    #expect(visit.macItems(holding: false)?.reason == MacMenuWords.covered)
+    #expect(visit.macItems(holding: true)?.sends == false)
+    visit.cover(false)
+    #expect(visit.macItems(holding: false)?.reason != MacMenuWords.covered)
+  }
+
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")
   func scanned() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
