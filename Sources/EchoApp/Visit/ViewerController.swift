@@ -70,7 +70,8 @@ final class ViewerController {
         present: { asks.present() },
         download: { asks.download() },
         changed: { asks.changed() },
-        firstPicture: nil
+        firstPicture: nil,
+        soundOutput: .live
       )
     )
     self.visit = visit

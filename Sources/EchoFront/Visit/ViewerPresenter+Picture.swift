@@ -131,6 +131,7 @@ extension ViewerPresenter {
     case .allowed:
       state.note = facts.passingNote
     }
+    state.sound = sound(watching.sound, name: facts.name)
     if let saving = facts.saving {
       state.saving = savingMark(saving, here: facts.here)
       state.savingCard = savingCard(saving, name: facts.name, here: facts.here)

@@ -29,14 +29,14 @@ extension ViewerSession {
         // Sound is asked only of a Mac that welcomed again, which drops an ask it doesn't read.
         if !welcomed {
           welcomed = true
-          hearSound.yield(.welcomed)
+          hearSound(.welcomed)
         }
         continue
       }
       // The second welcome comes as the viewer is let in, before the session takes its streams; all else comes from the
       // session, the first word of a Mac from before the second welcome too.
       if !spoken.hasEnded, !welcomed {
-        hearSound.yield(.spoke)
+        hearSound(.spoke)
       }
       spoken.finish()
       if case .clockProbe(let probe) = message {
@@ -56,7 +56,7 @@ extension ViewerSession {
         tailnet.heard(routes)
       }
       if case .sound(let state) = message {
-        hearSound.yield(.answered(state))
+        hearSound(.answered(state))
         continue
       }
       if try heard(message) {

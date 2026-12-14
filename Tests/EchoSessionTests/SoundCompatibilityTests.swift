@@ -54,6 +54,7 @@ struct SoundCompatibilityTests {
     // That build welcomes once, then its session speaks.
     try await host.welcome(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [])))
+    await eventually { Self.sound(states) == .off }
     session.wantSound(true)
     await eventually { Self.sound(states) == .unavailable }
     // Read as that build reads, past the press: an ask would be refused here, and the test end on it.
@@ -79,6 +80,7 @@ struct SoundCompatibilityTests {
     try await host.welcomeAgain(as: "work")
     // It reads every message and answers only probes, as a build that drops kinds it doesn't know.
     host.answer()
+    await eventually { Self.sound(states) == .off }
     session.wantSound(true)
     await eventually { Self.sound(states) == .starting }
     // The wait for its answer runs out in steps, each answered, so the link never looks silent.

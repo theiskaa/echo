@@ -39,6 +39,8 @@ package struct VisitFront: Sendable {
   /// Keeps the Macs on a Mac's tailnet that it handed over, with its key, for a device that can't read Tailscale
   /// itself; nil, as on a Mac, where the device reads its own and never asks.
   package var tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)?
+  /// The speaker the other Mac's sound plays on, once the person asks for it.
+  package var soundOutput: SoundOutput
 
   /// Creates the front from its parts.
   ///
@@ -58,6 +60,7 @@ package struct VisitFront: Sendable {
   ///   - changed: Called after a visit moves on.
   ///   - firstPicture: Given how long a visit took to its first picture; nil where nothing counts it.
   ///   - tailnetMacs: Keeps the Macs on a Mac's tailnet that it handed over; nil, as on a Mac, for none asked.
+  ///   - soundOutput: The speaker the other Mac's sound plays on; none unless said, where nothing is ever heard.
   package init(
     identity: Identity,
     store: PairedMacsStore,
@@ -73,7 +76,8 @@ package struct VisitFront: Sendable {
     download: (@MainActor @Sendable () -> Void)?,
     changed: @escaping @MainActor @Sendable () -> Void,
     firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?,
-    tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil
+    tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
+    soundOutput: SoundOutput = .none
   ) {
     self.identity = identity
     self.store = store
@@ -90,5 +94,6 @@ package struct VisitFront: Sendable {
     self.changed = changed
     self.firstPicture = firstPicture
     self.tailnetMacs = tailnetMacs
+    self.soundOutput = soundOutput
   }
 }

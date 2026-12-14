@@ -15,6 +15,13 @@ extension ViewerSession {
   func run(_ link: Link, name: String, standby: Standby? = nil) async throws(LinkError) -> Link? {
     stayAwake()
     defer { letSleep() }
+    // The link's sound hears from before the person can see it, so a press as soon as the picture shows is kept.
+    let (sounds, line) = AsyncStream<SoundEvent>.makeStream()
+    soundLine.withLock { $0 = line }
+    defer {
+      soundLine.withLock { $0 = nil }
+      line.finish()
+    }
     // Silence counts from here, not from pairing, which may take the person a while.
     liveness.admitted(at: elapsed())
     watching = Watching(name: name, key: link.peer, interface: link.interface)
@@ -22,7 +29,7 @@ extension ViewerSession {
     publish()
     fetching = fetches?.begin()
     do {
-      return try await lanes(link, standby: standby)
+      return try await lanes(link, sounds: sounds, standby: standby)
     } catch {
       endSilence(.ended)
       Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
@@ -32,7 +39,11 @@ extension ViewerSession {
 
   // Every lane of the session, until one ends it or a standby takes over. Each lane throws only a ``LinkError``; the
   // task group's own type can't say so.
-  private func lanes(_ link: Link, standby: Standby?) async throws(LinkError) -> Link? {
+  private func lanes(
+    _ link: Link,
+    sounds: AsyncStream<SoundEvent>,
+    standby: Standby?
+  ) async throws(LinkError) -> Link? {
     let frames = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
@@ -69,7 +80,9 @@ extension ViewerSession {
           }
         }
         add { try await Self.probe(link, every: self.clock) }
-        add { try await self.listen(link) }
+        let hearing = Hearing(output: soundOutput)
+        add { try await self.listen(link, sounds, hearing: hearing) }
+        add { await self.hear(link, hearing) }
         add { await self.keepRoutes(for: link) }
         add { try await self.receive(link, into: frames) }
         add { try await self.sendInput(on: link) }

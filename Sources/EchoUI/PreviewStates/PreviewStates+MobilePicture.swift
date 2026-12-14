@@ -36,6 +36,7 @@
       chrome.statsLines = []
       chrome.controlNote.keys = "⌘ /"
       chrome.modeHint = "Switches to Watch  ⌘/"
+      chrome.sound = SoundButtonState(look: .muted, label: "Hear Studio")
       return chrome
     }
 
@@ -168,6 +169,7 @@
     static var mobileControlling: MobileMainState {
       var chrome = mobileControlled
       chrome.status = "Controlling"
+      chrome.sound = SoundButtonState(look: .playing, label: "Mute Studio")
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
     }
 

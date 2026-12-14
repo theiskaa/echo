@@ -160,6 +160,7 @@ extension Visit {
       tailnetMacs: front.tailnetMacs.map { _ in tailnets },
       transfers: files?.transfers,
       fetches: files?.fetches,
+      soundOutput: front.soundOutput,
       dial: front.dial,
       awake: front.awake,
       report: { report.yield(.state($0)) }

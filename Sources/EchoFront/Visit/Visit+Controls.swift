@@ -56,6 +56,8 @@ extension Visit {
       files?.cancel()
     case .bringFiles:
       files?.bring(since: input?.count ?? 0)
+    case .toggleSound:
+      session?.wantSound(current.sound?.isOn != true)
     }
   }
 
@@ -64,6 +66,11 @@ extension Visit {
   /// - Parameter viewport: The viewport shown now.
   package func resize(_ viewport: Viewport) {
     session?.resize(viewport)
+  }
+
+  /// Mutes the other Mac's sound, as when the app leaves the screen: the person presses the speaker to hear it again.
+  package func muteSound() {
+    session?.wantSound(false)
   }
 
   /// The person clicked the picture while watching, so Control bounces once.
