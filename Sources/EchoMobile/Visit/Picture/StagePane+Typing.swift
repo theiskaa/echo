@@ -62,6 +62,9 @@ extension StagePane {
   ///
   /// - Parameter region: The caret; nil where the app won't say.
   func caretHeard(_ region: Region?) {
+    if region != nil {
+      input.clickAim.forget()
+    }
     caret = region.map {
       CGRect(
         x: Pointer.share($0.x),
@@ -129,6 +132,9 @@ extension StagePane {
     }
     mapAsked = false
     keyboardUp = false
+    if byPerson {
+      input.clickAim.forget()
+    }
     if fit != nil, let back = typingZoom.keyboardWent(byPerson: byPerson) {
       zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
     }
@@ -149,7 +155,8 @@ extension StagePane {
     guard zoomsToType, let fit else {
       return
     }
-    let anchor = TypingZoom.anchor(caret: aimedCaret, click: place, pointer: input.pointerPoint(in: Self.unit))
+    let click = input.clickAim.place ?? place
+    let anchor = TypingZoom.anchor(caret: caret, click: click, pointer: input.pointerPoint(in: Self.unit))
     if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit) {
       zoomTyping(target, about: anchor, middle: anchor)
     }

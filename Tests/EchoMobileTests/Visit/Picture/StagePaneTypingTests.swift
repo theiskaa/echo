@@ -151,7 +151,9 @@ struct StagePaneTypingTests {
     #expect(followed.all.isEmpty)
   }
 
-  @Test("an app that tells no caret has a field about the place clicked followed from the first key typed soon after")
+  @Test(
+    "an app that tells no caret has a field about the place clicked followed from a key typed soon after, until focus moves"
+  )
   func clickFollowedWithoutCaret() throws {
     let clock = ManualClock()
     let (pane, _) = pane(clock: clock)
@@ -170,6 +172,9 @@ struct StagePaneTypingTests {
     #expect(abs(field.midX - 0.5) < 0.0001)
     #expect(abs(field.midY - at.y / picture.height) < 0.0001)
     #expect(abs(field.width - ClickAim.field.width / picture.width) < 0.0001)
+    pane.heard(Focus(window: nil, caret: nil, field: .unknown, turn: 1))
+    pane.input.send(.text(try #require(TypedText("c"))))
+    #expect(followed.all.count == 1)
     pane.input.press(Click.primary, at: .zero, in: picture, time: .seconds(3), by: .keyOrClick, reach: 4)
     pane.input.release(Click.primary, at: .zero, in: picture)
     clock.advance(by: .seconds(20))

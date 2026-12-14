@@ -4,7 +4,7 @@ import Testing
 @testable import EchoMobile
 
 struct ClickAimTests {
-  // Studio's display, 1,440 by 900 points, on which the box is a sixth of the width and 32 points tall.
+  // Studio's display, 1,440 by 900 points, on which the box is a ninth of the width and 32 points tall.
   private let display = CGSize(width: 1440, height: 900)
   private let place = CGPoint(x: 0.5, y: 0.9)
 
@@ -16,7 +16,8 @@ struct ClickAimTests {
     let box = try #require(aim.box(on: display))
     #expect(abs(box.midX - place.x) < 0.0001)
     #expect(abs(box.midY - place.y) < 0.0001)
-    #expect(abs(box.width - 240.0 / 1440) < 0.0001)
+    #expect(abs(box.width - 160.0 / 1440) < 0.0001)
+    #expect(aim.place == place)
     #expect(abs(box.height - 32.0 / 900) < 0.0001)
   }
 
@@ -40,14 +41,28 @@ struct ClickAimTests {
     #expect(aim.box(on: display) == nil)
   }
 
-  @Test("a box about a click at the display's corner stays inside the display")
+  @Test("a box about a click at the display's corner is cut to the display, and the place clicked stays in it")
   func insideTheDisplay() throws {
     var aim = ClickAim()
-    aim.clicked(CGPoint(x: 1, y: 1), at: .zero)
+    let corner = CGPoint(x: 0.995, y: 0.999)
+    aim.clicked(corner, at: .zero)
     aim.typed(at: .zero)
     let box = try #require(aim.box(on: display))
     #expect(abs(box.maxX - 1) < 0.0001)
     #expect(abs(box.maxY - 1) < 0.0001)
+    #expect(box.contains(corner))
+  }
+
+  @Test("focus newly placed forgets a place typed at, as Tab moves on from it, and keeps one not yet typed at")
+  func focusMoved() {
+    var aim = ClickAim()
+    aim.clicked(place, at: .zero)
+    aim.focusMoved()
+    aim.typed(at: .seconds(1))
+    #expect(aim.place == place)
+    aim.focusMoved()
+    #expect(aim.place == nil)
+    #expect(aim.box(on: display) == nil)
   }
 
   @Test("a place forgotten, or a display of no known size, aims at nothing")

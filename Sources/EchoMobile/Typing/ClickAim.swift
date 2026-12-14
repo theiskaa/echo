@@ -1,16 +1,16 @@
 import CoreGraphics
 
-/// Where the zoom to type aims while the Mac names no caret, as in an app whose fields it can't read: a box a one-line
-/// field's size about the place the person last clicked, once typing starts soon after that click, as the keyboard
-/// comes or a key goes, and for as long as they type there, until they click again. A caret the Mac names always comes
-/// first. Pure.
+/// Where the zoom to type aims while the Mac names no caret, as in an app whose fields it can't read: the place the
+/// person last clicked, and a box a short field's size about it, once typing starts soon after that click, as the
+/// keyboard comes or a key goes, and for as long as they type there, until they click again, focus moves on from
+/// where they typed, or they put the keyboard away. A caret the Mac names always comes first, and forgets it. Pure.
 nonisolated struct ClickAim {
   /// How long after a click typing may start and still be taken as typing where it clicked: time to bring the keyboard
   /// and begin. A starting value, not measured.
   static let within = Duration.seconds(10)
-  /// The box's size, in the Mac's points: a one-line message field's, so the zoom shows some of the field each side of
-  /// the place clicked.
-  static let field = CGSize(width: 240, height: 32)
+  /// The box's size, in the Mac's points: a short one-line field's, so the zoom shows some of the field each side of
+  /// the place clicked, and all of it on a phone at twice the Mac's size.
+  static let field = CGSize(width: 160, height: 32)
 
   // The place last clicked, as shares of the display, and when.
   private var click: (place: CGPoint, at: Duration)?
@@ -37,28 +37,38 @@ nonisolated struct ClickAim {
     aimed = now - click.at <= Self.within
   }
 
-  /// The place clicked is forgotten, as the display or the visit changed.
+  /// The place clicked is forgotten, as the display or the visit changed, the Mac named a caret, or the person put
+  /// the keyboard away.
   mutating func forget() {
     click = nil
     aimed = false
   }
 
-  /// The box to aim at, as shares of the display, kept inside it; nil unless typing started soon after the last
-  /// click.
+  /// Focus was newly placed on the Mac: typed at, the place clicked is forgotten, as focus moved on from it, as by
+  /// Tab; not yet typed at, it stays, as the click itself newly places focus.
+  mutating func focusMoved() {
+    if aimed {
+      forget()
+    }
+  }
+
+  /// The place clicked, as shares of the display, once typing started soon after it; nil otherwise.
+  var place: CGPoint? {
+    aimed ? click?.place : nil
+  }
+
+  /// The box to aim at, as shares of the display: about the place clicked, cut to the display, so the place is always
+  /// in it; nil unless typing started soon after the last click.
   ///
   /// - Parameter display: The display's size in the Mac's points; nil while unknown.
   /// - Returns: The box.
   func box(on display: CGSize?) -> CGRect? {
-    guard aimed, let click, let display, display.width > 0, display.height > 0 else {
+    guard let place, let display, display.width > 0, display.height > 0 else {
       return nil
     }
-    let width = min(Self.field.width / display.width, 1)
-    let height = min(Self.field.height / display.height, 1)
-    return CGRect(
-      x: min(max(click.place.x - width / 2, 0), 1 - width),
-      y: min(max(click.place.y - height / 2, 0), 1 - height),
-      width: width,
-      height: height
-    )
+    let width = Self.field.width / display.width
+    let height = Self.field.height / display.height
+    let box = CGRect(x: place.x - width / 2, y: place.y - height / 2, width: width, height: height)
+    return box.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
   }
 }
