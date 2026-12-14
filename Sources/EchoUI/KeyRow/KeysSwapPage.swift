@@ -16,6 +16,6 @@ struct KeysSwapPage: ViewModifier {
       .opacity(shows ? 1 : .zero)
       .offset(y: shows || reduceMotion ? .zero : (waitsAbove ? -Motion.keysSwapRise : Motion.keysSwapRise))
       .allowsHitTesting(shows)
-      .accessibilityHidden(!shows)
+      .environment(\.keysPageHidden, !shows)
   }
 }

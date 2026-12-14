@@ -27,6 +27,7 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
+  @Environment(\.keysPageHidden) private var pageHidden
 
   var body: some View {
     pressable
@@ -48,6 +49,7 @@ struct KeyRowKeyFace: View {
       .accessibilityShowsLargeContentViewer {
         largeContent
       }
+      .accessibilityHidden(pageHidden)
   }
 
   // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word or a
