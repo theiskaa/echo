@@ -275,7 +275,8 @@ extension ModelledLink {
       let waits = measured.map { Double($0.taken - $0.encodedAt) / 1e6 }
       let arrivals = measured.map(\.arrived)
         .sorted()
-      let gaps = zip(arrivals, arrivals.dropFirst()).map { Double($1 - $0) / 1e6 }
+      let pairs = zip(arrivals, arrivals.dropFirst())
+      let gaps = pairs.map { Double($1 - $0) / 1e6 }
       return Run(
         framesPerSecond: Double(measured.count) / (Double(end - half) / 1e9),
         delay: Self.median(delays) ?? .infinity,
