@@ -38,6 +38,8 @@ struct FrameSchedule {
   // When the newest capture waiting came.
   private var arrived: UInt64?
   private var encoding = false
+  // The coarse parts the new picture being encoded goes over finer, which it so sharpens.
+  private var refining = 0
   private(set) var keyNext = true
   // Kept for the next session, which hasn't said what it shows.
   private var held = false
@@ -203,12 +205,16 @@ struct FrameSchedule {
         return .wait(until: due)
       }
       let area = keyNext ? pixels : changed
-      let qp =
+      // A key frame makes the whole picture anew; a small change may go over coarse parts finer, which it pays for.
+      let choice =
         keyNext
-        ? quality.keyQP(pixels: pixels, bytesPerSecond: rate) : quality.qp(changed: changed, bytesPerSecond: rate)
-      guard pacer.mayEncode(quality.predicted(changed: area, qp: qp), at: now) else {
+        ? (qp: quality.keyQP(pixels: pixels, bytesPerSecond: rate), refines: nil)
+        : quality.qp(changed: changed, over: sharpening.coarse, bytesPerSecond: rate)
+      let qp = choice.qp
+      guard pacer.mayEncode(quality.predicted(changed: area, qp: qp, over: choice.refines), at: now) else {
         return .wait(until: pacer.nextOverdue(after: now))
       }
+      refining = choice.refines?.area ?? 0
       encoding = true
       waiting = nil
       arrived = nil
@@ -264,12 +270,17 @@ struct FrameSchedule {
       sharpening.stepped(to: qp, at: lastStep ?? at)
     } else {
       let area = key ? pixels : changed
-      // A key frame costs more than changes over the same area; it would teach the cost of something else.
+      // A key frame costs more than changes over the same area; it would teach the cost of something else. A picture
+      // that went over coarse parts finer covered them too.
       if !key {
-        quality.learn(bytes: bytes, changed: area, qp: qp)
+        quality.learn(bytes: bytes, changed: min(pixels, area + refining), qp: qp)
+      }
+      if refining > 0 {
+        sharpening.refined(to: qp)
       }
       sharpening.sent(qp: qp, area: area, of: pixels, at: at)
     }
+    refining = 0
   }
 
   /// The encoder dropped the frame of the last step; a new picture waits again, unless a newer one took its place.
@@ -279,6 +290,7 @@ struct FrameSchedule {
   ///   - changed: What its picture changed.
   mutating func failed(_ step: Step, changed: Int) {
     encoding = false
+    refining = 0
     if case .new(_, let key) = step {
       waiting = min(pixels, (waiting ?? 0) + changed)
       keyNext = keyNext || key

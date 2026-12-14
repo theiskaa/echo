@@ -50,6 +50,17 @@ struct Sharpening {
     coarse = (max(qp, earlier.qp), min(pixels, earlier.area + area))
   }
 
+  /// A new picture went at `qp`, finer than the coarse parts: the encoder made them as fine as it, so they are now that
+  /// fine, as after a step, though the picture isn't still.
+  ///
+  /// - Parameter qp: Its quantizer.
+  mutating func refined(to qp: UInt8) {
+    guard let coarse, qp < coarse.qp else {
+      return
+    }
+    self.coarse = qp > QualityRule.finest ? (qp, coarse.area) : nil
+  }
+
   /// A sharpening step went at `qp`: the coarse parts are now that fine.
   ///
   /// - Parameters:

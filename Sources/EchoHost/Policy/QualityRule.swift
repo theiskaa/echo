@@ -56,6 +56,46 @@ struct QualityRule {
     return range.first { predicted(changed: changed, qp: $0) <= budget } ?? Self.coarsest
   }
 
+  /// The quantizer for a new picture over one whose parts went coarser. A small change, a typed letter or the caret,
+  /// would go at the finest, but a frame finer than those parts goes over them too, as the encoder makes every
+  /// unchanged block as fine as the frame: a typed letter over a whole screen last sent at QP 22 cost 189 KB at 18 on
+  /// the link bench, a second of a 200 KB/s link, where at 22 it costs what the letter does. So it goes at the finest
+  /// whose whole cost, the coarse parts with it, fits a sharpening step, and no coarser than those parts are.
+  ///
+  /// - Parameters:
+  ///   - changed: The pixels that changed.
+  ///   - coarse: The coarsest quantizer parts of the picture were last sent at, and how many pixels they cover.
+  ///   - bytesPerSecond: The link's rate.
+  /// - Returns: The quantizer, and the coarse parts it goes over finer, priced in, if it does.
+  func qp(
+    changed: Int,
+    over coarse: (qp: UInt8, area: Int)?,
+    bytesPerSecond: Int
+  ) -> (qp: UInt8, refines: (qp: UInt8, area: Int)?) {
+    let alone = qp(changed: changed, bytesPerSecond: bytesPerSecond)
+    guard let coarse, predicted(changed: changed, qp: Self.finest) <= Self.alwaysSharp, coarse.qp > Self.finest else {
+      return (alone, nil)
+    }
+    let budget = Double(bytesPerSecond) * Double(Sharpening.stepBudget) / 1_000_000_000
+    let range = Self.finest...coarse.qp
+    let qp = range.first { predicted(changed: changed, qp: $0, over: coarse) <= budget } ?? coarse.qp
+    return (qp, qp < coarse.qp ? coarse : nil)
+  }
+
+  /// The predicted size of a new picture over one whose parts went coarser: the parts coarser than it are made as fine.
+  ///
+  /// - Parameters:
+  ///   - changed: The pixels that changed.
+  ///   - qp: The quantizer.
+  ///   - coarse: The coarsest quantizer parts of the picture were last sent at, and how many pixels they cover.
+  /// - Returns: Its size in bytes.
+  func predicted(changed: Int, qp: UInt8, over coarse: (qp: UInt8, area: Int)?) -> Double {
+    guard let coarse, qp < coarse.qp else {
+      return predicted(changed: changed, qp: qp)
+    }
+    return predicted(changed: changed, qp: qp) + predicted(changed: coarse.area, qp: qp) - Self.floor
+  }
+
   /// The quantizer for a key frame: as for a whole new picture, but past ``coarsest`` up to ``keyCoarsest`` when even
   /// that wouldn't fit a slot.
   ///

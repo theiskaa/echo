@@ -11,6 +11,39 @@ struct QualityRuleTests {
     #expect(rule.qp(changed: 40 * 40, bytesPerSecond: LinkEstimate.rates.lowerBound) == QualityRule.finest)
   }
 
+  @Test("a typed letter over a screen last sent coarser goes at the finest whose cost with that screen fits a step")
+  func overCoarse() {
+    let rule = QualityRule()
+    let letter = 40 * 40
+    let rate = 200_000
+    let qp = rule.qp(changed: letter, over: (32, screen), bytesPerSecond: rate).qp
+    let step = Double(rate) * Double(Sharpening.stepBudget) / 1_000_000_000
+    #expect(qp > QualityRule.finest)
+    #expect(qp <= 32)
+    #expect(qp == 32 || rule.predicted(changed: letter, qp: qp, over: (32, screen)) <= step)
+    #expect(qp == QualityRule.finest || rule.predicted(changed: letter, qp: qp - 1, over: (32, screen)) > step)
+  }
+
+  @Test("a typed letter goes at the finest over a screen already that fine, or on a link fast enough to make it so")
+  func overFine() {
+    let rule = QualityRule()
+    let letter = 40 * 40
+    #expect(
+      rule.qp(changed: letter, over: (QualityRule.finest, screen), bytesPerSecond: 200_000).qp == QualityRule.finest
+    )
+    #expect(rule.qp(changed: letter, over: (22, screen), bytesPerSecond: 60_000_000).qp == QualityRule.finest)
+    #expect(rule.qp(changed: letter, over: nil, bytesPerSecond: 200_000).qp == QualityRule.finest)
+  }
+
+  @Test("a change too large to go at the finest anyway is chosen as before, whatever lies coarse")
+  func largeOverCoarse() {
+    let rule = QualityRule()
+    let rate = 2_000_000
+    let choice = rule.qp(changed: screen, over: (44, screen), bytesPerSecond: rate)
+    #expect(choice.qp == rule.qp(changed: screen, bytesPerSecond: rate))
+    #expect(choice.refines == nil)
+  }
+
   @Test("a whole new screen goes at the finest quality that arrives within a 60 Hz slot")
   func newScreen() {
     let rule = QualityRule()
