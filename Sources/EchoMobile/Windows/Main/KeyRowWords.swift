@@ -130,6 +130,16 @@ nonisolated enum KeyRowWords {
           localized: "Nothing copied on this iPad to paste.",
           comment: "Keys row: the tip when Paste sent nothing, as no text is copied on the iPad"
         )
+    case .notText:
+      return phone
+        ? String(
+          localized: "The copy on this iPhone isn't text, so Echo doesn't send it.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as what is copied is a picture or a file"
+        )
+        : String(
+          localized: "The copy on this iPad isn't text, so Echo doesn't send it.",
+          comment: "Keys row: the tip when Paste sent nothing, as what is copied is a picture or a file"
+        )
     case .marked:
       return phone
         ? String(

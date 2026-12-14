@@ -71,6 +71,8 @@ final class StageInput {
   @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
   @ObservationIgnored var lineKept: () -> Bool = { false }
+  /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
+  @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
@@ -489,7 +491,8 @@ final class StageInput {
   }
 
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
-  /// of that ⌘V alone; in Line it is written into the line instead.
+  /// of that ⌘V alone; in Line it is written into the line instead. A new copy that can't go sends nothing, not even
+  /// the ⌘V, which would paste the Mac's older copy in its place, and ``pasteMissed`` says why.
   func paste() {
     // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
     // password field, where nothing waits.
@@ -497,11 +500,25 @@ final class StageInput {
       pasteIntoLine()
       return
     }
-    guard let pasted = keys.paste(), let visit else {
+    guard controlling, let visit else {
+      return
+    }
+    let copy: ClipboardText?
+    switch clipboard.pasting() {
+    case .success(let read):
+      copy = read
+    case .failure(let miss):
+      keys.refusePaste()
+      pasteMissed(miss)
+      return
+    case nil:
+      copy = nil
+    }
+    guard let pasted = keys.paste() else {
       return
     }
     forgetTail()
-    visit.paste(clipboard.pasting(), with: pasted.down)
+    visit.paste(copy, with: pasted.down)
     noted(.key(pasted.down))
     if let up = pasted.up {
       visit.input(.key(up))

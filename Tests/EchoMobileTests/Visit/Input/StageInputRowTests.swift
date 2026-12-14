@@ -165,6 +165,21 @@ struct StageInputRowTests {
     )
   }
 
+  @Test("a ⌘V of a new copy that can't go sends nothing, says why, and the next ⌘V pastes the Mac's own copy")
+  func hardwarePasteMissed() async throws {
+    let (input, sent, _) = controlling(copied: "secret", isPrivate: true)
+    var missed: [PasteMiss] = []
+    input.pasteMissed = { missed.append($0) }
+    let before = sent.all.count
+    input.paste()
+    #expect(sent.all.count == before)
+    #expect(missed == [.marked])
+    input.paste()
+    await eventually { sent.all.count == before + 2 }
+    #expect(try Array(sent.all.dropFirst(before)) == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+    #expect(missed == [.marked])
+  }
+
   @Test("pasting from the Mac's clipboard sends a plain ⌘V and never reads this device's")
   func pasteMacCopy() async throws {
     let (input, sent, board) = controlling(copied: "here")

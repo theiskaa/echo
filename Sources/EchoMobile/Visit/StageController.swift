@@ -150,6 +150,9 @@ final class StageController {
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
     pane.preferred = { preferences.pointingDefault }
+    pane.input.pasteMissed = { [weak self] miss in
+      self?.showPasteMissed(miss)
+    }
     pane.input.lineKept = { [weak visit] in
       visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
     }
@@ -400,8 +403,7 @@ final class StageController {
   private func pasteFromRow() {
     switch pane.input.pasteFromRow() {
     case .missed(let miss):
-      pane.input.haptics.feel(.pasteRefused)
-      pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+      showPasteMissed(miss)
       return
     case .watching:
       return
@@ -415,6 +417,13 @@ final class StageController {
     }
     preferences.pasteTips += 1
     pane.showRowTip(KeyRowPresenter.pasteTip)
+  }
+
+  // A paste sent nothing, as what was copied here couldn't go: felt, and the tip over the keys row says why, with the
+  // way to paste the Mac's own copy instead.
+  private func showPasteMissed(_ miss: PasteMiss) {
+    pane.input.haptics.feel(.pasteRefused)
+    pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
   }
 
   // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,

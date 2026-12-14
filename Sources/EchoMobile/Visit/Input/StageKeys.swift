@@ -417,6 +417,13 @@ final class StageKeys {
     return (down, Key(code: KeyCode.v, down: false, modifiers: held))
   }
 
+  /// The paste UIKit made sends nothing, as a new copy here couldn't go: no V goes down on the Mac, and the V's own up,
+  /// if it comes, is swallowed.
+  func refusePaste() {
+    taken.insert(passedPaste?.code ?? KeyCode.v)
+    passedPaste = nil
+  }
+
   /// What a key of the keys row did, or the row itself: it changes as `change` says, given the modifiers a hardware
   /// keyboard holds, and the keys it returns go to the Mac in order, as a keyboard's do. The row changes whether or not
   /// the person controls the Mac, so its layout keeps up while watching; its keys go only while controlling, and the

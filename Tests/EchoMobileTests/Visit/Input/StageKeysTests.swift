@@ -86,6 +86,18 @@ struct StageKeysTests {
     #expect(sent.all.count == before)
   }
 
+  @Test("a ⌘V whose paste sent nothing never lets its V come up on the Mac, whose down never went")
+  func refusedPasteSwallowsItsUp() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    #expect(keys.began(.test(v, command, "v")) == .passOn)
+    keys.refusePaste()
+    let before = sent.all.count
+    #expect(keys.ended(.test(v, command, "v")) == .handled)
+    #expect(sent.all.count == before)
+  }
+
   @Test("a held key repeats on the keys' clock until it comes up")
   func repeatsOnTheClock() async throws {
     let clock = ManualClock()
