@@ -95,22 +95,16 @@ extension MainWindow {
     }
   }
 
-  /// Moves the window to `target` on the sidebar's slide, then calls `done`.
+  /// Moves the window to `target` on the sidebar's own spring (``NSWindow/slide(to:then:)``), so the two read as one
+  /// move, then calls `done`.
   ///
   /// - Parameters:
   ///   - target: The frame it goes to.
   ///   - done: Called once it is there.
   func move(to target: CGRect, then done: @escaping @MainActor () -> Void) {
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = Motion.slideDuration
-      context.timingFunction = .strong
-      let animator = animator()
-      animator.setFrame(target, display: true)
-    } completionHandler: {
-      MainActor.assumeIsolated { [weak self] in
-        self?.frames.arrive(at: target)
-        done()
-      }
+    slide(to: target) { [weak self] in
+      self?.frames.arrive(at: target)
+      done()
     }
   }
 }

@@ -7,8 +7,9 @@ extension Motion {
   static let arrive = (0.22, 0.9, 0.3, 1.0)
   /// The sidebar hiding or showing, the card's edge and the header's inset with it, and the sidebar sliding over the
   /// card: no bounce, and pressed again mid-way it turns back from where it is. On iOS the keys row comes and goes on
-  /// it, the picture's card gliding to its new fit with the row.
-  static let slide = Animation.spring(duration: slideDuration, bounce: 0)
+  /// it, the picture's card gliding to its new fit with the row. The main window moves on the same spring
+  /// (``slideSpring``).
+  static let slide = Animation.spring(slideSpring)
   /// How long the sidebar slides, which the window growing to a picture's shape takes too, so the two read as one.
   public static let slideDuration = 0.35
   /// How long the picture's room on iOS stays as it is, once the keys row came or went, before the Mac is told the
