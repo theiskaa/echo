@@ -60,7 +60,6 @@ struct KeyRail: View {
       left: state.left,
       middle: state.middle,
       shortcuts: state.shortcuts,
-      swapped: state.swapped,
       right: state.right,
       side: side
     )
@@ -83,13 +82,23 @@ struct KeyRail: View {
     .padding(KeyRowLayout.padding)
   }
 
-  // A cell of the keys' card: its key, or nothing where the shorter page leaves it empty.
-  private func cell(_ key: KeyRowKey?) -> some View {
+  // A cell of the keys' card: its key on each page, or nothing where the shorter page leaves it empty; a key the same
+  // on both stays as they swap.
+  private func cell(_ cell: RailCell) -> some View {
     ZStack {
-      if let key {
-        self.key(key, width: square)
-          .id(key)
-          .transition(Motion.keysSwapPage(still: reduceMotion))
+      if cell.mine == cell.shortcut {
+        if let key = cell.mine {
+          self.key(key, width: square)
+        }
+      } else {
+        if let key = cell.mine {
+          self.key(key, width: square)
+            .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
+        }
+        if let key = cell.shortcut {
+          self.key(key, width: square)
+            .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
+        }
       }
     }
     .frame(width: square, height: square)

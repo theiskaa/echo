@@ -131,18 +131,24 @@ struct KeyRow<Strip: View>: View {
   // The middle's card where every key fits: the page showing, centred in room for the longer, swapping in place.
   private func middle(_ layout: KeyRowFit.Layout, marked: Bool) -> some View {
     ZStack {
-      HStack(spacing: .zero) {
-        ForEach(layout.page(swapped: state.swapped), id: \.self) { each in
-          key(each, width: layout.cell, marked: marked)
-        }
-      }
-      .id(state.swapped)
-      .transition(Motion.keysSwapPage(still: reduceMotion))
+      page(layout.page(swapped: false), cell: layout.cell, marked: marked)
+        .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
+      page(layout.page(swapped: true), cell: layout.cell, marked: marked)
+        .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
     }
     .frame(width: CGFloat(layout.slots) * layout.cell)
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
     .modifier(KeyRowGlassMark(id: .middle))
+  }
+
+  // A page of the middle's keys, centred where it is the shorter.
+  private func page(_ keys: [KeyRowKey], cell: CGFloat, marked: Bool) -> some View {
+    HStack(spacing: .zero) {
+      ForEach(keys, id: \.self) { each in
+        key(each, width: cell, marked: marked)
+      }
+    }
   }
 
   // A key on a card; All Keys opens the list of every key from itself.

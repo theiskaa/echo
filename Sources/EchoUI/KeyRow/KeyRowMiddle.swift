@@ -1,27 +1,22 @@
 import SwiftUI
 
 /// The middle of the keys row where its keys don't all show: a card of the side cards' glass, as wide as its longer
-/// page shows, holding one page of keys that scrolls (``KeyRowMiddlePage``): the person's keys, or, while More has
-/// them swapped in, the shortcut keys. A swap cross-fades the pages in place on the card, which never moves.
+/// page shows, holding its two pages of keys that scroll (``KeyRowMiddlePage``): the person's keys, and the shortcut
+/// keys, which show in their place while More has them swapped in. A swap cross-fades the pages in place on the card
+/// (``KeysSwapPage``), which never moves, and each page keeps where it was scrolled to.
 struct KeyRowMiddle: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
   /// The glass's corner.
   let corner: CGFloat
   let send: (KeyRowEvent) -> Void
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     ZStack {
-      KeyRowMiddlePage(
-        keys: layout.page(swapped: state.swapped),
-        layout: layout,
-        state: state,
-        rests: !state.swapped,
-        send: send
-      )
-      .id(state.swapped)
-      .transition(Motion.keysSwapPage(still: reduceMotion))
+      KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: state, rests: true, send: send)
+        .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
+      KeyRowMiddlePage(keys: layout.page(swapped: true), layout: layout, state: state, rests: false, send: send)
+        .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
     }
     .frame(width: (CGFloat(layout.whole) + layout.cut) * layout.cell)
     .clipped()
