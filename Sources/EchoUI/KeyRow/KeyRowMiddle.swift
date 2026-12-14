@@ -26,14 +26,15 @@ struct KeyRowMiddle: View {
     .modifier(KeyRowGlassMark(id: .middle))
   }
 
-  // The shortcut keys' page: the keys that scroll in the room the pinned ones leave, then the pinned ones.
+  // The shortcut keys' page: the keys that scroll in the room the pinned ones leave, then the pinned ones, all on the
+  // page's one pitch.
   private var shortcuts: some View {
     let room = layout.shortcutsRoom
     return HStack(spacing: .zero) {
       KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: state, rests: false, send: send)
         .frame(width: (CGFloat(room.whole) + room.cut) * room.cell)
       ForEach(state.caps(layout.pinnedShortcuts), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, send: send)
+        KeyRowKeyFace(cap: cap, width: room.cell, height: layout.key, send: send)
           .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
       }
     }

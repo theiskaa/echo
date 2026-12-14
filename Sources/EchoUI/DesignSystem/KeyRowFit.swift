@@ -66,10 +66,22 @@ enum KeyRowFit {
       return Array(page.dropLast(pinnedShortcuts.count))
     }
 
-    /// The room the shortcut keys' page's scrolling keys take: the middle's, less a whole cell for each pinned key.
+    /// The room the shortcut keys' page's scrolling keys take. Where keys are pinned, the page shows whole keys only,
+    /// as many as come nearest a cell each in the middle's room, the pinned ones last: so every key on it stands on one
+    /// pitch, the last as far from the card's end as the first from its start, and none shows cut beside the pinned
+    /// ones, where it would read as a key turned off. The scrolling keys take all but the pinned ones' cells, at that
+    /// pitch, and fade only at their edge as they scroll. Else the middle's room.
     var shortcutsRoom: Layout {
+      let pinned = pinnedShortcuts.count
+      guard pinned > .zero else {
+        return self
+      }
+      let shown = CGFloat(whole) + cut
+      let count = max(shown.rounded(), CGFloat(pinned))
       var room = self
-      room.whole = max(whole - pinnedShortcuts.count, .zero)
+      room.cell = shown * cell / count
+      room.whole = Int(count) - pinned
+      room.cut = .zero
       return room
     }
 
