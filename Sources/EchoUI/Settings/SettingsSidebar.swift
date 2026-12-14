@@ -1,33 +1,64 @@
 import SwiftUI
 
-/// Settings' sidebar, straight on the window's ground under the window buttons: the sections as rows with their icons
-/// in their colours, in groups apart, the chosen one on a raised pill, and the version quietly at the foot.
-/// Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
+/// Settings' sidebar, floating over the pane at the window's side as System Settings' does: the search at its top, the
+/// sections as rows with their icons in their colours, in groups apart, the chosen one in the accent, and the version
+/// quietly at the foot. While something is searched it lists only the sections that match, each with the names on its
+/// page that do under it, or says that nothing does. Always laid out at its whole width, so hiding it cuts it off
+/// rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
   let send: (SettingsEvent) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.groupGap) {
-      ForEach(state.sections, id: \.first?.section) { group in
-        VStack(spacing: 0) {
-          ForEach(group) { row in
-            section(row)
+    VStack(alignment: .leading, spacing: 0) {
+      SettingsSearchField(state: state.search, send: send)
+        .padding(.bottom, SettingsLayout.searchGap)
+      if state.search.isSearching && state.sections.isEmpty {
+        Text(state.search.empty)
+          .font(Typography.sidebarSection)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity)
+      }
+      VStack(alignment: .leading, spacing: SettingsLayout.groupGap) {
+        ForEach(state.sections, id: \.first?.section) { group in
+          VStack(spacing: 0) {
+            ForEach(group) { row in
+              section(row)
+              ForEach(row.found.indices, id: \.self) { index in
+                found(row.found[index], in: row.section)
+              }
+            }
           }
         }
       }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(state.label)
       Spacer(minLength: 0)
       Text(state.version)
         .font(Typography.sidebarVersion)
         .foregroundStyle(.tertiary)
         .padding(SettingsLayout.footInset)
     }
-    .padding(.top, WindowChrome.titleBand)
-    .padding(.horizontal, MainLayout.sidebarInset)
+    .padding(SettingsLayout.sidebarPadding)
+    .background {
+      panel
+    }
+    .padding(SettingsLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(state.label)
+  }
+
+  // The panel it floats on, with its hairline edge and soft shadow.
+  private var panel: some View {
+    let shape = RoundedRectangle(cornerRadius: SettingsLayout.sidebarCorner, style: .continuous)
+    return
+      shape
+      .fill(Palette.settingsSidebar)
+      .overlay {
+        shape
+          .strokeBorder(Palette.settingsSidebarEdge, lineWidth: ControlLayout.hairline)
+      }
+      .elevation(.floating)
   }
 
   private func section(_ row: SettingsSectionRow) -> some View {
@@ -35,15 +66,35 @@ struct SettingsSidebar: View {
       isSelected: row.section == state.selected,
       height: SettingsLayout.sectionRow,
       inset: SettingsLayout.sectionInset,
-      corner: SettingsLayout.sectionCorner
+      corner: SettingsLayout.sectionCorner,
+      selection: .accent
     ) {
       send(.choose(row.section))
     } content: {
       HStack(spacing: SettingsLayout.sectionGap) {
         IconTile(symbol: row.section.symbol, look: row.section.tile, side: SettingsLayout.sectionTile)
         Text(row.title)
-          .font(Typography.name)
+          .font(Typography.sidebarSection)
       }
+    }
+  }
+
+  // A name the search found on a section's page, under the section, which it opens.
+  private func found(_ name: String, in section: SettingsSection) -> some View {
+    SidebarRow(
+      isSelected: false,
+      height: SettingsLayout.foundRow,
+      inset: SettingsLayout.sectionInset,
+      corner: SettingsLayout.sectionCorner,
+      selection: .accent
+    ) {
+      send(.choose(section))
+    } content: {
+      Text(name)
+        .font(Typography.sidebarFound)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .padding(.leading, SettingsLayout.foundIndent)
     }
   }
 }
@@ -53,7 +104,18 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Palette.settingsGround)
+        .background(Palette.settingsPane)
+    }
+  }
+
+  #Preview("Searched, and nothing found") {
+    LightAndDark {
+      SettingsSidebar(state: PreviewStates.settingsSearched.sidebar) { _ in }
+        .frame(height: SettingsLayout.size.height)
+        .background(Palette.settingsPane)
+      SettingsSidebar(state: PreviewStates.settingsNothingFound.sidebar) { _ in }
+        .frame(height: SettingsLayout.size.height)
+        .background(Palette.settingsPane)
     }
   }
 #endif

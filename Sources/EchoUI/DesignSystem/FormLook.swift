@@ -4,12 +4,12 @@ import SwiftUI
 /// Another stands on a page's ground with round tiles, where the group is itself the card and a row is a finger's
 /// height, as on iOS's pages. Another is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as
 /// close as a list's on iOS, with settings' icons, and their names are in running text. The Mac's Settings draws that
-/// sheet's look at the Mac's sizes: the same opaque groups standing off one ground, the same icons and labels, with
-/// the Mac's rows, type and corners.
+/// sheet's look at the Mac's sizes: the same opaque groups, icons and labels, as macOS's own grouped form draws them,
+/// with its rows, type, corners and controls.
 enum FormLook {
   /// On the window's ground.
   case window
-  /// On the Mac's Settings' ground: a sheet's look at the Mac's sizes.
+  /// On the Mac's Settings' pane: a sheet's look as macOS's own grouped form.
   case card
   /// On a page's ground.
   case page
@@ -33,19 +33,19 @@ enum FormLook {
     }
   }
 
-  /// The group's hairline edge.
+  /// The group's hairline edge: none in the Mac's Settings, whose groups are told apart by their grey alone.
   var edge: Color {
     switch self {
     case .window, .page, .sheet: Palette.groupStroke
-    case .card: Palette.settingsGroupStroke
+    case .card: .clear
     }
   }
 
-  /// How far the group stands off its ground, where it does: on the Mac's Settings' ground.
-  var lift: Elevation? {
+  /// The group's corner.
+  var corner: CGFloat {
     switch self {
-    case .window, .page, .sheet: nil
-    case .card: .group
+    case .window, .page, .sheet: Radius.group
+    case .card: SettingsLayout.groupCorner
     }
   }
 
@@ -66,7 +66,7 @@ enum FormLook {
     }
   }
 
-  /// The tile's side: a setting's icon is 24 in the Mac's Settings, and on iOS's sheet as large as a section's.
+  /// The tile's side: a setting's icon is 20 in the Mac's Settings, and on iOS's sheet as large as a section's.
   var tile: CGFloat {
     switch self {
     case .window, .page: ControlLayout.tile
@@ -75,12 +75,35 @@ enum FormLook {
     }
   }
 
-  /// The round tile of the device the person is at, heading Settings (``DeviceSummaryCard``): larger than a setting's
-  /// icon in the Mac's Settings, and as large as one elsewhere.
+  /// A Mac's round tile in a row: a little larger than a setting's icon in the Mac's Settings, and as large as one
+  /// elsewhere.
   var deviceTile: CGFloat {
     switch self {
     case .window, .page, .sheet: tile
     case .card: SettingsLayout.deviceTile
+    }
+  }
+
+  /// The round tile of the device the person is at, heading Settings (``DeviceSummaryCard``), and that row's least
+  /// height and name: larger and bold in the Mac's Settings, as System Settings' own account row; elsewhere a row's.
+  var summaryTile: CGFloat {
+    switch self {
+    case .window, .page, .sheet: tile
+    case .card: SettingsLayout.summaryTile
+    }
+  }
+
+  var summaryHeight: CGFloat {
+    switch self {
+    case .window, .page, .sheet: 0
+    case .card: SettingsLayout.summaryHeight
+    }
+  }
+
+  var summaryName: Font {
+    switch self {
+    case .window, .page, .sheet: Typography.headline
+    case .card: Typography.summaryName
     }
   }
 
@@ -104,10 +127,12 @@ enum FormLook {
     }
   }
 
-  /// A row's name in words: a name's type, or running text on a sheet's page, as a list's row on iOS has it.
+  /// A row's name in words: a name's type, running text on a sheet's page, as a list's row on iOS has it, or a
+  /// form's regular type in the Mac's Settings.
   var name: Font {
     switch self {
-    case .window, .card, .page: Typography.name
+    case .window, .page: Typography.name
+    case .card: Typography.settingName
     case .sheet: Typography.body
     }
   }
@@ -115,9 +140,7 @@ enum FormLook {
   /// A row's detail.
   var detail: Font {
     switch self {
-    case .window: Typography.caption
-    case .card: Typography.cardDetail
-    case .page, .sheet: Typography.caption
+    case .window, .card, .page, .sheet: Typography.caption
     }
   }
 
@@ -154,19 +177,11 @@ enum FormLook {
     }
   }
 
-  /// The footnote under the group.
-  var footnote: Font {
-    switch self {
-    case .window, .page, .sheet: Typography.caption
-    case .card: Typography.cardDetail
-    }
-  }
-
-  /// The title's ink.
+  /// The title's ink: the label's colour over a window's group and in the Mac's Settings, quiet elsewhere.
   var titleStyle: HierarchicalShapeStyle {
     switch self {
-    case .window: .primary
-    case .card, .page, .sheet: .secondary
+    case .window, .card: .primary
+    case .page, .sheet: .secondary
     }
   }
 
@@ -213,8 +228,8 @@ enum FormLook {
     }
   }
 
-  /// A permission's Allow…: plain on the window; elsewhere the one button in the accent's wash, as the one thing that
-  /// needs the person.
+  /// A permission's Allow…: plain on the window; elsewhere the one button in the accent, as the one thing that needs
+  /// the person.
   var allow: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .plain
@@ -228,5 +243,17 @@ enum FormLook {
     case .window: .primary
     case .card, .page, .sheet: .quiet
     }
+  }
+
+  /// Whether its buttons are macOS's own push buttons, the one in the accent prominent, as in the Mac's Settings;
+  /// elsewhere they are Echo's capsules of their kind (``FormButton``).
+  var pushesButtons: Bool {
+    self == .card
+  }
+
+  /// Whether On, where a permission is allowed, has its green tick before it: in the Mac's Settings it is the word
+  /// alone, as System Settings says it.
+  var ticksOn: Bool {
+    self != .card
   }
 }

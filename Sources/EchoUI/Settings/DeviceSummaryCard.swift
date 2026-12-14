@@ -20,12 +20,12 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
     HStack(spacing: look.tileGap) {
       Tile(
         symbol: summary.symbol,
-        side: look.deviceTile * tileScale,
-        iconSize: look.deviceTile * FormLook.deviceSymbolShare * tileScale
+        side: look.summaryTile * tileScale,
+        iconSize: look.summaryTile * FormLook.deviceSymbolShare * tileScale
       )
       VStack(alignment: .leading, spacing: Spacing.xxs) {
         Text(summary.name)
-          .font(Typography.headline)
+          .font(look.summaryName)
         HStack(spacing: ControlLayout.dotGap) {
           if let isLive = summary.isLive {
             StateDot(color: isLive ? Palette.live : Palette.resting)
@@ -39,11 +39,12 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
       Spacer(minLength: 0)
       if let title = summary.edit {
         Button(title, action: edit)
-          .buttonStyle(.capsule(.quiet, .small))
+          .formButton(.quiet)
           .modifier(editor)
       }
     }
     .padding(inset)
+    .frame(minHeight: look.summaryHeight)
     .accessibilityElement(children: summary.edit == nil ? .combine : .contain)
   }
 }

@@ -4,6 +4,12 @@ public enum SettingsEvent: Equatable, Sendable {
   case choose(SettingsSection)
   /// Hides or shows Settings' sidebar.
   case toggleSidebar
+  /// What is typed in the search at the top of Settings' sidebar.
+  case search(String)
+  /// Turns Settings back to the section visited before.
+  case back
+  /// Turns Settings forward again to the section gone back from.
+  case forward
   /// Turns Share this Mac on or off.
   case share(Bool)
   /// Whether a new Mac may control this one, as the prompt starts.

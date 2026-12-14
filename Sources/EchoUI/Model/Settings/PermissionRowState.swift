@@ -26,6 +26,8 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
   public var isWarning: Bool
   /// Where it stands.
   public var status: Status
+  /// Its tile's colour where it has one of its own; nil for the quiet grey.
+  public var tint: RowTint?
 
   /// Creates the row.
   public init(
@@ -35,7 +37,8 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
     detail: String,
     hint: String? = nil,
     isWarning: Bool = false,
-    status: Status
+    status: Status,
+    tint: RowTint? = nil
   ) {
     self.id = id
     self.symbol = symbol
@@ -44,6 +47,7 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
     self.hint = hint
     self.isWarning = isWarning
     self.status = status
+    self.tint = tint
   }
 
   /// Whether it is allowed.

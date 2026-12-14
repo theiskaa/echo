@@ -25,16 +25,14 @@ struct FormGroup<Content: View>: View {
       }
       rows
         .environment(\.formLook, look)
-        .background {
-          face
-        }
+        .background(look.ground, in: RoundedRectangle(cornerRadius: look.corner))
         .overlay {
-          RoundedRectangle(cornerRadius: Radius.group)
+          RoundedRectangle(cornerRadius: look.corner)
             .strokeBorder(look.edge, lineWidth: ControlLayout.hairline)
         }
       if let footnote {
         Text(footnote)
-          .font(look.footnote)
+          .font(Typography.caption)
           .lineSpacing(Typography.captionLeading)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -44,24 +42,11 @@ struct FormGroup<Content: View>: View {
     .multilineTextAlignment(.leading)
   }
 
-  // The group's ground, standing off the ground under it where the look lifts it.
-  @ViewBuilder private var face: some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.group)
-    if let lift = look.lift {
-      shape
-        .fill(look.ground)
-        .elevation(lift)
-    } else {
-      shape
-        .fill(look.ground)
-    }
-  }
-
   // The rows with lines between them, cut to the group's corners where the look says (``FormLook/clipsRows``).
   @ViewBuilder private var rows: some View {
     if look.clipsRows {
       stack
-        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
+        .clipShape(RoundedRectangle(cornerRadius: look.corner))
     } else {
       stack
     }
@@ -142,7 +127,7 @@ struct FormGroup<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("On the window and on Settings' ground, with a title and a footnote") {
+  #Preview("On the window and on Settings' pane, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
     HStack(spacing: 0) {
       ForEach([FormLook.window, .card], id: \.self) { look in
@@ -156,7 +141,7 @@ struct FormGroup<Content: View>: View {
         }
         .padding()
         .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Palette.window : Palette.settingsGround)
+        .background(look == .window ? Palette.window : Palette.settingsPane)
       }
     }
   }

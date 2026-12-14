@@ -7,9 +7,11 @@ import SwiftUI
 struct PillRowBody<Outline: InsettableShape>: View {
   let configuration: ButtonStyleConfiguration
   let isSelected: Bool
+  let selection: RowSelection
   let outline: Outline
   @State private var isHovered = false
   @Environment(\.hoverPaused) private var hoverPaused
+  @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
     configuration.label
@@ -22,8 +24,11 @@ struct PillRowBody<Outline: InsettableShape>: View {
 
   private var highlight: some View {
     ZStack {
-      if isSelected {
+      if isSelected && selection == .raised {
         PillSelection(outline: outline)
+      } else if isSelected {
+        outline
+          .fill(appearsActive ? Color.accentColor : Palette.choiceResting)
       } else {
         outline
           .fill(fill)

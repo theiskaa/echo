@@ -136,14 +136,32 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   // Leaving a section ends what was under way in it: a name being changed is kept as it shows, as a click away from
-  // the editor does, and a shortcut being recorded is let go.
+  // the editor does, and a shortcut being recorded is let go. A section turned to is a visit back and forward pass
+  // through.
   private func turn(to section: SettingsSection) {
     guard section != session.section else {
       return
     }
+    leave()
+    session.history.visit(section)
+  }
+
+  // Back or forward a section, where there is one, leaving the one shown as turning does.
+  private func step(back: Bool) {
+    guard (back ? session.history.back : session.history.forward) != nil else {
+      return
+    }
+    leave()
+    if back {
+      session.history.goBack()
+    } else {
+      session.history.goForward()
+    }
+  }
+
+  private func leave() {
     keepLook()
     handler.shortcut.stop()
-    session.section = section
   }
 
   // Keeps the name being changed as it shows, if one is.
@@ -153,7 +171,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     }
   }
 
-  // The section, the sidebar and this Mac's name and icon are this window's own; the rest is the handler's.
+  // The section, back and forward, the search, the sidebar and this Mac's name and icon are this window's own; the rest
+  // is the handler's.
   private func send(_ event: SettingsEvent) {
     switch event {
     case .choose(let section):
@@ -161,6 +180,12 @@ final class SettingsController: NSObject, NSWindowDelegate {
       redraw()
     case .toggleSidebar:
       toggleSidebar()
+    case .search(let query):
+      session.query = query
+      redraw()
+    case .back, .forward:
+      step(back: event == .back)
+      redraw()
     case .editThisMac:
       let echo = handler.echo
       keepLook()

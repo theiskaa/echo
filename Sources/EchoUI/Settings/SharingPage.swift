@@ -28,7 +28,7 @@ struct SharingPage: View {
         if let pair = state.pairCode {
           FormRow(symbol: pair.symbol, title: pair.title, detail: pair.detail) {
             Button(pair.show) { send(.showPairCode) }
-              .buttonStyle(.capsule(.quiet, .small))
+              .formButton(.quiet)
           }
         }
         SwitchRow(row: state.openAtLogin) { send(.openAtLogin($0)) }
@@ -53,7 +53,7 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsSharing) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsGround)
+      .background(Palette.settingsPane)
   }
 
   #Preview("With the row that pairs an iPhone or iPad, light and dark") {
@@ -61,7 +61,7 @@ struct SharingPage: View {
       SharingPage(state: PreviewStates.settingsSharingPairs) { _ in }
         .padding(SettingsLayout.columnInset)
         .frame(width: SettingsLayout.column)
-        .background(Palette.settingsGround)
+        .background(Palette.settingsPane)
     }
   }
 
@@ -69,14 +69,14 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsTurnedDown) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsGround)
+      .background(Palette.settingsPane)
   }
 
   #Preview("Sharing couldn't start, Open at login needs Applications, dark") {
     SharingPage(state: PreviewStates.settingsWarnings) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsGround)
+      .background(Palette.settingsPane)
       .preferredColorScheme(.dark)
   }
 
@@ -84,6 +84,6 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsEditingThisMac) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-      .background(Palette.settingsGround)
+      .background(Palette.settingsPane)
   }
 #endif

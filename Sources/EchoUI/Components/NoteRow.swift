@@ -16,7 +16,7 @@ struct NoteRow: View {
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)
-          .buttonStyle(.capsule(look.button, .small))
+          .formButton(look.button)
       }
     }
     .padding(.vertical, look.noteInset)

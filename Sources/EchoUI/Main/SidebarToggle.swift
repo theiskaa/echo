@@ -1,23 +1,21 @@
 import SwiftUI
 
-/// The sidebar toggle a gap after the window buttons: a symbol alone, in a ringed circle in the main window and bare
-/// in Settings. Whoever shows it places it, so it never moves as the sidebar hides or shows and can be pressed again
-/// where it was; its ink turns pale on a dark ground.
+/// The sidebar toggle a gap after the window buttons: a symbol alone in a ringed circle. Whoever shows it places it, so
+/// it never moves as the sidebar hides or shows and can be pressed again where it was; its ink turns pale on a dark
+/// ground.
 struct SidebarToggle: View {
   let words: SidebarToggleState
   /// Whether the sidebar shows now, beside the card or over it.
   let shown: Bool
   /// Whether it stands on a dark ground.
   let onStage: Bool
-  /// Whether its circle has a ring.
-  var ringed = true
   let toggle: () -> Void
 
   var body: some View {
     Button(action: toggle) {
       Image(systemName: "sidebar.left")
     }
-    .buttonStyle(GlyphButtonStyle(onStage: onStage, ringed: ringed))
+    .buttonStyle(GlyphButtonStyle(onStage: onStage, ringed: true))
     .help(words.help(shown: shown))
     .accessibilityLabel(words.name(shown: shown))
   }

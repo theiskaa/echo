@@ -13,6 +13,9 @@ extension Palette {
   static let tileKeyboardFoot = Color(hex: 0x5A4DEA)
   static let tileTouchTop = Color(hex: 0xFFB54C)
   static let tileTouchFoot = Color(hex: 0xFF7A16)
+  /// A recording permission's row, red as Privacy and Security colours it.
+  static let tileRecordingTop = Color(hex: 0xFF7A6E)
+  static let tileRecordingFoot = Color(hex: 0xE5352B)
   /// A setting's row inside a page: a quiet grey.
   static let tileRowTop = Color(hex: 0xA3AAB3)
   static let tileRowFoot = Color(hex: 0x767D87)

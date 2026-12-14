@@ -64,9 +64,10 @@ struct SettingsHandler {
       NSWorkspace.shared.openApplication(at: configuration.tailscaleApp, configuration: NSWorkspace.OpenConfiguration())
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
-    case .choose, .toggleSidebar, .editThisMac, .editor, .showPairCode, .closePairCode, .allowScan, .denyScan:
-      // The window's own: Settings keeps its section, its sidebar, the draft of this Mac's name and icon, and the
-      // sheet that pairs an iPhone or iPad.
+    case .choose, .toggleSidebar, .search, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode,
+      .allowScan, .denyScan:
+      // The window's own: Settings keeps its section, back and forward, its search, its sidebar, the draft of this
+      // Mac's name and icon, and the sheet that pairs an iPhone or iPad.
       break
     }
   }

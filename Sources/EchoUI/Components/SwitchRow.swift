@@ -6,7 +6,7 @@ struct SwitchRow: View {
   let set: (Bool) -> Void
 
   var body: some View {
-    FormRow(symbol: row.symbol, title: row.title, detail: row.detail) {
+    FormRow(symbol: row.symbol, tint: row.tint, title: row.title, detail: row.detail) {
       Toggle(row.title, isOn: Binding(get: { row.isOn }, set: { set($0) }))
         .toggleStyle(.switch)
         .controlSize(.small)
@@ -23,6 +23,6 @@ struct SwitchRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsGround)
+    .background(Palette.settingsPane)
   }
 #endif

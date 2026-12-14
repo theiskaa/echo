@@ -12,7 +12,7 @@ struct RememberedMacRow: View {
     FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail) {
       if mac.forgetEvent != nil {
         Button(forget) { ask(mac) }
-          .buttonStyle(.capsule(.quiet, .small))
+          .formButton(.quiet)
       }
     }
   }
@@ -27,6 +27,6 @@ struct RememberedMacRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsGround)
+    .background(Palette.settingsPane)
   }
 #endif

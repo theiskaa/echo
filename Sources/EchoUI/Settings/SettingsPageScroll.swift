@@ -31,6 +31,6 @@ struct SettingsPageScroll: View {
   #Preview("Shown") {
     SettingsPageScroll(page: PreviewStates.settingsHome.pages[0], isShown: true) { _ in }
       .frame(width: SettingsLayout.restingPage, height: SettingsLayout.size.height)
-      .background(Palette.settingsGround)
+      .background(Palette.settingsPane)
   }
 #endif

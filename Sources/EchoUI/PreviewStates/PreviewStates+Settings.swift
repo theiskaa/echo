@@ -5,6 +5,13 @@
     static let settingsSidebar = SettingsSidebarState(
       mode: .shown,
       toggle: sidebarToggle,
+      search: SettingsSearchState(
+        query: "",
+        prompt: "Search",
+        clear: "Clear",
+        empty: "No Results",
+        firstMatch: nil
+      ),
       sections: [
         [
           SettingsSectionRow(section: .sharing, title: "Sharing"),
@@ -32,7 +39,8 @@
         title: "Share this Mac",
         detail: "Your approved Macs can see and use it.",
         isOn: true,
-        symbol: "rectangle.on.rectangle"
+        symbol: "rectangle.on.rectangle",
+        tint: .green
       ),
       shareProblem: nil,
       newMacs: NewMacsRowState(
@@ -41,7 +49,8 @@
         symbol: "checkmark.shield",
         watchAndControl: "Watch and control",
         onlyWatch: "Only watch",
-        control: true
+        control: true,
+        tint: .blue
       ),
       openAtLogin: SwitchRowState(
         title: "Open at login",
@@ -237,6 +246,12 @@
       shown.selected = section
       return SettingsState(
         sidebar: shown,
+        history: SettingsHistoryState(
+          back: "Back",
+          forward: "Forward",
+          canGoBack: section != .sharing,
+          canGoForward: false
+        ),
         sectionTitle: shown.sections
           .joined()
           .first { $0.section == section }?
@@ -247,6 +262,32 @@
     }
 
     static let settingsHome = settings(.sharing)
+
+    /// "sh" searched: Sharing by its name, and the rows on Picture and Keyboard whose names hold it, gone back from
+    /// Macs.
+    static var settingsSearched: SettingsState {
+      var state = settings(.sharing)
+      state.sidebar.search.query = "sh"
+      state.sidebar.search.firstMatch = .sharing
+      state.sidebar.sections = [
+        [SettingsSectionRow(section: .sharing, title: "Sharing", found: ["Share this Mac"])],
+        [
+          SettingsSectionRow(section: .picture, title: "Picture", found: ["Show stats"]),
+          SettingsSectionRow(section: .keyboard, title: "Keyboard", found: ["Send system shortcuts"]),
+        ],
+      ]
+      state.history.canGoBack = true
+      state.history.canGoForward = true
+      return state
+    }
+
+    /// Something searched that nothing holds.
+    static var settingsNothingFound: SettingsState {
+      var state = settings(.sharing)
+      state.sidebar.search.query = "zebra"
+      state.sidebar.sections = []
+      return state
+    }
 
     /// Keyboard with the sidebar folded away.
     static var settingsFolded: SettingsState {
@@ -271,6 +312,8 @@
       PreviewSample(name: "Keyboard, another shortcut", state: settings(.keyboard, keyboard: settingsOwnShortcut)),
       PreviewSample(name: "About", state: settings(.about)),
       PreviewSample(name: "Folded", state: settingsFolded),
+      PreviewSample(name: "Searched", state: settingsSearched),
+      PreviewSample(name: "Nothing found", state: settingsNothingFound),
     ]
   }
 #endif

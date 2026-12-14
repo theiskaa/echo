@@ -4,6 +4,14 @@ import Foundation
 enum SettingsWords {
   static let title = String(localized: "Settings", comment: "The Settings window's title")
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
+  static let search = String(localized: "Search", comment: "Settings: the search at the top of the sidebar")
+  static let clearSearch = String(localized: "Clear", comment: "Settings: VoiceOver's name for emptying the search")
+  static let noResults = String(
+    localized: "No Results",
+    comment: "Settings: the sidebar when nothing matches the search"
+  )
+  static let back = String(localized: "Back", comment: "Settings: goes back to the section visited before")
+  static let forward = String(localized: "Forward", comment: "Settings: goes forward to the section gone back from")
   static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
   static let otherSharing = String(localized: "Sharing", comment: "Settings: another Mac found that is shared")
   static let sharingLead = String(

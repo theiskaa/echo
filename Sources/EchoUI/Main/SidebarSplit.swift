@@ -21,8 +21,6 @@ struct SidebarSplit<Side: View, Card: View>: View {
   /// Where the window buttons end, which the toggle stands a gap after.
   private let windowButtons: CGPoint
   private let toggleWords: SidebarToggleState
-  /// Whether the toggle's circle has a ring: the main window's has, Settings' is bare.
-  private let toggleRinged: Bool
   private let toggle: () -> Void
   private let dismissOverlay: () -> Void
   /// The sidebar's content, given whether it shows over the card.
@@ -50,7 +48,6 @@ struct SidebarSplit<Side: View, Card: View>: View {
   ///   - chromeShare: How much of the window's chrome shows.
   ///   - windowButtons: Where the window buttons end.
   ///   - toggleWords: The toggle's words.
-  ///   - toggleRinged: Whether the toggle's circle has a ring.
   ///   - toggle: Hides or shows the sidebar, as the toggle is pressed.
   ///   - dismissOverlay: Puts away the sidebar shown over the card, as the card is clicked.
   ///   - sidebar: The sidebar's content, given whether it shows over the card.
@@ -62,7 +59,6 @@ struct SidebarSplit<Side: View, Card: View>: View {
     chromeShare: CGFloat = 1,
     windowButtons: CGPoint,
     toggleWords: SidebarToggleState,
-    toggleRinged: Bool = true,
     toggle: @escaping () -> Void,
     dismissOverlay: @escaping () -> Void = {},
     @ViewBuilder sidebar: @escaping (_ overCard: Bool) -> Side,
@@ -74,7 +70,6 @@ struct SidebarSplit<Side: View, Card: View>: View {
     self.chromeShare = chromeShare
     self.windowButtons = windowButtons
     self.toggleWords = toggleWords
-    self.toggleRinged = toggleRinged
     self.toggle = toggle
     self.dismissOverlay = dismissOverlay
     self.sidebar = sidebar
@@ -123,7 +118,6 @@ struct SidebarSplit<Side: View, Card: View>: View {
           words: toggleWords,
           shown: showsOverlay || drawn != .hidden,
           onStage: layout == .message && !showsOverlay,
-          ringed: toggleRinged,
           toggle: toggle
         )
         .padding(.leading, origin.x)

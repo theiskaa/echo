@@ -12,15 +12,25 @@ public struct NewMacsRowState: Equatable, Sendable {
   public var onlyWatch: String
   /// Whether a new Mac may control, as the prompt starts.
   public var control: Bool
+  /// Its tile's colour where it has one of its own; nil for the quiet grey.
+  public var tint: RowTint?
 
   /// Creates the row.
-  public init(title: String, detail: String, symbol: String, watchAndControl: String, onlyWatch: String, control: Bool)
-  {
+  public init(
+    title: String,
+    detail: String,
+    symbol: String,
+    watchAndControl: String,
+    onlyWatch: String,
+    control: Bool,
+    tint: RowTint? = nil
+  ) {
     self.title = title
     self.detail = detail
     self.symbol = symbol
     self.watchAndControl = watchAndControl
     self.onlyWatch = onlyWatch
     self.control = control
+    self.tint = tint
   }
 }

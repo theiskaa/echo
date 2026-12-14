@@ -21,13 +21,15 @@ struct SettingsPresenterTests {
 
   private func state(
     _ section: SettingsSection,
+    history: SettingsHistory? = nil,
+    query: String = "",
     sharing: Bool = true,
     macs: [PairedMac] = [],
     looks: MacLooks = MacLooks(),
     updates: Bool = false
   ) -> SettingsState {
     SettingsPresenter.state(
-      session: SettingsSession(section: section),
+      session: SettingsSession(history: history ?? SettingsHistory(section), query: query),
       facts: SettingsFacts(
         sharing: sharing,
         name: "Home",
@@ -115,6 +117,54 @@ struct SettingsPresenterTests {
   func sidebarGroups() {
     let groups = state(.about).sidebar.sections
     #expect(groups.map { $0.map(\.section) } == [[.sharing, .macs], [.picture, .keyboard], [.about]])
+  }
+
+  @Test("a search lists the sections whose name or page's names hold it, ignoring case and accents, with what it found")
+  func search() {
+    let sidebar = state(.sharing, query: "  SHÓW ").sidebar
+    #expect(sidebar.sections.map { $0.map(\.section) } == [[.picture]])
+    let found = sidebar.sections.joined()
+    #expect(found.map(\.found) == [[SettingsWords.showStats]])
+    #expect(sidebar.search.query == "  SHÓW ")
+    #expect(sidebar.search.firstMatch == .picture)
+  }
+
+  @Test("a section found by its name is listed with the names on its page that hold the search too")
+  func searchBySectionName() {
+    let sidebar = state(.sharing, query: "key").sidebar
+    #expect(sidebar.sections.map { $0.map(\.section) } == [[.keyboard]])
+    let found = sidebar.sections.joined()
+    #expect(found.map(\.found) == [[]])
+  }
+
+  @Test("a search nothing holds lists no section and has nothing for Return to open")
+  func searchFindsNothing() {
+    let sidebar = state(.sharing, query: "zebra").sidebar
+    #expect(sidebar.sections.isEmpty)
+    #expect(sidebar.search.firstMatch == nil)
+    #expect(sidebar.search.empty == SettingsWords.noResults)
+  }
+
+  @Test("with nothing searched every section is listed, with nothing found under it")
+  func searchEmpty() {
+    let sidebar = state(.sharing, query: " ").sidebar
+    let listed = sidebar.sections.joined()
+    #expect(listed.count == 5)
+    #expect(listed.allSatisfy { $0.found.isEmpty })
+  }
+
+  @Test("back and forward are offered only where there is a section to go to")
+  func history() {
+    var visited = SettingsHistory(.sharing)
+    #expect(state(.sharing, history: visited).history.canGoBack == false)
+    visited.visit(.macs)
+    visited.visit(.about)
+    visited.goBack()
+    let shown = state(.sharing, history: visited)
+    #expect(shown.sectionTitle == SettingsSection.macs.title)
+    #expect(shown.sidebar.selected == .macs)
+    #expect(shown.history.canGoBack)
+    #expect(shown.history.canGoForward)
   }
 
   @Test("the Macs' lists, their Forget questions and this Mac's panel use the names and icons chosen")

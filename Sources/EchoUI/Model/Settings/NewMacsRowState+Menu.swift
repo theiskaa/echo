@@ -6,7 +6,8 @@ extension NewMacsRowState {
       choices: [watchAndControl, onlyWatch],
       chosen: control ? 0 : 1,
       symbol: symbol,
-      detail: detail
+      detail: detail,
+      tint: tint
     )
   }
 

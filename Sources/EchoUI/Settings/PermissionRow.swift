@@ -8,6 +8,7 @@ struct PermissionRow: View {
   var body: some View {
     FormRow(
       symbol: row.symbol,
+      tint: row.tint,
       title: row.title,
       detail: row.detail,
       detailIsWarning: row.isWarning,
@@ -37,7 +38,7 @@ struct PermissionRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.setupWidth)
-    .background(Palette.settingsGround)
+    .background(Palette.settingsPane)
     .preferredColorScheme(.dark)
   }
 #endif

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Settings, in the main window's own parts on one ground: the sections in a sidebar that folds away with the toggle
-/// beside the window buttons, and the chosen section's page beside it with no card of its own, its groups standing off
-/// the ground, under the title band's section name. A section turns at once, with no motion.
+/// Settings, as System Settings stands, in the main window's own parts: on a white pane, the sections in a sidebar
+/// floating at its side that folds away with the toggle beside the window buttons, and the chosen section's page
+/// beside it under back and forward and the section's name. A section turns at once, with no motion.
 public struct SettingsView: View {
   let state: SettingsState
   let send: (SettingsEvent) -> Void
@@ -23,14 +23,13 @@ public struct SettingsView: View {
       mode: state.sidebar.mode,
       windowButtons: state.windowButtons,
       toggleWords: state.sidebar.toggle,
-      toggleRinged: false,
       toggle: { send(.toggleSidebar) }
     ) { _ in
       SettingsSidebar(state: state.sidebar, send: send)
     } card: { slide in
       SettingsPane(state: state, slide: slide, send: send)
     }
-    .background(Palette.settingsGround)
+    .background(Palette.settingsPane)
     .ignoresSafeArea()
     .sheet(isPresented: pairCodeShown) {
       if let pairCode = state.pairCode {

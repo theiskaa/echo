@@ -44,6 +44,6 @@ extension MacList where Row == RememberedMacRow {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsGround)
+    .background(Palette.settingsPane)
   }
 #endif

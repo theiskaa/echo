@@ -24,7 +24,13 @@ enum SettingsPresenter {
         .map { SettingsPage(section: section, lead: lead(section), content: $0) }
     }
     return SettingsState(
-      sidebar: sidebar(session, facts),
+      sidebar: sidebar(session, pages: pages, facts),
+      history: SettingsHistoryState(
+        back: SettingsWords.back,
+        forward: SettingsWords.forward,
+        canGoBack: session.history.back != nil,
+        canGoForward: session.history.forward != nil
+      ),
       sectionTitle: session.section.title,
       pages: pages,
       windowButtons: session.windowButtons,
@@ -76,21 +82,58 @@ enum SettingsPresenter {
     )
   }
 
-  private static func sidebar(_ session: SettingsSession, _ facts: SettingsFacts) -> SettingsSidebarState {
-    SettingsSidebarState(
+  private static func sidebar(
+    _ session: SettingsSession,
+    pages: [SettingsPage],
+    _ facts: SettingsFacts
+  ) -> SettingsSidebarState {
+    let found = search(session.query, in: pages)
+    return SettingsSidebarState(
       mode: session.sidebar,
       toggle: SidebarToggleState(
         show: MainWords.showSidebar,
         hide: MainWords.hideSidebar,
         keys: MenuKeys.sidebar.shown
       ),
-      sections: groups.map { group in
-        group.map { SettingsSectionRow(section: $0, title: $0.title) }
-      },
+      search: SettingsSearchState(
+        query: session.query,
+        prompt: SettingsWords.search,
+        clear: SettingsWords.clearSearch,
+        empty: SettingsWords.noResults,
+        firstMatch: found.first?.first?.section
+      ),
+      sections: found,
       selected: session.section,
       label: SettingsWords.sections,
       version: SettingsWords.appVersion(facts.version.number)
     )
+  }
+
+  /// The sidebar's sections, in their groups: every one while nothing is searched; while something is, those whose
+  /// name or whose page's names hold it, ignoring case and accents, with the names on the page that do, and no group
+  /// left empty.
+  ///
+  /// - Parameters:
+  ///   - query: What is typed.
+  ///   - pages: Every section's page.
+  /// - Returns: The sections, in their groups.
+  static func search(_ query: String, in pages: [SettingsPage]) -> [[SettingsSectionRow]] {
+    let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let rows = groups.map { group in
+      group.compactMap { section -> SettingsSectionRow? in
+        guard !words.isEmpty else {
+          return SettingsSectionRow(section: section, title: section.title)
+        }
+        let page = pages.first { $0.section == section }
+        let names = page?.content.names ?? []
+        let found = names.filter { $0.localizedStandardContains(words) }
+        guard section.title.localizedStandardContains(words) || !found.isEmpty else {
+          return nil
+        }
+        return SettingsSectionRow(section: section, title: section.title, found: found)
+      }
+    }
+    return rows.filter { !$0.isEmpty }
   }
 
   // What a section is for, under its title; About says nothing more than its page does.
