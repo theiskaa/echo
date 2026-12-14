@@ -33,7 +33,7 @@ struct CommandPanelView: View {
       }
     }
     .padding(KeyRowLayout.padding)
-    .glassCard(radius: KeyRowLayout.trayCorner)
+    .glassCardApart(radius: KeyRowLayout.trayCorner)
     .onPreferenceChange(CommandPanelFrames.self) { frames in
       send(.commandsLaidOut(frames))
     }
