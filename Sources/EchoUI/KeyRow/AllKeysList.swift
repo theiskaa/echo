@@ -3,10 +3,11 @@ import SwiftUI
 /// The list of every key and command, open from All Keys at the end of the shortcut keys: its sections in order, each
 /// key a row with its face, its name and a command's keys, which a tap sends while the list stays open; holding one
 /// adds it to the favorites or takes it off them. Customize Keys stands at its foot, and Done closes it. It scrolls,
-/// and takes every text size.
+/// and takes every text size, a command's keys going under its name at the largest.
 struct AllKeysList: View {
   let state: AllKeysState
   let send: (KeyRowEvent) -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     NavigationStack {
@@ -42,6 +43,26 @@ struct AllKeysList: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility5)
   }
 
+  // A key's name and a command's keys: side by side, or the keys under the name at the largest text sizes.
+  private func words(_ cap: KeyRowCap) -> some View {
+    let stacked = typeSize.isAccessibilitySize
+    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    return layout {
+      Text(cap.name)
+        .font(Typography.body)
+        .foregroundStyle(Palette.label)
+      if !stacked {
+        Spacer(minLength: Spacing.s)
+      }
+      if let keys = cap.keys {
+        Text(keys)
+          .font(Typography.body)
+          .foregroundStyle(Palette.secondaryLabel)
+          .accessibilityHidden(true)
+      }
+    }
+  }
+
   // A key: a tap sends it; held, its menu adds it to the favorites or takes it off.
   private func key(_ cap: KeyRowCap) -> some View {
     let favorite = state.favorites.contains(cap.key)
@@ -50,16 +71,7 @@ struct AllKeysList: View {
     } label: {
       HStack(spacing: FormLook.rowGap) {
         KeyRowMark(cap: cap)
-        Text(cap.name)
-          .font(Typography.body)
-          .foregroundStyle(Palette.label)
-        Spacer(minLength: Spacing.s)
-        if let keys = cap.keys {
-          Text(keys)
-            .font(Typography.body)
-            .foregroundStyle(Palette.secondaryLabel)
-            .accessibilityHidden(true)
-        }
+        words(cap)
       }
     }
     .accessibilityValue(cap.value ?? "")

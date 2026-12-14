@@ -10,6 +10,9 @@ struct AllKeysAnchor: ViewModifier {
   /// The list while it is open; nil while it is closed.
   let list: AllKeysState?
   let send: (KeyRowEvent) -> Void
+  // The popover's room, growing with the text.
+  @ScaledMetric(relativeTo: .body) private var width = KeyRowLayout.allKeysWidth
+  @ScaledMetric(relativeTo: .body) private var height = KeyRowLayout.allKeysHeight
 
   func body(content: Content) -> some View {
     if key == .allKeys {
@@ -17,7 +20,7 @@ struct AllKeysAnchor: ViewModifier {
         .popover(isPresented: Binding(get: { list != nil }, set: { if !$0 { send(.closeAllKeys) } })) {
           if let list {
             AllKeysList(state: list, send: send)
-              .frame(idealWidth: KeyRowLayout.allKeysWidth, idealHeight: KeyRowLayout.allKeysHeight)
+              .frame(idealWidth: width, idealHeight: height)
               .presentationBackground(Palette.page)
               .presentationCompactAdaptation(.sheet)
               .presentationDetents([.medium, .large])
