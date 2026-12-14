@@ -53,11 +53,11 @@ struct HearingTests {
     return packet.datagram()
   }
 
-  @Test("a lost packet is waited for 20 ms at most, and 40 ms of 10 ms packets wait before sound starts, 60 ms of 20")
+  @Test("a lost packet is waited for 20 ms at most, and 60 ms waits before sound starts, 150 ms at most")
   func rules() {
     #expect(Hearing.reorderWait == .milliseconds(20))
-    #expect(Hearing.target(for: .local) == 1_920)
-    #expect(Hearing.target(for: .cellular) == 2_880)
+    #expect(SoundJitter.least == 2_880)
+    #expect(SoundJitter.most == 7_200)
     #expect(Hearing.depth(for: .local) == 3)
     #expect(Hearing.depth(for: .tailnet) == 2)
   }

@@ -1,5 +1,6 @@
 /// The decoded sound waiting to play, kept a little ahead of the speaker, which takes it a chunk at a time on its own
-/// clock. It starts only once ``target`` frames wait, so a late packet doesn't starve it at once. What it plays never
+/// clock. It starts only once ``target`` frames wait, so a late packet doesn't starve it at once; the target may be
+/// moved as the network shows how unevenly it delivers, and is taken up as sound starts again. What it plays never
 /// jumps: it fades in where sound starts, out where it stops or runs dry, and across a cut. It never falls further
 /// behind than ``most``: past that it drops the oldest sound, down to the target, as the freshest is what the picture
 /// shows. The two Macs' clocks drift apart by a little; it follows by playing a thousandth faster or slower, too little
@@ -16,9 +17,9 @@ struct Playout: Sendable {
   /// The channels, interleaved.
   let channels: Int
   /// The frames that wait before it starts, and that it steers back to.
-  let target: Int
+  private(set) var target: Int
   /// The most frames that wait: past this the oldest goes.
-  let most: Int
+  private(set) var most: Int
 
   private var samples: [Float] = []
   private var start = 0
@@ -48,6 +49,15 @@ struct Playout: Sendable {
     self.target = max(target, 1)
     self.most = max(most, self.target)
     samples.reserveCapacity((self.most + self.target) * self.channels)
+  }
+
+  /// Aims to keep this many frames waiting from now, letting twice as many wait before the oldest goes: sound that
+  /// plays steers towards it, and sound that ran dry waits for it before it starts again.
+  ///
+  /// - Parameter frames: The frames, 1 or more.
+  mutating func aim(_ frames: Int) {
+    target = max(frames, 1)
+    most = 2 * target
   }
 
   /// The frames waiting to play.

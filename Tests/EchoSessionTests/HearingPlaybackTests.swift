@@ -40,19 +40,23 @@ struct HearingPlaybackTests {
     }
   }
 
-  // A 440 Hz tone at a fifth of full scale, stereo, cut into Opus packets as the Mac would.
-  private static func packets(_ count: Int) throws -> (setup: SoundSetup, datagrams: [Data]) {
-    let encoder = try #require(SoundEncoder(profile: .local))
-    var cutter = SoundCutter(channels: 2, frames: 480)
+  // A 440 Hz tone at a fifth of full scale, stereo, cut into Opus packets of a profile as the Mac would.
+  private static func packets(
+    _ count: Int,
+    profile: SoundProfile = .local
+  ) throws -> (setup: SoundSetup, datagrams: [Data]) {
+    let encoder = try #require(SoundEncoder(profile: profile))
+    let frames = profile.samplesPerPacket
+    var cutter = SoundCutter(channels: 2, frames: frames)
     var tone: [Float] = []
-    for frame in 0..<(480 * count) {
+    for frame in 0..<(frames * count) {
       let value = Float(0.2 * sin(Double(frame) * 2 * Double.pi * 440 / 48_000))
       tone += [value, value]
     }
     var numbering = SoundNumbering(epoch: 7)
     let chunks = cutter.take(tone, at: 0, codec: encoder)
     let datagrams = chunks.compactMap { numbering.datagram(for: $0) }
-    let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: encoder.cookie))
+    let setup = try #require(SoundSetup(epoch: 7, profile: profile, cookie: encoder.cookie))
     return (setup, datagrams)
   }
 
@@ -66,7 +70,9 @@ struct HearingPlaybackTests {
   func playsTheTone() async throws {
     let (setup, datagrams) = try Self.packets(40)
     let speaker = Speaker()
-    let hearing = Hearing(output: speaker.output) { .zero }
+    // The device's clock runs on 10 ms with each chunk, as the packets' capture times do.
+    let clock = Mutex(Duration.zero)
+    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
     #expect(await hearing.prepare(setup) {})
     hearing.take(datagrams[0])
     #expect(
@@ -81,13 +87,41 @@ struct HearingPlaybackTests {
         hearing.take(datagram)
       }
       heard += speaker.play(chunks: 1)
+      clock.withLock { $0 += .milliseconds(10) }
     }
     let sounding = heard.filter { $0 != 0 }
       .count
-    #expect(sounding > 480 * 30)
+    // 60 ms waits before it starts, and one packet's time is silent.
+    #expect(sounding > 480 * 28)
     // The tone's own step is 2π · 440 / 48 000 · 0.2, about 0.0115; Opus adds a little.
     #expect(Self.largestStep(heard) < 0.03)
     await hearing.stop()
     #expect(speaker.stopped.withLock { $0 } == 1)
+  }
+
+  @Test("after one stall of the link, as much more waits, so the next stall of that length plays through")
+  func stallsOnce() async throws {
+    // Ten seconds of 20 ms packets, the link holding everything back for 100 ms at the third and the seventh second.
+    let (setup, datagrams) = try Self.packets(500, profile: .tailnet)
+    let stalls = [3_000, 7_000]
+    let speaker = Speaker()
+    let clock = Mutex(Duration.zero)
+    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
+    #expect(await hearing.prepare(setup) {})
+    #expect(hearing.play(7))
+    var sent = 0
+    for millisecond in stride(from: 0, to: 10_000, by: 10) {
+      clock.withLock { $0 = .milliseconds(millisecond) }
+      let held = stalls.contains { millisecond >= $0 && millisecond < $0 + 100 }
+      while !held, sent < datagrams.count, sent * 20 <= millisecond {
+        hearing.take(datagrams[sent])
+        sent += 1
+      }
+      _ = speaker.play(chunks: 1)
+    }
+    let counts = try #require(hearing.counts)
+    #expect(counts.underruns == 1)
+    #expect(counts.trimmed == 0)
+    await hearing.stop()
   }
 }

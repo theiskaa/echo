@@ -174,4 +174,23 @@ struct PlayoutTests {
     #expect(playout.counts.underruns == 0)
     #expect(playout.level == 0)
   }
+
+  @Test("a new aim moves the target and lets twice it wait, and sound that ran dry starts again only at the new one")
+  func aim() {
+    var playout = Playout(channels: 1, target: 2_880, most: 5_760)
+    playout.aim(4_800)
+    #expect(playout.target == 4_800)
+    #expect(playout.most == 9_600)
+    playout.push(Self.tone(3_000))
+    // 3,000 frames wait, short of the new aim: nothing plays yet.
+    #expect(
+      Self.pull(&playout, chunks: 1)
+        .allSatisfy { $0 == 0 }
+    )
+    playout.push(Self.tone(1_800, from: 3_000))
+    #expect(
+      Self.pull(&playout, chunks: 1)
+        .contains { $0 != 0 }
+    )
+  }
 }

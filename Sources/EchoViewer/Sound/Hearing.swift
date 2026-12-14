@@ -5,9 +5,10 @@ import Synchronization
 /// What one link's sound plays: the setup the shared Mac made, its queue, its decoder and what waits to play, from the
 /// moment a setup is prepared until it stops. A prepared setup plays nothing until it is told to, once its ready is
 /// committed, so nothing reaches the speaker before the person's ask is sure. The session's one datagram reader hands
-/// it each datagram, and the speaker pulls each chunk on its own clock; a missing packet is given up by
-/// ``reorderWait`` at the latest. A missing packet, one that can't be decoded and one the decoder fails on each cost
-/// their time in silence, faded.
+/// it each datagram, which is decoded there, and the speaker pulls each chunk of decoded sound on its own clock,
+/// never waiting on a decoder; a missing packet is given up ``reorderWait`` after a later one came. A missing packet,
+/// one that can't be decoded and one the decoder fails on each cost their time in silence, faded. How much waits to
+/// play follows how unevenly the packets arrive (``SoundJitter``).
 final class Hearing: Sendable {
   /// How long a packet waits for an earlier one before that one is given up: two of 10 ms.
   static let reorderWait = Duration.milliseconds(20)
@@ -17,6 +18,7 @@ final class Hearing: Sendable {
     var queue: SoundQueue
     let decoder: SoundDecoder
     var playout: Playout
+    var jitter: SoundJitter
     var plays = false
     var tally = HearingTally()
   }
@@ -46,16 +48,6 @@ final class Hearing: Sendable {
     .nanoseconds(Int64(clamping: DispatchTime.now().uptimeNanoseconds))
   }
 
-  /// The frames that wait before a profile's sound starts, and that it is kept at: a packet's length waits while
-  /// a late one is waited for, and two packets more for the network's unevenness, 40 ms for 10 ms packets.
-  ///
-  /// - Parameter profile: The profile.
-  /// - Returns: The frames.
-  static func target(for profile: SoundProfile) -> Int {
-    let reorder = Int(reorderWait / .seconds(1) * Double(SoundProfile.sampleRate))
-    return reorder + 2 * profile.samplesPerPacket
-  }
-
   /// How many packets of a profile the queue lets wait for one missing: as many as arrive in ``reorderWait``, and
   /// one more, so even a profile whose packet lasts the whole wait lets one come ahead of its turn.
   ///
@@ -79,12 +71,13 @@ final class Hearing: Sendable {
       guard let decoder = SoundDecoder(setup) else {
         return false
       }
-      let target = Self.target(for: setup.profile)
+      let jitter = SoundJitter(packetFrames: setup.profile.samplesPerPacket)
       playing = Playing(
         epoch: epoch,
         queue: SoundQueue(epoch: epoch, depth: Self.depth(for: setup.profile), reorderWait: Self.reorderWait),
         decoder: decoder,
-        playout: Playout(channels: setup.profile.channels, target: target, most: 2 * target)
+        playout: Playout(channels: setup.profile.channels, target: jitter.aim, most: 2 * jitter.aim),
+        jitter: jitter
       )
       return true
     }
@@ -147,6 +140,10 @@ final class Hearing: Sendable {
       }
       playing = nil
       current.tally.arrived += 1
+      if packet.epoch == current.epoch {
+        current.jitter.arrived(captured: packet.firstSample, at: now)
+        current.playout.aim(current.jitter.aim)
+      }
       let pieces = current.queue.put(SoundPacketArrival(packet), at: now)
       Self.play(pieces, in: &current)
       playing = current
@@ -207,18 +204,14 @@ final class Hearing: Sendable {
     return false
   }
 
-  // The speaker's next chunk: what waited long enough for one missing goes on first. Silence once the setup is
+  // The speaker's next chunk, on its own thread: sound already decoded, never a decode. Silence once the setup is
   // silenced or replaced.
   private func pull(_ epoch: UInt32, into chunk: inout [Float]) {
-    let now = now()
     let played = playing.withLock { playing -> Bool in
       guard var current = playing, current.epoch == epoch else {
         return false
       }
       playing = nil
-      if current.plays {
-        Self.play(current.queue.due(at: now), in: &current)
-      }
       current.playout.pull(into: &chunk)
       playing = current
       return true

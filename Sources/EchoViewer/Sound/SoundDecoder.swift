@@ -142,30 +142,33 @@ final class SoundDecoder {
     return unsafe Array(output[0..<count])
   }
 
-  /// Fills a speaker's buffer with a chunk: interleaved samples into one plane a channel.
+  /// A speaker's source of sound, which asks the feed for each buffer it plays on the speaker's own thread and copies
+  /// it out, one plane a channel.
   ///
   /// - Parameters:
-  ///   - buffer: The buffer: 32-bit float, one plane a channel.
-  ///   - chunk: The samples, interleaved, whole frames of the buffer's channels.
-  /// - Returns: Whether it was filled: false for a buffer of another kind, or too small.
-  static func fill(_ buffer: AVAudioPCMBuffer, with chunk: [Float]) -> Bool {
-    let format = buffer.format
-    let channels = Int(format.channelCount)
-    let frames = channels > 0 ? chunk.count / channels : 0
-    guard format.commonFormat == .pcmFormatFloat32, !format.isInterleaved, channels > 0,
-      chunk.count == frames * channels, frames <= Int(buffer.frameCapacity),
-      let planes = unsafe buffer.floatChannelData
-    else {
-      return false
-    }
-    for channel in 0..<channels {
-      let plane = unsafe planes[channel]
-      for frame in 0..<frames {
-        unsafe plane[frame] = chunk[frame * channels + channel]
+  ///   - format: The format it plays: 32-bit float, one plane a channel.
+  ///   - feed: What it plays.
+  /// - Returns: The source.
+  static func speakerSource(_ format: AVAudioFormat, playing feed: SoundFeed) -> AVAudioSourceNode {
+    let channels = feed.channels
+    return unsafe AVAudioSourceNode(format: format) { silent, _, frameCount, list in
+      let frames = Int(frameCount)
+      feed.render(frames) { samples in
+        let planes = unsafe UnsafeMutableAudioBufferListPointer(list)
+        for plane in 0..<min(planes.count, channels) {
+          let buffer = unsafe planes[plane]
+          guard let data = unsafe buffer.mData?.assumingMemoryBound(to: Float.self) else {
+            continue
+          }
+          let room = unsafe Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
+          for frame in 0..<min(frames, room) {
+            unsafe data[frame] = samples[frame * channels + plane]
+          }
+        }
       }
+      unsafe silent.pointee = false
+      return noErr
     }
-    buffer.frameLength = AVAudioFrameCount(frames)
-    return true
   }
 
   /// The first channel of what a buffer holds.
