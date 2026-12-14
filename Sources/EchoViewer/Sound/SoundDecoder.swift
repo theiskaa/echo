@@ -11,8 +11,7 @@ import Foundation
 /// buffer are this decoder's own, allocated once at their largest and freed with it. The converter may read what it
 /// was handed until it asks again, so the packet handed over is written only inside its call for input, the one moment
 /// the converter is done with the last: nothing else writes it, whether a fill asks for input or not, and whether it
-/// then succeeds or fails. A
-/// speaker's buffer is written only within the frames it was made with, one plane a channel.
+/// then succeeds or fails. A speaker's buffer is written or read only within the frames it holds, one plane a channel.
 @safe
 final class SoundDecoder {
   // What a call for input says when it has nothing more: none now, rather than the end of the sound.
@@ -167,6 +166,20 @@ final class SoundDecoder {
     }
     buffer.frameLength = AVAudioFrameCount(frames)
     return true
+  }
+
+  /// The first channel of what a buffer holds.
+  ///
+  /// - Parameter buffer: The buffer: 32-bit float, one plane a channel.
+  /// - Returns: Its samples; none for a buffer of another kind.
+  static func firstChannel(of buffer: AVAudioPCMBuffer) -> [Float] {
+    guard buffer.format.commonFormat == .pcmFormatFloat32, !buffer.format.isInterleaved,
+      buffer.format.channelCount > 0, let planes = unsafe buffer.floatChannelData
+    else {
+      return []
+    }
+    let plane = unsafe planes[0]
+    return unsafe Array(UnsafeBufferPointer(start: plane, count: Int(buffer.frameLength)))
   }
 
   // Hands the converter the pending packet, copied into the storage it is handed in now that it has asked again.

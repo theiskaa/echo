@@ -63,6 +63,19 @@ actor SoundSpeaker {
     chunk = [Float](repeating: 0, count: Self.chunkFrames * channels)
   }
 
+  #if DEBUG
+    // What a debug build's check of the device hears, which also makes the speaker silent.
+    private var heard: (@Sendable (AVAudioPCMBuffer) -> Void)?
+
+    /// Makes the speaker silent, for a debug build's check of the device alone, and hands what it plays to `heard`
+    /// as it plays: called before it starts.
+    ///
+    /// - Parameter heard: Takes each buffer the speaker played, one plane a channel, on no particular thread.
+    func probe(_ heard: @escaping @Sendable (AVAudioPCMBuffer) -> Void) {
+      self.heard = heard
+    }
+  #endif
+
   /// Starts the speaker, watching for its output to change first.
   ///
   /// - Returns: Whether it started.
@@ -83,6 +96,15 @@ actor SoundSpeaker {
       #endif
       engine.attach(player)
       engine.connect(player, to: engine.mainMixerNode, format: format)
+      #if DEBUG
+        if let heard {
+          engine.mainMixerNode.outputVolume = 0
+          let frames = AVAudioFrameCount(Self.chunkFrames * 8)
+          player.installTap(onBus: 0, bufferSize: frames, format: format) { buffer, _ in
+            heard(buffer)
+          }
+        }
+      #endif
       engine.prepare()
       try engine.start()
       for _ in 0..<Self.lead {

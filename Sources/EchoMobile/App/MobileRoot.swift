@@ -160,6 +160,8 @@ struct MobileRoot: View {
         if let pin = SavingPin.current {
           seams.signals = pin.signals
         }
+        // A launch that checks the speaker alone does so as it starts (``SpeakerProbeLaunch``).
+        SpeakerProbeLaunch.start()
         // A launch that scans with no camera, or holds a read, does so whatever the device has (``ScanPin``).
         if let pin = ScanPin.current {
           seams.scanHold = pin.hold
