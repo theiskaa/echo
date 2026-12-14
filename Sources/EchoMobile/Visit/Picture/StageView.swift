@@ -48,6 +48,10 @@
     /// When the Mac is asked for where a zoom to type rests, on the refreshes' clock, while it waits for the room
     /// Echo's keyboard takes (``TypingZoom/roomWait``); nil once asked, and for any other zoom.
     var askWaits: CFTimeInterval?
+    /// Until when a zoom to type holds where it starts, on the refreshes' clock, while the room Echo's keyboard takes
+    /// is still to change, so it moves once, to where it rests in that room (``TypingZoom/roomWait``); nil while none
+    /// holds.
+    var settleWaits: CFTimeInterval?
     /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
     /// once the stage has laid out in it.
     var roomMoved = false
@@ -142,7 +146,7 @@
       // The stage, not the Metal layer, cuts the picture to the card's shape round what shows, at any zoom, so the
       // picture has the card's corner however it lies in the stage.
       scroller.clipsToBounds = true
-      scroller.layer.mask = card.clip
+      scroller.mask = card.clip
       if let picture = pane?.metalLayer {
         canvas.layer.addSublayer(picture)
       }
@@ -430,9 +434,9 @@
       if !CATransform3DIsIdentity(canvas.layer.sublayerTransform) {
         canvas.layer.sublayerTransform = CATransform3DIdentity
       }
+      sizeCanvas(layout.size)
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
       CALayer.atOnce {
-        canvas.frame = CGRect(origin: .zero, size: layout.size)
         pane.metalLayer.contentsScale = nativeScale
       }
       placeLayer()
@@ -469,6 +473,26 @@
           pane.lookAgainAtCaret()
         }
       }
+    }
+
+    // The picture's view takes its new size at once, at its scroll view's top left, and is drawn from the size it
+    // showed to the new one in the animation the stage lays out in, if any, so what it draws rides with the card
+    // (``CanvasRefit``).
+    private func sizeCanvas(_ size: CGSize) {
+      guard canvas.bounds.size != size else {
+        return
+      }
+      let drawn = canvas.layer.presentation() ?? canvas.layer
+      let shown = drawn.bounds.size.applying(CATransform3DGetAffineTransform(drawn.transform))
+      let start = CanvasRefit.start(shown: CGSize(width: abs(shown.width), height: abs(shown.height)), size: size)
+      UIView.performWithoutAnimation {
+        canvas.bounds = CGRect(origin: .zero, size: size)
+        canvas.center = start.center
+        canvas.transform = start.transform
+      }
+      let rest = CanvasRefit.rest(size)
+      canvas.center = rest.center
+      canvas.transform = rest.transform
     }
 
     /// Another display shows: a zoom, a follow of the caret, a coast or a glide under way stops where it is, as each

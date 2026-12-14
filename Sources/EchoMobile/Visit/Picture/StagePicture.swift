@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoUI
   import SwiftUI
 
   /// The stage (``StageView``) and the text input beside it (``StageHolder``), in the window's SwiftUI, drawn from its
@@ -10,6 +11,15 @@
     weak var pane: StagePane?
     /// Whether the window shows the visit controlling, which the ring round the picture says.
     var controlling = false
+
+    /// Whether the ring shows for the visit's chrome: as Watch · Control shows the choice, so a pause that brings
+    /// control back with the picture keeps the ring rather than turning it off and on again.
+    ///
+    /// - Parameter chrome: The visit's chrome; nil before it has a picture.
+    /// - Returns: Whether the ring shows.
+    static func rings(_ chrome: ViewerChromeState?) -> Bool {
+      chrome?.chosen == .controlling
+    }
 
     func makeUIView(context: Context) -> StageHolder {
       StageHolder(pane: pane)

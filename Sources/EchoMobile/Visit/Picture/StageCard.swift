@@ -13,8 +13,8 @@
     /// Its hairline edge, over the picture.
     let edge = UIView()
     /// Its shape, which the picture's scroll view shows only inside, so a picture shorter than its room has the card's
-    /// corner at its foot too.
-    let clip = CALayer()
+    /// corner at its foot too. A view, so it moves in the animation the card moves in, as the face and the edge do.
+    let clip = UIView()
 
     /// Creates the card, with no frame yet.
     init() {
@@ -23,9 +23,9 @@
         view.layer.cornerRadius = MainLayout.screenRadius
         view.layer.cornerCurve = .continuous
       }
-      clip.backgroundColor = UIColor.black.cgColor
-      clip.cornerRadius = MainLayout.screenRadius
-      clip.cornerCurve = .continuous
+      clip.backgroundColor = .black
+      clip.layer.cornerRadius = MainLayout.screenRadius
+      clip.layer.cornerCurve = .continuous
       ground.layer.shadowOffset = CGSize(width: .zero, height: StageCardLook.shadowDrop)
       ground.layer.shadowRadius = StageCardLook.shadowRadius
       ground.layer.shadowOpacity = 1
@@ -36,7 +36,8 @@
       colour(ground.traitCollection)
     }
 
-    /// Stands the card round what shows of the picture.
+    /// Stands the card round what shows of the picture: its face, edge, shape and shadow all at once, or all in the
+    /// animation it is told in, which UIKit carries each of.
     ///
     /// - Parameters:
     ///   - frame: Where, on the stage.
@@ -44,9 +45,7 @@
     func place(_ frame: CGRect, clipped: CGRect) {
       ground.frame = frame
       edge.frame = frame
-      CALayer.atOnce {
-        clip.frame = clipped
-      }
+      clip.frame = clipped
       let bounds = CGRect(origin: .zero, size: frame.size)
       ground.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: MainLayout.screenRadius).cgPath
     }

@@ -10,9 +10,9 @@
     let fills: (Bool) -> Void
     /// Receives the scene's phase, at first and each time it changes, before the system goes on.
     let phase: (ScenePhase) -> Void
-    /// Receives how far up the window's foot Echo's own keyboard reaches, each time it changes, and how long the
-    /// keyboard takes to get there.
-    let keyboard: (CGFloat, Double) -> Void
+    /// Receives how far up the window's foot Echo's own keyboard reaches, each time it changes, and the animation it
+    /// gets there on (``Motion/keyboard(duration:curve:)``); nil for at once.
+    let keyboard: (CGFloat, Animation?) -> Void
     /// Receives whether a hardware keyboard is attached, each time Echo's own keyboard tells.
     let hardwareKeyboard: (Bool) -> Void
     /// Receives where Echo's own keyboard floats over the window, in its coordinates, each time it moves; nil while it

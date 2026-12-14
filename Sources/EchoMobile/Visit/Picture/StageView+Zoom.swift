@@ -191,8 +191,8 @@
       switch zooming {
       case .following:
         return .held
-      case .settling(_, let motion, let began, _):
-        from = (pinch(about: about), motion.speed(at: CACurrentMediaTime() - began))
+      case .settling:
+        from = (pinch(about: about), zooming.speed(at: CACurrentMediaTime()))
       case .idle:
         from = (beginZoom(about: about), .zero)
       }
@@ -371,8 +371,10 @@
       let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y + coverTop)
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
       askWaits = nil
+      settleWaits = nil
       zooming = .idle
       zoomFrames.stop()
+      pane.livePinch.zoom = nil
       zoomMoves(false)
       pane.zoomed(to: StageZoom(shown.zoom, fit: fit), middle: part.middle)
       noteShown()
@@ -388,6 +390,7 @@
       }
       endZoomMark()
       askWaits = nil
+      settleWaits = nil
       zooming = .idle
       zoomFrames.stop()
       pane?.livePinch.zoom = nil
@@ -504,7 +507,9 @@
     // once for what will show there, and the window takes the zoom on the settle's own spring, so the card and what it
     // draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
     // fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
-    // cross-fades, then is laid out again in true points.
+    // cross-fades, then is laid out again in true points. A trackpad under the picture keeps following the pinch's
+    // zoom as it settles, so the pad and the picture move as one. A zoom to type while the room Echo's keyboard takes
+    // is still to change holds where it starts till that room is known, or for a moment at most.
     private func settle(
       _ pinch: StagePinch,
       to landing: StageZoom,
@@ -545,7 +550,8 @@
         response: Motion.zoomSettle
       )
       let now = CACurrentMediaTime()
-      zooming = .settling(landed, motion, began: now, by: mover)
+      zooming = .settling(landed, motion, began: nil, by: mover)
+      settleWaits = mover == .typing && pane.keyboardRoomComing ? now + TypingZoom.roomWait : nil
       let part = landed.part
       // A zoom to type past Fit asks once the room Echo's keyboard takes is known, never for a room about to change.
       if mover == .typing, landing != .fit, pane.keyboardRoomComing {
@@ -554,9 +560,7 @@
         askWaits = nil
         pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
       }
-      // The pad under the picture leaves the fingers' zoom for the one it settles at, on the same spring.
-      withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
-        pane.livePinch.zoom = nil
+      withAnimation(fades ? nil : Motion.zoomSettleSpring) {
         pane.zoomed(to: landing, middle: part.middle)
       }
       if mover == .hand {
@@ -577,15 +581,19 @@
       show(scale: first.scale, offset: first.offset, by: mover)
     }
 
-    // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, scrolled to where
-    // the settle left it. As the layout read the view before it scrolled there, the Mac is asked again for what shows,
-    // the map and the hint say where it rests, as `mover` moved it, and Trackpad mode's pointer comes back into sight.
+    // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, where its card
+    // stands now, in the room as it is now, which may have changed as it settled, as when Echo's keyboard went while a
+    // zoom to type went back to Fit; scrolled to where the settle left it. As the layout read the view before it
+    // scrolled there, the Mac is asked again for what shows, the map and the hint say where it rests, as `mover` moved
+    // it, and Trackpad mode's pointer comes back into sight.
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
       askWaits = nil
+      settleWaits = nil
       zooming = .idle
       zoomFrames.stop()
+      pane?.livePinch.zoom = nil
       zoomMoves(false)
-      stand(at: landed.frame)
+      stand(at: pane?.standsNow ?? landed.frame)
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()
@@ -607,11 +615,19 @@
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
     /// keyboard floating over it (``ZoomLanding/keeping(_:layout:clearOf:)``). It goes on from where the picture shows
     /// now at the speed it has, so nothing jumps, and the Mac is asked for where it rests now, once the keyboard's room
-    /// is known. A zoom let go by fingers, which rests about them, and a settle to Fit go on as they were.
+    /// is known. A zoom to type back to Fit that still holds where it starts settles again for Fit in the room as it
+    /// is now. A zoom let go by fingers, which rests about them, and a settle to Fit under way go on as they were.
     func reaim() {
-      guard case .settling(let landed, let motion, let began, let mover) = zooming, landed.middle != nil, let pane,
-        pane.zoom != .fit, let shown = shownNow
-      else {
+      guard case .settling(let landed, _, let began, let mover) = zooming, let pane, let shown = shownNow else {
+        return
+      }
+      if pane.zoom == .fit, began == nil, mover == .typing,
+        let pinch = pinch(about: CGPoint(x: uncovered.midX, y: uncovered.midY))
+      {
+        settle(pinch, to: .fit, speed: .zero, fades: false, by: mover)
+        return
+      }
+      guard landed.middle != nil, pane.zoom != .fit else {
         return
       }
       let (stands, layout) = laidOut(at: pane.zoom, target: pane.zoomed ?? .zero)
@@ -622,15 +638,14 @@
       guard landing != landed else {
         return
       }
-      let now = CACurrentMediaTime()
       let onward = landing.settle(
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
-        speed: motion.speed(at: now - began),
+        speed: zooming.speed(at: CACurrentMediaTime()),
         response: Motion.zoomSettle
       )
-      zooming = .settling(landing, onward, began: now, by: mover)
+      zooming = .settling(landing, onward, began: nil, by: mover)
       pane.scrolled(to: landing.part.middle)
       if askWaits == nil || !pane.keyboardRoomComing {
         askWaits = nil
@@ -690,13 +705,18 @@
     ///
     /// - Parameter link: The refresh.
     func stepSettle(_ link: CADisplayLink) {
-      stepSettle(at: link.targetTimestamp)
+      stepSettle(at: link.targetTimestamp, after: link.timestamp)
     }
 
-    /// Steps the settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds.
+    /// Steps the settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds; a settle no
+    /// refresh has stepped yet begins at `last`, the refresh before, so its first step shows one refresh of its way,
+    /// however long the work as it was asked for took. A zoom to type holds where it starts while it waits for the room
+    /// Echo's keyboard takes. A trackpad that follows a pinch follows its zoom at each step.
     ///
-    /// - Parameter time: When the refresh shows.
-    func stepSettle(at time: CFTimeInterval) {
+    /// - Parameters:
+    ///   - time: When the refresh shows.
+    ///   - last: When the refresh before it showed.
+    func stepSettle(at time: CFTimeInterval, after last: CFTimeInterval) {
       guard case .settling(let landed, let motion, let began, let mover) = zooming else {
         return
       }
@@ -704,12 +724,21 @@
         askWaits = nil
         ask(for: landed)
       }
-      let step = motion.step(at: time - began)
+      if began == nil, let due = settleWaits, time < due, pane?.keyboardRoomComing == true {
+        return
+      }
+      settleWaits = nil
+      let start = began ?? last
+      zooming = .settling(landed, motion, began: start, by: mover)
+      let step = motion.step(at: time - start)
       guard !step.rests else {
         rest(at: landed, by: mover)
         return
       }
       show(scale: step.scale, offset: step.offset, by: mover)
+      if let pane, pane.livePinch.zoom != nil, let fit = pane.fit, fit > 0, let shown = shownNow {
+        pane.livePinch.zoom = shown.zoom / fit
+      }
     }
 
     // The window is told whether a zoom past Fit moves the picture, so what it stands in the room under the picture at

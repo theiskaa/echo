@@ -39,6 +39,15 @@ extension StagePane {
     return (CGRect(origin: .zero, size: whole), shown)
   }
 
+  /// Where the picture stands on the stage now, at the zoom it has, as the window stands its card there: at Fit risen
+  /// clear of a keyboard. Nil until the room and the display's shape are known.
+  var standsNow: CGRect? {
+    guard let frame = stands(at: zoom)?.frame else {
+      return nil
+    }
+    return zoom == .fit ? frame.offsetBy(dx: .zero, dy: -lift) : frame
+  }
+
   /// The zoom's size past Fit, in screen points for each of the Mac's points; nil at Fit.
   var zoomed: CGFloat? {
     zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)

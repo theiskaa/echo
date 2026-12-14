@@ -39,8 +39,8 @@ struct MobileRoot: View {
           } phase: {
             phase = $0
             controller?.enter($0)
-          } keyboard: { room, duration in
-            withAnimation(.easeOut(duration: duration)) {
+          } keyboard: { room, animation in
+            withAnimation(animation) {
               keyboardRoom = room
             }
           } hardwareKeyboard: {
@@ -72,7 +72,7 @@ struct MobileRoot: View {
           #if os(iOS)
             // Hosted from the start, so its size is known before the first picture comes.
             if let pane = controller.stage?.pane {
-              StagePicture(pane: pane, controlling: state.picture?.chrome.mode == .controlling)
+              StagePicture(pane: pane, controlling: StagePicture.rings(state.picture?.chrome))
             }
           #endif
         } recorder: {
