@@ -515,9 +515,11 @@ final class StageInput {
   /// the ⌘V, which would paste the Mac's older copy in its place, and ``pasteMissed`` says why.
   func paste() {
     // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
-    // password field, where nothing waits.
+    // password field, where nothing waits. A copy that can't be written says why, as in Live.
     if lineEdits {
-      pasteIntoLine()
+      if case .missed(let miss) = pasteIntoLine() {
+        pasteMissed(miss)
+      }
       return
     }
     guard controlling, let visit, !keys.refusesPaste else {

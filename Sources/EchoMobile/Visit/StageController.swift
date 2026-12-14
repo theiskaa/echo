@@ -426,11 +426,19 @@ final class StageController {
 
   // A paste sent nothing, as what was copied here couldn't go: felt, and the tip over the keys row says why, with the
   // way to paste the Mac's own copy instead. A ⌘V the row never saw, with the row away, as with a hardware keyboard or
-  // Never, has the note at the picture's foot say why in its place, where it is seen.
+  // Never, has the note at the picture's foot say why in its place, where it is seen, and VoiceOver read it.
   private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
     pane.input.haptics.feel(.pasteRefused)
     guard rowSeen else {
-      visit.say(KeyRowWords.pasteMissed(miss, here: kind.here))
+      // An earlier tip of a paste that missed goes, so the row never shows it again beside this.
+      if pane.rowTip?.action == .pasteMacCopy {
+        pane.hideRowTip()
+      }
+      let why = KeyRowWords.pasteMissed(miss, here: kind.here)
+      visit.say(why)
+      // Read as it shows, once, as nothing else would draw VoiceOver to the note.
+      AccessibilityNotification.Announcement(why)
+        .post()
       return
     }
     pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))

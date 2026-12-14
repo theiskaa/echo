@@ -49,6 +49,17 @@ struct StageInputLineTests {
     #expect(try sent() == [text("the cat"), text("ok"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
   }
 
+  @Test("a ⌘V in Line with nothing it can write says why, and nothing goes to the Mac")
+  func pasteMissedInLine() {
+    let (input, sent) = writing()
+    var missed: [PasteMiss] = []
+    input.pasteMissed = { missed.append($0) }
+    input.paste()
+    #expect(missed == [.nothing])
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting.isEmpty)
+  }
+
   @Test("the keyboard's Return in Line inserts the line with no Return, and Delete never reaches the Mac")
   func returnInserts() throws {
     let (input, sent) = writing()

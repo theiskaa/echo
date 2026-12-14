@@ -311,7 +311,9 @@ struct StageControllerTests {
     #expect(preferences.pasteTips == 0)
   }
 
-  @Test("a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot while it is away")
+  @Test(
+    "a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot in its tip's place while it is away"
+  )
   func pasteMissedWhereSeen() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     _ = controlling(stage)
@@ -320,7 +322,6 @@ struct StageControllerTests {
     stage.pane.input.pasteMissed(.marked)
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))
     #expect(stage.visit.state.passingNote == nil)
-    stage.pane.hideRowTip()
     stage.row(shows: false)
     stage.pane.input.pasteMissed(.marked)
     #expect(stage.pane.rowTip == nil)
