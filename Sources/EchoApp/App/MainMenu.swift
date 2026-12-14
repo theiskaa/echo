@@ -91,7 +91,8 @@ enum MainMenu {
     )
   }
 
-  // A visit's own items: control, stats and the picture's scale, each saying whether it applies as the menu opens.
+  // A visit's own items: control, stats and the picture's scale, each saying whether it applies as the menu opens:
+  // enabled only while choosing it acts.
   private static func fillVisit(_ view: NSMenu, _ actions: MainMenuActions) {
     let controlItem = MenuAction.item(
       MenuBarWords.takeControl,
@@ -130,7 +131,7 @@ enum MainMenu {
         chord: MenuKeys.fit,
         look: {
           let now = actions.viewer()
-          return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .fit)
+          return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .fit)
         }
       ) { actions.scale(.fit) }
     )
@@ -140,7 +141,7 @@ enum MainMenu {
         chord: MenuKeys.actualSize,
         look: {
           let now = actions.viewer()
-          return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .actual)
+          return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .actual)
         }
       ) { actions.scale(.actual) }
     )

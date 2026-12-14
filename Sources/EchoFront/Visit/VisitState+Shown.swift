@@ -127,12 +127,14 @@ extension VisitState {
   /// - Parameter chrome: What the window shows, its files drawn in.
   /// - Returns: The menu's state.
   func menu(_ chrome: ViewerChromeState) -> ViewerMenuState {
-    ViewerMenuState(
+    let live = if case .connected = phase { true } else { false }
+    return ViewerMenuState(
       connected: chrome.hasPicture,
       canControl: chrome.canControl || chrome.controlReturns,
       controlling: chrome.chosen == .controlling,
       showsStats: showsStats,
-      scale: scale
+      scale: scale,
+      scales: chrome.hasPicture && live
     )
   }
 }

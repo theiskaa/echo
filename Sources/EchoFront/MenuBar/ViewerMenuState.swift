@@ -12,4 +12,6 @@ package struct ViewerMenuState: Equatable {
   package var showsStats: Bool
   /// Fit or Actual Size.
   package var scale: ViewerScale
+  /// Whether Fit and Actual Size act now: on a session's picture, not on one a reconnect paused.
+  package var scales = false
 }

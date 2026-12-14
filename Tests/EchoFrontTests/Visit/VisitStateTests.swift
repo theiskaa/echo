@@ -24,6 +24,18 @@ struct VisitStateTests {
     pointHeight: 1440
   )
 
+  @Test("Fit and Actual Size are enabled over a session's picture, not over one a reconnect paused, which stays")
+  func scalesOnlyWhenLive() {
+    var state = VisitState()
+    let picture = Watching.sample()
+    state.phase = .reconnecting(picture)
+    let paused = state.menu(ViewerPresenter.chrome(.sample(.reconnecting(picture))))
+    #expect(paused.connected)
+    #expect(!paused.scales)
+    state.phase = .connected(picture)
+    #expect(state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).scales)
+  }
+
   private func watching(
     _ display: DisplayInfo? = nil,
     drawn: Bool = true,
