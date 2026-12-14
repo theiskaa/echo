@@ -1,23 +1,24 @@
 import CoreMedia
 import EchoWire
 import ScreenCaptureKit
+import Synchronization
 
 /// ScreenCaptureKit's capture of what this Mac plays, without Echo's own sound or the microphone, in a stream of its
 /// own beside the picture's, so starting and stopping it never touches the picture. Each buffer is encoded on the
-/// sound's queue and its chunks handed on there. The Mac's own speakers, volume and output are left as they are.
-///
-/// Unchecked: `stream` is set and read only by `start` and `stop`, which the session's sound owner calls one at a time,
-/// and the encoder is used only on the queue the stream delivers on.
-final class SoundCapture: NSObject, SCStreamOutput, @unchecked Sendable {
+/// sound's queue and its chunks handed on there. The Mac's own speakers, volume and output are left as they are. The
+/// encoder is behind a mutex only the sound's queue takes, and the stream on an actor of its own.
+final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   // The stream must have a picture; the smallest, as rarely as it allows, as nothing reads it.
   private static let pictureSide = 2
   private static let pictureEvery = CMTime(value: 1, timescale: 1)
 
-  private let encoder: SoundEncoder
+  /// The bytes the viewer's decoder is told before the first packet.
+  let cookie: Data
+  private let encoder: Mutex<SoundEncoder>
   private let channels: Int
   private let carry: @Sendable (SoundChunk) -> Void
   private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.sound", qos: .userInteractive)
-  private var stream: SCStream?
+  private let stream = SoundStream()
 
   /// A capture for a profile, not yet started; nil when there is no encoder for it.
   ///
@@ -28,14 +29,10 @@ final class SoundCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     guard let encoder = SoundEncoder(profile: profile) else {
       return nil
     }
-    self.encoder = encoder
+    cookie = encoder.cookie
+    self.encoder = Mutex(encoder)
     channels = profile.channels
     self.carry = carry
-  }
-
-  /// The bytes the viewer's decoder is told before the first packet.
-  var cookie: Data {
-    encoder.cookie
   }
 
   /// Starts capturing the main display's sound.
@@ -43,38 +40,36 @@ final class SoundCapture: NSObject, SCStreamOutput, @unchecked Sendable {
   /// - Returns: Whether it started.
   func start() async -> Bool {
     do {
-      let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-      let main = CGMainDisplayID()
-      guard let display = content.displays.first(where: { $0.displayID == main }) ?? content.displays.first else {
+      guard let made = try await made() else {
         return false
       }
-      let stream = SCStream(
-        filter: SCContentFilter(display: display, excludingWindows: []),
-        configuration: configuration(),
-        delegate: nil
-      )
-      try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
-      try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-      try await stream.startCapture()
-      self.stream = stream
-      return true
+      return await stream.start(made)
     } catch {
       Log.sound.error("Sound didn't start: \(error, privacy: .public)")
       return false
     }
   }
 
+  // A stream of the main display's sound, its outputs added, not yet started; nil with no display.
+  private func made() async throws -> sending SCStream? {
+    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+    let main = CGMainDisplayID()
+    guard let display = content.displays.first(where: { $0.displayID == main }) ?? content.displays.first else {
+      return nil
+    }
+    let made = SCStream(
+      filter: SCContentFilter(display: display, excludingWindows: []),
+      configuration: configuration(),
+      delegate: nil
+    )
+    try made.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+    try made.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+    return made
+  }
+
   /// Stops capturing.
   func stop() async {
-    guard let stream else {
-      return
-    }
-    self.stream = nil
-    do {
-      try await stream.stopCapture()
-    } catch {
-      Log.sound.error("Sound didn't stop: \(error, privacy: .public)")
-    }
+    await stream.stop()
   }
 
   private func configuration() -> SCStreamConfiguration {
@@ -96,7 +91,8 @@ final class SoundCapture: NSObject, SCStreamOutput, @unchecked Sendable {
       return
     }
     let time = sample.presentationTimeStamp.convertScale(1_000_000_000, method: .roundHalfAwayFromZero)
-    for chunk in encoder.take(samples, at: UInt64(max(0, time.value))) {
+    let chunks = encoder.withLock { $0.take(samples, at: UInt64(max(0, time.value))) }
+    for chunk in chunks {
       carry(chunk)
     }
   }
