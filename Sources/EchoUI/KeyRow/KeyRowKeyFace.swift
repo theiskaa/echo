@@ -53,7 +53,7 @@ struct KeyRowKeyFace: View {
   }
 
   // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word or a
-  // symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
+  // symbol; More as its name with its squares; a drawn face as its name beside the plain arrow it is drawn on.
   @ViewBuilder private var largeContent: some View {
     switch cap.face {
     case .more: Label(cap.name, systemImage: KeyRowSymbols.more)

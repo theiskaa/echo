@@ -16,7 +16,7 @@ struct KeyRowPresenterTests {
     return shown
   }
 
-  @Test("More is an ellipsis, filled while the shortcut keys show, and reads whether they do")
+  @Test("More is four squares, filled while the shortcut keys show, and reads whether they do")
   func moreSwaps() throws {
     let closed = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(try cap(.more, in: closed).value == "Hidden")
@@ -28,6 +28,23 @@ struct KeyRowPresenterTests {
     #expect(try cap(.more, in: open).isOn)
     #expect(open.swapped)
     #expect(open.middle == closed.middle)
+  }
+
+  @Test("on the swapped row All Keys shows a list and no key's glyph shows twice, More's squares among them")
+  func swappedGlyphsDiffer() throws {
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(swapped: true), isEnabled: true)
+    let symbols = state.caps(state.shortcuts + state.right)
+      .compactMap { cap -> String? in
+        guard case .symbol(let name) = cap.face else {
+          return nil
+        }
+        return name
+      }
+    #expect(try cap(.allKeys, in: state).face == .symbol("list.bullet"))
+    #expect(try cap(.allKeys, in: state).name == "All Keys")
+    #expect(try cap(.more, in: state).face == .more)
+    #expect(Set(symbols).count == symbols.count)
+    #expect(!symbols.contains("square.grid.2x2"))
   }
 
   @Test("Paste is a key like the others, its glyph on its face and its name read")

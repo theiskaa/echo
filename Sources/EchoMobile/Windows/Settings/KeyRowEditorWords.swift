@@ -47,7 +47,7 @@ nonisolated enum KeyRowEditorWords {
   )
   static let moreFootnote = String(
     localized: "Tap More to swap these in for your keys.",
-    comment: "Customize Keys: under the favorites; More is the key, drawn as an ellipsis, that swaps them in"
+    comment: "Customize Keys: under the favorites; More is the key, drawn as four squares, that swaps them in"
   )
   static let arrows = String(localized: "Arrows", comment: "Customize Keys: the switch that shows the arrow keys")
   static let addKeys = String(localized: "Add Keys", comment: "Customize Keys: the keys on no part, to add")

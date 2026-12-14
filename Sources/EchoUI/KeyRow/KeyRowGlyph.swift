@@ -3,7 +3,7 @@ import SwiftUI
 /// What a key of the keys row shows on its face, one size and one weight for every key: a symbol, or ⇞ or ⇟ drawn as
 /// one, centred in one box so their optical middles line up; a word on one line on the same middle, as a Mac's
 /// keyboard prints "F5", made smaller where it is wider than its key's circle; the arrows' joystick at rest; and More's
-/// ellipsis.
+/// four squares.
 struct KeyRowGlyph: View {
   let face: KeyRowFace
   /// The most a word takes across; nil where it takes what it needs.

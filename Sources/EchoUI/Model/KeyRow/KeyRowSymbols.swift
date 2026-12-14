@@ -35,8 +35,8 @@ public enum KeyRowSymbols {
   public static let down = "arrow.down"
   /// A solid square, cut to the bars that make ⇞ and ⇟ of an arrow.
   static let solid = "square.fill"
-  /// More, which swaps the middle's keys for the shortcut keys.
-  static let more = "ellipsis"
+  /// More, which swaps the middle's keys for the shortcut keys: four squares, as a grid of more keys.
+  static let more = "square.grid.2x2"
   /// The arrows' joystick in the Large Content Viewer, which shows a symbol: a ring, a dot at its middle and an
   /// arrowhead toward each edge. The key itself is drawn (``ArrowJoystick``).
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
@@ -76,8 +76,9 @@ public enum KeyRowSymbols {
   public static let desktopRight = "rectangle.righthalf.inset.filled.arrow.right"
   /// Look Up.
   public static let lookUp = "character.book.closed"
-  /// All Keys, which opens the list of every key and command.
-  public static let allKeys = "square.grid.2x2"
+  /// All Keys, which opens the list of every key and command: a list, unlike More's squares beside it, so no glyph
+  /// shows twice on the row.
+  public static let allKeys = "list.bullet"
   /// Add to Favorites, in a key's menu in the list of every key.
   static let favorite = "star"
   /// Remove from Favorites.
