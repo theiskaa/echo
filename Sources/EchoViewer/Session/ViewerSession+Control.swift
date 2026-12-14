@@ -75,6 +75,7 @@ extension ViewerSession {
     case .notice(let notice):
       watching?.note(notice)
     case .streamStarted(let started):
+      measure.started(started, at: HostTime.now())
       watching?.pictureStarted(started)
     case .clipboard(let text):
       calls.copied(text)

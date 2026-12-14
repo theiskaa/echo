@@ -6,6 +6,30 @@ struct SharpeningTests {
   private let screen = 3456 * 2234
   private let second: UInt64 = 1_000_000_000
 
+  @Test("a new picture finer than the coarse parts leaves them that fine, and at the finest, nothing left to sharpen")
+  func refined() {
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 32, area: screen, of: screen, at: 0)
+    sharpening.refined(to: 40)
+    #expect(sharpening.coarse?.qp == 32)
+    sharpening.refined(to: 26)
+    #expect(sharpening.coarse?.qp == 26)
+    #expect(sharpening.coarse?.area == screen)
+    sharpening.refined(to: QualityRule.finest)
+    #expect(sharpening.coarse == nil)
+  }
+
+  @Test("a caret blinking at the coarse parts' quantizer leaves the second's wait for the finest running")
+  func caretKeepsWait() {
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 30, area: screen / 2, of: screen, at: 0)
+    sharpening.sent(qp: 30, area: 40 * 40, of: screen, at: second / 2, small: true)
+    #expect(sharpening.coarseAt == 0)
+    sharpening.sent(qp: 34, area: 40 * 40, of: screen, at: second, small: true)
+    #expect(sharpening.coarseAt == second)
+    #expect(sharpening.coarse?.qp == 34)
+  }
+
   @Test("a coarse still picture is sharpened to QP 22, each step the finest within 150 ms of the link")
   func toSharp() {
     var quality = QualityRule()

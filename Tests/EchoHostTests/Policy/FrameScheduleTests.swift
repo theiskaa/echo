@@ -340,7 +340,9 @@ struct FrameScheduleTests {
         case .new(let qp, let key):
           ids += 1
           went.append(newest)
-          schedule.encoded(id: ids, bytes: 2_000, qp: qp, changed: 1_000, sharpened: false, key: key, at: now)
+          // The first picture is taken as sharp, so no change goes over coarse parts: only the spacing counts here.
+          let sent = key ? QualityRule.finest : qp
+          schedule.encoded(id: ids, bytes: 2_000, qp: sent, changed: 1_000, sharpened: false, key: key, at: now)
           acknowledgements.append((now + delay(1_000_000...30_000_000), ids))
         case .sharpen(let qp):
           ids += 1

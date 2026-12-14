@@ -35,6 +35,8 @@ struct ModelledLink {
     var slowWait: Double
     /// The most frames that waited for the link at once.
     var deepest: Int
+    /// The longest time between two new pictures arriving, in milliseconds.
+    var longestGap: Double
   }
 
   /// A Wi-Fi radio that holds what crosses it and lets it go in clumps, as a Mac on crowded 2.4 GHz Wi-Fi does: its
@@ -74,6 +76,10 @@ struct ModelledLink {
   var radio: Radio?
   /// The link's rate from this many seconds into the scroll on, as a link that becomes slow or full.
   var slows: (after: UInt64, bytesPerSecond: Double)?
+  /// From this many seconds into the scroll on, the rate is back to ``bytesPerSecond``, as a link that recovers.
+  var recovers: UInt64?
+  /// What the way back takes beyond ``oneWay``, as a path whose return alone is slow.
+  var backDelay: UInt64 = 0
   /// How many bytes the link's own send buffer holds beyond what crosses it: handing a frame over waits until it fits,
   /// while the frames after it wait their turn. Nil: the link takes every frame at once.
   var buffer: Int?

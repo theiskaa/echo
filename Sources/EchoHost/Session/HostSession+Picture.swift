@@ -114,6 +114,11 @@ extension HostSession {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }
       measure.left(encoded, handing: handing, handed: handed, waiting: waiting, dropped: capturing.frames.dropped)
+      #if DEBUG
+        if let line = measure.slow(encoded, handing: handing, handed: handed, waiting: waiting) {
+          Log.picture.notice("Measured: \(line, privacy: .public)")
+        }
+      #endif
     }
   }
 

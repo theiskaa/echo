@@ -81,4 +81,34 @@ struct HostMeasureTests {
     let last = measure.last(at: 4_000 * ms)
     #expect(last?.hasPrefix("run=5-7 ") == true)
   }
+
+  @Test("a frame slow to leave is told by its generation and number with its stages, and only so many a line")
+  func slow() {
+    var measure = HostMeasure()
+    let ms = Self.millisecond
+    let quick = Self.frame(id: 1, capturedAt: 0, started: 2 * ms, encodedAt: 10 * ms)
+    measure.left(quick, handing: 11 * ms, handed: 12 * ms, waiting: 0)
+    #expect(measure.slow(quick, handing: 11 * ms, handed: 12 * ms, waiting: 0) == nil)
+    let late = Self.frame(id: 2, capturedAt: 20 * ms, started: 22 * ms, encodedAt: 30 * ms)
+    measure.left(late, handing: 90 * ms, handed: 150 * ms, waiting: 2)
+    let line = measure.slow(late, handing: 90 * ms, handed: 150 * ms, waiting: 2)
+    #expect(line?.contains("side=macframe gen=1 id=2 key=0 repair=0 qp=22 kb=2") == true)
+    #expect(line?.contains("held=2 encode=8 wait=60 handing=60 age=130 behind=2 flight=4 rate=800") == true)
+    for _ in 0..<20 {
+      _ = measure.slow(late, handing: 90 * ms, handed: 150 * ms, waiting: 2)
+    }
+    #expect(measure.slow(late, handing: 90 * ms, handed: 150 * ms, waiting: 2) == nil)
+    _ = measure.line(at: 2_000 * ms)
+    #expect(measure.slow(late, handing: 90 * ms, handed: 150 * ms, waiting: 2) != nil)
+  }
+
+  @Test("a frame whose encode alone took long is told, though it left at once")
+  func slowEncode() {
+    var measure = HostMeasure()
+    let ms = Self.millisecond
+    let frame = Self.frame(id: 1, capturedAt: 0, started: 2 * ms, encodedAt: 67 * ms)
+    measure.left(frame, handing: 68 * ms, handed: 69 * ms, waiting: 0)
+    let line = measure.slow(frame, handing: 68 * ms, handed: 69 * ms, waiting: 0)
+    #expect(line?.contains("encode=65 wait=1 handing=1") == true)
+  }
 }

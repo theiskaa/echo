@@ -130,7 +130,12 @@ extension ViewerSession {
     if let offset = clocks.offset {
       let timing = FrameTiming(record, decoded: decoded, presented: presented, offset: offset)
       stats.add(timing)
-      measure.presented(timing)
+      let lines = measure.presented(record, timing)
+      #if DEBUG
+        for line in lines {
+          Log.picture.notice("Measured: \(line, privacy: .public)")
+        }
+      #endif
     }
   }
 
