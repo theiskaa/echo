@@ -123,15 +123,15 @@ struct StageKeysTests {
     )
   }
 
-  @Test("the control shortcut stops the key repeating before it")
+  @Test("a key held before the control shortcut stops repeating as the shortcut's keys go down")
   func shortcutStopsRepeat() async {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
     _ = keys.began(.test(leftControl, control))
-    _ = keys.began(.test(leftCommand, control | command))
-    _ = keys.began(.test(a, control | command))
+    _ = keys.began(.test(a, control))
     await eventually { clock.sleeping == 1 }
+    _ = keys.began(.test(leftCommand, control | command))
     #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
     await eventually { clock.sleeping == 0 }
   }
@@ -364,6 +364,37 @@ struct StageKeysTests {
     #expect(try sent.all.last == key(0x09, down: true, .command))
     await settle(turns: 100)
     #expect(clock.sleeping == 0)
+  }
+
+  @Test("a hardware ⌘W held goes once and never repeats, while ⇧→ held still repeats")
+  func commandChordsGoOnce() async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    _ = keys.began(.test(0x1A, command, "w"))
+    await settle(turns: 100)
+    #expect(clock.sleeping == 0)
+    _ = keys.ended(.test(0x1A, command, "w"))
+    _ = keys.ended(.test(leftCommand))
+    _ = keys.began(.test(leftShift, shift))
+    _ = keys.began(.test(0x4F, shift))
+    await eventually { clock.sleeping == 1 }
+  }
+
+  @Test("the row's Delete with ⌘ latched goes once, while the row's Delete alone still repeats")
+  func rowCommandDeleteGoesOnce() async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    keys.row { $0.press(.command, at: .zero, held: $1) }
+    keys.row { $0.press(.delete, at: .milliseconds(100), held: $1) }
+    await settle(turns: 100)
+    #expect(clock.sleeping == 0)
+    keys.row { $0.lift(.delete, at: .milliseconds(200), held: $1) }
+    keys.row { $0.lift(.command, at: .milliseconds(300), held: $1) }
+    keys.row { $0.press(.delete, at: .seconds(2), held: $1) }
+    await eventually { clock.sleeping == 1 }
   }
 
   // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.

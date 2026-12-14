@@ -266,16 +266,17 @@ struct KeyRowPressesTests {
     #expect(row.beat.lit == nil)
   }
 
-  @Test("only the arrows, ⌦, Page Up and Page Down repeat; Esc, Tab, the F-keys, Home and End go once")
+  @Test("only the arrows, ⌦, Page Up and Page Down repeat, never with ⌘; Esc, Tab, the F-keys, Home and End go once")
   func repeating() throws {
     for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
       let code = try #require(KeyRowPresses.code(key))
-      #expect(KeyRowPresses.repeats(code))
+      #expect(KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .shift))))
+      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .command))))
       #expect(key.repeats)
     }
     for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
       let code = try #require(KeyRowPresses.code(key))
-      #expect(!KeyRowPresses.repeats(code))
+      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: []))))
       #expect(!key.repeats)
     }
   }

@@ -18,8 +18,8 @@ import EchoWire
 /// ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
 /// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
 /// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
-/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down
-/// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
+/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down, and
+/// none with ⌘ (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
 ///
 /// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
 /// modifier waiting there goes down at once when another input comes, ahead of it, as a hold, and its press counts from
@@ -623,18 +623,18 @@ nonisolated struct KeyRowPresses {
     return chosen
   }
 
-  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
-  /// the F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger; a
-  /// hardware keyboard's keys all repeat, as a Mac's do.
+  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text, unless
+  /// ⌘ goes with it, which makes it a command that goes once, as ⌘⌫ must never delete line after line. Esc, Tab, the
+  /// F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger.
   ///
-  /// - Parameter code: The key's code.
+  /// - Parameter key: The key, with the modifiers it goes with.
   /// - Returns: Whether it repeats.
-  static func repeats(_ code: UInt16) -> Bool {
-    [
+  static func repeats(_ key: Key) -> Bool {
+    let moves: Set<UInt16> = [
       KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.delete, KeyCode.forwardDelete, KeyCode.pageUp,
       KeyCode.pageDown,
     ]
-    .contains(code)
+    return moves.contains(key.code) && !key.modifiers.contains(.command)
   }
 
   /// A key's code on the Mac; nil for a key that sends none itself.

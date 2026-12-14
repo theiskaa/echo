@@ -15,7 +15,8 @@ import EchoWire
 /// (``SwitcherRemap``), then the keys held (``HeldKeys``), modifiers among them, which make a key pressed from two
 /// places one press, then the repeats, which see the key as it went, so a remapped key never repeats as raw keys and
 /// never outlives what pressed it. The newest key down repeats until its up, a new key, text typed or any modifier
-/// changing. Everything held comes up by one path (``forgetHeld()``), one up for each key the keys held say is down.
+/// changing; a key with ⌘ is a command and never repeats, nor does a named command, a paste or the control shortcut.
+/// Everything held comes up by one path (``forgetHeld()``), one up for each key the keys held say is down.
 final class StageKeys {
   /// What a press did.
   enum Outcome: Equatable {
@@ -226,9 +227,10 @@ final class StageKeys {
       passedPaste = Key(code: read.code, down: true, modifiers: modifiers)
       return .passOn
     }
-    // A ⌘V made with the row's ⌘ goes once, as a ⌘V held pastes once: it never repeats as raw ⌘Vs.
+    // A key with ⌘ is a command, which goes once however long it is held, as ⌘W must never close window after window
+    // and a ⌘V made with the row's ⌘ pastes once; typing and moving through text, ⇧→ and ⌥Delete among them, repeat.
     let down = Key(code: read.code, down: true, modifiers: modifiers)
-    send(down, from: .keyboard, repeats: !quits && !MenuKeys.isPaste(read.character, modifiers))
+    send(down, from: .keyboard, repeats: !modifiers.contains(.command))
     return .handled
   }
 
@@ -614,7 +616,7 @@ final class StageKeys {
           continue
         }
       }
-      send(key, from: .row, repeats: KeyRowPresses.repeats(key.code))
+      send(key, from: .row, repeats: KeyRowPresses.repeats(key))
     }
     return outcome
   }
