@@ -1,3 +1,4 @@
+import AppKit
 import EchoFront
 import EchoLink
 
@@ -8,7 +9,14 @@ extension ClipboardSeam {
   /// - Returns: The seam over it.
   static func live(_ clipboard: Clipboard = Clipboard(skipsCurrent: false)) -> ClipboardSeam {
     ClipboardSeam(
-      copiedForPaste: { clipboard.copied(asking: true, files: true) },
+      copiedForPaste: {
+        let copy = clipboard.copied(asking: true, files: true)
+        // The paste pastes nothing, which the person hears, as for any paste that can't be made.
+        if copy == .unusable {
+          NSSound.beep()
+        }
+        return copy
+      },
       copiedText: {
         guard case .text(let text) = clipboard.copied(asking: false, files: false) else {
           return nil

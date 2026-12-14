@@ -159,7 +159,7 @@ extension HostSession {
         case .unreadable, .none:
           break
         }
-      case .notAllowed:
+      case .notAllowed, .unusable:
         break
       }
     }

@@ -105,7 +105,7 @@ package final class VisitFiles {
     switch copy {
     case .files(let files): await transfers.paste(files)
     case .picture(let picture): await transfers.paste(picture: picture, named: ViewerWords.pastedPicture)
-    case .text, .notAllowed: .missed
+    case .text, .notAllowed, .unusable: .missed
     }
   }
 

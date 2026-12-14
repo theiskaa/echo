@@ -96,7 +96,8 @@
     ///   - asking: Whether macOS may ask the person before Echo reads: only when they are pasting here.
     ///   - files: Whether files and pictures are taken, as on a paste; when not, such a copy waits for a look that
     ///     takes them.
-    /// - Returns: The copy, ``ClipboardCopy/notAllowed`` when reading would ask and may not, or nil.
+    /// - Returns: The copy, ``ClipboardCopy/notAllowed`` when reading would ask and may not,
+    ///   ``ClipboardCopy/unusable`` when the person pastes a new copy that can't go, or nil.
     public func copied(asking: Bool, files: Bool = false) -> ClipboardCopy? {
       guard pasteboard.changeCount != seen else {
         return nil
@@ -130,9 +131,10 @@
       seen = count
       switch copy {
       case .files, .picture: handed = count
-      case .text, .notAllowed, nil: break
+      case .text, .notAllowed, .unusable, nil: break
       }
-      return copy
+      // A new copy that can't go stops the paste it was read for; the next paste is the other Mac's own.
+      return copy ?? (asking && !types.isEmpty ? .unusable : nil)
     }
 
     private func read(_ kind: Kind, _ types: [NSPasteboard.PasteboardType]) -> ClipboardCopy? {

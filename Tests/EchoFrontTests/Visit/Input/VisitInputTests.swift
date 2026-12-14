@@ -27,6 +27,20 @@ struct VisitInputTests {
     #expect(recorder.all == [.clipboard(text), .key(paste), .key(up)])
   }
 
+  @Test("a paste of a new copy that can't go sends nothing, not even its ⌘V, and the input after it goes on")
+  func unusablePasteSendsNothing() async throws {
+    let recorder = Recorder<InputMessage>()
+    let clipboard = FakeClipboard(asks: true)
+    let input = VisitInput(clipboard: clipboard.seam) { recorder.record($0) }
+    clipboard.copy(.unusable)
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    input.paste(paste)
+    input.input(.key(up))
+    await eventually { recorder.all.count == 1 }
+    #expect(recorder.all == [.key(up)])
+  }
+
   @Test("the other Mac's copy is written here only after a let go, and only if nothing was copied here since")
   func writesAfterLetGo() throws {
     let clipboard = FakeClipboard()

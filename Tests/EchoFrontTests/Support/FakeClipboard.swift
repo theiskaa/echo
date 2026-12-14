@@ -64,7 +64,7 @@ final class FakeClipboard {
         return nil
       }
       handed = copy
-    case .text, .notAllowed:
+    case .text, .notAllowed, .unusable:
       handed = nil
     }
     made = nil

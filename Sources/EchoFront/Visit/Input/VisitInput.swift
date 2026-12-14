@@ -203,6 +203,8 @@ package final class VisitInput {
       return .paste
     case .notAllowed:
       return .paste
+    case .unusable:
+      return .missed
     case .files, .picture:
       let step = await pasting(copy)
       if step == .late {

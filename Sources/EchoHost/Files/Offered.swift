@@ -39,7 +39,7 @@ struct Offered: Sendable {
         .appending(path: HeldPicture.name, directoryHint: .notDirectory)
       let source = FileSource.bytes(png, at: url)
       return .offered(Offered(purpose: .pastedPicture, walk: FileWalk([url], source: source), source: source))
-    case .text, .notAllowed:
+    case .text, .notAllowed, .unusable:
       return .none
     }
   }
