@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// The speaker at the top right of the picture: a symbol on a dark round chip, as the notes over the picture are, that
+/// The speaker at the top right of the picture: a symbol on a dark round chip, as Show Map is over the picture, that
 /// plays the other Mac's sound here or mutes it. It pulses while sound is asked for and not yet playing. It takes its
 /// own press, so a press on it never reaches the other Mac.
 public struct SoundButton: View {
+  // The room its reach goes past what it draws, each way.
+  private static let reachRoom = (ViewerLayout.soundReach - ViewerLayout.soundButton) / 2
+
   let state: SoundButtonState
   let press: (Bool) -> Void
 
@@ -30,7 +33,10 @@ public struct SoundButton: View {
         .symbolEffect(.pulse, isActive: state.look == .starting)
         .frame(width: ViewerLayout.soundButton, height: ViewerLayout.soundButton)
         .background(Palette.overlay, in: Circle())
-        .contentShape(Circle())
+        // Reached a touch's width each way, though it draws smaller, and laid out at the size it draws.
+        .padding(Self.reachRoom)
+        .contentShape(Rectangle())
+        .padding(-Self.reachRoom)
     }
     .buttonStyle(.plain)
     .help(state.label)

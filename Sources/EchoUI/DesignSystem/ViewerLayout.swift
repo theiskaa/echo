@@ -110,8 +110,10 @@ public enum ViewerLayout {
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
-  /// The speaker at the picture's top right: as large as a chip over the picture, a touch's size on iOS.
-  public static let soundButton = ControlLayout.chip
+  /// The speaker at the picture's top right: as large as the other round buttons over the picture, Show Map's.
+  public static let soundButton = ZoomHintLook.button
+  /// How far its press reaches each way, however small it draws: a touch's least target on iOS, the button on the Mac.
+  static let soundReach = Platform.pick(mac: soundButton, mobile: ZoomHintLook.reach)
   /// Its inset from the picture's top and trailing edges.
   public static let soundInset = Spacing.s
   /// How far down the speaker reaches from the picture's top.
