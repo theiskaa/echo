@@ -73,6 +73,15 @@ extension Visit {
     }
   }
 
+  /// Says something the front end has for the person in the note at the picture's foot, for a few seconds, in place of
+  /// any note shown before.
+  ///
+  /// - Parameter note: The sentence a person reads.
+  package func say(_ note: String) {
+    showNote(note)
+    redraw()
+  }
+
   // Shows a note for a few seconds.
   func showNote(_ note: String) {
     state.show(note: note)

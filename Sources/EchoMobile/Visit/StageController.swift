@@ -23,6 +23,8 @@ final class StageController {
   let pane: StagePane
   // Whether the scene is active, as the screen stays lit only then.
   private var isActive = false
+  // Whether the keys row shows, where the tip over it is seen.
+  @ObservationIgnored private var rowShows = false
   /// What the person feels of the visit's moves: a switch they made, and how a Mac they asked for answered.
   @ObservationIgnored let haptics: Haptics
   @ObservationIgnored private var visitFeel = VisitFeel()
@@ -151,7 +153,7 @@ final class StageController {
     }
     pane.preferred = { preferences.pointingDefault }
     pane.input.pasteMissed = { [weak self] miss in
-      self?.showPasteMissed(miss)
+      self?.showPasteMissed(miss, rowSeen: self?.rowShows == true)
     }
     pane.input.lineKept = { [weak visit] in
       visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
@@ -406,7 +408,7 @@ final class StageController {
   private func pasteFromRow() {
     switch pane.input.pasteFromRow() {
     case .missed(let miss):
-      showPasteMissed(miss)
+      showPasteMissed(miss, rowSeen: true)
       return
     case .watching:
       return
@@ -423,9 +425,14 @@ final class StageController {
   }
 
   // A paste sent nothing, as what was copied here couldn't go: felt, and the tip over the keys row says why, with the
-  // way to paste the Mac's own copy instead.
-  private func showPasteMissed(_ miss: PasteMiss) {
+  // way to paste the Mac's own copy instead. A ⌘V the row never saw, with the row away, as with a hardware keyboard or
+  // Never, has the note at the picture's foot say why in its place, where it is seen.
+  private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
     pane.input.haptics.feel(.pasteRefused)
+    guard rowSeen else {
+      visit.say(KeyRowWords.pasteMissed(miss, here: kind.here))
+      return
+    }
     pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
   }
 
@@ -445,6 +452,7 @@ final class StageController {
   ///
   /// - Parameter shows: Whether it shows.
   func row(shows: Bool) {
+    rowShows = shows
     if !shows {
       pane.input.rowHidden()
     }

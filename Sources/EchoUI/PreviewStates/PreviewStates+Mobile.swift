@@ -106,6 +106,7 @@
         PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
         PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
         PreviewSample(name: "keys-never-keyboard", state: mobileNeverKeyboard),
+        PreviewSample(name: "paste-missed-note", state: mobilePasteMissedNote),
         PreviewSample(name: "touch-hint", state: mobileTouchHint),
         PreviewSample(name: "touch-note", state: mobileTouchNote),
         PreviewSample(name: "gesture-tip", state: mobileGestureTip),

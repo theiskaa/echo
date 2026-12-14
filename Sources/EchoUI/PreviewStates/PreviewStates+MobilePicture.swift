@@ -239,6 +239,15 @@
       return state
     }
 
+    /// Studio's picture while controlling with the keys row hidden, as with a hardware keyboard, just after a ⌘V that
+    /// sent nothing: the note at its foot says why.
+    static var mobilePasteMissedNote: MobileMainState {
+      var state = mobileViewMenu
+      state.picture?.chrome.note =
+        "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it."
+      return state
+    }
+
     /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
     static var mobileKeysPaused: MobileMainState {
       var chrome = stillReconnecting

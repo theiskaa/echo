@@ -1,4 +1,3 @@
-import EchoFront
 import EchoLink
 import EchoTestSupport
 import EchoUI
@@ -7,6 +6,7 @@ import EchoWire
 import Foundation
 import Testing
 
+@testable import EchoFront
 @testable import EchoMobile
 
 @MainActor
@@ -309,6 +309,22 @@ struct StageControllerTests {
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: ""))
     #expect(sent.all.isEmpty)
     #expect(preferences.pasteTips == 0)
+  }
+
+  @Test("a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot while it is away")
+  func pasteMissedWhereSeen() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    _ = controlling(stage)
+    let why = KeyRowWords.pasteMissed(.marked, here: .iPad)
+    stage.row(shows: true)
+    stage.pane.input.pasteMissed(.marked)
+    #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))
+    #expect(stage.visit.state.passingNote == nil)
+    stage.pane.hideRowTip()
+    stage.row(shows: false)
+    stage.pane.input.pasteMissed(.marked)
+    #expect(stage.pane.rowTip == nil)
+    #expect(stage.visit.state.passingNote == why)
   }
 
   @Test("the row's Paste with nothing to send plays its key's tap, then a warning")
