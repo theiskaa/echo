@@ -3,9 +3,9 @@ import EchoWire
 
 extension HostService {
   /// The person here answered whether the Mac with this key may hear this one: kept with its paired record, and, if
-  /// it is connected now, true of its session from now on. A no stops what it hears at once, before the list is saved;
-  /// a yes counts only once it is saved, and only for a Mac paired to connect here. Only the person here answers; nothing
-  /// a viewer sends does.
+  /// it is connected now, true of its session from now on. A no stops what it hears at once, before the list is
+  /// saved; a yes counts only once it is saved, and only for a Mac paired to connect here. Only the person here
+  /// answers; nothing a viewer sends does.
   ///
   /// - Parameters:
   ///   - key: Its key's hash.
@@ -35,12 +35,12 @@ extension HostService {
   }
 
   // The session's viewer asked to hear this Mac before the person here answered for it: they are asked now, while the
-  // session runs and sharing is on.
-  func askToHear(_ number: Int) {
-    guard current?.number == number, ending[number] == nil, !sharingStops, state.viewer != nil else {
+  // session runs and sharing is on, until they answer or the ask ends unanswered.
+  func askToHear(_ asks: Bool, _ number: Int) {
+    guard current?.number == number, state.viewer != nil else {
       return
     }
-    state.askingToHear = true
+    state.askingToHear = asks && ending[number] == nil && !sharingStops
   }
 
   // The session's viewer started or stopped hearing this Mac: the menu bar says so while it does.

@@ -13,7 +13,7 @@ final class SoundGrant: Sendable {
   }
 
   private let state: Mutex<State>
-  private let ask: @Sendable () async -> Void
+  private let ask: @Sendable (Bool) async -> Void
   private let hearing: @Sendable (Bool) async -> Void
 
   /// A grant as the person here gave it.
@@ -21,11 +21,12 @@ final class SoundGrant: Sendable {
   /// - Parameters:
   ///   - leave: Whether the viewer may hear this Mac; nil until the person here answered, which they are asked to at
   ///     the viewer's first ask.
-  ///   - ask: Asks the person here to answer, as the viewer asks to hear it.
+  ///   - ask: Asks the person here to answer, as the viewer asks to hear it; told false once that ask ended unanswered,
+  ///     as by a mute or a lock, so the question goes.
   ///   - hearing: Told when the viewer starts or stops hearing this Mac.
   init(
     leave: Bool?,
-    ask: @escaping @Sendable () async -> Void = {},
+    ask: @escaping @Sendable (Bool) async -> Void = { _ in },
     hearing: @escaping @Sendable (Bool) async -> Void = { _ in }
   ) {
     state = Mutex(State(leave: leave))
@@ -86,7 +87,12 @@ final class SoundGrant: Sendable {
     guard state.withLock({ $0.leave == nil && !$0.withdrawn }) else {
       return
     }
-    await ask()
+    await ask(true)
+  }
+
+  /// The ask the person here was asked about ended before they answered: the question goes.
+  func askedNoMore() async {
+    await ask(false)
   }
 
   /// The viewer started or stopped hearing this Mac.

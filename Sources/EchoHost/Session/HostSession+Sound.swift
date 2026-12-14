@@ -26,9 +26,10 @@ extension HostSession {
 
   /// Owns the Mac's sound for the session's life. On each news of ``SoundGuard`` it acts on the newest of what stands:
   /// a setup no longer admitted stops first, then an ask waiting for the person here is answered once they did, then
-  /// the newest ask not yet taken up is answered, then a ready that names the setup waiting starts its capture. Nothing is made or captured until a viewer that may hear it asks, nothing
-  /// runs while it doesn't, and everything stops as the session ends, however it ends. Answers go out through
-  /// ``answerSound(_:)``, so a slow send never holds a stop up.
+  /// the newest ask not yet taken up is answered, then a ready that names the setup waiting starts its capture.
+  /// Nothing is made or captured until a viewer that may hear it asks, nothing runs while it doesn't, and everything
+  /// stops as the session ends, however it ends. Answers go out through ``answerSound(_:)``, so a slow send never
+  /// holds a stop up.
   ///
   /// - Parameter wires: What the session's tasks share.
   func sound(_ wires: Wires) async {
@@ -60,6 +61,9 @@ extension HostSession {
       }
       if let asking = owned.asking, news.wanted?.request != asking || news.leave != nil || !news.stands(asking) {
         owned.asking = nil
+        if news.leave == nil {
+          await ties.soundGrant.askedNoMore()
+        }
         // Answered by the person here, it goes on; ended meanwhile, as by a lock or a stop, it is denied; replaced,
         // the newer ask is answered itself.
         if let wanted = news.wanted, wanted.request == asking {

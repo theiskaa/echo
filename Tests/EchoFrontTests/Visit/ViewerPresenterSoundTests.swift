@@ -49,7 +49,8 @@ struct ViewerPresenterSoundTests {
       .first { $0.label == "Sound" }
     #expect(line?.value == "About 36 MB an hour")
     watching.sound = .asking
-    #expect(!ViewerPresenter.stats(watching).contains { $0.label == "Sound" })
+    let asking = ViewerPresenter.stats(watching)
+    #expect(!asking.contains { $0.label == "Sound" })
   }
 
   @Test("a paused picture has no speaker, so a press can't reach the link that follows")

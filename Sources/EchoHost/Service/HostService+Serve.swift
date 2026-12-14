@@ -192,7 +192,7 @@ extension HostService {
     let number = guest.number
     let soundGrant = SoundGrant(
       leave: guest.paired ? (still ?? guest.known)?.mayHear : false,
-      ask: { [weak self] in await self?.askToHear(number) },
+      ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
     var posting = posting
