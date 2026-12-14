@@ -55,14 +55,28 @@ struct KeyCaptureTests {
     #expect(decide(.keyDown, event, everything: true) == .pass)
   }
 
-  @Test("a key meant for another app's panel goes to it, and its up still stops the key repeating here")
+  @Test("a key meant for another app's panel goes to it, and is offered to the shared Mac, down and up")
   func otherApp() throws {
     let event = try key(51, flags: [])
     event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
-    #expect(decide(.keyDown, event, everything: true) == .pass)
+    let down = try #require(Key(code: 51, down: true, modifiers: []))
+    #expect(decide(.keyDown, event, everything: true) == .passSend(down))
     event.type = .keyUp
     let up = try #require(Key(code: 51, down: false, modifiers: []))
     #expect(decide(.keyUp, event, everything: true) == .passSend(up))
+  }
+
+  @Test("with only the control shortcut caught, a key or modifier let go in another app's panel is still offered")
+  func otherAppShortcutOnly() throws {
+    let event = try key(51, flags: [])
+    event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    event.type = .keyUp
+    let up = try #require(Key(code: 51, down: false, modifiers: []))
+    #expect(decide(.keyUp, event, everything: false) == .passSend(up))
+    let shift = try key(56, flags: [])
+    shift.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    let shiftUp = try #require(Key(code: 56, down: false, modifiers: []))
+    #expect(decide(.flagsChanged, shift, everything: false) == .passSend(shiftUp))
   }
 
   @Test("a key caught going down whose up goes to another app's panel still comes up on the shared Mac")

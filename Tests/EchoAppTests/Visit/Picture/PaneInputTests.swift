@@ -158,6 +158,7 @@ struct PaneInputTests {
     try #require(routing.controlling)
     picture.keyDown(with: try event(KeyCode.escape, "\u{1B}", [], isARepeat: false))
     await eventually { clock.sleeping == 1 }
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)), isPaste: false)
     #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: true)))
     picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
     let up = try #require(Key(code: KeyCode.escape, down: false, modifiers: .command))
@@ -190,6 +191,7 @@ struct PaneInputTests {
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     routing.route(PreviewStates.controlling, covered: false)
     try #require(routing.controlling)
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)), isPaste: false)
     #expect(picture.performKeyEquivalent(with: try event(KeyCode.v, "v", [.control, .command], isARepeat: false)))
     #expect(picture.performKeyEquivalent(with: try event(KeyCode.v, "v", .command, isARepeat: false)))
     picture.keyUpWithCommand(try event(KeyCode.v, "v", .command, isARepeat: false, type: .keyUp))
@@ -232,6 +234,85 @@ struct PaneInputTests {
     await settle(turns: 100)
     #expect(Array(recorder.all.dropFirst(sent)) == [.key(down), .key(up)])
     routing.end()
+  }
+
+  @Test("a key typed in another app's panel stops the key held here repeating on the other Mac")
+  func foreignKeyStopsRepeat() async throws {
+    let (routing, recorder, clock) = try controlling()
+    let held = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
+    routing.caught(held, isPaste: false)
+    await eventually { clock.sleeping == 1 }
+    routing.foreign(try #require(Key(code: KeyCode.c, down: true, modifiers: [])))
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: .seconds(1))
+    await settle(turns: 100)
+    #expect(recorder.all.filter { $0 == .key(held) }.count == 1)
+    routing.end()
+  }
+
+  @Test("a modifier pressed in another app's panel stops the key held here repeating, as another chord")
+  func foreignModifierStopsRepeat() async throws {
+    let (routing, recorder, clock) = try controlling()
+    let held = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
+    routing.caught(held, isPaste: false)
+    await eventually { clock.sleeping == 1 }
+    routing.foreign(try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift)))
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: .seconds(1))
+    await settle(turns: 100)
+    #expect(recorder.all.filter { $0 == .key(held) }.count == 1)
+    routing.end()
+  }
+
+  @Test("a key coming up in another app's panel with Shift held there comes up on the other Mac without it")
+  func foreignUpCarriesOnlyWhatWent() async throws {
+    let (routing, recorder, _) = try controlling()
+    let sent = recorder.all.count
+    let down = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
+    routing.caught(down, isPaste: false)
+    routing.foreign(try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift)))
+    routing.foreign(try #require(Key(code: KeyCode.delete, down: false, modifiers: .shift)))
+    routing.foreign(try #require(Key(code: KeyCode.leftShift, down: false, modifiers: [])))
+    let up = try #require(Key(code: KeyCode.delete, down: false, modifiers: []))
+    #expect(Array(recorder.all.dropFirst(sent)) == [.key(down), .key(up)])
+    routing.end()
+  }
+
+  @Test("a key's up carries the modifiers held on the other Mac, the other side's Shift too")
+  func upCarriesModifiersHeldThere() throws {
+    let (routing, recorder, _) = try controlling()
+    let sent = recorder.all.count
+    let shift = try #require(Key(code: KeyCode.rightShift, down: true, modifiers: .shift))
+    let down = try #require(Key(code: KeyCode.c, down: true, modifiers: [.shift, .command]))
+    routing.caught(shift, isPaste: false)
+    routing.caught(down, isPaste: false)
+    routing.caught(try #require(Key(code: KeyCode.c, down: false, modifiers: [.shift, .command])), isPaste: false)
+    let up = try #require(Key(code: KeyCode.c, down: false, modifiers: .shift))
+    #expect(Array(recorder.all.dropFirst(sent)) == [.key(shift), .key(down), .key(up)])
+    routing.end()
+  }
+
+  // A visit controlled through the picture, no keys caught by a tap, with repeats on a clock the test moves.
+  private func controlling() throws -> (PaneInput, Recorder<InputMessage>, ManualClock) {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let clock = ManualClock()
+    let window = KeyWindow()
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: clock,
+      catchesKeys: { false }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.pace = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    return (routing, recorder, clock)
   }
 
   private func event(

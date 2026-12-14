@@ -95,7 +95,8 @@ final class PaneInput {
   /// A key the tap or the picture caught, sent only while control reaches the other Mac: the tap can outlast control
   /// for a moment, as when Accessibility is turned off or the window stops being key. The newest key held repeats
   /// until its up; the paste never does. A key's up goes only for a down that went, once, so one let go already, as
-  /// the picture was covered, never comes up there twice.
+  /// the picture was covered, never comes up there twice; it carries the modifiers held there, whose downs went, so a
+  /// modifier held here that never went down there doesn't stay on there after it.
   ///
   /// - Parameters:
   ///   - key: The key.
@@ -104,11 +105,14 @@ final class PaneInput {
     guard controlling, let input else {
       return
     }
+    var key = key
     if key.down {
       sentDown.insert(key.code)
     } else if sentDown.remove(key.code) == nil {
       repeater.lifted(key.code)
       return
+    } else if let up = Key(code: key.code, down: false, modifiers: heldThere(with: key.modifiers)) {
+      key = up
     }
     if isPaste {
       repeater.stop()
@@ -119,12 +123,16 @@ final class PaneInput {
     }
   }
 
-  /// A key's up or a modifier's change meant for another app's panel: it goes to the other Mac only as the up of a key
-  /// whose down went there, so nothing stays down there; whatever is typed in the panel never goes.
+  /// A key meant for another app's panel: it goes to the other Mac only as the up of a key whose down went there, so
+  /// nothing stays down there; whatever is typed in the panel never goes, and stops the key held repeating there, as a
+  /// newer key or another chord.
   ///
   /// - Parameter key: The key.
   func foreign(_ key: Key) {
     guard !key.down, sentDown.contains(key.code) else {
+      if key.down || KeyCode.isModifier(key.code) {
+        repeater.stop()
+      }
       return
     }
     caught(key, isPaste: false)
@@ -248,6 +256,13 @@ final class PaneInput {
     repeater.stop()
     sentDown = []
     input?.input(.letGo(LetGo()))
+  }
+
+  // The modifiers held on the other Mac, by the modifier keys whose downs went there; Caps Lock and Fn, which are no
+  // key held, as `flags` has them.
+  private func heldThere(with flags: Modifiers) -> Modifiers {
+    InputMapping.modifiers(of: sentDown)
+      .union(flags.intersection([.capsLock, .function]))
   }
 
   // A held key's repeat goes, while control still reaches the other Mac.
