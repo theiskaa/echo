@@ -313,6 +313,12 @@ final class StageInput {
       lineKeys.insert(press.usage)
       return true
     }
+    // ⌘Return while a line waits never reaches the Mac, where it would act on the document behind the line.
+    if !switching, lineEdits, lineWaits, LinePress.insertsAndReturns(press, shortcut: choice().shortcut) {
+      lineKeys.insert(press.usage)
+      insertAndReturn()
+      return false
+    }
     forgetTail()
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
     if let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) {

@@ -202,6 +202,42 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "a")
   }
 
+  @Test("⌘Return on a keyboard inserts a waiting line with a Return after it, and never reaches the Mac itself")
+  func commandReturnInserts() throws {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = true
+    input.type("ls")
+    #expect(!input.began(.test(0x28, 0x10_0000)))
+    _ = input.ended(.test(0x28, 0x10_0000))
+    #expect(try sent() == [text("ls"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
+  }
+
+  @Test("⌘Return sends nothing while a word is being chosen or the line's place may have moved, and keeps the line")
+  func commandReturnWaits() throws {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = true
+    input.compose("にほん", selected: 3..<3)
+    #expect(!input.began(.test(0x28, 0x10_0000)))
+    _ = input.ended(.test(0x28, 0x10_0000))
+    #expect(sent().isEmpty)
+    input.type("ls")
+    input.typedMayMove()
+    #expect(!input.began(.test(0x58, 0x10_0000)))
+    _ = input.ended(.test(0x58, 0x10_0000))
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+  }
+
+  @Test("⌘Return with no line waiting goes to the Mac as any other shortcut does")
+  func commandReturnWithNoLine() throws {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = true
+    _ = input.began(.test(0x28, 0x10_0000))
+    _ = input.ended(.test(0x28, 0x10_0000))
+    let down = try InputMessage.key(KeyCode.returnKey, true, .command)
+    #expect(sent().contains(down))
+  }
+
   @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
   func returnWaitsAfterAMove() throws {
     let (input, sent) = writing()
