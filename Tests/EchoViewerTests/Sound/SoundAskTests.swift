@@ -263,4 +263,36 @@ struct SoundAskTests {
     _ = held.take(.welcomed)
     #expect(held.take(.opened(true)).send == (try Self.wanted(1, .cellular)))
   }
+
+  @Test(
+    "the link's sound ending while the person at the Mac is asked says it was lost, and the answer after is not taken"
+  )
+  func lostWhileAsking() throws {
+    var ask = Self.asked()
+    _ = ask.take(try Self.state(1, .asking))
+    #expect(ask.take(.unheard).silence)
+    #expect(ask.standing == .lost)
+    #expect(ask.take(try Self.state(1, .configured(try #require(Self.setup)))) == SoundSteps())
+  }
+
+  @Test("the Mac stopping an ask a change of network replaced stops the press, so the newer ask isn't heard instead")
+  func stoppedThroughReroute() throws {
+    var ask = Self.asked(.tailnet)
+    let setup = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    _ = ask.take(try Self.state(1, .configured(setup)))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    _ = ask.take(try Self.state(1, .listening))
+    _ = ask.take(.rerouted, asking: .cellular)
+    let steps = ask.take(try Self.state(1, .stopped))
+    #expect(steps.silence)
+    #expect(steps.send == (try Self.wanted(3, nil)))
+    #expect(ask.standing == .off)
+    #expect(ask.take(try Self.state(2, .configured(try #require(Self.setup)))) == SoundSteps())
+    var pressedAgain = Self.asked(.tailnet)
+    _ = pressedAgain.take(try Self.state(1, .listening))
+    _ = pressedAgain.take(.rerouted, asking: .cellular)
+    _ = pressedAgain.take(.pressed(false))
+    _ = pressedAgain.take(.pressed(true), asking: .cellular)
+    #expect(pressedAgain.take(try Self.state(1, .stopped)) == SoundSteps())
+  }
 }

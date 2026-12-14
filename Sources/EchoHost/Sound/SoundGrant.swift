@@ -13,6 +13,7 @@ final class SoundGrant: Sendable {
   }
 
   private let state: Mutex<State>
+  private let paired: Bool
   private let ask: @Sendable (Bool) async -> Void
   private let hearing: @Sendable (Bool) async -> Void
 
@@ -21,15 +22,19 @@ final class SoundGrant: Sendable {
   /// - Parameters:
   ///   - leave: Whether the viewer may hear this Mac; nil until the person here answered, which they are asked to at
   ///     the viewer's first ask.
+  ///   - paired: Whether the viewer came in as a paired Mac; one let in once never hears this Mac, whatever is
+  ///     answered for its key while it is in.
   ///   - ask: Asks the person here to answer, as the viewer asks to hear it; told false once that ask ended unanswered,
   ///     as by a mute or a lock, so the question goes.
   ///   - hearing: Told when the viewer starts or stops hearing this Mac.
   init(
     leave: Bool?,
+    paired: Bool = true,
     ask: @escaping @Sendable (Bool) async -> Void = { _ in },
     hearing: @escaping @Sendable (Bool) async -> Void = { _ in }
   ) {
-    state = Mutex(State(leave: leave))
+    state = Mutex(State(leave: paired ? leave : false))
+    self.paired = paired
     self.ask = ask
     self.hearing = hearing
   }
@@ -46,7 +51,7 @@ final class SoundGrant: Sendable {
   func answer(_ allows: Bool) {
     // The guard is told holding the lock, so two changes reach it in the order they were made.
     state.withLock { state in
-      guard !state.withdrawn else {
+      guard !state.withdrawn, paired || !allows else {
         return
       }
       state.leave = allows

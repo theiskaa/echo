@@ -36,8 +36,11 @@ extension EchoController {
       return
     }
     let service = service
-    // Unstructured: a click hands the service, or the store when not sharing, one short change.
-    Task {
+    let before = hearSaves
+    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the answers
+    // given before it, so a later answer is always the one kept.
+    hearSaves = Task {
+      await before?.value
       do throws(LinkError) {
         if let service {
           try await service.letHear(key, allows)

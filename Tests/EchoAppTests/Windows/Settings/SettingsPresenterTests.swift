@@ -323,6 +323,8 @@ struct SettingsPresenterTests {
     mac.mayHear = true
     let on = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
     #expect(on.allowed.macs.first?.sound?.isOn == true)
+    let names = SettingsContent.macs(on).names
+    #expect(names.contains(SettingsWords.sound))
   }
 
   @Test("a Mac paired both ways is in both lists, under a different row identity in each")

@@ -10,28 +10,27 @@ extension HostService {
   /// - Parameters:
   ///   - key: Its key's hash.
   ///   - allows: Whether it may.
-  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; a yes then changes nothing.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; a yes then changes nothing. The caller
+  ///   says it, so it never outlives a later answer that was saved.
   public func letHear(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
     if !allows {
       answerHearing(key, false)
     }
-    do {
-      try await store.letHear(key, allows)
-    } catch {
-      state.problem = error
-      throw error
-    }
-    // Only a Mac paired to connect here keeps an answer: one let in once never hears this Mac.
-    guard await store.mac(with: key)?.mayHear == allows else {
-      return
-    }
+    try await store.letHear(key, allows)
+    // A Mac let in once keeps no answer, and its session takes no yes.
     answerHearing(key, allows)
   }
 
   /// The person here clicked Stop Sound: the Mac connected stops hearing this one, and hears it again only once it
   /// asks again.
-  public func stopSound() {
-    current?.soundGrant.stop()
+  ///
+  /// - Parameter key: The key of the Mac the person stopped, so a click that lands after another Mac came in stops
+  ///   nothing.
+  public func stopSound(_ key: KeyHash) {
+    guard let current, current.key == key else {
+      return
+    }
+    current.soundGrant.stop()
   }
 
   // The session's viewer asked to hear this Mac before the person here answered for it: they are asked now, while the
@@ -40,7 +39,9 @@ extension HostService {
     guard current?.number == number, state.viewer != nil else {
       return
     }
-    state.askingToHear = asks && ending[number] == nil && !sharingStops
+    // An ask that comes late, after the person answered in Settings, asks nothing.
+    let asked = asks && ending[number] == nil && !sharingStops && current?.soundGrant.leave == nil
+    state.askingToHear = asked ? number : nil
   }
 
   // The session's viewer started or stopped hearing this Mac: the menu bar says so while it does.
@@ -56,6 +57,6 @@ extension HostService {
       return
     }
     current.soundGrant.answer(allows)
-    state.askingToHear = false
+    state.askingToHear = nil
   }
 }

@@ -21,8 +21,8 @@ final class BannerController {
   private var watching = false
   // What the answer to the Mac asking to hear this one does, by the rule Sound in Settings follows too.
   private let hear: HearPress
-  // When the question to hear this Mac came up, for whether a press on Allow counts.
-  private var askedAt: ContinuousClock.Instant?
+  // When the question to hear this Mac came up on screen, for whether a press on Allow counts.
+  private var askedAt: Date?
 
   /// Creates the banner, hidden until a Mac connects.
   ///
@@ -58,6 +58,11 @@ final class BannerController {
 
   private func show(_ state: BannerState?) {
     watch(state?.fix != nil)
+    if state?.ask?.id != shown?.ask?.id {
+      // Another question, or none: a confirmation of the last one goes, and this one counts from when it shows.
+      askedAt = nil
+      hear.stop()
+    }
     guard let state else {
       shown = nil
       hold.stop()
@@ -68,15 +73,12 @@ final class BannerController {
     guard state != shown else {
       return
     }
-    if state.ask == nil {
-      askedAt = nil
-      hear.stop()
-    } else if shown?.ask == nil {
-      askedAt = .now
-    }
     shown = state
     guard draw(state) else {
       return
+    }
+    if state.ask != nil, askedAt == nil {
+      askedAt = now()
     }
     fade.show()
     hold.stop()
@@ -128,18 +130,22 @@ final class BannerController {
     case .fix(let step):
       // The guide counts and comes back to what Settings shows: the banner has no list of its own.
       handler.handle(step, from: .settings)
-    case .hear(let allows):
+    case .hear(let allows, let ask):
       // Read first, while AppKit is still handling the click that ran the action, if one did.
       let origin = PressOrigin.now(in: window)
       let echo = handler.echo
-      let upFor = askedAt.map { $0.duration(to: .now) } ?? .zero
-      guard let key = echo.host.viewerKey, let own = echo.host.viewer, !allows || ApprovalPresenter.settled(upFor)
+      let upFor = askedAt.map { Duration.seconds(-$0.timeIntervalSince(now())) } ?? .zero
+      // Only the question on screen now is answered, and Allow only once it has been up a moment.
+      guard shown?.ask?.id == ask, echo.host.askingToHear == ask, let key = echo.host.viewerKey,
+        let own = echo.host.viewer, !allows || ApprovalPresenter.settled(upFor)
       else {
         return
       }
       let name = echo.looks.look(ofKey: key)
         .shownName(own: own)
-      hear.answer(key, name: name, allows: allows, from: origin)
+      hear.answer(key, name: name, allows: allows, from: origin) {
+        echo.host.askingToHear == ask && echo.host.viewerKey == key
+      }
     }
   }
 

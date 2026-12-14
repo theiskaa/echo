@@ -47,8 +47,9 @@ enum BannerPresenter {
         isPrimary: permission == .screenRecording
       )
     }
-    if host.askingToHear {
+    if let asking = host.askingToHear {
       banner.ask = BannerState.Ask(
+        id: asking,
         line: BannerWords.asksToHear(ApprovalPresenter.shown(viewer)),
         deny: ApprovalWords.deny,
         allow: ApprovalWords.allow

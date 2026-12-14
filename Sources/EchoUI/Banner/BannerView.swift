@@ -63,9 +63,9 @@ public struct BannerView: View {
       }
       HStack(spacing: Spacing.s) {
         Spacer(minLength: 0)
-        Button(ask.deny) { send(.hear(false)) }
+        Button(ask.deny) { send(.hear(false, ask: ask.id)) }
           .buttonStyle(.capsule(.plain, .small))
-        Button(ask.allow) { send(.hear(true)) }
+        Button(ask.allow) { send(.hear(true, ask: ask.id)) }
           .buttonStyle(.capsule(.primary, .small))
       }
     }

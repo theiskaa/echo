@@ -15,8 +15,10 @@ enum BannerWords {
 
   static func asksToHear(_ name: String) -> String {
     String(
-      localized:
-        "\(name) asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too.",
+      localized: """
+        \(name) asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too. \
+        Your answer is kept for next time; Sound in Settings changes it.
+        """,
       comment: "Banner: the Mac connected asks to hear what this Mac plays, before the person allows it"
     )
   }

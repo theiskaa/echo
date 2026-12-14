@@ -21,7 +21,7 @@ struct HostSessionSoundLeaveTests {
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
     try await SoundViewer.want(1, .local, on: viewer)
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
-    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    await eventually { asks.withLock { $0 } == [true] }
     #expect(asks.withLock { $0 } == [true])
     #expect(sound.counts.withLock { $0.prepared } == 0)
     grant.answer(true)
@@ -106,9 +106,43 @@ struct HostSessionSoundLeaveTests {
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
     try await SoundViewer.want(2, nil, on: viewer)
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .off))
+    await eventually { asks.withLock { $0 } == [true, false] }
     #expect(asks.withLock { $0 } == [true, false])
     grant.answer(true)
     #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    #expect(sound.counts.withLock { $0.prepared } == 0)
+    close()
+    _ = await session
+  }
+
+  @Test("an ask the screen locking ended before the person answered is stopped, not refused, and the question goes")
+  func lockedWhileAsking() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let asks = Mutex<[Bool]>([])
+    let grant = SoundGrant(leave: nil, ask: { on in asks.withLock { $0.append(on) } })
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
+    hands.lock(true)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    await eventually { asks.withLock { $0 } == [true, false] }
+    #expect(asks.withLock { $0 } == [true, false])
+    close()
+    _ = await session
+  }
+
+  @Test("a viewer let in once hears nothing, whatever is answered for its key while it is in")
+  func letInOnce() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let grant = SoundGrant(leave: true, paired: false)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    grant.answer(true)
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
     #expect(sound.counts.withLock { $0.prepared } == 0)
     close()
     _ = await session

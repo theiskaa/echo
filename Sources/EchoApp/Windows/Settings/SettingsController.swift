@@ -253,6 +253,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
+    hear.stop()
     keepLook()
     following?.stop()
     following = nil

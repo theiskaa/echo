@@ -19,6 +19,8 @@ public struct BannerState: Equatable, Sendable {
 
   /// The Mac connected asking to hear this one, with the person's answers.
   public struct Ask: Equatable, Sendable {
+    /// Which question it is, so an answer counts only for the one the person saw.
+    public var id: Int
     /// "Studio asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too."
     public var line: String
     /// "Don't Allow".
@@ -27,7 +29,8 @@ public struct BannerState: Equatable, Sendable {
     public var allow: String
 
     /// Creates the ask.
-    public init(line: String, deny: String, allow: String) {
+    public init(id: Int, line: String, deny: String, allow: String) {
+      self.id = id
       self.line = line
       self.deny = deny
       self.allow = allow

@@ -64,13 +64,13 @@ extension HostSession {
         if news.leave == nil {
           await ties.soundGrant.askedNoMore()
         }
-        // Answered by the person here, it goes on; ended meanwhile, as by a lock or a stop, it is denied; replaced,
-        // the newer ask is answered itself.
+        // Answered yes by the person here, it goes on; no, it is denied; ended meanwhile, as by a lock, it stops;
+        // replaced, the newer ask is answered itself.
         if let wanted = news.wanted, wanted.request == asking {
           if news.stands(asking) {
             await consider(wanted, news, &owned, wires)
           } else {
-            abandon(asking, as: .denied, wires)
+            abandon(asking, as: news.leave == false ? .denied : .stopped, wires)
           }
         }
         continue

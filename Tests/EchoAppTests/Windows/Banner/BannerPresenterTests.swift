@@ -29,12 +29,11 @@ struct BannerPresenterTests {
     var host = HostState()
     host.viewer = "work"
     #expect(BannerPresenter.banner(host, since: .now)?.ask == nil)
-    host.askingToHear = true
+    host.askingToHear = 3
     let ask = BannerPresenter.banner(host, since: .now)?.ask
-    #expect(
-      ask?.line
-        == "work asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too."
-    )
+    #expect(ask?.id == 3)
+    #expect(ask?.line.hasPrefix("work asks to hear this Mac. It would hear everything this Mac plays") == true)
+    #expect(ask?.line.hasSuffix("calls too. Your answer is kept for next time; Sound in Settings changes it.") == true)
     #expect(ask?.allow == ApprovalWords.allow)
     #expect(ask?.deny == ApprovalWords.deny)
   }

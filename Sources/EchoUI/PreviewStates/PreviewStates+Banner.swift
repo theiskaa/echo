@@ -12,8 +12,11 @@
       detail: "Controlling this Mac · since 10:31",
       stop: "Stop",
       ask: BannerState.Ask(
-        line:
-          "Maya's iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too.",
+        id: 1,
+        line: """
+          Maya's iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls \
+          too. Your answer is kept for next time; Sound in Settings changes it.
+          """,
         deny: "Don't Allow",
         allow: "Allow"
       )

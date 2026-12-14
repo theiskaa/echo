@@ -46,6 +46,9 @@ struct SoundAsk: Sendable, Equatable {
   private var held: SoundProfile?
   // The setup being made ready, once configured.
   private var preparing: Preparing?
+  // The asks a change of profile replaced since the person last pressed: the Mac stopping any of them stops the press
+  // they carry on, so the newer ask a change of network made is never heard in its place.
+  private var replaced: ClosedRange<UInt32>?
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
@@ -99,6 +102,7 @@ struct SoundAsk: Sendable, Equatable {
     preparing = nil
     epoch = nil
     self.profile = nil
+    replaced = (replaced?.lowerBound ?? newest)...newest
     var steps = ask(profile)
     steps.silence = true
     return steps
@@ -118,6 +122,7 @@ struct SoundAsk: Sendable, Equatable {
     }
     standing = .starting
     held = profile
+    replaced = nil
     return advance()
   }
 
@@ -202,13 +207,16 @@ struct SoundAsk: Sendable, Equatable {
   // The link's datagrams ended, or never opened: what was asked can't be heard, and no ask on the link can be.
   private mutating func unheard() -> SoundSteps {
     channel = .gone
-    guard standing == .starting || standing == .on else {
+    guard standing == .starting || standing == .asking || standing == .on else {
       return SoundSteps()
     }
     return stop(as: .lost)
   }
 
   private mutating func answered(_ state: SoundState) -> SoundSteps {
+    if case .stopped = state.answer, replaced?.contains(state.request) == true, standing != .off {
+      return stop()
+    }
     guard state.request == newest, outstanding else {
       return SoundSteps()
     }

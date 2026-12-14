@@ -191,7 +191,8 @@ extension HostService {
     // haven't; one let in once never may.
     let number = guest.number
     let soundGrant = SoundGrant(
-      leave: guest.paired ? (still ?? guest.known)?.mayHear : false,
+      leave: (still ?? guest.known)?.mayHear,
+      paired: guest.paired,
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
@@ -215,7 +216,7 @@ extension HostService {
     seated.viewer = guest.viewer
     seated.viewerKey = link.peer
     seated.viewerMayControl = control
-    seated.askingToHear = false
+    seated.askingToHear = nil
     seated.viewerHears = false
     state = seated
     return Seat(
