@@ -70,7 +70,7 @@ struct TrackpadDragTests {
   @Test("a tap that picks an app in the Mac's switcher arms nothing")
   func switcherPickArmsNothing() {
     let (input, sent) = trackpad()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     tap(input, landing: .zero, lifting: .milliseconds(60))
     restAndMove(input)
     #expect(!input.keys.isSwitching)
@@ -187,7 +187,7 @@ struct TrackpadDragTests {
   )
   func pickThenSwitchFreesTheButton() {
     let (input, sent) = trackpad()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     land(input, at: .zero)
     _ = input.padWoke(at: OneFinger.holdTime, in: travel)
     input.displaySwitched()

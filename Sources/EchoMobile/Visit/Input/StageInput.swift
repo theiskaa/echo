@@ -93,7 +93,8 @@ final class StageInput {
   /// as GameController or Echo's own keyboard tells, or as a key comes from one.
   /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless a line waits in
   /// Line, which the keyboard's keys go on writing, and the keys row gives way at once, as after a key typed on it.
-  /// With none attached, the row shows by itself.
+  /// With none attached, the row shows by itself, and whatever the last one held comes up on the Mac, as its ups may
+  /// never come.
   var hardwareKeyboard: Bool {
     didSet {
       guard hardwareKeyboard != oldValue else {
@@ -102,6 +103,9 @@ final class StageInput {
       if hardwareKeyboard {
         typing = typing && lineWaits
         note(.keyOrClick)
+      } else {
+        lineKeys = []
+        keys.keyboardGone()
       }
       askForFocus()
     }
@@ -580,9 +584,10 @@ final class StageInput {
   // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
   // controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
   // only forgotten, as control stopping let it go there already. The hardware keys that went into the line are
-  // forgotten too, so a later press of one goes to the Mac whole.
+  // forgotten too, so a later press of one goes to the Mac whole, and so are the row's.
   private func releaseHeld() {
     lineKeys = []
+    lineRowKeys = []
     keys.forgetHeld()
   }
 

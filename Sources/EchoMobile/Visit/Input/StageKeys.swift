@@ -157,21 +157,20 @@ final class StageKeys {
   func forgetHeld() {
     endDelete()
     repeater.stop()
-    let down = held.release()
-    if isControlling {
-      let modifiers = row.modifiers.union(reader.held)
-      for code in down where !KeyCode.isModifier(code) {
-        if let up = Key(code: code, down: false, modifiers: modifiers) {
-          go(up)
-        }
-      }
-      for code in down where KeyCode.isModifier(code) {
-        if let up = Key(code: code, down: false, modifiers: []) {
-          go(up)
-        }
-      }
-    }
+    lift(held.release())
     _ = row.release(held: reader.held)
+    remaps.letGo()
+    passedPaste = nil
+    reader.forget()
+    shortcutCatch.forget()
+    taken = []
+  }
+
+  /// The hardware keyboard went, and with it the ups of what it held, which may never come: each key only it holds
+  /// comes up on the Mac now, once, a remap under way ends there and nothing of it repeats, and its modifier keys are
+  /// no longer known held. What the keys row and the on-screen keyboard hold stays held.
+  func keyboardGone() {
+    lift(held.release(.keyboard))
     remaps.letGo()
     passedPaste = nil
     reader.forget()
@@ -695,7 +694,8 @@ final class StageKeys {
       let isModifier = KeyCode.isModifier(remapped.code)
       let repeating = !isModifier && repeats && remapped.modifiers == key.modifiers
       if remapped.down {
-        guard held.down(remapped.code, from: source, repeats: repeating) else {
+        // The remap's own ⌘ is the hardware keyboard's ⌥'s, whatever pressed the key it came with.
+        guard held.down(remapped.code, from: remapsOwn ? .keyboard : source, repeats: repeating) else {
           // The same press: it repeats from now if this holder repeats it, and any other key stops.
           if repeating {
             repeater.note(remapped)
@@ -771,6 +771,24 @@ final class StageKeys {
     (KeyCode.leftControl, .control), (KeyCode.leftOption, .option), (KeyCode.leftShift, .shift),
     (KeyCode.leftCommand, .command),
   ]
+
+  // Each of `codes`, down on the Mac until now, comes up there and stops repeating: the other keys first, with every
+  // modifier still down, then the modifier keys, each with those left after it.
+  private func lift(_ codes: [UInt16]) {
+    guard isControlling else {
+      return
+    }
+    var down = Set(held.down + codes)
+    let modifiers = { down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) } }
+    let modifierKeys = codes.filter(KeyCode.isModifier)
+    for code in codes.filter({ !KeyCode.isModifier($0) }) + modifierKeys {
+      down.remove(code)
+      if let up = Key(code: code, down: false, modifiers: modifiers()) {
+        go(up)
+        repeater.note(up)
+      }
+    }
+  }
 
   // A key goes to the Mac as it is.
   private func go(_ key: Key) {

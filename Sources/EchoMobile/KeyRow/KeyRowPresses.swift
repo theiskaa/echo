@@ -13,8 +13,9 @@ import EchoWire
 ///
 /// Switch Apps holds ⌘ down while Tab steps the Mac's switcher, ⇧ held stepping back, but only when nothing else holds
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
-/// for as long as that ⌘ does. Any other input but a modifier, the row's ⌘ key included, ends it: ⌘ comes up first,
-/// which is what picks the app there, so ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
+/// for as long as that ⌘ does. Its lift ends it, so a tap switches once and a hold browses until it lifts, and so does
+/// any other input but a modifier, the row's ⌘ key included: ⌘ comes up first, which is what picks the app there, so
+/// ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
 /// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
 /// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
 /// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down
@@ -142,7 +143,7 @@ nonisolated struct KeyRowPresses {
       let keys = switchApps(held: held)
       // Only while ⌘ stays down does the Mac's switcher show, for a slide to step or Q to quit in.
       let down = modifiers.union(held)
-      switcher = down.contains(.command) ? SwitcherSlide(landed: time) : nil
+      switcher = down.contains(.command) ? SwitcherSlide() : nil
       return keys
     case .spotlight:
       return spotlight(held: held)
@@ -174,10 +175,6 @@ nonisolated struct KeyRowPresses {
       return []
     }
     if key == .switchApps {
-      defer { switcher = nil }
-      guard let switcher, switcher.switches(at: time) else {
-        return []
-      }
       return endSwitch(held: held)
     }
     if key.isModifier {

@@ -241,10 +241,10 @@ struct StageInputRowTests {
   @Test("a hardware ⇧ during Switch Apps steps the switcher back rather than picking an app")
   func hardwareShiftStepsBack() throws {
     let (input, sent) = StageInput.controlling()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     let before = sent.all.count
     _ = input.began(.test(leftShift, shiftFlag))
-    input.tapRow(.switchApps, at: .seconds(1))
+    input.slideSwitcher(by: SwitcherSlide.step)
     let both: Modifiers = [.command, .shift]
     #expect(
       try Array(sent.all.dropFirst(before)) == [
@@ -273,7 +273,7 @@ struct StageInputRowTests {
   @Test("a tap that ends Switch Apps sends the pointer there and ⌘'s up, and no click")
   func clickPicksTheApp() throws {
     let (input, sent) = StageInput.controlling()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     let before = sent.all.count
     input.press(
       Click.primary,

@@ -130,14 +130,26 @@ struct KeyRowPressesTests {
     #expect(row.shown.latches[.shift] == .once)
   }
 
-  @Test("Switch Apps holds ⌘ while Tab is tapped again, and the next other input lets ⌘ go first")
+  @Test("a tap on Switch Apps switches once, ⌘ down around its Tab")
   func switchApps() throws {
     var row = KeyRowPresses()
     #expect(
-      try tap(&row, .switchApps) == [key(55, true, .command), key(48, true, .command), key(48, false, .command)]
+      try tap(&row, .switchApps) == [
+        key(55, true, .command), key(48, true, .command), key(48, false, .command), key(55, false),
+      ]
+    )
+    #expect(row.shown.latches[.command] == .off)
+  }
+
+  @Test("Switch Apps held keeps ⌘ down, and the next other input lets ⌘ go first")
+  func switchAppsHeld() throws {
+    var row = KeyRowPresses()
+    #expect(
+      try row.press(.switchApps, at: .zero, held: []) == [
+        key(55, true, .command), key(48, true, .command), key(48, false, .command),
+      ]
     )
     #expect(row.shown.latches[.command] == .locked)
-    #expect(try tap(&row, .switchApps) == [key(48, true, .command), key(48, false, .command)])
     #expect(try row.press(.escape, at: .seconds(1), held: []) == [key(55, false), key(53, true)])
     #expect(row.shown.latches[.command] == .off)
   }
@@ -145,7 +157,7 @@ struct KeyRowPressesTests {
   @Test("a tap on ⌘ while switching apps lets ⌘ go and does nothing more")
   func commandEndsSwitching() throws {
     var row = KeyRowPresses()
-    _ = tap(&row, .switchApps)
+    _ = row.press(.switchApps, at: .zero, held: [])
     #expect(try tap(&row, .command, at: .seconds(1)) == [key(55, false)])
     #expect(row.shown.latches[.command] == .off)
   }
@@ -156,7 +168,7 @@ struct KeyRowPressesTests {
     _ = tap(&row, .shift)
     _ = tap(&row, .shift, at: .milliseconds(300))
     #expect(
-      try tap(&row, .switchApps, at: .seconds(1)) == [
+      try row.press(.switchApps, at: .seconds(1), held: []) == [
         key(55, true, [.command, .shift]), key(48, true, [.command, .shift]), key(48, false, [.command, .shift]),
       ]
     )
@@ -315,10 +327,10 @@ struct KeyRowPressesTests {
   @Test("ending Switch Apps lets ⌘ up and leaves it off, however it ends")
   func endingSwitchApps() throws {
     var row = KeyRowPresses()
-    _ = tap(&row, .switchApps)
+    _ = row.press(.switchApps, at: .zero, held: [])
     #expect(try row.activate(.command, held: []) == [key(55, false)])
     #expect(row.shown.latches[.command] == .off)
-    _ = tap(&row, .switchApps, at: .seconds(1))
+    _ = row.press(.switchApps, at: .seconds(1), held: [])
     #expect(try row.endSwitch(held: []) == [key(55, false)])
     #expect(row.shown.latches[.command] == .off)
     #expect(row.modifiers.isEmpty)
@@ -339,7 +351,7 @@ struct KeyRowPressesTests {
   @Test("a hardware modifier makes a finger on the row's a hold, and goes on with Switch Apps")
   func hardwareModifierHolds() throws {
     var row = KeyRowPresses()
-    _ = tap(&row, .switchApps)
+    _ = row.press(.switchApps, at: .zero, held: [])
     _ = row.press(.option, at: .seconds(1), held: [])
     row.holdTouches()
     #expect(row.isSwitching)
