@@ -1,10 +1,11 @@
 import Darwin
 
 /// The Chromium apps whose accessibility tree Echo switched on so a viewer's focus can be followed into their fields:
-/// each only while a watch follows it in front, switched back off the moment none does, and never one whose tree was
-/// on already, so nothing Echo didn't switch on is ever switched off. Each one switched on is kept on disk until it is
-/// switched back off, so a launch after Echo ended without switching it off does so, for the same app still running.
-/// A class, as every session's watch shares it.
+/// each only while a watch follows it in front, switched back off the moment none does, and only one whose tree read
+/// as off for certain, so nothing Echo didn't switch on is switched off. Each is kept on disk before it is switched on
+/// and until it is switched back off, which is tried again, at each change and at a later launch, for as long as it
+/// didn't take and the same app runs; an app gone, or another given its number, is forgotten. A class, as every
+/// session's watch shares it.
 @MainActor
 final class WebTrees {
   /// An app whose tree Echo switched on.
@@ -24,33 +25,39 @@ final class WebTrees {
     var tree: (_ app: pid_t) -> WebTree?
     /// When the app was launched, as ``Switched/launched`` keeps it; nil when it isn't running or won't say.
     var launched: (_ app: pid_t) -> Double?
-    /// Whether the app's tree is on, as its attribute says; nil when it won't say.
+    /// Whether the app's tree is on, as its attributes say; nil when they don't say for certain.
     var isOn: (_ app: pid_t, _ tree: WebTree) -> Bool?
     /// Switches the app's tree on or off; whether it took.
     var set: (_ app: pid_t, _ tree: WebTree, _ on: Bool) -> Bool
-    /// The apps kept as switched on.
-    var kept: () -> [Switched]
-    /// Keeps the apps switched on now, replacing those kept.
-    var keep: ([Switched]) -> Void
+    /// The apps a copy of Echo no longer running kept as switched on.
+    var left: () -> [Switched]
+    /// Forgets the apps those copies kept, once this copy keeps any still to switch off.
+    var forgetLeft: () -> Void
+    /// Keeps the apps this copy switched on, replacing those it kept; whether they were kept.
+    var keep: ([Switched]) -> Bool
   }
 
   private let source: Source
-  // The apps switched on, by process.
+  // The apps switched on, by process: those a watch follows, and those whose switching off is still to take.
   private var switched: [pid_t: Switched] = [:]
   // The app each watch follows in front.
   private var held: [AnyHashable: pid_t] = [:]
 
-  /// Creates the apps switched on, none yet: any kept from before, still running, are switched back off.
+  /// Creates the apps switched on, none yet: any a copy of Echo no longer running left switched on are switched back
+  /// off, and kept until that takes.
   ///
   /// - Parameter source: Where apps are looked at and asked.
   init(source: Source) {
     self.source = source
-    let left = source.kept()
-    for app in left where source.launched(app.app) == app.launched {
-      _ = source.set(app.app, app.tree, false)
+    for app in source.left() {
+      switched[app.app] = app
     }
-    if !left.isEmpty {
-      source.keep([])
+    guard !switched.isEmpty else {
+      return
+    }
+    switchOffUnheld()
+    if source.keep(Array(switched.values)) {
+      source.forgetLeft()
     }
   }
 
@@ -61,37 +68,46 @@ final class WebTrees {
   ///   - app: The app followed; nil for none.
   ///   - watch: The watch.
   func follow(_ app: pid_t?, by watch: AnyHashable) {
-    let before = held[watch]
-    guard app != before else {
+    guard app != held[watch] else {
       return
     }
     held[watch] = app
     if let app, switched[app] == nil {
       switchOn(app)
     }
-    if let before, !held.values.contains(before) {
-      switchOff(before)
-    }
+    switchOffUnheld()
+    _ = source.keep(Array(switched.values))
   }
 
-  // A tree unread counts as off, as an app's is until asked.
+  /// Every app switched on is switched back off, as Echo quits.
+  func letGo() {
+    held = [:]
+    switchOffUnheld()
+    _ = source.keep(Array(switched.values))
+  }
+
+  // Kept before it is switched on, so Echo ending at once still leaves it to switch off.
   private func switchOn(_ app: pid_t) {
     guard let tree = source.tree(app),
       let launched = source.launched(app),
-      source.isOn(app, tree) != true,
-      source.set(app, tree, true)
+      source.isOn(app, tree) == false
     else {
       return
     }
-    switched[app] = Switched(app: app, launched: launched, tree: tree)
-    source.keep(Array(switched.values))
-  }
-
-  private func switchOff(_ app: pid_t) {
-    guard let was = switched.removeValue(forKey: app) else {
+    let entry = Switched(app: app, launched: launched, tree: tree)
+    guard source.keep(Array(switched.values) + [entry]), source.set(app, tree, true) else {
       return
     }
-    _ = source.set(app, was.tree, false)
-    source.keep(Array(switched.values))
+    switched[app] = entry
+  }
+
+  // Each app no watch follows is switched off, and forgotten once that took or it no longer runs.
+  private func switchOffUnheld() {
+    let following = Set(held.values)
+    for (app, entry) in switched where !following.contains(app) {
+      if source.launched(app) != entry.launched || source.set(app, entry.tree, false) {
+        switched[app] = nil
+      }
+    }
   }
 }

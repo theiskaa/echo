@@ -8,6 +8,14 @@ extension HostSession {
     case shown(Shown)
     case wanted(Bool)
     case gate
+
+    /// Whether it is what the picture now shows.
+    var isShown: Bool {
+      if case .shown = self {
+        return true
+      }
+      return false
+    }
   }
 
   /// What the picture shows: its display, and whether only a part of it, whose focus is followed whether the viewer
@@ -63,6 +71,7 @@ extension HostSession {
     var shown: Shown?
     var wanted = false
     var followed: UInt32?
+    var asked = false
     for await change in wires.follows {
       switch change {
       case .shown(let said):
@@ -75,11 +84,13 @@ extension HostSession {
       let now = shown.flatMap { shown in
         gate.isAllowed && !gate.isLocked && (wanted || shown.part) ? shown.display : nil
       }
+      let asking = now != nil && wanted
       guard now != followed else {
         // Each new picture of the display followed reads its bounds again, which its mode may have changed, so the
-        // caret is told where the picture shows it.
-        if case .shown = change, now != nil {
-          await posting.follow(now)
+        // caret is told where the picture shows it; and whether the viewer wants the focus is told as it changes.
+        if now != nil, change.isShown || asking != asked {
+          asked = asking
+          await posting.follow(now, asking)
         }
         continue
       }
@@ -89,9 +100,10 @@ extension HostSession {
         Log.sharing.notice("Stopped following the focus")
       }
       followed = now
+      asked = asking
       wires.following.withLock { $0 = now != nil }
       wires.focusSent.withLock { $0 = nil }
-      await posting.follow(now)
+      await posting.follow(now, asking)
     }
   }
 

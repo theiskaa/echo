@@ -43,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return .terminateLater
   }
 
+  func applicationWillTerminate(_ notification: Notification) {
+    HostService.switchOffWebTrees()
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     let configuration = Configuration.live()
     let handoff: UpdateHandshake?

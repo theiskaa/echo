@@ -35,7 +35,14 @@ extension FocusSource {
       },
       observe: observe,
       read: read,
-      asks: { WebTrees.live.follow($0, by: watch) }
+      asks: { WebTrees.live.follow($0, by: watch) },
+      after: { wait, then in
+        // Unstructured: a short wait that acts only if what it serves still holds, which `then` checks.
+        Task { @MainActor in
+          try? await Task.sleep(for: wait)
+          then()
+        }
+      }
     )
   }
 
@@ -194,19 +201,22 @@ extension FocusSource {
     return answering(unsafe unsafeDowncast(value, to: AXUIElement.self))
   }
 
-  /// An attribute of an element, as it answers; nil when it doesn't.
+  private static func attribute(of element: AXUIElement, _ name: String) -> CFTypeRef? {
+    let (read, value) = answer(of: element, name)
+    return read == .success ? value : nil
+  }
+
+  /// An attribute of an element, and how it answered.
   ///
   /// - Parameters:
   ///   - element: The element.
   ///   - name: The attribute's name.
-  /// - Returns: Its value.
-  static func attribute(of element: AXUIElement, _ name: String) -> CFTypeRef? {
+  /// - Returns: How it answered, and its value where it did.
+  static func answer(of element: AXUIElement, _ name: String) -> (AXError, CFTypeRef?) {
     var value: CFTypeRef?
     // Unsafe: the value is written through a pointer to a local that outlives the call.
-    guard unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
-      return nil
-    }
-    return value
+    let read = unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value)
+    return (read, value)
   }
 
   private static func value<Value: BitwiseCopyable>(_ reference: CFTypeRef, _ type: AXValueType, _ empty: Value)
