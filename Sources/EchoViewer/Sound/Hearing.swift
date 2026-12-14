@@ -3,16 +3,19 @@ import Foundation
 import Synchronization
 
 /// What one link's sound plays: the setup the shared Mac made, its queue, its decoder and the speaker, from the moment
-/// a setup is prepared until it stops. The session's one datagram reader hands it each datagram; nothing is read
-/// until the first setup.
+/// a setup is prepared until it stops. A prepared setup plays nothing until it is told to, once its ready is committed,
+/// so nothing arrives at the speaker before the person's ask is sure. The session's one datagram reader hands it each
+/// datagram; nothing is read until the first setup.
 final class Hearing: Sendable {
   /// How long the queue waits for a packet missing before it gives it up. Not measured yet: two 20 ms packets.
   static let waitAtMost = Duration.milliseconds(40)
 
   private struct Playing {
+    let epoch: UInt32
     var queue: SoundQueue
     let decoder: SoundDecoder
     let sink: SoundSink
+    var plays = false
   }
 
   private let output: SoundOutput
@@ -36,23 +39,29 @@ final class Hearing: Sendable {
     max(1, Int(waitAtMost / profile.packetDuration))
   }
 
-  /// Gets ready for a setup: the speaker opened and the decoder told its cookie, and the reader woken.
+  /// Gets ready for a setup, playing nothing yet: the speaker opened and the decoder told its cookie, and the reader
+  /// woken.
   ///
   /// - Parameters:
   ///   - setup: The setup.
-  ///   - ended: Called once if the speaker's output changes under it and it stops.
+  ///   - ended: Called once if the speaker's output changes under it, after what played is silenced.
   /// - Returns: Whether it is ready.
   func prepare(_ setup: SoundSetup, ended: @escaping @Sendable () -> Void) async -> Bool {
     await stop()
-    guard let sink = await output.open(setup.profile.channels, ended) else {
+    let epoch = setup.epoch
+    let opened = await output.open(setup.profile.channels) { [weak self] in
+      self?.silence(epoch)
+      ended()
+    }
+    guard let sink = opened else {
       return false
     }
     let made = playing.withLock { playing in
       guard let decoder = SoundDecoder(setup) else {
         return false
       }
-      let queue = SoundQueue(epoch: setup.epoch, depth: Self.depth(for: setup.profile))
-      playing = Playing(queue: queue, decoder: decoder, sink: sink)
+      let queue = SoundQueue(epoch: epoch, depth: Self.depth(for: setup.profile))
+      playing = Playing(epoch: epoch, queue: queue, decoder: decoder, sink: sink)
       return true
     }
     guard made else {
@@ -63,7 +72,18 @@ final class Hearing: Sendable {
     return true
   }
 
-  /// Plays a datagram's sound, if it is the setup's; any other, or one that can't be read, is dropped.
+  /// Plays what arrives for a prepared setup from now.
+  ///
+  /// - Parameter epoch: The setup's epoch.
+  func play(_ epoch: UInt32) {
+    playing.withLock { playing in
+      if playing?.epoch == epoch {
+        playing?.plays = true
+      }
+    }
+  }
+
+  /// Plays a datagram's sound, if it is the playing setup's; any other, or one that can't be read, is dropped.
   ///
   /// - Parameter datagram: The datagram.
   func take(_ datagram: Data) async {
@@ -71,7 +91,7 @@ final class Hearing: Sendable {
       return
     }
     let played = playing.withLock { playing -> (SoundSink, [Float])? in
-      guard var current = playing else {
+      guard var current = playing, current.plays else {
         return nil
       }
       let pieces = current.queue.put(SoundPacketArrival(packet))
@@ -93,6 +113,25 @@ final class Hearing: Sendable {
     if let (sink, samples) = played, !samples.isEmpty {
       await sink.play(samples)
     }
+  }
+
+  /// Silences what plays at once, whatever the network or the session's sound is doing: nothing more is taken, and
+  /// the speaker stops on its own. Only the setup of `epoch` is silenced when one is given.
+  ///
+  /// - Parameter epoch: The setup to silence; any when nil.
+  func silence(_ epoch: UInt32? = nil) {
+    let silenced = playing.withLock { playing -> SoundSink? in
+      guard let current = playing, epoch == nil || current.epoch == epoch else {
+        return nil
+      }
+      playing = nil
+      return current.sink
+    }
+    guard let silenced else {
+      return
+    }
+    // Unstructured: the speaker stops on its own actor, and nothing waits for it; nothing reaches it meanwhile.
+    Task { await silenced.stop() }
   }
 
   /// Stops playing, if anything plays.

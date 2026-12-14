@@ -179,6 +179,15 @@ final class MobileController {
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
+    // Back to the list of Macs leaves the visit's picture: its sound is muted, and only a press on its speaker brings
+    // it back. A sheet or the list beside the picture covers it for a moment, and mutes nothing.
+    follow { [weak self] in
+      self?.front == .list
+    } apply: { [weak self] atList in
+      if atList {
+        self?.visit?.muteSound()
+      }
+    }
     follow { [weak self] in
       self.map { $0.rowShown != .hidden } ?? false
     } apply: { [weak self] in

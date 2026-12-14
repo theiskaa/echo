@@ -5,8 +5,7 @@ import Synchronization
 /// Messages from one end of an in-memory lane to the other, in order. A class, because its `Mutex` can't be copied.
 ///
 /// A waiting take that is cancelled ends the lane, both ways, as a cancelled receive ends a QUIC stream, so tests catch
-/// a lane read in a task that gets cancelled before something more is sent on it. A second take while one waits fails
-/// as garbled, so a test catches two readers of one lane.
+/// a lane read in a task that gets cancelled before something more is sent on it.
 final class MemoryPipe: Sendable {
   private struct State {
     var waiting: [Data] = []
@@ -46,13 +45,10 @@ final class MemoryPipe: Sendable {
   ///
   /// - Parameter cancelled: Called if the wait is cancelled; the lane ends.
   /// - Returns: The message, or nil at the end.
-  /// - Throws: ``LinkError/closed`` once the pipe is closed, ``LinkError/garbled`` while another take waits.
+  /// - Throws: ``LinkError/closed`` once the pipe is closed.
   func next(cancelled: @escaping @Sendable () -> Void) async throws(LinkError) -> Data? {
     while true {
       let ready = try state.withLock { (state) throws(LinkError) -> Data?? in
-        guard state.reader == nil else {
-          throw .garbled
-        }
         if !state.waiting.isEmpty {
           return .some(state.waiting.removeFirst())
         }

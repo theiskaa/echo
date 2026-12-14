@@ -1,12 +1,13 @@
 import EchoWire
 
 /// One session's ask to hear the shared Mac. Nothing is asked until the person presses, and only of a shared Mac that
-/// welcomed this viewer again, as one from before would end the session on the ask. Each ask has a new request, and
-/// only an answer to the newest is taken. Setup goes in two steps: the Mac's configured answer, then this viewer's
-/// ready once its decoder and output are made; only then does the Mac start. A configured answer must bring a new
-/// epoch and a profile that costs no more than the one asked. Each of the Mac's words is waited for ``answerLimit``
-/// from when it is due; a Mac that says nothing in that time is taken to have no sound, as a build that welcomes again
-/// but has none drops the ask unread.
+/// welcomed this viewer again, as one from before would end the session on the ask, over a datagram channel that
+/// opened first, as a Mac that offers none could only fail it. Each ask has a new request, and only an answer to the
+/// newest is taken. Setup goes in two steps: the Mac's configured answer, taken once, then this viewer's ready once its
+/// decoder and output are made; only then does the Mac start, and only then does what arrives play. A configured
+/// answer must bring a new epoch and a profile that costs no more than the one asked. Each of the Mac's words is
+/// waited for ``answerLimit`` from when it is due; a Mac that says nothing in that time is taken to have no sound, as a
+/// build that welcomes again but has none drops the ask unread.
 struct SoundAsk: Sendable, Equatable {
   /// How long the Mac's word is waited for: its answer is one round trip, and making its encoder a few milliseconds.
   static let answerLimit = Duration.seconds(2)
@@ -17,19 +18,34 @@ struct SoundAsk: Sendable, Equatable {
     case never
   }
 
+  private enum Channel: Equatable {
+    case closed
+    case opening
+    case open
+    case gone
+  }
+
+  private struct Preparing: Equatable {
+    let request: UInt32
+    let epoch: UInt32
+  }
+
   private var welcome = Welcome.unknown
+  private var channel = Channel.closed
   // The newest request sent; 0 before the first.
   private var newest: UInt32 = 0
   // The profile the newest request asked for.
   private var asked: SoundProfile?
+  // Whether the newest request asked for sound and the Mac hasn't ended it, so stopping tells it.
+  private var outstanding = false
   // The highest epoch the Mac configured on the link; 0 before the first.
   private var highestEpoch: UInt32 = 0
   // How many waits for the Mac's word began.
   private var waits: UInt32 = 0
-  // A profile asked for before the Mac said whether it reads the ask.
+  // A profile wanted and not asked for yet, while the welcome or the channel is awaited.
   private var held: SoundProfile?
-  // Whether the link's datagrams ended, so nothing can be heard on it.
-  private var deaf = false
+  // The setup being made ready, once configured.
+  private var preparing: Preparing?
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
@@ -53,13 +69,14 @@ struct SoundAsk: Sendable, Equatable {
     switch event {
     case .pressed(true): want(profile)
     case .pressed(false): stop()
-    case .toggled: standing == .starting || standing == .on ? stop() : want(profile)
-    case .unheard: unheard()
     case .welcomed: welcomed()
     case .spoke: spoke()
+    case .opened(let opened): opened ? channelOpened() : unheard()
     case .answered(let state): answered(state)
-    case .prepared(let request, let epoch): prepared(request, epoch: epoch)
-    case .noAnswer(let request): noAnswer(request)
+    case .prepared(let request, let epoch, let ready): prepared(Preparing(request: request, epoch: epoch), ready)
+    case .outputEnded(let epoch): epoch == self.epoch || epoch == preparing?.epoch ? stop() : SoundSteps()
+    case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
+    case .unheard: unheard()
     }
   }
 
@@ -67,30 +84,47 @@ struct SoundAsk: Sendable, Equatable {
     guard standing != .starting, standing != .on else {
       return SoundSteps()
     }
-    standing = .starting
-    guard !deaf else {
+    guard channel != .gone else {
+      standing = .lost
+      return SoundSteps()
+    }
+    guard welcome != .never else {
       standing = .unavailable
       return SoundSteps()
     }
-    switch welcome {
-    case .again:
+    standing = .starting
+    held = profile
+    return advance()
+  }
+
+  // The held profile is asked for once the Mac is known to read the ask and the channel is open; the channel is
+  // opened the first time it is needed.
+  private mutating func advance() -> SoundSteps {
+    guard let profile = held, welcome == .again else {
+      return SoundSteps()
+    }
+    switch channel {
+    case .closed:
+      channel = .opening
+      var steps = SoundSteps()
+      steps.open = true
+      return steps
+    case .opening, .gone:
+      return SoundSteps()
+    case .open:
+      held = nil
       return ask(profile)
-    case .unknown:
-      held = profile
-      return SoundSteps()
-    case .never:
-      standing = .unavailable
-      return SoundSteps()
     }
   }
 
   private mutating func ask(_ profile: SoundProfile?) -> SoundSteps {
     newest += 1
     asked = profile
+    outstanding = profile != nil
     waitingOn = profile == nil ? nil : nextWait()
     var steps = SoundSteps()
     if let wanted = SoundWanted(request: newest, profile: profile) {
-      steps.send = [.soundWanted(wanted)]
+      steps.send = .soundWanted(wanted)
     }
     return steps
   }
@@ -102,23 +136,20 @@ struct SoundAsk: Sendable, Equatable {
 
   // The person stopped, or what was asked can't go on: what plays stops, and a Mac that was asked is told none.
   private mutating func stop(as standing: SoundStanding = .off) -> SoundSteps {
-    let asked = self.standing == .starting || self.standing == .on
+    let told = outstanding
     self.standing = standing
     held = nil
+    preparing = nil
     epoch = nil
     waitingOn = nil
-    var steps = asked && welcome == .again && newest > 0 ? ask(nil) : SoundSteps()
+    var steps = told ? ask(nil) : SoundSteps()
     steps.silence = true
     return steps
   }
 
   private mutating func welcomed() -> SoundSteps {
     welcome = .again
-    guard let held else {
-      return SoundSteps()
-    }
-    self.held = nil
-    return ask(held)
+    return advance()
   }
 
   private mutating func spoke() -> SoundSteps {
@@ -134,13 +165,31 @@ struct SoundAsk: Sendable, Equatable {
     return SoundSteps()
   }
 
+  private mutating func channelOpened() -> SoundSteps {
+    guard channel == .opening else {
+      return SoundSteps()
+    }
+    channel = .open
+    return advance()
+  }
+
+  // The link's datagrams ended, or never opened: what was asked can't be heard, and no ask on the link can be.
+  private mutating func unheard() -> SoundSteps {
+    channel = .gone
+    guard standing == .starting || standing == .on else {
+      return SoundSteps()
+    }
+    return stop(as: .lost)
+  }
+
   private mutating func answered(_ state: SoundState) -> SoundSteps {
-    guard state.request == newest, standing == .starting || standing == .on else {
+    guard state.request == newest, outstanding else {
       return SoundSteps()
     }
     switch state.answer {
     case .configured(let setup):
-      guard standing == .starting, epoch == nil else {
+      // Taken once: a second configured for the same ask, whatever its epoch, is not what this viewer readies.
+      guard standing == .starting, preparing == nil, epoch == nil else {
         return SoundSteps()
       }
       // An epoch used before could let an earlier setup's packets play, and a costlier profile isn't what was asked.
@@ -148,6 +197,7 @@ struct SoundAsk: Sendable, Equatable {
         return stop(as: .unavailable)
       }
       highestEpoch = setup.epoch
+      preparing = Preparing(request: newest, epoch: setup.epoch)
       waitingOn = nil
       var steps = SoundSteps()
       steps.prepare = setup
@@ -171,6 +221,8 @@ struct SoundAsk: Sendable, Equatable {
   // The Mac ended the ask itself: what plays stops, and nothing more is said to it.
   private mutating func ended(as standing: SoundStanding) -> SoundSteps {
     self.standing = standing
+    outstanding = false
+    preparing = nil
     epoch = nil
     waitingOn = nil
     var steps = SoundSteps()
@@ -178,33 +230,20 @@ struct SoundAsk: Sendable, Equatable {
     return steps
   }
 
-  // The link's datagrams ended: what was asked can't be heard, and no ask on the link can be.
-  private mutating func unheard() -> SoundSteps {
-    deaf = true
-    guard standing == .starting || standing == .on else {
+  // Only the setup being made ready is readied; one stopped or replaced meanwhile is let go by the stop itself.
+  private mutating func prepared(_ made: Preparing, _ ready: Bool) -> SoundSteps {
+    guard made == preparing, made.request == newest, standing == .starting else {
       return SoundSteps()
     }
-    return stop(as: .unavailable)
-  }
-
-  private mutating func prepared(_ request: UInt32, epoch: UInt32?) -> SoundSteps {
-    guard request == newest, standing == .starting, self.epoch == nil else {
-      return SoundSteps()
-    }
-    guard let epoch, let ready = SoundReady(request: request, epoch: epoch) else {
+    preparing = nil
+    guard ready, let message = SoundReady(request: made.request, epoch: made.epoch) else {
       return stop(as: .unavailable)
     }
-    self.epoch = epoch
+    epoch = made.epoch
     waitingOn = nextWait()
     var steps = SoundSteps()
-    steps.send = [.soundReady(ready)]
+    steps.play = made.epoch
+    steps.send = .soundReady(message)
     return steps
-  }
-
-  private mutating func noAnswer(_ wait: UInt32) -> SoundSteps {
-    guard wait == waitingOn, standing == .starting else {
-      return SoundSteps()
-    }
-    return stop(as: .unavailable)
   }
 }

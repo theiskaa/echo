@@ -44,6 +44,10 @@ struct HearingTests {
     ])
     let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: cookie))
     #expect(await hearing.prepare(setup) {})
+    let early = try #require(SoundPacket(epoch: 7, run: 1, sequence: 0, firstSample: 0, opus: Data([0xF4])))
+    await hearing.take(early.datagram())
+    #expect(played.withLock { $0 } == 0)
+    hearing.play(7)
     let other = try #require(
       SoundPacket(epoch: 6, run: 1, sequence: 0, firstSample: 0, opus: Data([0xFC, 0xFF, 0xFE]))
     )

@@ -10,7 +10,7 @@ final class SoundButtonView: NSView {
 
   /// Creates the speaker, hidden.
   override init(frame: NSRect) {
-    hosted = NSHostingView(rootView: SoundButton(state: SoundButtonState(look: .muted, label: "")) {})
+    hosted = NSHostingView(rootView: SoundButton(state: SoundButtonState(look: .muted, label: "", value: "")) { _ in })
     super.init(frame: frame)
     isHidden = true
     hosted.sizingOptions = []
@@ -31,15 +31,15 @@ final class SoundButtonView: NSView {
   ///
   /// - Parameters:
   ///   - state: The speaker, or nil for none.
-  ///   - toggle: Plays the other Mac's sound, or mutes it.
-  func show(_ state: SoundButtonState?, toggle: @escaping () -> Void) {
+  ///   - press: Plays the other Mac's sound (true), or mutes it (false).
+  func show(_ state: SoundButtonState?, press: @escaping (Bool) -> Void) {
     guard state != shown else {
       return
     }
     shown = state
     isHidden = state == nil
     if let state {
-      hosted.rootView = SoundButton(state: state, toggle: toggle)
+      hosted.rootView = SoundButton(state: state, press: press)
     }
   }
 

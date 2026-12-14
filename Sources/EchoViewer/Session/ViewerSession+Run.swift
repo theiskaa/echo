@@ -17,10 +17,12 @@ extension ViewerSession {
     defer { letSleep() }
     // The link's sound hears from before the person can see it, so a press as soon as the picture shows is kept.
     let (sounds, line) = AsyncStream<SoundEvent>.makeStream()
-    soundLine.withLock { $0 = line }
+    let hearing = Hearing(output: soundOutput)
+    sound.withLock { $0 = (line, hearing) }
     defer {
-      soundLine.withLock { $0 = nil }
+      sound.withLock { $0 = nil }
       line.finish()
+      hearing.silence()
     }
     // Silence counts from here, not from pairing, which may take the person a while.
     liveness.admitted(at: elapsed())
@@ -29,7 +31,7 @@ extension ViewerSession {
     publish()
     fetching = fetches?.begin()
     do {
-      return try await lanes(link, sounds: (sounds, line), standby: standby)
+      return try await lanes(link, sounds: (sounds, line, hearing), standby: standby)
     } catch {
       endSilence(.ended)
       Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
@@ -41,7 +43,7 @@ extension ViewerSession {
   // task group's own type can't say so.
   private func lanes(
     _ link: Link,
-    sounds: (events: AsyncStream<SoundEvent>, line: AsyncStream<SoundEvent>.Continuation),
+    sounds: (events: AsyncStream<SoundEvent>, line: AsyncStream<SoundEvent>.Continuation, hearing: Hearing),
     standby: Standby?
   ) async throws(LinkError) -> Link? {
     let frames = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
@@ -80,9 +82,10 @@ extension ViewerSession {
           }
         }
         add { try await Self.probe(link, every: self.clock) }
-        let hearing = Hearing(output: soundOutput)
-        add { try await self.listen(link, sounds.events, telling: sounds.line, hearing: hearing) }
-        add { await self.hear(link, hearing, telling: sounds.line) }
+        let (errands, errand) = AsyncStream<SoundErrand>.makeStream()
+        add { await self.listen(link, sounds.events, telling: sounds.line, outgoing: errand, hearing: sounds.hearing) }
+        add { try await self.runErrands(link, errands, telling: sounds.line) }
+        add { await self.hear(link, sounds.hearing, telling: sounds.line) }
         add { await self.keepRoutes(for: link) }
         add { try await self.receive(link, into: frames) }
         add { try await self.sendInput(on: link) }

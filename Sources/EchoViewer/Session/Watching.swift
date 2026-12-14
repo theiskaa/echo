@@ -71,6 +71,12 @@ public struct Watching: Equatable, Sendable {
     self.interface = interface
   }
 
+  /// Whether the Mac's sound may play beside its picture: not while its screen is locked, its picture stopped or this
+  /// Mac can't decode it, it has gone quiet, or the session ended.
+  public var soundMayPlay: Bool {
+    !locked && pictureProblem == nil && !cantDecode && !silent && !ended
+  }
+
   /// Takes in a notice from the Mac.
   public mutating func note(_ notice: Notice) {
     switch notice {

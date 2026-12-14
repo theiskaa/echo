@@ -10,4 +10,6 @@ public enum SoundStanding: Sendable, Equatable {
   case unavailable
   /// The Mac won't let this device hear it now, as while its screen is locked.
   case denied
+  /// The link's way for sound ended: only connecting again can carry it.
+  case lost
 }

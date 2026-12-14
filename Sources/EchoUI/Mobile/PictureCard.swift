@@ -40,8 +40,8 @@ struct PictureCard<Picture: View>: View {
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
   var take: () -> Void = {}
-  /// Plays the Mac's sound here, or mutes it, as the speaker at the picture's top right asks.
-  var toggleSound: () -> Void = {}
+  /// Plays the Mac's sound here (true), or mutes it (false), as the speaker at the picture's top right offers.
+  var wantSound: (Bool) -> Void = { _ in }
   @ViewBuilder let picture: Picture
 
   var body: some View {
@@ -167,7 +167,7 @@ struct PictureCard<Picture: View>: View {
       }
       .overlay(alignment: .topTrailing) {
         if let sound = state?.chrome.sound {
-          SoundButton(state: sound, toggle: toggleSound)
+          SoundButton(state: sound, press: wantSound)
             .padding(ViewerLayout.soundInset)
             .transition(.opacity)
         }

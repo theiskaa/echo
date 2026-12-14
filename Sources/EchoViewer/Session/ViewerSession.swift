@@ -72,9 +72,10 @@ public actor ViewerSession {
   let routeLists = Newest<Routes>()
   // What counts the link the session runs on, once in: read from the app without waiting, and kept once the link goes.
   let counting = Mutex(LinkTally?.none)
-  // Where the running link's sound hears, in order, the person's asks and what the control lane's reader passes on;
-  // none between links, so a press made then is dropped and every link starts silent.
-  let soundLine = Mutex<AsyncStream<SoundEvent>.Continuation?>(nil)
+  // Where the running link's sound hears, in order, the person's asks and what the control lane's reader passes on,
+  // with what plays it, so a mute silences it at once; none between links, so a press made then is dropped and every
+  // link starts silent.
+  let sound = Mutex<(line: AsyncStream<SoundEvent>.Continuation, hearing: Hearing)?>(nil)
   // The speaker sound plays on.
   let soundOutput: SoundOutput
   var watching: Watching?
@@ -267,6 +268,11 @@ public actor ViewerSession {
   func publish() {
     guard let watching, watching != published else {
       return
+    }
+    // Sound plays only beside a live picture: a lock, a picture that stopped or a Mac gone quiet mutes it, and only a
+    // new press asks again.
+    if !watching.soundMayPlay, watching.sound == .starting || watching.sound == .on {
+      wantSound(false)
     }
     published = watching
     calls.report(.connected(watching))
