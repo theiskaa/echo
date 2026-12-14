@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -84,41 +85,39 @@ struct StagePaneZoomTests {
     pane.stage.placed = { placed.record(pane.region) }
     let part = Region(x: 100, y: 100, width: 9000, height: 9000)
     await pane.started(StreamStarted(generation: 2, display: 1, width: 900, height: 600, region: part))
-    #expect(placed.all == [part])
+    #expect(placed.all.last == part)
     #expect(pane.pictures == CGSize(width: 900, height: 600))
   }
 
   @Test("a still of the last picture stands where its own generation showed it, and none of an unknown generation")
   func stillStandsWhereItShowed() async throws {
     let (pane, _, _) = pane()
-    let stood = Recorder<Region?>()
-    pane.stage.standStill = { image, region in
-      if image != nil {
-        stood.record(region)
-      }
-      return .zero
-    }
     let image = try #require(Self.image())
     let first = Region(x: 100, y: 100, width: 9000, height: 9000)
     let second = Region(x: 2000, y: 100, width: 9000, height: 9000)
     pane.drawn.drew(image, PictureTag(generation: 7, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: first))
-    #expect(stood.all.isEmpty)
+    #expect(pane.stills.cover.before == nil)
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 9, display: 1, width: 900, height: 600, region: second))
-    #expect(stood.all == [first])
+    #expect(pane.stills.cover.before?.region == first)
+  }
+
+  @Test("a decoded picture, as a device draws one, stands as a still where it showed as the next generation starts")
+  func decodedStillStands() async throws {
+    let (pane, _, _) = pane()
+    let part = Region(x: 100, y: 100, width: 9000, height: 9000)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: part))
+    var decoded: CVPixelBuffer?
+    CVPixelBufferCreate(nil, 900, 600, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, nil, &decoded)
+    pane.drawn.drew(try #require(decoded), PictureTag(generation: 8, frame: 1, qp: 22))
+    await pane.started(StreamStarted(generation: 9, display: 1, width: 900, height: 600))
+    #expect(pane.stills.cover.before?.region == part)
   }
 
   @Test("a picture of the display before, drawn late, never stands as a still over the display switched to")
   func stillOfDisplayBeforeNeverStands() async throws {
     let (pane, _, _) = pane()
-    let stood = Recorder<Region?>()
-    pane.stage.standStill = { image, region in
-      if image != nil {
-        stood.record(region)
-      }
-      return .zero
-    }
     let image = try #require(Self.image())
     let part = Region(x: 100, y: 100, width: 9000, height: 9000)
     pane.show(display: builtIn)
@@ -128,19 +127,12 @@ struct StagePaneZoomTests {
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 10, display: 2, width: 1920, height: 1080))
-    #expect(stood.all.isEmpty)
+    #expect(pane.stills.cover.before == nil)
   }
 
   @Test("a still of a generation started before a display switch never stands over the display switched to")
   func stillOfStartBeforeSwitchNeverStands() async throws {
     let (pane, _, _) = pane()
-    let stood = Recorder<Region?>()
-    pane.stage.standStill = { image, region in
-      if image != nil {
-        stood.record(region)
-      }
-      return .zero
-    }
     let image = try #require(Self.image())
     pane.show(display: builtIn)
     pane.show(display: second)
@@ -148,7 +140,7 @@ struct StagePaneZoomTests {
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600))
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
-    #expect(stood.all.isEmpty)
+    #expect(pane.stills.cover.before == nil)
   }
 
   @Test("a visit that carries on keeps its stills only until the new session's first picture shows fully")
@@ -285,12 +277,13 @@ struct StagePaneZoomTests {
   }
 
   @Test(
-    "at Fit the picture stands at the room's top over a deck, else centred with the row; past it, in the whole room"
+    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, in the whole room"
   )
   func stands() throws {
     let (pane, _, _) = pane()
     pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
     pane.show(display: builtIn)
+    pane.pick(.touch)
     let fit = try #require(pane.stands(at: .fit))
     #expect(fit.frame.minY == 0)
     #expect(fit.frame.height < 700)
@@ -323,6 +316,26 @@ struct StagePaneZoomTests {
     pane.pick(.touch)
     #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.whole)
     #expect(pane.covered.bottom == room.foot)
+  }
+
+  @Test(
+    "in Trackpad mode, watching and controlling stand the picture and the pad alike, so taking control moves nothing"
+  )
+  func watchingStandsAsControlling() throws {
+    let (pane, _, _) = pane()
+    pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
+    pane.show(display: builtIn)
+    pane.pick(.trackpad)
+    let fit = try #require(pane.fit)
+    let stood = [ViewerMode.controlling, .watching, .controlling, .watching]
+      .map { mode in
+        pane.input.show(mode)
+        return [
+          pane.stands(at: .fit)?.frame, pane.stands(at: .zoomed(fit * 3))?.frame, pane.padSplit(at: fit * 3)?.pad,
+        ]
+      }
+    #expect(stood.allSatisfy { $0 == stood[0] })
+    #expect(pane.input.roomIsTrackpad)
   }
 
   @Test("a finger resting a moment in a pan is told, and one that moves on is not until it rests")

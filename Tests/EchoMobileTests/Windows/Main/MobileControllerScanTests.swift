@@ -99,6 +99,47 @@ struct MobileControllerScanTests {
     #expect(controller.cameraRuns)
   }
 
+  @Test("a sheet put away while the person is still asked about the camera doesn't go up once they answer")
+  func putAwayWhileAsked() async throws {
+    let (answers, answer) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<Bool>()
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { true },
+      access: { .notAsked },
+      ask: {
+        asked.record(true)
+        for await _ in answers {
+          break
+        }
+      }
+    )
+    let (controller, _) = try await window(camera: camera)
+    controller.send(.scan(.open))
+    await eventually { !asked.all.isEmpty }
+    controller.send(.scan(.cancel))
+    answer.yield()
+    await settle()
+    #expect(controller.state.scan == nil)
+  }
+
+  @Test("a sheet put away before the person is asked about the camera never asks")
+  func putAwayBeforeAsked() async throws {
+    let asked = Recorder<Bool>()
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { true },
+      access: { .notAsked },
+      ask: { asked.record(true) }
+    )
+    let (controller, _) = try await window(camera: camera)
+    controller.send(.scan(.open))
+    controller.send(.scan(.cancel))
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.state.scan == nil)
+  }
+
   @Test("a person who says no to the camera gets the sheet without it, saying where to turn the camera on")
   func deniedOnTheTap() async throws {
     let (controller, _) = try await window(camera: .test(.notAsked, answer: .denied))
@@ -246,19 +287,22 @@ struct MobileControllerScanTests {
     #expect(!controller.cameraRuns)
   }
 
-  @Test("Type Your Mac's Name under the camera asks for the name's field, until the sheet is put away")
+  @Test("Type Your Mac's Name under the camera asks for the name's field each time it is chosen, until the sheet goes")
   func typeName() async throws {
     let (controller, _) = try await window()
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
     #expect(controller.state.scan?.typeName == "Type Your Mac's Name")
-    #expect(controller.state.scan?.typesName == false)
+    #expect(controller.state.scan?.nameAsks == 0)
     controller.send(.scan(.typeName))
-    #expect(controller.state.scan?.typesName == true)
+    #expect(controller.state.scan?.nameAsks == 1)
+    // Asked again, after the keyboard went or the sheet was let down to the camera, it rises and focuses again.
+    controller.send(.scan(.typeName))
+    #expect(controller.state.scan?.nameAsks == 2)
     controller.send(.scan(.cancel))
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.typesName == false)
+    #expect(controller.state.scan?.nameAsks == 0)
   }
 
   @Test("Scan opens the sheet at the camera's height, with every other way to add a Mac under the camera")
@@ -315,6 +359,16 @@ struct MobileControllerScanTests {
     #expect(dials.all.isEmpty)
   }
 
+  @Test("a code read as the person chooses to type the Mac's name opens nothing")
+  func readAfterTypeName() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.scan(.typeName))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    await settle()
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+  }
+
   @Test("a code read while the scene isn't active opens nothing, and the sheet stays for when it is again")
   func readWhileInactive() async throws {
     let (controller, _) = try await scanning()
@@ -328,7 +382,7 @@ struct MobileControllerScanTests {
 
   @Test(
     "Settings and Help's gestures, asked for while the scan sheet is up, put it away first: one sheet at a time",
-    arguments: [MobileEvent.openSettings, .showGestures, .customizeKeys]
+    arguments: [MobileEvent.openSettings, .deviceName, .showGestures, .customizeKeys]
   )
   func givesWay(to event: MobileEvent) async throws {
     let (controller, _) = try await scanning()

@@ -10,6 +10,24 @@ extension ViewerChromeState {
   /// - Parameter mode: Watching or controlling.
   /// - Returns: The visit's chrome.
   static func studio(_ mode: ViewerMode) -> ViewerChromeState {
+    studio(mode) { .connected($0) }
+  }
+
+  /// Studio's visit from this device in `phase`, watching or controlling, its picture drawn or waiting for its first
+  /// frame again.
+  ///
+  /// - Parameters:
+  ///   - mode: Watching or controlling, as the person chose.
+  ///   - pictureShown: Whether the session's picture has drawn.
+  ///   - waitShown: Whether a wait for the picture has lasted long enough to say so.
+  ///   - phase: The visit's phase, with the session's picture.
+  /// - Returns: The visit's chrome.
+  static func studio(
+    _ mode: ViewerMode,
+    pictureShown: Bool = true,
+    waitShown: Bool = true,
+    phase: (Watching) -> VisitPhase
+  ) -> ViewerChromeState {
     var watching = Watching(name: "Studio")
     watching.display = DisplayInfo(
       id: 1,
@@ -19,14 +37,14 @@ extension ViewerChromeState {
       pointWidth: 1728,
       pointHeight: 1117
     )
-    watching.pictureShown = true
+    watching.pictureShown = pictureShown
     return ViewerPresenter.chrome(
       macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "iPad", looks: MacLooks(), here: .iPad),
-      phase: .connected(watching),
+      phase: phase(watching),
       mode: mode,
       scale: .fit,
       showsStats: false,
-      connectingShown: true,
+      connectingShown: waitShown,
       reconnectingShown: false,
       stillWaiting: false,
       passingNote: nil,

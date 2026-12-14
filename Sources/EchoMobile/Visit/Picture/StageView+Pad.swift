@@ -12,7 +12,7 @@
     ///   - touch: Its touch.
     ///   - stroke: What its stroke does, as it landed.
     func padLanded(_ touch: UITouch, stroke: FingerStroke) {
-      guard let input = pane?.input, input.roomIsTrackpad else {
+      guard let input = pane?.input, input.padIsLive else {
         return
       }
       let here = touch.location(in: self)

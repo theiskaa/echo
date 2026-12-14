@@ -39,6 +39,18 @@ struct DrawnPictureTests {
     #expect(drawn.last().picture === older)
   }
 
+  @Test("a new session's frames are kept though the session before drew later frames of the same generation")
+  func newSessionNumbersAfresh() throws {
+    let drawn = DrawnPicture()
+    let before = try Self.picture()
+    let after = try Self.picture()
+    drawn.drew(before, PictureTag(generation: 1, frame: 500, qp: 22))
+    drawn.newSession()
+    #expect(drawn.last().picture === before)
+    drawn.drew(after, PictureTag(generation: 1, frame: 1, qp: 22))
+    #expect(drawn.last().picture === after)
+  }
+
   @Test("letting go of the picture keeps the count, so a picture drawn after is never taken for one seen before")
   func countOutlivesForgetting() throws {
     let drawn = DrawnPicture()
@@ -101,6 +113,16 @@ struct DrawnPictureTests {
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 2, qp: 40))
     await eventually { told.all == ["first", "shown"] }
     #expect(drawn.enough(2) == nil)
+  }
+
+  @Test("a still of a decoded picture is made, as a new generation stands one where it showed on a device")
+  func stillOfDecodedPicture() async throws {
+    let drawn = DrawnPicture()
+    drawn.drew(try Self.picture(), PictureTag(generation: 3, frame: 1, qp: 22))
+    let still = try #require(await drawn.still())
+    #expect(still.generation == 3)
+    #expect(still.image.width == 64)
+    #expect(still.image.height == 40)
   }
 
   // A small picture as the decoder hands one over.

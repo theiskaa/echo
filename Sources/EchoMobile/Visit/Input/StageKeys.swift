@@ -564,18 +564,7 @@ final class StageKeys {
     guard let resigned, let command else {
       return nil
     }
-    let line = SwitchHint.after(command, resigned: resigned, shown: shown)
-    #if DEBUG
-      // ⌘'s times against the resign, for measuring on a device the window the line is told by; in a debug build
-      // alone, as no key goes to the log in a build that ships.
-      let down = String(describing: command.down - resigned)
-      let up = command.up.map { String(describing: $0 - resigned) } ?? "held"
-      let told = line.map { String(describing: $0) } ?? "none"
-      Log.stage.notice(
-        "Back after a resign: ⌘ down \(down, privacy: .public), up \(up, privacy: .public), another key \(command.otherKey, privacy: .public), line \(told, privacy: .public)"
-      )
-    #endif
-    return line
+    return SwitchHint.after(command, resigned: resigned, shown: shown)
   }
 
   // Whether keys go to the Mac.
@@ -690,12 +679,14 @@ final class StageKeys {
   // A key from `source` goes to the Mac while controlling: through the remaps, as itself or with ⌥ and ⌘ swapped
   // around it, then the keys held, which send a key's down only as the first holds it and its up only as the last
   // lets go, then the repeats. A modifier key's change stops any repeat; the newest key down repeats unless it goes
-  // once or a remap changed it.
+  // once or a remap changed it. An up the remap sends in its own name, ⌥ making way for ⌘ and ⌘ coming up in ⌥'s place,
+  // goes whatever holds the key, as the key it came with may be another keyboard's.
   private func send(_ key: Key?, from source: HeldKeys.Source, repeats: Bool = true) {
     guard let key, isControlling else {
       return
     }
     for remapped in remaps.key(key) {
+      let remapsOwn = remapped.code != key.code
       let isModifier = KeyCode.isModifier(remapped.code)
       let repeating = !isModifier && repeats && remapped.modifiers == key.modifiers
       if remapped.down {
@@ -710,7 +701,7 @@ final class StageKeys {
         }
         go(remapped)
         repeater.note(remapped, repeats: repeating)
-      } else if held.up(remapped.code, from: source) {
+      } else if remapsOwn ? held.forget(remapped.code) : held.up(remapped.code, from: source) {
         go(remapped)
         repeater.note(remapped)
       } else if !held.repeats(remapped.code) {

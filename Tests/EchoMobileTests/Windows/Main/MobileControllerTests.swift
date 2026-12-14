@@ -30,7 +30,7 @@ struct MobileControllerTests {
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
-    clock: any Clock<Duration> = ContinuousClock(),
+    clock: any Clock<Duration> = ManualClock(),
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -484,7 +484,12 @@ struct MobileControllerTests {
     defer { close() }
     await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Work", "Studio"] }
+    let clock = try #require(controller.clock as? ManualClock)
+    // The pairing's own waits pass on the test's clock.
+    await eventually {
+      clock.advance(by: .milliseconds(100))
+      return controller.state.home.everyMac.map(\.name) == ["Work", "Studio"]
+    }
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
@@ -1021,6 +1026,23 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "in the background the typing row hides what waits, keeping its room, and shows it again on the way back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func backgroundVeilsTyping() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    input.dictating(true)
+    input.type("hello")
+    controller.enter(.background)
+    #expect(controller.state.strip?.veiled == true)
+    #expect(controller.state.strip?.waiting == "hello")
+    controller.enter(.inactive)
+    #expect(controller.state.strip?.veiled == false)
+  }
+
+  @Test(
     "a press on the picture puts away the list of Macs over it, and leaves Settings open where it covers the picture",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -1280,12 +1302,40 @@ struct MobileControllerTests {
     #expect(MobilePreferences(defaults, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
+  @Test(
+    "forgetting the Mac being visited, zoomed in and typing in Line, keeps neither its zoom nor its Line",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func forgetVisitedKeepsNoZoom() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let pane = try #require(controller.stage?.pane)
+    let shown = try #require(controller.stage?.visit.shown)
+    pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.3, y: 0.3))
+    controller.send(.strip(.line(true)))
+    let before = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(before.lines.contains(shown.choiceID))
+    controller.send(.settings(.forgetOpened(shown.choiceID)))
+    await eventually { controller.state.home.everyMac.isEmpty }
+    await eventually { controller.stage?.visit.shown == nil }
+    await settle()
+    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(kept.zooms[shown.choiceID] == nil)
+    #expect(kept.zooms["Studio.local"] == nil)
+    #expect(!kept.lines.contains(shown.choiceID))
+  }
+
   @Test("forgetting the Mac being visited ends the visit, and forgetting another leaves it")
   func forgetEndsItsVisit() async throws {
     let (controller, _, close) = try await pairFound()
     defer { close() }
+    let clock = try #require(controller.clock as? ManualClock)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
-    await eventually { Array(controller.state.home.menu.macs.keys) == ["Studio.local"] }
+    // The pairing's own waits pass on the test's clock.
+    await eventually {
+      clock.advance(by: .milliseconds(100))
+      return Array(controller.state.home.menu.macs.keys) == ["Studio.local"]
+    }
     #expect(controller.stage?.visit.shown != nil)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }
@@ -1322,11 +1372,15 @@ struct MobileControllerTests {
   func addFromSettingsDuringVisit() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
+    let input = try #require(controller.stage?.pane.input)
     controller.send(.openSettings)
     controller.send(.addMac)
     #expect(controller.state.settings == nil)
     #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown?.ended == false)
+    // The sheet covers the picture, so nothing goes to the Mac under it.
+    await settle()
+    #expect(!input.controlling)
   }
 
   @Test(

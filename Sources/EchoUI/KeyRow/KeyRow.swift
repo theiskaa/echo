@@ -19,10 +19,12 @@ struct KeyRow<Strip: View>: View {
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
   // Whether a finger holds the arrows' joystick, as it says.
   @State private var arrowsHeld = false
+  // The strip's height while it shows, which More's tray stands above.
+  @State private var stripHeight: CGFloat = .zero
 
   var body: some View {
     GeometryReader { room in
-      row(layout(room.size.width), width: room.size.width)
+      row(layout(room.size.width), width: room.size.width, above: room.frame(in: KeyRowLayout.room).minY)
         .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: KeyRowFit.height(key: scaled))
@@ -40,8 +42,9 @@ struct KeyRow<Strip: View>: View {
     KeyRowFit.layout(width: width, key: scaled, left: state.left, middle: state.middle, right: state.right)
   }
 
-  // The row's cards; the tip, More's tray and the strip above it while they show. Its mode is told as it changes.
-  private func row(_ layout: KeyRowFit.Layout, width: CGFloat) -> some View {
+  // The row's cards; the tip, More's tray and the strip above it while they show, the tray no taller than the room
+  // `above` the row leaves it over the strip. Its mode is told as it changes.
+  private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
     cards(layout)
       .disabled(!state.isEnabled)
       .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
@@ -64,8 +67,13 @@ struct KeyRow<Strip: View>: View {
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.trayColumns(width: width, key: scaled))
                   let cell = KeyRowFit.trayCell(width: width, key: scaled, lines: lines)
-                  KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine)) { each, height in
-                    key(each, width: cell, height: height, marked: false)
+                  let under = strip == nil ? .zero : stripHeight + KeyRowLayout.lift
+                  let most = above - under - KeyRowLayout.lift
+                  KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine), most: most, send: send) {
+                    each,
+                    height,
+                    waiting in
+                    key(each, width: cell, height: height, marked: false, waiting: waiting)
                   }
                   .frame(maxWidth: .infinity)
                   .transition(trayMotion)
@@ -74,9 +82,15 @@ struct KeyRow<Strip: View>: View {
               .disabled(!state.isEnabled)
               .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
-                // Centred over the row, as the row's cards are where they fit.
+                // Across the row's cards, edge to edge, centred as they are where they fit.
                 strip
+                  .frame(width: TypingRowLayout.width(over: layout, in: width))
                   .frame(maxWidth: .infinity)
+                  .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                  } action: { height in
+                    stripHeight = height
+                  }
                   .transition(trayMotion)
               }
             }
@@ -123,12 +137,18 @@ struct KeyRow<Strip: View>: View {
     .modifier(KeyRowGlassMark(id: id))
   }
 
-  // A key on a card, or, given a line's height, in More's tray.
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, height: CGFloat? = nil, marked: Bool) -> some View {
+  // A key on a card, or, given a line's height, in More's tray, telling its touch where `waiting` is given.
+  @ViewBuilder private func key(
+    _ key: KeyRowKey,
+    width: CGFloat,
+    height: CGFloat? = nil,
+    marked: Bool,
+    waiting: KeyRowWaiting? = nil
+  ) -> some View {
     if let cap = state.caps([key])
       .first
     {
-      face(cap, width: width, trayLine: height)
+      face(cap, width: width, trayLine: height, waiting: waiting)
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .overlay(alignment: .topTrailing) {
           if key == .more, marked {
@@ -142,7 +162,12 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
+  @ViewBuilder private func face(
+    _ cap: KeyRowCap,
+    width: CGFloat,
+    trayLine: CGFloat?,
+    waiting: KeyRowWaiting?
+  ) -> some View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(
@@ -158,6 +183,7 @@ struct KeyRow<Strip: View>: View {
         width: width,
         height: trayLine ?? side,
         inTray: trayLine != nil,
+        waiting: waiting,
         send: send
       )
     }

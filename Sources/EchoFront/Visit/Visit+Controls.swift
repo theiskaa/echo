@@ -143,6 +143,15 @@ extension Visit {
     session?.showPicture(visible)
   }
 
+  /// No picture drew in the window though the other Mac was asked for it again, a few times: the window says it can't
+  /// show the picture, with Try Again.
+  package func pictureNeverDrew() {
+    // Unstructured: the session is an actor, and nothing waits for it to have said so.
+    Task { [session] in
+      await session?.pictureNeverDrew()
+    }
+  }
+
   /// Shows or hides the stats over the picture.
   package func toggleStats() {
     state.toggleStats()

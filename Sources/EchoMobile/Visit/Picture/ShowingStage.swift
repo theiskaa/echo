@@ -5,16 +5,10 @@ import EchoWire
 /// What the stage that shows a pane does for it (``StagePane``), written into the pane as one value as the stage is
 /// made. With no stage nothing is placed, a still spans nothing, and a zoom asked is the pane's to take.
 struct ShowingStage {
-  /// Stands the layer over the part the pictures drawn now show, at once.
+  /// Stands the layer and the stills over the part the pictures drawn now show, at once.
   var placed: () -> Void = {}
-  /// Stands a still of the picture drawn until now where it showed, if there is one, the part of the display it shows
-  /// given, and hides the layer behind it until the new generation's pictures take its place: how many of the
-  /// screen's pixels across the still spans at the zoom shown.
-  var standStill: (CGImage?, Region?) -> CGFloat = { _, _ in .zero }
-  /// The new generation's pictures take the still's place: the layer comes back over it.
-  var firstDrawn: () -> Void = {}
-  /// Lets go of every still, as the display or the visit they were of goes.
-  var stillsGone: () -> Void = {}
+  /// How many of the screen's pixels across a part of the display spans at the zoom shown; nil for all of it.
+  var spans: (Region?) -> CGFloat = { _ in .zero }
   /// Another display shows: whatever moves the view stops, and the stage lays out afresh about the middle kept for the
   /// new display, even at the same size and zoom. Says whether it lays out, so the size it ends at is the one told.
   var switched: () -> Bool = { false }

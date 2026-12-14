@@ -45,11 +45,14 @@
         zoomMoves: pane?.zoomMoves ?? false,
         pad: pane.map { pane in
           let input = pane.input
-          let lesson = input.lesson?.step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
+          let step = input.practising ? input.lesson?.step : nil
+          let lesson = step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
           return (room: input.roomIsTrackpad, lesson: lesson, places: places)
         },
+        lift: pane?.lift,
         skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },
+        keyboard: { pane?.input.toggleKeyboard() },
         mode: { mode in
           controlling = mode == .controlling
           if let pane {

@@ -47,6 +47,13 @@ public struct MobilePictureState: Equatable, Sendable {
   /// page's edge.
   public var zoomMoves = false
 
+  /// The display's shape the picture's room is laid out by: ``shape`` at Fit, and zoomed past it while the trackpad
+  /// stays under the picture, the shape it had at Fit (``ZoomedPad``), so the room asks whether a deck stands under the
+  /// picture alike at Fit and past it; nil otherwise.
+  public var roomShape: CGSize? {
+    shape ?? zoomedPad?.display
+  }
+
   /// Creates the state.
   public init(
     shape: CGSize?,

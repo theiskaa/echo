@@ -82,6 +82,9 @@
     private(set) var cover: CGFloat = 0
     /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
     private(set) var coverTop: CGFloat = 0
+    // Where the pane last said the picture stands, and at which zoom (``StagePane/standing``).
+    private var standing: CGRect?
+    private var standingZoom = StageZoom.fit
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
@@ -210,24 +213,7 @@
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.stage = ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
-        standStill: { [weak self] image, region in
-          guard let self, let pane = self.pane else {
-            return .zero
-          }
-          pane.stills.stand(image, region: region, over: pane.metalLayer)
-          placeLayer()
-          return spans(region)
-        },
-        firstDrawn: { [weak self] in
-          if let pane = self?.pane {
-            pane.stills.firstDrawn(in: pane.metalLayer)
-          }
-        },
-        stillsGone: { [weak self] in
-          if let pane = self?.pane {
-            pane.stills.forget(over: pane.metalLayer)
-          }
-        },
+        spans: { [weak self] in self?.spans($0) ?? .zero },
         switched: { [weak self] in
           self?.switched() ?? false
         },
@@ -271,7 +257,10 @@
         setNeedsLayout()
       }
       let covered = pane.covered
-      if covered.bottom != cover || covered.top != coverTop {
+      let moved = pane.zoom != standingZoom || pane.standing != standing
+      if covered.bottom != cover || covered.top != coverTop || moved {
+        standing = pane.standing
+        standingZoom = pane.zoom
         cover = covered.bottom
         coverTop = covered.top
         coverChanged = true
@@ -287,7 +276,7 @@
       watchFingers()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
+      accessibilityHint = pane.input.padIsLive ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
       if let chrome = pane.chrome, zoomActions.isEmpty {
         zoomActions = zoomActions(fit: chrome.fit)
       }
@@ -430,11 +419,10 @@
         canvas.layer.sublayerTransform = CATransform3DIdentity
       }
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      canvas.frame = CGRect(origin: .zero, size: layout.size)
-      pane.metalLayer.contentsScale = nativeScale
-      CATransaction.commit()
+      CALayer.atOnce {
+        canvas.frame = CGRect(origin: .zero, size: layout.size)
+        pane.metalLayer.contentsScale = nativeScale
+      }
       placeLayer()
       marks.keepSize(under: 1)
       scroller.contentSize = layout.size
@@ -511,11 +499,10 @@
         return
       }
       let layer = layout.layer(for: pane.region)
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      pane.metalLayer.frame = layer.frame
-      pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
-      CATransaction.commit()
+      CALayer.atOnce {
+        pane.metalLayer.frame = layer.frame
+        pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
+      }
       pane.stills.place({ layout.layer(for: $0).frame }, region: pane.region)
     }
 

@@ -40,9 +40,9 @@ struct MobileSampleTests {
   func typeName() throws {
     var scan = try sample("scan")
     #expect(scan.state.scan?.typeName != nil)
-    #expect(scan.state.scan?.typesName == false)
+    #expect(scan.state.scan?.nameAsks == 0)
     scan.answer(.scan(.typeName))
-    #expect(scan.state.scan?.typesName == true)
+    #expect(scan.state.scan?.nameAsks == 1)
   }
 
   @Test("the open Mac's card on the home goes back to the visit: the page in front, and the page alone")

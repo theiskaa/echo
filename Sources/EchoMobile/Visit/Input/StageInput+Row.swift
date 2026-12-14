@@ -19,13 +19,26 @@ extension StageInput {
     case .press(.keyboard), .activate(.keyboard):
       closeTray()
       toggleKeyboard()
-    case .press(let key) where linesRow(key), .activate(let key) where linesRow(key):
-      lineRowKeys.insert(key)
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
+    case .slide where lineRowKeys.contains(.arrows):
+      // The joystick's press went into the line, so none of its arrows goes to the Mac.
+      break
+    case .slide where typing && lineWaits:
+      // A line began under the joystick: an arrow it held comes up, and none goes down while the line waits.
+      toggles(keys.row { $0.slide(.zero, held: $1) })
     case .press(let key), .activate(let key):
+      // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
+      // here: an activation is down and up together.
+      if lines(key) {
+        if case .press = event {
+          lineRowKeys.insert(key)
+        }
+        break
+      }
       forgetTail()
-      if key == .switchApps {
+      // Switch Apps and Spotlight take the Mac's focus elsewhere, so a line waiting never goes there by itself.
+      if key == .switchApps || key == .spotlight {
         typedMayMove()
       }
       if let action = KeyRowPresses.action(key) {
@@ -138,8 +151,8 @@ extension StageInput {
   // While a line waits in Line, the row's keys that type or edit write it, or do nothing, never reaching the Mac:
   // Delete deletes in the line, Space types one, Return inserts it; Tab, the arrows and the other editing keys stay
   // with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
-  private func linesRow(_ key: KeyRowKey) -> Bool {
-    guard line, typing, !secret, !buffer.unsent.isEmpty || buffer.marked != nil else {
+  private func lines(_ key: KeyRowKey) -> Bool {
+    guard typing, lineWaits else {
       return false
     }
     switch key {

@@ -15,9 +15,11 @@ import SwiftUI
 /// and ends above what a keyboard brings to the room's foot. A trackpad room past Fit keeps its pad, shrinking as the
 /// picture grows over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The trackpad's lesson stands on
 /// the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and each step passed
-/// is felt. While the person watches, nothing stands in the room under the picture: Take Control is in the keys row's
-/// place (``WatchingBar``), so a zoom moves only the picture. Watching and controlling switch as one springy move, felt
-/// once for each switch the person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside
+/// is felt. The pad stands while the person watches too, where it will once they control, so taking control or giving
+/// it back moves nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``),
+/// which fades as control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A
+/// zoom while watching moves only the picture. Watching and controlling switch as one springy move, felt once for each
+/// switch the person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside
 /// the window's card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
@@ -29,15 +31,21 @@ struct PictureCard<Picture: View>: View {
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
+  /// While the person watches, whether Take Control stands on the pad under the picture: the one answer the keys row's
+  /// place takes too, which shows the watching bar only where this is false (``DeckRule/drawn(_:picture:in:takes:)``).
+  var deckTakes = false
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
+  /// Starts controlling the Mac, as Take Control on the pad asks.
+  var take: () -> Void = {}
   @ViewBuilder let picture: Picture
 
   var body: some View {
     GeometryReader { room in
       let split = zoomedSplit(in: room.size)
       let frame = split?.picture ?? fitted(in: room.size)
-      let deck = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
+      let stands = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
+      let deck = DeckRule.drawn(stands, picture: lifted(frame), in: room.size, takes: watchingTakes)
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true {
@@ -50,6 +58,14 @@ struct PictureCard<Picture: View>: View {
               places: padPlaces
             )
             .transition(.opacity)
+          }
+        }
+        .overlay(alignment: .topLeading) {
+          if let deck, state?.trackpadRoom == true, let watching = state?.watching {
+            DeckTakeControl(bar: watching, take: take)
+              .frame(width: deck.width, height: deck.height)
+              .offset(x: deck.minX, y: deck.minY)
+              .transition(.opacity)
           }
         }
         .overlay(alignment: .topLeading) {
@@ -160,6 +176,11 @@ struct PictureCard<Picture: View>: View {
     return PadRoom.split(in: room, display: zoomed.display, zoom: zoomed.zoom, cover: cover)
   }
 
+  // While the person watches, whether Take Control stands on the pad; nil while they control.
+  private var watchingTakes: Bool? {
+    state?.watching == nil ? nil : deckTakes
+  }
+
   // The display's shape a pinch fits the picture by, which the pad follows while the room is a trackpad.
   private var pinchedDisplay: CGSize? {
     guard let state, state.trackpadRoom else {
@@ -168,9 +189,9 @@ struct PictureCard<Picture: View>: View {
     return state.shape ?? state.zoomedPad?.display
   }
 
-  // The pad's corner while it is the trackpad and its lesson isn't on it.
+  // The pad's corner while it is the trackpad the person controls with and its lesson isn't on it.
   private var padPlaces: PadPlacesState? {
-    guard let state, state.trackpadRoom, state.lesson == nil else {
+    guard let state, state.trackpadRoom, state.lesson == nil, state.watching == nil else {
       return nil
     }
     return state.padPlaces

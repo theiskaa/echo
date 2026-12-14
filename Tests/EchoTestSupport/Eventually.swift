@@ -1,7 +1,7 @@
 import Testing
 
-/// Waits for `condition` by letting other tasks run, and records an issue instead of hanging when it never holds.
-/// It counts turns, not time, so it never depends on the real clock.
+/// Waits for `condition` by letting other tasks run, and records an issue instead of hanging when it never holds, or
+/// as the test is cancelled, as at its time limit. It counts turns, not time, so it never depends on the real clock.
 ///
 /// - Parameters:
 ///   - turns: How many times other tasks may run before giving up.
@@ -13,6 +13,9 @@ public func eventually(
   sourceLocation: SourceLocation = #_sourceLocation
 ) async {
   for _ in 0..<turns {
+    guard !Task.isCancelled else {
+      break
+    }
     if await condition() {
       return
     }

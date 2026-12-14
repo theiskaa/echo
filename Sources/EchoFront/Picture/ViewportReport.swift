@@ -47,6 +47,11 @@ package struct ViewportReport: Equatable {
     holds.contains(reason)
   }
 
+  /// Whether anything holds what is told now, so a picture asked for again waits until it is let go.
+  package var isHeld: Bool {
+    !holds.isEmpty
+  }
+
   /// Lets go of `reason`; once nothing holds it, the next viewport is told if it changed, or if the picture was asked
   /// for meanwhile.
   ///

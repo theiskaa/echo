@@ -40,10 +40,10 @@ final class StageController {
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
   @ObservationIgnored private var wasUnderWay = false
-  // The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
-  // ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
-  // as another begins.
-  @ObservationIgnored private var counted: OSSignpostIntervalState?
+  /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
+  /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
+  /// as another begins; nil while none is under way.
+  @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
   // A paused visit's link closing in the background, and the time the system gave for it.
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
   @ObservationIgnored private let kind: DeviceKind
@@ -188,7 +188,8 @@ final class StageController {
         let mac = visit?.shown?.chrome.name ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
-      focusWanted: { [weak visit] in visit?.wantFocus($0) }
+      focusWanted: { [weak visit] in visit?.wantFocus($0) },
+      noPicture: { [weak visit] in visit?.pictureNeverDrew() }
     )
     follow { [weak self] in
       self?.visit.shown
@@ -218,7 +219,7 @@ final class StageController {
     // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
     // asks for it; it is kept as done only once it ran to its end or was skipped.
     follow { [weak pane] in
-      (pane?.input.roomIsTrackpad ?? false) && !preferences.trackpadLessonDone
+      (pane?.input.padIsLive ?? false) && !preferences.trackpadLessonDone
     } apply: { [weak pane] wanted in
       if wanted {
         pane?.input.startLesson()
@@ -272,11 +273,6 @@ final class StageController {
     }
   }
 
-  /// Whether a visit begun here is still on its way to its first picture, which Instruments shows as an interval.
-  var isCounting: Bool {
-    counted != nil
-  }
-
   private func endCount() {
     if let counted {
       Log.signposter.endInterval(Self.firstPicture, counted)
@@ -299,17 +295,17 @@ final class StageController {
 
   /// Switches the Mac's apps, as ⌘Tab does there.
   func switchApps() {
-    pane.input.keys.sendCommand(KeyCode.tab)
+    pane.input.sendCommand(KeyCode.tab)
   }
 
   /// Opens the Mac's Spotlight, as ⌘Space does there.
   func spotlight() {
-    pane.input.keys.sendCommand(KeyCode.space)
+    pane.input.sendCommand(KeyCode.space)
   }
 
   /// Quits the app in front on the Mac, as ⌘Q does there.
   func quitApp() {
-    pane.input.keys.sendCommand(KeyCode.q)
+    pane.input.sendCommand(KeyCode.q)
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was

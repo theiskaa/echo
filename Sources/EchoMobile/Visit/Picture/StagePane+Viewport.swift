@@ -67,13 +67,15 @@ extension StagePane {
   }
 
   /// The scene went to the background, or came back from it. Away, nothing is told as the system lays the scene out
-  /// at other sizes for it; back, the size the stage ends at is told, if it changed.
+  /// at other sizes for it; back, the size the stage ends at is told, if it changed. A resizing by hand the scene left
+  /// in the middle of is over by then, though the end of it may never have been said.
   ///
   /// - Parameter away: Whether the scene is away.
   func away(_ away: Bool) {
     if away {
       report.hold(.background)
     } else {
+      report.release(.resizing)
       tell(release(.background))
     }
   }

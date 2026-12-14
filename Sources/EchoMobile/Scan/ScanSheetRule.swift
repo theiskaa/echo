@@ -56,7 +56,8 @@ nonisolated struct ScanSheetRule: Equatable {
   /// - Returns: Whether the scan sheet gives way to it.
   static func givesWay(to event: MobileEvent) -> Bool {
     switch event {
-    case .openSettings, .showGestures, .customizeKeys, .keys(.lift(.customize)), .keys(.activate(.customize)):
+    case .openSettings, .deviceName, .showGestures, .customizeKeys, .keys(.lift(.customize)),
+      .keys(.activate(.customize)):
       true
     default:
       false

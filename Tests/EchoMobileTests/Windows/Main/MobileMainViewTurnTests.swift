@@ -12,7 +12,7 @@
     private let sideways = CGRect(x: 0, y: 0, width: 874, height: 402)
     // The room a keyboard going down as the device turns still takes from the page's foot for a moment.
     private let keyboardLeft: CGFloat = 120
-    // How many passes of the run loop the window is given to settle.
+    // How many passes of the run loop the window is given to settle, each running only what is due, never waiting.
     private let passes = 20
 
     @Test("a visit beside the rail keeps its page the window's size while a keyboard going down still takes its foot")
@@ -41,7 +41,7 @@
         window.isHidden = false
         for _ in 0..<passes {
           window.layoutIfNeeded()
-          RunLoop.main.run(until: .now + 0.01)
+          RunLoop.main.run(mode: .default, before: .distantPast)
         }
         window.isHidden = true
       }

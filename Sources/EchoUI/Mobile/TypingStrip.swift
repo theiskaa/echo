@@ -7,7 +7,8 @@ import SwiftUI
 /// only the switch shows. The switch, Discard and the field's single line are one height, so every piece shares one
 /// centre line, and as the field grows upward they stay on its last line (``TypingRowLayout``). Above the row, on
 /// glass, each send that may not have reached the Mac, from its start, with what it asked for, Edit and Discard, and
-/// the note. The row is as wide as its room, or a column centred over the keys row on a wide one.
+/// the note. It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as
+/// one column (``KeyRow``); with no keys row under it, its room's width up to a column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
@@ -24,7 +25,8 @@ struct TypingStrip: View {
         row
       }
     }
-    .frame(maxWidth: TypingRowLayout.column, alignment: .leading)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .opacity(state.veiled ? 0 : 1)
     .background {
       Text(verbatim: " ")
         .font(Typography.body)

@@ -98,6 +98,22 @@ struct WatchingTests {
     #expect(!watching.retrying)
   }
 
+  @Test("a picture that never drew says so until one draws, however many key frames decode meanwhile")
+  func neverDrew() {
+    var watching = Watching(name: "work")
+    watching.neverDrew()
+    #expect(watching.cantDecode)
+    watching.pictureDecoded()
+    #expect(watching.cantDecode)
+    watching.pictureDrew()
+    #expect(!watching.cantDecode)
+    watching.couldntDecode()
+    watching.pictureDrew()
+    #expect(watching.cantDecode)
+    watching.pictureDecoded()
+    #expect(!watching.cantDecode)
+  }
+
   @Test("the shown display takes its new size when its mode changes there")
   func newMode() {
     var watching = Watching(name: "work")

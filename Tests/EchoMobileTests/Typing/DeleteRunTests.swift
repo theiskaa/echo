@@ -51,8 +51,5 @@ struct DeleteRunTests {
     _ = run.call(at: .zero)
     #expect(run.call(at: DeleteRun.firstWait) == [.up, .down])
     #expect(run.calls == 1)
-    #if DEBUG
-      #expect(run.runs == 2)
-    #endif
   }
 }

@@ -121,7 +121,8 @@ struct ScanSheetRuleTests {
   @Test(
     "the sheet gives way to what opens Settings or Help's gestures",
     arguments: [
-      MobileEvent.openSettings, .showGestures, .customizeKeys, .keys(.lift(.customize)), .keys(.activate(.customize)),
+      MobileEvent.openSettings, .deviceName, .showGestures, .customizeKeys, .keys(.lift(.customize)),
+      .keys(.activate(.customize)),
     ]
   )
   func givesWay(to event: MobileEvent) {

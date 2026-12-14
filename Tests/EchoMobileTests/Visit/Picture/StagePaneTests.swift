@@ -446,6 +446,24 @@ struct StagePaneTests {
     #expect(told.all.last == Viewport(display: 2, width: 1866, height: 1166))
   }
 
+  @Test("a resizing by hand whose end was never said holds nothing past the scene's return or the next visit")
+  func resizingEndLost() {
+    let (pane, told) = paneTelling(clock: ManualClock())
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 900, height: 700))
+    pane.resizing(true)
+    pane.away(true)
+    pane.away(false)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 1000, height: 800))
+    #expect(told.all.last == Viewport(display: 2, width: 1866, height: 1166))
+    pane.resizing(true)
+    pane.end()
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 900, height: 700))
+    #expect(told.all.last == Viewport(display: 2, width: 1146, height: 716))
+  }
+
   @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")
   func pointingByRoom() {
     let pane = controllablePane()

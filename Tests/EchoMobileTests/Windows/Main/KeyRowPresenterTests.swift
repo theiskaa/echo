@@ -223,7 +223,7 @@ struct KeyRowPresenterTests {
     #expect(strip?.canEdit == false)
     typed.waiting = ""
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.canEdit == true)
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.showsTyped == false)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.hasText == false)
   }
 
   @Test("sends that may not have reached the Mac are hidden with everything else in a password field")
@@ -253,7 +253,6 @@ struct KeyRowPresenterTests {
     typed.keyboardUp = true
     let empty = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
     #expect(empty.line)
-    #expect(empty.showsTyped)
     #expect(empty.placeholder == KeyRowWords.linePlaceholder("Studio"))
     #expect(empty.send == KeyRowWords.insert)
     #expect(empty.sendAndReturn == KeyRowWords.insertAndReturn)

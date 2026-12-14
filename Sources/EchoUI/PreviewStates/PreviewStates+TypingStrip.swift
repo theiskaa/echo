@@ -138,6 +138,13 @@
       return state
     }
 
+    /// Studio's picture while controlling, with the typing row and no keys row under it, as with a hardware keyboard.
+    static func mobileStripAlone(_ strip: TypingStripState) -> MobileMainState {
+      var state = mobileKeysStrip(strip)
+      state.keys = nil
+      return state
+    }
+
     private static func strip(
       _ waiting: String,
       composing: String,

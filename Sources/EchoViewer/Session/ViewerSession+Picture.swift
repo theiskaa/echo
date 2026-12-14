@@ -171,13 +171,17 @@ extension ViewerSession {
     }
   }
 
-  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, and input
-  // that lands at a place goes to the display it is of, once the start of its generation says which that is.
+  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, nor says
+  // none drew, and input that lands at a place goes to the display it is of, once the start of its generation says
+  // which that is.
   func pictureDrawn(_ tag: PictureTag) {
     let stream = watching?.stream
     let display = stream?.generation == tag.generation ? stream?.display : nil
+    let unseen = watching?.cantDecode == true
+    watching?.pictureDrew()
+    let seen = unseen && watching?.cantDecode == false
     guard
-      watching?.pictureShown == false || watching?.drawnGeneration != tag.generation
+      seen || watching?.pictureShown == false || watching?.drawnGeneration != tag.generation
         || watching?.drawnDisplay != display
     else {
       return

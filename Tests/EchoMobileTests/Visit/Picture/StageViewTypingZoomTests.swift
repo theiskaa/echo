@@ -104,6 +104,37 @@
       }
     }
 
+    @Test("over the trackpad, the keyboard's room coming during the zoom to type lands the caret in the room's middle")
+    func keyboardRoomOverThePad() throws {
+      // An upright iPad's picture room, with the trackpad under the picture, and Echo's keyboard on it.
+      let tall = CGSize(width: 804, height: 1074)
+      try UIWindow.test { window in
+        let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPad, clock: ManualClock())
+        pane.room(PictureRoom(whole: tall, row: row, deck: true))
+        let stage = StageView(pane: pane)
+        stage.frame = CGRect(origin: .zero, size: tall)
+        window.addSubview(stage)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        stage.update()
+        stage.layoutIfNeeded()
+        pane.caret = caret
+        pane.input.typing = true
+        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
+        let before = try #require(pane.stands(at: pane.zoom))
+        pane.room(PictureRoom(whole: tall, row: row, keyboard: keyboard, deck: true))
+        stage.update()
+        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        let stands = try #require(pane.stands(at: pane.zoom))
+        #expect(stage.zooming.isIdle)
+        #expect(stands.frame.height < before.frame.height)
+        #expect(stage.scroller.frame == stands.frame)
+        let middle = caret.midY * stage.canvas.bounds.height - stage.uncovered.height / 2
+        #expect(abs(stage.scroller.contentOffset.y - middle) < 1)
+        #expect(stage.uncovered.contains(shown(caret, on: stage)))
+      }
+    }
+
     @Test("a pan by hand during the zoom to type stays as the keyboard's room comes and as the keyboard is put away")
     func handPanStays() throws {
       try typing { stage, pane in

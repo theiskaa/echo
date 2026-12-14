@@ -79,7 +79,7 @@ nonisolated struct TypingBuffer: Equatable {
     return String(decoding: units[clamped], as: UTF16.self)
   }
 
-  /// Committed text from the keyboard, at the selection, or in place of the marked text.
+  /// Committed text from the keyboard, in place of the selection here, or of the marked text.
   ///
   /// - Parameter string: The text.
   /// - Returns: What goes to the Mac.
@@ -94,15 +94,19 @@ nonisolated struct TypingBuffer: Equatable {
     guard keepsHere || Self.waits(string) else {
       return send(string)
     }
-    put(string, at: caretInHeld)
+    put(string, replacing: selectionInHeld)
     return []
   }
 
-  /// Delete from the keyboard: the character before the caret here, else one Delete on the Mac.
+  /// Delete from the keyboard: the character before the caret here, else one Delete on the Mac. In a password field it
+  /// is always the Mac's, as nothing typed there is kept here, and what waits here is left as it is.
   ///
   /// - Returns: What goes to the Mac.
   mutating func deleteBackward() -> [Sent] {
     changedItself = false
+    if secret {
+      return [.delete]
+    }
     if !selection.isEmpty, selection.lowerBound >= tailLength {
       remove(selection)
       return []
@@ -125,11 +129,12 @@ nonisolated struct TypingBuffer: Equatable {
   /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, it is a
   /// fix of what was sent, exactly what it changes: one Delete goes for each character from the range's start to the
   /// tail's end, then the new text and the rest of the tail after the range, as the Mac's caret is at the tail's end.
-  /// While text waits here or it holds, the Deletes go and the new text waits, ahead of what waits already. While the
-  /// keyboard's Delete is held, a deletion reaching the tail, as one taking a whole word, is one more step of that
-  /// Delete instead: one Delete for the call at the tail's end, whatever its range and whatever waits here, as a
-  /// composition, so the held Delete never deletes more on the Mac than one a call; the keyboard is told the text
-  /// changed by itself. An empty range replaced with nothing changes nothing.
+  /// While text waits here or it holds, or the new text has a line break, a tab or a character that can't go inside,
+  /// the Deletes go and the new text waits, ahead of what waits already. While the keyboard's Delete is held, a
+  /// deletion reaching the tail, as one taking a whole word, is one more step of that Delete instead: one Delete for
+  /// the call at the tail's end, whatever its range and whatever waits here, as a composition, so the held Delete never
+  /// deletes more on the Mac than one a call; the keyboard is told the text changed by itself. An empty range replaced
+  /// with nothing changes nothing.
   ///
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
@@ -181,7 +186,9 @@ nonisolated struct TypingBuffer: Equatable {
     let fixed = string + String(decoding: units[min(range.upperBound, units.count)...], as: UTF16.self)
     tail = String(decoding: units[..<start], as: UTF16.self)
     shift(by: start - units.count)
-    guard !keeps else {
+    // A fix that would press Return or Tab, or lose a character, waits to be looked at: even a lone line break, which
+    // the keyboard put in place of what was sent and the person never typed as Return.
+    guard !keeps, TextSending.problem(fixed) == nil else {
       put(fixed, at: tailLength)
       return [.fix(deletes: deletes, text: "")]
     }
@@ -203,8 +210,8 @@ nonisolated struct TypingBuffer: Equatable {
       start = marked.lowerBound
       put(string, replacing: marked)
     } else {
-      start = caretInHeld
-      put(string, at: start)
+      start = selectionInHeld.lowerBound
+      put(string, replacing: selectionInHeld)
     }
     let count = string.utf16.count
     marked = count > 0 ? start..<(start + count) : nil
@@ -288,9 +295,9 @@ nonisolated struct TypingBuffer: Equatable {
     holds || !unsent.isEmpty
   }
 
-  // The caret, kept inside what waits here.
-  private var caretInHeld: Int {
-    max(selection.lowerBound, tailLength)
+  // The selection, kept inside what waits here: what typing replaces.
+  private var selectionInHeld: Range<Int> {
+    selection.lowerBound >= tailLength ? selection : tailLength..<tailLength
   }
 
   // Marked text, replaced and committed: it goes when nothing else waits and nothing holds, else it stays.

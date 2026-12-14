@@ -57,6 +57,13 @@ extension ViewerSession {
     }
   }
 
+  /// No picture drew here though the window asked the Mac for it again, a few times: the window says this device
+  /// can't show the picture, with Try Again, as when decoding gave up, until a picture draws.
+  public func pictureNeverDrew() {
+    watching?.neverDrew()
+    publish()
+  }
+
   // The picture asked for again had no answer in time, as from a Mac with no display to show: what kept it away shows
   // again, with its button.
   private func retryLasted(_ retry: Int, problem: Notice?, cantDecode: Bool) {

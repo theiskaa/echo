@@ -24,8 +24,12 @@ public struct Watching: Equatable, Sendable {
   public var control = ControlLeave.allowed
   /// Why it can't show its picture, until a picture starts: Screen Recording off, or a failure.
   public var pictureProblem: Notice?
-  /// Whether this Mac couldn't decode the picture it sends, until a key frame decodes.
+  /// Whether this Mac couldn't decode the picture it sends, until a key frame decodes, or, where no picture drew
+  /// though asked for again, until one draws.
   public var cantDecode = false
+  // Whether no picture drew though the window asked for it again, so a key frame decoded but never drawn leaves the
+  // picture as unseen as before.
+  private var noneDrew = false
   /// Whether a frame of this session has been drawn, so the window shows the picture only once there is one.
   public var pictureShown = false
   /// The display the picture last drawn is of, once one of a picture the Mac started has drawn: input that lands at a
@@ -120,15 +124,31 @@ public struct Watching: Equatable, Sendable {
     retrying = false
   }
 
-  /// A key frame decoded again, so the picture shows.
+  /// No picture drew though the window asked for it again, a few times: as when this Mac gave up decoding, until a
+  /// picture draws.
+  public mutating func neverDrew() {
+    couldntDecode()
+    noneDrew = true
+  }
+
+  /// A key frame decoded again, so the picture shows, unless none drew before, which only a picture drawn undoes.
   public mutating func pictureDecoded() {
-    cantDecode = false
+    cantDecode = noneDrew
+  }
+
+  /// A picture drew: one that never drew before shows now.
+  public mutating func pictureDrew() {
+    if noneDrew {
+      noneDrew = false
+      cantDecode = false
+    }
   }
 
   /// The person asked for the picture again: any problem is set aside while it is asked for.
   public mutating func retry() {
     pictureProblem = nil
     cantDecode = false
+    noneDrew = false
     retrying = true
   }
 }

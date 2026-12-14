@@ -58,6 +58,21 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
+  @Test("a picture that never drew here, asked for again, says this device can't show it, with Try Again")
+  func pictureNeverDrew() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await AnsweringMac(mac)
+      .letIn()
+    await eventually { visit.shown?.letIn == true }
+    visit.pictureNeverDrew()
+    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    visit.disconnect()
+  }
+
   @Test(
     "a visit's transfers wait on its clock, so a paste the Mac doesn't take up holds its ⌘V until that clock passes",
     .enabled(if: Frame.pictureDecodes)
