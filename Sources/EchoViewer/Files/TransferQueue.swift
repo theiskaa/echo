@@ -37,7 +37,7 @@ struct TransferQueue {
   private var holds: [Int: (hold: PasteHold, told: @Sendable (PasteHold.Step?) -> Void)] = [:]
   private var pastes = 0
   private var holding: Int?
-  private var serving = false
+  private(set) var serving = false
   // The visit is over: nothing waits from now.
   private var visitOver = false
   // The offer of a drop cancelled while it waited for the connection, whose other half is told on the next session.
