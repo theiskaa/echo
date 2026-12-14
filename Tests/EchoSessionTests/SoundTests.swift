@@ -60,13 +60,15 @@ struct SoundTests {
           guard let encoder = SoundEncoder(profile: profile) else {
             return nil
           }
-          let cookie = encoder.cookie
+          let (cookie, channels) = (encoder.cookie, encoder.channels)
           let held = Mutex((cutter: SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder: encoder))
           let clock = Mutex<UInt64>(0)
           self.carry.withLock { line in
             line = { samples in
+              // The capture's clock runs on by what it handed, so its packets follow on without a jump.
+              let frames = UInt64(samples.count / channels)
               let at = clock.withLock { time in
-                defer { time += 10_000_000 }
+                defer { time += frames * 1_000_000_000 / UInt64(SoundProfile.sampleRate) }
                 return time
               }
               let chunks = held.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
@@ -75,9 +77,9 @@ struct SoundTests {
           }
           return Listening(
             cookie: cookie,
-            start: {
+            start: { stands in
               self.started.withLock { $0 += 1 }
-              return true
+              return stands()
             },
             stop: {}
           )
@@ -117,7 +119,7 @@ struct SoundTests {
     _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
     try await HostSession.run(
       link,
-      capturing: .still,
+      capturing: .still(listing: [Capturing.shownDisplay]),
       posting: .unlocked,
       sounding: sounding,
       mayControl: true,
@@ -125,6 +127,14 @@ struct SoundTests {
       ended: ended,
       told: { _ in }
     )
+  }
+
+  // Whether the session has a display's picture, beside which sound may be asked.
+  private static func picturing(_ states: Recorder<ViewerState>) -> Bool {
+    guard case .connected(let watching) = states.last else {
+      return false
+    }
+    return watching.soundMayPlay
   }
 
   private static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
@@ -151,7 +161,7 @@ struct SoundTests {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let watching: Link?? = try? Self.visit(viewer, with: session)
     async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
-    await eventually { Self.sound(states) == .off }
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
     #expect(speaker.counts.withLock { $0.opened } == 0)
     session.wantSound(true)
     await eventually { Self.sound(states) == .on }
@@ -179,7 +189,7 @@ struct SoundTests {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let watching: Link?? = try? Self.visit(viewer, with: session)
     async let shared: Void? = try? Self.serve(host, sounding: Mac().sounding, ended: ended)
-    await eventually { Self.sound(states) == .off }
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
     await settle()
     #expect(Self.sound(states) == .off)
     #expect(speaker.counts.withLock { $0.opened } == 0)
@@ -207,7 +217,7 @@ struct SoundTests {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let watching: Link?? = try? Self.visit(viewer, with: session)
     async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
-    await eventually { Self.sound(states) == .off }
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
     session.wantSound(true)
     for await _ in entered {
       break

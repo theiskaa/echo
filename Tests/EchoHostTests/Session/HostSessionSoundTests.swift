@@ -84,6 +84,7 @@ struct HostSessionSoundTests {
     #expect(try await SessionFixture.answered(probe: 7, on: viewer))
     #expect(sound.counts.withLock { $0.started } == 1)
     hands.lock(false)
+    try await SoundViewer.notice(.unlocked, on: viewer)
     try await SoundViewer.want(2, .local, on: viewer)
     _ = try await SoundViewer.answer(on: viewer)
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 2, epoch: 2))))
@@ -173,6 +174,7 @@ struct HostSessionSoundTests {
     sound.play(.sound([0xFC], at: 1))
     sound.starting.withLock { $0 = nil }
     hands.lock(false)
+    try await SoundViewer.notice(.unlocked, on: viewer)
     try await SoundViewer.listen(2, epoch: 2, on: viewer)
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
     sound.play(.sound([0xFD], at: 2))

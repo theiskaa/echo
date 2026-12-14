@@ -41,14 +41,20 @@ struct SoundSamplesTests {
   @Test("only 48 kHz little-endian 32-bit float is taken, interleaved or one channel after another")
   func formats() {
     let flags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
-    func format(rate: Double = 48_000, flags: AudioFormatFlags, bits: UInt32 = 32) -> AudioStreamBasicDescription {
-      AudioStreamBasicDescription(
+    func format(
+      rate: Double = 48_000,
+      flags: AudioFormatFlags,
+      bits: UInt32 = 32,
+      padded: UInt32 = 0
+    ) -> AudioStreamBasicDescription {
+      let bytes = (flags & kAudioFormatFlagIsNonInterleaved != 0 ? 4 : 8) + padded
+      return AudioStreamBasicDescription(
         mSampleRate: rate,
         mFormatID: kAudioFormatLinearPCM,
         mFormatFlags: flags,
-        mBytesPerPacket: 8,
+        mBytesPerPacket: bytes,
         mFramesPerPacket: 1,
-        mBytesPerFrame: 8,
+        mBytesPerFrame: bytes,
         mChannelsPerFrame: 2,
         mBitsPerChannel: bits,
         mReserved: 0
@@ -59,5 +65,17 @@ struct SoundSamplesTests {
     #expect(SoundSamples.layout(format(rate: 44_100, flags: flags)) == nil)
     #expect(SoundSamples.layout(format(flags: flags | kAudioFormatFlagIsBigEndian)) == nil)
     #expect(SoundSamples.layout(format(flags: kAudioFormatFlagIsSignedInteger, bits: 16)) == nil)
+    #expect(SoundSamples.layout(format(flags: flags, padded: 4)) == nil)
+    #expect(SoundSamples.layout(format(flags: flags | kAudioFormatFlagIsNonInterleaved, padded: 4)) == nil)
+  }
+
+  @Test("a sample that isn't a number, or is infinite, is read as silence")
+  func notANumber() {
+    var bytes: [UInt8] = []
+    for sample in [Float.nan, .infinity, 0.5, -.infinity] {
+      let bits = sample.bitPattern
+      bytes += [0, 8, 16, 24].map { UInt8(truncatingIfNeeded: bits >> UInt32($0)) }
+    }
+    #expect(SoundSamples.interleaved(bytes, frames: 2, channels: 2, planar: false) == [0, 0, 0.5, 0])
   }
 }

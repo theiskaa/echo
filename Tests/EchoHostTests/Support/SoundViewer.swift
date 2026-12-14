@@ -25,10 +25,16 @@ enum SoundViewer {
     }
   }
 
-  /// Asks and readies, answered configured: the listening answer is left to read.
+  /// Asks and readies once answered configured for that ask and epoch: the listening answer is left to read.
   static func listen(_ request: UInt32, epoch: UInt32, on viewer: Link) async throws {
     try await want(request, .local, on: viewer)
-    _ = try await answer(on: viewer)
+    let configured = try await answer(on: viewer)
+    guard case .configured(let setup) = configured.answer else {
+      Issue.record("asked \(request), the Mac answered \(String(describing: configured))")
+      return
+    }
+    #expect(configured.request == request)
+    #expect(setup.epoch == epoch)
     #expect(await viewer.datagrams.open())
     try await ready(request, epoch: epoch, on: viewer)
   }

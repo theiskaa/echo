@@ -18,11 +18,6 @@ final class SoundGrant: Sendable {
     state = Mutex(State(allows: allows))
   }
 
-  /// Whether the viewer may hear this Mac now.
-  var allows: Bool {
-    state.withLock { $0.allows }
-  }
-
   /// Withdraws it for good, telling whoever asked to be told.
   func withdraw() {
     let told = state.withLock { state -> [@Sendable () -> Void] in

@@ -58,8 +58,8 @@ struct HearingTests {
     #expect(Hearing.reorderWait == .milliseconds(20))
     #expect(Hearing.target(for: .local) == 1_920)
     #expect(Hearing.target(for: .cellular) == 2_880)
-    #expect(Hearing.depth(for: .local) == 2)
-    #expect(Hearing.depth(for: .tailnet) == 1)
+    #expect(Hearing.depth(for: .local) == 3)
+    #expect(Hearing.depth(for: .tailnet) == 2)
   }
 
   @Test("nothing is opened before a setup, and a setup that can't open the speaker isn't ready")

@@ -15,7 +15,9 @@ actor SoundSpeaker {
   static let lead = 3
 
   #if os(iOS)
-    // The speaker holding the audio session, so a late stop of an earlier one leaves a newer one playing.
+    // The speaker holding the audio session, so a late stop of an earlier one leaves a newer one playing. Each speaker
+    // takes it and turns the session on, or lets it go and turns it off, under this one lock, so no two of those
+    // calls ever cross.
     private static let sessionHolder = Mutex<ObjectIdentifier?>(nil)
   #endif
 
@@ -65,13 +67,19 @@ actor SoundSpeaker {
   ///
   /// - Returns: Whether it started.
   func start() -> Bool {
+    guard !stopped else {
+      return false
+    }
     watch()
     do {
       #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        Self.sessionHolder.withLock { $0 = ObjectIdentifier(self) }
-        try session.setActive(true)
+        let me = ObjectIdentifier(self)
+        try Self.sessionHolder.withLock { holder in
+          let session = AVAudioSession.sharedInstance()
+          try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+          holder = me
+          try session.setActive(true)
+        }
       #endif
       engine.attach(player)
       engine.connect(player, to: engine.mainMixerNode, format: format)
@@ -102,22 +110,18 @@ actor SoundSpeaker {
     player.stop()
     engine.stop()
     #if os(iOS)
-      let holds = Self.sessionHolder.withLock { holder in
-        defer {
-          if holder == ObjectIdentifier(self) {
-            holder = nil
-          }
+      let me = ObjectIdentifier(self)
+      Self.sessionHolder.withLock { holder in
+        guard holder == me else {
+          return
         }
-        return holder == ObjectIdentifier(self)
-      }
-      guard holds else {
-        return
-      }
-      do {
-        try AVAudioSession.sharedInstance()
-          .setActive(false, options: .notifyOthersOnDeactivation)
-      } catch {
-        Log.sound.error("The speaker didn't let go: \(error, privacy: .public)")
+        holder = nil
+        do {
+          try AVAudioSession.sharedInstance()
+            .setActive(false, options: .notifyOthersOnDeactivation)
+        } catch {
+          Log.sound.error("The speaker didn't let go: \(error, privacy: .public)")
+        }
       }
     #endif
   }
@@ -128,6 +132,10 @@ actor SoundSpeaker {
       return
     }
     let buffer = buffers[index]
+    // Filled afresh each time, so a pull that fills nothing plays silence, never the chunk before.
+    for sample in chunk.indices {
+      chunk[sample] = 0
+    }
     pull(&chunk)
     guard SoundDecoder.fill(buffer, with: chunk) else {
       free.append(index)

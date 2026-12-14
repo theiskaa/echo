@@ -1,8 +1,10 @@
+import AppKit
 import CoreGraphics
-import Foundation
 
 /// Tells whether this Mac's screen is locked: at once, and on every change, from the distributed notifications macOS
-/// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back.
+/// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back. Another
+/// account coming in front counts as locked too, from the moment this one's session gives way, whether or not the
+/// screen locked first, until it is back in front.
 public final class LockWatch: NSObject, @unchecked Sendable {
   // Unchecked: `changed` is set once, and the notification center calls in on its own thread.
   private let changed: @Sendable (Bool) -> Void
@@ -25,6 +27,19 @@ public final class LockWatch: NSObject, @unchecked Sendable {
         suspensionBehavior: .deliverImmediately
       )
     }
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(
+      self,
+      selector: #selector(sessionLeft),
+      name: NSWorkspace.sessionDidResignActiveNotification,
+      object: nil
+    )
+    workspace.addObserver(
+      self,
+      selector: #selector(sessionBack),
+      name: NSWorkspace.sessionDidBecomeActiveNotification,
+      object: nil
+    )
     changed(Self.isLocked)
   }
 
@@ -32,6 +47,16 @@ public final class LockWatch: NSObject, @unchecked Sendable {
   func stop() {
     DistributedNotificationCenter.default()
       .removeObserver(self)
+    NSWorkspace.shared.notificationCenter
+      .removeObserver(self)
+  }
+
+  @objc private func sessionLeft() {
+    changed(true)
+  }
+
+  @objc private func sessionBack() {
+    changed(Self.isLocked)
   }
 
   @objc private func screenLocked() {

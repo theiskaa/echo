@@ -137,6 +137,11 @@ struct PictureCard<Picture: View>: View {
     return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: height)
   }
 
+  // How much of the card's top has risen out of the room, under the bar: what stands at its top stands below that.
+  private func coveredTop(_ frame: CGRect) -> CGFloat {
+    max(.zero, lift - frame.minY)
+  }
+
   // The picture's frame as it stands now, risen clear of a keyboard.
   private func lifted(_ frame: CGRect) -> CGRect {
     frame.offsetBy(dx: .zero, dy: -lift)
@@ -160,6 +165,7 @@ struct PictureCard<Picture: View>: View {
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
+            headInset: coveredTop(frame),
             drawsRing: false
           )
           .clipShape(shape)
@@ -170,7 +176,7 @@ struct PictureCard<Picture: View>: View {
           SoundButton(state: sound, press: wantSound)
             .padding(ViewerLayout.soundInset)
             // A card risen clear of a keyboard has its top under the bar: the speaker stays where it can be seen.
-            .padding(.top, max(.zero, lift - frame.minY))
+            .padding(.top, coveredTop(frame))
             .transition(.opacity)
         }
       }

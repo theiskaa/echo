@@ -1,12 +1,10 @@
 import SwiftUI
 
 /// Where the stats card stands on the picture: against its right side, inset from both sides, and as far down as
-/// ``ViewerLayout/statsTop`` wherever it fits whole there with ``ViewerLayout/statsTrailing`` free below it, as on
-/// every picture it ever fitted on. In a shorter picture it rises, never under the speaker in the same corner
-/// (``ViewerLayout/statsHighest``), then its rows close up, each step
-/// continuous, so the card never jumps as a window is resized, and the inset stays free below it. On iOS, where the
-/// zoom's map stands in the picture's top corner, it never rises above where it stands: its rows close up at once, so
-/// it never covers the map. The least room it asks for is its rows closed up with the inset above and below.
+/// ``ViewerLayout/statsTop``, clear of the speaker and, on iOS, the zoom's map, which stand in the same corner. In a
+/// shorter picture it keeps its top and its rows close up, each step continuous, so the card never jumps as a window
+/// is resized, and ``ViewerLayout/statsTrailing`` stays free below it. The least room it asks for is its rows closed up
+/// with all of that above and below.
 struct StatsPlacement: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let card = subviews.first else {
@@ -16,7 +14,7 @@ struct StatsPlacement: Layout {
     let least = card.sizeThatFits(ProposedViewSize(width: width, height: .zero))
     return CGSize(
       width: proposal.width ?? least.width + ViewerLayout.statsTrailing * 2,
-      height: proposal.height ?? least.height + ViewerLayout.statsTrailing * 2
+      height: proposal.height ?? ViewerLayout.statsTop + least.height + ViewerLayout.statsTrailing
     )
   }
 
@@ -39,17 +37,10 @@ struct StatsPlacement: Layout {
   /// - Parameters:
   ///   - ideal: The card's height with its rows whole.
   ///   - height: The picture's height.
-  ///   - rises: Whether the card rises toward the picture's top in a shorter picture, as on the Mac.
   /// - Returns: Its top, from the picture's, and its height, both in points.
-  static func stand(
-    ideal: CGFloat,
-    in height: CGFloat,
-    rises: Bool = ViewerLayout.statsRise
-  ) -> (top: CGFloat, height: CGFloat) {
-    let inset = ViewerLayout.statsTrailing
-    let highest = ViewerLayout.statsHighest
-    let top = rises ? min(ViewerLayout.statsTop, max(highest, height - ideal - inset)) : ViewerLayout.statsTop
-    return (top, min(ideal, max(.zero, height - top - inset)))
+  static func stand(ideal: CGFloat, in height: CGFloat) -> (top: CGFloat, height: CGFloat) {
+    let top = ViewerLayout.statsTop
+    return (top, min(ideal, max(.zero, height - top - ViewerLayout.statsTrailing)))
   }
 
   // The card's room across: the picture's width less an inset on each side.

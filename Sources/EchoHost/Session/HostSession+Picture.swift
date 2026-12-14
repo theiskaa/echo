@@ -7,15 +7,16 @@ extension HostSession {
   /// display to show, and the viewer is told again only when what it finds differs. macOS 26.2 lists no display while
   /// it sleeps, as with the lid closed, and a session begun then saw no change as it woke, so it never got its picture.
   ///
+  /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func describe() async throws(LinkError) {
+  func describe(_ wires: Wires) async throws(LinkError) {
     var changes = capturing.displayChanges.makeAsyncIterator()
     repeat {
       var said: Result<Displays, HostError>?
       while true {
         let listing = await Result(catching: capturing.displays)
         if listing != said {
-          try await tell(listing)
+          try await tell(listing, wires)
           said = listing
         }
         guard !Self.settles(listing) else {
@@ -29,12 +30,12 @@ extension HostSession {
   }
 
   // Sends the displays, or the notice of why they couldn't be listed.
-  private func tell(_ listing: Result<Displays, HostError>) async throws(LinkError) {
+  private func tell(_ listing: Result<Displays, HostError>, _ wires: Wires) async throws(LinkError) {
     switch listing {
     case .success(let displays):
       try await link.control.send(.displays(displays))
     case .failure(let error):
-      try await say(Self.notice(for: error))
+      try await sayPictureProblem(Self.notice(for: error), wires)
     }
   }
 
@@ -62,7 +63,7 @@ extension HostSession {
         wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
-        try await say(Self.notice(for: error))
+        try await sayPictureProblem(Self.notice(for: error), wires)
       }
     }
   }
@@ -124,11 +125,24 @@ extension HostSession {
 
   /// Tells the viewer each problem the picture reports.
   ///
+  /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func forward() async throws(LinkError) {
+  func forward(_ wires: Wires) async throws(LinkError) {
     for await notice in capturing.notices {
-      try await say(notice)
+      try await sayPictureProblem(notice, wires)
     }
+  }
+
+  // A picture that stopped takes its sound with it, here and at once, before the viewer is told: sound plays only
+  // beside a live picture, and only a new press brings it back.
+  private func sayPictureProblem(_ notice: Notice, _ wires: Wires) async throws(LinkError) {
+    switch notice {
+    case .pictureFailed, .screenRecordingOff:
+      wires.soundGuard.expire()
+    default:
+      break
+    }
+    try await say(notice)
   }
 
   private static func notice(for error: HostError) -> Notice {

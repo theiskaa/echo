@@ -18,8 +18,11 @@ extension ViewerSession {
     // The link's sound hears from before the person can see it, so a press as soon as the picture shows is kept.
     let (sounds, line) = AsyncStream<SoundEvent>.makeStream()
     let hearing = Hearing(output: soundOutput)
+    // Nothing of this link's picture shows yet, so no press is heard until it does.
+    soundMayPlay.withLock { $0 = false }
     sound.withLock { $0 = (line, hearing) }
     defer {
+      soundMayPlay.withLock { $0 = false }
       sound.withLock { $0 = nil }
       line.finish()
       hearing.silence()
@@ -84,7 +87,7 @@ extension ViewerSession {
         add { try await Self.probe(link, every: self.clock) }
         let (errands, errand) = AsyncStream<SoundErrand>.makeStream()
         add { await self.listen(link, sounds.events, telling: sounds.line, outgoing: errand, hearing: sounds.hearing) }
-        add { try await self.runErrands(link, errands, telling: sounds.line) }
+        add { try await self.runErrands(link, errands, hearing: sounds.hearing, telling: sounds.line) }
         add { await self.hear(link, sounds.hearing, telling: sounds.line) }
         add { await self.keepRoutes(for: link) }
         add { try await self.receive(link, into: frames) }

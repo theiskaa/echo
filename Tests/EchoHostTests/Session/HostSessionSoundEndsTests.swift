@@ -116,6 +116,7 @@ struct HostSessionSoundEndsTests {
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
     release.yield()
     hands.lock(false)
+    try await SoundViewer.notice(.unlocked, on: viewer)
     try await SoundViewer.listen(2, epoch: 2, on: viewer)
     _ = try await SoundViewer.answer(on: viewer)
     sound.play(.sound([0xFD], at: 2))

@@ -124,10 +124,16 @@ struct WatchingTests {
     #expect(watching.display == bigger)
   }
 
-  @Test("sound may play only beside a live picture: a lock, a stopped picture, one not decoded or a quiet Mac stop it")
+  @Test("sound may play only beside a display's live picture: losing it, a retry, a lock or a quiet Mac stop it")
   func soundBesideLivePicture() {
-    let live = Watching(name: "Studio")
+    var live = Watching(name: "Studio")
+    #expect(!live.soundMayPlay)
+    live.display = builtIn
     #expect(live.soundMayPlay)
+    var gone = live
+    gone.display = nil
+    var retried = live
+    retried.retrying = true
     var locked = live
     locked.note(.locked)
     var failed = live
@@ -138,7 +144,7 @@ struct WatchingTests {
     quiet.silent = true
     var ended = live
     ended.note(.ended)
-    for paused in [locked, failed, undecoded, quiet, ended] {
+    for paused in [gone, retried, locked, failed, undecoded, quiet, ended] {
       #expect(!paused.soundMayPlay)
     }
   }

@@ -27,12 +27,12 @@ final class FakeSound: Sendable {
         self.failing.withLock { $0 = failed }
         return Listening(
           cookie: Self.cookie,
-          start: {
+          start: { stands in
             self.counts.withLock { $0.started += 1 }
             if let starting = self.starting.withLock({ $0 }) {
               await starting()
             }
-            return self.starts.withLock { $0 }
+            return self.starts.withLock { $0 } && stands()
           },
           stop: { self.counts.withLock { $0.stopped += 1 } }
         )

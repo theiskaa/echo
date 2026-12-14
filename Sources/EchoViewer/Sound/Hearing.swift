@@ -27,6 +27,8 @@ final class Hearing: Sendable {
   private let woken: AsyncStream<Void>
   private let wake: AsyncStream<Void>.Continuation
   private let sink = Mutex<SoundSink?>(nil)
+  // The stop of a speaker silenced at once, which ``stop()`` still waits for.
+  private let stopping = Mutex<Task<Void, Never>?>(nil)
 
   /// Hearing through an output, timing what arrives by `now`.
   ///
@@ -54,12 +56,13 @@ final class Hearing: Sendable {
     return reorder + 2 * profile.samplesPerPacket
   }
 
-  /// How many packets of a profile the queue lets wait for one missing.
+  /// How many packets of a profile the queue lets wait for one missing: as many as arrive in ``reorderWait``, and
+  /// one more, so even a profile whose packet lasts the whole wait lets one come ahead of its turn.
   ///
   /// - Parameter profile: The profile.
-  /// - Returns: The packets, 1 or more.
+  /// - Returns: The packets, 2 or more.
   static func depth(for profile: SoundProfile) -> Int {
-    max(1, Int(reorderWait / profile.packetDuration))
+    Int(reorderWait / profile.packetDuration) + 1
   }
 
   /// Gets ready for a setup, playing nothing yet: the decoder told its cookie, the speaker opened, and the reader
@@ -89,7 +92,14 @@ final class Hearing: Sendable {
       return false
     }
     let opened = await output.open(setup.profile.channels) { [weak self] chunk in
-      self?.pull(epoch, into: &chunk)
+      // Once nothing plays here the speaker plays silence, never what it played before.
+      guard let self else {
+        for index in chunk.indices {
+          chunk[index] = 0
+        }
+        return
+      }
+      self.pull(epoch, into: &chunk)
     } _: { [weak self] in
       self?.silence(epoch)
       ended()
@@ -108,14 +118,17 @@ final class Hearing: Sendable {
     return true
   }
 
-  /// Plays what arrives for a prepared setup from now.
+  /// Plays what arrives for a prepared setup from now, unless it was silenced or replaced.
   ///
   /// - Parameter epoch: The setup's epoch.
-  func play(_ epoch: UInt32) {
+  /// - Returns: Whether it is the setup prepared now, which plays.
+  func play(_ epoch: UInt32) -> Bool {
     playing.withLock { playing in
-      if playing?.epoch == epoch {
-        playing?.plays = true
+      guard playing?.epoch == epoch else {
+        return false
       }
+      playing?.plays = true
+      return true
     }
   }
 
@@ -128,9 +141,11 @@ final class Hearing: Sendable {
     }
     let now = now()
     playing.withLock { playing in
+      // Taken out while it changes, so its stores are changed in place rather than copied.
       guard var current = playing, current.plays else {
         return
       }
+      playing = nil
       current.tally.arrived += 1
       let pieces = current.queue.put(SoundPacketArrival(packet), at: now)
       Self.play(pieces, in: &current)
@@ -143,29 +158,33 @@ final class Hearing: Sendable {
   ///
   /// - Parameter epoch: The setup to silence; any when nil.
   func silence(_ epoch: UInt32? = nil) {
-    let silenced = playing.withLock { playing -> Bool in
+    let silenced = playing.withLock { playing -> Playing? in
       guard let current = playing, epoch == nil || current.epoch == epoch else {
-        return false
+        return nil
       }
       playing = nil
-      return true
+      return current
     }
-    guard silenced, let stopped = sink.withLock({ $0.take() }) else {
+    guard let silenced else {
       return
     }
-    // Unstructured: the speaker stops on its own actor, and nothing waits for it; it plays only silence meanwhile.
-    Task { await stopped.stop() }
+    Self.log(silenced)
+    guard let stopped = sink.withLock({ $0.take() }) else {
+      return
+    }
+    // Unstructured: the speaker stops on its own actor, playing only silence meanwhile; ``stop()`` waits for it.
+    let stop = Task { await stopped.stop() }
+    stopping.withLock { $0 = stop }
   }
 
-  /// Stops playing, if anything plays, and logs what it heard.
+  /// Stops playing, if anything plays, and logs what it heard; a speaker silenced before is waited for too.
   func stop() async {
-    let ended = playing.withLock { $0.take() }
-    if let ended, ended.plays {
-      let line = ended.tally.logLine(queue: ended.queue, playout: ended.playout.counts)
-      Log.sound.notice("Heard: \(line, privacy: .public)")
+    if let ended = playing.withLock({ $0.take() }) {
+      Self.log(ended)
     }
     let stopped = sink.withLock { $0.take() }
     await stopped?.stop()
+    await stopping.withLock { $0.take() }?.value
   }
 
   /// Waits for the first setup.
@@ -186,6 +205,7 @@ final class Hearing: Sendable {
       guard var current = playing, current.epoch == epoch else {
         return false
       }
+      playing = nil
       if current.plays {
         Self.play(current.queue.due(at: now), in: &current)
       }
@@ -200,6 +220,15 @@ final class Hearing: Sendable {
     }
   }
 
+  // What one setup heard, in counts alone, once it stops playing.
+  private static func log(_ ended: Playing) {
+    guard ended.plays else {
+      return
+    }
+    let line = ended.tally.logLine(queue: ended.queue, playout: ended.playout.counts)
+    Log.sound.notice("Heard: \(line, privacy: .public)")
+  }
+
   // Each piece in order: sound decoded, a packet's time of silence for one missing or that couldn't be decoded, and
   // at silence an end, after which the decoder starts afresh.
   private static func play(_ pieces: [SoundPiece], in current: inout Playing) {
@@ -207,11 +236,16 @@ final class Hearing: Sendable {
     for piece in pieces {
       switch piece {
       case .sound(let opus):
-        if let samples = current.decoder.decode(opus) {
-          current.playout.push(samples)
-        } else {
+        guard let samples = current.decoder.decode(opus) else {
           current.tally.undecoded += 1
           current.playout.gap(frames)
+          continue
+        }
+        // A packet the decoder took but gave nothing for, as at a run's start, still costs its time.
+        if samples.isEmpty {
+          current.playout.gap(frames)
+        } else {
+          current.playout.push(samples)
         }
       case .missing:
         current.tally.missing += 1

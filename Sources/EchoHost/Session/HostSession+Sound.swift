@@ -124,29 +124,36 @@ extension HostSession {
     answer(wanted.request, .configured(setup), wires)
   }
 
-  // Starts the capture of the setup waiting, its ready in. The screen is read again before it starts and before its
-  // line opens, and anything that ended the ask meanwhile stops it before a packet goes.
+  // Starts the capture of the setup waiting, its ready in, its lease running from now. The screen is read again before
+  // it starts and before its line opens; the capture itself checks once more that the ask stands before it starts,
+  // and anything that ended the ask meanwhile stops it before a packet goes.
   private func begin(_ owned: inout Owned, _ wires: Wires) async {
     guard var served = owned.served else {
       return
     }
     served.started = true
+    wires.soundGuard.leaseStarts()
+    served.lease = lease(served.request, wires)
     owned.served = served
-    guard sounding.unlockedHere(), await started(served.listening) else {
+    let (request, soundGuard) = (served.request, wires.soundGuard)
+    let stands: @Sendable () -> Bool = { soundGuard.news.admits(request) }
+    guard sounding.unlockedHere(), await started(served.listening, while: stands) else {
       await stop(&owned.served, wires)
-      return answer(served.request, sounding.unlockedHere() ? .unavailable : .stopped, wires)
+      // A capture that couldn't start leaves the Mac without sound; one held back by a lock or a newer ask stopped.
+      guard stands(), sounding.unlockedHere() else {
+        return abandon(served.request, as: .stopped, wires)
+      }
+      return answer(served.request, .unavailable, wires)
     }
     guard sounding.unlockedHere(), wires.soundGuard.open(served.line, for: served.request) else {
       await stop(&owned.served, wires)
       return abandon(served.request, as: .stopped, wires)
     }
-    served.lease = lease(wires)
-    owned.served = served
     answer(served.request, .listening, wires)
   }
 
   // A capture's start, waited for at most ``SoundLimits/startLasts``: one that answers later is stopped on its own.
-  private func started(_ listening: Listening) async -> Bool {
+  private func started(_ listening: Listening, while stands: @escaping @Sendable () -> Bool) async -> Bool {
     let stopLate: @Sendable (Bool) -> Void = { late in
       if late {
         // Unstructured: a start given up on that ran after all is stopped, and nothing waits on it.
@@ -160,21 +167,21 @@ extension HostSession {
       pause: waits.pause,
       lost: stopLate
     ) { () async throws(LinkError) -> Bool in
-      await listening.start()
+      await listening.start(stands)
     }
     return started ?? false
   }
 
-  // Checks, while sound goes, that the viewer is still heard and this Mac's screen still reads as unlocked with this
-  // account in front: a mute that can't reach this Mac, a sleep or a switch of users no notice told of ends the ask.
-  private func lease(_ wires: Wires) -> Task<Void, Never> {
+  // Checks, from an ask's ready while its sound starts and goes, that the viewer is still heard and this Mac's screen
+  // still reads as unlocked with this account in front: a mute that can't reach this Mac, a sleep or a switch of
+  // users no notice told of ends the ask. It ends only its own ask, never a newer one.
+  private func lease(_ request: UInt32, _ wires: Wires) -> Task<Void, Never> {
     let (pause, sounding) = (waits.pause, sounding)
-    // Unstructured: runs only while sound goes, cancelled as it stops.
+    // Unstructured: runs only while sound starts and goes, cancelled as it stops.
     return Task {
       while (try? await pause(SoundLimits.leaseCheck)) != nil {
-        if wires.soundGuard.lapsed(after: SoundLimits.leaseChecks) || !sounding.unlockedHere() {
-          Log.sound.notice("Sound stopped: the viewer went unheard, or this Mac's screen can't be read")
-          wires.soundGuard.expire()
+        let unlocked = sounding.unlockedHere()
+        if wires.soundGuard.lapse(request, after: SoundLimits.leaseChecks, unlocked: unlocked) {
           return
         }
       }
@@ -224,7 +231,8 @@ extension HostSession {
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func answerSound(_ wires: Wires) async throws(LinkError) {
-    for await state in wires.soundAnswered {
+    // An answer that sets up or starts sound for an ask that ended while it waited is never said.
+    for await state in wires.soundAnswered where wires.soundGuard.answers(state) {
       try await link.control.send(.sound(state))
     }
   }
@@ -235,14 +243,20 @@ extension HostSession {
   ///
   /// - Parameter wires: What the session's tasks share.
   func sendSound(_ wires: Wires) async {
-    var failures = 0
+    // Failures in a row of the setup failing now: each setup counts its own.
+    var failures = (epoch: UInt32(0), count: 0)
+    let lockState = posting.lockState
     for await batch in wires.soundOut {
+      if batch.epoch != failures.epoch {
+        failures = (batch.epoch, 0)
+      }
       for datagram in batch.datagrams {
-        let permitted: @Sendable () -> Bool = { wires.soundGuard.sends(batch.epoch) }
+        // The poster hears of a lock the moment macOS posts it, before the session's reader of it does.
+        let permitted: @Sendable () -> Bool = { wires.soundGuard.sends(batch.epoch) && !lockState().locked }
         do {
           if try await link.datagrams.send(datagram, if: permitted) {
             batch.tally.sent(datagram.count)
-            failures = 0
+            failures.count = 0
           } else {
             batch.tally.withheld()
           }
@@ -252,9 +266,9 @@ extension HostSession {
             continue
           }
           batch.tally.failed()
-          failures += 1
-          if failures == SoundLimits.failuresInARow {
-            Log.sound.error("Sound stopped: the connection took none of the last \(failures) packets")
+          failures.count += 1
+          if failures.count == SoundLimits.failuresInARow {
+            Log.sound.error("Sound stopped: the connection took none of the last \(failures.count) packets")
             wires.soundGuard.fail(batch.epoch, .unavailable)
           }
         }

@@ -59,12 +59,13 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     }
   }
 
-  /// Starts capturing the main display's sound.
+  /// Starts capturing the main display's sound, if the ask still stands once the stream is made, which takes a while.
   ///
+  /// - Parameter stands: Whether the ask still stands.
   /// - Returns: Whether it started.
-  func start() async -> Bool {
+  func start(while stands: @escaping @Sendable () -> Bool) async -> Bool {
     do {
-      guard let made = try await made() else {
+      guard let made = try await made(), stands(), !closed.hasEnded else {
         return false
       }
       return await stream.start(made)

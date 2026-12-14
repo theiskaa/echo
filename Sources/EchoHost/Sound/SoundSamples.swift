@@ -3,8 +3,8 @@ import EchoWire
 
 /// The samples in one of ScreenCaptureKit's sound buffers, as the encoder takes them: 32-bit floats at 48 kHz,
 /// interleaved, at the profile's channels. A buffer of more channels is mixed down to one, or to its first two; one
-/// of a single channel is played on both. A buffer that isn't 48 kHz linear 32-bit float, little-endian, can't be sent
-/// as it is.
+/// of a single channel is played on both. A buffer that isn't 48 kHz linear 32-bit float, little-endian, packed one
+/// sample after another, can't be sent as it is. A sample that isn't a number, or is infinite, is taken as silence.
 enum SoundSamples {
   /// What a buffer holds, read.
   enum Read: Equatable {
@@ -46,16 +46,22 @@ enum SoundSamples {
   static func layout(_ format: AudioStreamBasicDescription) -> Bool? {
     let flags = format.mFormatFlags
     let unsupported = kAudioFormatFlagIsBigEndian | kAudioFormatFlagIsSignedInteger
+    let planar = flags & kAudioFormatFlagIsNonInterleaved != 0
+    // Packed: a frame's bytes are its samples' four each, in one channel's plane or across them all.
+    let frameBytes = UInt32(MemoryLayout<Float>.size) * (planar ? 1 : format.mChannelsPerFrame)
     guard format.mFormatID == kAudioFormatLinearPCM,
       format.mSampleRate == Double(SoundProfile.sampleRate),
       flags & kAudioFormatFlagIsFloat != 0,
       flags & unsupported == 0,
       format.mBitsPerChannel == 32,
-      format.mChannelsPerFrame > 0
+      format.mChannelsPerFrame > 0,
+      format.mFramesPerPacket == 1,
+      format.mBytesPerFrame == frameBytes,
+      format.mBytesPerPacket == frameBytes
     else {
       return nil
     }
-    return flags & kAudioFormatFlagIsNonInterleaved != 0
+    return planar
   }
 
   /// Little-endian 32-bit floats, one channel after another or already interleaved, interleaved; nil when the bytes
@@ -81,7 +87,8 @@ enum SoundSamples {
         at = bytes.index(after: at)
       }
       let place = planar ? (index % frames) * channels + index / frames : index
-      samples[place] = Float(bitPattern: bits)
+      let sample = Float(bitPattern: bits)
+      samples[place] = sample.isFinite ? sample : 0
     }
     return samples
   }

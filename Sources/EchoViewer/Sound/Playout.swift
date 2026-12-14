@@ -3,7 +3,8 @@
 /// jumps: it fades in where sound starts, out where it stops or runs dry, and across a cut. It never falls further
 /// behind than ``most``: past that it drops the oldest sound, down to the target, as the freshest is what the picture
 /// shows. The two Macs' clocks drift apart by a little; it follows by playing a thousandth faster or slower, too little
-/// to hear, until the sound waiting is back near the target.
+/// to hear, until the sound waiting is back near the target. A run that ended plays out whole, however little of it
+/// waits, so a short sound is never held back for the next.
 struct Playout: Sendable {
   /// Frames a fade lasts: 2.5 ms at 48 kHz, short enough to keep a word whole, long enough not to click.
   static let fade = 120
@@ -28,6 +29,8 @@ struct Playout: Sendable {
   private var fadingIn = 0
   // Whether what is pushed next starts where sound was cut, so it fades in.
   private var cut = false
+  // Whether the sound waiting is the end of a run, which plays out whole however little waits.
+  private var ending = false
   private var smoothed = 0.0
   private var steering = 1.0
 
@@ -62,6 +65,7 @@ struct Playout: Sendable {
     }
     let from = samples.count
     samples.append(contentsOf: sound[0..<(frames * channels)])
+    ending = false
     if cut {
       cut = false
       ramp(from: from, frames: min(Self.fade, frames), up: true)
@@ -85,10 +89,12 @@ struct Playout: Sendable {
     }
   }
 
-  /// The sound fell silent there: what waits fades out at its end and plays out, and the next sound starts afresh.
+  /// The sound fell silent there: what waits fades out at its end and plays out, however little it is, and the next
+  /// sound starts afresh.
   mutating func end() {
     fadeOutTail()
     cut = true
+    ending = level > 0
   }
 
   /// Fills a chunk the speaker plays next: silence until enough waits, then sound, a little faster or slower to
@@ -105,7 +111,7 @@ struct Playout: Sendable {
     }
     smoothed += Self.smoothing * (Double(level) - smoothed)
     if !playing {
-      guard level >= target else {
+      guard level >= target || ending else {
         return
       }
       playing = true
@@ -114,9 +120,10 @@ struct Playout: Sendable {
     }
     steer()
     let ratio = steering
-    // The frames read, and one past the last for the line between it and the next.
+    // The frames read, and the furthest frame the line from the last read reaches for.
     let reads = Int(phase + Double(frames) * ratio)
-    guard level > reads else {
+    let furthest = Int(phase + Double(frames - 1) * ratio) + 1
+    guard level > max(reads, furthest) else {
       runDry(into: &chunk)
       return
     }
@@ -157,7 +164,11 @@ struct Playout: Sendable {
     start = 0
     phase = 0
     playing = false
-    counts.underruns += 1
+    // A run that ended played out as it should; only sound that stopped coming ran dry.
+    if !ending {
+      counts.underruns += 1
+    }
+    ending = false
   }
 
   // Following the other Mac's clock: faster while too much waits, slower while too little, until it is back near
@@ -222,6 +233,7 @@ struct Playout: Sendable {
     }
     start = to
     counts.trimmed += dropped
+    compact()
   }
 
   // What was played goes once it is half the store, so the store never grows and is moved only now and then.

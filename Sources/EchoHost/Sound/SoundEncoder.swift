@@ -8,8 +8,8 @@ import Foundation
 /// Unsafe: Audio Toolbox reads and writes through C pointers. The input handed over and the output buffer are this
 /// encoder's own, allocated once at their largest and freed with it. The converter may read what it was handed until it
 /// asks again, so the input handed over is written only inside its call for input, the one moment the converter is
-/// done with the last: an encode that takes no input, or fails, never touches what was handed. What it made is read
-/// only within the bytes the converter says it wrote.
+/// done with the last: nothing else writes it, whether a fill asks for input or not, and whether it then succeeds or
+/// fails. What it made is read only within the bytes the converter says it wrote.
 @safe
 final class SoundEncoder: SoundCodec {
   // What a call for input says when it has nothing more: none now, rather than the end of the sound.
@@ -76,7 +76,8 @@ final class SoundEncoder: SoundCodec {
   /// Encodes one packet's samples.
   ///
   /// - Parameter samples: A packet's samples, interleaved.
-  /// - Returns: The Opus packet, or nil when there aren't a packet's samples, or the encoder made none of them.
+  /// - Returns: The Opus packet, or nil when there aren't a packet's samples, or the encoder didn't take them, or made
+  ///   none of them.
   func encode(_ samples: [Float]) -> [UInt8]? {
     guard samples.count == frames * channels else {
       return nil
@@ -99,7 +100,8 @@ final class SoundEncoder: SoundCodec {
       &list,
       &description
     )
-    guard status == noErr || status == Self.noneNow, made == 1 else {
+    // A packet made without taking these samples would be of others, and these lost: none is made of them.
+    guard status == noErr || status == Self.noneNow, made == 1, pending == nil else {
       return nil
     }
     // The packet lies within what the converter wrote: its start first, then its length in what is left.

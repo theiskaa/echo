@@ -95,7 +95,7 @@ struct HostSession: Sendable {
   // The displays, the control lane's reader, and the picture for what the viewer shows, started again for what it
   // last showed once a picture that stopped itself may run.
   private func addShowing(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
-    group.addTask { try await describe() }
+    group.addTask { try await describe(wires) }
     group.addTask { try await control(wires) }
     group.addTask {
       for await _ in capturing.restarts {
@@ -142,7 +142,7 @@ struct HostSession: Sendable {
         await logHealth()
       }
     }
-    group.addTask { try await forward() }
+    group.addTask { try await forward(wires) }
     group.addTask { await locks(wires) }
     group.addTask { try await sayLocks(wires) }
   }

@@ -7,8 +7,8 @@ import Synchronization
 ///
 /// It also stops the sound ahead of the owner: a newer ask, the lock, the grant withdrawn, the lease run out and the
 /// session's end close the line at once, and a datagram of any setup but the one sending now is never sent. An ask
-/// seen through a lock, a withdrawal or a lapsed lease is over for good: unlocking never brings it back, and only a
-/// new ask is heard.
+/// seen through a lock, a withdrawal or a lapsed lease, or made while the screen was locked or the leave withdrawn, is
+/// over for good: unlocking never brings it back, and only a new ask is heard.
 final class SoundGuard: Sendable {
   /// What the owner reads.
   struct News: Sendable {
@@ -73,14 +73,22 @@ final class SoundGuard: Sendable {
       }
       state.news.wanted = wanted
       Self.shut(&state)
+      // Asked while it may not be heard: denied, and never heard once that changes.
+      if wanted.profile != nil, state.news.locked == true || state.news.withdrawn {
+        state.news.overThrough = wanted.request
+      }
     }
   }
 
-  /// The viewer is ready for a setup.
+  /// The viewer is ready for a setup: kept only for the newest ask, as one for any other can never start.
   ///
   /// - Parameter ready: Its ready.
   func readied(_ ready: SoundReady) {
-    tell { $0.news.ready = ready }
+    tell { state in
+      if ready.request == state.news.wanted?.request {
+        state.news.ready = ready
+      }
+    }
   }
 
   /// The screen locked or unlocked, or another account came in front: locked, nothing is sent, and the ask served now
@@ -104,7 +112,7 @@ final class SoundGuard: Sendable {
     }
   }
 
-  /// The ask served now is over for good, as when the viewer went unheard too long or this Mac's screen can't be read.
+  /// The ask served now is over for good, as when the picture beside it failed.
   func expire() {
     tell { Self.end(asked: &$0) }
   }
@@ -137,15 +145,37 @@ final class SoundGuard: Sendable {
     state.withLock { $0.unheard = 0 }
   }
 
-  /// One check of the lease while a setup sends: whether the viewer has gone unheard for `checks` of them.
+  /// One check of an ask's lease, from its ready on: its ask ends for good, then and there, once the viewer has gone
+  /// unheard for `checks` of them or this Mac's screen no longer reads as unlocked. A lease whose ask is no longer the
+  /// newest, or is over, ends without touching the newer one.
   ///
-  /// - Parameter checks: How many checks without a word end the lease.
-  /// - Returns: Whether it ran out.
-  func lapsed(after checks: Int) -> Bool {
-    state.withLock { state in
+  /// - Parameters:
+  ///   - request: The ask the lease is for.
+  ///   - checks: How many checks without a word end it.
+  ///   - unlocked: Whether this Mac's screen reads as unlocked with this account in front.
+  /// - Returns: Whether the lease is over, so its checks stop.
+  func lapse(_ request: UInt32, after checks: Int, unlocked: Bool) -> Bool {
+    let (over, ended) = state.withLock { state -> (Bool, Bool) in
+      guard state.news.wanted?.request == request, request > state.news.overThrough else {
+        return (true, false)
+      }
       state.unheard += 1
-      return state.unheard >= checks
+      guard state.unheard >= checks || !unlocked else {
+        return (false, false)
+      }
+      Self.end(asked: &state)
+      return (true, true)
     }
+    if ended {
+      Log.sound.notice("Sound stopped: the viewer went unheard, or this Mac's screen can't be read")
+      wake.yield()
+    }
+    return over
+  }
+
+  /// The lease of an ask starts afresh, as at its ready.
+  func leaseStarts() {
+    state.withLock { $0.unheard = 0 }
   }
 
   /// Opens the line of a setup whose capture started, unless it is no longer admitted.
@@ -156,12 +186,11 @@ final class SoundGuard: Sendable {
   /// - Returns: Whether it opened.
   func open(_ line: SoundLine, for request: UInt32) -> Bool {
     state.withLock { state in
-      guard state.news.admits(request) else {
+      guard state.news.admits(request), state.news.failed?.epoch != line.epoch else {
         return false
       }
       state.line = line
       state.sending = line.epoch
-      state.unheard = 0
       line.open()
       return true
     }
@@ -170,6 +199,18 @@ final class SoundGuard: Sendable {
   /// The owner stopped what it served: nothing of it is sent.
   func close() {
     state.withLock { Self.shut(&$0) }
+  }
+
+  /// Whether an answer for this ask may still go: any that ends it, but one that sets up or starts sound only while
+  /// the ask is the newest and nothing ended it.
+  ///
+  /// - Parameter state: The answer.
+  /// - Returns: Whether it may.
+  func answers(_ state: SoundState) -> Bool {
+    switch state.answer {
+    case .configured, .listening: news.admits(state.request)
+    case .off, .denied, .unavailable, .stopped: true
+    }
   }
 
   /// Whether a datagram of this setup may go now.

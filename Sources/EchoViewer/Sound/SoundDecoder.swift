@@ -3,14 +3,15 @@ import AudioToolbox
 import EchoWire
 import Foundation
 
-/// Apple's Opus decoder for one setup, told its cookie, used only under the session's hearing lock: each packet of one
-/// frame of the setup's length comes out as 32-bit float samples, interleaved, as many as the decoder gives, which at
-/// a run's start is fewer.
+/// Apple's Opus decoder for one setup, told its cookie, used only under the session's hearing lock: each packet of the
+/// setup's length, in one frame or several, comes out as 32-bit float samples, interleaved, as many as the decoder
+/// gives, which at a run's start may be fewer.
 ///
 /// Unsafe: Audio Toolbox reads and writes through C pointers. The packet handed over, its description and the output
 /// buffer are this decoder's own, allocated once at their largest and freed with it. The converter may read what it
 /// was handed until it asks again, so the packet handed over is written only inside its call for input, the one moment
-/// the converter is done with the last: a decode that takes no input, or fails, never touches what was handed. A
+/// the converter is done with the last: nothing else writes it, whether a fill asks for input or not, and whether it
+/// then succeeds or fails. A
 /// speaker's buffer is written only within the frames it was made with, one plane a channel.
 @safe
 final class SoundDecoder {
@@ -90,11 +91,11 @@ final class SoundDecoder {
   /// Decodes one packet.
   ///
   /// - Parameter opus: The packet, at most one datagram's.
-  /// - Returns: Its samples, interleaved, which may be none at a run's start; nil when it isn't one frame of the
+  /// - Returns: Its samples, interleaved, which may be none at a run's start; nil when it doesn't last the
   ///   setup's length, or the decoder failed on it.
   func decode(_ opus: Data) -> [Float]? {
     let room = unsafe handed.count
-    guard let toc = opus.first, opus.count <= room, OpusFraming.frames(toc: toc) == frames else {
+    guard opus.count <= room, OpusFraming.samples(in: opus) == frames else {
       return nil
     }
     pending = opus

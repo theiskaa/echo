@@ -33,6 +33,14 @@ struct SoundCompatibilityTests {
     return try await session.run(link, name: "work")
   }
 
+  // Whether the session has a display's picture, beside which sound may be asked.
+  private static func picturing(_ states: Recorder<ViewerState>) -> Bool {
+    guard case .connected(let watching) = states.last else {
+      return false
+    }
+    return watching.soundMayPlay
+  }
+
   private static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
     guard case .connected(let watching) = states.last else {
       return nil
@@ -54,7 +62,9 @@ struct SoundCompatibilityTests {
     // That build welcomes once, then its session speaks.
     try await host.welcome(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [])))
-    await eventually { Self.sound(states) == .off }
+    // Sound is asked only beside a display's picture.
+    try await host.control.send(.displays(Displays(firstOf: [Capturing.shownDisplay])))
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
     session.wantSound(true)
     await eventually { Self.sound(states) == .unavailable }
     // Read as that build reads, past the press: an ask would be refused here, and the test end on it.
@@ -78,9 +88,10 @@ struct SoundCompatibilityTests {
     async let watching: Link?? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
     try await host.welcomeAgain(as: "work")
+    try await host.control.send(.displays(Displays(firstOf: [Capturing.shownDisplay])))
     // It reads every message and answers only probes, as a build that drops kinds it doesn't know.
     host.answer()
-    await eventually { Self.sound(states) == .off }
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
     session.wantSound(true)
     await eventually { Self.sound(states) == .starting }
     // The wait for its answer runs out in steps, each answered, so the link never looks silent.

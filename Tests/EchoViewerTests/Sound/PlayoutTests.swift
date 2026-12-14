@@ -144,4 +144,34 @@ struct PlayoutTests {
       #expect(worstStep <= Self.periodStep * 1.05)
     }
   }
+
+  @Test("following a slow clock never reads past the sound waiting, in mono or stereo, however the arrivals fall")
+  func slowClockStaysInBounds() {
+    for channels in [1, 2] {
+      var playout = Playout(channels: channels, target: 1_920, most: 3_840)
+      var chunk = [Float](repeating: 0, count: 480 * channels)
+      playout.push([Float](repeating: 0.1, count: 360 * channels))
+      // Arrivals skip a few ticks, so the level sinks and it plays slower, with a read left part way between frames.
+      for tick in 1..<400 {
+        if ![5, 6, 356, 357].contains(tick) {
+          playout.push([Float](repeating: 0.1, count: 480 * channels))
+        }
+        playout.pull(into: &chunk)
+        #expect(chunk.allSatisfy { $0.isFinite && abs($0) <= 0.1 })
+      }
+    }
+  }
+
+  @Test("a short sound that ended plays out whole though less than the target waits, and isn't an underrun")
+  func shortSoundPlaysOut() {
+    var playout = Playout(channels: 1, target: 1_920, most: 3_840)
+    playout.push(Self.tone(840))
+    playout.end()
+    let heard = Self.pull(&playout, chunks: 3)
+    let (sound, after) = (heard.prefix(840), heard.dropFirst(960))
+    #expect(sound.contains { $0 != 0 })
+    #expect(after.allSatisfy { $0 == 0 })
+    #expect(playout.counts.underruns == 0)
+    #expect(playout.level == 0)
+  }
 }

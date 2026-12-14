@@ -62,12 +62,7 @@ public enum ViewerLayout {
     mac: soundFoot + Spacing.xs,
     mobile: soundFoot + ZoomHintLook.foot + Spacing.s
   )
-  /// How high the stats card may rise in a shorter picture, where it rises: clear under the speaker.
-  static let statsHighest: CGFloat = soundFoot + Spacing.xs
   static let statsTrailing: CGFloat = 12
-  /// Whether the stats card rises toward the picture's top in a shorter picture: on the Mac; on iOS it stays under the
-  /// zoom's map and closes up its rows instead.
-  static let statsRise = Platform.pick(mac: true, mobile: false)
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64

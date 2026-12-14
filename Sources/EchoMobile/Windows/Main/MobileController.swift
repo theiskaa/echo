@@ -33,10 +33,16 @@ final class MobileController {
     set { preferences.choice.chosen = newValue }
   }
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
-  // and again once they go back. Kept with the row.
+  // and again once they go back. Kept with the row. Back to the list leaves the visit's picture: its sound is muted
+  // then and there, and only a press on its speaker brings it back.
   private var front: MobileFront {
     get { preferences.choice.front }
-    set { preferences.choice.front = newValue }
+    set {
+      preferences.choice.front = newValue
+      if newValue == .list {
+        visit?.muteSound()
+      }
+    }
   }
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   // the window has room for both.
@@ -178,15 +184,6 @@ final class MobileController {
       self.map { $0.pictureCovered || $0.savingOpen } ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
-    }
-    // Back to the list of Macs leaves the visit's picture: its sound is muted, and only a press on its speaker brings
-    // it back. A sheet or the list beside the picture covers it for a moment, and mutes nothing.
-    follow { [weak self] in
-      self?.front == .list
-    } apply: { [weak self] atList in
-      if atList {
-        self?.visit?.muteSound()
-      }
     }
     follow { [weak self] in
       self.map { $0.rowShown != .hidden } ?? false
@@ -969,6 +966,9 @@ final class MobileController {
       return
     }
     aside = shown.serial
+    // Another page takes the picture's place: its sound is muted at once, as at Back to the list. A sheet or the list
+    // beside the picture covers it for a moment, and mutes nothing.
+    visit?.muteSound()
   }
 
   // Opens the Mac of that row, which stays chosen.

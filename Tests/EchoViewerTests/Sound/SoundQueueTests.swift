@@ -52,7 +52,7 @@ struct SoundQueueTests {
     #expect(queue.dropped == 3)
   }
 
-  @Test("a missing packet is given up once the next has waited the reorder wait, and a later gap waits its own time")
+  @Test("a missing packet is given up once the next has waited the reorder wait from its own arrival, and no later")
   func deadline() throws {
     var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
     _ = queue.put(try Self.packet(0), at: .zero)
@@ -60,8 +60,35 @@ struct SoundQueueTests {
     #expect(queue.put(try Self.packet(4), at: .milliseconds(15)).isEmpty)
     #expect(queue.due(at: .milliseconds(29)).isEmpty)
     #expect(queue.due(at: .milliseconds(30)) == [.missing, Self.sound(2)])
-    #expect(queue.due(at: .milliseconds(49)).isEmpty)
-    #expect(queue.due(at: .milliseconds(50)) == [.missing, Self.sound(4)])
+    #expect(queue.due(at: .milliseconds(34)).isEmpty)
+    #expect(queue.due(at: .milliseconds(35)) == [.missing, Self.sound(4)])
+  }
+
+  @Test("a packet that comes after its wait ran out is too late, even before the speaker asked")
+  func lateAfterDeadline() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.put(try Self.packet(2), at: .milliseconds(10)).isEmpty)
+    #expect(queue.put(try Self.packet(1), at: .milliseconds(31)) == [.missing, Self.sound(2)])
+    #expect(queue.dropped == 1)
+  }
+
+  @Test("at a profile's own depth, a packet that comes just ahead of its turn still waits for the one before")
+  func productionDepths() throws {
+    for profile in [SoundProfile.local, .tailnet, .poorPath, .cellular, .lowData] {
+      var queue = SoundQueue(epoch: 3, depth: Hearing.depth(for: profile), reorderWait: Hearing.reorderWait)
+      #expect(queue.put(try Self.packet(1), at: .zero).isEmpty)
+      #expect(queue.put(try Self.packet(0), at: .milliseconds(1)) == [Self.sound(0), Self.sound(1)])
+    }
+  }
+
+  @Test("a newer run ends the one before when its quiet packet was lost, and what of it waited goes")
+  func lostQuiet() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
+    _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.put(try Self.packet(2), at: .zero).isEmpty)
+    #expect(queue.put(try Self.packet(0, run: 2), at: .zero) == [.quiet, Self.sound(0)])
+    #expect(queue.dropped == 1)
   }
 
   @Test("a run's first packet to arrive waits for the earlier ones of it, down to its first")

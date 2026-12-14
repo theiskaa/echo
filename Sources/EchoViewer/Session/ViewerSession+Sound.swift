@@ -10,6 +10,11 @@ extension ViewerSession {
   ///
   /// - Parameter wanted: True to hear it, false to stop.
   public nonisolated func wantSound(_ wanted: Bool) {
+    // A press to hear counts only beside this session's live picture, so one made over an earlier picture never
+    // reaches a link that replaced it.
+    guard !wanted || soundMayPlay.withLock({ $0 }) else {
+      return
+    }
     let held = sound.withLock { $0 }
     if !wanted {
       held?.hearing.silence()
@@ -60,13 +65,12 @@ extension ViewerSession {
         let ready = await hearing.prepare(setup) { line.yield(.outputEnded(epoch: setup.epoch)) }
         line.yield(.prepared(request: request, epoch: setup.epoch, ready: ready))
       }
-      if let epoch = steps.play {
-        hearing.play(epoch)
-      }
       if steps.open {
         outgoing.yield(.openChannel)
       }
-      if let message = steps.send {
+      if let epoch = steps.play, let message = steps.send {
+        outgoing.yield(.ready(message, epoch: epoch))
+      } else if let message = steps.send {
         outgoing.yield(.say(message))
       }
       await soundStood(ask.standing)
@@ -75,16 +79,19 @@ extension ViewerSession {
   }
 
   /// Does what the link's sound has the link do, in order: opens the datagram channel, saying whether it opened, and
-  /// says its messages to the Mac.
+  /// says its messages to the Mac. A ready is said only for the setup still prepared as its turn comes, which plays
+  /// from then.
   ///
   /// - Parameters:
   ///   - link: The session's link.
   ///   - errands: What to do.
+  ///   - hearing: What plays the link's sound.
   ///   - line: Where the link's sound hears whether the channel opened.
   /// - Throws: ``LinkError`` when the link ends.
   nonisolated func runErrands(
     _ link: Link,
     _ errands: AsyncStream<SoundErrand>,
+    hearing: Hearing,
     telling line: AsyncStream<SoundEvent>.Continuation
   ) async throws(LinkError) {
     for await errand in errands {
@@ -93,6 +100,10 @@ extension ViewerSession {
         line.yield(.opened(await link.datagrams.open()))
       case .say(let message):
         try await link.control.send(message)
+      case .ready(let message, let epoch):
+        if hearing.play(epoch) {
+          try await link.control.send(message)
+        }
       }
     }
   }

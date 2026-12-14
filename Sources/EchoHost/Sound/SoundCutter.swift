@@ -3,8 +3,10 @@ import EchoWire
 /// Cuts what the Mac plays into packets for its codec, as it comes, timed by the host time of each packet's first
 /// sample. A packet of nothing but silence ends a run of sound: one silent packet more is encoded, so the codec gives
 /// out the sound's last moments it still held, then the quiet mark, and the codec starts afresh for the next run. A
-/// jump in the capture's times ends the run the same way, what was cut so far filled out with silence. A packet the
-/// codec made nothing of still takes its time, as lost. Nothing is made for silence from the start.
+/// jump in the capture's times ends the run the same way, what was cut so far filled out with silence and the codec's
+/// last moments carried out by a silent packet too. A packet the codec made nothing of still takes its time, as lost;
+/// only the first after it starts afresh may make nothing, as the codec may hold it back. Nothing is made for silence
+/// from the start.
 struct SoundCutter {
   private let channels: Int
   private let frames: Int
@@ -15,7 +17,8 @@ struct SoundCutter {
   // When the next sample was due, from the last one taken.
   private var due: UInt64?
   private var playing = false
-  // Whether the codec has made a packet since it started afresh: the first it is handed may make none.
+  // Whether the codec has made a packet since it started afresh, or was let make none once: the first it is handed may
+  // make none, and any after that are lost.
   private var primed = false
 
   /// A cutter for a codec's packets.
@@ -48,7 +51,7 @@ struct SoundCutter {
         filled = packet.count
         cut(into: &chunks, codec: codec)
       }
-      endRun(at: packetAt + packetNanoseconds, into: &chunks, codec: codec)
+      drain(into: &chunks, codec: codec)
     }
     let whole = samples.count / channels * channels
     var taken = 0
@@ -85,13 +88,27 @@ struct SoundCutter {
     encode(at: packetAt, into: &chunks, codec: codec)
   }
 
+  // A run still playing ends as silence would end it: one silent packet carries out what the codec held, after the
+  // last packet cut, then the quiet mark.
+  private mutating func drain(into chunks: inout [SoundChunk], codec: some SoundCodec) {
+    guard playing else {
+      return
+    }
+    for index in packet.indices {
+      packet[index] = 0
+    }
+    packetAt += packetNanoseconds
+    encode(at: packetAt, into: &chunks, codec: codec)
+    endRun(at: packetAt + packetNanoseconds, into: &chunks, codec: codec)
+  }
+
   private mutating func encode(at: UInt64, into chunks: inout [SoundChunk], codec: some SoundCodec) {
     if let opus = codec.encode(packet) {
-      primed = true
       chunks.append(.sound(opus, at: at))
     } else if primed {
       chunks.append(.lost(at: at))
     }
+    primed = true
   }
 
   private mutating func endRun(at: UInt64, into chunks: inout [SoundChunk], codec: some SoundCodec) {

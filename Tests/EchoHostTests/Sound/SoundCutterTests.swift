@@ -5,8 +5,6 @@ import Testing
 struct SoundCutterTests {
   // A codec that numbers what it is handed, primes on the first after each reset, and fails when told.
   private final class Codec: SoundCodec {
-    let channels = 1
-    let frames = 4
     var handed: [[Float]] = []
     var resets = 0
     var fails: Set<Int> = []
@@ -70,14 +68,34 @@ struct SoundCutterTests {
     #expect(chunks == [.sound([2], at: Self.at(4)), .lost(at: Self.at(8)), .sound([4], at: Self.at(12))])
   }
 
-  @Test("a jump in the capture's times fills out what was cut with silence and ends the run, never joining the two")
+  @Test("a jump in the capture's times fills out what was cut, carries out the codec's tail, then ends the run")
   func jump() {
     let codec = Codec()
     var cutter = SoundCutter(channels: 1, frames: 4)
     _ = cutter.take([1, 1, 1, 1, 1, 1], at: 0, codec: codec)
     let after = cutter.take([1, 1, 1, 1], at: Self.at(6) + 1_000_000_000, codec: codec)
     #expect(codec.handed[1] == [1, 1, 0, 0])
-    #expect(after.contains(.quiet(at: Self.at(4) + Self.at(4))))
+    #expect(codec.handed[2] == [0, 0, 0, 0])
+    let tail: [SoundChunk] = [.sound([2], at: Self.at(4)), .sound([3], at: Self.at(4) * 2), .quiet(at: Self.at(4) * 3)]
+    #expect(after.prefix(3) == tail[...])
     #expect(codec.resets == 1)
+  }
+
+  @Test("a jump right after a whole packet of sound still carries out the codec's tail before the run ends")
+  func jumpAfterWhole() {
+    let codec = Codec()
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    _ = cutter.take([1, 1, 1, 1, 1, 1, 1, 1], at: 0, codec: codec)
+    let after = cutter.take([1, 1, 1, 1], at: Self.at(8) + 1_000_000_000, codec: codec)
+    #expect(after.prefix(2) == [.sound([3], at: Self.at(4) * 2), .quiet(at: Self.at(4) * 3)][...])
+  }
+
+  @Test("a codec that never makes a packet has only its first let off: every one after is lost, so it is seen")
+  func neverPrimes() {
+    let codec = Codec()
+    codec.fails = Set(1...8)
+    var cutter = SoundCutter(channels: 1, frames: 4)
+    let chunks = cutter.take([Float](repeating: 1, count: 16), at: 0, codec: codec)
+    #expect(chunks == [.lost(at: Self.at(4)), .lost(at: Self.at(8)), .lost(at: Self.at(12))])
   }
 }
