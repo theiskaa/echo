@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A settings icon, the one place one is drawn, at any side: on the Mac's sidebar and in its rows, on iOS's first page
 /// and in its rows. As glass: a square with an app icon's corners in its colour, lit from the top, a rim brighter along
-/// its top inside its edge, and the symbol filled in white, fitted to a box so wide symbols and round ones look one
-/// size, with a faint shadow under it. As the app icon: Echo's own, in miniature. Either stands on a faint shadow.
+/// its top inside its edge, and the symbol filled in white, its ink fitted to a box and centred, so wide symbols and
+/// round ones look one size and none sits off centre, with a faint shadow under it. As the app icon: Echo's own, in
+/// miniature. Either stands on a faint shadow.
 struct IconTile: View {
   let symbol: String
   let look: TileLook
@@ -26,16 +27,16 @@ struct IconTile: View {
     }
   }
 
+  // The square, its sheen, the symbol and the rim, in that order; the square drawn whether or not the symbol draws.
   private func glass(top: Color, foot: Color) -> some View {
-    glyph
-      .frame(width: side, height: side)
-      .background {
+    shape
+      .fill(LinearGradient(colors: [top, foot], startPoint: .top, endPoint: .bottom))
+      .overlay {
         shape
-          .fill(LinearGradient(colors: [top, foot], startPoint: .top, endPoint: .bottom))
-          .overlay {
-            shape
-              .fill(sheen)
-          }
+          .fill(sheen)
+      }
+      .overlay {
+        glyph
       }
       .overlay {
         shape
@@ -43,19 +44,26 @@ struct IconTile: View {
       }
   }
 
-  private var glyph: some View {
-    Image(systemName: symbol)
-      .resizable()
-      .scaledToFit()
-      .symbolVariant(.fill)
-      .fontWeight(TileLayout.glyphWeight)
-      .foregroundStyle(Palette.onAccent)
-      .frame(width: side * TileLayout.glyphBox.width, height: side * TileLayout.glyphBox.height)
+  // The symbol's ink, fitted to the glyph box and at the tile's centre. Drawn in a canvas, which puts a picture where
+  // it is told the same way in an app's window and in a picture of the view.
+  @ViewBuilder private var glyph: some View {
+    let box = CGSize(width: side * TileLayout.glyphBox.width, height: side * TileLayout.glyphBox.height)
+    if let ink = TileGlyph.ink(of: symbol, in: box) {
+      Canvas { context, size in
+        let drawn = CGSize(width: CGFloat(ink.width), height: CGFloat(ink.height))
+        let place = SymbolInk.placed(drawn, fitting: box, in: size)
+        context.draw(
+          Image(decorative: ink, scale: TileLayout.inkScale)
+            .interpolation(.high),
+          in: place
+        )
+      }
       .shadow(
         color: Palette.tileGlyphShadow,
         radius: side * TileLayout.glyphShadowBlur,
         y: side * TileLayout.glyphShadowDrop
       )
+    }
   }
 
   private var shape: RoundedRectangle {
