@@ -231,6 +231,20 @@ struct KeyRowFitTests {
     #expect(row.page(swapped: true) == left + shortcuts)
   }
 
+  @Test("at the largest keys a middle that scrolls shows whole keys only, its cells sharing the row's width")
+  func wholeKeysAtTheLargest() {
+    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
+    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
+    for width: CGFloat in [320, 377, 402, 440] {
+      let row = KeyRowFit.layout(width: width, key: KeyRowLayout.keyMost, left: [], middle: mine, right: tools)
+      #expect(row.scrolls)
+      #expect(row.cut == .zero)
+      #expect(row.cell >= KeyRowFit.cell(KeyRowLayout.keyMost))
+      let cards = KeyRowFit.card(row.whole, cell: row.cell) + KeyRowLayout.cardGap + KeyRowFit.card(3, cell: row.cell)
+      #expect(abs(cards - width) < 0.001)
+    }
+  }
+
   @Test(
     "where the shortcut keys don't all show, All Keys stays in view at their end and the favorites before it scroll"
   )
@@ -256,8 +270,10 @@ struct KeyRowFitTests {
       #expect(row.scrolls)
       #expect(row.pinnedShortcuts == [.allKeys])
       #expect(row.scrollingShortcuts == favorites)
-      #expect(row.shortcutsRoom.whole == row.whole)
-      #expect(row.shownWhole(swapped: true) == Array(favorites.prefix(row.whole)) + [.allKeys])
+      // At the largest keys no key shows cut, so All Keys takes the last whole key's place.
+      let scrolling = size.key < KeyRowLayout.keyMost ? row.whole : row.whole - 1
+      #expect(row.shortcutsRoom.whole == scrolling)
+      #expect(row.shownWhole(swapped: true) == Array(favorites.prefix(scrolling)) + [.allKeys])
       #expect(row.shownWhole(swapped: false) == Array(mine.prefix(row.whole)))
     }
     let phone = KeyRowFit.layout(
