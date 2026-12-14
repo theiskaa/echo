@@ -3,10 +3,10 @@
   import Foundation
   import Synchronization
 
-  /// A UDP relay on loopback between the bench's viewer and its shared Mac that holds each way to a modelled link: a rate
-  /// that can change on a plan, a bottleneck queue that drops what overflows it, a one-way delay and a jitter that never
-  /// reorders, so QUIC's own pacing, loss recovery and congestion control meet the link for real. Each way's packets
-  /// leave in the order they came.
+  /// A UDP relay on loopback between the bench's viewer and its shared Mac that holds each way to a modelled link: a
+  /// rate that can change on a plan, a bottleneck queue that drops what overflows it, a one-way delay and a jitter that
+  /// never reorders, so QUIC's own pacing, loss recovery and congestion control meet the link for real. Each way's
+  /// packets leave in the order they came.
   final class BenchRelay: Sendable {
     /// One way of the link.
     struct Way: Sendable {

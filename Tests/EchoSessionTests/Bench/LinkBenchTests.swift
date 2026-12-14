@@ -6,8 +6,8 @@
   /// The link bench: the whole picture path between two sessions in this process, over loopback through modelled links,
   /// timed. Left out of the default run, as it takes minutes, uses the hardware encoder and decoder and the network:
   /// `ECHO_LINK_BENCH=1 swift test --filter LinkBench` runs it. `ECHO_LINK_BENCH_OUT` names a file each run's results
-  /// line is added to, `ECHO_LINK_BENCH_ARM` labels them, `ECHO_LINK_BENCH_LINKS` picks links by name (all unless said),
-  /// `ECHO_LINK_BENCH_REPEATS` repeats each (once unless said), `ECHO_LINK_BENCH_ROUND` numbers them, and
+  /// line is added to, `ECHO_LINK_BENCH_ARM` labels them, `ECHO_LINK_BENCH_LINKS` picks links by name (all unless
+  /// said), `ECHO_LINK_BENCH_REPEATS` repeats each (once unless said), `ECHO_LINK_BENCH_ROUND` numbers them, and
   /// `ECHO_STALL_RELAY` names the built stall relay, which the blackout needs.
   @Suite(.enabled(if: ProcessInfo.processInfo.environment["ECHO_LINK_BENCH"] != nil), .serialized)
   struct LinkBenchTests {

@@ -8,8 +8,8 @@
 
   @testable import EchoHost
 
-  /// A capture stream of the bench's made-up screen: a tick every 60th of a second draws what changed into a new picture
-  /// of the part and size asked for, and hands it to the picture on its queue with the time it was drawn, as
+  /// A capture stream of the bench's made-up screen: a tick every 60th of a second draws what changed into a new
+  /// picture of the part and size asked for, and hands it to the picture on its queue with the time it was drawn, as
   /// ScreenCaptureKit does.
   final class BenchCapture: Sendable {
     private struct Shape {

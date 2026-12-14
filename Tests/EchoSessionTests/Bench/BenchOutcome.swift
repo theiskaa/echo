@@ -1,9 +1,9 @@
 #if DEBUG
   import Foundation
 
-  /// What one bench run measured, from its ledger: the glass time of moving pictures (capture to shown), the longest gap
-  /// between pictures shown while the screen moved, how long a stopped scroll took to show sharp text, each typed key's
-  /// echo (sent to its letter shown), and what crossed the link.
+  /// What one bench run measured, from its ledger: the glass time of moving pictures (capture to shown), the longest
+  /// gap between pictures shown while the screen moved, how long a stopped scroll took to show sharp text, each typed
+  /// key's echo (sent to its letter shown), and what crossed the link.
   struct BenchOutcome {
     let encoded: [UInt64: BenchLedger.Encoded]
     let shown: [BenchLedger.Shown]

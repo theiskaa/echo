@@ -78,8 +78,8 @@
       state.withLock { $0.pending += 1 }
     }
 
-    /// One capture tick: the screen moves on, and when anything changed it is drawn into the picture, of the part of the
-    /// screen asked for.
+    /// One capture tick: the screen moves on, and when anything changed it is drawn into the picture, of the part of
+    /// the screen asked for.
     ///
     /// - Parameters:
     ///   - picture: Where the screen is drawn, a BGRA picture.

@@ -11,8 +11,8 @@
   @testable import EchoViewer
 
   /// One bench run: the real picture, encoder, QUIC link, decoder and session on both ends, in one process over
-  /// loopback, through a relay that models the link, with the made-up screen playing a plan and the viewer typing on it.
-  /// Nothing touches this Mac's own screen, windows or input: the screen is drawn, and input is only noted.
+  /// loopback, through a relay that models the link, with the made-up screen playing a plan and the viewer typing on
+  /// it. Nothing touches this Mac's own screen, windows or input: the screen is drawn, and input is only noted.
   struct BenchRun {
     /// What the screen does, in order, and for how long.
     var plan: [(BenchScene.Phase, Duration)]
