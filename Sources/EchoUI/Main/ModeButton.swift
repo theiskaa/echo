@@ -32,6 +32,7 @@ struct ModeButton: View {
     .help(state.modeHint)
     .accessibilityLabel(shown.title)
     .accessibilityHint(state.modeHint)
+    .accessibilityShowsLargeContentViewer()
     .disabled(!state.canControl)
   }
 

@@ -25,6 +25,10 @@ enum RailLayout {
   static let usualDisplay = CGSize(width: 16, height: 10)
   /// How much of the picture's room the panel of the Mac's commands beside the rail spans.
   static let panelShare: CGFloat = 0.7
+  /// The largest text size the rail takes outside its keys, its ways out, the Mac's name, the way to point and Take
+  /// Control, as the system's bar takes no larger: past it the glyphs outgrow their round buttons and the name is cut
+  /// to its first letter. A long press shows each large instead.
+  static let largestText = DynamicTypeSize.xxxLarge
 
   /// The rail's width at the person's text size: two keys' cells, their card's padding, and the card's sides.
   ///

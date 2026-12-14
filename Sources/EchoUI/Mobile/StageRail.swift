@@ -57,6 +57,7 @@ struct StageRail: View {
         round(leave, symbol: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       }
     }
+    .dynamicTypeSize(...RailLayout.largestText)
   }
 
   private func round(_ name: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -103,6 +104,8 @@ struct StageRail: View {
     }
     .buttonStyle(.plain)
     .modifier(ModeSwitchMotion(value: bar.status))
+    .accessibilityShowsLargeContentViewer()
+    .dynamicTypeSize(...RailLayout.largestText)
   }
 
   // Watch · Control and the way to point, side by side in one capsule.
@@ -121,9 +124,11 @@ struct StageRail: View {
         .frame(maxWidth: .infinity)
         .help(pointing.title)
         .accessibilityLabel(pointing.title)
+        .accessibilityShowsLargeContentViewer()
       }
     }
     .glassEffect(.regular, in: .capsule)
+    .dynamicTypeSize(...RailLayout.largestText)
   }
 
   // Take Control under the thumb, round, with its words under it.
@@ -145,6 +150,7 @@ struct StageRail: View {
     }
     .frame(maxWidth: .infinity)
     .padding(.bottom, RailLayout.inset)
+    .dynamicTypeSize(...RailLayout.largestText)
   }
 
   private static let backSymbol = "chevron.backward"
