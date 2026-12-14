@@ -12,4 +12,9 @@ struct FocusSource {
   /// The focus as it stands: in whichever app holds the keyboard's focus, a panel that never comes to the front among
   /// them, else in `app`, the app in front.
   var read: (_ app: pid_t?) -> FocusRead
+  /// Asks the app followed in front for its accessibility tree, where it is a Chromium app that builds none until
+  /// asked, and lets the one followed before go back as it was; nil lets it go and asks none.
+  var asks: @MainActor (_ app: pid_t?) -> Void
+  /// Calls `then` once `wait` has passed.
+  var after: (_ wait: Duration, _ then: @escaping @MainActor () -> Void) -> Void
 }

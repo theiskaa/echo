@@ -80,6 +80,7 @@ extension StageInput {
   /// next click counts one, and the Mac is told where the pointer is again before anything acts at it.
   func forgetPlaces() {
     lastClick = nil
+    clickAim.forget()
     pointer.startOver()
     touch.pointerTold = false
   }
@@ -102,7 +103,9 @@ extension StageInput {
     guard button == Click.primary, !practising, picture.width > 0, picture.height > 0 else {
       return
     }
-    lastClick = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
+    let place = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
+    lastClick = place
+    clickAim.clicked(place, at: elapsed())
   }
 
   /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click

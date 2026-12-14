@@ -22,8 +22,8 @@ struct StagePaneTypingTests {
   private let caret = Region(x: 20000, y: 30000, width: 60, height: 1300)
 
   // A pane controlling Studio's built-in display at Fit, which records each zoom to type it asks a stage for.
-  private func pane() -> (StagePane, Recorder<StageZoom>) {
-    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+  private func pane(clock: ManualClock = ManualClock()) -> (StagePane, Recorder<StageZoom>) {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.room(room)
     pane.show(display: builtIn)
@@ -149,6 +149,51 @@ struct StagePaneTypingTests {
     pane.input.typing = true
     pane.heard(Focus(window: nil, caret: nil, field: .text, turn: 0))
     #expect(followed.all.isEmpty)
+  }
+
+  @Test(
+    "an app that tells no caret has a field about the place clicked followed from a key typed soon after, until focus moves"
+  )
+  func clickFollowedWithoutCaret() throws {
+    let clock = ManualClock()
+    let (pane, _) = pane(clock: clock)
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    pane.input.typing = true
+    pane.heard(Focus(window: nil, caret: nil, field: .unknown, turn: 0))
+    let picture = CGSize(width: 1512, height: 982)
+    let at = CGPoint(x: 756, y: 900)
+    pane.input.press(Click.primary, at: at, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    pane.input.release(Click.primary, at: at, in: picture)
+    #expect(followed.all.isEmpty)
+    clock.advance(by: .seconds(2))
+    pane.input.send(.text(try #require(TypedText("a"))))
+    let field = try #require(followed.all.last)
+    #expect(abs(field.midX - 0.5) < 0.0001)
+    #expect(abs(field.midY - at.y / picture.height) < 0.0001)
+    #expect(abs(field.width - ClickAim.field.width / picture.width) < 0.0001)
+    pane.heard(Focus(window: nil, caret: nil, field: .unknown, turn: 1))
+    pane.input.send(.text(try #require(TypedText("c"))))
+    #expect(followed.all.count == 1)
+    pane.input.press(Click.primary, at: .zero, in: picture, time: .seconds(3), by: .keyOrClick, reach: 4)
+    pane.input.release(Click.primary, at: .zero, in: picture)
+    clock.advance(by: .seconds(20))
+    pane.input.send(.text(try #require(TypedText("b"))))
+    #expect(followed.all.count == 1)
+  }
+
+  @Test("the keyboard brought soon after a click, in an app that tells no caret, zooms to type about the place clicked")
+  func keyboardZoomsAboutTheClick() throws {
+    let (pane, _) = pane()
+    pane.heard(Focus(window: nil, caret: nil, field: .unknown, turn: 0))
+    let picture = CGSize(width: 1512, height: 982)
+    let at = CGPoint(x: 1134, y: 245)
+    pane.input.press(Click.primary, at: at, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    pane.input.release(Click.primary, at: at, in: picture)
+    pane.input.typing = true
+    let middle = try #require(pane.middle)
+    #expect(abs(middle.x - at.x / picture.width) < 0.0001)
+    #expect(abs(middle.y - at.y / picture.height) < 0.0001)
   }
 
   @Test("a primary click is the last click; a secondary one, or one while watching, isn't; a new display forgets it")

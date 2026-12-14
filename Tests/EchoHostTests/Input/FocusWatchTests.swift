@@ -25,6 +25,8 @@ struct FocusWatchTests {
     var caret: CGRect?
     var frame = CGRect(x: 0, y: 0, width: 500, height: 250)
     var timedOut = false
+    var asked: [pid_t?] = []
+    var later: [@MainActor () -> Void] = []
 
     var source: FocusSource {
       FocusSource(
@@ -51,7 +53,9 @@ struct FocusWatchTests {
             field: self.field,
             timedOut: self.timedOut
           )
-        }
+        },
+        asks: { self.asked.append($0) },
+        after: { _, then in self.later.append(then) }
       )
     }
   }
@@ -188,5 +192,75 @@ struct FocusWatchTests {
     apps.panel = 2
     watch.look(.keys)
     #expect(told.all.map(\.field) == [.unknown, .text])
+  }
+
+  @Test("while the viewer wants the focus, an app in front that refuses observers is asked for its tree, until it goes")
+  func asksForTrees() {
+    let apps = Apps()
+    apps.refusing = [1, 2]
+    let (watch, _) = watch(apps)
+    watch.follow(display, asking: true)
+    apps.frontChanged?(2)
+    watch.follow(nil)
+    #expect(apps.asked == [1, 2, nil])
+  }
+
+  @Test("an app that names its focus without a tree, or a viewer that only sees a part, has no tree asked for")
+  func asksForNoTree() {
+    let apps = Apps()
+    let (watch, _) = watch(apps)
+    watch.follow(display, asking: true)
+    apps.refusing = [2]
+    watch.follow(nil)
+    watch.follow(display, asking: false)
+    apps.frontChanged?(2)
+    #expect(apps.asked == [nil, nil, nil, nil])
+  }
+
+  @Test("the viewer no longer wanting the focus lets the tree go, and wanting it again asks again")
+  func askingChanges() {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, _) = watch(apps)
+    watch.follow(display, asking: true)
+    watch.follow(display, asking: false)
+    watch.follow(display, asking: true)
+    #expect(apps.asked == [1, nil, 1])
+  }
+
+  @Test("an app asked for its tree is observed once it has built it, a while later, and its field told")
+  func observedOnceItsTreeComes() throws {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, told) = watch(apps)
+    watch.follow(display, asking: true)
+    #expect(apps.later.count == 1)
+    apps.later.removeFirst()()
+    #expect(apps.later.count == 1)
+    apps.refusing = []
+    apps.later.removeFirst()()
+    #expect(apps.later.isEmpty)
+    let caret = CGRect(x: 100, y: 100, width: 2, height: 20)
+    apps.caret = caret
+    apps.observed[1]?()
+    #expect(told.all.map(\.field) == [.unknown, .text, .text])
+    #expect(told.all.last?.caret == Region(covering: caret, on: display))
+  }
+
+  @Test("an app asked for its tree is observed at a look before the wait is up, and one never asked is not")
+  func observedAtALook() {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    apps.refusing = []
+    watch.look(.keys)
+    #expect(apps.observed.isEmpty)
+    apps.refusing = [1]
+    watch.follow(display, asking: true)
+    apps.refusing = []
+    watch.look(.keys)
+    #expect(Array(apps.observed.keys) == [1])
+    #expect(told.all.last?.field == .text)
   }
 }

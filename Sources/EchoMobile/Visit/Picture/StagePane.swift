@@ -358,6 +358,9 @@ final class StagePane {
     guard input.focusWanted else {
       return
     }
+    if input.focusTurn.map({ $0 != focus.turn }) ?? false {
+      input.clickAim.focusMoved()
+    }
     // A caret is a place on the display the Mac posts to, which, while another is asked for, may not be the one shown.
     let caret = input.fence.awaits ? nil : focus.placedCaret
     if !input.fence.awaits {

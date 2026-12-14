@@ -15,10 +15,12 @@ extension FocusSource {
   private static let answerWithin: Float = 0.25
 
   /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
-  /// position and size, whether its value can be set and its selection, never its value, title or label. Nothing here
-  /// switches on an app's own accessibility tree (`AXManualAccessibility`), which costs that app dearly.
+  /// position and size, whether its value can be set and its selection, never its value, title or label. A Chromium
+  /// app's own accessibility tree, which it builds only once asked, is asked for only while it is followed in front
+  /// (``WebTrees``).
   static var live: FocusSource {
-    FocusSource(
+    let watch = UUID()
+    return FocusSource(
       fronts: { changed in
         let center = NSWorkspace.shared.notificationCenter
         let token = center.addObserver(
@@ -32,7 +34,15 @@ extension FocusSource {
         return { center.removeObserver(token) }
       },
       observe: observe,
-      read: read
+      read: read,
+      asks: { WebTrees.live.follow($0, by: watch) },
+      after: { wait, then in
+        // Unstructured: a short wait that acts only if what it serves still holds, which `then` checks.
+        Task { @MainActor in
+          try? await Task.sleep(for: wait)
+          then()
+        }
+      }
     )
   }
 
@@ -192,12 +202,21 @@ extension FocusSource {
   }
 
   private static func attribute(of element: AXUIElement, _ name: String) -> CFTypeRef? {
+    let (read, value) = answer(of: element, name)
+    return read == .success ? value : nil
+  }
+
+  /// An attribute of an element, and how it answered.
+  ///
+  /// - Parameters:
+  ///   - element: The element.
+  ///   - name: The attribute's name.
+  /// - Returns: How it answered, and its value where it did.
+  static func answer(of element: AXUIElement, _ name: String) -> (AXError, CFTypeRef?) {
     var value: CFTypeRef?
     // Unsafe: the value is written through a pointer to a local that outlives the call.
-    guard unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
-      return nil
-    }
-    return value
+    let read = unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value)
+    return (read, value)
   }
 
   private static func value<Value: BitwiseCopyable>(_ reference: CFTypeRef, _ type: AXValueType, _ empty: Value)
@@ -215,7 +234,11 @@ extension FocusSource {
     return value
   }
 
-  private static func answering(_ element: AXUIElement) -> AXUIElement {
+  /// The element, asked to answer within the time any read of Echo's waits.
+  ///
+  /// - Parameter element: The element.
+  /// - Returns: The element.
+  static func answering(_ element: AXUIElement) -> AXUIElement {
     AXUIElementSetMessagingTimeout(element, answerWithin)
     return element
   }

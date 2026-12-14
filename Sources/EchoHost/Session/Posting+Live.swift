@@ -56,7 +56,7 @@ extension Posting {
         poster?.pace(pace)
         return pace
       },
-      follow: { await focus.follow($0.map(CGDisplayBounds)) },
+      follow: { display, asking in await focus.follow(display.map(CGDisplayBounds), asking: asking) },
       look: { await focus.look($0) },
       focuses: focuses,
       refusals: refusals,

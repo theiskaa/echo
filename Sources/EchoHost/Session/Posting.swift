@@ -33,8 +33,10 @@ struct Posting: Sendable {
   /// How a held key repeats on this Mac now, as its Keyboard settings say; nil where none is read, and the viewer
   /// repeats at macOS's own pace.
   var keyRepeat: (@Sendable () async -> KeyRepeatPace)? = nil
-  /// Follows the focus in the app in front on this display, or stops; each change is told in `focuses`.
-  let follow: @Sendable (_ display: UInt32?) async -> Void
+  /// Follows the focus in the app in front on this display, or stops; each change is told in `focuses`. Asking, the
+  /// viewer wants the focus, rather than only the part of the display it shows, so a Chromium app in front is asked
+  /// for its accessibility tree.
+  let follow: @Sendable (_ display: UInt32?, _ asking: Bool) async -> Void
   /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
   let look: @Sendable (FocusLook) async -> Void
   /// The focus while followed, the newest only, so one that waits is replaced.

@@ -1,5 +1,6 @@
 import AppKit
 import EchoFront
+import EchoHost
 
 /// Makes the app's parts once, at launch, and keeps them.
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -42,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return .terminateLater
   }
 
+  func applicationWillTerminate(_ notification: Notification) {
+    HostService.switchOffWebTrees()
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     let configuration = Configuration.live()
     let handoff: UpdateHandshake?
@@ -80,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       visit: { [weak self] in self?.container?.echo.viewer?.visit }
     )
     self.container = container
+    HostService.switchOffWebTrees()
     if let recoveryFailure { container.updates.recoveryFailed(recoveryFailure) }
     follow { [updates = container.updates] in
       updates.phase.mustShow

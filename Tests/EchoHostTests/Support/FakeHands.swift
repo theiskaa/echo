@@ -135,7 +135,7 @@ final class FakeHands: Sendable {
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
       keyRepeat: readsRepeat ? readRepeat : nil,
-      follow: { display in self.following.withLock { $0.append(display) } },
+      follow: { display, _ in self.following.withLock { $0.append(display) } },
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
