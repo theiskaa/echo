@@ -33,6 +33,8 @@
     private var seen: Int?
     // The last copy of files or a picture handed out, which ``again()`` may send once more.
     private var handed: Int?
+    // A copy a look that wasn't a paste found couldn't go, which stops the first paste made of it.
+    private var refused: Int?
 
     /// The general clipboard.
     ///
@@ -100,7 +102,12 @@
     ///   ``ClipboardCopy/unusable`` when the person pastes a new copy that can't go, or nil.
     public func copied(asking: Bool, files: Bool = false) -> ClipboardCopy? {
       guard pasteboard.changeCount != seen else {
-        return nil
+        // A copy an earlier look found couldn't go stops the first paste made of it.
+        guard asking, refused == seen else {
+          return nil
+        }
+        refused = nil
+        return .unusable
       }
       switch access() {
       case .alwaysAllow:
@@ -124,17 +131,25 @@
         return nil
       }
       let copy = kind.flatMap { read($0, types) }
-      // A copy made while reading is read again next time.
+      // A copy made while reading is read again next time; the paste it was read for pastes nothing.
       guard pasteboard.changeCount == count else {
-        return nil
+        return asking ? .unusable : nil
       }
       seen = count
       switch copy {
       case .files, .picture: handed = count
       case .text, .notAllowed, .unusable, nil: break
       }
-      // A new copy that can't go stops the paste it was read for; the next paste is the other Mac's own.
-      return copy ?? (asking && !types.isEmpty ? .unusable : nil)
+      // A new copy that can't go stops the paste it was read for, or the first paste after a look that wasn't one; the
+      // next paste is the other Mac's own.
+      guard copy == nil, !types.isEmpty else {
+        return copy
+      }
+      guard asking else {
+        refused = count
+        return nil
+      }
+      return .unusable
     }
 
     private func read(_ kind: Kind, _ types: [NSPasteboard.PasteboardType]) -> ClipboardCopy? {

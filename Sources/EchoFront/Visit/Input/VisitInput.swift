@@ -26,6 +26,8 @@ package final class VisitInput {
   private var waiting: [Held]?
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
   private var holds = 0
+  // The key of a ⌘V whose paste sent nothing, whose up is still to come and goes nowhere.
+  private var unsentPaste: UInt16?
   private var late = LatePaste()
   /// This device's clipboard's change count as control was last let go, after which the other Mac's copy comes, text,
   /// files or a picture alike; nil before the first let go.
@@ -65,6 +67,11 @@ package final class VisitInput {
   /// it, never goes, nor one waiting for a late paste: control stopped, so nothing stays held there and nothing reaches
   /// a later session.
   package func input(_ message: InputMessage) {
+    // The up of a V whose paste sent nothing goes nowhere, as its down never went.
+    if case .key(let key) = message, !key.down, key.code == unsentPaste {
+      unsentPaste = nil
+      return
+    }
     guard case .letGo = message else {
       sentSinceLetGo = true
       if Self.movesOn(message) {
@@ -78,6 +85,7 @@ package final class VisitInput {
       return
     }
     late.drop()
+    unsentPaste = nil
     if waiting != nil {
       waiting = nil
       holds += 1
@@ -130,11 +138,15 @@ package final class VisitInput {
       }
       if step == .paste {
         send(.key(key))
+      } else if step == .missed {
+        unsentPaste = key.code
       }
       let held = waiting ?? []
       waiting = nil
       for next in held {
         switch next {
+        case .input(.key(let up)) where !up.down && up.code == unsentPaste:
+          unsentPaste = nil
         case .input(let message):
           if Self.movesOn(message) {
             late.drop()
@@ -215,12 +227,13 @@ package final class VisitInput {
   }
 
   // Whether the person moved on from a ⌘V waiting for a late paste: a press there, which may move the focus, or another
-  // key, which the paste would land after. A release, a move, a scroll or a modifier, as the ⌘ of another ⌘V, moves
+  // key or text typed, as a command's letter, which the paste would land after. A release, a move, a scroll or a modifier, as the ⌘ of another ⌘V, moves
   // nothing on.
   private static func movesOn(_ message: InputMessage) -> Bool {
     switch message {
     case .click(let click): click.down
     case .key(let key): key.down && !KeyCode.isModifier(key.code)
+    case .text: true
     default: false
     }
   }

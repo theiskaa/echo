@@ -13,10 +13,10 @@ extension Visit {
     return state.menu(current)
   }
 
-  /// The name of the menu named for this visit's Mac, while the visit is under way; nil once it ended or before a Mac
-  /// is open.
+  /// The name of the menu named for this visit's Mac, as the window names it, while the visit is under way; nil once it
+  /// ended or before a Mac is open. Read from what the window shows, so a menu following it hears each change.
   package var macMenuName: String? {
-    state.isEnded ? nil : state.opened?.name
+    shown.flatMap { $0.ended ? nil : $0.chrome.name }
   }
 
   /// The way out, as the toolbar's button names it: "Disconnect", or "Cancel" before the Mac let this one in; nil once

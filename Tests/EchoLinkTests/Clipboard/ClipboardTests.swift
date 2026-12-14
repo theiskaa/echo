@@ -87,6 +87,15 @@ final class ClipboardTests {
     #expect(clipboard.copied(asking: true, files: true) == .unusable)
   }
 
+  @Test("a copy that can't go, found by a look before any paste, still stops the first paste, and only that one")
+  func unusableFoundEarlier() {
+    let clipboard = clipboard()
+    copy("hunter2", as: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+    #expect(clipboard.copied(asking: false) == nil)
+    #expect(clipboard.copied(asking: true) == .unusable)
+    #expect(clipboard.copied(asking: true) == nil)
+  }
+
   @Test("a new copy that can't go stops the paste once, and the next paste is the other Mac's own; none stops none")
   func unusableStopsPasteOnce() {
     let clipboard = clipboard()
