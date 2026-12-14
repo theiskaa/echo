@@ -72,4 +72,13 @@ struct GapWatchTests {
     #expect(watch.shown(repair.0, repair.1) == nil)
     #expect(watch.shown(crop.0, crop.1) == nil)
   }
+
+  @Test("a key frame asked for on a still screen, over the same capture, ends no gap")
+  func sameCapture() {
+    var watch = GapWatch()
+    let first = Self.shown(id: 1, captured: 0, encoded: 10, received: 20, presented: 30)
+    let key = Self.shown(id: 2, captured: 0, encoded: 2_010, received: 2_020, presented: 2_030)
+    #expect(watch.shown(first.0, first.1) == nil)
+    #expect(watch.shown(key.0, key.1) == nil)
+  }
 }

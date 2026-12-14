@@ -101,4 +101,14 @@ struct HostMeasureTests {
     _ = measure.line(at: 2_000 * ms)
     #expect(measure.slow(late, handing: 90 * ms, handed: 150 * ms, waiting: 2) != nil)
   }
+
+  @Test("a frame whose encode alone took long is told, though it left at once")
+  func slowEncode() {
+    var measure = HostMeasure()
+    let ms = Self.millisecond
+    let frame = Self.frame(id: 1, capturedAt: 0, started: 2 * ms, encodedAt: 67 * ms)
+    measure.left(frame, handing: 68 * ms, handed: 69 * ms, waiting: 0)
+    let line = measure.slow(frame, handing: 68 * ms, handed: 69 * ms, waiting: 0)
+    #expect(line?.contains("encode=65 wait=1 handing=1") == true)
+  }
 }

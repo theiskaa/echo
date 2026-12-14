@@ -46,7 +46,8 @@ struct GapWatch {
     }
     let shown = Self.span(last.timing.presentedAt, timing.presentedAt)
     let source = Self.span(last.captured, record.capturedAt)
-    guard shown >= Self.longest, shown >= source + Self.late else {
+    // A key frame asked for on a still screen goes over the same capture: the screen waited on nothing.
+    guard source > 0, shown >= Self.longest, shown >= source + Self.late else {
       return nil
     }
     let before = last.timing

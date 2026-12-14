@@ -99,7 +99,9 @@ struct HostMeasure {
     let age = Self.span(frame.capturedAt, handed)
     // A sharpening step goes over an old capture, so its age says nothing of a wait.
     let old = !frame.isSharpening && age >= Self.slowAge
-    guard old || wait >= Self.slowStage || handover >= Self.slowStage, slowTold < Self.slowPerLine,
+    let encode = Self.span(notes.encodeStarted, frame.encodedAt)
+    let staged = encode >= Self.slowStage || wait >= Self.slowStage || handover >= Self.slowStage
+    guard old || staged, slowTold < Self.slowPerLine,
       let run
     else {
       return nil
@@ -107,7 +109,7 @@ struct HostMeasure {
     slowTold += 1
     let stages =
       "held=\(Self.milliseconds(Self.span(frame.capturedAt, notes.encodeStarted))) "
-      + "encode=\(Self.milliseconds(Self.span(notes.encodeStarted, frame.encodedAt))) wait=\(Self.milliseconds(wait)) "
+      + "encode=\(Self.milliseconds(encode)) wait=\(Self.milliseconds(wait)) "
       + "handing=\(Self.milliseconds(handover)) age=\(Self.milliseconds(age))"
     return
       "run=\(run) side=macframe gen=\(frame.generation) id=\(frame.id) key=\(frame.isKey ? 1 : 0) "
