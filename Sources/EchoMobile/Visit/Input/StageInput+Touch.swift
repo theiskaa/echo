@@ -226,12 +226,15 @@ extension StageInput {
   ///   - translation: Their movement since the last, in the stage's points.
   ///   - middle: Their middle, in the picture's own points.
   ///   - picture: The picture's size on the stage.
+  ///   - reach: The size the travel is scaled to the Mac by, where not the picture's: Trackpad mode's two fingers
+  ///     scroll as far as over the picture at Fit, zoomed or not, as a Mac's own trackpad does whatever the zoom.
   ///   - display: The shown display's size in the Mac's points.
   ///   - phase: Where the gesture is.
   func touchScroll(
     _ translation: CGPoint,
     at middle: CGPoint,
     picture: CGSize,
+    reach: CGSize? = nil,
     display: CGSize,
     phase: ScrollPhase
   ) {
@@ -246,7 +249,7 @@ extension StageInput {
       }
       tellPointer(at: middle, in: picture)
     }
-    for message in pointer.touchScroll(translation, picture: picture, display: display, phase: phase) {
+    for message in pointer.touchScroll(translation, picture: reach ?? picture, display: display, phase: phase) {
       send(message)
     }
     practised { $0.scrolled(by: hypot(translation.x, translation.y), at: $1) }

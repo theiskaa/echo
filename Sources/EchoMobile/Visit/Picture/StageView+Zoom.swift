@@ -650,6 +650,11 @@
       return (stands, layout)
     }
 
+    /// The picture's size at Fit, in the room it has at Fit, which may differ from the room it has zoomed.
+    var fitSize: CGSize {
+      laidOut(at: .fit, target: 1).1.size
+    }
+
     // The Mac is asked for what shows where a zoom past Fit, the pane's, comes to rest.
     private func ask(for landing: ZoomLanding) {
       guard let pane, let target = pane.zoomed else {

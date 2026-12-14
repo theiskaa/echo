@@ -7,8 +7,9 @@
   /// moved in the window, and each lift, with the touches' own times, which is what the fingers' count is kept by
   /// (``FingerGestures``): the stage's gestures each see only their own fingers, and none says when one lifts. It
   /// tells each finger's own places with their own times, every coalesced one, and where it lifted, which Trackpad
-  /// mode's stroke on the pad is decided by (``OneFinger``), and where each finger is, which the trackpad's lights
-  /// follow.
+  /// mode's stroke on the pad is decided by (``OneFinger``), where two fingers alone are, their middle and the spread
+  /// between them, which their pinch or scroll is decided by (``TwoFingerPan``), and where each finger is, which the
+  /// trackpad's lights follow.
   final class FingerWatch: UIGestureRecognizer {
     /// A finger landed, at this time.
     var landed: (Duration) -> Void = { _ in }
@@ -21,6 +22,9 @@
     /// A finger lifted, or its touch was cancelled: its touch, where and when, and whether it was cancelled. Told
     /// before its lift is counted.
     var ended: (ObjectIdentifier, FingerSample, Bool) -> Void = { _, _, _ in }
+    /// Two fingers alone are down: their middle in the watched view, the distance between them, and the time, told as
+    /// the second lands and as they move.
+    var paired: (CGPoint, CGFloat, Duration) -> Void = { _, _, _ in }
     /// Where each finger down is now in the watched view, by its touch, told as any lands, moves or lifts while
     /// ``placing`` says.
     var placed: ([ObjectIdentifier: CGPoint]) -> Void = { _ in }
@@ -43,6 +47,7 @@
         }
         landed(.seconds(touch.timestamp))
       }
+      pair(at: event.timestamp)
       place()
     }
 
@@ -60,6 +65,7 @@
       }
       let count = CGFloat(fingers.count)
       travelled(CGPoint(x: moved.x / count, y: moved.y / count), .seconds(event.timestamp))
+      pair(at: event.timestamp)
       place()
     }
 
@@ -100,6 +106,16 @@
     // One place of a finger, in the watched view, at its own time.
     private func sample(_ touch: UITouch) -> FingerSample {
       FingerSample(point: touch.location(in: view), time: .seconds(touch.timestamp))
+    }
+
+    // Where two fingers alone are, if they are.
+    private func pair(at time: TimeInterval) {
+      guard fingers.count == 2 else {
+        return
+      }
+      let points = fingers.map { $0.location(in: view) }
+      let middle = CGPoint(x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2)
+      paired(middle, hypot(points[0].x - points[1].x, points[0].y - points[1].y), .seconds(time))
     }
 
     /// Tells where the fingers down are again, though none moved, as when what their lights show changes.

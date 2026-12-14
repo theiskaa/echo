@@ -45,28 +45,38 @@
       !pointer.isHidden
     }
 
-    /// The drawn pointer takes the Mac's pointer's shape, its hot spot staying where it is.
+    /// The drawn pointer takes the Mac's pointer's shape, with its badge for a copy or a link, its hot spot staying
+    /// where it is.
     func look(_ shape: PointerShape) {
       guard shape != self.shape else {
         return
       }
       let look = CursorLook.look(shape)
-      let configuration = UIImage.SymbolConfiguration(pointSize: TouchLayout.cursor)
-      guard
-        let symbol = UIImage(systemName: look.symbol, withConfiguration: configuration)?
-          .withTintColor(UIColor(Palette.cursorInk), renderingMode: .alwaysOriginal)
-      else {
+      guard let symbol = Self.symbol(look.symbol, size: TouchLayout.cursor) else {
         return
       }
+      let badge = look.badge.flatMap { Self.symbol($0, size: TouchLayout.cursorBadge) }
+      let layout = CursorLook.layout(look, symbol: symbol.size, badge: badge?.size)
       self.shape = shape
-      let image = UIGraphicsImageRenderer(size: symbol.size)
-        .image { _ in symbol.draw(at: .zero) }
+      let image = UIGraphicsImageRenderer(size: layout.size)
+        .image { _ in
+          symbol.draw(at: .zero)
+          if let badge, let frame = layout.badge {
+            badge.draw(in: frame)
+          }
+        }
       CALayer.atOnce {
         pointer.contents = image.cgImage
         pointer.contentsScale = image.scale
-        pointer.bounds = CGRect(origin: .zero, size: symbol.size)
-        pointer.anchorPoint = look.hotSpot
+        pointer.bounds = CGRect(origin: .zero, size: layout.size)
+        pointer.anchorPoint = layout.anchor
       }
+    }
+
+    // An SF Symbol at a size, in the pointer's ink.
+    private static func symbol(_ name: String, size: CGFloat) -> UIImage? {
+      UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size))?
+        .withTintColor(UIColor(Palette.cursorInk), renderingMode: .alwaysOriginal)
     }
 
     /// The drawn pointer shows at `point` of the picture, or hides.

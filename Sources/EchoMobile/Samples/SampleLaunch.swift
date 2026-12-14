@@ -1,5 +1,6 @@
 #if DEBUG
   import CoreGraphics
+  import EchoWire
   import Foundation
 
   /// A debug build launched to draw one of the window's sample states in place of the app, read once from the launch's
@@ -15,9 +16,10 @@
   /// or follow it, as with Zoom to Type off; with `-lesson YES` the trackpad's lesson runs on it, and with `-left YES`
   /// its pad's corner stands on the left, with `-switch YES` the Mac it shows has two displays of one size, each kept
   /// at 100% about its own middle, and the stage switches between them every few seconds, and with `-slow YES` its
-  /// stand-in Mac answers three times slower, as over a slow link. `-pointing trackpad` or `-pointing touch` draws the
-  /// sample as fingers point so on the device, whatever its own way. A narrower window is approximate: the sample is
-  /// narrowed inside the device's whole window.
+  /// stand-in Mac answers three times slower, as over a slow link, and with `-cursor copy`, or another of the Mac's
+  /// pointer shapes by its number on the wire, its drawn pointer takes that shape. `-pointing trackpad` or `-pointing
+  /// touch` draws the sample as fingers point so on the device, whatever its own way. A narrower window is
+  /// approximate: the sample is narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
     let name: String
@@ -49,6 +51,8 @@
     let switching: Bool
     /// Whether the live stage's stand-in Mac answers three times slower.
     let slow: Bool
+    /// The shape the live stage's drawn pointer takes; nil for the arrow.
+    let cursor: PointerShape?
     /// How fingers point in the sample, "trackpad" or "touch"; nil for the device's own way.
     let pointing: String?
 
@@ -79,9 +83,22 @@
         left: arguments["left"] as? String == "YES",
         switching: arguments["switch"] as? String == "YES",
         slow: arguments["slow"] as? String == "YES",
+        cursor: (arguments["cursor"] as? String)
+          .flatMap { cursor(named: $0) },
         pointing: arguments["pointing"] as? String
       )
     }()
+
+    // The copy's and the link's pointers by name, any shape by its number on the wire.
+    private static func cursor(named name: String) -> PointerShape? {
+      switch name {
+      case "copy": .copy
+      case "link": .link
+      default:
+        UInt8(name)
+          .flatMap(PointerShape.init(rawValue:))
+      }
+    }
 
     // How many pixels down a screen of the shape asked for is taken to be.
     private static let shapeHeight = 1000.0

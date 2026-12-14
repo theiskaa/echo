@@ -4,7 +4,9 @@ import Foundation
 
 /// The coasting after a two-finger scroll's lift, which UIKit doesn't make: it ends the pan as the fingers lift, with
 /// the speed they had. The lift's speed decays as a scroll view's coast does, and goes to the Mac as momentum, as a Mac
-/// trackpad's coasting does; a new scroll ends it first, as fingers touching a Mac's trackpad do.
+/// trackpad's coasting does; a new scroll ends it first, as fingers touching a Mac's trackpad do. It keeps its own
+/// clock, which each step moves on by the time since the last but never by much more than a sixtieth, so a refresh the
+/// screen missed delays the coast a little rather than making it jump.
 nonisolated struct ScrollCoast: Equatable {
   // `UIScrollView.DecelerationRate.normal`: the share of its speed a scroll view's coast keeps each millisecond.
   private static let decay = 0.998
@@ -17,11 +19,17 @@ nonisolated struct ScrollCoast: Equatable {
   // Below this speed, in points a second, a lift doesn't coast and a coast ends: a sixth of a point a refresh at 60 Hz,
   // with 5 points of the coast left. Unmeasured.
   private static let slowest: CGFloat = 10
+  // The longest the coast's clock moves on in one step: a sixtieth and a quarter, room for a refresh's jitter. Trials
+  // weigh a sixtieth and a tenth, a quarter and a half.
+  private static let longestStep = slot * 1.25
   // The decay as a rate a second: the speed `t` seconds after the lift is the lift's times e^(rate × t).
   private static let rate = log(decay) * 1000
 
   private var velocity = CGPoint.zero
   private var lifted: Duration?
+  // The last step's time, on the lift's clock, and how long the coast has gone on its own.
+  private var lastStep: Duration?
+  private var played = Duration.zero
   private var slotsStart: Duration?
   private var lastSlot = -1
   // How far the coast has carried the content, as sent, in points.
@@ -65,7 +73,9 @@ nonisolated struct ScrollCoast: Equatable {
       return nil
     }
     lastSlot = slot
-    let kept = exp(Self.rate * ((now - lifted) / .seconds(1)))
+    played += min(now - (lastStep ?? lifted), Self.longestStep)
+    lastStep = now
+    let kept = exp(Self.rate * (played / .seconds(1)))
     guard Self.speed(velocity) * kept >= Self.slowest else {
       let ends = began
       stop()
@@ -104,6 +114,8 @@ nonisolated struct ScrollCoast: Equatable {
   mutating func stop() {
     velocity = .zero
     lifted = nil
+    lastStep = nil
+    played = .zero
     slotsStart = nil
     lastSlot = -1
     travelled = .zero

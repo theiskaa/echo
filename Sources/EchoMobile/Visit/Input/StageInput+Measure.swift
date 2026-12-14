@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoWire
 
 /// What the trackpad's strokes and coasts did, logged by a debug build alone, so trials on a device can be read
 /// afterwards (``PadMeasure``).
@@ -10,6 +11,22 @@ extension StageInput {
   ///   - time: When, on the touches' clock.
   func decided(_ decision: PadMeasure.Decision, at time: Duration) {
     measure { $0.decided(decision, at: time) }
+  }
+
+  /// The Mac's pointer took a shape, which arrived now.
+  ///
+  /// - Parameters:
+  ///   - shape: The shape.
+  ///   - time: When, on the touches' clock.
+  func shaped(_ shape: PointerShape, at time: Duration) {
+    measured { $0.shaped(shape, at: time) }
+  }
+
+  /// Two fingers' scroll began with this step.
+  ///
+  /// - Parameter travel: The step, in the stage's points.
+  func scrollBegan(by travel: CGPoint) {
+    measured { $0.scrolled(first: hypot(travel.x, travel.y)) }
   }
 
   /// Every finger lifted from the stage.

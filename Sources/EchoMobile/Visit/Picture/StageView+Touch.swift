@@ -40,6 +40,10 @@
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
       watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
+      watch.paired = { [weak self] middle, spread, time in
+        let scrolls = GestureOrder.twoFingersScroll(self?.pane?.input.touchMode ?? .touch)
+        self?.fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+      }
       watch.lifted = { [weak self, weak watch] time in
         self?.fingers.gestures.lifted(at: time)
         if watch?.isEmpty == true {
@@ -331,11 +335,10 @@
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
       switch pinch.state {
       case .began, .changed:
-        if fingers.gestures.pinched(pinch.scale, controlling: pane?.input.controlling == true) {
+        if fingers.gestures.pinches(controlling: pane?.input.controlling == true) {
           zoom(pinch, about: pinch.location(in: self))
         }
       case .ended, .cancelled, .failed:
-        fingers.gestures.pinchEnded()
         zoom(pinch, about: pinch.location(in: self))
       default:
         break
@@ -405,7 +408,7 @@
             reveal(point)
           }
         case .two(let step):
-          carryTwo(step, pan, velocity: reading?.velocity ?? .zero)
+          carryTwo(step, pan)
         case .swipeBegan:
           input.swipeBegan(.three)
         case .swipeMoved(let travel):
@@ -569,13 +572,15 @@
     }
 
     // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to
-    // their middle as it begins; a scroll its fingers lifted from after a flick coasts, and one another finger ended
-    // doesn't.
-    private func carryTwo(_ step: TwoFingerPan.Step, _ pan: UIPanGestureRecognizer?, velocity: CGPoint) {
+    // their middle as it begins; a scroll its fingers lifted from after a flick coasts, at the speed of their own last
+    // samples, and one another finger ended doesn't. On the trackpad the same stroke scrolls the Mac as far at Fit as
+    // zoomed; in Touch mode the page follows the fingers over the picture.
+    private func carryTwo(_ step: TwoFingerPan.Step, _ pan: UIPanGestureRecognizer?) {
       guard let input = pane?.input else {
         return
       }
       let size = canvas.bounds.size
+      let reach = input.touchMode == .trackpad ? fitSize : size
       switch step {
       case .swipeBegan:
         input.swipeBegan(.twoFromRightEdge)
@@ -585,9 +590,13 @@
         input.swipeEnded()
       case .scroll(let travel, let phase):
         let middle = pan?.location(in: canvas) ?? .zero
-        input.touchScroll(travel, at: middle, picture: size, display: display, phase: phase)
+        if phase == .began {
+          input.scrollBegan(by: travel)
+        }
+        input.touchScroll(travel, at: middle, picture: size, reach: reach, display: display, phase: phase)
         let now = Duration.seconds(CACurrentMediaTime())
-        if phase == .ended, pan != nil, input.touchLift(velocity, picture: size, display: display, at: now) {
+        let speed = fingers.gestures.twoSpeed()
+        if phase == .ended, pan != nil, input.touchLift(speed, picture: reach, display: display, at: now) {
           coaster.start(in: window?.windowScene)
         }
       }

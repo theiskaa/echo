@@ -94,6 +94,26 @@ struct OneFingerTests {
     #expect(finger.woke(at: .seconds(1)).isEmpty)
   }
 
+  @Test("a moving finger that comes to rest holds the pointer through its wobble, and its next move goes whole")
+  func restHoldsStill() {
+    var finger = landed(.free)
+    _ = finger.moved([sample(20, 0, at: 60)])
+    let rested = finger.moved([sample(20, 0, at: 80), sample(20, 0, at: 120)])
+    let wobble = finger.moved([sample(20.3, 0, at: 140), sample(19.8, 0.2, at: 160), sample(20.2, 0, at: 180)])
+    let onward = finger.moved([sample(23, 0, at: 200)])
+    #expect(rested.isEmpty)
+    #expect(wobble.isEmpty)
+    guard case .moved(let motion) = onward.first else {
+      Issue.record("the onward move moved nothing")
+      return
+    }
+    #expect(onward.count == 1)
+    #expect(abs(motion.travel.x - 3) < 0.0001 && abs(motion.travel.y) < 0.0001)
+    // Its speed is read over the rest, far below its last step's 150 points a second.
+    #expect(motion.speed < 50)
+    #expect(finger.lifted(sample(23.2, 0, at: 260), cancelled: false) == [.ended])
+  }
+
   private func landed(_ role: OneFinger.Role) -> OneFinger {
     var finger = OneFinger()
     finger.landed(sample(0, 0, at: 0), as: role)

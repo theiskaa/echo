@@ -95,6 +95,9 @@
           if sample.lesson {
             made.input.startLesson()
           }
+          if let cursor = sample.cursor {
+            made.showPointer(cursor)
+          }
           wantStill(of: made, inSight: cardInSight)
           if sample.frames {
             feed = SampleFeed(layer: made.metalLayer)

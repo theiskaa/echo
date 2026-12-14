@@ -34,7 +34,7 @@ struct PointerAccelerationTests {
   @Test("the gain rises on a curve, slowly at first and faster as the finger speeds up")
   func curve() {
     let speeds = stride(from: CGFloat(100), through: 1_200, by: 100)
-      .map(PointerAcceleration.gain(speed:))
+      .map { PointerAcceleration.gain(speed: $0) }
     let faster = speeds.dropFirst()
     let rises = zip(faster, speeds)
       .map { $0 - $1 }
@@ -51,18 +51,20 @@ struct PointerAccelerationTests {
     #expect(iPadPad == iPadPicture.width)
   }
 
-  @Test("one medium swipe across an upright phone's pad crosses about the whole display")
+  @Test("one medium swipe across an upright phone's pad crosses most of the display, and a fast one twice across")
   func mediumSwipe() {
-    let swipe = move(phonePad, speed: 500, room: phonePad)
-    #expect(abs(swipe / display.width - 1.13) < 0.01)
+    let medium = move(phonePad, speed: 500, room: phonePad)
+    let fast = move(phonePad, speed: PointerAcceleration.cross, room: phonePad)
+    #expect(abs(medium / display.width - 0.915) < 0.01)
+    #expect(abs(fast / display.width - 2) < 0.001)
   }
 
-  @Test("a slow aim moves the pointer about as far on the picture as the finger moved, on a phone and on an iPad")
+  @Test("a slow aim moves the pointer three quarters as far on the picture as the finger moved, on a phone and an iPad")
   func slowAim() {
     let phone = move(10, speed: 50, room: phonePad) * phonePicture.width / display.width
     let iPad = move(10, speed: 50, room: iPadPad) * iPadPicture.width / display.width
-    #expect(abs(phone - 10) < 0.1)
-    #expect(abs(iPad - 10) < 0.1)
+    #expect(abs(phone - 7.5) < 0.1)
+    #expect(abs(iPad - 7.5) < 0.1)
   }
 
   @Test("a swipe across the pad crosses as much of the display on a phone as on an iPad")
@@ -72,16 +74,22 @@ struct PointerAccelerationTests {
     #expect(abs(phone - iPad) < 0.001)
   }
 
-  @Test("each tracking speed goes a quarter farther than the one below it, the middle at the standard")
+  @Test("each tracking speed goes a quarter farther than the one below it on a fast swipe, a tenth on a slow aim")
   func trackingSpeed() {
-    let standard = move(10, speed: 50, room: phonePad)
-    let factors = TrackingSpeed.allCases.map { move(10, speed: 50, room: phonePad, tracking: $0) / standard }
     #expect(TrackingSpeed(step: 2) == .standard)
-    let above = factors.dropFirst()
-    let quarters = zip(above, factors)
-      .allSatisfy { abs($0 / $1 - 1.25) < 0.001 }
-    #expect(quarters)
-    #expect(abs(factors[2] - 1) < 0.001)
+    let slow = steps(speed: 50)
+    let fast = steps(speed: PointerAcceleration.cross)
+    #expect(slow.allSatisfy { abs($0 - 1.1) < 0.001 })
+    #expect(fast.allSatisfy { abs($0 - 1.25) < 0.001 })
+  }
+
+  @Test("at every tracking speed a faster finger goes farther, from the slow aim to the fast swipe")
+  func everySpeedRises() {
+    for tracking in TrackingSpeed.allCases {
+      let slow = PointerAcceleration.gain(speed: PointerAcceleration.aim, tracking: tracking)
+      let fast = PointerAcceleration.gain(speed: PointerAcceleration.cross, tracking: tracking)
+      #expect(fast > slow)
+    }
   }
 
   @Test("a step past either end of Settings' slider is the end")
@@ -93,6 +101,13 @@ struct PointerAccelerationTests {
   @Test("a room with no width moves the pointer nowhere")
   func noRoom() {
     #expect(move(10, speed: 50, room: 0) == 0)
+  }
+
+  // How much farther each tracking speed moves the pointer than the one below it, at a finger's speed.
+  private func steps(speed: CGFloat) -> [CGFloat] {
+    let moves = TrackingSpeed.allCases.map { move(10, speed: speed, room: phonePad, tracking: $0) }
+    return zip(moves.dropFirst(), moves)
+      .map { $0 / $1 }
   }
 
   // How far across, in the Mac's points, a finger's travel across moves the pointer.

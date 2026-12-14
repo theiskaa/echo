@@ -78,4 +78,19 @@ struct ScrollCoastTests {
     #expect(rule.isCoasting)
     #expect(sent.count == 60)
   }
+
+  @Test("a refresh the screen missed delays the coast a little and never makes it jump")
+  func missedRefreshDoesNotJump() throws {
+    var steady = ScrollCoast()
+    var missing = ScrollCoast()
+    _ = steady.lift(CGPoint(x: 0, y: 3_000), at: .zero)
+    _ = missing.lift(CGPoint(x: 0, y: 3_000), at: .zero)
+    let first = steady.step(at: sixtieth)
+    _ = missing.step(at: sixtieth)
+    let late = missing.step(at: sixtieth * 3)
+    let before = try #require(first)
+    let after = try #require(late)
+    #expect(after.dy < before.dy * 5 / 4 + 1)
+    #expect(after.dy > before.dy / 2)
+  }
 }
