@@ -244,18 +244,18 @@ struct StageKeysTests {
     #expect(sent.all.count == 5)
   }
 
-  @Test("Quit App sends a quick ⌘Q, also with ⌥ held, as ⌥Q is no remap")
-  func quitAppSendsCommandQ() throws {
+  @Test("Spotlight chosen with the pointer while ⌃ is held goes as ⌘Space alone, ⌃ held again after it")
+  func spotlightIsolated() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    _ = keys.began(.test(leftOption, option))
-    keys.sendCommand(KeyCode.q)
+    _ = keys.began(.test(leftControl, control))
+    keys.sendCommand(KeyCode.space)
     #expect(
       try sent.all == [
-        key(KeyCode.leftOption, down: true, .option),
-        key(KeyCode.leftCommand, down: true, [.option, .command]),
-        key(KeyCode.q, down: true, [.option, .command]),
-        key(KeyCode.q, down: false, [.option, .command]), key(KeyCode.leftCommand, down: false, .option),
+        key(KeyCode.leftControl, down: true, .control), key(KeyCode.leftControl, down: false),
+        key(KeyCode.leftCommand, down: true, .command), key(KeyCode.space, down: true, .command),
+        key(KeyCode.space, down: false, .command), key(KeyCode.leftCommand, down: false),
+        key(KeyCode.leftControl, down: true, .control),
       ]
     )
   }

@@ -3,8 +3,10 @@ import EchoWire
 
 /// ⌥Tab and ⌥Space, which reach Echo, go to the Mac as ⌘Tab and ⌘Space, which iPadOS keeps for its own app switcher and
 /// Spotlight. From the remap until ⌥ comes up the Mac holds ⌘ in ⌥'s place, as a person's ⌘ held there would be: more
-/// Tabs step through its switcher, ⇧Tab steps back, Q quits the app picked, and letting go of ⌥ picks it. A key other
-/// than Tab or Space pressed with ⌥ before a remap goes as it is.
+/// Tabs step through its switcher, ⇧Tab steps back, Q quits the app picked with ⌘ alone, so a ⇧ or ⌃ held never makes
+/// it log out or lock the Mac, and letting go of ⌥ picks it. Only a hardware keyboard's ⌥ remaps: the keys row's ⌥ with
+/// its Tab or Space is the chord the person spelled out, and goes as it is. A key other than Tab or Space pressed with
+/// ⌥ before a remap goes as it is.
 nonisolated struct SwitcherRemap: Equatable {
   private static let starters: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   private static let optionKeys: Set<UInt16> = [KeyCode.leftOption, KeyCode.rightOption]
@@ -26,21 +28,23 @@ nonisolated struct SwitcherRemap: Equatable {
 
   /// What a key sends to the Mac.
   ///
-  /// - Parameter key: The key, with the modifiers it goes with.
+  /// - Parameters:
+  ///   - key: The key, with the modifiers it goes with.
+  ///   - fromKeyboard: Whether a hardware keyboard pressed it, rather than the keys row or the on-screen keyboard.
   /// - Returns: The keys to send, in order: none, itself, or itself with ⌥ and ⌘ swapped around it.
-  mutating func key(_ key: Key) -> [Key] {
+  mutating func key(_ key: Key, fromKeyboard: Bool = true) -> [Key] {
     let isOption = Self.optionKeys.contains(key.code)
-    if isOption, key.down {
+    if isOption, fromKeyboard, key.down {
       options.insert(key.code)
-    } else if isOption {
+    } else if isOption, fromKeyboard {
       options.remove(key.code)
     }
     guard remapping else {
-      return starts(key) ? begin(key) : [key]
+      return starts(key, fromKeyboard: fromKeyboard) ? begin(key) : [key]
     }
     // While the Mac holds ⌘ for the ⌥ keys, theirs and the left ⌘'s own presses aren't sent, until the last ⌥ is up.
     if isOption {
-      guard !key.down, options.isEmpty else {
+      guard fromKeyboard, !key.down, options.isEmpty else {
         return []
       }
       remapping = false
@@ -51,7 +55,8 @@ nonisolated struct SwitcherRemap: Equatable {
       return []
     }
     let modifiers = key.modifiers.subtracting(.option)
-    return Self.keys(key.code, down: key.down, modifiers.union(.command))
+      .union(.command)
+    return Self.keys(key.code, down: key.down, key.code == KeyCode.q ? .command : modifiers)
   }
 
   /// Whether a key, pressed with ⌥, is one the remaps send with ⌘: Tab or Space.
@@ -69,9 +74,11 @@ nonisolated struct SwitcherRemap: Equatable {
     remapping = false
   }
 
-  // Whether a key starts a remap: Tab or Space going down with ⌥, and with neither ⌘ nor ⌃.
-  private func starts(_ key: Key) -> Bool {
+  // Whether a key starts a remap: Tab or Space going down with ⌥, and with neither ⌘ nor ⌃, pressed on a hardware
+  // keyboard or while one holds ⌥.
+  private func starts(_ key: Key, fromKeyboard: Bool) -> Bool {
     isOn && key.down && Self.starters.contains(key.code) && key.modifiers.contains(.option)
+      && (fromKeyboard || !options.isEmpty)
       && key.modifiers.isDisjoint(with: [.command, .control])
   }
 

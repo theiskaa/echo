@@ -88,12 +88,9 @@ extension StageInput {
       // The window's own: nothing goes to the Mac.
       break
     }
-    // A command chosen on the panel, tapped or lifted on, goes, and may move the Mac's focus from where waiting text
-    // was typed for.
+    // A command chosen on the panel, tapped or lifted on, goes.
     if let command = keys.takeCommand() {
-      forgetTail()
-      typedMayMove()
-      toggles(keys.run(command))
+      run(command)
     }
     keys.armPanel(now: time)
   }

@@ -600,7 +600,7 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
-  /// A menu item that sends the Mac a key with ⌘, as Switch Apps, Spotlight and Quit App
+  /// A menu item that sends the Mac a key with ⌘, as Switch Apps and Spotlight
   /// (``StageKeys/sendCommand(_:)``), which may move the Mac's focus from where waiting text was typed for.
   ///
   /// - Parameter code: The key.
@@ -611,6 +611,19 @@ final class StageInput {
     forgetTail()
     typedMayMove()
     keys.sendCommand(code)
+  }
+
+  /// One of the Mac's commands, from the panel over the pad or the menu (``StageKeys/run(_:)``), which may move the
+  /// Mac's focus from where waiting text was typed for.
+  ///
+  /// - Parameter command: The command.
+  func run(_ command: MacCommand) {
+    guard controlling else {
+      return
+    }
+    forgetTail()
+    typedMayMove()
+    keys.run(command)
   }
 
   /// The trackpad's lesson begins at its first step, unless it runs already.

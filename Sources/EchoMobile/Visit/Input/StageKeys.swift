@@ -6,9 +6,10 @@ import EchoWire
 /// The keyboard on the stage, from whichever view takes the keys: each press it sees comes here, and it says what the
 /// press did. The modifier keys are followed whenever a view takes the keys, watching too, so as control starts the
 /// ones held go down on the Mac, as it never saw them go down. While controlling only ⌘V goes on to the system, which
-/// makes it the paste that reads what was copied here. The menu's items that send a key with ⌘ go with the modifiers
-/// held alone, as a latch left on the keys row must never turn Quit App into logging out. The on-screen keyboard's
-/// Delete held goes as one held Delete (``DeleteRun``), whose up goes before any other key.
+/// makes it the paste that reads what was copied here. A named command, from the menu or the panel, goes with its own
+/// modifiers alone, whatever is held or latched, so nothing held ever turns Quit App into locking the Mac or logging
+/// out. The on-screen keyboard's Delete held goes as one held Delete (``DeleteRun``), whose up goes before any other
+/// key.
 ///
 /// The keys of the hardware keyboard, the keys row and the on-screen keyboard go one way: the remaps first
 /// (``SwitcherRemap``), then the keys held (``HeldKeys``), modifiers among them, which make a key pressed from two
@@ -340,16 +341,15 @@ final class StageKeys {
     shortcutCatch.menu(held: reader.held, shortcut: choice().shortcut)
   }
 
-  /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab and Quit App ⌘Q. Switch Apps' and
-  /// Spotlight's own keys, the key with ⌥, take the press before any view sees it, so chosen by that key, ⌥ held and
-  /// remapped, the key goes as it would have gone, through the remaps, down and at once up, and its own up, if it
-  /// comes, is swallowed. Chosen otherwise, a quick ⌘ press of the key goes. Either goes with the modifiers held on a
-  /// hardware keyboard alone, never the row's latches, which it leaves as they were; Switch Apps from the row ends
-  /// first.
+  /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab and Spotlight ⌘Space. Their own keys, the
+  /// key with ⌥, take the press before any view sees it, so chosen by that key, ⌥ held and remapped, the key goes as it
+  /// would have gone, through the remaps, down and at once up, and its own up, if it comes, is swallowed. Chosen
+  /// otherwise, a quick ⌘ press of the key goes with ⌘ alone (``isolated(_:_:)``), the row's latches left as they
+  /// were; Switch Apps from the row ends first.
   ///
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
-    guard let input else {
+    guard isControlling else {
       return
     }
     endDelete()
@@ -363,16 +363,12 @@ final class StageKeys {
       }
       return
     }
-    let command = modifiers.union(.command)
-    let chord = [
-      Key(code: KeyCode.leftCommand, down: true, modifiers: command),
-      Key(code: code, down: true, modifiers: command),
-      Key(code: code, down: false, modifiers: command),
-      Key(code: KeyCode.leftCommand, down: false, modifiers: modifiers),
-    ]
-    for key in chord.compactMap(\.self) {
-      input.input(.key(key))
-      sent(.key(key))
+    isolated(.command) { chord in
+      for down in [true, false] {
+        if let key = Key(code: code, down: down, modifiers: chord) {
+          go(key)
+        }
+      }
     }
   }
 
@@ -489,22 +485,31 @@ final class StageKeys {
     row.takeCommand()
   }
 
-  /// One of the Mac's commands goes (``KeyRowPresses/run(_:held:)``): the modifiers into its chord, its letter typed,
-  /// then the modifiers back.
+  /// One of the Mac's commands goes, from the panel or the menu: Switch Apps from the row ends and a modifier held once
+  /// on the row is used up first, then the command goes with exactly its own modifiers (``isolated(_:_:)``), its
+  /// letter typed as the Mac's layout types it, or Switch App's Tab. It goes once, and is never the control shortcut.
   ///
   /// - Parameter command: The command.
-  /// - Returns: What its keys did: ``Outcome/toggle`` when they were the control shortcut.
-  @discardableResult
-  func run(_ command: MacCommand) -> Outcome {
+  func run(_ command: MacCommand) {
+    guard isControlling else {
+      return
+    }
     endDelete()
     repeater.stop()
-    let press = row.run(command, held: reader.held)
-    let outcome = sendRow(press.before)
-    if outcome != .toggle, isControlling, let letter = press.letter.flatMap(TypedText.init) {
-      type(letter)
+    sendRow(row.interrupt(held: reader.held))
+    sendRow(row.use(held: reader.held))
+    let (letter, modifiers) = MacCommandKeys.chord(command)
+    isolated(modifiers) { chord in
+      if let letter = letter.flatMap({ TypedText(String($0)) }) {
+        type(letter)
+        return
+      }
+      for down in [true, false] {
+        if let key = Key(code: KeyCode.tab, down: down, modifiers: chord) {
+          go(key)
+        }
+      }
     }
-    let after = sendRow(press.after)
-    return outcome == .toggle ? outcome : after
   }
 
   /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
@@ -685,7 +690,7 @@ final class StageKeys {
     guard let key, isControlling else {
       return
     }
-    for remapped in remaps.key(key) {
+    for remapped in remaps.key(key, fromKeyboard: source == .keyboard) {
       let remapsOwn = remapped.code != key.code
       let isModifier = KeyCode.isModifier(remapped.code)
       let repeating = !isModifier && repeats && remapped.modifiers == key.modifiers
@@ -716,13 +721,56 @@ final class StageKeys {
     guard isControlling else {
       return
     }
-    for remapped in remaps.key(key) where remapped.code == key.code {
+    for remapped in remaps.key(key, fromKeyboard: false) where remapped.code == key.code {
       if let up = Key(code: remapped.code, down: false, modifiers: remapped.modifiers) {
         go(up)
       }
       go(remapped)
     }
   }
+
+  // A named command goes with exactly its own modifiers, whatever is held here or latched on the row: each modifier
+  // key down on the Mac that it doesn't use comes up, the left key of each it needs and nothing holds goes down, its
+  // keys go with `chord` alone, then each goes back as it was. So a ⌃ or ⇧ held never turns Quit App into locking the
+  // Mac or Undo into Redo, and every hold is held there again after it, as the keys held still say.
+  private func isolated(_ chord: Modifiers, _ command: (Modifiers) -> Void) {
+    let before = held.down.filter { ModifierKeys.sides[$0] != nil }
+    let lifted = before.filter { !chord.isSuperset(of: ModifierKeys.sides[$0] ?? []) }
+    let pressed = Self.leftModifiers.filter { chord.contains($0.modifier) }
+      .map(\.code)
+      .filter { code in !before.contains { ModifierKeys.sides[$0] == ModifierKeys.sides[code] } }
+    var down = Set(before)
+    let flip = { (code: UInt16, isDown: Bool) in
+      if isDown {
+        down.insert(code)
+      } else {
+        down.remove(code)
+      }
+      let modifiers = down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) }
+      if let key = Key(code: code, down: isDown, modifiers: modifiers) {
+        self.go(key)
+      }
+    }
+    for code in lifted {
+      flip(code, false)
+    }
+    for code in pressed {
+      flip(code, true)
+    }
+    command(chord)
+    for code in pressed.reversed() {
+      flip(code, false)
+    }
+    for code in lifted.reversed() {
+      flip(code, true)
+    }
+  }
+
+  // The left key of each modifier, which a command presses when nothing holds it.
+  private static let leftModifiers: [(code: UInt16, modifier: Modifiers)] = [
+    (KeyCode.leftControl, .control), (KeyCode.leftOption, .option), (KeyCode.leftShift, .shift),
+    (KeyCode.leftCommand, .command),
+  ]
 
   // A key goes to the Mac as it is.
   private func go(_ key: Key) {

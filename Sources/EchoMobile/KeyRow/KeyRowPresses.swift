@@ -626,33 +626,6 @@ nonisolated struct KeyRowPresses {
     return chosen
   }
 
-  /// One of the Mac's commands goes with its own modifiers alone: the row's others come up and the ones it needs go
-  /// down, its letter is typed, then the row's modifiers go back as they stand once a once is used up. So ⇧ latched or
-  /// locked never turns Undo into Redo, and the Mac refuses a letter that would lock it or log out of it whatever a
-  /// hardware keyboard holds. Switch Apps ends first.
-  ///
-  /// - Parameters:
-  ///   - command: The command.
-  ///   - held: The modifiers a hardware keyboard holds.
-  /// - Returns: How it goes.
-  mutating func run(_ command: MacCommand, held: Modifiers) -> MacCommandPress {
-    let (letter, with) = MacCommandKeys.chord(command)
-    var before = interrupt(held: held)
-    let row = modifiers
-    // The row presses what the chord needs and a hardware keyboard doesn't hold.
-    let during = with.subtracting(held)
-      .union(row.intersection(with))
-    before += flips(from: row, to: during, held: held)
-    if letter == nil {
-      before += tap(KeyCode.tab, during.union(held))
-    }
-    for key in latches.keys {
-      latches[key]?.use()
-    }
-    let after = flips(from: during, to: modifiers, held: held)
-    return MacCommandPress(before: before, letter: letter.map(String.init), after: after)
-  }
-
   /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
   /// the F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger; a
   /// hardware keyboard's keys all repeat, as a Mac's do.

@@ -25,6 +25,11 @@ nonisolated struct HeldKeys: Equatable {
     holders[code] != nil
   }
 
+  /// The keys down on the Mac, in code order.
+  var down: [UInt16] {
+    holders.keys.sorted()
+  }
+
   /// Whether a source holds a key.
   ///
   /// - Parameters:
