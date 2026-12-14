@@ -103,19 +103,14 @@ struct MobileToolbar: ToolbarContent {
   // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
   // room first where its words are a little shorter than the name, as its dot and gap don't shrink. Beside Watch ·
   // Control as one button, and on a bar of the middle width, the name always stands over the state: asked for on one
-  // line, the bar gives them their room before the controls and leaves the controls out.
+  // line, the bar gives them their room before the controls and leaves the controls out. Where the Mac stands, as
+  // between Watching and Controlling, swaps in its place, the name still.
   private var title: some View {
     HStack(spacing: MainLayout.headerGap) {
-      // Where the Mac stands changes softly, as between Watching and Controlling: the words before and after
-      // cross-fade.
-      ZStack(alignment: .leading) {
-        ViewThatFits(in: .horizontal) {
-          HeaderTitle(header: bar, stacked: layout.stacked)
-            .fixedSize()
-          HeaderTitle(header: bar, stacked: layout.stacked)
-        }
-        .id(bar.status)
-        .transition(.opacity)
+      ViewThatFits(in: .horizontal) {
+        HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true)
+          .fixedSize()
+        HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true)
       }
       .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
       if let saving = bar.saving {

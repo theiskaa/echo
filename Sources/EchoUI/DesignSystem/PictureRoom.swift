@@ -1,16 +1,16 @@
 import SwiftUI
 
 /// The room the Mac's picture has, with what stands at its foot: the keys row, the strip of typed text over it, and
-/// Echo's own keyboard under them. The strip takes none of the picture's room, so it never fits the picture afresh:
-/// where the room has the height, the block makes way for it, the picture ``gap`` above the strip as above the row, the
-/// same with no row under the strip, and where it hasn't, the strip stands over the picture's foot, which the lift
-/// reckons with. At Fit the picture's room ends ``gap`` above the row, so the picture fits and centres above the row
-/// with nothing of it covered or cut, whatever the display's shape, and has the whole room again once the row goes. A
-/// keyboard takes none of the room: it comes and goes with every field, and each new fit starts the Mac's picture
-/// afresh, so the picture keeps the fit it has and rises clear of the keyboard instead. At 100% the picture has the
-/// whole room and scrolls clear of what stands at its foot. At Fit the picture stands at the room's top only where a
-/// deck stands under it (``DeckRule``), a keyboard is up, or a rail stands beside it; anywhere else it and the row
-/// under it are one block, centred in the room. Pure.
+/// Echo's own keyboard under them. The strip takes none of the picture's room and never moves the picture: where the
+/// margin under the picture has the height, the strip stands ``gap`` under it and the row goes down under the strip,
+/// the same with no row under the strip, and where it hasn't, the row stays at the room's foot and the strip stands
+/// over the picture's foot, which the lift reckons with. At Fit the picture's room ends ``gap`` above the row, so the
+/// picture fits and centres above the row with nothing of it covered or cut, whatever the display's shape, and has the
+/// whole room again once the row goes. A keyboard takes none of the room: it comes and goes with every field, and each
+/// new fit starts the Mac's picture afresh, so the picture keeps the fit it has and rises clear of the keyboard
+/// instead. At 100% the picture has the whole room and scrolls clear of what stands at its foot. At Fit the picture
+/// stands at the room's top only where a deck stands under it (``DeckRule``), a keyboard is up, or a rail stands beside
+/// it; anywhere else it and the row under it are one block, centred in the room. Pure.
 public struct PictureRoom: Equatable, Sendable {
   /// Between the picture's card and the keys row under it: the card's inset from the window's edges, so the card
   /// stands as clear of the row as of them.
@@ -130,8 +130,8 @@ public struct PictureRoom: Equatable, Sendable {
 
   /// How far the keys row rises at Fit from where it rests, at the room's foot or on a keyboard, to stand ``gap``
   /// under a picture centred with it, with the strip over it between the two; with no row, how far the strip rises to
-  /// stand ``gap`` under the picture itself. Zero where the picture stands at the top, where the strip leaves the block
-  /// no room to rise, and while neither shows.
+  /// stand ``gap`` under the picture itself. Zero where the picture stands at the top, where the margin under the
+  /// picture has no room for the strip, and while neither shows.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
   /// - Returns: How far, in points.
@@ -156,18 +156,16 @@ public struct PictureRoom: Equatable, Sendable {
     return room
   }
 
-  // Where a block of a picture `height` tall and what stands under it starts, centred in the room above what a
-  // keyboard takes: the row a gap under the picture with the strip over the row, or the strip alone a gap under it.
-  // Where the strip leaves no margin, at the room's top, the strip over the picture's foot; nil where the picture and
-  // the row alone are taller than that room.
+  // Where a block of a picture `height` tall and the row a gap under it starts, centred in the room above what a
+  // keyboard takes; nil where the two are taller than that room. The strip moves nothing of it: it takes the margin
+  // under the picture, the row going down by as much, and where the margin is short, the picture's foot.
   private func blockTop(height: CGFloat) -> CGFloat? {
     let block = height + (row.map { $0 + Self.gap } ?? .zero)
     let above = whole.height - keyboard
     guard block <= above else {
       return nil
     }
-    let strip = strip > .zero ? strip + (row == nil ? Self.gap : .zero) : .zero
-    let margin = max(.zero, (above - block - strip) / 2)
+    let margin = (above - block) / 2
     return margin.rounded()
   }
 }

@@ -155,8 +155,22 @@ struct ViewerPresenterPictureTests {
     let state = chrome(.reconnecting(.sample())) { $0.mode = .controlling }
     #expect(state.hasPicture)
     #expect(state.mode == .watching)
-    #expect(!state.canControl)
     #expect(state.reconnecting == ViewerWords.reconnecting)
+  }
+
+  @Test("a pause leaves Watch · Control as it was while control comes back, and Control waits for the picture else")
+  func pauseKeepsTheChoice() {
+    let live = chrome(.connected(.sample())) { $0.mode = .controlling }
+    let returning = chrome(.reconnecting(.sample())) { $0.mode = .controlling }
+    #expect(returning.canControl == live.canControl)
+    #expect(returning.chosen == live.chosen)
+    var silent = Watching.sample()
+    silent.silent = true
+    let quiet = chrome(.connected(silent)) { $0.mode = .controlling }
+    #expect(quiet.canControl == live.canControl)
+    #expect(quiet.chosen == live.chosen)
+    #expect(!chrome(.reconnecting(.sample())) { $0.mode = .watching }.canControl)
+    #expect(!chrome(.reconnecting(.sample(.watchOnly))) { $0.mode = .controlling }.canControl)
   }
 
   @Test("control comes back only to a picture that paused while controlling a Mac that allows it, and shows so")
@@ -191,7 +205,6 @@ struct ViewerPresenterPictureTests {
     #expect(paused.status == ViewerWords.reconnectingState)
     #expect(paused.reconnecting == nil)
     #expect(paused.mode == .watching)
-    #expect(!paused.canControl)
     #expect(chrome(.reconnecting(.sample())) { $0.reconnectingShown = false }.reconnecting == nil)
     #expect(chrome(.connected(silent)).reconnecting == ViewerWords.reconnecting)
     #expect(!chrome(.connected(.sample())).dimmed)

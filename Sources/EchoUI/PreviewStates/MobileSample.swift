@@ -83,7 +83,8 @@
     /// taps click, and shows the live stage's lesson where it has one.
     ///
     /// - Parameters:
-    ///   - scale: The live stage's scale.
+    ///   - scale: The live stage's scale, which the bar's Fit and 100% show as the product's does.
+    ///   - between: Whether the live stage's zoom is neither Fit nor 100%, so the bar shows neither chosen.
     ///   - presses: How many taps clicked on the live stage's trackpad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
@@ -94,6 +95,7 @@
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
+      between: Bool = false,
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
@@ -106,6 +108,8 @@
         scaled.picture?.lift = lift
       }
       scaled.picture?.chrome.scale = scale
+      scaled.bar?.controls?.scale = scale
+      scaled.bar?.controls?.between = between
       scaled.picture?.padPresses = presses
       scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight
       scaled.picture?.zoomedPad = scale == .fit ? nil : zoomedPad

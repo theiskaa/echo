@@ -25,8 +25,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var windowInsets = EdgeInsets()
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
-  // The keys row's height, as it last laid out.
-  @State private var rowHeight: CGFloat?
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
@@ -203,7 +201,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       ) {
         picture
       }
-      .animation(reduceMotion ? nil : Motion.slide, value: showsSlot)
+      // On the change's own curve where it comes with one, as Echo's keyboard's beside the rail, else on the slide.
+      .transaction(value: showsSlot) { change in
+        change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
+      }
       .opacity(showsPicture ? 1 : 0)
       .accessibilityHidden(!showsPicture)
       keyRow
@@ -244,7 +245,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           .coordinateSpace(KeyRowLayout.room)
           .frame(width: stand.rail.width, height: stand.rail.height)
           .offset(x: stand.rail.minX, y: stand.rail.minY)
-          .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
+          // On the curve Echo's keyboard comes and goes on, which the keys row it hands its keys to rides.
+          .transaction(value: keyboardRoom > .zero) { change in
+            change.animation = reduceMotion ? Motion.reduced : change.animation
+          }
         }
         .ignoresSafeArea()
     }
@@ -318,8 +322,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
   // may control, the watching bar in the row's place, which Take Control turns into the row; where the trackpad under
-  // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. Its height is
-  // its own, measured as it lays out, and the bar's is the row's, so the picture's room is the same for both.
+  // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. While they
+  // control with the row away, as with a hardware keyboard or Never, the place stands empty (``KeySlotRule``). It is
+  // the row's height whatever stands in it, as the bar's is, so the picture's room is the same for all three. Beside
+  // the rail the row comes and goes with Echo's keyboard, on its curve.
   @ViewBuilder private var keyRow: some View {
     if showsSlot {
       KeyRowSlot(
@@ -329,13 +335,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         send: { send(.keys($0)) },
         take: { send(.main(.viewer(.control))) }
       )
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.height
-      } action: { height in
-        rowHeight = height
-      }
-      .transition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
+      .frame(height: slotHeight)
+      .transition(
+        stand == nil
+          ? AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
+          : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+      )
     }
+  }
+
+  // The keys row's height at the person's text size, which the watching bar and an empty place take too.
+  private var slotHeight: CGFloat {
+    KeyRowFit.height(key: scaledKey)
   }
 
   // The watching bar while it stands in the keys row's place: under the bar, not beside the rail, which holds Take
@@ -356,9 +367,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: as far above Echo's
-  // own keyboard, or the room's foot, as it stands above the row, and at Fit where the picture is centred in the room,
-  // ``PictureRoom/gap`` under it, the two one block, as the row stands.
+  // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: in the row's empty
+  // place where that stands, else as far above Echo's own keyboard, or the room's foot, as it stands above the row,
+  // and at Fit where the picture is centred in the room, ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder private var loneStrip: some View {
     if !showsRow, let strip {
       strip
@@ -368,17 +379,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // How far the strip with no keys row under it rises at Fit into the picture's block.
+  // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
+  // the picture where no place stands.
   private var stripRise: CGFloat {
-    guard fitsRoom, restsAtFit, !showsSlot else {
+    guard fitsRoom, restsAtFit else {
       return .zero
     }
     return room.rowRise(display: state.picture?.shape ?? .zero)
   }
 
-  // How much of the room over the row the strip takes while it shows, with the lift under it.
+  // How much of the room over the row the strip takes while it shows, with the lift under it: none in the row's empty
+  // place, which it stands in.
   private var stripRoom: CGFloat {
-    state.strip == nil ? .zero : stripHeight + KeyRowLayout.lift
+    state.strip == nil || slotEmpty ? .zero : stripHeight + KeyRowLayout.lift
+  }
+
+  // Whether the keys row's place stands with nothing in it.
+  private var slotEmpty: Bool {
+    showsSlot && !showsRow && (watchingBar == nil || deckTakes)
   }
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
@@ -415,7 +433,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   private var room: PictureRoom {
     PictureRoom(
       whole: wholeRoom,
-      row: showsSlot ? rowHeight : nil,
+      row: showsSlot ? slotHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
@@ -442,23 +460,32 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.keys != nil && (stand == nil || keyboardRoom > .zero)
   }
 
-  // Whether the keys row's place shows at the picture's foot: with the row, or with the watching bar in its place.
+  // Whether the keys row's place shows at the picture's foot, alike watching and controlling a Mac the person may
+  // control (``KeySlotRule``).
   private var showsSlot: Bool {
-    showsRow || watchingBar != nil && !deckTakes
+    KeySlotRule.stands(row: showsRow, controllable: controllable, underBar: stand == nil, deck: deckStands)
+  }
+
+  // Whether the person may control the visit's Mac: watching it with Take Control at hand, or controlling it, also
+  // while control comes back with a paused picture.
+  private var controllable: Bool {
+    state.picture?.watching != nil || state.picture?.chrome.chosen == .controlling
   }
 
   // Whether the trackpad under the picture holds Take Control while the person watches, the keys row standing dimmed
-  // in its place, so taking control moves nothing (``PictureRoom/hasDeck(display:)``). The picture's card takes this
-  // same answer for the pad it draws while watching, so Take Control stands in exactly one of the two places. The room
-  // is asked with the row's place in it, as the deck stands the same with the row or the bar in it, and by the shape
-  // the room is laid out by, zoomed past Fit as at it.
+  // in its place, so taking control moves nothing. The picture's card takes this same answer for the pad it draws
+  // while watching, so Take Control stands in exactly one of the two places.
   private var deckTakes: Bool {
-    guard watchingBar != nil else {
-      return false
-    }
+    watchingBar != nil && deckStands
+  }
+
+  // Whether the trackpad stands under the picture (``PictureRoom/hasDeck(display:)``). The room is asked with the row's
+  // place in it at the row's own height, as the deck stands the same with the row, the bar or nothing in it, from the
+  // first frame, and by the shape the room is laid out by, zoomed past Fit as at it.
+  private var deckStands: Bool {
     let room = PictureRoom(
       whole: wholeRoom,
-      row: rowHeight,
+      row: slotHeight,
       rail: stand?.side,
       deck: state.picture?.trackpadRoom ?? false
     )
