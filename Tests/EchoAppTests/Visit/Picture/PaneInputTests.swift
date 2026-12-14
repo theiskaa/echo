@@ -5,6 +5,7 @@ import EchoWire
 import Testing
 
 @testable import EchoApp
+@testable import EchoHost
 @testable import EchoLink
 @testable import EchoUI
 
@@ -275,6 +276,7 @@ struct PaneInputTests {
     routing.foreign(try #require(Key(code: KeyCode.leftShift, down: false, modifiers: [])))
     let up = try #require(Key(code: KeyCode.delete, down: false, modifiers: []))
     #expect(Array(recorder.all.dropFirst(sent)) == [.key(down), .key(up)])
+    #expect(heldThere(recorder) == InputState())
     routing.end()
   }
 
@@ -395,7 +397,63 @@ struct PaneInputTests {
     routing.caught(up, isPaste: false)
     routing.caught(commandUp, isPaste: false)
     #expect(Array(recorder.all.dropFirst(sent)) == [.key(command), .key(down), .key(up), .key(commandUp)])
+    #expect(heldThere(recorder) == InputState())
     routing.end()
+  }
+
+  @Test("⌘ kept back by ⌘Esc and let go in another app's panel never goes down later with a key the other ⌘ modifies")
+  func withheldLetGoInAPanel() throws {
+    let (routing, picture, _, recorder) = try takenByShortcut()
+    picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    routing.foreign(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: [])))
+    let right = try #require(Key(code: KeyCode.rightCommand, down: true, modifiers: .command))
+    let down = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
+    routing.caught(right, isPaste: false)
+    routing.caught(down, isPaste: false)
+    routing.caught(try #require(Key(code: KeyCode.c, down: false, modifiers: .command)), isPaste: false)
+    routing.caught(try #require(Key(code: KeyCode.rightCommand, down: false, modifiers: [])), isPaste: false)
+    #expect(heldThere(recorder) == InputState())
+    routing.end()
+  }
+
+  @Test("⌘ kept back by ⌘Esc never goes with Shift pressed after it, so a Shift-click after ⌘ comes up is no ⌘-click")
+  func withheldNeverRidesAnotherModifier() throws {
+    let (routing, picture, _, recorder) = try takenByShortcut()
+    picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    let sent = recorder.all.count
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: [.shift, .command]))
+    routing.caught(shift, isPaste: false)
+    routing.caught(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: .shift)), isPaste: false)
+    let shiftThere = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
+    #expect(Array(recorder.all.dropFirst(sent)) == [.key(shiftThere)])
+    #expect(heldThere(recorder).modifiers == .shift)
+    routing.end()
+  }
+
+  @Test("Shift held with ⌘Esc as it takes control goes down on the other Mac, the shortcut's own ⌘ doesn't")
+  func onlyTheShortcutsModifiersKeptBack() throws {
+    let recorder = Recorder<InputMessage>()
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let window = KeyWindow()
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let flags = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue | 0x08 | 0x02)
+    let pane = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: ManualClock(),
+      catchesKeys: { false },
+      heldFlags: { flags }
+    )
+    pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false)))
+    pane.route(PreviewStates.controlling, covered: false)
+    try #require(pane.controlling)
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
+    #expect(recorder.all.filter { if case .key = $0 { true } else { false } } == [.key(shift)])
+    pane.end()
   }
 
   @Test("⌘Esc while controlling gives control back once, sends no Esc, and lets go of the ⌘ that went")
@@ -434,6 +492,11 @@ struct PaneInputTests {
     #expect(keys == [.key(command)])
     #expect(recorder.all.last == .letGo(LetGo()))
     routing.end()
+  }
+
+  // What the other Mac holds after the messages sent: no key, and the modifiers its next click carries.
+  private func heldThere(_ recorder: Recorder<InputMessage>) -> InputState {
+    recorder.all.reduce(into: InputState()) { $0.note($1) }
   }
 
   // A visit whose control ⌘Esc took through the picture, ⌘ and Esc still down, its repeat come too.
@@ -477,7 +540,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: clock,
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })

@@ -118,6 +118,7 @@ final class PaneInput {
     if key.down {
       sendWithheld(for: key, to: input)
       sentDown.insert(key.code)
+      key = there(key)
     } else if sentDown.remove(key.code) == nil {
       withheld.remove(key.code)
       repeater.lifted(key.code)
@@ -143,6 +144,9 @@ final class PaneInput {
     guard !key.down, sentDown.contains(key.code) else {
       if key.down || KeyCode.isModifier(key.code) {
         repeater.stop()
+      }
+      if !key.down {
+        withheld.remove(key.code)
       }
       return
     }
@@ -216,16 +220,14 @@ final class PaneInput {
       window?.makeFirstResponder(picture)
       picture.isTakingInput = true
       input.arrive()
-      // The control shortcut taking control, its key still down, holds only its own modifiers: they stay here, so
-      // the way in sends nothing, until a key they modify goes.
+      // The control shortcut taking control, its key still down, keeps its own modifiers here, so the way in sends
+      // nothing of it, until a key they modify goes.
+      let own = keys.holdsShortcut || picture.holdsShortcut ? preferences.controlShortcut.modifiers : []
       let held = InputMapping.held(heldFlags())
-      if keys.holdsShortcut || picture.holdsShortcut {
-        withheld = Set(held.map(\.code))
-      } else {
-        for key in held {
-          sentDown.insert(key.code)
-          input.input(.key(key))
-        }
+      withheld = Set(held.map(\.code).filter { !InputMapping.modifiers(of: [$0]).isDisjoint(with: own) })
+      for key in held where !withheld.contains(key.code) {
+        sentDown.insert(key.code)
+        input.input(.key(there(key)))
       }
       keyUps = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
         guard let self, let window = self.window(), event.window === window, event.modifierFlags.contains(.command)
@@ -294,6 +296,13 @@ final class PaneInput {
         input.input(.key(down))
       }
     }
+  }
+
+  // A key going down as the other Mac has it: without the modifiers only withheld keys hold, held here alone.
+  private func there(_ key: Key) -> Key {
+    let hereOnly = InputMapping.modifiers(of: withheld)
+      .subtracting(InputMapping.modifiers(of: sentDown))
+    return Key(code: key.code, down: key.down, modifiers: key.modifiers.subtracting(hereOnly)) ?? key
   }
 
   // The modifiers held on the other Mac, by the modifier keys whose downs went there; Caps Lock and Fn, which are no
