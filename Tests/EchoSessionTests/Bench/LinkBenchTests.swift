@@ -6,8 +6,8 @@ import Testing
 /// timed. Left out of the default run, as it takes minutes, uses the hardware encoder and decoder and the network:
 /// `ECHO_LINK_BENCH=1 swift test --filter LinkBench` runs it. `ECHO_LINK_BENCH_OUT` names a file each run's results
 /// line is added to, `ECHO_LINK_BENCH_ARM` labels them, `ECHO_LINK_BENCH_LINKS` picks links by name (all unless said),
-/// `ECHO_LINK_BENCH_REPEATS` repeats each (once unless said) and `ECHO_STALL_RELAY` names the built stall relay, which
-/// the blackout needs.
+/// `ECHO_LINK_BENCH_REPEATS` repeats each (once unless said), `ECHO_LINK_BENCH_ROUND` numbers them, and
+/// `ECHO_STALL_RELAY` names the built stall relay, which the blackout needs.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["ECHO_LINK_BENCH"] != nil), .serialized)
 struct LinkBenchTests {
   private static let environment = ProcessInfo.processInfo.environment
@@ -57,10 +57,9 @@ struct LinkBenchTests {
 
   @Test("each modelled link carries the screen's plan, and its glass time, gaps, sharpening and key echo are noted")
   func bench() async throws {
-    let wanted = Self.environment["ECHO_LINK_BENCH_LINKS"].map { names in
-      let list = names.split(separator: ",")
-      return Set(list.map(String.init))
-    }
+    let names = Self.environment["ECHO_LINK_BENCH_LINKS"] ?? ""
+    let list = names.split(separator: ",")
+    let wanted = list.isEmpty ? nil : Set(list.map(String.init))
     let repeats = Int(Self.environment["ECHO_LINK_BENCH_REPEATS"] ?? "") ?? 1
     let arm = Self.environment["ECHO_LINK_BENCH_ARM"] ?? "-"
     for round in 1...repeats {
@@ -69,7 +68,8 @@ struct LinkBenchTests {
           continue
         }
         let (outcome, cpu, dropped) = try await run.run()
-        let line = Self.line(arm: arm, link: name, round: round, outcome, cpu: cpu, dropped: dropped)
+        let label = Int(Self.environment["ECHO_LINK_BENCH_ROUND"] ?? "") ?? round
+        let line = Self.line(arm: arm, link: name, round: label, outcome, cpu: cpu, dropped: dropped)
         Self.write(line)
         #expect(!outcome.shown.isEmpty)
       }
