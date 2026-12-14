@@ -1,7 +1,7 @@
 import Foundation
 
 extension HostService {
-  /// This Mac as the service uses it: its screen, its input, where dropped files land, and its lock.
+  /// This Mac as the service uses it: its screen, its input, where dropped files land, its lock, and its sound.
   struct Machine: Sendable {
     /// This Mac's screen for one session, showing the pointer in the picture or not.
     let capturing: @Sendable (_ showingPointer: Bool) -> Capturing
@@ -11,6 +11,8 @@ extension HostService {
     let landing: @Sendable () -> Landing
     /// Whether the screen is locked: now, then on every change.
     let locks: @Sendable () -> AsyncStream<Bool>
+    /// This Mac's sound; none unless said, as for a test that never hears it.
+    var sounding = Sounding.none
 
     /// The Mac Echo runs on.
     ///
@@ -32,7 +34,8 @@ extension HostService {
             keeping: kept
           )
         },
-        locks: { LockWatch.changes }
+        locks: { LockWatch.changes },
+        sounding: .live
       )
     }
   }

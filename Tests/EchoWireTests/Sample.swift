@@ -91,6 +91,23 @@ struct Sample: Sendable, CustomTestStringConvertible {
       )
     },
     Sample("control-key-repeat-wanted") { ControlMessage.keyRepeatWanted(KeyRepeatWanted()) },
+    Sample("control-sound-wanted") {
+      ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
+    },
+    Sample("control-sound-configured") {
+      let setup = try #require(SoundSetup(epoch: 5, profile: .poorPath, cookie: Data([1, 2, 3, 4])))
+      return ControlMessage.sound(try #require(SoundState(request: 3, answer: .configured(setup))))
+    },
+    Sample("control-sound-stopped") { ControlMessage.sound(try #require(SoundState(request: 3, answer: .stopped))) },
+    Sample("control-sound-ready") { ControlMessage.soundReady(try #require(SoundReady(request: 3, epoch: 5))) },
+    Sample(datagram: "datagram-sound-packet") {
+      try #require(
+        SoundPacket(epoch: 5, run: 2, sequence: 9, firstSample: 8_000_000_000, opus: Data([0xFC, 0xFF, 0xFE]))
+      )
+    },
+    Sample(datagram: "datagram-sound-quiet") {
+      try #require(SoundPacket(epoch: 5, run: 2, sequence: 10, firstSample: 8_020_000_000, opus: Data()))
+    },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
       ControlMessage.clockReply(ClockReply(id: 9, sent: 1_000_000_123, received: 2_000_000_456, replied: 2_000_000_789))
@@ -197,7 +214,8 @@ struct Sample: Sendable, CustomTestStringConvertible {
   private static let changed: UInt64 = 1_764_806_400
 
   let name: String
-  let lane: Lane
+  /// The lane it goes on; nil for a datagram, which has no header.
+  let lane: Lane?
   let encoded: @Sendable () throws -> Data
   let readsBack: @Sendable (UInt8, Data) throws -> Bool
 
@@ -213,6 +231,16 @@ struct Sample: Sendable, CustomTestStringConvertible {
       return message.encoded()
     }
     readsBack = { kind, body in try Message.decode(kind: kind, body: body) == make() }
+  }
+
+  private init(datagram name: String, _ make: @escaping @Sendable () throws -> SoundPacket) {
+    self.name = name
+    lane = nil
+    encoded = {
+      let packet = try make()
+      return packet.datagram()
+    }
+    readsBack = { _, bytes in try SoundPacket(datagram: bytes) == make() }
   }
 
   private static func path(_ parts: String...) throws -> WirePath {

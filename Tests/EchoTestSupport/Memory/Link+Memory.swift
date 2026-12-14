@@ -13,15 +13,17 @@ extension Link {
   ///   - cleared: Called when the shared Mac's end is let in, or its request reaches the person.
   ///   - quiet: Called when the viewer's end stops its pings, as a link kept after its session does.
   ///   - reads: Called with the longest body each control receive accepts, on either end.
+  ///   - fate: What becomes of each datagram, by its number on the side that sends it.
   /// - Returns: The two ends, and a function that ends every lane and side stream, as a dropped connection would.
   public static func memoryPair(
     viewer: KeyHash,
     host: KeyHash,
     cleared: @escaping @Sendable () -> Void = {},
     quiet: @escaping @Sendable () -> Void = {},
-    reads: @escaping @Sendable (Int) -> Void = { _ in }
+    reads: @escaping @Sendable (Int) -> Void = { _ in },
+    fate: @escaping @Sendable (Int) -> DatagramFate = { _ in .arrives }
   ) -> (viewer: Link, host: Link, close: @Sendable () -> Void) {
-    let link = rawPair(viewer: viewer, host: host, cleared: cleared, quiet: quiet, reads: reads)
+    let link = rawPair(viewer: viewer, host: host, cleared: cleared, quiet: quiet, reads: reads, fate: fate)
     return (link.viewer, link.host, link.close)
   }
 
@@ -39,6 +41,7 @@ extension Link {
   ///   - cleared: Called when the shared Mac's end is let in, or its request reaches the person.
   ///   - quiet: Called when the viewer's end stops its pings, as a link kept after its session does.
   ///   - reads: Called with the longest body each control receive accepts, on either end.
+  ///   - fate: What becomes of each datagram, by its number on the side that sends it.
   /// - Returns: The two ends, a function that ends every lane and side stream, and two that put a framed control
   ///   message's bytes toward the viewer and the shared Mac.
   public static func rawPair(
@@ -49,7 +52,8 @@ extension Link {
     hostInputReads: Set<UInt8>? = nil,
     cleared: @escaping @Sendable () -> Void = {},
     quiet: @escaping @Sendable () -> Void = {},
-    reads: @escaping @Sendable (Int) -> Void = { _ in }
+    reads: @escaping @Sendable (Int) -> Void = { _ in },
+    fate: @escaping @Sendable (Int) -> DatagramFate = { _ in .arrives }
   ) -> (
     viewer: Link,
     host: Link,
@@ -60,6 +64,7 @@ extension Link {
     let control = LaneStream<ControlMessage>.rawPair(reads: reads, firstReads: viewerReads, secondReads: hostReads)
     let input = LaneStream<InputMessage>.rawPair(secondReads: hostInputReads)
     let video = LaneStream<Frame>.memoryPair()
+    let datagrams = Datagrams.memoryPair(fate: fate)
     let ending = Ending()
     let arrivals = SideArrivals()
     let sides = Mutex<[@Sendable () -> Void]>([])
@@ -67,6 +72,7 @@ extension Link {
       control.close()
       input.close()
       video.close()
+      datagrams.close()
       ending.finish()
       for close in sides.withLock({ $0 }) {
         close()
@@ -90,6 +96,7 @@ extension Link {
         control: control.first,
         input: input.first,
         video: video.0,
+        datagrams: datagrams.first,
         ending: ending,
         opening: opening,
         quiet: quiet
@@ -100,6 +107,7 @@ extension Link {
         control: control.second,
         input: input.second,
         video: video.1,
+        datagrams: datagrams.second,
         ending: ending,
         arrivals: arrivals,
         cleared: cleared

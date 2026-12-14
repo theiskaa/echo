@@ -1,7 +1,7 @@
 import EchoWire
 
-/// One connection between the two Macs: who is on the other end, its three lanes, and the side streams of the file
-/// lane, which the viewer opens, one per transfer. The connection lasts as long as its lanes are kept.
+/// One connection between the two Macs: who is on the other end, its three lanes, its datagrams, and the side streams
+/// of the file lane, which the viewer opens, one per transfer. The connection lasts as long as its lanes are kept.
 public struct Link: Sendable {
   /// This Mac's key.
   public let local: KeyHash
@@ -14,6 +14,8 @@ public struct Link: Sendable {
   public let input: LaneStream<InputMessage>
   /// Frames.
   public let video: LaneStream<Frame>
+  /// The connection's datagrams, which carry sound.
+  public let datagrams: Datagrams
   /// What the link carries, counted as it goes.
   public let tally: LinkTally
   /// The kind of the first interface of its path as it connected; nil where the path showed none, or there is no path.
@@ -37,6 +39,7 @@ public struct Link: Sendable {
   ///   - control: The control lane.
   ///   - input: The input lane.
   ///   - video: The video lane.
+  ///   - datagrams: The connection's datagrams; none where the link carries none.
   ///   - ending: Fires when the connection ends.
   ///   - opening: Opens a side stream of the file lane, on the viewer's side; nothing opens one on the shared Mac's.
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
@@ -52,6 +55,7 @@ public struct Link: Sendable {
     control: LaneStream<ControlMessage>,
     input: LaneStream<InputMessage>,
     video: LaneStream<Frame>,
+    datagrams: Datagrams = .none,
     ending: Ending,
     opening: @escaping @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { throw .closed },
     arrivals: SideArrivals = SideArrivals(),
@@ -66,6 +70,7 @@ public struct Link: Sendable {
     self.control = control
     self.input = input
     self.video = video
+    self.datagrams = datagrams
     self.ending = ending
     self.opening = opening
     self.arrivals = arrivals
@@ -191,6 +196,7 @@ public struct Link: Sendable {
         control: control.held(by: fault, as: number),
         input: input.held(by: fault, as: number),
         video: video.held(by: fault, as: number),
+        datagrams: datagrams.held(by: fault, as: number),
         ending: ending,
         opening: opening,
         arrivals: arrivals,

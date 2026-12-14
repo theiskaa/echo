@@ -91,6 +91,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var saving: SavingMarkState?
   /// The card that mark opens; nil with no mark.
   public var savingCard: SavingCardState?
+  /// The speaker at the picture's top right; nil while there is no picture to hear.
+  public var sound: SoundButtonState?
   /// Whether the note sits above the corner card, which takes its place at the bottom.
   public var noteRaised: Bool {
     transfer != nil

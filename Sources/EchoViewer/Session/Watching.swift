@@ -53,6 +53,8 @@ public struct Watching: Equatable, Sendable {
   public var silent = false
   /// The picture's recent rates and times, once frames flow.
   public var stats: StatsSummary?
+  /// Whether the person hears the Mac: off in every new session until they ask.
+  public var sound = SoundStanding.off
   /// Whether the screen here should stay lit, as the session's ``AwakeRule`` says: always false under the activities,
   /// which keep the display awake instead.
   public var screenAwake = false

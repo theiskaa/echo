@@ -33,11 +33,16 @@ extension HostSession {
         wires.wantTailnet.yield()
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
+      case .soundWanted(let wanted):
+        wires.soundGuard.asked(wanted.request)
+        wires.hearSound.yield(.wanted(wanted))
+      case .soundReady(let ready):
+        wires.hearSound.yield(.ready(ready))
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
-        .tailnetMacs, .keyRepeatPace:
+        .tailnetMacs, .keyRepeatPace, .sound:
         throw .garbled
       }
     }

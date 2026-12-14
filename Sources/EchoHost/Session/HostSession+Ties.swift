@@ -29,5 +29,7 @@ extension HostSession {
     /// they are sent; nil when it has none to ask for, and the call's nil when the viewer may no longer hear them or
     /// Tailscale gave none.
     let tailnetMacs: (@Sendable () async -> [TailnetMac]?)?
+    /// Whether the person here lets this viewer hear the Mac, read at each ask.
+    let mayHear: @Sendable () async -> Bool
   }
 }

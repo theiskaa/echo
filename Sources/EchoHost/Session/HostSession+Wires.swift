@@ -1,5 +1,6 @@
 import EchoLink
 import EchoWire
+import Foundation
 import Synchronization
 
 extension HostSession {
@@ -58,6 +59,15 @@ extension HostSession {
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
+    /// The viewer's asks for sound, the lock, a failed capture and the end, in order, for the session's sound owner.
+    let soundCues: AsyncStream<SoundCue>
+    let hearSound: AsyncStream<SoundCue>.Continuation
+    /// What stops the sound at once, ahead of its owner.
+    let soundGuard = SoundGuard()
+    /// Sound datagrams to send, each with its setup's epoch, the newest waiting while one goes: an older one would
+    /// only play late.
+    let soundOut: AsyncStream<(UInt32, Data)>
+    let sendSound: AsyncStream<(UInt32, Data)>.Continuation
 
     init(gate: InputGate) {
       self.gate = gate
@@ -72,6 +82,8 @@ extension HostSession {
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (soundCues, hearSound) = AsyncStream.makeStream()
+      (soundOut, sendSound) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     /// The viewer shows this from now.
@@ -109,6 +121,8 @@ extension HostSession {
       wantTailnet.finish()
       wantRepeat.finish()
       checkRepeat.finish()
+      hearSound.finish()
+      sendSound.finish()
     }
   }
 }

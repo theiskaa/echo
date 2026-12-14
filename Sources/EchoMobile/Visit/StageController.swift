@@ -140,7 +140,8 @@ final class StageController {
         tailnetMacs: { [preferences] key, macs in
           preferences.tailnets.heard(macs, from: key, at: .now)
           heardTailnet()
-        }
+        },
+        soundOutput: .live
       ),
       clock: clock
     )
@@ -436,7 +437,8 @@ final class StageController {
   }
 
   /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
-  /// leaving active is when ⌘Tab or ⌘Space took the person to this device's own, which coming back may tell.
+  /// leaving active is when ⌘Tab or ⌘Space took the person to this device's own, which coming back may tell. Leaving
+  /// active mutes the Mac's sound, which stays muted until the person presses the speaker again.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
@@ -444,6 +446,7 @@ final class StageController {
     isActive = phase == .active
     if wasActive, !isActive {
       pane.input.keys.resigned(at: uptime())
+      visit.muteSound()
     }
     pane.input.activeChanged(isActive)
     apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))

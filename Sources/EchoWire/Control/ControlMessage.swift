@@ -58,4 +58,10 @@ public enum ControlMessage: Sendable, Equatable {
   case keyRepeatPace(KeyRepeatPace)
   /// The viewer asks how the shared Mac repeats a held key.
   case keyRepeatWanted(KeyRepeatWanted)
+  /// The viewer asks to hear the shared Mac, or to stop.
+  case soundWanted(SoundWanted)
+  /// The shared Mac's answer to the newest ask to hear it, or the news that it stopped.
+  case sound(SoundState)
+  /// The viewer is ready for the sound a setup describes.
+  case soundReady(SoundReady)
 }

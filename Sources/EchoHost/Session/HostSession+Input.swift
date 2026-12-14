@@ -211,6 +211,8 @@ extension HostSession {
     for await locked in posting.locks where locked != last {
       wires.gate.lock(locked)
       wires.follow.yield(.gate)
+      wires.soundGuard.lock(locked)
+      wires.hearSound.yield(.locked(locked))
       // An unlocked screen at the start is the usual case, and says nothing.
       if last != nil || locked {
         try await say(locked ? .locked : .unlocked)

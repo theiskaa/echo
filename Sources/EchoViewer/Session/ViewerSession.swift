@@ -72,6 +72,11 @@ public actor ViewerSession {
   let routeLists = Newest<Routes>()
   // What counts the link the session runs on, once in: read from the app without waiting, and kept once the link goes.
   let counting = Mutex(LinkTally?.none)
+  // Where the running link's sound hears, in order, the person's asks and what the control lane's reader passes on;
+  // none between links, so a press made then is dropped and every link starts silent.
+  let soundLine = Mutex<AsyncStream<SoundEvent>.Continuation?>(nil)
+  // The speaker sound plays on.
+  let soundOutput: SoundOutput
   var watching: Watching?
   private var published: Watching?
   // Counts the person's asks for the picture again, so only the latest one's wait for an answer acts.
@@ -119,6 +124,7 @@ public actor ViewerSession {
   ///     Mac reads its own Tailscale.
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
+  ///   - soundOutput: The speaker the shared Mac's sound plays on, once the person asks for it; none unless said.
   ///   - dial: How the Mac is reached; directly unless said.
   ///   - awake: What it keeps awake while the Mac shows.
   ///   - report: Called as the connection moves on, on no particular thread.
@@ -137,6 +143,7 @@ public actor ViewerSession {
     tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
+    soundOutput: SoundOutput = .none,
     dial: @escaping Dial = dialDirectly,
     awake: AwakeRule,
     report: @escaping @Sendable (ViewerState) -> Void
@@ -147,6 +154,7 @@ public actor ViewerSession {
     self.clock = clock
     elapsed = clock.elapsed()
     outbox = InputOutbox(clock: clock)
+    self.soundOutput = soundOutput
     playback = Playback(clock: clock, now: HostTime.now)
     calls = SessionCalls(
       report: report,

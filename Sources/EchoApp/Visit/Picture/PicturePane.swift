@@ -16,6 +16,7 @@ final class PicturePane: NSView {
   // Made with the first visit's chrome, as it has nothing to draw before.
   private var overlay: PassThroughHostingView<ViewerOverlay>?
   private let card = CornerCardView()
+  private let speaker = SoundButtonView()
   private let leftOut: LeftOutWindow
   private let input: PaneInput
   private let events: PaneEvents
@@ -100,6 +101,7 @@ final class PicturePane: NSView {
     scroller.automaticallyAdjustsContentInsets = false
     addSubview(scroller)
     addSubview(card)
+    addSubview(speaker)
     isHidden = true
   }
 
@@ -134,6 +136,7 @@ final class PicturePane: NSView {
     drawn = nil
     note.newVisit()
     card.show(nil, primary: {}, cancel: {})
+    speaker.show(nil) {}
     self.input.begin(input)
     isHidden = false
     needsLayout = true
@@ -272,6 +275,9 @@ final class PicturePane: NSView {
       self?.events.event(.cancelTransfer)
     }
     host.cardMoved()
+    speaker.show(chrome.sound) { [weak self] in
+      self?.events.event(.toggleSound)
+    }
     if chrome.transfer != nil {
       needsLayout = true
     }
@@ -287,6 +293,7 @@ final class PicturePane: NSView {
       picture.frame = NSRect(origin: .zero, size: area.size)
     }
     overlay?.frame = area
+    speaker.place(in: area)
     placeCard(in: area)
     roundCorners()
     if !inLiveResize {

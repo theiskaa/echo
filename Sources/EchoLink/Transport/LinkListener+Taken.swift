@@ -3,7 +3,7 @@ import Network
 
 extension LinkListener {
   /// One connection the listener took: the streams its viewer opens, sorted into the session's three lanes and the
-  /// file lane's side streams, and its link once the three lanes are open.
+  /// file lane's side streams, and its link, with the connection's datagrams, once the three lanes are open.
   struct Taken: Sendable {
     /// The session's lanes as they come.
     let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
@@ -143,6 +143,7 @@ extension LinkListener {
             control: LaneStream(stream: streams.control, counting: tally),
             input: LaneStream(stream: streams.input, counting: tally),
             video: LaneStream(stream: streams.video, counting: tally),
+            datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
             ending: ending,
             arrivals: sides,
             cleared: visit.letIn,

@@ -28,7 +28,11 @@ struct WireFixtureTests {
     let folder = try Self.folder()
     let bytes = try Data(contentsOf: folder.appending(path: "\(sample.name).bin"))
     #expect(try sample.encoded() == bytes)
-    let (length, kind) = try Framing.header(bytes.prefix(Framing.headerSize), on: sample.lane)
+    guard let lane = sample.lane else {
+      #expect(try sample.readsBack(0, bytes))
+      return
+    }
+    let (length, kind) = try Framing.header(bytes.prefix(Framing.headerSize), on: lane)
     #expect(length == bytes.count - Framing.headerSize)
     #expect(try sample.readsBack(kind, bytes.dropFirst(Framing.headerSize)))
   }

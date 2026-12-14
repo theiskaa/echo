@@ -20,8 +20,9 @@ import SwiftUI
 /// nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``), which fades as
 /// control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while
 /// watching moves only the picture. Watching and controlling switch as one springy move, felt once for each switch the
-/// person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the
-/// rule that fits it and what is over it are the Mac's.
+/// person makes. The speaker stands at the picture's top right (``SoundButton``), taking its own press. iOS's own, as
+/// the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits it and what is
+/// over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -39,6 +40,8 @@ struct PictureCard<Picture: View>: View {
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
   var take: () -> Void = {}
+  /// Plays the Mac's sound here, or mutes it, as the speaker at the picture's top right asks.
+  var toggleSound: () -> Void = {}
   @ViewBuilder let picture: Picture
 
   var body: some View {
@@ -160,6 +163,13 @@ struct PictureCard<Picture: View>: View {
             drawsRing: false
           )
           .clipShape(shape)
+        }
+      }
+      .overlay(alignment: .topTrailing) {
+        if let sound = state?.chrome.sound {
+          SoundButton(state: sound, toggle: toggleSound)
+            .padding(ViewerLayout.soundInset)
+            .transition(.opacity)
         }
       }
       .overlay(alignment: .bottom) {

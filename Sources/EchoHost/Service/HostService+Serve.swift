@@ -239,6 +239,7 @@ extension HostService {
       link: seat.link,
       capturing: capturing,
       posting: seat.posting,
+      sounding: machine.sounding,
       mayControl: seat.control,
       waits: HostSession.Waits(pause: pause, pace: pause, drag: pause),
       ties: ties(of: seat),
@@ -277,7 +278,10 @@ extension HostService {
         },
       tailnetMacs: tailnet == nil
         ? nil
-        : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) }
+        : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) },
+      // Until the person here has a choice of their own for it, a paired viewer may hear the Mac, one let in once may
+      // not.
+      mayHear: { paired }
     )
   }
 }

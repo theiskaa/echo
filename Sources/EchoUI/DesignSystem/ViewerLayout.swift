@@ -109,4 +109,10 @@ public enum ViewerLayout {
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
+  /// The speaker at the picture's top right: as large as a chip over the picture, a touch's size on iOS.
+  public static let soundButton = ControlLayout.chip
+  /// Its inset from the picture's top and trailing edges.
+  public static let soundInset = Spacing.s
+  /// The speaker's symbol while the other Mac's sound can't be had.
+  static let soundDimmed = 0.5
 }
