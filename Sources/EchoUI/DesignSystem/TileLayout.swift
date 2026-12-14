@@ -5,6 +5,8 @@ enum TileLayout {
   /// The box the symbol is fitted in, so wide symbols shrink rather than touch the edges, and the symbol's weight.
   static let glyphBox = CGSize(width: 0.72, height: 0.64)
   static let glyphWeight = Font.Weight.medium
+  /// How many pixels a point the symbol is drawn in to find how large its ink is: finer than any screen.
+  static let inkScale: CGFloat = 8
   /// The symbol's shadow: its blur and how far down it falls.
   static let glyphShadowBlur: CGFloat = 0.02
   static let glyphShadowDrop: CGFloat = 0.025
