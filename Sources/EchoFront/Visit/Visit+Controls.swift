@@ -26,11 +26,14 @@ extension Visit {
   }
 
   /// The items of the menu named for this visit's Mac, as a Mac's menu bar shows them, while the visit is under way:
-  /// greyed out while something covers the picture, and while a key that went to the Mac is still held.
+  /// greyed out while something covers the picture or input doesn't reach it otherwise, as with Settings the key
+  /// window, and while a key that went to the Mac is still held.
   ///
-  /// - Parameter holding: Whether a key that went to the Mac is still held.
+  /// - Parameters:
+  ///   - reaches: Whether the person's input goes to the other Mac now, as the picture says.
+  ///   - holding: Whether a key that went to the Mac is still held.
   /// - Returns: The items; nil without a visit under way.
-  package func macItems(holding: Bool) -> MacItemsState? {
+  package func macItems(reaches: Bool, holding: Bool) -> MacItemsState? {
     guard macMenuName != nil else {
       return nil
     }
@@ -42,6 +45,7 @@ extension Visit {
       viewer: state.menu(chrome),
       recording: false,
       covered: covered,
+      reaches: reaches,
       holding: holding
     )
   }

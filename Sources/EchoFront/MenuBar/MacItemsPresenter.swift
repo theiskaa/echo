@@ -18,6 +18,8 @@ package enum MacItemsPresenter {
   ///   - viewer: The visit as the View menu has it; nil with none to say.
   ///   - recording: Whether Settings records a shortcut, when no key goes anywhere.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, when nothing goes to the Mac.
+  ///   - reaches: Whether the picture takes input now where the visit would send it: not while another window, as
+  ///     Settings on a Mac, is key.
   ///   - holding: Whether a key that went to the Mac is still held, which would change a command's keys there.
   /// - Returns: The items, which apply only while they reach the Mac.
   package static func state(
@@ -26,9 +28,11 @@ package enum MacItemsPresenter {
     viewer: ViewerMenuState?,
     recording: Bool,
     covered: Bool = false,
+    reaches: Bool = true,
     holding: Bool = false
   ) -> MacItemsState {
-    let reason = reason(viewer, recording: recording, covered: covered, holding: holding)
+    let away = covered || (viewer?.sends == true && !reaches)
+    let reason = reason(viewer, recording: recording, covered: away, holding: holding)
     return MacItemsState(
       name: name,
       symbol: symbol,

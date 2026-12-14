@@ -188,7 +188,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         },
         showWindow: { [weak self] in self?.presentMain() },
         macName: { echo.viewer?.visit.macMenuName },
-        macItems: { echo.viewer?.visit.macItems(holding: container.pane.holdsKeys) },
+        macItems: {
+          let pane = container.pane
+          return echo.viewer?.visit.macItems(reaches: pane.isControlling, holding: pane.holdsKeys)
+        },
         run: { container.pane.run($0) },
         spotlight: { container.pane.spotlight() },
         leaveTitle: { echo.viewer?.visit.leaveTitle },

@@ -80,11 +80,15 @@ struct MainMenuTests {
   func macMenuGoesWithTheMainMenu() throws {
     weak var mac: MacMenu?
     weak var item: NSMenuItem?
+    var found = false
+    let visit = Visited()
     autoreleasepool {
-      let menu = MainMenu.make(actions())
+      let menu = MainMenu.make(actions(macName: { visit.name }))
       item = menu.items.first { $0.submenu?.delegate is MacMenu }
       mac = item?.submenu?.delegate as? MacMenu
+      found = item != nil && mac != nil
     }
+    #expect(found)
     #expect(item == nil)
     #expect(mac == nil)
   }

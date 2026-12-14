@@ -296,12 +296,12 @@ struct VisitTests {
     visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
     try await mac.letIn()
     await eventually { visit.shown?.letIn == true }
-    #expect(visit.macItems(holding: false)?.reason != MacMenuWords.covered)
+    #expect(visit.macItems(reaches: false, holding: false)?.reason != MacMenuWords.covered)
     visit.cover(true)
-    #expect(visit.macItems(holding: false)?.reason == MacMenuWords.covered)
-    #expect(visit.macItems(holding: true)?.sends == false)
+    #expect(visit.macItems(reaches: false, holding: false)?.reason == MacMenuWords.covered)
+    #expect(visit.macItems(reaches: false, holding: true)?.sends == false)
     visit.cover(false)
-    #expect(visit.macItems(holding: false)?.reason != MacMenuWords.covered)
+    #expect(visit.macItems(reaches: false, holding: false)?.reason != MacMenuWords.covered)
   }
 
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")

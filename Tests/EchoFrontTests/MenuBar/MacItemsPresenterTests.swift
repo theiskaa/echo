@@ -33,7 +33,9 @@ struct MacItemsPresenterTests {
     #expect(items.reason == MacMenuWords.paused)
   }
 
-  @Test("the Mac's items don't apply while something covers the picture, nor while a key sent there is still held")
+  @Test(
+    "the Mac's items don't apply while something covers the picture, nor while a key sent there is still held or input goes elsewhere"
+  )
   func coveredOrHolding() {
     let covered = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false, covered: true)
     #expect(!covered.sends)
@@ -41,9 +43,20 @@ struct MacItemsPresenterTests {
     let holding = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false, holding: true)
     #expect(!holding.sends)
     #expect(holding.reason == MacMenuWords.holding)
+    let away = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false, reaches: false)
+    #expect(!away.sends)
+    #expect(away.reason == MacMenuWords.covered)
     var watching = live
     watching.sends = false
     watching.controlling = false
+    let watched = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: watching,
+      recording: false,
+      reaches: false
+    )
+    #expect(watched.reason == MacMenuWords.watching)
     #expect(MacItemsPresenter.reason(watching, recording: false, covered: true) == MacMenuWords.covered)
     #expect(MacItemsPresenter.reason(watching, recording: false, holding: true) == MacMenuWords.watching)
   }
