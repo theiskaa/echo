@@ -248,19 +248,8 @@ final class MenuBarController: NSObject {
     glyph = state
     button.image = MenuGlyph.image(state)
     button.setAccessibilityValue(state.spoken)
-    button.wantsLayer = true
-    // Breathing stops from wherever it was, not with a jump to full.
-    if let layer = button.layer, layer.animation(forKey: Self.breathing) != nil {
-      let now = layer.presentation()?.opacity ?? 1
-      layer.removeAnimation(forKey: Self.breathing)
-      let settle = CABasicAnimation(keyPath: "opacity")
-      settle.fromValue = now
-      settle.toValue = 1
-      settle.duration = Motion.glyphSettle
-      settle.timingFunction = .strong
-      layer.add(settle, forKey: nil)
-    }
-    button.alphaValue = state == .notShared ? Motion.glyphNotShared : 1
+    // Breathing stops from wherever it was, settling where the new state rests, never with a jump.
+    button.settle(Self.breathing, to: state == .notShared ? Motion.glyphNotShared : 1)
     guard state == .connecting else {
       return
     }

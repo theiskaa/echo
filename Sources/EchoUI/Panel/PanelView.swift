@@ -35,6 +35,10 @@ public struct PanelView: View {
       separator
       menu
     }
+    // Each opening draws the rows afresh as things stand, so nothing moves from how they stood at the last closing:
+    // the switch's knob slides by itself whenever its value changes, and a panel opening with sharing turned on or
+    // off meanwhile showed it slide.
+    .id(opening)
     .padding(PanelLayout.inset)
     .frame(width: PanelLayout.width)
     .glassCard(radius: Radius.panel)
