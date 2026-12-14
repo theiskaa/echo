@@ -245,6 +245,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return false
   }
 
+  // Right-clicking the Dock icon while controlling gives control back from there.
+  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let visit = container?.echo.viewer?.visit
+    return DockMenu.make(visit?.menu) {
+      visit?.send(.watch)
+    }
+  }
+
   // Check for Updates: in the main window's card; a build that names no update feed opens the page Echo is downloaded
   // from instead.
   private func checkForUpdates() {
