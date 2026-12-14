@@ -10,32 +10,19 @@ import Testing
 struct HostSessionSoundTests {
   private let keys = SessionFixture.keys
 
-  private static func want(_ request: UInt32, _ profile: SoundProfile?, on viewer: Link) async throws {
-    try await viewer.control.send(.soundWanted(try #require(SoundWanted(request: request, profile: profile))))
-  }
-
-  private static func answer(on viewer: Link) async throws -> SoundState {
-    try await SessionFixture.next(on: viewer) { message in
-      guard case .sound(let state) = message else {
-        return nil
-      }
-      return state
-    }
-  }
-
   @Test("a viewer that may hear an unlocked Mac is set up, and sound is captured and sent only from its ready on")
   func listening() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let (hands, sound) = (FakeHands(), FakeSound())
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .local, on: viewer)
+    try await SoundViewer.want(1, .local, on: viewer)
     let setup = try #require(SoundSetup(epoch: 1, profile: .local, cookie: FakeSound.cookie))
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .configured(setup)))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .configured(setup)))
     #expect(sound.counts.withLock { $0.started } == 0)
     #expect(await viewer.datagrams.open())
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 1, epoch: 1))))
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
     sound.play(.sound([0xFC, 1], at: 500))
     let played = try SoundPacket(datagram: try await viewer.datagrams.receive())
     sound.play(.quiet(at: 10_500))
@@ -53,9 +40,10 @@ struct HostSessionSoundTests {
       let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
       let (hands, sound) = (FakeHands(), FakeSound())
       hands.lock(locked)
-      async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, mayHear: mayHear)
-      try await Self.want(1, .tailnet, on: viewer)
-      #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+      let grant = SoundGrant(allows: mayHear)
+      async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+      try await SoundViewer.want(1, .tailnet, on: viewer)
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
       #expect(sound.counts.withLock { $0.prepared } == 0)
       close()
       _ = await session
@@ -67,11 +55,11 @@ struct HostSessionSoundTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let (hands, sound) = (FakeHands(), FakeSound())
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .tailnet, on: viewer)
+    try await SoundViewer.want(1, .tailnet, on: viewer)
     #expect(try await SessionFixture.answered(probe: 7, on: viewer))
     #expect(sound.counts.withLock { $0.prepared } == 0)
     hands.lock(true)
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
     close()
     _ = await session
   }
@@ -82,24 +70,24 @@ struct HostSessionSoundTests {
     let (hands, sound) = (FakeHands(), FakeSound())
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .local, on: viewer)
-    _ = try await Self.answer(on: viewer)
+    try await SoundViewer.want(1, .local, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     #expect(await viewer.datagrams.open())
     let ready = ControlMessage.soundReady(try #require(SoundReady(request: 1, epoch: 1)))
     try await viewer.control.send(ready)
-    _ = try await Self.answer(on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     hands.lock(true)
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
     #expect(sound.counts.withLock { $0.stopped } == 1)
     sound.play(.sound([0xFC], at: 1))
     try await viewer.control.send(ready)
     #expect(try await SessionFixture.answered(probe: 7, on: viewer))
     #expect(sound.counts.withLock { $0.started } == 1)
     hands.lock(false)
-    try await Self.want(2, .local, on: viewer)
-    _ = try await Self.answer(on: viewer)
+    try await SoundViewer.want(2, .local, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 2, epoch: 2))))
-    _ = try await Self.answer(on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     sound.play(.sound([0xFD], at: 2))
     // Datagrams arrive in order here: had the one after the lock gone, it would be read first.
     let first = try SoundPacket(datagram: try await viewer.datagrams.receive())
@@ -114,12 +102,12 @@ struct HostSessionSoundTests {
     let (hands, sound) = (FakeHands(), FakeSound())
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .local, on: viewer)
-    _ = try await Self.answer(on: viewer)
-    try await Self.want(2, nil, on: viewer)
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 2, answer: .off))
+    try await SoundViewer.want(1, .local, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
+    try await SoundViewer.want(2, nil, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .off))
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 1, epoch: 1))))
-    try await Self.want(1, .local, on: viewer)
+    try await SoundViewer.want(1, .local, on: viewer)
     #expect(try await SessionFixture.answered(probe: 7, on: viewer))
     #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 0, stopped: 1))
     close()
@@ -148,21 +136,13 @@ struct HostSessionSoundTests {
     sound.starts.withLock { $0 = false }
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .local, on: viewer)
-    _ = try await Self.answer(on: viewer)
+    try await SoundViewer.want(1, .local, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 1, epoch: 1))))
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .unavailable))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .unavailable))
     #expect(sound.counts.withLock { $0.stopped } == 1)
     close()
     _ = await session
-  }
-
-  // Asks and readies, answered configured then listening.
-  private static func listen(_ request: UInt32, epoch: UInt32, on viewer: Link) async throws {
-    try await want(request, .local, on: viewer)
-    _ = try await answer(on: viewer)
-    #expect(await viewer.datagrams.open())
-    try await viewer.control.send(.soundReady(try #require(SoundReady(request: request, epoch: epoch))))
   }
 
   @Test("a lock that comes while the capture starts stops it before a packet goes")
@@ -181,20 +161,20 @@ struct HostSessionSoundTests {
     }
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.listen(1, epoch: 1, on: viewer)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
     for await _ in entered {
       break
     }
     hands.lock(true)
     _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.locked) ? true : nil }
     release.yield()
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
     #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
     sound.play(.sound([0xFC], at: 1))
     sound.starting.withLock { $0 = nil }
     hands.lock(false)
-    try await Self.listen(2, epoch: 2, on: viewer)
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 2, answer: .listening))
+    try await SoundViewer.listen(2, epoch: 2, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
     sound.play(.sound([0xFD], at: 2))
     let first = try SoundPacket(datagram: try await viewer.datagrams.receive())
     #expect(first.epoch == 2)
@@ -208,10 +188,10 @@ struct HostSessionSoundTests {
     let (hands, sound) = (FakeHands(), FakeSound())
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.listen(1, epoch: 1, on: viewer)
-    _ = try await Self.answer(on: viewer)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     sound.fail()
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
     #expect(sound.counts.withLock { $0.stopped } == 1)
     close()
     _ = await session
@@ -224,8 +204,8 @@ struct HostSessionSoundTests {
     sound.unlocked.withLock { $0 = false }
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await Self.want(1, .local, on: viewer)
-    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
     #expect(sound.counts.withLock { $0.prepared } == 0)
     close()
     _ = await session
@@ -238,8 +218,8 @@ struct HostSessionSoundTests {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, ended: ended)
-    try await Self.listen(1, epoch: 1, on: viewer)
-    _ = try await Self.answer(on: viewer)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    _ = try await SoundViewer.answer(on: viewer)
     end.yield(.goodbye)
     _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.ended) ? true : nil }
     sound.play(.sound([0xFC], at: 1))

@@ -20,6 +20,8 @@ public actor HostService {
     let key: KeyHash
     let showingPointer: Bool
     let end: AsyncStream<Closing>.Continuation
+    // Whether the viewer may hear this Mac, withdrawn the moment its session is to end.
+    let soundGrant: SoundGrant
     // Finishes once the session has let go of everything it held.
     let letGo: AsyncStream<Void>
     // Finishes once the session has ended and its picture is stopped or kept.
@@ -340,6 +342,7 @@ public actor HostService {
     if ending[current.number] == nil {
       ending[current.number] = elapsed()
     }
+    current.soundGrant.withdraw()
     current.end.yield(closing)
     current.end.finish()
     // Handing over, the same viewer's next session follows at once: this Mac's banner doesn't flicker for it.
@@ -368,6 +371,7 @@ public actor HostService {
   /// Ends the current session, telling the viewer, and returns once it is over: what turning sharing off does before
   /// it stops listening, so the viewer hears the session ended instead of trying to reconnect.
   public func stop() async {
+    current?.soundGrant.withdraw()
     sharingStops = true
     endInvites()
     stopWarm()
@@ -388,6 +392,9 @@ public actor HostService {
   /// - Parameter key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved.
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
+    if current?.key == key {
+      current?.soundGrant.withdraw()
+    }
     revocations.revoke(key)
     try await store.stopAllowing(key)
     await drops.drop(key)

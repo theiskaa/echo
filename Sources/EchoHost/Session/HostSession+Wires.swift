@@ -59,15 +59,18 @@ extension HostSession {
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
-    /// The viewer's asks for sound, the lock, a failed capture and the end, in order, for the session's sound owner.
-    let soundCues: AsyncStream<SoundCue>
-    let hearSound: AsyncStream<SoundCue>.Continuation
-    /// What stops the sound at once, ahead of its owner.
+    /// The lock as the viewer is told it, in order, so telling never holds up what the lock stops.
+    let lockNotices: AsyncStream<Bool>
+    let noticeLock: AsyncStream<Bool>.Continuation
+    /// What the session knows of its sound, which stops it at once, ahead of its owner.
     let soundGuard = SoundGuard()
-    /// Sound datagrams to send, each with its setup's epoch, the newest waiting while one goes: an older one would
-    /// only play late.
-    let soundOut: AsyncStream<(UInt32, Data)>
-    let sendSound: AsyncStream<(UInt32, Data)>.Continuation
+    /// The sound owner's answers, in order.
+    let soundAnswered: AsyncStream<SoundState>
+    let soundAnswers: AsyncStream<SoundState>.Continuation
+    /// Sound to send, a capture callback's datagrams at a time, the newest few waiting while one goes: an older one
+    /// would only play late.
+    let soundOut: AsyncStream<SoundBatch>
+    let sendSound: AsyncStream<SoundBatch>.Continuation
 
     init(gate: InputGate) {
       self.gate = gate
@@ -82,8 +85,9 @@ extension HostSession {
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
-      (soundCues, hearSound) = AsyncStream.makeStream()
-      (soundOut, sendSound) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (lockNotices, noticeLock) = AsyncStream.makeStream()
+      (soundAnswered, soundAnswers) = AsyncStream.makeStream()
+      (soundOut, sendSound) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(SoundLimits.waitingBatches))
     }
 
     /// The viewer shows this from now.
@@ -121,7 +125,9 @@ extension HostSession {
       wantTailnet.finish()
       wantRepeat.finish()
       checkRepeat.finish()
-      hearSound.finish()
+      noticeLock.finish()
+      soundGuard.end()
+      soundAnswers.finish()
       sendSound.finish()
     }
   }

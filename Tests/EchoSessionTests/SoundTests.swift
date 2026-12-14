@@ -54,7 +54,7 @@ struct SoundTests {
                 return time
               }
               let chunks = held.withLock { $0.take(samples, at: at) }
-              chunks.forEach(carry)
+              carry(chunks)
             }
           }
           return Listening(

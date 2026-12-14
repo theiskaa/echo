@@ -11,7 +11,10 @@ extension HostSession {
   func control(_ wires: Wires) async throws(LinkError) {
     var dropped = 0
     while true {
-      switch try await link.control.receiveKnown(dropped: &dropped) {
+      let message = try await link.control.receiveKnown(dropped: &dropped)
+      // The lane is in order: whatever the viewer said before this, a mute too, has arrived.
+      wires.soundGuard.heard()
+      switch message {
       case .viewport(let viewport):
         wires.show(viewport)
       case .keyFrameRequest(let request):
@@ -34,10 +37,9 @@ extension HostSession {
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
       case .soundWanted(let wanted):
-        wires.soundGuard.asked(wanted.request)
-        wires.hearSound.yield(.wanted(wanted))
+        wires.soundGuard.asked(wanted)
       case .soundReady(let ready):
-        wires.hearSound.yield(.ready(ready))
+        wires.soundGuard.readied(ready)
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
@@ -74,7 +76,11 @@ extension HostSession {
     var resting = false
     while (try? await waits.pause(ProbeBeat.interval)) != nil {
       let said = wires.beat.withLock { $0 }
-      let rests = ProbeBeat.rests(beat: said, sendingSide: wires.pacing.isSending)
+      let rests = ProbeBeat.rests(
+        beat: said,
+        sendingSide: wires.pacing.isSending,
+        hearing: wires.soundGuard.isSending
+      )
       if rests != resting {
         resting = rests
         Self.logRest(rests ? said : nil)

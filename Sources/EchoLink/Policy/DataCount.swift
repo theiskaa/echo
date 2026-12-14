@@ -36,6 +36,8 @@ public struct DataCount: Equatable, Sendable {
   private static let tag = 16
   // A stream frame's type, stream, offset and length. An estimate.
   private static let streamFrame = 8
+  // A datagram frame's type and length (RFC 9221).
+  private static let datagramFrame = 3
   // An acknowledgement frame for one run of packets. An estimate.
   private static let ackFrame = 7
   // Tailscale's tunnel around each packet: WireGuard's header and tag, 32 bytes, and an outer IPv4 and UDP header. An
@@ -72,17 +74,24 @@ public struct DataCount: Equatable, Sendable {
     self.receivedPackets = receivedPackets
   }
 
-  /// Estimates what the streams' bytes and packets came to on their route, headers in. Each side acknowledges about
-  /// every second packet it receives, as QUIC does by default (RFC 9000), in a small packet of its own.
+  /// Estimates what the streams' bytes and packets came to on their route, headers in, and the datagrams', each a
+  /// packet of its own with a datagram frame's header. Each side acknowledges about every second packet it receives,
+  /// as QUIC does by default (RFC 9000, and RFC 9221 for datagrams), in a small packet of its own.
   init(_ count: StreamCount) {
     let outer = count.route.tailnet ? Self.tunnel : 0
     let perPacket = Self.headers(over: count.route) + Self.streamFrame + outer
+    let perDatagram = Self.headers(over: count.route) + Self.datagramFrame + outer
     let perAck = Self.headers(over: count.route) + Self.ackFrame + outer
-    let (sent, received) = (count.sentPackets, count.receivedPackets)
+    let sent = count.sentPackets + count.sentDatagrams
+    let received = count.receivedPackets + count.receivedDatagrams
     sentPackets = sent + received / 2
-    sentBytes = count.sentBytes + sent * perPacket + received / 2 * perAck
+    sentBytes =
+      count.sentBytes + count.sentPackets * perPacket + count.sentDatagramBytes + count.sentDatagrams * perDatagram
+      + received / 2 * perAck
     receivedPackets = received + sent / 2
-    receivedBytes = count.receivedBytes + received * perPacket + sent / 2 * perAck
+    receivedBytes =
+      count.receivedBytes + count.receivedPackets * perPacket + count.receivedDatagramBytes
+      + count.receivedDatagrams * perDatagram + sent / 2 * perAck
   }
 
   /// The bytes of a message one packet holds on `route`.

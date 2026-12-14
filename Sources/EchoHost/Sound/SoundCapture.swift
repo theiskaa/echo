@@ -16,7 +16,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   let cookie: Data
   private let encoder: Mutex<SoundEncoder>
   private let channels: Int
-  private let carry: @Sendable (SoundChunk) -> Void
+  private let carry: @Sendable ([SoundChunk]) -> Void
   // Told when macOS stops the stream; the stream holds it weakly.
   private let stops: StreamStops
   private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.sound", qos: .userInteractive)
@@ -30,7 +30,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   ///   - failed: Called once macOS stops the stream by itself, on no particular thread.
   init?(
     profile: SoundProfile,
-    carry: @escaping @Sendable (SoundChunk) -> Void,
+    carry: @escaping @Sendable ([SoundChunk]) -> Void,
     failed: @escaping @Sendable () -> Void
   ) {
     guard let encoder = SoundEncoder(profile: profile) else {
@@ -103,8 +103,8 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     }
     let time = sample.presentationTimeStamp.convertScale(1_000_000_000, method: .roundHalfAwayFromZero)
     let chunks = encoder.withLock { $0.take(samples, at: UInt64(max(0, time.value))) }
-    for chunk in chunks {
-      carry(chunk)
+    if !chunks.isEmpty {
+      carry(chunks)
     }
   }
 }

@@ -37,6 +37,7 @@ struct HostSession: Sendable {
   func run() async throws(LinkError) {
     // Whether input is posted now: set once a second by `followAccessibility`, read for every event.
     let wires = Wires(gate: InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil))
+    ties.soundGrant.whenWithdrawn { wires.soundGuard.withdraw() }
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: files.drops,
@@ -59,7 +60,8 @@ struct HostSession: Sendable {
         addInput(to: &group, wires, offers)
         addSending(to: &group, wires)
         addEnding(to: &group, wires)
-        group.addTask { try await sound(wires) }
+        group.addTask { await sound(wires) }
+        group.addTask { try await answerSound(wires) }
         group.addTask { await sendSound(wires) }
         group.addTask {
           await FileDoor.sort(streams, pause: waits.pause, arriving: wires.arrive, leaving: wires.leave)
@@ -69,6 +71,7 @@ struct HostSession: Sendable {
         // The keys still queued are dropped first, as nothing waited for below may hold them back.
         defer {
           posting.cut()
+          wires.soundGuard.end()
           group.cancelAll()
         }
         while try await group.next() != nil {}
@@ -140,7 +143,8 @@ struct HostSession: Sendable {
       }
     }
     group.addTask { try await forward() }
-    group.addTask { try await locks(wires) }
+    group.addTask { await locks(wires) }
+    group.addTask { try await sayLocks(wires) }
   }
 
   // The end from here, and the gate opening once the session this one replaced has let go.

@@ -15,7 +15,7 @@ final class FakeSound: Sendable {
   let unlocked = Mutex(true)
   /// Waited for as a capture starts, when set.
   let starting = Mutex<(@Sendable () async -> Void)?>(nil)
-  private let carrying = Mutex<(@Sendable (SoundChunk) -> Void)?>(nil)
+  private let carrying = Mutex<(@Sendable ([SoundChunk]) -> Void)?>(nil)
   private let failing = Mutex<(@Sendable () -> Void)?>(nil)
 
   /// The seam, for a session.
@@ -47,11 +47,11 @@ final class FakeSound: Sendable {
     failed?()
   }
 
-  /// Plays a chunk, as the capture would on its queue.
+  /// Plays chunks, as one callback of the capture would on its queue.
   ///
-  /// - Parameter chunk: The chunk.
-  func play(_ chunk: SoundChunk) {
+  /// - Parameter chunks: The chunks.
+  func play(_ chunks: SoundChunk...) {
     let carry = carrying.withLock { $0 }
-    carry?(chunk)
+    carry?(chunks)
   }
 }
