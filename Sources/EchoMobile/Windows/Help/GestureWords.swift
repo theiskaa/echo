@@ -90,6 +90,15 @@ nonisolated enum GestureWords {
       """,
     comment: "Help › Gestures: the three-finger swipes go as the Mac's own keyboard shortcuts"
   )
+  static func keys(_ shortcut: String) -> String {
+    String(
+      localized: """
+        On a keyboard, \(shortcut) takes control and gives it back. While you control the Mac, every other key goes \
+        to it. The menu named for the Mac sends the keys this device keeps, like ⌘Q, ⌘H and ⇧⌘5.
+        """,
+      comment: "Help › Gestures: where keys go, the control shortcut first, and the menu that sends the keys iOS keeps"
+    )
+  }
   static let switchApps = String(
     localized: "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
     comment: "Help › Gestures: the keys that stand in for ⌘Tab and ⌘Space, which this device keeps for itself"

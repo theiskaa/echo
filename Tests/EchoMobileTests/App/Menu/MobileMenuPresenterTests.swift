@@ -138,18 +138,20 @@ struct MobileMenuPresenterTests {
     #expect(!state.toggles)
   }
 
-  @Test("the Mac's menu sends ⌘Tab and ⌘Space only while controlling, by ⌥Tab and ⌥Space while those are remapped")
+  @Test("the Mac's menu sends its keys only while they reach it, by ⌥Tab and ⌥Space while those are remapped")
   func macMenuSends() throws {
     var watching = Watching(name: "Studio")
     watching.pictureShown = true
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
+    controlling.sends = true
     let mac = try #require(menu(viewer: controlling, visit: visit(.connected(watching))).mac)
-    #expect(mac.items.switchApps == "Switch Apps on Studio")
-    #expect(mac.items.spotlight == "Spotlight on Studio")
-    #expect(mac.items.quitApp == "Quit App on Studio")
+    #expect(mac.items.switchApps == "Switch Apps")
+    #expect(mac.items.spotlight == "Spotlight")
+    #expect(mac.items.commands.map(\.command) == MacItemsPresenter.commands)
     #expect(mac.items.sends)
+    #expect(mac.items.reason == nil)
     #expect(mac.remapped)
     let plain = MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))
     let unmapped = try #require(
@@ -158,6 +160,21 @@ struct MobileMenuPresenterTests {
     #expect(!unmapped.remapped)
     let watched = try #require(menu(viewer: viewer, visit: visit(.connected(watching))).mac)
     #expect(!watched.items.sends)
+    let recording = MobileKeysChoice(recording: true)
+    let recorded = try #require(menu(viewer: controlling, visit: visit(.connected(watching)), keys: recording).mac)
+    #expect(!recorded.items.sends)
+  }
+
+  @Test("while a paused picture holds control, the Mac's menu is greyed out and says it waits for the picture")
+  func macMenuWaitsWhilePaused() throws {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var paused = viewer
+    paused.canControl = true
+    paused.controlling = true
+    let mac = try #require(menu(viewer: paused, visit: visit(.connected(watching))).mac)
+    #expect(!mac.items.sends)
+    #expect(mac.items.reason == MacMenuWords.paused)
   }
 
   @Test("View gains Show Keyboard as it is given while a visit is under way, and not once it ended")

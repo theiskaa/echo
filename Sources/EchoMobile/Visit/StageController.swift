@@ -304,9 +304,11 @@ final class StageController {
     pane.input.sendCommand(KeyCode.space)
   }
 
-  /// Quits the app in front on the Mac, as ⌘Q does there.
-  func quitApp() {
-    pane.input.run(.quitApp)
+  /// Sends one of the Mac's commands there, with its own keys alone, as its menu named for the Mac does.
+  ///
+  /// - Parameter command: The command.
+  func run(_ command: MacCommand) {
+    pane.input.run(command)
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was

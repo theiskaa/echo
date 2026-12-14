@@ -76,8 +76,8 @@ public enum MobileEvent: Equatable, Sendable {
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there, from the menu bar.
   case spotlight
-  /// Quits the app in front on the Mac, as ⌘Q there, from the menu bar.
-  case quitApp
+  /// Sends one of the Mac's commands there, with its own keys alone, from the menu named for the Mac.
+  case macCommand(MacCommand)
   /// Shows the keys row while controlling, or hides it, from the menu bar.
   case toggleKeys
   /// Zooms the picture a step in, or out, from the menu bar or its keys while watching.

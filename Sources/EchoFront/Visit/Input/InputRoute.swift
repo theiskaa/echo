@@ -25,8 +25,16 @@ package enum InputRoute {
     guard let chrome else {
       return false
     }
-    return focus.hasPerson && !covered && chrome.mode == .controlling && chrome.hasPicture && chrome.reconnecting == nil
-      && chrome.message == nil
+    return focus.hasPerson && !covered && reaches(chrome)
+  }
+
+  /// Whether the visit lets input reach the other Mac, whatever the window: while controlling a live picture, not one
+  /// paused or replaced by a message.
+  ///
+  /// - Parameter chrome: What the window shows of the visit.
+  /// - Returns: Whether it does.
+  package static func reaches(_ chrome: ViewerChromeState) -> Bool {
+    chrome.mode == .controlling && chrome.hasPicture && chrome.reconnecting == nil && chrome.message == nil
   }
 
   /// Which keys are caught first: the control shortcut while the window is in front with a Mac that can be controlled,

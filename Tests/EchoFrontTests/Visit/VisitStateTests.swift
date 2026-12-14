@@ -36,6 +36,22 @@ struct VisitStateTests {
     #expect(state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).scales)
   }
 
+  @Test("the Mac's commands reach it while controlling a live picture, not one a reconnect paused")
+  func sendsOnlyWhenLive() {
+    var state = VisitState()
+    let picture = Watching.sample()
+    state.phase = .connected(picture)
+    var live = ChromeFacts.sample(.connected(picture))
+    live.mode = .controlling
+    #expect(state.menu(ViewerPresenter.chrome(live)).sends)
+    state.phase = .reconnecting(picture)
+    var paused = ChromeFacts.sample(.reconnecting(picture))
+    paused.mode = .controlling
+    #expect(!state.menu(ViewerPresenter.chrome(paused)).sends)
+    state.phase = .connected(picture)
+    #expect(!state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).sends)
+  }
+
   private func watching(
     _ display: DisplayInfo? = nil,
     drawn: Bool = true,

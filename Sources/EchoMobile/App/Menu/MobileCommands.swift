@@ -5,7 +5,8 @@ import SwiftUI
 /// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
-/// named for the Mac with its displays, Switch Apps, Spotlight and Quit App there, and the way out. What Echo has no
+/// named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out under the
+/// reason while they can't reach it, and the way out. What Echo has no
 /// use for, new items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is
 /// the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so
 /// those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help has Gestures, the
@@ -84,15 +85,12 @@ struct MobileCommands: Commands {
           .labelsHidden()
           Divider()
         }
-        sendItem(mac.items.switchApps, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil, mac: mac)
-        {
-          menu?.send(.switchApps)
-        }
-        sendItem(mac.items.spotlight, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil, mac: mac) {
-          menu?.send(.spotlight)
-        }
-        sendItem(mac.items.quitApp, key: nil, mac: mac) {
-          menu?.send(.quitApp)
+        if let reason = mac.items.reason {
+          Section(reason) {
+            sendItems(mac)
+          }
+        } else {
+          sendItems(mac)
         }
         Divider()
         Button(mac.leave) { menu?.send(.main(.viewer(.leave))) }
@@ -124,12 +122,18 @@ struct MobileCommands: Commands {
       .disabled(menu?.state.scaleOn != true)
   }
 
-  // An item that sends the Mac a key iPadOS keeps, with its own key while that is remapped; on only while controlling.
-  private func sendItem(_ title: String, key: KeyboardShortcut?, mac: MobileMacMenu, send: @escaping () -> Void)
-    -> some View
-  {
-    Button(title, action: send)
-      .keyboardShortcut(key)
-      .disabled(!mac.items.sends)
+  // The items that send the Mac keys iPadOS keeps or may keep: Switch Apps and Spotlight, with their own keys while
+  // those are remapped, and the Mac's commands, with none; on only while they reach the Mac.
+  private func sendItems(_ mac: MobileMacMenu) -> some View {
+    Group {
+      Button(mac.items.switchApps) { menu?.send(.switchApps) }
+        .keyboardShortcut(mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil)
+      Button(mac.items.spotlight) { menu?.send(.spotlight) }
+        .keyboardShortcut(mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil)
+      ForEach(mac.items.commands, id: \.command) { item in
+        Button(item.title) { menu?.send(.macCommand(item.command)) }
+      }
+    }
+    .disabled(!mac.items.sends)
   }
 }

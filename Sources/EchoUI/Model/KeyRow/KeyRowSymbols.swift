@@ -112,9 +112,13 @@ public enum KeyRowSymbols {
     case .save: "square.and.arrow.down"
     case .newTab: "plus.square.on.square"
     case .closeWindow: "xmark.square"
+    case .minimize: "minus.square"
+    case .hideApp: "eye.slash"
+    case .commandB: "command.square"
     case .quitApp: "power"
     case .switchApp: switchApps
     case .screenshot: "camera.viewfinder"
+    case .screenshotToolbar: "rectangle.dashed.badge.record"
     }
   }
 }

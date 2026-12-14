@@ -10,13 +10,14 @@ nonisolated extension ControlShortcut {
 
   /// The shortcuts iOS keeps as it ships, which never reach Echo or never reach it whole: switching apps, Spotlight,
   /// screenshots, Home, quitting, which closes the app's windows, Find and Bold, and ⌘., which arrives as a bare
-  /// Escape; and ⌃⌘Q, which may lock the iPad and locks the Mac, so neither is ever a press away from the shortcut. The
-  /// Globe key's own never reach it and carry no modifier Echo can see.
+  /// Escape; and ⌃⌘Q, which may lock the iPad and locks the Mac, and ⇧⌘Q and ⌥⇧⌘Q, which log the Mac out, so none is
+  /// ever a slipped modifier away from the shortcut. The Globe key's own never reach it and carry no modifier Echo can
+  /// see.
   static let iOSKept: Set<KeyChord> = {
     let kept: [(code: UInt16, modifiers: Modifiers)] = [
       (KeyCode.tab, .command), (KeyCode.tab, [.shift, .command]), (KeyCode.space, .command), (KeyCode.h, .command),
       (KeyCode.q, .command), (KeyCode.f, .command), (KeyCode.b, .command), (KeyCode.period, .command),
-      (KeyCode.q, [.control, .command]),
+      (KeyCode.q, [.control, .command]), (KeyCode.q, [.shift, .command]), (KeyCode.q, [.option, .shift, .command]),
     ]
     let screenshots = KeyCode.screenshots.map { (code: $0, modifiers: Modifiers([.shift, .command])) }
     let all = kept + screenshots

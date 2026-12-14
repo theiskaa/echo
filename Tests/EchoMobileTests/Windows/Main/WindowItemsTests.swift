@@ -9,10 +9,11 @@ struct WindowItemsTests {
     items: MacItemsState(
       name: "Studio",
       symbol: MacIcon.macStudio.symbol,
-      switchApps: "Switch Apps on Studio",
-      spotlight: "Spotlight on Studio",
-      quitApp: "Quit App on Studio",
-      sends: true
+      switchApps: "Switch Apps",
+      spotlight: "Spotlight",
+      commands: [MacItemsState.Command(command: .quitApp, title: "Quit App")],
+      sends: true,
+      reason: nil
     ),
     displays: [],
     shownDisplay: 0,

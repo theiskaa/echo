@@ -1,26 +1,51 @@
-/// The visited Mac's own items, in a menu named for it: Switch Apps, Spotlight and Quit App, which send ⌘Tab, ⌘Space
-/// and ⌘Q there.
+/// The visited Mac's own items, in a menu named for it: Switch Apps and Spotlight, which send ⌘Tab and ⌘Space there,
+/// and the Mac's commands this device keeps or may keep, each sent with its own keys alone.
 public struct MacItemsState: Equatable, Sendable {
+  /// One of the Mac's commands, as the menu names it.
+  public struct Command: Equatable, Sendable {
+    /// The command.
+    public var command: MacCommand
+    /// Its name: "Hide App".
+    public var title: String
+
+    /// Creates the item.
+    public init(command: MacCommand, title: String) {
+      self.command = command
+      self.title = title
+    }
+  }
+
   /// The Mac's name, the menu's title.
   public var name: String
   /// The symbol of the Mac's icon, as chosen or guessed from its name, beside the menu's title.
   public var symbol: String
-  /// "Switch Apps on Studio".
+  /// "Switch Apps".
   public var switchApps: String
-  /// "Spotlight on Studio".
+  /// "Spotlight".
   public var spotlight: String
-  /// "Quit App on Studio", which has no key of its own.
-  public var quitApp: String
-  /// Whether they apply: only while the person controls the Mac.
+  /// The Mac's commands, in order, none with a key of its own.
+  public var commands: [Command]
+  /// Whether they apply: only while the person controls the Mac on a live picture.
   public var sends: Bool
+  /// Why they don't apply, over them while they don't: "Take control to use these"; nil while they do.
+  public var reason: String?
 
   /// Creates the state.
-  public init(name: String, symbol: String, switchApps: String, spotlight: String, quitApp: String, sends: Bool) {
+  public init(
+    name: String,
+    symbol: String,
+    switchApps: String,
+    spotlight: String,
+    commands: [Command],
+    sends: Bool,
+    reason: String?
+  ) {
     self.name = name
     self.symbol = symbol
     self.switchApps = switchApps
     self.spotlight = spotlight
-    self.quitApp = quitApp
+    self.commands = commands
     self.sends = sends
+    self.reason = reason
   }
 }

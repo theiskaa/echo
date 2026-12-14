@@ -13,8 +13,8 @@ nonisolated enum MobileMenuPresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
-  ///   a visit is under way, not once it ended; Echo's own items without their keys while the keys go to the Mac, and
-  ///   off while a shortcut is recorded.
+  ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
+  ///   Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -51,13 +51,11 @@ nonisolated enum MobileMenuPresenter {
     }
     let chrome = visit.chrome
     state.mac = MobileMacMenu(
-      items: MacItemsState(
+      items: MacItemsPresenter.state(
         name: chrome.name,
         symbol: visit.icon.symbol,
-        switchApps: MobileMenuWords.switchApps(chrome.name),
-        spotlight: MobileMenuWords.spotlight(chrome.name),
-        quitApp: MobileMenuWords.quitApp(chrome.name),
-        sends: viewer?.controlling == true
+        viewer: viewer,
+        recording: keys.recording
       ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,

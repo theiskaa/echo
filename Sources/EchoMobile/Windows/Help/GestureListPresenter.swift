@@ -1,8 +1,9 @@
 import EchoUI
 
 /// Help › Gestures: each gesture on the Mac's picture in the order a person learns them, the Mac trackpad's own first,
-/// then how Trackpad mode points, with a symbol for each motion; what the glass doesn't do; and, as the person's
-/// keyboard choices have them, the trackpad's swipes with a key held and the keys for switching apps and Spotlight;
+/// then how Trackpad mode points, with a symbol for each motion; what the glass doesn't do; where a keyboard's keys go,
+/// with the person's control shortcut; and, as the person's keyboard choices have them, the trackpad's swipes with a
+/// key held and the keys for switching apps and Spotlight;
 /// and the way to the trackpad's lesson again. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
@@ -12,7 +13,8 @@ nonisolated enum GestureListPresenter {
   static func state(_ keyboard: KeyboardChoice) -> GestureListState {
     let swipes = keyboard.swipeKey.symbol.map(GestureWords.trackpadSwipes)
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
-    let notes = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, swipes, switches]
+    let keys = GestureWords.keys(keyboard.shortcut.shown)
+    let notes = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
     return GestureListState(
       title: GestureWords.title,
       done: GestureWords.done,

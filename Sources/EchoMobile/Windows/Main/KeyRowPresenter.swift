@@ -132,7 +132,7 @@ nonisolated enum KeyRowPresenter {
     let spoken = modifiers + [key]
     return CommandPanelState.Item(
       command: command,
-      name: KeyRowWords.command(command),
+      name: MacMenuWords.command(command),
       keys: written,
       spoken: spoken.joined(separator: " "),
       symbol: KeyRowSymbols.command(command)
@@ -359,7 +359,7 @@ nonisolated enum KeyRowPresenter {
     case .lookUp: (.symbol(KeyRowSymbols.lookUp), KeyRowWords.lookUp)
     case .customize: (.symbol(KeyRowSymbols.customize), KeyRowWords.customize)
     case .allKeys: (.symbol(KeyRowSymbols.allKeys), KeyRowWords.allKeys)
-    case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), KeyRowWords.command(command))
+    case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), MacMenuWords.command(command))
     case .shortcut: (.word(""), "")
     }
   }

@@ -562,8 +562,8 @@ final class MobileController {
       stage?.switchApps()
     case .spotlight:
       stage?.spotlight()
-    case .quitApp:
-      stage?.quitApp()
+    case .macCommand(let command):
+      stage?.run(command)
     case .toggleKeys:
       preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps)
     case .zoom(let zoomingIn):

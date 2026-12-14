@@ -52,7 +52,11 @@ struct KeyRowEditorPresenterTests {
     #expect(groups[0].rows[0].places.map(\.title) == ["Add to Left", "Add to Middle", "Add to Favorites"])
     #expect(
       groups[3].rows.map(\.key)
-        == [.redo, .cut, .paste, .save, .newTab, .closeWindow, .quitApp].map(KeyRowKey.macCommand)
+        == [
+          .redo, .cut, .paste, .save, .newTab, .closeWindow, .minimize, .hideApp, .commandB, .screenshotToolbar,
+          .quitApp,
+        ]
+        .map(KeyRowKey.macCommand)
     )
     #expect(groups.last?.rows.map(\.key) == [.shortcut("a")])
     #expect(groups.last?.rows.first?.edit == "Edit Shortcut…")
