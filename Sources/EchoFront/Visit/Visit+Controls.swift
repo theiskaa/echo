@@ -13,6 +13,28 @@ extension Visit {
     return state.menu(current)
   }
 
+  /// The name of the menu named for this visit's Mac, as the window names it, while the visit is under way; nil once it
+  /// ended or before a Mac is open. Read from what the window shows, so a menu following it hears each change.
+  package var macMenuName: String? {
+    shown.flatMap { $0.ended ? nil : $0.chrome.name }
+  }
+
+  /// The way out, as the toolbar's button names it: "Disconnect", or "Cancel" before the Mac let this one in; nil once
+  /// the visit has ended.
+  package var leaveTitle: String? {
+    current.trailing
+  }
+
+  /// The items of the menu named for this visit's Mac, as a Mac's menu bar shows them, while the visit is under way.
+  package var macItems: MacItemsState? {
+    guard macMenuName != nil else {
+      return nil
+    }
+    let chrome = current
+    // A Mac's menu bar draws a menu's title as words alone.
+    return MacItemsPresenter.state(name: chrome.name, symbol: "", viewer: state.menu(chrome), recording: false)
+  }
+
   /// Does what the person asks of the visit: on its header, its messages, or the picture.
   ///
   /// - Parameter event: What they did.

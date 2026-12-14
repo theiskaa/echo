@@ -14,4 +14,6 @@ package struct ViewerMenuState: Equatable {
   package var scale: ViewerScale
   /// Whether Fit and Actual Size act now: on a session's picture, not on one a reconnect paused.
   package var scales = false
+  /// Whether the Mac's own commands reach it now: while controlling a live picture (``InputRoute/reaches(_:)``).
+  package var sends = false
 }

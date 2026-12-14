@@ -68,6 +68,9 @@ public enum KeyRowKey: Hashable, Sendable {
   case lookUp
   /// One of the person's own Mac shortcuts, by the id it is kept by.
   case shortcut(String)
+  /// A letter, digit or punctuation key one of the person's own shortcuts holds, by the character it types with no
+  /// modifier held: "b", "5", "/".
+  case character(Character)
   /// One of the Mac's commands, as Undo, sent with its own keys alone.
   case macCommand(MacCommand)
   /// Opens the list of every key and command, after the shortcut keys.

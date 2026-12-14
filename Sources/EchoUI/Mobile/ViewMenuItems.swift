@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What the window adds to the bar's View menu after a visit's controls (``WindowItemsState``), as the menu's items:
 /// the keys row's two, the keyboard's, the way to point while controlling, unless the way to point has a button of its
-/// own beside the menu, and a menu named for the Mac with its own.
+/// own beside the menu, and a menu named for the Mac with its own, under why they are greyed out while they are.
 struct ViewMenuItems: View {
   let state: WindowItemsState
   /// Whether the way to point stands among them.
@@ -22,14 +22,29 @@ struct ViewMenuItems: View {
     }
     if let mac = state.mac {
       Menu {
-        Button(mac.switchApps) { send(.switchApps) }
-        Button(mac.spotlight) { send(.spotlight) }
-        Button(mac.quitApp) { send(.quitApp) }
+        if let reason = mac.reason {
+          Section(reason) {
+            macItems(mac)
+          }
+        } else {
+          macItems(mac)
+        }
       } label: {
         Label(mac.name, systemImage: mac.symbol)
       }
-      .disabled(!mac.sends)
     }
+  }
+
+  // The Mac's items, greyed out while they don't apply.
+  private func macItems(_ mac: MacItemsState) -> some View {
+    Group {
+      Button(mac.switchApps) { send(.switchApps) }
+      Button(mac.spotlight) { send(.spotlight) }
+      ForEach(mac.commands, id: \.command) { item in
+        Button(item.title) { send(.macCommand(item.command)) }
+      }
+    }
+    .disabled(!mac.sends)
   }
 }
 

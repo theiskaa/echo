@@ -158,6 +158,21 @@ struct KeyRowCommandsTests {
     #expect(row.panel == nil)
   }
 
+  @Test("with every command turned off, ⌘ held stays a held ⌘ and VoiceOver's action opens no empty panel")
+  func noCommandsNoPanel() throws {
+    var row = KeyRowPresses()
+    row.commands = []
+    _ = row.press(.command, at: .zero, held: [])
+    row.moved(.command, to: landing)
+    #expect(row.panelDue == nil)
+    #expect(row.openPanel(at: CommandPanel.hold, held: []).isEmpty)
+    #expect(row.panel == nil)
+    #expect(row.modifiers == .command)
+    row.showPanel()
+    #expect(row.panel == nil)
+    #expect(!row.shown.offersCommands)
+  }
+
   @Test("another key, More, a finger on the stage or the row hiding closes the panel")
   func closes() {
     var (row, _) = opened()

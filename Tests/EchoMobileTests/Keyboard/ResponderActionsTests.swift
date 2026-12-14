@@ -12,6 +12,12 @@ struct ResponderActionsTests {
     #expect(!ResponderActions.stops(action: "paste:", controlling: true))
   }
 
+  @Test("while controlling the window's Close stops at the stage, so ⌘W closes the Mac's tab, not Echo's window")
+  func closeStops() {
+    #expect(ResponderActions.stops(action: "performClose:", controlling: true))
+    #expect(!ResponderActions.stops(action: "performClose:", controlling: false))
+  }
+
   @Test("an action of Echo's own menu items, not the system's, is found as ever while controlling")
   func ownActionsFound() {
     #expect(!ResponderActions.stops(action: "performCommand:", controlling: true))

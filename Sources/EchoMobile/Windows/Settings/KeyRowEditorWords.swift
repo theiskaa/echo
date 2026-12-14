@@ -161,4 +161,20 @@ nonisolated enum KeyRowEditorWords {
   static func voiceOver(_ mac: String) -> String {
     String(localized: "Turns VoiceOver on or off on \(mac).", comment: "The shortcut's form: under ⌘F5; the Mac's name")
   }
+
+  /// ⌃⌘Q, which can't be saved.
+  static func locks(_ mac: String) -> String {
+    String(
+      localized: "Locks \(mac)'s screen, which Echo can't unlock, so it can't be a shortcut.",
+      comment: "The shortcut's form: under ⌃⌘Q, which Save refuses; the Mac's name"
+    )
+  }
+
+  /// ⇧⌘Q or ⌥⇧⌘Q, which can't be saved.
+  static func logsOut(_ mac: String) -> String {
+    String(
+      localized: "Logs out of \(mac), which ends Echo there, so it can't be a shortcut.",
+      comment: "The shortcut's form: under ⇧⌘Q or ⌥⇧⌘Q, which Save refuses; the Mac's name"
+    )
+  }
 }

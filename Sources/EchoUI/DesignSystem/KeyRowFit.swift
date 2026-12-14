@@ -301,18 +301,27 @@ enum KeyRowFit {
   }
 
   // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the
-  // next cut by three fifths to three quarters of itself.
+  // next cut by three fifths to three quarters of itself. Where keys stand at their largest, as at the accessibility
+  // text sizes, so few show that a key cut at the edge reads as one cut off: the middle shows whole keys only, and
+  // every cell takes its share of the room left, as where the cards fit.
   private static func scrolling(_ row: Layout, width: CGFloat) -> Layout {
     var row = row
     let sides = [row.left, row.right]
       .filter { !$0.isEmpty }
-    let taken =
-      sides.map { card($0.count, cell: row.cell) + KeyRowLayout.cardGap }
+    let framing =
+      sides.map { card($0.count, cell: .zero) + KeyRowLayout.cardGap }
       .reduce(KeyRowLayout.padding * 2, +)
-    let shown = max(width - taken, .zero) / row.cell
+    let sideCells = sides.map(\.count)
+      .reduce(.zero, +)
+    let shown = max(width - framing - CGFloat(sideCells) * row.cell, .zero) / row.cell
+    row.scrolls = true
+    if row.key >= KeyRowLayout.keyMost {
+      row.whole = min(max(Int(shown.rounded(.down)), 1), row.slots)
+      row.cell = max(width - framing, .zero) / CGFloat(sideCells + row.whole)
+      return row
+    }
     let room = shown - KeyRowLayout.cutLeast
     let whole = max(Int(room.rounded(.down)), .zero)
-    row.scrolls = true
     row.whole = min(whole, row.slots)
     row.cut = row.whole < row.slots ? min(max(shown - CGFloat(row.whole), .zero), KeyRowLayout.cutMost) : .zero
     return row

@@ -8,8 +8,8 @@ import EchoWire
 /// read back at once and carries it to the Mac with its own ⌘V, so a second paste never changes what the first sends.
 /// Each input reads through a reader of its own (``reader()``), as each input on a Mac reads afresh: a copy one visit
 /// sent goes again with the next visit's first ⌘V. Only text goes, never a copy its app marked private, never the same
-/// copy twice to one input from the stage's paste, and never what that input's Mac copy put here. A copy made on the
-/// Mac is written here, which never asks.
+/// copy twice to one input from the stage's paste, and never what that input's Mac copy put here; a new copy that
+/// can't go pastes nothing, never the Mac's older one. A copy made on the Mac is written here, which never asks.
 final class MobileClipboard {
   // What one input has read: the copy last read or written, by the change count then.
   private final class Reader {
@@ -49,23 +49,53 @@ final class MobileClipboard {
   }
 
   /// The person pasted with ⌘V or the system's Paste: what was copied since the last copy the input read or wrote is
-  /// read now, inside their paste, to go ahead of that ⌘V alone. A private copy, or one with no text, is never read,
-  /// and the ⌘V pastes what the Mac holds. A copy counts as read only once its text was read, and is the one checked:
-  /// a read that failed leaves it for the next ⌘V, and one copied while it read is not sent.
+  /// read now, inside their paste, to go ahead of that ⌘V alone. With nothing new copied, the ⌘V pastes what the Mac
+  /// holds, as with nothing copied here at all. A new copy that can't go stops the paste, so the Mac's older copy is
+  /// never pasted in its place: one marked private, of several things, with no text or too long counts as read, so the
+  /// next ⌘V pastes the Mac's own copy, as the person then chooses; one whose read failed, or that was replaced while
+  /// it was read, is read again by the next ⌘V.
   ///
-  /// - Returns: The text to send ahead of the ⌘V; nil when nothing new goes.
-  func pasting() -> ClipboardText? {
+  /// - Returns: The text to send ahead of the ⌘V, or why nothing pastes; nil when nothing new was copied.
+  func pasting() -> Result<ClipboardText, PasteMiss>? {
     guard let current else {
       return nil
     }
     let count = pasteboard.changeCount()
-    guard count != current.seen, !pasteboard.isPrivate(), let text = pasteboard.text(),
-      pasteboard.changeCount() == count
-    else {
+    guard count != current.seen, pasteboard.items() > 0 else {
       return nil
     }
-    current.seen = count
-    return ClipboardText(text)
+    let read = read(count)
+    if read != .failure(.unreadable), read != .failure(.changed) {
+      current.seen = count
+    }
+    return read
+  }
+
+  // The copy made at `count`, read for a ⌘V, or why it can't go.
+  private func read(_ count: Int) -> Result<ClipboardText, PasteMiss> {
+    guard !pasteboard.isPrivate() else {
+      return .failure(.marked)
+    }
+    guard pasteboard.hasText() else {
+      return .failure(.notText)
+    }
+    guard pasteboard.items() <= 1 else {
+      return .failure(.several)
+    }
+    guard let text = pasteboard.text() else {
+      return .failure(.unreadable)
+    }
+    // A copy made while it read is the newer one, which the next ⌘V reads.
+    guard pasteboard.changeCount() == count else {
+      return .failure(.changed)
+    }
+    guard !text.isEmpty else {
+      return .failure(.nothing)
+    }
+    guard let copied = ClipboardText(text) else {
+      return .failure(.tooLong)
+    }
+    return .success(copied)
   }
 
   /// The person pasted with the keys row's Paste, which pastes what was copied here and nothing else: it is read now,
@@ -84,7 +114,7 @@ final class MobileClipboard {
       return .failure(.marked)
     }
     guard pasteboard.hasText() else {
-      return .failure(.nothing)
+      return .failure(pasteboard.items() > 0 ? .notText : .nothing)
     }
     guard pasteboard.items() <= 1 else {
       return .failure(.several)

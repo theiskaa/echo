@@ -14,7 +14,7 @@ nonisolated enum ShortcutEditorPresenter {
   ///   - mac: The visited Mac's name, which a warning names; nil with no visit.
   /// - Returns: What it draws.
   static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
-    let shortcut = draft.shortcut
+    let shortcut = draft.written
     let onRow = choice.row.part(of: .shortcut(draft.id)) != nil
     return ShortcutEditorState(
       title: draft.isNew ? KeyRowEditorWords.newTitle : KeyRowEditorWords.editTitle,
@@ -36,7 +36,7 @@ nonisolated enum ShortcutEditorPresenter {
       warning: shortcut.flatMap(RowShortcutRules.warning)
         .map { warning($0, mac: mac ?? KeyRowEditorWords.theMac) },
       save: KeyRowEditorWords.save,
-      canSave: shortcut != nil,
+      canSave: draft.shortcut != nil,
       cancel: KeyRowEditorWords.cancel,
       delete: draft.isNew ? nil : KeyRowEditorWords.delete,
       deleteQuestion: draft.isNew || !onRow
@@ -95,6 +95,8 @@ nonisolated enum ShortcutEditorPresenter {
     switch warning {
     case .emptiesTrash: KeyRowEditorWords.emptiesTrash(mac)
     case .voiceOver: KeyRowEditorWords.voiceOver(mac)
+    case .locks: KeyRowEditorWords.locks(mac)
+    case .logsOut: KeyRowEditorWords.logsOut(mac)
     }
   }
 }

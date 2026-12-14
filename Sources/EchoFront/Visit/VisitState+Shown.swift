@@ -134,7 +134,8 @@ extension VisitState {
       controlling: chrome.chosen == .controlling,
       showsStats: showsStats,
       scale: scale,
-      scales: chrome.hasPicture && live
+      scales: chrome.hasPicture && live,
+      sends: live && InputRoute.reaches(chrome)
     )
   }
 }

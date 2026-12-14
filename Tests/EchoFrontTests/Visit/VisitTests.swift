@@ -4,6 +4,7 @@ import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
+import Observation
 import Testing
 
 @testable import EchoFront
@@ -264,6 +265,26 @@ struct VisitTests {
     let chosen = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     front.facts.shortcut = chosen
     await eventually { visit.shown?.chrome.controlNote.keys == chosen.capped }
+  }
+
+  @Test("the menu named for the visited Mac is heard to change as a Mac opens")
+  func macMenuNameObserved() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    #expect(visit.macMenuName == nil)
+    let changed = Recorder<Bool>()
+    withObservationTracking {
+      _ = visit.macMenuName
+    } onChange: {
+      changed.record(true)
+    }
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    try await mac.letIn()
+    await eventually { visit.shown?.letIn == true }
+    #expect(changed.all == [true])
+    #expect(visit.macMenuName == "Studio")
   }
 
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")

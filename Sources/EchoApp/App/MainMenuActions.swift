@@ -23,4 +23,16 @@ struct MainMenuActions {
   var toggleSidebar: () -> Void
   /// Brings the main window forward.
   var showWindow: () -> Void
+  /// The name of the menu named for the visited Mac; nil without a visit under way.
+  var macName: @MainActor () -> String?
+  /// That menu's items as they stand now; nil without a visit under way.
+  var macItems: () -> MacItemsState?
+  /// Sends one of the Mac's commands there.
+  var run: (MacCommand) -> Void
+  /// Opens the Mac's Spotlight.
+  var spotlight: () -> Void
+  /// "Disconnect", or "Cancel" before the Mac let this one in.
+  var leaveTitle: () -> String?
+  /// Ends the visit.
+  var leave: () -> Void
 }

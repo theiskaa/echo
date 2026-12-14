@@ -150,6 +150,9 @@ final class StageController {
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
     pane.preferred = { preferences.pointingDefault }
+    pane.input.pasteMissed = { [weak self] miss in
+      self?.showPasteMissed(miss)
+    }
     pane.input.lineKept = { [weak visit] in
       visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
     }
@@ -304,9 +307,11 @@ final class StageController {
     pane.input.sendCommand(KeyCode.space)
   }
 
-  /// Quits the app in front on the Mac, as ⌘Q does there.
-  func quitApp() {
-    pane.input.run(.quitApp)
+  /// Sends one of the Mac's commands there, with its own keys alone, as its menu named for the Mac does.
+  ///
+  /// - Parameter command: The command.
+  func run(_ command: MacCommand) {
+    pane.input.run(command)
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was
@@ -327,6 +332,9 @@ final class StageController {
       }
     case .activate(.paste), .press(.macCommand(.paste)), .activate(.macCommand(.paste)):
       // Paste among the shortcut keys or in the list of every key pastes what was copied here, as the row's does.
+      pasteFromRow()
+    case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
+      // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
       pasteFromRow()
     case .openSystemSettings:
       pane.hideRowTip()
@@ -398,8 +406,7 @@ final class StageController {
   private func pasteFromRow() {
     switch pane.input.pasteFromRow() {
     case .missed(let miss):
-      pane.input.haptics.feel(.pasteRefused)
-      pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+      showPasteMissed(miss)
       return
     case .watching:
       return
@@ -413,6 +420,13 @@ final class StageController {
     }
     preferences.pasteTips += 1
     pane.showRowTip(KeyRowPresenter.pasteTip)
+  }
+
+  // A paste sent nothing, as what was copied here couldn't go: felt, and the tip over the keys row says why, with the
+  // way to paste the Mac's own copy instead.
+  private func showPasteMissed(_ miss: PasteMiss) {
+    pane.input.haptics.feel(.pasteRefused)
+    pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
   }
 
   // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,

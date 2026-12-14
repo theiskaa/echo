@@ -148,6 +148,16 @@ extension StageInput {
     tellTyped()
   }
 
+  /// ⌘Return on a keyboard while a line waits: Insert and Return, as the keyboard's Return inserts, only once the line
+  /// is written for where it goes. Nothing goes while a word is still being chosen, the Mac's focus may have moved or
+  /// the picture is paused, and the line stays as it is.
+  func insertAndReturn() {
+    guard buffer.marked == nil, hold.note == nil else {
+      return
+    }
+    sendTyped(returning: true)
+  }
+
   /// The strip's Clear: what waits goes, sent nowhere.
   func clearTyped() {
     buffer.clear()

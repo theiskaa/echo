@@ -3,7 +3,8 @@ import EchoFront
 import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, a visit's
-/// control, stats and scale, the sidebar and full screen, and Window with the main window in it. Each View item says
+/// control, stats and scale, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window
+/// with the main window in it. Each View item says
 /// whether it applies and is on as its menu opens. While controlling, the picture takes every shortcut but the control
 /// shortcut before the menus see it, ⌃⌘S too.
 enum MainMenu {
@@ -22,6 +23,7 @@ enum MainMenu {
         fillWindowView(view, actions)
       }
     )
+    menu.addItem(MacMenu(actions).item)
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
     NSApplication.shared.windowsMenu = window.submenu

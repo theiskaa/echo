@@ -39,6 +39,18 @@ struct ShortcutEditorPresenterTests {
     #expect(form.warning == "In Finder, empties the Trash on Studio without asking.")
   }
 
+  @Test("a shortcut that would lock the Mac shows its keys and why, and Save stays off")
+  func locks() {
+    var draft = ShortcutDraft(new: "a")
+    draft.modifiers = [.control, .command]
+    draft.key = .character("q")
+    let form = ShortcutEditorPresenter.state(draft, choice: KeyRowChoice(), mac: "Studio")
+    #expect(form.shown == ["⌃", "⌘", "Q"])
+    #expect(form.warning == "Locks Studio's screen, which Echo can't unlock, so it can't be a shortcut.")
+    #expect(!form.canSave)
+    #expect(draft.shortcut == nil)
+  }
+
   @Test("editing a shortcut on the row, Delete asks first; one in Add Keys goes at once")
   func delete() {
     let shortcut = RowShortcut(id: "a", name: "", modifiers: .command, key: .left)

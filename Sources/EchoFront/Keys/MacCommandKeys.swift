@@ -1,16 +1,15 @@
-import EchoFront
 import EchoUI
 import EchoWire
 
-/// The keys of the Mac's commands on the panel shown while ⌘ is held: each one's letter and the modifiers it goes
-/// with, as a Mac's menus give them, and how they are written. A letter is typed as the Mac's layout types it, so the
-/// command is the same on any layout. Pure.
-nonisolated enum MacCommandKeys {
+/// The keys of the Mac's commands, on the panel shown while ⌘ is held and in the menu named for the Mac: each one's
+/// letter and the modifiers it goes with, as a Mac's menus give them, and how they are written. A letter is typed as
+/// the Mac's layout types it, so the command is the same on any layout. Pure.
+package enum MacCommandKeys {
   /// A command's letter and its modifiers.
   ///
   /// - Parameter command: The command.
   /// - Returns: The letter; nil for Tab, which Switch App goes with. And the modifiers it goes with.
-  static func chord(_ command: MacCommand) -> (letter: Character?, modifiers: Modifiers) {
+  package static func chord(_ command: MacCommand) -> (letter: Character?, modifiers: Modifiers) {
     switch command {
     case .undo: ("z", .command)
     case .redo: ("z", [.command, .shift])
@@ -22,9 +21,13 @@ nonisolated enum MacCommandKeys {
     case .save: ("s", .command)
     case .newTab: ("t", .command)
     case .closeWindow: ("w", .command)
+    case .minimize: ("m", .command)
+    case .hideApp: ("h", .command)
+    case .commandB: ("b", .command)
     case .quitApp: ("q", .command)
     case .switchApp: (nil, .command)
     case .screenshot: ("4", [.command, .shift])
+    case .screenshotToolbar: ("5", [.command, .shift])
     }
   }
 
@@ -32,10 +35,12 @@ nonisolated enum MacCommandKeys {
   ///
   /// - Parameter command: The command.
   /// - Returns: Whether it does.
-  static func editsText(_ command: MacCommand) -> Bool {
+  package static func editsText(_ command: MacCommand) -> Bool {
     switch command {
     case .undo, .redo, .cut, .copy, .paste, .selectAll: true
-    case .find, .save, .newTab, .closeWindow, .quitApp, .switchApp, .screenshot: false
+    case .find, .save, .newTab, .closeWindow, .minimize, .hideApp, .commandB, .quitApp, .switchApp, .screenshot,
+      .screenshotToolbar:
+      false
     }
   }
 
@@ -43,7 +48,7 @@ nonisolated enum MacCommandKeys {
   ///
   /// - Parameter command: The command.
   /// - Returns: Its keys.
-  static func written(_ command: MacCommand) -> String {
+  package static func written(_ command: MacCommand) -> String {
     let chord = chord(command)
     return KeyCharacters.symbols(chord.modifiers) + (chord.letter.map { $0.uppercased() } ?? tab)
   }

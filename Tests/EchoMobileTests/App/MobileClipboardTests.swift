@@ -19,21 +19,40 @@ struct MobileClipboardTests {
   }
 
   @Test("what was copied here is read inside the paste and handed back to that paste alone")
-  func readInsidePaste() {
+  func readInsidePaste() throws {
+    let copied = try #require(ClipboardText("copied here"))
     let (clipboard, board) = made()
     let input = clipboard.reader()
-    #expect(clipboard.pasting() == ClipboardText("copied here"))
+    #expect(clipboard.pasting() == .success(copied))
     #expect(board.reads == 1)
     #expect(input.copiedForPaste() == nil)
   }
 
-  @Test("a copy marked private is never read")
+  @Test("a new copy marked private is never read and stops the ⌘V, and the next ⌘V pastes the Mac's own copy")
   func privateNeverRead() {
     let (clipboard, board) = made()
     _ = clipboard.reader()
     board.isPrivate = true
+    #expect(clipboard.pasting() == .failure(.marked))
     #expect(clipboard.pasting() == nil)
     #expect(board.reads == 0)
+  }
+
+  @Test("a new copy with no text, or too long, stops the ⌘V rather than paste the Mac's older copy; none doesn't")
+  func unusableCopyStops() {
+    let (clipboard, board) = made()
+    _ = clipboard.reader()
+    board.text = nil
+    #expect(clipboard.pasting() == .failure(.notText))
+    #expect(clipboard.pasting() == nil)
+    board.items = 0
+    board.count += 1
+    #expect(clipboard.pasting() == nil)
+    board.items = 1
+    board.text = String(repeating: "a", count: ClipboardText.longest + 1)
+    board.count += 1
+    #expect(clipboard.pasting() == .failure(.tooLong))
+    #expect(clipboard.pasting() == nil)
   }
 
   @Test("the same copy isn't read twice for one input, nor what that input's Mac copy put here")
@@ -49,24 +68,26 @@ struct MobileClipboardTests {
     #expect(board.reads == 1)
   }
 
-  @Test("a ⌘V whose read failed leaves the copy for the next ⌘V")
-  func failedReadKeepsCopy() {
+  @Test("a ⌘V whose read failed pastes nothing and leaves the copy for the next ⌘V")
+  func failedReadKeepsCopy() throws {
+    let copied = try #require(ClipboardText("copied here"))
     let (clipboard, board) = made()
     _ = clipboard.reader()
     board.refuses = true
-    #expect(clipboard.pasting() == nil)
+    #expect(clipboard.pasting() == .failure(.unreadable))
     board.refuses = false
-    #expect(clipboard.pasting() == ClipboardText("copied here"))
+    #expect(clipboard.pasting() == .success(copied))
   }
 
-  @Test("a ⌘V sends nothing copied while it read, and leaves the new copy for the next ⌘V")
-  func pasteChanged() {
+  @Test("a ⌘V pastes nothing copied while it read, and leaves the new copy for the next ⌘V")
+  func pasteChanged() throws {
+    let copied = try #require(ClipboardText("copied here"))
     let (clipboard, board) = made()
     _ = clipboard.reader()
     board.copiesWhileRead = true
-    #expect(clipboard.pasting() == nil)
+    #expect(clipboard.pasting() == .failure(.changed))
     board.copiesWhileRead = false
-    #expect(clipboard.pasting() == ClipboardText("copied here"))
+    #expect(clipboard.pasting() == .success(copied))
   }
 
   @Test("the row's Paste reads what was copied here, even a copy already sent, and gives it back each time")
@@ -92,7 +113,8 @@ struct MobileClipboardTests {
   }
 
   @Test("a read the person refused from the row's Paste says so, and leaves the copy for the next ⌘V")
-  func refusedReadKeepsCopy() {
+  func refusedReadKeepsCopy() throws {
+    let hello = try #require(ClipboardText("hello"))
     let (clipboard, board) = made()
     board.text = "hello"
     board.count = 7
@@ -100,15 +122,18 @@ struct MobileClipboardTests {
     board.refuses = true
     #expect(clipboard.pastingFromRow() == .failure(.unreadable))
     board.refuses = false
-    #expect(clipboard.pasting() == ClipboardText("hello"))
+    #expect(clipboard.pasting() == .success(hello))
   }
 
-  @Test("the row's Paste stops when nothing was copied here, without reading")
+  @Test("the row's Paste stops when nothing, or nothing but a picture, was copied here, without reading")
   func rowPasteNothing() {
     let (clipboard, board) = made()
     board.text = nil
+    board.items = 0
     _ = clipboard.reader()
     #expect(clipboard.pastingFromRow() == .failure(.nothing))
+    board.items = 1
+    #expect(clipboard.pastingFromRow() == .failure(.notText))
     #expect(board.reads == 0)
   }
 
@@ -120,12 +145,14 @@ struct MobileClipboardTests {
     #expect(clipboard.pastingFromRow() == .failure(.nothing))
   }
 
-  @Test("the row's Paste stops on a copy of several things, without reading")
+  @Test("the row's Paste and a ⌘V stop on a copy of several things, without reading, rather than send its first")
   func rowPasteSeveral() {
     let (clipboard, board) = made()
     board.items = 2
     _ = clipboard.reader()
     #expect(clipboard.pastingFromRow() == .failure(.several))
+    board.count += 1
+    #expect(clipboard.pasting() == .failure(.several))
     #expect(board.reads == 0)
   }
 

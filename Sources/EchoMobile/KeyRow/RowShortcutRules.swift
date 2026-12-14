@@ -4,15 +4,20 @@ import EchoWire
 import Foundation
 
 /// The rules for the person's own shortcuts on the keys row: the keys one can hold, the modifiers, the name after its
-/// keys as macOS writes them, "⌘←" or "⌥⇧⌘⌫", and the shortcuts that act without asking on the Mac, which are allowed
-/// with a line saying so, as a key never asks before it acts. Pure.
+/// keys as macOS writes them, "⌘←", "⌥⇧⌘⌫" or "⇧⌘5", and the shortcuts that act without asking on the Mac, which are
+/// allowed with a line saying so, as a key never asks before it acts; those that lock the Mac or log out of it, which
+/// would cut the person off, can't be kept. Pure.
 nonisolated enum RowShortcutRules {
   /// The keys a shortcut can hold, in the order its menu lists them.
   static let keys: [KeyRowKey] =
     [
       .escape, .tab, .returnKey, .delete, .space, .forwardDelete, .home, .end, .pageUp, .pageDown, .left, .right,
       .up, .down,
-    ] + KeyRowCatalog.functionKeys
+    ] + KeyRowCatalog.functionKeys + characters.map(KeyRowKey.character)
+
+  // The letters, digits and punctuation of a US keyboard, each as it types with no modifier held. The shared Mac types
+  // each as its own layout does, so a shortcut named by its character is the same shortcut on any layout.
+  private static let characters = Array("abcdefghijklmnopqrstuvwxyz0123456789-=[]\\;',./`")
 
   /// The modifiers a shortcut can hold, in macOS's order, each with its key on the row.
   static let modifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
@@ -25,6 +30,10 @@ nonisolated enum RowShortcutRules {
     case emptiesTrash
     /// ⌘F5: VoiceOver turns on or off.
     case voiceOver
+    /// ⌃⌘Q: the Mac's screen locks, which Echo can't unlock; never kept.
+    case locks
+    /// ⇧⌘Q or ⌥⇧⌘Q: the Mac logs out, which ends Echo there; never kept.
+    case logsOut
   }
 
   /// A shortcut's name: the one the person typed, or else its keys.
@@ -70,21 +79,27 @@ nonisolated enum RowShortcutRules {
     case .up: "↑"
     case .down: "↓"
     case .function(let number): "F\(number)"
+    case .character(let character): character.uppercased()
     default: ""
     }
   }
 
-  /// Whether a shortcut can be kept: its key is one a shortcut holds.
+  /// Whether a shortcut can be kept: its key is one a shortcut holds, and it neither locks the Mac nor logs out of it.
   ///
   /// - Returns: Whether it can.
   static func isValid(_ shortcut: RowShortcut) -> Bool {
-    keys.contains(shortcut.key)
+    keys.contains(shortcut.key) && cutOff(shortcut) == nil
   }
 
   /// What a shortcut does on the Mac without asking, if it is one that does.
   ///
   /// - Returns: The warning; nil for none.
   static func warning(_ shortcut: RowShortcut) -> Warning? {
+    switch cutOff(shortcut) {
+    case .locks: return .locks
+    case .logsOut: return .logsOut
+    case nil: break
+    }
     if shortcut.key == .delete, shortcut.modifiers == [.option, .shift, .command] {
       return .emptiesTrash
     }
@@ -92,6 +107,14 @@ nonisolated enum RowShortcutRules {
       return .voiceOver
     }
     return nil
+  }
+
+  // What a shortcut of a character does that cuts the person off from the Mac, as the Mac's layout types it.
+  private static func cutOff(_ shortcut: RowShortcut) -> TextSending.CutOff? {
+    guard case .character(let character) = shortcut.key else {
+      return nil
+    }
+    return TextSending.cutsOff(typing: String(character), with: shortcut.modifiers)
   }
 
   // F5, which VoiceOver turns on and off with ⌘.

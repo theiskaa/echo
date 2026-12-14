@@ -27,6 +27,26 @@ struct VisitInputTests {
     #expect(recorder.all == [.clipboard(text), .key(paste), .key(up)])
   }
 
+  @Test("a paste of a new copy that can't go sends nothing, not its V down nor up, and the next paste is the Mac's own")
+  func unusablePasteSendsNothing() async throws {
+    let recorder = Recorder<InputMessage>()
+    let clipboard = FakeClipboard(asks: true)
+    let input = VisitInput(clipboard: clipboard.seam) { recorder.record($0) }
+    clipboard.copy(.unusable)
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    input.paste(paste)
+    input.input(.key(up))
+    let other = try #require(Key(code: 0, down: true, modifiers: []))
+    input.input(.key(other))
+    await eventually { recorder.all.count == 1 }
+    #expect(recorder.all == [.key(other)])
+    input.paste(paste)
+    await settle()
+    input.input(.key(up))
+    #expect(recorder.all == [.key(other), .key(paste), .key(up)])
+  }
+
   @Test("the other Mac's copy is written here only after a let go, and only if nothing was copied here since")
   func writesAfterLetGo() throws {
     let clipboard = FakeClipboard()
@@ -245,14 +265,18 @@ struct VisitInputTests {
     #expect(recorder.all == [.key(up), .key(up), .letGo(LetGo())])
   }
 
-  @Test("a press or another key while a late paste goes drops the ⌘V waiting for it, and a modifier doesn't")
+  @Test("a press, a key or a letter typed while a late paste goes drops the ⌘V waiting for it; a modifier doesn't")
   func movedOnWhileLate() async throws {
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
     let up = try #require(Key(code: 9, down: false, modifiers: .command))
     let command = try #require(Key(code: 55, down: true, modifiers: .command))
     let typed = try #require(Key(code: 0, down: true, modifiers: []))
     let press = try #require(Click(button: 1, down: true, count: 1, x: 10, y: 10))
-    for (after, pastes) in [(InputMessage.key(command), true), (.key(typed), false), (.click(press), false)] {
+    let letter = try #require(TypedText("w"))
+    let messages = [
+      (InputMessage.key(command), true), (.key(typed), false), (.click(press), false), (.text(letter), false),
+    ]
+    for (after, pastes) in messages {
       let recorder = Recorder<InputMessage>()
       let clipboard = FakeClipboard()
       let input = input(on: clipboard, ending: .late, recorder, Recorder<ClipboardCopy>())
@@ -290,7 +314,7 @@ struct VisitInputTests {
     #expect(recorder.all == [.key(up), .key(up), .clipboard(after), .key(paste)])
   }
 
-  @Test("files that never landed hold back their ⌘V, and go again with the next ⌘V once told to")
+  @Test("files that never landed hold back their ⌘V and its up, and go again with the next ⌘V once told to")
   func pasteMissed() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
@@ -301,11 +325,12 @@ struct VisitInputTests {
     let up = try #require(Key(code: 9, down: false, modifiers: .command))
     input.paste(paste)
     input.input(.key(up))
-    await eventually { recorder.all.count == 1 }
+    await eventually { pasted.all.count == 1 }
     input.again()
     input.paste(paste)
     await eventually { pasted.all.count == 2 }
-    #expect(recorder.all == [.key(up)])
+    await settle()
+    #expect(recorder.all.isEmpty)
   }
 
   @Test("a let go while a paste waits goes at once, and neither the ⌘V nor what came behind it follows")

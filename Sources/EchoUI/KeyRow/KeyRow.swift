@@ -105,10 +105,11 @@ struct KeyRow<Strip: View>: View {
         card(layout.left, layout: layout, marked: marked, id: .left)
       }
       if layout.scrolls {
+        // What the middle leaves stands after it, with no second gap, so the cards take the width exactly.
         KeyRowMiddle(layout: layout, state: state, corner: corner, send: send)
           .id(layout.middle)
           .opacity(arrowsHeld ? KeyRowLayout.dimmedWhileHeld : 1)
-        Spacer(minLength: .zero)
+          .frame(maxWidth: .infinity, alignment: .leading)
       } else if layout.slots > .zero {
         middle(layout, marked: marked)
       }

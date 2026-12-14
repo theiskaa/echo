@@ -143,10 +143,14 @@
       let studio = MacItemsState(
         name: "Studio",
         symbol: MacIcon.macStudio.symbol,
-        switchApps: "Switch Apps on Studio",
-        spotlight: "Spotlight on Studio",
-        quitApp: "Quit App on Studio",
-        sends: sends
+        switchApps: "Switch Apps",
+        spotlight: "Spotlight",
+        commands: [
+          .init(command: .find, title: "Find"), .init(command: .closeWindow, title: "Close Tab or Window"),
+          .init(command: .hideApp, title: "Hide App"), .init(command: .quitApp, title: "Quit App"),
+        ],
+        sends: sends,
+        reason: sends ? nil : "Take control to use these"
       )
       return WindowItemsState(
         keys: keys,

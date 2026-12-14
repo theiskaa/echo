@@ -12,9 +12,9 @@ nonisolated struct CommandPanel: Equatable {
   static let standard: [MacCommand] = [
     .undo, .redo, .cut, .copy, .paste, .selectAll, .find, .save, .newTab, .closeWindow, .switchApp,
   ]
-  /// Every command it can show, in its order, as Customize Keys and the list of every key list them; Screenshot, which
-  /// wants a drag on the picture after it, only where the person adds it.
-  static let catalog = standard + [.screenshot, .quitApp]
+  /// Every command it can show, in its order, as Customize Keys and the list of every key list them; the window's and
+  /// the app's own, the screenshots, which want the picture after them, and Quit App only where the person adds them.
+  static let catalog = standard + [.minimize, .hideApp, .commandB, .screenshot, .screenshotToolbar, .quitApp]
 
   /// Its commands, in the person's order.
   let commands: [MacCommand]

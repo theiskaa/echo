@@ -1,3 +1,4 @@
+import EchoFront
 import Testing
 
 @testable import EchoMobile
@@ -11,7 +12,15 @@ struct GestureListPresenterTests {
     let option = GestureListPresenter.state(KeyboardChoice(swipeKey: .option)).notes
     #expect(option.contains(GestureWords.trackpadSwipes("⌥")))
     let neither = GestureListPresenter.state(KeyboardChoice(remaps: false, swipeKey: .off)).notes
-    #expect(neither == [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom])
+    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, GestureWords.keys("⌘/")]
+    #expect(neither == always)
+  }
+
+  @Test("Help › Gestures says where keys go with the control shortcut the person chose")
+  func keysNote() {
+    let shortcut = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
+    let notes = GestureListPresenter.state(KeyboardChoice(shortcut: shortcut)).notes
+    #expect(notes.contains(GestureWords.keys("⌃⌘`")))
   }
 
   @Test("Help › Gestures lists both drags, the hold's and the tap's, with the moment a lift leaves to come back")

@@ -1,5 +1,8 @@
 import AppKit
+import EchoTestSupport
+import EchoUI
 import EchoWire
+import Observation
 import Testing
 
 @testable import EchoApp
@@ -7,23 +10,16 @@ import Testing
 
 @MainActor
 struct MainMenuTests {
+  // The visit's Mac, by name, as the app follows it.
+  @Observable
+  final class Visited {
+    var name: String?
+  }
+
   @Test("Fit and Actual Size are enabled only while choosing them changes the picture")
   func scaleItemsOnlyWhenTheyAct() throws {
     var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
-    let menu = MainMenu.make(
-      MainMenuActions(
-        settings: {},
-        checkUpdates: {},
-        viewer: { viewer },
-        controlShortcut: { .standard },
-        control: {},
-        stats: {},
-        scale: { _ in },
-        sidebarShown: { nil },
-        toggleSidebar: {},
-        showWindow: {}
-      )
-    )
+    let menu = MainMenu.make(actions(viewer: { viewer }))
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let scaling = items.filter { [MenuBarWords.fit, MenuBarWords.actualSize].contains($0.title) }
     try #require(scaling.count == 2)
@@ -40,20 +36,7 @@ struct MainMenuTests {
 
   @Test("every key of Echo's menus is one MenuKeys holds, so the control shortcut is refused each one")
   func keysAreMenuKeys() {
-    let menu = MainMenu.make(
-      MainMenuActions(
-        settings: {},
-        checkUpdates: {},
-        viewer: { nil },
-        controlShortcut: { .standard },
-        control: {},
-        stats: {},
-        scale: { _ in },
-        sidebarShown: { nil },
-        toggleSidebar: {},
-        showWindow: {}
-      )
-    )
+    let menu = MainMenu.make(actions())
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let keyed = items.filter { !$0.keyEquivalent.isEmpty && $0.title != MenuBarWords.takeControl }
     let chords = keyed.compactMap { item in
@@ -61,5 +44,61 @@ struct MainMenuTests {
     }
     #expect(chords.count == keyed.count)
     #expect(Set(chords) == MenuKeys.chords)
+  }
+
+  @Test("the menu named for the Mac shows only during a visit, greyed out under the reason until its keys reach it")
+  func macMenuFollowsTheVisit() async throws {
+    let watching = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: nil, recording: false)
+    let visit = Visited()
+    var items: MacItemsState?
+    var ran: [MacCommand] = []
+    let menu = MainMenu.make(actions(macName: { visit.name }, macItems: { items }, run: { ran.append($0) }))
+    let item = try #require(menu.items.first { $0.submenu?.delegate is MacMenu })
+    #expect(item.isHidden)
+    items = watching
+    visit.name = "Studio"
+    await eventually { item.title == "Studio" }
+    #expect(!item.isHidden)
+    let mac = try #require(item.submenu)
+    mac.delegate?.menuNeedsUpdate?(mac)
+    let reason = try #require(mac.items.first)
+    #expect(reason.title == MacMenuWords.watching)
+    #expect(!reason.isHidden)
+    let quit = try #require(mac.items.first { $0.title == MacMenuWords.command(.quitApp) })
+    let validation = try #require(quit.target as? NSMenuItemValidation)
+    #expect(!validation.validateMenuItem(quit))
+    items?.sends = true
+    items?.reason = nil
+    mac.delegate?.menuNeedsUpdate?(mac)
+    #expect(reason.isHidden)
+    #expect(validation.validateMenuItem(quit))
+    mac.performActionForItem(at: try #require(mac.items.firstIndex(of: quit)))
+    #expect(ran == [.quitApp])
+  }
+
+  private func actions(
+    viewer: @escaping () -> ViewerMenuState? = { nil },
+    macName: @escaping @MainActor () -> String? = { nil },
+    macItems: @escaping () -> MacItemsState? = { nil },
+    run: @escaping (MacCommand) -> Void = { _ in }
+  ) -> MainMenuActions {
+    MainMenuActions(
+      settings: {},
+      checkUpdates: {},
+      viewer: viewer,
+      controlShortcut: { .standard },
+      control: {},
+      stats: {},
+      scale: { _ in },
+      sidebarShown: { nil },
+      toggleSidebar: {},
+      showWindow: {},
+      macName: macName,
+      macItems: macItems,
+      run: run,
+      spotlight: {},
+      leaveTitle: { nil },
+      leave: {}
+    )
   }
 }

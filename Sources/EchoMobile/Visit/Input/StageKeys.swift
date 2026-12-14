@@ -67,6 +67,9 @@ final class StageKeys {
   private var held = HeldKeys()
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
+  // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
+  // nothing either.
+  private var refusedPaste: UInt16?
   // The modifiers the last key sent went with, which the Mac's next text and click go with.
   private var lastModifiers: Modifiers?
   private var command: CommandPress?
@@ -149,6 +152,7 @@ final class StageKeys {
     remaps.letGo()
     row.letGo()
     passedPaste = nil
+    refusedPaste = nil
     shortcutCatch.controlChanged()
   }
 
@@ -165,6 +169,7 @@ final class StageKeys {
     _ = row.release(held: reader.held)
     remaps.letGo()
     passedPaste = nil
+    refusedPaste = nil
     reader.forget()
     shortcutCatch.forget()
     taken = []
@@ -182,6 +187,7 @@ final class StageKeys {
     }
     remaps.letGo()
     passedPaste = nil
+    refusedPaste = nil
     reader.forget()
     shortcutCatch.forget(.keyboard)
     taken = []
@@ -267,6 +273,11 @@ final class StageKeys {
     let up = Key(code: read.code, down: false, modifiers: modifiers)
     if let pasted = passedPaste, pasted.code == read.code {
       passedPaste = nil
+      // A ⌘V that pasted nothing sent no V down.
+      if refusedPaste == read.code {
+        refusedPaste = nil
+        return .passOn
+      }
       send(up, from: .keyboard)
       sendRow(row.use(held: reader.held))
       return .passOn
@@ -417,6 +428,28 @@ final class StageKeys {
     return (down, Key(code: KeyCode.v, down: false, modifiers: held))
   }
 
+  /// The paste UIKit made sends nothing, as a new copy here couldn't go: no V goes down on the Mac, and while the ⌘V
+  /// that made it is held, its repeats paste nothing and its up goes nowhere.
+  func refusePaste() {
+    repeater.stop()
+    refusedPaste = passedPaste?.code
+  }
+
+  /// Whether the paste UIKit makes is a repeat of a held ⌘V that pasted nothing, which pastes nothing either.
+  var refusesPaste: Bool {
+    refusedPaste != nil && refusedPaste == passedPaste?.code
+  }
+
+  /// Whether a key of the keys row is one of the person's shortcuts of ⌘V, which pastes as the row's Paste does.
+  ///
+  /// - Returns: Whether it is.
+  func pastes(_ key: KeyRowKey) -> Bool {
+    guard let typed = typedShortcut(key) else {
+      return false
+    }
+    return MenuKeys.isPaste(String(typed.character), typed.modifiers)
+  }
+
   /// What a key of the keys row did, or the row itself: it changes as `change` says, given the modifiers a hardware
   /// keyboard holds, and the keys it returns go to the Mac in order, as a keyboard's do. The row changes whether or not
   /// the person controls the Mac, so its layout keeps up while watching; its keys go only while controlling, and the
@@ -511,25 +544,59 @@ final class StageKeys {
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
     let (letter, modifiers) = MacCommandKeys.chord(command)
-    // A Tab already down here would go down twice.
-    guard isControlling, letter != nil || !held.isDown(KeyCode.tab) else {
+    if let letter {
+      run(letter, with: modifiers)
       return
     }
-    endDelete()
-    repeater.stop()
-    sendRow(row.interrupt(held: reader.held))
-    sendRow(row.use(held: reader.held))
+    // A Tab already down here would go down twice.
+    guard isControlling, !held.isDown(KeyCode.tab) else {
+      return
+    }
+    beginCommand()
     isolated(modifiers) { chord in
-      if let letter = letter.flatMap({ TypedText(String($0)) }) {
-        type(letter)
-        return
-      }
       for down in [true, false] {
         if let key = Key(code: KeyCode.tab, down: down, modifiers: chord) {
           go(key)
         }
       }
     }
+  }
+
+  /// A shortcut of a character goes as a command does (``run(_:)``): with exactly its own modifiers, its character
+  /// typed as the Mac's layout types it, once.
+  ///
+  /// - Parameters:
+  ///   - character: The character, as it types with no modifier held.
+  ///   - modifiers: Its modifiers.
+  func run(_ character: Character, with modifiers: Modifiers) {
+    guard isControlling, let text = TypedText(String(character)) else {
+      return
+    }
+    beginCommand()
+    isolated(modifiers) { _ in
+      type(text)
+    }
+  }
+
+  /// The character and modifiers of one of the person's shortcuts that holds a character.
+  ///
+  /// - Returns: Them; nil for any other key.
+  func typedShortcut(_ key: KeyRowKey) -> (character: Character, modifiers: Modifiers)? {
+    let shortcuts = choice().shortcuts
+    guard case .shortcut(let id) = key, let shortcut = shortcuts.first(where: { $0.id == id }),
+      case .character(let character) = shortcut.key
+    else {
+      return nil
+    }
+    return (character, shortcut.modifiers)
+  }
+
+  // Before a command: Switch Apps from the row ends, and a modifier held once on the row is used up.
+  private func beginCommand() {
+    endDelete()
+    repeater.stop()
+    sendRow(row.interrupt(held: reader.held))
+    sendRow(row.use(held: reader.held))
   }
 
   /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.

@@ -294,6 +294,21 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("a command from the menu named for the Mac goes once with its own keys, never while a key that went is down")
+  func menuCommandGoesAlone() throws {
+    let (routing, recorder, _) = try controlling()
+    let sent = recorder.all.count
+    routing.send(letter: "h", code: KeyCode.tab, modifiers: .command)
+    let hide = ChordMessages.messages(letter: "h", code: KeyCode.tab, modifiers: .command)
+    #expect(Array(recorder.all.dropFirst(sent)) == hide)
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
+    routing.caught(shift, isPaste: false)
+    let held = recorder.all.count
+    routing.send(letter: "q", code: KeyCode.tab, modifiers: .command)
+    #expect(recorder.all.count == held)
+    routing.end()
+  }
+
   @Test("⌘W held on a Mac viewer goes once, never repeating to close one window after another, while ⇧→ repeats")
   func commandHeldGoesOnce() async throws {
     let (routing, recorder, clock) = try controlling()

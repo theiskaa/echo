@@ -4,13 +4,15 @@ nonisolated enum ResponderActions {
   private static let paste = "paste:"
   // The system's own actions that its menu items and key commands send along the responder chain: editing, the
   // selection, text styles and alignment, finding, undoing, and the file items, as `UIResponderStandardEditActions`
-  // and the system's menus have them. Echo's own menu items send actions of their own, which aren't among them.
+  // and the system's menus have them, and the window's Close, so ⌘W closes the Mac's tab or window, not Echo's.
+  // Echo's own menu items send actions of their own, which aren't among them.
   private static let systemActions: Set<String> = [
-    "cut:", "copy:", "paste:", "pasteAndMatchStyle:", "pasteAndGo:", "pasteAndSearch:", "select:", "selectAll:",
-    "delete:", "makeTextWritingDirectionLeftToRight:", "makeTextWritingDirectionRightToLeft:", "toggleBoldface:",
-    "toggleItalics:", "toggleUnderline:", "increaseSize:", "decreaseSize:", "alignLeft:", "alignCenter:",
-    "alignJustified:", "alignRight:", "find:", "findNext:", "findPrevious:", "findAndReplace:", "useSelectionForFind:",
-    "print:", "rename:", "duplicate:", "move:", "export:", "showWritingTools:", "undo:", "redo:",
+    "performClose:", "cut:", "copy:", "paste:", "pasteAndMatchStyle:", "pasteAndGo:", "pasteAndSearch:", "select:",
+    "selectAll:", "delete:", "makeTextWritingDirectionLeftToRight:", "makeTextWritingDirectionRightToLeft:",
+    "toggleBoldface:", "toggleItalics:", "toggleUnderline:", "increaseSize:", "decreaseSize:", "alignLeft:",
+    "alignCenter:", "alignJustified:", "alignRight:", "find:", "findNext:", "findPrevious:", "findAndReplace:",
+    "useSelectionForFind:", "print:", "rename:", "duplicate:", "move:", "export:", "showWritingTools:", "undo:",
+    "redo:",
   ]
 
   /// Whether a view taking the keys refuses an action UIKit asks it about, as for a menu item or the system's own key
