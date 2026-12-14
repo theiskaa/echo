@@ -33,12 +33,13 @@ nonisolated struct ShortcutDraft: Equatable, Sendable {
     isNew = true
   }
 
-  /// The shortcut it makes; nil until it has a key one can hold.
+  /// The shortcut as written, which may be one that can't be kept; nil until it has a key.
+  var written: RowShortcut? {
+    key.map { RowShortcut(id: id, name: name, modifiers: modifiers, key: $0) }
+  }
+
+  /// The shortcut it makes; nil until it has a key one can hold, with modifiers that can be kept.
   var shortcut: RowShortcut? {
-    guard let key else {
-      return nil
-    }
-    let shortcut = RowShortcut(id: id, name: name, modifiers: modifiers, key: key)
-    return RowShortcutRules.isValid(shortcut) ? shortcut : nil
+    written.flatMap { RowShortcutRules.isValid($0) ? $0 : nil }
   }
 }

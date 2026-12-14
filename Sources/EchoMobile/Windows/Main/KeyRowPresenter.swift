@@ -360,6 +360,7 @@ nonisolated enum KeyRowPresenter {
     case .customize: (.symbol(KeyRowSymbols.customize), KeyRowWords.customize)
     case .allKeys: (.symbol(KeyRowSymbols.allKeys), KeyRowWords.allKeys)
     case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), MacMenuWords.command(command))
+    case .character: (.word(RowShortcutRules.face(key)), RowShortcutRules.face(key))
     case .shortcut: (.word(""), "")
     }
   }

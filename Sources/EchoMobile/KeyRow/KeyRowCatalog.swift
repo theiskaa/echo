@@ -80,9 +80,10 @@ nonisolated enum KeyRowCatalog {
   private static let keys = Dictionary(uniqueKeysWithValues: names.map { ($1, $0) })
   private static let shortcutPrefix = "shortcut."
   private static let commandPrefix = "command."
+  private static let characterPrefix = "character."
 
-  /// The name a key is kept by: "escape", "f5", "command.undo", "shortcut." and a shortcut's id. The arrows' own keys
-  /// have names too, as a shortcut's key, though they are no catalog keys.
+  /// The name a key is kept by: "escape", "f5", "command.undo", "character./", "shortcut." and a shortcut's id. The
+  /// arrows' own keys and the characters have names too, as a shortcut's key, though they are no catalog keys.
   ///
   /// - Returns: Its name; nil for a key that is kept by none, as More.
   static func name(_ key: KeyRowKey) -> String? {
@@ -91,6 +92,9 @@ nonisolated enum KeyRowCatalog {
     }
     if case .macCommand(let command) = key {
       return commandPrefix + command.rawValue
+    }
+    if case .character(let character) = key {
+      return characterPrefix + String(character)
     }
     return names[key]
   }
@@ -106,6 +110,10 @@ nonisolated enum KeyRowCatalog {
     if name.hasPrefix(commandPrefix) {
       return MacCommand(rawValue: String(name.dropFirst(commandPrefix.count)))
         .map(KeyRowKey.macCommand)
+    }
+    if name.hasPrefix(characterPrefix) {
+      let character = name.dropFirst(characterPrefix.count)
+      return character.count == 1 ? character.first.map(KeyRowKey.character) : nil
     }
     return keys[name]
   }

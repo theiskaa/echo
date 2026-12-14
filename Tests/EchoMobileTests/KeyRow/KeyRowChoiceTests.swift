@@ -24,6 +24,16 @@ struct KeyRowChoiceTests {
     #expect(KeyRowChoice(data: choice.data) == choice)
   }
 
+  @Test("a shortcut of a character is kept by it and reads back; one that would lock the Mac is dropped")
+  func characterKept() throws {
+    let slash = RowShortcut(id: "a", name: "", modifiers: .command, key: .character("/"))
+    let choice = KeyRowChoice(shortcuts: [slash])
+    #expect(KeyRowChoice(data: choice.data) == choice)
+    #expect(KeyRowCatalog.name(.character("/")) == "character./")
+    let lock = ["id": "b", "modifiers": ["control", "command"], "key": ["named": "character.q"]] as [String: Any]
+    #expect(KeyRowChoice(data: try data(["shortcuts": [lock]])).shortcuts.isEmpty)
+  }
+
   @Test("a favorite that is one of the Mac's commands is kept by its name and reads back, an unknown one dropped")
   func commandKept() throws {
     let row = KeyRowArrangement(left: [], middle: [.tab], more: [.macCommand(.redo), .spotlight], arrows: true)

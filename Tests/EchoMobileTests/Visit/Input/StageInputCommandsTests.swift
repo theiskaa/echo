@@ -75,6 +75,29 @@ struct StageInputCommandsTests {
     #expect(input.row.commands == nil)
   }
 
+  @Test("a shortcut of ⇧⌘5 goes once as its character typed with exactly its modifiers, using up a ⌃ held once")
+  func characterShortcut() throws {
+    let toolbar = RowShortcut(id: "t", name: "", modifiers: [.shift, .command], key: .character("5"))
+    let (input, sent) = StageInput.kept(choice: KeyboardChoice(shortcuts: [toolbar]))
+    input.show(.controlling)
+    input.row(.press(.control), at: .zero)
+    input.row(.lift(.control), at: .zero)
+    let before = sent.all.count
+    input.row(.press(.shortcut("t")), at: .seconds(1))
+    input.row(.lift(.shortcut("t")), at: .seconds(1))
+    let five = try #require(TypedText("5"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.leftControl, false),
+        .key(KeyCode.leftShift, true, .shift),
+        .key(KeyCode.leftCommand, true, [.shift, .command]),
+        .text(five),
+        .key(KeyCode.leftCommand, false, .shift),
+        .key(KeyCode.leftShift, false),
+      ]
+    )
+  }
+
   @Test("⌘ held still and slid onto a command goes as it lifts")
   func slidAndLifted() async throws {
     let clock = ManualClock()

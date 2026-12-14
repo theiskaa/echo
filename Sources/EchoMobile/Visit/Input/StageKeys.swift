@@ -518,25 +518,59 @@ final class StageKeys {
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
     let (letter, modifiers) = MacCommandKeys.chord(command)
-    // A Tab already down here would go down twice.
-    guard isControlling, letter != nil || !held.isDown(KeyCode.tab) else {
+    if let letter {
+      run(letter, with: modifiers)
       return
     }
-    endDelete()
-    repeater.stop()
-    sendRow(row.interrupt(held: reader.held))
-    sendRow(row.use(held: reader.held))
+    // A Tab already down here would go down twice.
+    guard isControlling, !held.isDown(KeyCode.tab) else {
+      return
+    }
+    beginCommand()
     isolated(modifiers) { chord in
-      if let letter = letter.flatMap({ TypedText(String($0)) }) {
-        type(letter)
-        return
-      }
       for down in [true, false] {
         if let key = Key(code: KeyCode.tab, down: down, modifiers: chord) {
           go(key)
         }
       }
     }
+  }
+
+  /// A shortcut of a character goes as a command does (``run(_:)``): with exactly its own modifiers, its character
+  /// typed as the Mac's layout types it, once.
+  ///
+  /// - Parameters:
+  ///   - character: The character, as it types with no modifier held.
+  ///   - modifiers: Its modifiers.
+  func run(_ character: Character, with modifiers: Modifiers) {
+    guard isControlling, let text = TypedText(String(character)) else {
+      return
+    }
+    beginCommand()
+    isolated(modifiers) { _ in
+      type(text)
+    }
+  }
+
+  /// The character and modifiers of one of the person's shortcuts that holds a character.
+  ///
+  /// - Returns: Them; nil for any other key.
+  func typedShortcut(_ key: KeyRowKey) -> (character: Character, modifiers: Modifiers)? {
+    let shortcuts = choice().shortcuts
+    guard case .shortcut(let id) = key, let shortcut = shortcuts.first(where: { $0.id == id }),
+      case .character(let character) = shortcut.key
+    else {
+      return nil
+    }
+    return (character, shortcut.modifiers)
+  }
+
+  // Before a command: Switch Apps from the row ends, and a modifier held once on the row is used up.
+  private func beginCommand() {
+    endDelete()
+    repeater.stop()
+    sendRow(row.interrupt(held: reader.held))
+    sendRow(row.use(held: reader.held))
   }
 
   /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.

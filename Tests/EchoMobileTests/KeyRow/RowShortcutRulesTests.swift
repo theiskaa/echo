@@ -27,6 +27,31 @@ struct RowShortcutRulesTests {
     #expect(!RowShortcutRules.isValid(RowShortcut(id: "a", name: "", modifiers: .command, key: .shift)))
   }
 
+  @Test("a letter, digit or punctuation key can be a shortcut's key, read as macOS writes it")
+  func characters() {
+    let shortcuts = [
+      RowShortcut(id: "a", name: "", modifiers: .command, key: .character("/")),
+      RowShortcut(id: "b", name: "", modifiers: .command, key: .character("b")),
+      RowShortcut(id: "c", name: "", modifiers: [.shift, .command], key: .character("5")),
+    ]
+    #expect(shortcuts.allSatisfy(RowShortcutRules.isValid))
+    #expect(shortcuts.map(RowShortcutRules.keys) == ["⌘/", "⌘B", "⇧⌘5"])
+    #expect(!RowShortcutRules.isValid(RowShortcut(id: "d", name: "", modifiers: .command, key: .character("é"))))
+  }
+
+  @Test("a shortcut that would lock the Mac or log out of it can't be kept, and says why")
+  func cutOff() {
+    let lock = RowShortcut(id: "a", name: "", modifiers: [.control, .command], key: .character("q"))
+    let logOut = RowShortcut(id: "b", name: "", modifiers: [.shift, .command], key: .character("q"))
+    let logOutNow = RowShortcut(id: "c", name: "", modifiers: [.option, .shift, .command], key: .character("q"))
+    #expect(!RowShortcutRules.isValid(lock))
+    #expect(!RowShortcutRules.isValid(logOut))
+    #expect(!RowShortcutRules.isValid(logOutNow))
+    #expect(RowShortcutRules.warning(lock) == .locks)
+    #expect(RowShortcutRules.warning(logOutNow) == .logsOut)
+    #expect(RowShortcutRules.isValid(RowShortcut(id: "d", name: "", modifiers: .command, key: .character("q"))))
+  }
+
   @Test("⌥⇧⌘⌫ and ⌘F5 carry a line saying what they do without asking, and others none")
   func warnings() {
     let trash = RowShortcut(id: "a", name: "", modifiers: [.option, .shift, .command], key: .delete)

@@ -58,6 +58,10 @@ extension StageInput {
       }
       if let action = KeyRowPresses.action(key) {
         systemAction(action)
+      } else if let typed = keys.typedShortcut(key) {
+        // A shortcut of a character goes whole as it is pressed, as a command does.
+        typedMayMove()
+        keys.run(typed.character, with: typed.modifiers)
       } else if case .press = event {
         toggles(keys.row { $0.press(key, at: time, held: $1) })
       } else {

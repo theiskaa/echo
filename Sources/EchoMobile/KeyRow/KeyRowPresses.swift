@@ -680,7 +680,8 @@ nonisolated struct KeyRowPresses {
     case .pageUp: KeyCode.pageUp
     case .pageDown: KeyCode.pageDown
     case .arrows, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
-      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .macCommand, .allKeys, .customize:
+      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .character, .macCommand, .allKeys,
+      .customize:
       nil
     }
   }
