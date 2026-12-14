@@ -4,7 +4,8 @@ import SwiftUI
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
 /// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
-/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it. In a wide
+/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, round
+/// where text is at an accessibility size, at the list's end. In a wide
 /// list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows,
 /// at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the home
 /// stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen
@@ -25,6 +26,7 @@ struct HomeList<Live: View>: View {
   let live: Live
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
@@ -70,6 +72,10 @@ struct HomeList<Live: View>: View {
           if !beside(in: room.size) {
             nearby
           }
+          if let add = home.add, !addFloats {
+            addButton(add)
+              .frame(maxWidth: .infinity, alignment: .trailing)
+          }
         }
         .frame(maxWidth: column(in: room.size), alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -91,9 +97,8 @@ struct HomeList<Live: View>: View {
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
-        if let add = home.add {
-          HomeAddButton(add: add, labelled: home.addLabelled, send: send)
-            .dynamicTypeSize(...HomeLayout.lockupLargest)
+        if let add = home.add, addFloats {
+          addButton(add)
             .onGeometryChange(for: CGFloat.self) { proxy in
               proxy.size.height
             } action: { height in
@@ -229,7 +234,18 @@ struct HomeList<Live: View>: View {
   // The height the floating button takes at the foot of the list's room, with its lift and the gap kept above it;
   // zero while it doesn't float.
   private var floating: CGFloat {
-    home.add == nil ? .zero : max(addSide, addHeight) + HomeLayout.addLift + HomeLayout.addGap
+    home.add == nil || !addFloats ? .zero : max(addSide, addHeight) + HomeLayout.addLift + HomeLayout.addGap
+  }
+
+  // Whether Add a Mac floats at the foot of the list's room. Round, beside Macs, where text is at an accessibility size
+  // it stands at the list's end instead: the list then outgrows its room, and floating it would stand over the rows.
+  private var addFloats: Bool {
+    home.addLabelled || !textSize.isAccessibilitySize
+  }
+
+  private func addButton(_ add: HomeAction) -> some View {
+    HomeAddButton(add: add, labelled: home.addLabelled, send: send)
+      .dynamicTypeSize(...HomeLayout.lockupLargest)
   }
 
   // How wide the list's column may grow: wider for the card beside the other Macs, and for the home with no Mac
