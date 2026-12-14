@@ -305,7 +305,7 @@ final class StageController {
 
   /// Quits the app in front on the Mac, as ⌘Q does there.
   func quitApp() {
-    pane.input.sendCommand(KeyCode.q)
+    pane.input.run(.quitApp)
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was

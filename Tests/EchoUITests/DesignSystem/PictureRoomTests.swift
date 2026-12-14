@@ -123,43 +123,40 @@ struct PictureRoomTests {
   }
 
   @Test(
-    "the strip of typed text over the row joins the block, the picture a gap above it as above the row",
+    "the strip of typed text over the row moves nothing of the picture: it stands a gap under it, the row under it",
     arguments: rooms.dropFirst()
   )
-  func stripInTheBlock(whole: CGSize) {
+  func stripMovesNothing(whole: CGSize) {
     let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
     let alone = PictureRoom(whole: whole, row: row)
-    let roomy = Self.displays.filter { room.fitted(display: $0).minY > .zero }
+    let roomy = Self.displays.filter { alone.fitted(display: $0).minY >= stripRoom }
     #expect(!roomy.isEmpty)
     for display in roomy {
       let frame = room.fitted(display: display)
-      let top = rowTop(room, display: display)
-      #expect(frame.size == alone.fitted(display: display).size)
-      #expect(top - stripRoom - frame.maxY == PictureRoom.gap)
-      #expect(abs(frame.minY - (whole.height - top - row)) <= 1)
+      #expect(frame == alone.fitted(display: display))
+      #expect(rowTop(room, display: display) - stripRoom - frame.maxY == PictureRoom.gap)
     }
   }
 
   @Test(
-    "with no keys row the strip of typed text joins the block alone, a gap under the picture, the block centred",
+    "with no keys row the strip of typed text moves nothing of the picture, standing a gap under it",
     arguments: rooms.dropFirst()
   )
-  func loneStripInTheBlock(whole: CGSize) {
+  func loneStripMovesNothing(whole: CGSize) {
     let room = PictureRoom(whole: whole, strip: stripRoom)
     let alone = PictureRoom(whole: whole)
-    let roomy = Self.displays.filter { room.fitted(display: $0).minY > .zero }
+    let roomy = Self.displays.filter { alone.fitted(display: $0).minY >= stripRoom }
     #expect(!roomy.isEmpty)
     for display in roomy {
       let frame = room.fitted(display: display)
       // The strip's top, standing its lift above where it rests at the room's foot, risen as the room says.
       let stripTop = whole.height - room.rowRise(display: display) - stripRoom
-      #expect(frame.size == alone.fitted(display: display).size)
+      #expect(frame == alone.fitted(display: display))
       #expect(stripTop - frame.maxY == PictureRoom.gap)
-      #expect(abs(frame.minY - (whole.height - (stripTop + stripRoom))) <= 1)
     }
   }
 
-  @Test("with a keyboard up and no keys row the strip stands in the block above it, centred in what is left")
+  @Test("with a keyboard up and no keys row the strip stands a gap under the picture, which it moves nothing of")
   func loneStripOverAKeyboard() {
     let whole = CGSize(width: 804, height: 1096)
     let keyboard: CGFloat = 400
@@ -168,20 +165,20 @@ struct PictureRoomTests {
     let frame = room.fitted(display: display)
     let stripTop = whole.height - keyboard - room.rowRise(display: display) - stripRoom
     #expect(!room.standsAtTop(display: display))
+    let alone = PictureRoom(whole: whole, keyboard: keyboard)
+    #expect(frame == alone.fitted(display: display))
     #expect(stripTop - frame.maxY == PictureRoom.gap)
-    #expect(abs(frame.minY - (whole.height - keyboard - stripTop - stripRoom)) <= 1)
   }
 
-  @Test("where the room has no height for the strip, the block stands at its top and the strip over the picture's foot")
+  @Test("where the margin under the picture is short of the strip, the row stays at the foot and the picture stays put")
   func stripWithoutRoom() {
     let whole = CGSize(width: 1164, height: 736)
     let display = CGSize(width: 2560, height: 1440)
     let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
     let alone = PictureRoom(whole: whole, row: row)
     #expect(!room.standsAtTop(display: display))
-    #expect(alone.fitted(display: display).minY > .zero)
-    #expect(room.fitted(display: display).minY == .zero)
-    #expect(room.fitted(display: display).size == alone.fitted(display: display).size)
+    #expect(alone.fitted(display: display).minY < stripRoom)
+    #expect(room.fitted(display: display) == alone.fitted(display: display))
     #expect(room.rowRise(display: display) == .zero)
     #expect(room.cover == whole.height - row - stripRoom)
   }

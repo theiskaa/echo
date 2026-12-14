@@ -109,6 +109,45 @@ struct SwitcherRemapTests {
     #expect(remaps.key(try key(leftOption, false)) == [try key(leftCommand, false)])
   }
 
+  @Test("the keys row's ⌥ latched never makes a hardware keyboard's Space a remap")
+  func rowOptionNeverRemaps() throws {
+    var remaps = SwitcherRemap(isOn: true)
+    _ = remaps.key(try key(leftOption, true, .option), fromKeyboard: false)
+    #expect(remaps.key(try key(space, true, .option)) == [try key(space, true, .option)])
+    #expect(remaps.key(try key(leftOption, false), fromKeyboard: false) == [try key(leftOption, false)])
+  }
+
+  @Test("the keys row's ⌥ goes as its own through a remap, its up included, and the Mac's ⌘ comes up beside it")
+  func rowOptionThroughRemap() throws {
+    var remaps = SwitcherRemap(isOn: true)
+    _ = remaps.key(try key(leftOption, true, .option), fromKeyboard: false)
+    _ = remaps.key(try key(rightOption, true, .option))
+    _ = remaps.key(try key(tab, true, .option), fromKeyboard: false)
+    #expect(remaps.key(try key(rightOption, false, .option)) == [try key(leftCommand, false, .option)])
+    #expect(remaps.key(try key(leftOption, false), fromKeyboard: false) == [try key(leftOption, false)])
+  }
+
+  @Test("the row's ⌥ let go during a remap comes up on the Mac with the Mac's ⌘")
+  func rowOptionUpDuringRemap() throws {
+    var remaps = SwitcherRemap(isOn: true)
+    _ = remaps.key(try key(leftOption, true, .option), fromKeyboard: false)
+    _ = remaps.key(try key(rightOption, true, .option))
+    _ = remaps.key(try key(tab, true, .option), fromKeyboard: false)
+    let rowUp = remaps.key(try key(leftOption, false, .option), fromKeyboard: false)
+    #expect(rowUp == [try key(leftOption, false, .command)])
+    #expect(remaps.key(try key(rightOption, false)) == [try key(leftCommand, false)])
+  }
+
+  @Test("Q's up during a remap goes with the modifiers held, so the next click keeps a ⇧ held")
+  func quitUpKeepsShift() throws {
+    var remaps = SwitcherRemap(isOn: true)
+    _ = remaps.key(try key(leftShift, true, .shift))
+    _ = remaps.key(try key(leftOption, true, [.shift, .option]))
+    _ = remaps.key(try key(tab, true, [.shift, .option]))
+    #expect(remaps.key(try key(q, true, [.shift, .option])) == [try key(q, true, .command)])
+    #expect(remaps.key(try key(q, false, [.shift, .option])) == [try key(q, false, [.shift, .command])])
+  }
+
   @Test("turning the remaps off during one still lets the Mac's ⌘ go as ⌥ comes up")
   func offDuringRemap() throws {
     var remaps = SwitcherRemap(isOn: true)

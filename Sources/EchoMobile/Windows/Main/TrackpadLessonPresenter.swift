@@ -28,6 +28,8 @@ enum TrackpadLessonPresenter {
     case .scroll: MobileWords.lessonScrollShort
     case .rightClick: MobileWords.lessonRightClickShort
     case .drag: MobileWords.lessonDragShort
+    case .regrip: MobileWords.lessonRegripShort
+    case .drop: MobileWords.lessonDrop
     }
   }
 
@@ -39,6 +41,8 @@ enum TrackpadLessonPresenter {
     case .scroll: MobileWords.lessonScroll
     case .rightClick: MobileWords.lessonRightClick
     case .drag: MobileWords.lessonDrag
+    case .regrip: MobileWords.lessonRegrip
+    case .drop: MobileWords.lessonDrop
     }
   }
 }

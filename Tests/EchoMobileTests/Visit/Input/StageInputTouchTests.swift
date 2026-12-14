@@ -54,7 +54,7 @@ struct StageInputTouchTests {
     #expect(pointer.buttons.isEmpty)
   }
 
-  @Test("while the lesson is practised the pointer's moves reach the Mac and a tap doesn't, though it passes its step")
+  @Test("while the lesson is practised neither the pointer's moves nor a tap reach the Mac, though they pass steps")
   func practiceKeepsClicksHere() {
     let clock = ManualClock()
     let (input, sent) = StageInput.kept(clock: clock)
@@ -71,10 +71,22 @@ struct StageInputTouchTests {
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
     #expect(input.lesson?.step == .scroll)
     #expect(heard.played.filter { $0 == .success }.count == 2)
-    let moves = sent.all.compactMap { if case .pointer(let pointer) = $0 { pointer } else { nil } }
-    #expect(!moves.isEmpty)
-    #expect(moves.count == sent.all.count)
-    #expect(moves.allSatisfy { $0.buttons.isEmpty })
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("the lesson's end sends the Mac's pointer once to where practice moved the drawn one")
+  func lessonEndTellsThePointer() throws {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.kept(clock: clock)
+    input.show(.controlling)
+    input.touchMode = .trackpad
+    input.startLesson()
+    clock.advance(by: TrackpadLesson.seen)
+    input.pointerMoved(finger(CGPoint(x: 30, y: 0), at: .seconds(1)), in: picture)
+    #expect(sent.all.isEmpty)
+    input.skipLesson()
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
+    #expect(sent.all == [try move(x, y)])
   }
 
   @Test("a tap practised counts with no click after it, so after Skip the next ones are single")
@@ -126,7 +138,7 @@ struct StageInputTouchTests {
     practise(input)
     #expect(input.row.latches[.shift] == .once)
     #expect(!sent.all[before...].contains(where: isKey))
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     before = sent.all.count
     practise(input)
     #expect(input.keys.isSwitching)
@@ -142,7 +154,7 @@ struct StageInputTouchTests {
     #expect(sent.all.isEmpty)
   }
 
-  @Test("a practised press that comes up away from the drawn pointer sends the Mac's pointer to the drawn one")
+  @Test("a practised press that comes up away from the drawn pointer sends the Mac nothing until the lesson ends")
   func practisedUpGoesToTheDrawnPointer() {
     let (input, sent) = StageInput.controlling()
     input.touchMode = .trackpad
@@ -152,9 +164,25 @@ struct StageInputTouchTests {
     input.move(to: tip, in: picture)
     let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
     input.release(Click.primary, at: tip, in: picture)
+    #expect(sent.all.isEmpty)
+    input.skipLesson()
     #expect(sent.all.last == (try? move(x, y)))
     let atTip = StagePointer.position(tip, in: picture)
     #expect(sent.all.last != (try? move(atTip.x, atTip.y)))
+  }
+
+  @Test("a practised press still down as the lesson ends sends the drawn pointer only as it comes up")
+  func practisedPressHeldPastTheEnd() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.startLesson()
+    input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
+    input.move(to: CGPoint(x: 800, y: 400), in: picture)
+    input.skipLesson()
+    #expect(sent.all.isEmpty)
+    input.release(Click.primary, at: landed, in: picture)
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
+    #expect(sent.all == [try? move(x, y)].compactMap(\.self))
   }
 
   @Test("while the lesson is practised a system swipe and a three-finger tap send the Mac nothing")
@@ -251,40 +279,14 @@ struct StageInputTouchTests {
     #expect(sent.all.contains(try click(down: false, count: 1, half, half)))
   }
 
-  @Test(
-    "a drag that passes the last step ends the lesson; its button never reaches the Mac, and its pointer goes to the drawn one"
-  )
-  func lastDragStaysPractice() {
-    let clock = ManualClock()
-    let (input, sent) = StageInput.kept(clock: clock)
-    input.show(.controlling)
-    input.touchMode = .trackpad
-    input.startLesson()
-    for _ in PadGesture.allCases.dropLast() {
-      clock.advance(by: TrackpadLesson.seen)
-      pass(input)
-    }
-    #expect(input.lesson?.step == .drag)
-    clock.advance(by: TrackpadLesson.seen)
-    input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(3))
-    input.holdMoved(to: landed, as: finger(CGPoint(x: TrackpadLesson.dragTravel, y: 0), at: .seconds(4)), in: picture)
-    #expect(input.lesson == nil)
-    #expect(input.lessonEnded)
-    input.holdLifted(Click.primary, in: picture)
-    #expect(!sent.all.contains { if case .click = $0 { true } else { false } })
-    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
-    #expect(sent.all.last == (try? move(x, y)))
-    #expect(x != half)
-  }
-
-  @Test("a secondary hold's drag doesn't pass the last step, which is a held finger's")
+  @Test("a secondary hold's drag doesn't pass the drag's step, which is a tap's, a pause's and a move's")
   func secondaryDragIsNoStep() {
     let clock = ManualClock()
     let (input, _) = StageInput.kept(clock: clock)
     input.show(.controlling)
     input.touchMode = .trackpad
     input.startLesson()
-    for _ in PadGesture.allCases.dropLast() {
+    for _ in PadGesture.allCases.prefix(PadGesture.drag.rawValue) {
       clock.advance(by: TrackpadLesson.seen)
       pass(input)
     }
@@ -727,7 +729,7 @@ struct StageInputTouchTests {
       input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
     case .rightClick:
       input.tap(Click.secondary, at: landed, in: picture, time: .seconds(2))
-    case .drag, nil:
+    case .drag, .regrip, .drop, nil:
       break
     }
   }

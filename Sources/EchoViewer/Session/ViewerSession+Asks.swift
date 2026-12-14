@@ -17,11 +17,18 @@ extension ViewerSession {
 
   /// Sends the person's input to the shared Mac, in order, on the input lane with the acknowledgements, stamped with
   /// when it was queued, so the shared Mac can drop what waited out a stall; a pointer move still waiting is replaced
-  /// by a newer one.
+  /// by a newer one, and while moves keep coming at most one goes each refresh of the screen, the newest, always
+  /// ahead of what is sent after it (``MovePacing``).
   ///
   /// - Parameter input: A key, pointer, click, scroll or let go.
   public nonisolated func send(_ input: InputMessage) {
     outbox.put(input.stamped(HostTime.now()))
+  }
+
+  /// The pointer's motion ended, as a finger lifted off a trackpad on the glass: a move waiting for the screen's next
+  /// refresh goes now, so the last true point is never late.
+  public nonisolated func movesEnded() {
+    outbox.flush()
   }
 
   /// Sends a held key's repeat, its key going down again, as ``send(_:)`` does, but for one rule: a repeat still

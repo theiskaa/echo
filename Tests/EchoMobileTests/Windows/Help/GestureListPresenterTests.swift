@@ -13,4 +13,13 @@ struct GestureListPresenterTests {
     let neither = GestureListPresenter.state(KeyboardChoice(remaps: false, swipeKey: .off)).notes
     #expect(neither == [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom])
   }
+
+  @Test("Help › Gestures lists both drags, the hold's and the tap's, with the moment a lift leaves to come back")
+  func bothDrags() {
+    let lines = GestureListPresenter.state(KeyboardChoice()).lines
+    let words = lines.map(\.words)
+    #expect(words.contains(GestureWords.hold))
+    #expect(words.contains(GestureWords.tapDrag))
+    #expect(GestureWords.tapDrag.contains("Lift and touch again within a moment"))
+  }
 }

@@ -167,9 +167,11 @@ extension StageInput {
   ///   - button: The button's number for the wire.
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
-  func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) {
+  /// - Returns: Whether it came up, here as practice too: its press went down.
+  @discardableResult
+  func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) -> Bool {
     guard controlling, picking.remove(button) == nil, pressed.remove(button) != nil else {
-      return
+      return false
     }
     let practised = practice.holds
     send(pointer.release(button, at: point, in: picture))
@@ -177,9 +179,10 @@ extension StageInput {
       if !practice.holds {
         send(pointer.move(to: touch.cursor.point(in: picture), in: picture))
       }
-      return
+      return true
     }
     keys.row { $0.use(held: $1) }
+    return true
   }
 
   /// A trackpad's two fingers scrolled, as the Mac's pointer goes to where they begin; or, begun with the key chosen

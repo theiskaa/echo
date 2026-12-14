@@ -39,6 +39,7 @@
           wantStill(of: pane, inSight: inSight)
         },
         scale: pane?.scale ?? .fit,
+        between: pane?.between ?? false,
         presses: pane?.padPresses ?? 0,
         shownHeight: pane?.shownHeight,
         zoomedPad: pane?.zoomedPad,
@@ -47,7 +48,8 @@
           let input = pane.input
           let step = input.practising ? input.lesson?.step : nil
           let lesson = step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
-          return (room: input.roomIsTrackpad, lesson: lesson, places: places)
+          let note = input.padLocked && lesson == nil ? MobileWords.dragLocked : nil
+          return (room: input.roomIsTrackpad, lesson: lesson, places: places, note: note)
         },
         lift: pane?.lift,
         skip: { pane?.input.skipLesson() },
@@ -98,6 +100,9 @@
           if let cursor = sample.cursor {
             made.showPointer(cursor)
           }
+          if let held = sample.held {
+            hold(held, on: made)
+          }
           wantStill(of: made, inSight: cardInSight)
           if sample.frames {
             feed = SampleFeed(layer: made.metalLayer)
@@ -134,6 +139,33 @@
       let live = HomeLive(cardInSight: inSight, sceneActive: true, covered: false, picture: .live, saving: false)
       pane?.still.want(live.still)
     }
+
+    // A drag's button is left down on the live stage's pad with no finger, once the stage follows its input: by the
+    // drag lock, as VoiceOver's Start Drag leaves it, or through a grace long enough to see.
+    private func hold(_ held: String, on pane: StagePane) {
+      // Unstructured: waits for the stage to stand over the sample, then leaves the button down for good.
+      Task {
+        try? await Task.sleep(for: Self.holdAfter)
+        let input = pane.input
+        if held == Self.locked {
+          input.startDrag(in: Self.unit, at: .seconds(CACurrentMediaTime()))
+          return
+        }
+        var drag = PadDrag()
+        drag.committed()
+        _ = drag.lifted(locks: false, at: .seconds(CACurrentMediaTime()) + Self.slowGrace)
+        input.padDrag = drag
+      }
+    }
+
+    // What the launch says for a drag the lock holds.
+    private static let locked = "locked"
+    // How long the stage is given to stand before a drag is left held on it.
+    private static let holdAfter = Duration.seconds(1)
+    // How much longer the sample's grace runs than a real one, so its ring can be seen.
+    private static let slowGrace = Duration.seconds(120)
+    // A picture one point each way.
+    private static let unit = CGSize(width: 1, height: 1)
 
     // The device the samples are drawn for: the one it runs on, with fingers pointing as the launch asks.
     private var device: SampleDevice {

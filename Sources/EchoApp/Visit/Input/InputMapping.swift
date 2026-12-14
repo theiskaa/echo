@@ -151,6 +151,14 @@ nonisolated enum InputMapping {
       .compactMap { key(code: $0, down: true, flags: flags) }
   }
 
+  /// The modifiers a set of keys holds down: Shift, Control, Option and Command, by either side's key among them.
+  ///
+  /// - Parameter codes: The keys down.
+  /// - Returns: The modifiers they hold.
+  static func modifiers(of codes: Set<UInt16>) -> Modifiers {
+    Modifiers(codes.compactMap { sides[$0]?.modifier })
+  }
+
   /// The pointer buttons held.
   ///
   /// - Parameter pressed: `NSEvent.pressedMouseButtons`: bit 0 the primary button, bit 1 the secondary, higher bits

@@ -27,6 +27,17 @@ nonisolated enum MacCommandKeys {
     }
   }
 
+  /// Whether a command edits text, so while a line is written in Line it stays with the line and never reaches the Mac.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Whether it does.
+  static func editsText(_ command: MacCommand) -> Bool {
+    switch command {
+    case .undo, .redo, .cut, .copy, .paste, .selectAll: true
+    case .find, .save, .newTab, .closeWindow, .quitApp, .switchApp: false
+    }
+  }
+
   /// A command's keys as a Mac's menu writes them: "⇧⌘Z".
   ///
   /// - Parameter command: The command.

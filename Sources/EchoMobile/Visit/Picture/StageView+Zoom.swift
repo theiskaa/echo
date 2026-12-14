@@ -252,12 +252,14 @@
     }
 
     /// VoiceOver's actions on the stage: while the person controls the Mac, Right Click at the pointer, as the pad's
-    /// corner and a hold do; its ways to zoom; and while zoomed past Fit, its ways to move the view.
+    /// corner and a hold do, and on the trackpad Start Drag there, or Drop while it holds; its ways to zoom; and while
+    /// zoomed past Fit, its ways to move the view.
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
       get {
         let zoomed = layout.map { !$0.fits } ?? false
         let controlling = pane?.input.controlling == true
-        return (controlling ? [rightClickAction] : []) + zoomActions + (zoomed ? moveActions : [])
+        let drag = pane?.input.padIsLive == true ? [pane?.input.padHolds == true ? dropAction : startDragAction] : []
+        return (controlling ? [rightClickAction] + drag : []) + zoomActions + (zoomed ? moveActions : [])
       }
       set {
         super.accessibilityCustomActions = newValue

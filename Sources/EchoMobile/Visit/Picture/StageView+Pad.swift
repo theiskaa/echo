@@ -62,6 +62,7 @@
       fingers.lead = nil
       fingers.leadPoint = sample.point
       show(input.padLifted(sample, cancelled: cancelled, in: padTravel))
+      input.movesEnded()
       wakePad()
     }
 
@@ -72,6 +73,35 @@
       padWake = nil
       fingers.lead = nil
       pane?.input.padCut(in: canvas.bounds.size)
+    }
+
+    /// VoiceOver's Start Drag: the primary button goes down at the pointer and stays down, as the drag lock holds it,
+    /// until a tap of the pad or Drop.
+    ///
+    /// - Returns: Whether it went down.
+    @discardableResult
+    func startDragAtPointer() -> Bool {
+      guard let input = pane?.input, input.padIsLive else {
+        return false
+      }
+      let at = input.startDrag(in: canvas.bounds.size, at: .seconds(CACurrentMediaTime()))
+      if let at {
+        show([.pressed(at)])
+      }
+      return at != nil
+    }
+
+    /// VoiceOver's Drop: the button the pad holds comes up at the pointer.
+    ///
+    /// - Returns: Whether one was held.
+    @discardableResult
+    func dropAtPointer() -> Bool {
+      guard let input = pane?.input, input.dropDrag(in: canvas.bounds.size, at: .seconds(CACurrentMediaTime())) else {
+        return false
+      }
+      show([.released])
+      wakePad()
+      return true
     }
 
     /// The view moved under the fingers by the map or VoiceOver: every button held comes up, and the pad's stroke and
@@ -139,6 +169,23 @@
         case .holdOff:
           gestures.holdOff()
         }
+      }
+    }
+
+    /// The pad's button with no finger on it shows as it changes: a ring in the accent where the finger lifted, fading
+    /// as the grace runs out, held while the lock holds it, and gone once a finger carries it or it comes up. Where no
+    /// finger lifted on the pad, as VoiceOver started the drag, the ring stands in the pad's middle.
+    func showHeld() {
+      let shown = pane?.input.padDrag.shown ?? .free
+      let at = pad.map { $0.contains(fingers.leadPoint) ? fingers.leadPoint : CGPoint(x: $0.midX, y: $0.midY) }
+      switch shown {
+      case .grace(let ends):
+        let left = (ends - .seconds(CACurrentMediaTime())) / .seconds(1)
+        marks.pad.hold(at: at, on: pad, fading: max(.zero, left))
+      case .locked:
+        marks.pad.hold(at: at, on: pad, fading: nil)
+      case .free, .carried:
+        marks.pad.hold(at: nil, on: nil, fading: nil)
       }
     }
 

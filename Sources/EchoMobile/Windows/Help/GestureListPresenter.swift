@@ -28,6 +28,7 @@ nonisolated enum GestureListPresenter {
     .init(symbol: "hand.draw", words: GestureWords.slide),
     .init(symbol: "hand.point.up", words: GestureWords.holdStill),
     .init(symbol: "hand.point.up.left", words: GestureWords.hold),
+    .init(symbol: "hand.point.up.left.and.text", words: GestureWords.tapDrag),
     .init(symbol: "scroll", words: GestureWords.scroll),
     .init(symbol: "contextualmenu.and.cursorarrow", words: GestureWords.rightClick),
     .init(symbol: "hand.pinch", words: GestureWords.pinch),

@@ -34,10 +34,10 @@ extension StageInput {
     padStroke = stroke
     padLocks = locks
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
-    let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time) : []
+    let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
       oneFinger.landed(sample, as: .free)
-      return signs + (padDrag.letGo() ? dropped(in: picture, at: sample.time) : [])
+      return signs + (padDrag.letGo() ? dropped(in: picture, at: sample.time, byHand: false) : [])
     }
     let role = padDrag.landed(at: sample.time, arms: stroke == .pointer(Click.primary))
     if role == .regrip {
@@ -60,7 +60,7 @@ extension StageInput {
   }
 
   /// The pad's finger lifted, or its touch was cancelled: a drag waits out its grace or the lock, a press lets go, and
-  /// a cancelled touch lets go of everything.
+  /// a cancelled touch lets go of everything, unfelt. Once what it did shows, ``movesEnded()`` sends its last point.
   ///
   /// - Parameters:
   ///   - sample: Where and when.
@@ -73,13 +73,13 @@ extension StageInput {
     measure { $0.rested(wobbling: oneFinger.wobble) }
     let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
     if drops {
-      signs += dropped(in: room.picture, at: sample.time)
+      signs += dropped(in: room.picture, at: sample.time, byHand: !cancelled)
     }
     return signs
   }
 
   /// Another finger joined the pad's: what the one had under way ends, and nothing of it goes that hadn't; a button
-  /// the pad held comes up first, and the fingers hold off until every one lifts.
+  /// the pad held comes up first, unfelt, and the fingers hold off until every one lifts.
   ///
   /// - Parameters:
   ///   - room: How it moves the pointer.
@@ -88,12 +88,12 @@ extension StageInput {
   func padJoined(in room: PadTravel, at time: Duration) -> [PadSign] {
     var signs = carry(oneFinger.joined(), in: room, at: time)
     if padDrag.letGo() {
-      signs += dropped(in: room.picture, at: time) + [.holdOff]
+      signs += dropped(in: room.picture, at: time, byHand: false) + [.holdOff]
     }
     return signs
   }
 
-  /// The pad's deadline came: its stroke decides, or a drag's grace ends.
+  /// The pad's deadline came: its stroke decides, or a drag's grace ends, a drop the person made by lifting.
   ///
   /// - Parameters:
   ///   - time: Now, on the touches' clock.
@@ -102,9 +102,47 @@ extension StageInput {
   func padWoke(at time: Duration, in room: PadTravel) -> [PadSign] {
     var signs = carry(oneFinger.woke(at: time), in: room, at: time)
     if padDrag.woke(at: time) {
-      signs += dropped(in: room.picture, at: time)
+      signs += dropped(in: room.picture, at: time, byHand: true)
     }
     return signs
+  }
+
+  /// VoiceOver's Start Drag: the primary button goes down at the pointer and the lock holds it, felt as a grab, until
+  /// a tap of the pad or Drop.
+  ///
+  /// - Parameters:
+  ///   - picture: The picture's size.
+  ///   - time: When, on the touches' clock.
+  /// - Returns: Where it went down; nil while watching, covered, or with a button held already.
+  @discardableResult
+  func startDrag(in picture: CGSize, at time: Duration) -> CGPoint? {
+    guard !padDrag.holds, !pointer.holds else {
+      return nil
+    }
+    let at = pointerPoint(in: picture)
+    guard press(Click.primary, at: at, in: picture, time: time, by: .touch, reach: touch.reach) == .goes,
+      pointer.holds
+    else {
+      return nil
+    }
+    padDrag.startedByAction()
+    haptics.feel(.grab)
+    return at
+  }
+
+  /// VoiceOver's Drop: the button the pad holds comes up where the pointer is, felt as a drop.
+  ///
+  /// - Parameters:
+  ///   - picture: The picture's size.
+  ///   - time: When, on the touches' clock.
+  /// - Returns: Whether a button was held, which came up.
+  @discardableResult
+  func dropDrag(in picture: CGSize, at time: Duration) -> Bool {
+    guard padDrag.letGo() else {
+      return false
+    }
+    _ = dropped(in: picture, at: time, byHand: true)
+    return true
   }
 
   // Decisions whose time passed before a sample later than it was told, in order at their own times, so a wake that
@@ -129,6 +167,12 @@ extension StageInput {
     previewFrom = nil
     oneFinger = OneFinger()
     padDrag = PadDrag()
+  }
+
+  /// The pad's stroke ended and what it did shows: the move waiting for the screen's next refresh goes now, so the
+  /// last true point is never late, as nothing more of the stroke comes to send it.
+  func movesEnded() {
+    visit?.movesEnded()
   }
 
   /// The pad's gestures were cut short while control goes on: a button the pad held comes up where the pointer is,
@@ -202,19 +246,21 @@ extension StageInput {
   }
 
   // A tap of the pad: it drops a button held, clicking nothing; else it clicks at the pointer, and one finger's
-  // primary click, not practice nor a pick in the Mac's switcher, arms the next touch for a drag.
+  // primary click, not a pick in the Mac's switcher, arms the next touch for a drag.
   private func padTapped(_ button: UInt8, in picture: CGSize, at time: Duration) -> [PadSign] {
     let corner = button != Click.primary
     if padDrag.tapped() == .drops {
-      return dropped(in: picture, at: time) + (corner ? [.clicked(pointerPoint(in: picture), corner: true)] : [])
+      let drop = dropped(in: picture, at: time, byHand: true)
+      return drop + (corner ? [.clicked(pointerPoint(in: picture), corner: true)] : [])
     }
-    // A tap that picks an app in the Mac's switcher clicks nothing, so it arms nothing either.
+    // A tap that picks an app in the Mac's switcher clicks nothing, so it arms nothing either. A practised tap arms
+    // the next touch as a real one does, as the lesson teaches a whole drag, and what it presses stays practice.
     let picks = keys.isSwitching
     guard let place = tap(button, at: .zero, in: picture, time: time, corner: corner) else {
       padDrag.disarm()
       return []
     }
-    padDrag.clicked(arms: !corner && !practising && !picks, at: time)
+    padDrag.clicked(arms: !corner && !picks, at: time)
     return [.clicked(place.point, corner: corner)]
   }
 
@@ -233,10 +279,13 @@ extension StageInput {
     return at
   }
 
-  // The pad's button comes up where the pointer is, felt as a drop.
-  private func dropped(in picture: CGSize, at time: Duration) -> [PadSign] {
+  // The pad's button comes up where the pointer is: felt as a drop only where the person made it, by a lift, a tap or
+  // a grace run out, and silent where it was cut short, by a cancel, another finger or a landing elsewhere. The
+  // lesson's drag hears which.
+  private func dropped(in picture: CGSize, at time: Duration, byHand: Bool) -> [PadSign] {
     decided(.drop, at: time)
-    holdLifted(Click.primary, in: picture)
+    holdLifted(Click.primary, in: picture, felt: byHand)
+    practised { $0.dropped(byHand: byHand, at: $1) }
     return [.released]
   }
 

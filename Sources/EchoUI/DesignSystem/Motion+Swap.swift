@@ -1,0 +1,46 @@
+import SwiftUI
+
+extension Motion {
+  /// How long what gives way to the next in its place takes to go, as where a Mac stands in the bar over a visit or
+  /// the bar's mode symbol as the visit switches between watching and controlling, in seconds.
+  static let swapOut = 0.12
+  /// How long the next takes to come once what it replaces is gone, in seconds: the two within the mode's spring.
+  static let swapIn = 0.18
+  /// How small a symbol swapped for another goes as it leaves and starts as it comes, as the system's replace does.
+  static let swapScale = 0.5
+  /// The next coming once what it replaces is gone.
+  static var swapComing: Animation {
+    let coming = eased(swapIn)
+    return coming.delay(swapOut)
+  }
+
+  /// Words giving way to others in their place: the old fade out first and the new fade in once they are gone, so the
+  /// two are never drawn over each other and the wider never shows past the narrower. A fade, so the same with Reduce
+  /// Motion.
+  @MainActor static var wordsSwap: some Transition {
+    AsymmetricTransition(
+      insertion: OpacityTransition()
+        .animation(swapComing),
+      removal: OpacityTransition()
+        .animation(eased(swapOut))
+    )
+  }
+
+  /// A symbol giving way to another in its place, each in its own ink: the old shrinks away first and the new grows in
+  /// once it is gone, in one move, so the ink never turns on its own and the two are never drawn over each other. With
+  /// Reduce Motion the two only fade, one after the other.
+  ///
+  /// - Parameter still: Whether Reduce Motion is on.
+  /// - Returns: The transition.
+  @MainActor static func symbolSwap(still: Bool) -> some Transition {
+    let from = still ? 1 : swapScale
+    return AsymmetricTransition(
+      insertion: OpacityTransition()
+        .combined(with: ScaleTransition(from))
+        .animation(swapComing),
+      removal: OpacityTransition()
+        .combined(with: ScaleTransition(from))
+        .animation(eased(swapOut))
+    )
+  }
+}

@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Watch and Control as one round button, where a narrow bar has room for one beside the menu its controls fold into:
 /// it shows the mode the visit is in, the pointer lit in the accent while controlling and the eye while watching, and a
-/// tap switches to the other. As the mode changes the symbol morphs into the other and its ink cross-fades; with Reduce
-/// Motion the two only cross-fade. The switch's tap is felt from the picture (``PictureCard``), whatever switched. It
-/// is as large as the menu beside it in their group. VoiceOver names the mode and hints how to switch, with the
-/// shortcut that switches too; greyed out, it says why.
+/// tap switches to the other. As the mode changes the symbol gives way to the other in its place, each in its own ink
+/// (``Motion/symbolSwap(still:)``), so the ink never turns on its own first; with Reduce Motion the two only fade. The
+/// switch's tap is felt from the picture (``PictureCard``), whatever switched. It is as large as the menu beside it in
+/// their group. VoiceOver names the mode and hints how to switch, with the shortcut that switches too; greyed out, it
+/// says why.
 struct ModeButton: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: the button bounces once.
@@ -17,11 +18,14 @@ struct ModeButton: View {
     Button {
       send(.viewer(state.chosen.other.event))
     } label: {
-      Image(systemName: shown.symbol ?? "")
-        .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
-        .symbolEffect(.bounce, value: pulse)
-        .foregroundStyle(shown.accent ? Color.accentColor : Color.primary)
-        .barGlyph()
+      ZStack {
+        Image(systemName: shown.symbol ?? "")
+          .foregroundStyle(shown.accent ? Color.accentColor : Color.primary)
+          .id(state.chosen)
+          .transition(Motion.symbolSwap(still: reduceMotion))
+      }
+      .symbolEffect(.bounce, value: pulse)
+      .barGlyph()
     }
     .buttonStyle(.plain)
     .modifier(ModeSwitchMotion(value: state.chosen))

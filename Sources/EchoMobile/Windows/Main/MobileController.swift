@@ -333,6 +333,7 @@ final class MobileController {
       settled: stage?.pane.input.settled,
       lesson: stage?.pane.input.practising == true ? stage?.pane.input.lesson?.step : nil,
       padPresses: stage?.pane.padPresses ?? 0,
+      padLocked: stage?.pane.input.padLocked ?? false,
       padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
       zoomedPad: stage?.pane.zoomedPad,
@@ -1263,7 +1264,7 @@ final class MobileController {
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
       hardwareKeyboard: pane.input.hardwareKeyboard,
-      line: pane.input.typed.line && pane.input.typed.keyboardUp
+      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret
     )
   }
 

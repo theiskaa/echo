@@ -35,6 +35,9 @@ public struct MobilePictureState: Equatable, Sendable {
   public var padPresses = 0
   /// The pad's corner as the person has it: on which side, and whether it was used.
   public var padPlaces = PadPlacesState()
+  /// What the pad says while the drag lock holds its button down with no finger: "Dragging · Tap to drop"; nil
+  /// otherwise.
+  public var padNote: String?
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
   /// keeps a short zoomed picture at the room's top; nil at Fit.
   public var shownHeight: CGFloat?

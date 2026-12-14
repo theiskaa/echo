@@ -2,10 +2,12 @@ import CoreGraphics
 import EchoUI
 
 /// The trackpad's lesson, a step for each of its gestures in their order (``PadGesture``), each passed only by doing
-/// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two, and
-/// a held finger dragging far enough with the primary button alone. What is done before a step has stood long enough
-/// to be seen doesn't count, so a gesture already under way as the lesson begins, or as a step comes, never passes a
-/// step the person didn't see. Pure.
+/// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two,
+/// then a whole drag: a tap, a pause and a move far enough, a lift and a finger back carrying it on far enough, and a
+/// drop the person makes. A drag that ends any other way before its drop goes back to its start, so its three steps
+/// pass only together. What is done before a step has stood long enough to be seen doesn't count, so a gesture already
+/// under way as the lesson begins, or as a step comes, never passes a step the person didn't see; a drag's regrip and
+/// drop follow the drag the lesson saw, and count at once. Pure.
 nonisolated struct TrackpadLesson: Equatable {
   /// What tapped.
   enum Tap: Equatable {
@@ -21,8 +23,12 @@ nonisolated struct TrackpadLesson: Equatable {
   enum Holding: Equatable {
     /// No button: it only moves the pointer.
     case nothing
-    /// The primary button alone, as a held finger drags.
-    case primary
+    /// The primary button alone, pressed by a single hold.
+    case press
+    /// The primary button alone, pressed by a tap, a pause and a move, in the stroke that began the drag.
+    case drag
+    /// The primary button alone, a drag carried on by a finger that came back to it.
+    case regrip
     /// Another button, as two fingers' hold drags.
     case other
   }
@@ -35,8 +41,10 @@ nonisolated struct TrackpadLesson: Equatable {
   static let moveTravel: CGFloat = 120
   /// How far two fingers scroll before the scrolling step passes, in points on the glass. Unmeasured.
   static let scrollTravel: CGFloat = 60
-  /// How far a held finger drags before the last step passes, in points on the glass. Unmeasured.
+  /// How far a drag goes in the stroke that began it before its step passes, in points on the glass. Unmeasured.
   static let dragTravel: CGFloat = 60
+  /// How far a finger back on a drag carries it before the regrip's step passes, in points on the glass. Unmeasured.
+  static let regripTravel: CGFloat = 40
 
   /// The step under way; nil once the last is passed.
   private(set) var step: PadGesture?
@@ -77,8 +85,31 @@ nonisolated struct TrackpadLesson: Equatable {
     switch step {
     case .move where holding == .nothing:
       return went(distance, needed: Self.moveTravel, at: time)
-    case .drag where holding == .primary:
+    case .drag where holding == .drag:
       return went(distance, needed: Self.dragTravel, at: time)
+    case .regrip where holding == .regrip:
+      return went(distance, needed: Self.regripTravel, at: time, waits: false)
+    default:
+      return false
+    }
+  }
+
+  /// A drag's button came up.
+  ///
+  /// - Parameters:
+  ///   - byHand: Whether the person made the drop: a lift, a tap, or a grace run out; not a cancel or a let go.
+  ///   - time: When.
+  /// - Returns: Whether that passed the drop's step; a drag that ends any other way after its start goes back to it.
+  mutating func dropped(byHand: Bool, at time: Duration) -> Bool {
+    switch step {
+    case .drop where byHand:
+      pass(at: time)
+      return true
+    case .regrip, .drop:
+      step = .drag
+      since = time
+      travel = .zero
+      return false
     default:
       return false
     }
@@ -109,9 +140,10 @@ nonisolated struct TrackpadLesson: Equatable {
     step == .scroll && went(distance, needed: Self.scrollTravel, at: time)
   }
 
-  // The step's gesture went `distance` farther: it passes once it has gone as far as needed since it could be seen.
-  private mutating func went(_ distance: CGFloat, needed: CGFloat, at time: Duration) -> Bool {
-    guard seen(at: time) else {
+  // The step's gesture went `distance` farther: it passes once it has gone as far as needed since it could be seen, or
+  // in all where it needn't wait to be.
+  private mutating func went(_ distance: CGFloat, needed: CGFloat, at time: Duration, waits: Bool = true) -> Bool {
+    guard !waits || seen(at: time) else {
       return false
     }
     travel += distance

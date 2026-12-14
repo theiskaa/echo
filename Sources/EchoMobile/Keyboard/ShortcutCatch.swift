@@ -33,8 +33,10 @@ nonisolated struct ShortcutCatch: Equatable {
     let code: UInt16
   }
 
-  // The shortcut's key, from its press caught here to its up.
+  // The shortcut's key, from its press caught here to its up, and whether the menu's item caught it, whose up may never
+  // come here.
   private var held: Press?
+  private var byMenu = false
   // The keys whose press was seen here and not caught, which come up as they went down.
   private var seen: Set<Press> = []
 
@@ -65,6 +67,7 @@ nonisolated struct ShortcutCatch: Equatable {
     }
     seen.remove(press)
     held = press
+    byMenu = false
     return .toggle
   }
 
@@ -111,12 +114,49 @@ nonisolated struct ShortcutCatch: Equatable {
       return false
     }
     self.held = press
+    byMenu = true
     return true
+  }
+
+  /// A modifier key went down or came up: once the shortcut's modifiers are no longer all held, a press the menu's item
+  /// caught is over, as its key's up may never come here, so the next press of the shortcut toggles again.
+  ///
+  /// - Parameters:
+  ///   - held: The modifiers of the modifier keys held.
+  ///   - shortcut: The control shortcut.
+  mutating func modifiersHeld(_ held: Modifiers, shortcut: ControlShortcut) {
+    guard byMenu, !held.isSuperset(of: shortcut.modifiers.intersection(.chord)) else {
+      return
+    }
+    self.held = nil
+    byMenu = false
+  }
+
+  /// Control began or stopped: no key seen before goes on as it went down, as none of them is down on the Mac, and the
+  /// keys row starts afresh, its presses forgotten. A hardware keyboard's press of the shortcut stays caught until its
+  /// up, so the press that took or gave back control never toggles again, however often the menu's key repeats.
+  mutating func controlChanged() {
+    seen = []
+    if held?.source == .row {
+      held = nil
+    }
   }
 
   /// No key's up comes here any more, as the view stopped taking the keys.
   mutating func forget() {
     held = nil
+    byMenu = false
     seen = []
+  }
+
+  /// No key's up comes here any more from `source`, as a hardware keyboard went: the other's presses come up as ever.
+  ///
+  /// - Parameter source: The keys that went.
+  mutating func forget(_ source: Source) {
+    if held?.source == source {
+      held = nil
+      byMenu = false
+    }
+    seen = seen.filter { $0.source != source }
   }
 }

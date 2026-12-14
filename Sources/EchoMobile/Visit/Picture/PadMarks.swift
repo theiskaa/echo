@@ -4,8 +4,10 @@
 
   /// What the trackpad under the picture shows under fingers, inside the pad and clipped to its corner: a soft press
   /// under each finger, in the accent while it drags, which fades as it lifts; a short trail behind a moving finger,
-  /// which fades once the finger rests or lifts, and none with less motion asked for; and a tap in the corner, which
-  /// lights the corner inside its arc and opens a ring from the finger.
+  /// which fades once the finger rests or lifts, and none with less motion asked for; a tap in the corner, which
+  /// lights the corner inside its arc and opens a ring from the finger; and while a drag's button stays down with no
+  /// finger, a ring in the accent where it lifted, fading as its grace runs out, with less motion too, or held while
+  /// the lock holds it.
   @MainActor
   final class PadMarks {
     // The middle of a press, in its own unit square, where its light is strongest.
@@ -18,6 +20,8 @@
     private var presses: [ObjectIdentifier: CAGradientLayer] = [:]
     // The trail behind each finger, by its touch, with the points it runs through, last the finger's.
     private var trails: [ObjectIdentifier: (layer: CAShapeLayer, points: [CGPoint])] = [:]
+    // The ring where a drag's finger lifted while its button stays down.
+    private var heldRing: CAShapeLayer?
     private weak var stage: UIView?
 
     /// Marks over `stage`, none showing.
@@ -122,6 +126,39 @@
       fade(ring, after: .zero, over: TouchLayout.placeLinger)
     }
 
+    /// A drag's button stays down with no finger on the pad: a ring in the accent stands where the finger lifted, and
+    /// fades away over `fading` seconds as its grace runs out, or holds while the lock holds the button. Nil `point`
+    /// takes it away at once, as a finger came back or the button came up.
+    ///
+    /// - Parameters:
+    ///   - point: Where the finger lifted, on the stage; nil for no ring.
+    ///   - pad: The pad, on the stage.
+    ///   - fading: How long it takes to fade, the grace left; nil while the lock holds it.
+    func hold(at point: CGPoint?, on pad: CGRect?, fading: Double?) {
+      heldRing?.removeFromSuperlayer()
+      heldRing = nil
+      guard let stage, let point, let pad else {
+        return
+      }
+      let tint: UIColor = stage.tintColor
+      let ring = CAShapeLayer()
+      let radius = TouchLayout.heldRing / 2
+      ring.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
+      ring.fillColor = tint.withAlphaComponent(Palette.heldFill).cgColor
+      ring.strokeColor = tint.withAlphaComponent(Palette.cornerFlashArc).cgColor
+      ring.lineWidth = TouchLayout.cursorEdge
+      front()
+      CALayer.atOnce {
+        room.frame = pad
+        ring.position = CGPoint(x: point.x - pad.minX, y: point.y - pad.minY)
+        room.addSublayer(ring)
+      }
+      heldRing = ring
+      if let fading {
+        fade(ring, after: .zero, over: fading, evenly: true)
+      }
+    }
+
     // A finger's trail reaches it at `point`, as far back along its path as a trail reaches, and fades once it rests.
     private func trail(_ finger: ObjectIdentifier, to point: CGPoint, ink: UIColor) {
       var trail = trails[finger] ?? (newTrail(), [])
@@ -174,12 +211,13 @@
       return trail
     }
 
-    // A mark fades after `wait`, then goes, unless it is kept to show again.
+    // A mark fades after `wait`, then goes, unless it is kept to show again; evenly where it counts time down.
     private func fade(
       _ layer: CALayer,
       after wait: Double,
       over time: Double = TouchLayout.contactOut,
-      keep: Bool = false
+      keep: Bool = false,
+      evenly: Bool = false
     ) {
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
@@ -187,7 +225,7 @@
       fade.beginTime = CACurrentMediaTime() + wait
       fade.duration = time
       fade.fillMode = .backwards
-      fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      fade.timingFunction = CAMediaTimingFunction(name: evenly ? .linear : .easeOut)
       CATransaction.begin()
       if !keep {
         CATransaction.setCompletionBlock { layer.removeFromSuperlayer() }

@@ -194,9 +194,9 @@ struct StageInputRowTests {
     #expect(try sent.all == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
   }
 
-  @Test("the menu's Quit App, Switch Apps and Spotlight send ⌘ and their key alone, whatever the row has latched")
+  @Test("the menu's Switch Apps and Spotlight send ⌘ and their key alone, whatever the row has latched, and leave it")
   func menuCommandsIgnoreLatches() throws {
-    for code in [KeyCode.q, KeyCode.tab, KeyCode.space] {
+    for code in [KeyCode.tab, KeyCode.space] {
       let (input, sent) = StageInput.controlling()
       input.tapRow(.control)
       input.tapRow(.option, at: .seconds(1))
@@ -205,8 +205,11 @@ struct StageInputRowTests {
       input.keys.sendCommand(code)
       #expect(
         try Array(sent.all.dropFirst(before)) == [
-          .key(KeyCode.leftCommand, true, .command), .key(code, true, .command), .key(code, false, .command),
-          .key(KeyCode.leftCommand, false),
+          .key(KeyCode.leftShift, false, [.control, .option]), .key(KeyCode.leftOption, false, .control),
+          .key(KeyCode.leftControl, false), .key(KeyCode.leftCommand, true, .command), .key(code, true, .command),
+          .key(code, false, .command), .key(KeyCode.leftCommand, false), .key(KeyCode.leftControl, true, .control),
+          .key(KeyCode.leftOption, true, [.control, .option]),
+          .key(KeyCode.leftShift, true, [.control, .option, .shift]),
         ]
       )
       #expect(input.row.latches[.shift] == .once)
@@ -238,10 +241,10 @@ struct StageInputRowTests {
   @Test("a hardware ⇧ during Switch Apps steps the switcher back rather than picking an app")
   func hardwareShiftStepsBack() throws {
     let (input, sent) = StageInput.controlling()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     let before = sent.all.count
     _ = input.began(.test(leftShift, shiftFlag))
-    input.tapRow(.switchApps, at: .seconds(1))
+    input.slideSwitcher(by: SwitcherSlide.step)
     let both: Modifiers = [.command, .shift]
     #expect(
       try Array(sent.all.dropFirst(before)) == [
@@ -270,7 +273,7 @@ struct StageInputRowTests {
   @Test("a tap that ends Switch Apps sends the pointer there and ⌘'s up, and no click")
   func clickPicksTheApp() throws {
     let (input, sent) = StageInput.controlling()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     let before = sent.all.count
     input.press(
       Click.primary,

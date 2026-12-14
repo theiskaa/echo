@@ -25,6 +25,11 @@ nonisolated struct HeldKeys: Equatable {
     holders[code] != nil
   }
 
+  /// The keys down on the Mac, in code order.
+  var down: [UInt16] {
+    holders.keys.sorted()
+  }
+
   /// Whether a source holds a key.
   ///
   /// - Parameters:
@@ -79,6 +84,16 @@ nonisolated struct HeldKeys: Equatable {
   /// - Returns: Whether its up goes, as it was down.
   mutating func forget(_ code: UInt16) -> Bool {
     holders.removeValue(forKey: code) != nil
+  }
+
+  /// A source let go of every key it holds, as it went.
+  ///
+  /// - Parameter source: What went.
+  /// - Returns: The keys nothing else holds, in code order, whose ups go.
+  mutating func release(_ source: Source) -> [UInt16] {
+    let held = holders.keys.filter { holders[$0]?[source] != nil }
+      .sorted()
+    return held.filter { up($0, from: source) }
   }
 
   /// Every key comes up, as nothing here follows them any more.

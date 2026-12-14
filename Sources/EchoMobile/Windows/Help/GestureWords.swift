@@ -19,8 +19,18 @@ nonisolated enum GestureWords {
   )
   static let tap = String(localized: "Tap to click", comment: "Help › Gestures: a tap on the Mac's picture")
   static let hold = String(
-    localized: "Touch and hold, then move, to drag",
-    comment: "Help › Gestures: a hold on the Mac's picture presses, and moving drags"
+    localized: "Touch and hold, then move, to drag; lifting drops",
+    comment: "Help › Gestures: a hold on the Mac's picture presses, moving drags, and the finger lifting drops at once"
+  )
+  static let tapDrag = String(
+    localized: """
+      In Trackpad mode, tap, then touch again, pause and move to drag farther. Lift and touch again within a moment \
+      to keep dragging; tap to drop, or lift and wait
+      """,
+    comment: """
+      Help › Gestures: Trackpad mode's second way to drag: a tap, then a touch that rests and moves; a short grace \
+      after a lift lets the finger come back, and a tap or the grace running out drops
+      """
   )
   static let slide = String(
     localized: "In Touch mode, slide one finger to scroll",

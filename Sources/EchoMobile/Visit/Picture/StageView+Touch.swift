@@ -65,6 +65,7 @@
       fingerWatch?.placing = placing
       if !placing {
         marks.pad.light([:], on: nil, dragging: false)
+        marks.pad.hold(at: nil, on: nil, fading: nil)
       }
     }
 

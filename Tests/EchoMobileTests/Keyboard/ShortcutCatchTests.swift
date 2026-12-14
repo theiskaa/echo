@@ -20,6 +20,14 @@ struct ShortcutCatchTests {
     #expect(again == .other)
   }
 
+  @Test("a hardware keyboard going forgets its own presses, while a row's key down comes up as it went down")
+  func keyboardGoneKeepsTheRow() {
+    var caught = ShortcutCatch()
+    #expect(caught.down(KeyCode.grave, from: .row, modifiers: [], shortcut: shortcut) == .other)
+    caught.forget(.keyboard)
+    #expect(caught.up(KeyCode.grave, from: .row, modifiers: chord, shortcut: shortcut) == .other)
+  }
+
   @Test("a key let go after the shortcut's modifiers went down comes up as it went down")
   func lookalikeUpIsTheKeys() {
     var caught = ShortcutCatch()

@@ -50,7 +50,7 @@ public actor ViewerSession {
   let framesArrived = Atomic<Int>(0)
   // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
   let measure = ViewerMeasure()
-  let outbox = InputOutbox()
+  let outbox: InputOutbox
   // What the app asked, set from it without waiting. One task tells the shared Mac what it is to be told, woken by
   // `asked`, so a cap or focus wanted leaves before the viewport given after it and the newest is the last the Mac
   // hears.
@@ -146,6 +146,7 @@ public actor ViewerSession {
     self.store = store
     self.clock = clock
     elapsed = clock.elapsed()
+    outbox = InputOutbox(clock: clock)
     playback = Playback(clock: clock, now: HostTime.now)
     calls = SessionCalls(
       report: report,

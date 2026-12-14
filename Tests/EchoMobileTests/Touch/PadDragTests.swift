@@ -113,4 +113,71 @@ struct PadDragTests {
     #expect(!second)
     #expect(role == .free)
   }
+
+  @Test("the pad shows the button down only while it is: carried, through the grace with its end, or locked")
+  func shown() {
+    var drag = PadDrag()
+    drag.clicked(arms: true, at: .zero)
+    _ = drag.landed(at: .milliseconds(100))
+    let paused = drag.shown
+    drag.committed()
+    let carried = drag.shown
+    _ = drag.lifted(locks: false, at: .seconds(1))
+    let grace = drag.shown
+    _ = drag.woke(at: .seconds(1) + PadDrag.grace)
+    let dropped = drag.shown
+    #expect(paused == .free)
+    #expect(carried == .carried)
+    #expect(grace == .grace(ends: .seconds(1) + PadDrag.grace))
+    #expect(dropped == .free)
+  }
+
+  @Test("the lock is said while it holds the button, a finger on it or none, and never for the grace")
+  func lockedIsSaid() {
+    var drag = PadDrag()
+    drag.committed()
+    let dragging = drag.locked
+    _ = drag.lifted(locks: true, at: .seconds(1))
+    let lifted = (drag.locked, drag.shown)
+    _ = drag.landed(at: .seconds(2))
+    let back = drag.locked
+    var graced = PadDrag()
+    graced.committed()
+    _ = graced.lifted(locks: false, at: .seconds(1))
+    #expect(!dragging)
+    #expect(lifted == (true, .locked))
+    #expect(back)
+    #expect(!graced.locked)
+  }
+
+  @Test("which press a finger carries: the single hold's, a drag's first stroke, or a finger back on it")
+  func pressCarried() {
+    var hold = PadDrag()
+    hold.pressed()
+    var drag = PadDrag()
+    drag.committed()
+    let first = drag.press
+    _ = drag.lifted(locks: false, at: .zero)
+    let lifted = drag.press
+    _ = drag.landed(at: .milliseconds(100))
+    #expect(hold.press == .hold)
+    #expect(first == .drag)
+    #expect(lifted == nil)
+    #expect(drag.press == .regrip)
+  }
+
+  @Test("a drag started with no finger is held by the lock until a tap drops it")
+  func startedByAction() {
+    var drag = PadDrag()
+    drag.clicked(arms: true, at: .zero)
+    drag.startedByAction()
+    let held = (drag.holds, drag.locked, drag.deadline)
+    let role = drag.landed(at: .milliseconds(100))
+    _ = drag.lifted(locks: false, at: .milliseconds(150))
+    let tap = drag.tapped()
+    #expect(held == (true, true, nil))
+    #expect(role == .regrip)
+    #expect(tap == .drops)
+    #expect(!drag.holds)
+  }
 }

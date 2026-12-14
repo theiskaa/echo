@@ -224,8 +224,16 @@ enum MobileWords {
     comment: "The trackpad's lesson, the step that teaches a right click"
   )
   static let lessonDrag = String(
-    localized: "Touch and hold, then move to drag",
-    comment: "The trackpad's lesson, its last step, which teaches a drag"
+    localized: "Tap, then touch again, pause and move to drag",
+    comment: "The trackpad's lesson, the step that starts a drag: a tap, then a second touch that rests, then moves"
+  )
+  static let lessonRegrip = String(
+    localized: "Lift and touch again quickly to keep dragging",
+    comment: "The trackpad's lesson, the step after a drag starts: lifting and touching again carries the drag on"
+  )
+  static let lessonDrop = String(
+    localized: "Tap to drop",
+    comment: "The trackpad's lesson, its last step: a tap ends the drag, letting go of what it carries"
   )
   static let lessonMoveShort = String(
     localized: "Slide to move",
@@ -240,20 +248,28 @@ enum MobileWords {
     comment: "The trackpad's lesson, the right click's step, short, where the whole line has no room"
   )
   static let lessonDragShort = String(
-    localized: "Hold, then drag",
-    comment: "The trackpad's lesson, its last step, short, where the whole line has no room"
+    localized: "Tap, pause, move",
+    comment: "The trackpad's lesson, the step that starts a drag, short, where the whole line has no room"
+  )
+  static let lessonRegripShort = String(
+    localized: "Lift, touch again",
+    comment: "The trackpad's lesson, the step that carries a drag on, short, where the whole line has no room"
+  )
+  static let dragLocked = String(
+    localized: "Dragging · Tap to drop",
+    comment: "Over the trackpad while the drag lock holds the Mac's button down after the finger lifted"
   )
   static let lessonSkip = String(
     localized: "Skip",
     comment: "The trackpad's lesson: the button that skips the rest of it"
   )
 
-  /// That the lesson is only practice, so a click, a scroll, a drag or a swipe doesn't reach the Mac: "Just practice:
-  /// only pointer moves and typing reach Studio."
+  /// That the lesson is only practice, so a move, a click, a scroll, a drag or a swipe doesn't reach the Mac: "Just
+  /// practice: only typing reaches Studio."
   static func lessonNote(_ mac: String) -> String {
     String(
-      localized: "Just practice: only pointer moves and typing reach \(mac.inSentence).",
-      comment: "The trackpad's lesson, under each step: clicks, scrolls, drags and swipes don't reach the Mac"
+      localized: "Just practice: only typing reaches \(mac.inSentence).",
+      comment: "The trackpad's lesson, under each step: moves, clicks, scrolls, drags and swipes don't reach the Mac"
     )
   }
 
@@ -341,6 +357,14 @@ enum MobileWords {
   static let rightClickAction = String(
     localized: "Right Click",
     comment: "VoiceOver: an action on the Mac's picture while the person controls it that right-clicks at the pointer"
+  )
+  static let startDragAction = String(
+    localized: "Start Drag",
+    comment: "VoiceOver: an action on the Mac's picture in Trackpad mode that presses at the pointer and holds, to drag"
+  )
+  static let dropAction = String(
+    localized: "Drop",
+    comment: "VoiceOver: an action on the Mac's picture while a drag holds the button, which lets it go at the pointer"
   )
   static let holdRightClick = String(
     localized: "Right-click",

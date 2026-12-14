@@ -20,6 +20,10 @@ struct StageInputOwnershipTests {
   private let hardwareDelete = 0x2A
   private let hardwareReturn = 0x28
   private let q = 0x14
+  private let command = 1 << 20
+  private let a = 0x04
+  private let tab = 0x2B
+  private let leftCommand = 0xE3
 
   @Test("an on-screen Return with ⌘ held once goes as ⌘Return, never the control shortcut, and ⌘ comes up after it")
   func onScreenReturnNeverTheShortcut() throws {
@@ -143,6 +147,53 @@ struct StageInputOwnershipTests {
     _ = input.ended(.test(leftShift))
     #expect(presses(of: KeyCode.leftShift, in: sent) == [true, false])
     #expect(presses(of: KeyCode.capsLock, in: sent) == [true, false])
+  }
+
+  @Test("⌘ pressed while ⌥ holds the Mac's switcher stays down there after ⌥ lets go, and comes up with its own up")
+  func commandOutlivesRemap() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftOption, option))
+    _ = input.began(.test(tab, option, "\t"))
+    _ = input.ended(.test(tab, option, "\t"))
+    _ = input.began(.test(leftCommand, option | command))
+    _ = input.ended(.test(leftOption, command))
+    #expect(presses(of: KeyCode.leftCommand, in: sent) == [true])
+    _ = input.began(.test(a, command, "a"))
+    _ = input.ended(.test(a, command, "a"))
+    _ = input.ended(.test(leftCommand))
+    #expect(presses(of: KeyCode.leftCommand, in: sent) == [true, false])
+    #expect(keys(in: sent).last??.modifiers == [])
+  }
+
+  @Test("a hardware keyboard going lets each key it held up on the Mac once, and the row's latch stays")
+  func keyboardGoes() {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.command)
+    _ = input.began(.test(leftShift, shift))
+    _ = input.began(.test(a, shift, "a"))
+    input.hardwareKeyboard = false
+    #expect(presses(of: KeyCode.leftShift, in: sent) == [true, false])
+    #expect(presses(of: 0x00, in: sent) == [true, false])
+    #expect(keys(in: sent).last??.modifiers == .command)
+    #expect(input.row.latches[.command] == .once)
+    let count = sent.all.count
+    _ = input.ended(.test(a, shift, "a"))
+    _ = input.ended(.test(leftShift))
+    #expect(sent.all.count == count)
+  }
+
+  @Test("a row key that went into the line and lost its touch to a resign comes up on the Mac when it is pressed there")
+  func lineRowKeyForgotten() {
+    let (input, sent) = StageInput.controlling()
+    input.lineKept = { true }
+    input.toggleKeyboard()
+    input.type("a")
+    input.row(.press(.delete), at: .zero)
+    input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    input.line = false
+    input.row(.press(.delete), at: .seconds(1))
+    input.row(.lift(.delete), at: .seconds(1) + .milliseconds(100))
+    #expect(deletes(in: sent) == [true, false])
   }
 
   private func keys(in sent: Recorder<InputMessage>) -> [Key?] {
