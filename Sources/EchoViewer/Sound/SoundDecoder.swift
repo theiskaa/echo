@@ -7,8 +7,9 @@ import Foundation
 /// out as 32-bit float samples, interleaved, as many as the decoder gives, which at the setup's start is fewer.
 ///
 /// Unsafe: Audio Toolbox reads and writes through C pointers. The packet, its description and the output buffer are
-/// this decoder's own, allocated once at their largest and freed with it, and the converter reads the packet only
-/// inside the call that hands it over. A speaker's buffer is written only within the frames it was made with.
+/// this decoder's own, allocated once at their largest and freed with it. The converter may read what it was handed
+/// until it asks again, so the packet and its description are two each, taken in turn: the one written is never the
+/// one last handed over. A speaker's buffer is written only within the frames it was made with.
 @safe
 final class SoundDecoder {
   // What a call for input says when it has handed over its packet: none now, rather than the end of the sound.
@@ -19,8 +20,10 @@ final class SoundDecoder {
   /// The samples a packet holds, in each channel.
   let frames: Int
   private let converter: AudioConverterRef
-  private let packet: UnsafeMutableRawBufferPointer
-  private let description: UnsafeMutablePointer<AudioStreamPacketDescription>
+  private var packet: UnsafeMutableRawBufferPointer
+  private var handedPacket: UnsafeMutableRawBufferPointer
+  private var description: UnsafeMutablePointer<AudioStreamPacketDescription>
+  private var handedDescription: UnsafeMutablePointer<AudioStreamPacketDescription>
   private let output: UnsafeMutableBufferPointer<Float>
   private var handed = true
 
@@ -70,14 +73,18 @@ final class SoundDecoder {
     }
     unsafe converter = made
     unsafe packet = UnsafeMutableRawBufferPointer.allocate(byteCount: SoundPacket.longestOpus, alignment: 16)
+    unsafe handedPacket = UnsafeMutableRawBufferPointer.allocate(byteCount: SoundPacket.longestOpus, alignment: 16)
     unsafe description = UnsafeMutablePointer.allocate(capacity: 1)
+    unsafe handedDescription = UnsafeMutablePointer.allocate(capacity: 1)
     unsafe output = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
   }
 
   deinit {
     unsafe AudioConverterDispose(converter)
     unsafe packet.deallocate()
+    unsafe handedPacket.deallocate()
     unsafe description.deallocate()
+    unsafe handedDescription.deallocate()
     unsafe output.deallocate()
   }
 
@@ -90,6 +97,8 @@ final class SoundDecoder {
     guard !opus.isEmpty, opus.count <= room else {
       return []
     }
+    unsafe swap(&packet, &handedPacket)
+    unsafe swap(&description, &handedDescription)
     _ = unsafe packet.copyBytes(from: opus)
     unsafe description.pointee = AudioStreamPacketDescription(
       mStartOffset: 0,

@@ -37,8 +37,8 @@ struct HostSessionSoundTests {
     try await viewer.control.send(.soundReady(try #require(SoundReady(request: 1, epoch: 1))))
     #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .listening))
     sound.play(.sound([0xFC, 1], at: 500))
-    sound.play(.quiet(at: 10_500))
     let played = try SoundPacket(datagram: try await viewer.datagrams.receive())
+    sound.play(.quiet(at: 10_500))
     let quiet = try SoundPacket(datagram: try await viewer.datagrams.receive())
     #expect(played == SoundPacket(epoch: 1, run: 1, sequence: 0, firstSample: 500, opus: Data([0xFC, 1])))
     #expect(quiet == SoundPacket(epoch: 1, run: 1, sequence: 1, firstSample: 10_500, opus: Data()))
@@ -155,5 +155,99 @@ struct HostSessionSoundTests {
     #expect(sound.counts.withLock { $0.stopped } == 1)
     close()
     _ = await session
+  }
+
+  // Asks and readies, answered configured then listening.
+  private static func listen(_ request: UInt32, epoch: UInt32, on viewer: Link) async throws {
+    try await want(request, .local, on: viewer)
+    _ = try await answer(on: viewer)
+    #expect(await viewer.datagrams.open())
+    try await viewer.control.send(.soundReady(try #require(SoundReady(request: request, epoch: epoch))))
+  }
+
+  @Test("a lock that comes while the capture starts stops it before a packet goes")
+  func lockWhileStarting() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    let (held, release) = AsyncStream<Void>.makeStream()
+    let (entered, enter) = AsyncStream<Void>.makeStream()
+    sound.starting.withLock {
+      $0 = {
+        enter.yield()
+        for await _ in held {
+          break
+        }
+      }
+    }
+    hands.lock(false)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
+    try await Self.listen(1, epoch: 1, on: viewer)
+    for await _ in entered {
+      break
+    }
+    hands.lock(true)
+    _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.locked) ? true : nil }
+    release.yield()
+    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
+    sound.play(.sound([0xFC], at: 1))
+    sound.starting.withLock { $0 = nil }
+    hands.lock(false)
+    try await Self.listen(2, epoch: 2, on: viewer)
+    #expect(try await Self.answer(on: viewer) == SoundState(request: 2, answer: .listening))
+    sound.play(.sound([0xFD], at: 2))
+    let first = try SoundPacket(datagram: try await viewer.datagrams.receive())
+    #expect(first.epoch == 2)
+    close()
+    _ = await session
+  }
+
+  @Test("a capture that stops by itself is stopped and said to be")
+  func stopsByItself() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
+    try await Self.listen(1, epoch: 1, on: viewer)
+    _ = try await Self.answer(on: viewer)
+    sound.fail()
+    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(sound.counts.withLock { $0.stopped } == 1)
+    close()
+    _ = await session
+  }
+
+  @Test("a screen whose lock can't be read counts as locked")
+  func unreadableLock() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    sound.unlocked.withLock { $0 = false }
+    hands.lock(false)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
+    try await Self.want(1, .local, on: viewer)
+    #expect(try await Self.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+    #expect(sound.counts.withLock { $0.prepared } == 0)
+    close()
+    _ = await session
+  }
+
+  @Test("ending the session from here stops the sound before the goodbye, so nothing more is sent")
+  func endStops() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    let (ended, end) = AsyncStream<Closing>.makeStream()
+    hands.lock(false)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, ended: ended)
+    try await Self.listen(1, epoch: 1, on: viewer)
+    _ = try await Self.answer(on: viewer)
+    end.yield(.goodbye)
+    _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.ended) ? true : nil }
+    sound.play(.sound([0xFC], at: 1))
+    close()
+    _ = await session
+    #expect(sound.counts.withLock { $0.stopped } == 1)
+    await #expect(throws: LinkError.self) {
+      try await viewer.datagrams.receive()
+    }
   }
 }

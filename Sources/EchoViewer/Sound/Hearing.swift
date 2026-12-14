@@ -104,10 +104,13 @@ final class Hearing: Sendable {
     await stopped?.stop()
   }
 
-  /// Returns once the first setup is ready; never before.
-  func waitForSetup() async {
+  /// Waits for the first setup.
+  ///
+  /// - Returns: True once it is ready; false when cancelled first.
+  func waitForSetup() async -> Bool {
     for await _ in woken {
-      return
+      return true
     }
+    return false
   }
 }

@@ -7,8 +7,8 @@ import Foundation
 /// after which nothing is made until it plays again.
 ///
 /// Unsafe: Audio Toolbox reads and writes through C pointers. The input and output buffers are this encoder's own,
-/// allocated once at their largest and freed with it, and the converter reads the input only inside the call that
-/// hands it over.
+/// allocated once at their largest and freed with it. The converter may read what it was handed until it asks again,
+/// so the input is two buffers taken in turn: the one written is never the one last handed over.
 @safe
 final class SoundEncoder {
   // What a call for input says when it has handed over its packet: none now, rather than the end of the sound.
@@ -20,7 +20,8 @@ final class SoundEncoder {
   private let channels: Int
   private let frames: Int
   private let packetDuration: UInt64
-  private let input: UnsafeMutableBufferPointer<Float>
+  private var input: UnsafeMutableBufferPointer<Float>
+  private var handedLast: UnsafeMutableBufferPointer<Float>
   private let output: UnsafeMutableRawBufferPointer
   private var waiting: [Float] = []
   private var waitingSince: UInt64 = 0
@@ -65,12 +66,14 @@ final class SoundEncoder {
     unsafe converter = made
     self.cookie = cookie
     unsafe input = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
+    unsafe handedLast = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
     unsafe output = UnsafeMutableRawBufferPointer.allocate(byteCount: Int(largest), alignment: 16)
   }
 
   deinit {
     unsafe AudioConverterDispose(converter)
     unsafe input.deallocate()
+    unsafe handedLast.deallocate()
     unsafe output.deallocate()
   }
 
@@ -107,6 +110,7 @@ final class SoundEncoder {
 
   // One packet's samples, or nil when the encoder failed or is still taking in its first.
   private func encode(_ samples: ArraySlice<Float>) -> [UInt8]? {
+    unsafe swap(&input, &handedLast)
     _ = unsafe input.update(fromContentsOf: samples)
     handed = false
     var made: UInt32 = 1

@@ -2,7 +2,8 @@ import Foundation
 import Network
 
 extension Datagrams {
-  /// A QUIC connection's datagrams, its channel opened the first time it is used, each counted by `tally`.
+  /// A QUIC connection's datagrams, its channel opened the first time it is used, each counted by `tally`; one longer
+  /// than the connection can carry now isn't sent.
   ///
   /// - Parameters:
   ///   - connection: The connection.
@@ -18,6 +19,11 @@ extension Datagrams {
       open: { await door.channel(pause: pause) != nil },
       send: { (datagram: Data) async throws(LinkError) in
         guard let channel = await door.channel(pause: pause) else {
+          throw .notOpened
+        }
+        // What this connection carries in one datagram now, when it says: none longer goes.
+        let usable = connection.usableDatagramFrameSize
+        guard usable <= 0 || datagram.count <= usable else {
           throw .notOpened
         }
         try await ShieldedSend.send {

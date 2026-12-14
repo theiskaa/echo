@@ -60,4 +60,15 @@ struct SoundQueueTests {
     #expect(queue.put(try Self.packet(5)).isEmpty)
     #expect(queue.put(try Self.packet(1_000)) == [Self.sound(5), .quiet, Self.sound(1_000)])
   }
+
+  @Test("a quiet packet gives up what is missing before it, so nothing waits for one that comes later")
+  func quietEnds() throws {
+    var queue = SoundQueue(epoch: 3, depth: 4)
+    _ = queue.put(try Self.packet(0))
+    #expect(queue.put(try Self.packet(2)).isEmpty)
+    let silent = try #require(SoundPacket(epoch: 3, run: 1, sequence: 3, firstSample: 0, opus: Data()))
+    let quiet = SoundPacketArrival(silent)
+    #expect(queue.put(quiet) == [.missing, Self.sound(2), .quiet])
+    #expect(queue.put(try Self.packet(1)).isEmpty)
+  }
 }

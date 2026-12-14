@@ -34,6 +34,7 @@ extension HostSession {
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
       case .soundWanted(let wanted):
+        wires.soundGuard.asked(wanted.request)
         wires.hearSound.yield(.wanted(wanted))
       case .soundReady(let ready):
         wires.hearSound.yield(.ready(ready))

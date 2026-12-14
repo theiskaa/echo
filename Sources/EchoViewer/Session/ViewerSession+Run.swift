@@ -29,7 +29,7 @@ extension ViewerSession {
     publish()
     fetching = fetches?.begin()
     do {
-      return try await lanes(link, sounds: sounds, standby: standby)
+      return try await lanes(link, sounds: (sounds, line), standby: standby)
     } catch {
       endSilence(.ended)
       Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
@@ -41,7 +41,7 @@ extension ViewerSession {
   // task group's own type can't say so.
   private func lanes(
     _ link: Link,
-    sounds: AsyncStream<SoundEvent>,
+    sounds: (events: AsyncStream<SoundEvent>, line: AsyncStream<SoundEvent>.Continuation),
     standby: Standby?
   ) async throws(LinkError) -> Link? {
     let frames = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
@@ -81,8 +81,8 @@ extension ViewerSession {
         }
         add { try await Self.probe(link, every: self.clock) }
         let hearing = Hearing(output: soundOutput)
-        add { try await self.listen(link, sounds, hearing: hearing) }
-        add { await self.hear(link, hearing) }
+        add { try await self.listen(link, sounds.events, telling: sounds.line, hearing: hearing) }
+        add { await self.hear(link, hearing, telling: sounds.line) }
         add { await self.keepRoutes(for: link) }
         add { try await self.receive(link, into: frames) }
         add { try await self.sendInput(on: link) }

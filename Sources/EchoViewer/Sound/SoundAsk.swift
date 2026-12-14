@@ -3,8 +3,10 @@ import EchoWire
 /// One session's ask to hear the shared Mac. Nothing is asked until the person presses, and only of a shared Mac that
 /// welcomed this viewer again, as one from before would end the session on the ask. Each ask has a new request, and
 /// only an answer to the newest is taken. Setup goes in two steps: the Mac's configured answer, then this viewer's
-/// ready once its decoder and output are made; only then does the Mac start. A Mac that says nothing for
-/// ``answerLimit`` is taken to have no sound, as a build that welcomes again but has none drops the ask unread.
+/// ready once its decoder and output are made; only then does the Mac start. A configured answer must bring a new
+/// epoch and a profile that costs no more than the one asked. Each of the Mac's words is waited for ``answerLimit``
+/// from when it is due; a Mac that says nothing in that time is taken to have no sound, as a build that welcomes again
+/// but has none drops the ask unread.
 struct SoundAsk: Sendable, Equatable {
   /// How long the Mac's word is waited for: its answer is one round trip, and making its encoder a few milliseconds.
   static let answerLimit = Duration.seconds(2)
@@ -18,10 +20,19 @@ struct SoundAsk: Sendable, Equatable {
   private var welcome = Welcome.unknown
   // The newest request sent; 0 before the first.
   private var newest: UInt32 = 0
-  // Whether the Mac's next word on the newest request is awaited.
-  private var waiting = false
+  // The profile the newest request asked for.
+  private var asked: SoundProfile?
+  // The highest epoch the Mac configured on the link; 0 before the first.
+  private var highestEpoch: UInt32 = 0
+  // How many waits for the Mac's word began.
+  private var waits: UInt32 = 0
   // A profile asked for before the Mac said whether it reads the ask.
   private var held: SoundProfile?
+  // Whether the link's datagrams ended, so nothing can be heard on it.
+  private var deaf = false
+  /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
+  /// out after the word came, or after another wait began, is told apart.
+  private(set) var waitingOn: UInt32?
   /// Where the person's ask stands.
   private(set) var standing = SoundStanding.off
   /// The setup readied for the newest request, whose packets are played.
@@ -42,6 +53,8 @@ struct SoundAsk: Sendable, Equatable {
     switch event {
     case .pressed(true): want(profile)
     case .pressed(false): stop()
+    case .toggled: standing == .starting || standing == .on ? stop() : want(profile)
+    case .unheard: unheard()
     case .welcomed: welcomed()
     case .spoke: spoke()
     case .answered(let state): answered(state)
@@ -55,6 +68,10 @@ struct SoundAsk: Sendable, Equatable {
       return SoundSteps()
     }
     standing = .starting
+    guard !deaf else {
+      standing = .unavailable
+      return SoundSteps()
+    }
     switch welcome {
     case .again:
       return ask(profile)
@@ -69,13 +86,18 @@ struct SoundAsk: Sendable, Equatable {
 
   private mutating func ask(_ profile: SoundProfile?) -> SoundSteps {
     newest += 1
-    waiting = profile != nil
+    asked = profile
+    waitingOn = profile == nil ? nil : nextWait()
     var steps = SoundSteps()
     if let wanted = SoundWanted(request: newest, profile: profile) {
       steps.send = [.soundWanted(wanted)]
     }
-    steps.waitFor = profile == nil ? nil : newest
     return steps
+  }
+
+  private mutating func nextWait() -> UInt32 {
+    waits &+= 1
+    return waits
   }
 
   // The person stopped, or what was asked can't go on: what plays stops, and a Mac that was asked is told none.
@@ -84,7 +106,7 @@ struct SoundAsk: Sendable, Equatable {
     self.standing = standing
     held = nil
     epoch = nil
-    waiting = false
+    waitingOn = nil
     var steps = asked && welcome == .again && newest > 0 ? ask(nil) : SoundSteps()
     steps.silence = true
     return steps
@@ -121,7 +143,12 @@ struct SoundAsk: Sendable, Equatable {
       guard standing == .starting, epoch == nil else {
         return SoundSteps()
       }
-      waiting = false
+      // An epoch used before could let an earlier setup's packets play, and a costlier profile isn't what was asked.
+      guard setup.epoch > highestEpoch, let asked, setup.profile.costsNoMore(than: asked) else {
+        return stop(as: .unavailable)
+      }
+      highestEpoch = setup.epoch
+      waitingOn = nil
       var steps = SoundSteps()
       steps.prepare = setup
       return steps
@@ -129,7 +156,7 @@ struct SoundAsk: Sendable, Equatable {
       guard epoch != nil else {
         return SoundSteps()
       }
-      waiting = false
+      waitingOn = nil
       standing = .on
       return SoundSteps()
     case .off, .stopped:
@@ -145,10 +172,19 @@ struct SoundAsk: Sendable, Equatable {
   private mutating func ended(as standing: SoundStanding) -> SoundSteps {
     self.standing = standing
     epoch = nil
-    waiting = false
+    waitingOn = nil
     var steps = SoundSteps()
     steps.silence = true
     return steps
+  }
+
+  // The link's datagrams ended: what was asked can't be heard, and no ask on the link can be.
+  private mutating func unheard() -> SoundSteps {
+    deaf = true
+    guard standing == .starting || standing == .on else {
+      return SoundSteps()
+    }
+    return stop(as: .unavailable)
   }
 
   private mutating func prepared(_ request: UInt32, epoch: UInt32?) -> SoundSteps {
@@ -159,15 +195,14 @@ struct SoundAsk: Sendable, Equatable {
       return stop(as: .unavailable)
     }
     self.epoch = epoch
-    waiting = true
+    waitingOn = nextWait()
     var steps = SoundSteps()
     steps.send = [.soundReady(ready)]
-    steps.waitFor = request
     return steps
   }
 
-  private mutating func noAnswer(_ request: UInt32) -> SoundSteps {
-    guard request == newest, waiting, standing == .starting else {
+  private mutating func noAnswer(_ wait: UInt32) -> SoundSteps {
+    guard wait == waitingOn, standing == .starting else {
       return SoundSteps()
     }
     return stop(as: .unavailable)

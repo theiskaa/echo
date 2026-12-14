@@ -4,6 +4,8 @@ import EchoWire
 enum SoundEvent: Sendable {
   /// The person asked to hear the Mac, or to stop.
   case pressed(Bool)
+  /// The person pressed the speaker: to hear the Mac when nothing is asked, else to stop.
+  case toggled
   /// The shared Mac welcomed this viewer again, so it reads the ask.
   case welcomed
   /// The shared Mac's session said its first word without welcoming again: it reads no ask.
@@ -12,6 +14,8 @@ enum SoundEvent: Sendable {
   case answered(SoundState)
   /// The decoder and output for a setup are ready, or couldn't be made (nil).
   case prepared(request: UInt32, epoch: UInt32?)
-  /// The time for the Mac's word on this request ran out.
+  /// The time for the wait with this number ran out.
   case noAnswer(UInt32)
+  /// The link's datagrams ended, so nothing more is heard on it.
+  case unheard
 }

@@ -5,10 +5,10 @@ extension HostSession {
   /// How long the viewer is given to close after it is told the session ended, so the notice isn't cut off.
   static let goodbye = Duration.milliseconds(500)
 
-  /// Ended from here: input stops for good and held keys are let go. The goodbye is said while every lane is still
-  /// open, as a cancelled read would end its stream and the notice with it, with the picture stopping alongside: a
-  /// link that doesn't take the notice, as a stalled one doesn't, never keeps the capture running (one replaced so ran
-  /// 30–40 s longer). Handing over, the picture is kept for the next session before anything waits on the notice.
+  /// Ended from here: input and sound stop for good and held keys are let go. The goodbye is said while every lane is
+  /// still open, as a cancelled read would end its stream and the notice with it, with the picture stopping alongside:
+  /// a link that doesn't take the notice, as a stalled one doesn't, never keeps the capture running (one replaced so
+  /// ran 30–40 s longer). Handing over, the picture is kept for the next session before anything waits on the notice.
   /// Ending the group then cancels the readers.
   ///
   /// - Parameter wires: What the session's tasks share.
@@ -25,6 +25,9 @@ extension HostSession {
       return
     }
     wires.gate.withdraw()
+    // Nothing more of the Mac's sound goes, and its capture stops, while the goodbye is said.
+    wires.soundGuard.end()
+    wires.hearSound.yield(.ended)
     // Before anything waits: a key already queued never goes while the posting finishes.
     posting.cut()
     await posting.finish()

@@ -222,9 +222,9 @@ package final class Visit {
     await running?.value
   }
 
-  // The visit's hold on the Mac ends, as it is left or paused: input lets go and a code asked about is answered no,
-  // the session drains, so a copy made there still arrives, and the visit's files and waits end. Returns what drains
-  // it.
+  // The visit's hold on the Mac ends, as it is left or paused: input lets go, the Mac's sound stops, a code asked
+  // about is answered no, the session drains, so a copy made there still arrives, and the visit's files and waits end.
+  // Returns what drains it.
   @discardableResult
   private func letGo(_ leaving: VisitState.Leaving) -> Task<Void, Never> {
     // The attempt stops before the no, so the link goes now.
@@ -233,6 +233,7 @@ package final class Visit {
     }
     front.surface.endDrag()
     input?.input(.letGo(LetGo()))
+    session?.wantSound(false)
     question.answer(false)
     let drained = drain(files, sessions: sessions, left: leaving.left)
     sessions = nil

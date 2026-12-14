@@ -17,6 +17,8 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   private let encoder: Mutex<SoundEncoder>
   private let channels: Int
   private let carry: @Sendable (SoundChunk) -> Void
+  // Told when macOS stops the stream; the stream holds it weakly.
+  private let stops: StreamStops
   private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.sound", qos: .userInteractive)
   private let stream = SoundStream()
 
@@ -25,7 +27,12 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
   /// - Parameters:
   ///   - profile: The profile.
   ///   - carry: Hands on each chunk, on the sound's queue.
-  init?(profile: SoundProfile, carry: @escaping @Sendable (SoundChunk) -> Void) {
+  ///   - failed: Called once macOS stops the stream by itself, on no particular thread.
+  init?(
+    profile: SoundProfile,
+    carry: @escaping @Sendable (SoundChunk) -> Void,
+    failed: @escaping @Sendable () -> Void
+  ) {
     guard let encoder = SoundEncoder(profile: profile) else {
       return nil
     }
@@ -33,6 +40,10 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     self.encoder = Mutex(encoder)
     channels = profile.channels
     self.carry = carry
+    stops = StreamStops { reason in
+      Log.sound.error("Sound stopped: \(String(describing: reason), privacy: .public)")
+      failed()
+    }
   }
 
   /// Starts capturing the main display's sound.
@@ -60,7 +71,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     let made = SCStream(
       filter: SCContentFilter(display: display, excludingWindows: []),
       configuration: configuration(),
-      delegate: nil
+      delegate: stops
     )
     try made.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
     try made.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)

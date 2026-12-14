@@ -56,15 +56,21 @@
       let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
       let mapWidth = ZoomMap.size(display).width
       let byRail = pane.room?.rail == .leading
-      let corner = CGPoint(
+      var corner = CGPoint(
         x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
         y: shown.minY + ZoomHintLook.mapInset
       )
+      let beside = showsMap ? mapWidth + ZoomHintLook.mapInset : .zero
+      let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
+      let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
+      let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
+      // The speaker stands in the card's top trailing corner: what would reach under it stands below it instead.
+      let speaker = Self.speaker(in: scroller.frame)
+      let reach = byRail && count > 0 ? max(corner.x, trailing) : corner.x
+      if reach > speaker.minX, corner.y < speaker.maxY {
+        corner.y = speaker.maxY
+      }
       if offersMap || offersBack {
-        let beside = showsMap ? mapWidth + ZoomHintLook.mapInset : .zero
-        let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
-        let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
-        let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
         mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: trailing, y: corner.y))
       } else {
         mapButtons.hide()
@@ -75,6 +81,17 @@
       }
       let part = ShownPart(offset: CGPoint(x: offset.x, y: offset.y + coverTop), room: uncovered.size, picture: picture)
       map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
+    }
+
+    // Where the speaker stands on the card, with the room kept around it.
+    private static func speaker(in card: CGRect) -> CGRect {
+      CGRect(
+        x: card.maxX - ViewerLayout.soundInset - ViewerLayout.soundButton,
+        y: card.minY + ViewerLayout.soundInset,
+        width: ViewerLayout.soundButton,
+        height: ViewerLayout.soundButton
+      )
+      .insetBy(dx: -ZoomHintLook.mapInset, dy: -ZoomHintLook.mapInset)
     }
 
     /// The map and its buttons follow what shows now, as the keyboard came or went or the person asked for the map.

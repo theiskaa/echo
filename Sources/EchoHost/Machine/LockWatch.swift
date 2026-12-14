@@ -56,6 +56,17 @@ public final class LockWatch: NSObject, @unchecked Sendable {
     return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
   }
 
+  /// Whether this Mac's screen reads as unlocked with this account's session in front: false when the session can't be
+  /// read, so what only an unlocked screen allows stays closed then.
+  static var isUnlockedHere: Bool {
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+      return false
+    }
+    let locked = session["CGSSessionScreenIsLocked"] as? Bool ?? false
+    let inFront = session[kCGSessionOnConsoleKey as String] as? Bool ?? false
+    return !locked && inFront
+  }
+
   /// Whether this account's session is the one in front, rather than another account's after a switch of users.
   public static var isOnConsole: Bool {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]

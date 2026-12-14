@@ -57,7 +57,7 @@ extension Visit {
     case .bringFiles:
       files?.bring(since: input?.count ?? 0)
     case .toggleSound:
-      session?.wantSound(current.sound?.isOn != true)
+      session?.toggleSound()
     }
   }
 

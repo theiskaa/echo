@@ -14,13 +14,17 @@ import Testing
 struct SoundTests {
   private let seal = TestSeal.make()
 
-  // A speaker that counts what it was opened for, played and stopped.
+  // A speaker that counts what it was opened for, played and stopped, and waits as it opens when told to.
   private final class Speaker: Sendable {
     let counts = Mutex((opened: 0, frames: 0, stopped: 0))
+    let opening = Mutex<(@Sendable () async -> Void)?>(nil)
 
     var output: SoundOutput {
       SoundOutput { channels, _ in
         self.counts.withLock { $0.opened += 1 }
+        if let opening = self.opening.withLock({ $0 }) {
+          await opening()
+        }
         return SoundSink(
           play: { samples in self.counts.withLock { $0.frames += samples.count / channels } },
           stop: { self.counts.withLock { $0.stopped += 1 } }
@@ -32,27 +36,37 @@ struct SoundTests {
   // The shared Mac's sound: Apple's encoder for the profile, playing what the test hands `tone`.
   private final class Mac: Sendable {
     let carry = Mutex<(@Sendable ([Float]) -> Void)?>(nil)
+    let started = Mutex(0)
 
     var sounding: Sounding {
-      Sounding { profile, carry in
-        guard let encoder = SoundEncoder(profile: profile) else {
-          return nil
-        }
-        let cookie = encoder.cookie
-        let held = Mutex(encoder)
-        let clock = Mutex<UInt64>(0)
-        self.carry.withLock { line in
-          line = { samples in
-            let at = clock.withLock { time in
-              defer { time += 10_000_000 }
-              return time
-            }
-            let chunks = held.withLock { $0.take(samples, at: at) }
-            chunks.forEach(carry)
+      Sounding(
+        prepare: { profile, carry, _ in
+          guard let encoder = SoundEncoder(profile: profile) else {
+            return nil
           }
+          let cookie = encoder.cookie
+          let held = Mutex(encoder)
+          let clock = Mutex<UInt64>(0)
+          self.carry.withLock { line in
+            line = { samples in
+              let at = clock.withLock { time in
+                defer { time += 10_000_000 }
+                return time
+              }
+              let chunks = held.withLock { $0.take(samples, at: at) }
+              chunks.forEach(carry)
+            }
+          }
+          return Listening(
+            cookie: cookie,
+            start: {
+              self.started.withLock { $0 += 1 }
+              return true
+            },
+            stop: {}
+          )
         }
-        return Listening(cookie: cookie, start: { true }, stop: {})
-      }
+      )
     }
 
     func play(_ samples: [Float]) {
@@ -152,6 +166,40 @@ struct SoundTests {
     await settle()
     #expect(Self.sound(states) == .off)
     #expect(speaker.counts.withLock { $0.opened } == 0)
+    end.yield(.goodbye)
+    _ = await watching
+    close()
+    _ = await shared
+  }
+
+  @Test("a mute while the speaker opens is never followed by a ready, so the Mac never starts")
+  func muteWhileOpening() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
+    let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
+    let (held, release) = AsyncStream<Void>.makeStream()
+    let (entered, enter) = AsyncStream<Void>.makeStream()
+    speaker.opening.withLock {
+      $0 = {
+        enter.yield()
+        for await _ in held {
+          break
+        }
+      }
+    }
+    let session = session(speaker, states: states)
+    let (ended, end) = AsyncStream<Closing>.makeStream()
+    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
+    await eventually { Self.sound(states) == .off }
+    session.wantSound(true)
+    for await _ in entered {
+      break
+    }
+    session.wantSound(false)
+    release.yield()
+    await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
+    await settle()
+    #expect(mac.started.withLock { $0 } == 0)
     end.yield(.goodbye)
     _ = await watching
     close()

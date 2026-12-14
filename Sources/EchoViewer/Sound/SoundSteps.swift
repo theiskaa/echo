@@ -1,7 +1,7 @@
 import EchoWire
 
 /// What the session's sound does after one event: what it tells the shared Mac, whether it prepares to play a setup,
-/// whether it stops playing, and which request waits on the Mac's word.
+/// and whether it stops playing.
 struct SoundSteps: Sendable, Equatable {
   /// Messages for the shared Mac, in order.
   var send: [ControlMessage] = []
@@ -9,6 +9,4 @@ struct SoundSteps: Sendable, Equatable {
   var prepare: SoundSetup?
   /// Whether whatever plays stops now and what is queued goes.
   var silence = false
-  /// A request whose answer is waited for a bounded time.
-  var waitFor: UInt32?
 }

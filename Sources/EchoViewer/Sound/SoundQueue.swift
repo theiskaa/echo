@@ -1,8 +1,9 @@
 /// Puts one setup's packets in order as they arrive: one of another setup or an earlier run, one that came twice, and
 /// one later than its turn are dropped; one that comes before its turn waits for those before it, until ``depth``
-/// packets wait, when the one missing is given up as missing. A new run starts afresh where it arrives, and so
-/// does one that jumped further ahead than that. Nothing in it grows with a gap: what waits is at most ``depth``
-/// packets.
+/// packets wait, when the one missing is given up as missing. A quiet packet gives up at once what is missing before
+/// it, as nothing comes after it to move the queue on, so what waits never waits past the stretch of sound it belongs
+/// to. A new run starts afresh where it arrives, and so does one that jumped further ahead than that. Nothing in it
+/// grows with a gap: what waits is at most ``depth`` packets.
 struct SoundQueue: Sendable {
   /// The setup whose packets are taken.
   let epoch: UInt32
@@ -53,15 +54,18 @@ struct SoundQueue: Sendable {
       next = packet.sequence
     }
     waiting[packet.sequence] = packet.piece
-    while let piece = waiting.removeValue(forKey: next) ?? giveUp() {
+    let quietAt = packet.piece == .quiet ? packet.sequence : nil
+    while let piece = waiting.removeValue(forKey: next) ?? giveUp(before: quietAt) {
       ready.append(piece)
       next &+= 1
     }
     return ready
   }
 
-  // The packet whose turn it is, given up as missing once as many as may wait are waiting behind it.
-  private func giveUp() -> SoundPiece? {
-    waiting.count >= depth ? .missing : nil
+  // The packet whose turn it is, given up as missing once as many as may wait are waiting behind it, or a quiet one
+  // that arrived is.
+  private func giveUp(before quietAt: UInt32?) -> SoundPiece? {
+    let quietWaits = quietAt.map { waiting[$0] != nil } ?? false
+    return waiting.count >= depth || quietWaits ? .missing : nil
   }
 }

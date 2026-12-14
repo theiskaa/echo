@@ -11,22 +11,40 @@ final class FakeSound: Sendable {
   let counts = Mutex((prepared: 0, started: 0, stopped: 0))
   /// Whether a capture starts.
   let starts = Mutex(true)
+  /// Whether this Mac's screen reads as unlocked.
+  let unlocked = Mutex(true)
+  /// Waited for as a capture starts, when set.
+  let starting = Mutex<(@Sendable () async -> Void)?>(nil)
   private let carrying = Mutex<(@Sendable (SoundChunk) -> Void)?>(nil)
+  private let failing = Mutex<(@Sendable () -> Void)?>(nil)
 
   /// The seam, for a session.
   var sounding: Sounding {
-    Sounding { _, carry in
-      self.counts.withLock { $0.prepared += 1 }
-      self.carrying.withLock { $0 = carry }
-      return Listening(
-        cookie: Self.cookie,
-        start: {
-          self.counts.withLock { $0.started += 1 }
-          return self.starts.withLock { $0 }
-        },
-        stop: { self.counts.withLock { $0.stopped += 1 } }
-      )
-    }
+    Sounding(
+      prepare: { _, carry, failed in
+        self.counts.withLock { $0.prepared += 1 }
+        self.carrying.withLock { $0 = carry }
+        self.failing.withLock { $0 = failed }
+        return Listening(
+          cookie: Self.cookie,
+          start: {
+            self.counts.withLock { $0.started += 1 }
+            if let starting = self.starting.withLock({ $0 }) {
+              await starting()
+            }
+            return self.starts.withLock { $0 }
+          },
+          stop: { self.counts.withLock { $0.stopped += 1 } }
+        )
+      },
+      unlockedHere: { self.unlocked.withLock { $0 } }
+    )
+  }
+
+  /// Stops the capture by itself, as macOS would.
+  func fail() {
+    let failed = failing.withLock { $0 }
+    failed?()
   }
 
   /// Plays a chunk, as the capture would on its queue.
