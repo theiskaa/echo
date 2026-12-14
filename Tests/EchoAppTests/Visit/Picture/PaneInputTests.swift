@@ -292,6 +292,23 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("⌘W held on a Mac viewer goes once, never repeating to close one window after another, while ⇧→ repeats")
+  func commandHeldGoesOnce() async throws {
+    let (routing, recorder, clock) = try controlling()
+    let close = try #require(Key(code: 13, down: true, modifiers: .command))
+    routing.caught(close, isPaste: false)
+    await settle(turns: 100)
+    clock.advance(by: .seconds(1))
+    await settle(turns: 100)
+    #expect(recorder.all.filter { $0 == .key(close) }.count == 1)
+    let select = try #require(Key(code: KeyCode.right, down: true, modifiers: .shift))
+    routing.caught(select, isPaste: false)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(225))
+    await eventually { recorder.all.filter { $0 == .key(select) }.count == 2 }
+    routing.end()
+  }
+
   @Test("a key held as the visit ends never comes up on the Mac of the next visit")
   func heldAcrossVisits() throws {
     let (routing, _, _) = try controlling()

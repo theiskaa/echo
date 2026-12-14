@@ -10,6 +10,20 @@ struct KeyRepeatTests {
     try #require(Key(code: code, down: down, modifiers: modifiers))
   }
 
+  @Test("typing, deleting and moving repeat when held, with ⇧ and ⌥ too, but a command with ⌘ or ⌃ never does")
+  func commandsDontRepeat() throws {
+    #expect(KeyRepeat.repeats(try key(a)))
+    #expect(KeyRepeat.repeats(try key(a, [.shift, .option])))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete, .option)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, .shift)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, [.shift, .command])))
+    #expect(KeyRepeat.repeats(try key(KeyCode.pageDown, .control)))
+    #expect(!KeyRepeat.repeats(try key(13, .command)))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.q, .command)))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.delete, .command)))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control)))
+  }
+
   @Test("until the shared Mac says its pace, a held key repeats after half a second, then every 83 ms, as macOS does")
   func repeatsAtTheStandardPace() throws {
     var repeats = KeyRepeat()
