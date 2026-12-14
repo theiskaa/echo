@@ -8,7 +8,7 @@ struct WarningRow: View {
   @Environment(\.formLook) private var look
 
   var body: some View {
-    HStack(spacing: FormLook.rowGap) {
+    HStack(spacing: look.tileGap) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
         .symbolRenderingMode(.multicolor)
@@ -20,7 +20,7 @@ struct WarningRow: View {
       Spacer(minLength: Spacing.s)
       if let action = row.action {
         Button(action.title) { send(action.event) }
-          .buttonStyle(.capsule(look.button, .small))
+          .formButton(look.button)
       }
     }
     .padding(look.rowInset)
@@ -30,7 +30,7 @@ struct WarningRow: View {
 }
 
 #if DEBUG
-  #Preview("Under the share switch, on the window and on the card") {
+  #Preview("Under the share switch, on the window and in the Mac's Settings") {
     let setup = PreviewStates.setupCantListen
     VStack(spacing: Spacing.l) {
       ForEach([FormLook.window, .card], id: \.self) { look in

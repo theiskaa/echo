@@ -17,17 +17,18 @@ struct FormGroup<Content: View>: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
+    VStack(alignment: .leading, spacing: look.titleGap) {
       if let title {
         titleLine(title)
           .padding(.leading, look.titleInset)
+          .padding(.top, look.titleRoom)
       }
       rows
         .environment(\.formLook, look)
-        .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
+        .background(look.ground, in: RoundedRectangle(cornerRadius: look.corner))
         .overlay {
-          RoundedRectangle(cornerRadius: Radius.group)
-            .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
+          RoundedRectangle(cornerRadius: look.corner)
+            .strokeBorder(look.edge, lineWidth: ControlLayout.hairline)
         }
       if let footnote {
         Text(footnote)
@@ -45,7 +46,7 @@ struct FormGroup<Content: View>: View {
   @ViewBuilder private var rows: some View {
     if look.clipsRows {
       stack
-        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
+        .clipShape(RoundedRectangle(cornerRadius: look.corner))
     } else {
       stack
     }
@@ -126,7 +127,7 @@ struct FormGroup<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("On the window and on the card, with a title and a footnote") {
+  #Preview("On the window and on Settings' pane, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
     HStack(spacing: 0) {
       ForEach([FormLook.window, .card], id: \.self) { look in
@@ -140,7 +141,7 @@ struct FormGroup<Content: View>: View {
         }
         .padding()
         .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Palette.window : Palette.card)
+        .background(look == .window ? Palette.window : Palette.settingsPane)
       }
     }
   }

@@ -1,4 +1,4 @@
-/// Keyboard: the control shortcut on a card of its own, and the keys that go across while controlling.
+/// Keyboard: the control shortcut on a panel of its own, and the keys that go across while controlling.
 public struct KeyboardPageState: Equatable, Sendable {
   /// The control shortcut.
   public var shortcut: ShortcutCardState

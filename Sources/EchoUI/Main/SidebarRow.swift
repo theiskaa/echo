@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One of a sidebar's rows as a button on its capsule, selected while its page shows: the main window's, or Settings'
-/// at a height and inset of their own. VoiceOver reads its words as the button's, and says whether it is selected.
+/// at a height and inset of their own, chosen in the accent with its words in white while the window is in front.
+/// VoiceOver reads its words as the button's, and says whether it is selected.
 struct SidebarRow<Content: View>: View {
   let isSelected: Bool
   /// The row's height, or the least it takes where rows grow with their words.
@@ -10,20 +11,31 @@ struct SidebarRow<Content: View>: View {
   var inset = MainLayout.rowInset
   /// Its highlight's corners; nil for a capsule at the row's height.
   var corner: CGFloat?
-  /// Whether its selection is raised on a rim and shadow, as the main window's, or flat, as Settings'.
-  var isRaised = true
+  /// How it is drawn while chosen.
+  var selection = RowSelection.raised
   let choose: () -> Void
   @ViewBuilder let content: Content
+  @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
     Button(action: choose) {
-      content
+      words
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, inset)
         .controlHeight(height)
     }
-    .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline, isRaised: isRaised))
+    .buttonStyle(PillRowStyle(isSelected: isSelected, selection: selection, outline: outline))
     .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+
+  // Its content, in white while chosen in the accent.
+  @ViewBuilder private var words: some View {
+    if selection == .accent {
+      content
+        .foregroundStyle(isSelected && appearsActive ? Palette.onAccent : Color.primary)
+    } else {
+      content
+    }
   }
 
   // A capsule at the row's height unless it has corners of its own. Where its words grow the row taller, it keeps the

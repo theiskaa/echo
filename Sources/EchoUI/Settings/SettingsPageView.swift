@@ -1,27 +1,26 @@
 import SwiftUI
 
-/// A section's page in the card's column: its title, large, the line saying what it is for, and its rows.
+/// A section's page in its column: the line saying what it is for, quietly, in line with its rows' words, and its
+/// groups, in the Mac's Settings' look (``FormLook/card``) with its push buttons. The title band names the section;
+/// the page doesn't again.
 struct SettingsPageView: View {
   let page: SettingsPage
   let send: (SettingsEvent) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      VStack(alignment: .leading, spacing: SettingsLayout.leadGap) {
-        Text(page.title)
-          .font(Typography.settingsTitle)
-          .accessibilityAddTraits(.isHeader)
-        if let lead = page.lead {
-          Text(lead)
-            .font(Typography.settingsLead)
-            .lineSpacing(Typography.settingsLeading)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+    VStack(alignment: .leading, spacing: SettingsLayout.leadGap) {
+      if let lead = page.lead {
+        Text(lead)
+          .font(Typography.settingsLead)
+          .lineSpacing(Typography.settingsLeading)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, SettingsLayout.wordsInset)
       }
       content
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    .environment(\.formLook, .card)
   }
 
   @ViewBuilder private var content: some View {
@@ -51,6 +50,6 @@ struct SettingsPageView: View {
       .padding(SettingsLayout.columnInset)
     }
     .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-    .background(Palette.card)
+    .background(Palette.settingsPane)
   }
 #endif

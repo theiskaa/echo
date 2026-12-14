@@ -5,7 +5,8 @@
       symbol: "rectangle.dashed.badge.record",
       title: "Screen & System Audio Recording",
       detail: "So your other Macs can see this screen.",
-      status: .on("On")
+      status: .on("On"),
+      tint: .red
     )
 
     /// Screen Recording asked for and off, in any state, for the previews of each.
@@ -17,7 +18,8 @@
         detail: "Off. Turn on Echo in Privacy & Security, then reopen.",
         hint: "Already on there? Remove Echo with −, then add it again.",
         isWarning: true,
-        status: status
+        status: status,
+        tint: .red
       )
     }
 
@@ -30,7 +32,8 @@
       detail: "Off. Turn on Echo in Privacy & Security.",
       hint: "Already on there? Remove Echo with −, then add it again.",
       isWarning: true,
-      status: .allow("Allow…")
+      status: .allow("Allow…"),
+      tint: .blue
     )
 
     static let accessibility = PermissionRowState(
@@ -38,7 +41,8 @@
       symbol: "cursorarrow.click",
       title: "Accessibility",
       detail: "So they can click and type here, and ⌘Space reaches them.",
-      status: .allow("Allow…")
+      status: .allow("Allow…"),
+      tint: .blue
     )
 
     static let accessibilityOn = PermissionRowState(
@@ -46,7 +50,8 @@
       symbol: "cursorarrow.click",
       title: "Accessibility",
       detail: "So they can click and type here, and ⌘Space reaches them.",
-      status: .on("On")
+      status: .on("On"),
+      tint: .blue
     )
 
     static let setup = SetupState(

@@ -6,13 +6,13 @@ import SwiftUI
 struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
   /// Whether it is the one chosen.
   var isSelected = false
+  /// How it is drawn when it is.
+  var selection = RowSelection.raised
   /// The shape the highlight takes.
   var outline: Outline
-  /// Whether the selection is raised on its rim and shadow, or flat.
-  var isRaised = true
 
   func makeBody(configuration: Configuration) -> some View {
-    PillRowBody(configuration: configuration, isSelected: isSelected, outline: outline, isRaised: isRaised)
+    PillRowBody(configuration: configuration, isSelected: isSelected, selection: selection, outline: outline)
   }
 }
 

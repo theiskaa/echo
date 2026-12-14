@@ -9,6 +9,9 @@ struct FormRow<Name: View, Trailing: View>: View {
   var symbol: String?
   /// The icon's look, for a section's icon of its own; nil for the look's tile.
   var icon: TileLook?
+  /// The colour of a setting's icon where it has one of its own, as a permission's; nil for the quiet grey. Drawn
+  /// only where the look's tile is a setting's icon.
+  var tint: RowTint?
   /// Whether the symbol is a device's, as a Mac's, which keeps a round tile where a setting's is an icon.
   var isDevice = false
   var detail: String?
@@ -28,12 +31,12 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
-    HStack(spacing: FormLook.rowGap) {
+    HStack(spacing: look.tileGap) {
       if let symbol {
         tile(symbol)
       }
       if controlMayGoUnder {
-        BesideOrUnderLayout(gap: FormLook.rowGap, spacing: Spacing.s) {
+        BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
           words
           trailing
         }
@@ -48,18 +51,20 @@ struct FormRow<Name: View, Trailing: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  // A section's icon in its own look; a device's round tile at the look's side, where a setting's is an icon; or the
-  // look's tile.
+  // A section's icon in its own look; a device's round tile, where a setting's is an icon; a setting's icon in its
+  // colour; or the look's tile.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if let icon {
       IconTile(symbol: symbol, look: icon, side: IconLayout.icon * tileScale)
     } else if isDevice && look.tileShape == .icon {
       Tile(
         symbol: symbol,
-        side: look.tile * tileScale,
-        iconSize: look.tile * FormLook.deviceSymbolShare * tileScale,
+        side: look.deviceTile * tileScale,
+        iconSize: look.deviceTile * FormLook.deviceSymbolShare * tileScale,
         shape: .circle
       )
+    } else if let tint, look.tileShape == .icon {
+      IconTile(symbol: symbol, look: tint.tile, side: look.tile * tileScale)
     } else {
       Tile(
         symbol: symbol,
@@ -119,6 +124,7 @@ extension FormRow where Name == Text {
   init(
     symbol: String? = nil,
     icon: TileLook? = nil,
+    tint: RowTint? = nil,
     isDevice: Bool = false,
     title: String,
     detail: String? = nil,
@@ -130,6 +136,7 @@ extension FormRow where Name == Text {
     self.init(
       symbol: symbol,
       icon: icon,
+      tint: tint,
       isDevice: isDevice,
       detail: detail,
       dot: dot,
@@ -144,7 +151,7 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, on the window and on the card") {
+  #Preview("With a tile and a switch, on the window and in the Mac's Settings") {
     @Previewable @State var on = true
     let share = PreviewStates.setup.share
     VStack(spacing: 0) {

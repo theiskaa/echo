@@ -9,39 +9,77 @@ public enum SettingsLayout {
   /// Setup's icon, and the room above it.
   static let heroIcon: CGFloat = 72
   static let heroTop: CGFloat = 40
-  /// A section's row in the sidebar: 32 high, its rows touching, a 20-point icon 5 in from its highlight's edge, 8
-  /// between the icon and the name, and the highlight's corner.
-  static let sectionRow: CGFloat = 32
-  static let sectionTile: CGFloat = 20
-  static let sectionInset: CGFloat = 5
-  static let sectionGap: CGFloat = 8
-  static let sectionCorner: CGFloat = 8
+  /// The sidebar, floating over the pane: its inset from the window's edges, its corner, and the room inside it, its
+  /// top under the window buttons.
+  static let sidebarInset = WindowChrome.cardInset
+  static let sidebarCorner: CGFloat = 18
+  static let sidebarPadding = EdgeInsets(
+    top: WindowChrome.titleBand - sidebarInset,
+    leading: 10,
+    bottom: 10,
+    trailing: 10
+  )
+  /// The search at the sidebar's top: its height, as a section's row stands, the room before its words, its glyph,
+  /// and the gap under it.
+  static let searchHeight: CGFloat = 32
+  static let searchInset: CGFloat = 10
+  static let searchGlyph: CGFloat = 13
+  static let searchGap: CGFloat = 14
+  /// A section's row in the sidebar, as System Settings draws it at its larger size: 36 high, its rows touching, a
+  /// 24-point icon 6 in from its highlight's edge, 10 between the icon and the name, and the highlight's corner.
+  static let sectionRow: CGFloat = 36
+  static let sectionTile: CGFloat = 24
+  static let sectionInset: CGFloat = 6
+  static let sectionGap: CGFloat = 10
+  static let sectionCorner: CGFloat = 10
+  /// A name the search found on a section's page, under the section: its row's height, and its words indented to the
+  /// section's name.
+  static let foundRow: CGFloat = 28
+  static let foundIndent = sectionTile + sectionGap
   /// Between the sidebar's groups of sections.
-  static let groupGap: CGFloat = 13
+  static let groupGap: CGFloat = 16
   /// The version at the sidebar's foot, in line with the sections' tiles.
-  static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 14, trailing: sectionInset)
-  /// What stands between "Settings" and the section in the title band, and the gap either side of it.
-  static let crumbSeparator = "/"
-  static let crumbGap: CGFloat = 7
-  /// The card's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out
+  static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 4, trailing: sectionInset)
+  /// The title band over the page: back and forward, then the section's name, from the pane's edge.
+  static let barInset: CGFloat = 12
+  static let barGap: CGFloat = 12
+  /// The page's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out
   /// only the page shown.
-  static let restingCard = size.width - MainLayout.sidebarWidth - WindowChrome.cardInset
-  /// The card's one column: its widest, and its inset. On iOS the column is a sheet's, the same from every side.
-  static let column: CGFloat = 620
+  static let restingPage = size.width - MainLayout.sidebarWidth
+  /// The page's one column: its widest, and its inset. On the Mac it fills the room beside the sidebar, with room for
+  /// the scroller at its far side; on iOS the column is a sheet's, the same from every side.
+  static let column: CGFloat = 624
   static let columnInset = Platform.pick(
-    mac: EdgeInsets(top: 28, leading: Spacing.xxxl, bottom: 26, trailing: Spacing.xxxl),
+    mac: EdgeInsets(top: Spacing.xs, leading: Spacing.xl, bottom: Spacing.xxl, trailing: Spacing.xxxl),
     mobile: EdgeInsets(top: Spacing.xl, leading: Spacing.xl, bottom: Spacing.xl, trailing: Spacing.xl)
   )
-  /// Between a section's title and the line under it, and between its parts.
-  static let leadGap: CGFloat = 5
-  static let partGap = Spacing.l
-  /// A panel of its own in the column, as This Mac's and the shortcut's: its corner.
-  static let panelRadius: CGFloat = 14
-  /// This Mac's panel: its inset, the gap between its parts, This Mac drawn large, and its symbol.
-  static let thisMacPanelInset = EdgeInsets(top: 14, leading: Spacing.l, bottom: 14, trailing: Spacing.l)
-  static let thisMacPanelGap = Spacing.l
-  static let thisMacPanelTile: CGFloat = 64
-  static let thisMacPanelSymbol: CGFloat = 32
+  /// Where the words of a page start inside its column: its first line, its groups' labels and its rows' tiles.
+  static let wordsInset: CGFloat = 10
+  /// Between the line saying what a section is for and the page's first part, and between its parts: on the Mac a
+  /// group's label adds its own room above it (``labelRoom``); on iOS, a sheet's parts stand further apart.
+  static let leadGap: CGFloat = 10
+  static let partGap = Platform.pick(mac: Spacing.s, mobile: Spacing.l)
+  /// The room under This Mac's group at the top of Sharing, which stands apart from the settings under it as a
+  /// labelled group does.
+  static let summaryRoom = labelRoom
+  /// A row in a group on the Mac's Settings: its inset, its least height, its tile, the gap after the tile, and a
+  /// Mac's round tile.
+  static let rowInset = EdgeInsets(top: Spacing.s, leading: wordsInset, bottom: Spacing.s, trailing: wordsInset)
+  static let rowHeight: CGFloat = 36
+  static let rowTile: CGFloat = 20
+  static let rowGap: CGFloat = 10
+  static let deviceTile: CGFloat = 26
+  /// This Mac's row at the top of Sharing: its least height and its round tile.
+  static let summaryHeight: CGFloat = 64
+  static let summaryTile: CGFloat = 40
+  /// A group's corner on the Mac's Settings.
+  static let groupCorner: CGFloat = 10
+  /// A group's label on the Mac's Settings: the room it adds above it, and its gap to the group under it, which its
+  /// footnote keeps too.
+  static let labelRoom = Spacing.m
+  static let labelGap = Spacing.s
+  /// A panel of its own in the column, as the shortcut's: its corner, a group's on the Mac.
+  static let panelRadius = Platform.pick(mac: groupCorner, mobile: 14)
   /// The shortcut's panel: its inset and the gap between its parts.
   static let keysInset = EdgeInsets(top: 22, leading: 18, bottom: 22, trailing: 18)
   static let keysGap: CGFloat = 10

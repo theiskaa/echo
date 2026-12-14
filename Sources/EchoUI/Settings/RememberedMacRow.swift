@@ -12,14 +12,14 @@ struct RememberedMacRow: View {
     FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail) {
       if mac.forgetEvent != nil {
         Button(forget) { ask(mac) }
-          .buttonStyle(.capsule(.quiet, .small))
+          .formButton(.quiet)
       }
     }
   }
 }
 
 #if DEBUG
-  #Preview("A Mac that can be forgotten, and one that can't, on the card") {
+  #Preview("A Mac that can be forgotten, and one that can't, in the Mac's Settings") {
     FormGroup(look: .card) {
       ForEach(PreviewStates.settingsMacs.allowed.macs + PreviewStates.settingsMacs.others.macs) { mac in
         RememberedMacRow(mac: mac, forget: PreviewStates.settingsMacs.forget) { _ in }
@@ -27,6 +27,6 @@ struct RememberedMacRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Palette.settingsPane)
   }
 #endif

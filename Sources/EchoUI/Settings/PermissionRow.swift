@@ -8,6 +8,7 @@ struct PermissionRow: View {
   var body: some View {
     FormRow(
       symbol: row.symbol,
+      tint: row.tint,
       title: row.title,
       detail: row.detail,
       detailIsWarning: row.isWarning,
@@ -30,14 +31,14 @@ struct PermissionRow: View {
     .frame(width: SettingsLayout.setupWidth)
   }
 
-  #Preview("Turned down, with the hint, on the card, dark") {
+  #Preview("Turned down, with the hint, in the Mac's Settings, dark") {
     FormGroup(look: .card) {
       PermissionRow(row: PreviewStates.screenRecordingTurnedDown) { _ in }
       PermissionRow(row: PreviewStates.accessibilityTurnedDown) { _ in }
     }
     .padding()
     .frame(width: SettingsLayout.setupWidth)
-    .background(Palette.card)
+    .background(Palette.settingsPane)
     .preferredColorScheme(.dark)
   }
 #endif

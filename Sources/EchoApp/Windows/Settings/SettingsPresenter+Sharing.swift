@@ -24,7 +24,8 @@ extension SettingsPresenter {
         title: SettingsWords.share,
         detail: SettingsWords.shareDetail,
         isOn: facts.sharing,
-        symbol: "rectangle.on.rectangle"
+        symbol: "rectangle.on.rectangle",
+        tint: .green
       ),
       shareProblem: shareProblem(facts.problem),
       newMacs: NewMacsRowState(
@@ -33,7 +34,8 @@ extension SettingsPresenter {
         symbol: "checkmark.shield",
         watchAndControl: SettingsWords.watchAndControl,
         onlyWatch: SettingsWords.onlyWatch,
-        control: facts.preferences.newMacsControl
+        control: facts.preferences.newMacsControl,
+        tint: .blue
       ),
       openAtLogin: SwitchRowState(
         title: SettingsWords.openAtLogin,
@@ -65,12 +67,12 @@ extension SettingsPresenter {
     reopening: Bool = false,
     macOS: OperatingSystemVersion
   ) -> PermissionRowState {
-    let (symbol, detail, offDetail) =
+    let (symbol, detail, offDetail, tint): (String, String, String, RowTint) =
       switch permission {
       case .screenRecording:
-        ("rectangle.dashed.badge.record", SettingsWords.screenRecordingDetail, SettingsWords.offReopen)
+        ("rectangle.dashed.badge.record", SettingsWords.screenRecordingDetail, SettingsWords.offReopen, .red)
       case .accessibility:
-        ("cursorarrow.click", SettingsWords.accessibilityDetail, SettingsWords.off)
+        ("cursorarrow.click", SettingsWords.accessibilityDetail, SettingsWords.off, .blue)
       }
     let turnedDown = !on && asked
     return PermissionRowState(
@@ -80,7 +82,8 @@ extension SettingsPresenter {
       detail: turnedDown ? offDetail : detail,
       hint: turnedDown ? SettingsWords.alreadyOn : nil,
       isWarning: turnedDown,
-      status: status(permission, on: on, asked: asked, reopening: reopening)
+      status: status(permission, on: on, asked: asked, reopening: reopening),
+      tint: tint
     )
   }
 

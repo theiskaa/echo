@@ -26,10 +26,10 @@ struct ShortcutCard<Recorder: View>: View {
       HStack(spacing: Spacing.s) {
         if let reset = state.reset {
           Button(reset) { send(.resetShortcut) }
-            .buttonStyle(.capsule(.quiet, .small))
+            .formButton(.quiet)
         }
         Button(state.change) { send(.recordShortcut) }
-          .buttonStyle(.capsule(.quiet, .small))
+          .formButton(.quiet)
       }
     }
     .frame(maxWidth: .infinity)
@@ -64,6 +64,6 @@ extension ShortcutCard where Recorder == EmptyView {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Palette.settingsPane)
   }
 #endif

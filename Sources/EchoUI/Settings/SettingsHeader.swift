@@ -1,29 +1,26 @@
 import SwiftUI
 
-/// The title band over Settings' card: "Settings / Sharing", on the window buttons' line. It moves in to sit after the
-/// toggle as the sidebar folds away, with the card's edge, as the main window's header does. The window can be dragged
-/// by it.
+/// The title band over Settings' page, on the window buttons' line: back and forward in their capsule, then the
+/// section's name, as System Settings' toolbar has them. It moves in to sit after the toggle as the sidebar folds
+/// away, as the main window's header does. The window can be dragged by it.
 struct SettingsHeader: View {
-  /// "Settings".
-  let title: String
   /// The section's name.
   let section: String
-  /// The inset before its words: its own beside the sidebar, clear of the window buttons and the toggle without it.
+  /// Back and forward.
+  let history: SettingsHistoryState
+  /// The inset before it: a little in from the page's edge beside the sidebar, clear of the window buttons and the
+  /// toggle without it.
   let leading: CGFloat
   /// How much of its room its words hold back while the sidebar moves (``SidebarSlide``).
   let hold: CGFloat
+  let send: (SettingsEvent) -> Void
 
   var body: some View {
-    HStack(spacing: SettingsLayout.crumbGap) {
-      Text(title)
-        .font(Typography.headline)
-      Text(verbatim: SettingsLayout.crumbSeparator)
-        .font(Typography.body)
-        .foregroundStyle(.tertiary)
-        .accessibilityHidden(true)
+    HStack(spacing: SettingsLayout.barGap) {
+      SettingsHistoryButtons(state: history, send: send)
       Text(section)
-        .font(Typography.body)
-        .foregroundStyle(.secondary)
+        .font(Typography.settingsTitle)
+        .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 0)
     }
     .lineLimit(1)
@@ -37,8 +34,6 @@ struct SettingsHeader: View {
           .gesture(WindowDragGesture())
         #endif
     }
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isHeader)
   }
 }
 
@@ -46,15 +41,20 @@ struct SettingsHeader: View {
   #Preview("Beside the sidebar, and after the toggle") {
     let settings = PreviewStates.settingsHome
     VStack(spacing: 0) {
-      SettingsHeader(title: settings.title, section: settings.sectionTitle, leading: MainLayout.headerInset, hold: 0)
       SettingsHeader(
-        title: settings.title,
         section: settings.sectionTitle,
+        history: settings.history,
+        leading: SettingsLayout.barInset,
+        hold: 0
+      ) { _ in }
+      SettingsHeader(
+        section: settings.sectionTitle,
+        history: settings.history,
         leading: PreviewStates.headerBesideToggle,
         hold: 0
-      )
+      ) { _ in }
     }
-    .frame(width: SettingsLayout.size.width - MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
+    .frame(width: SettingsLayout.restingPage)
+    .background(Palette.settingsPane)
   }
 #endif

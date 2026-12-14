@@ -1,10 +1,13 @@
-/// Settings' sidebar: the sections in their groups, and the version at its foot.
+/// Settings' sidebar: the search at its top, the sections in their groups or what the search found, and the version
+/// at its foot.
 public struct SettingsSidebarState: Equatable, Sendable {
-  /// Beside the card or hidden.
+  /// Beside the page or hidden.
   public var mode: SidebarMode
   /// The toggle's words.
   public var toggle: SidebarToggleState
-  /// The sections, in their groups, in order.
+  /// The search at its top.
+  public var search: SettingsSearchState
+  /// The sections, in their groups, in order; while something is searched, only those that match, with what matched.
   public var sections: [[SettingsSectionRow]]
   /// The section chosen.
   public var selected: SettingsSection
@@ -17,6 +20,7 @@ public struct SettingsSidebarState: Equatable, Sendable {
   public init(
     mode: SidebarMode,
     toggle: SidebarToggleState,
+    search: SettingsSearchState,
     sections: [[SettingsSectionRow]],
     selected: SettingsSection,
     label: String,
@@ -24,6 +28,7 @@ public struct SettingsSidebarState: Equatable, Sendable {
   ) {
     self.mode = mode
     self.toggle = toggle
+    self.search = search
     self.sections = sections
     self.selected = selected
     self.label = label
