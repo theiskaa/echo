@@ -28,7 +28,10 @@ struct MainMenuTests {
     let scaling = items.filter { [MenuBarWords.fit, MenuBarWords.actualSize].contains($0.title) }
     try #require(scaling.count == 2)
     let enabled = {
-      scaling.map { item in (item.target as? NSMenuItemValidation)?.validateMenuItem(item) == true }
+      scaling.map { item in
+        let validation = item.target as? NSMenuItemValidation
+        return validation?.validateMenuItem(item) == true
+      }
     }
     #expect(enabled() == [false, false])
     viewer.scales = true

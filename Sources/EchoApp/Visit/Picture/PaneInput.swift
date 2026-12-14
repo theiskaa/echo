@@ -224,7 +224,11 @@ final class PaneInput {
       // nothing of it, until a key they modify goes.
       let own = keys.holdsShortcut || picture.holdsShortcut ? preferences.controlShortcut.modifiers : []
       let held = InputMapping.held(heldFlags())
-      withheld = Set(held.map(\.code).filter { !InputMapping.modifiers(of: [$0]).isDisjoint(with: own) })
+      let kept = held.filter { key in
+        let modifier = InputMapping.modifiers(of: [key.code])
+        return !modifier.isDisjoint(with: own)
+      }
+      withheld = Set(kept.map(\.code))
       for key in held where !withheld.contains(key.code) {
         sentDown.insert(key.code)
         input.input(.key(there(key)))
