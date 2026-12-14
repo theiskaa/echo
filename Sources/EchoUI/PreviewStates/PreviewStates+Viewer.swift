@@ -224,13 +224,13 @@
       pictureStopped, cantDecode, cantDraw, compare, matched, codesDiffer, locked,
     ]
 
-    /// A picture paused a moment ago, as the link went silent: dimmed, with Reconnecting in the header only.
+    /// A picture paused a moment ago, as the link went silent while controlling: dimmed, with Reconnecting in the
+    /// header only, Watch · Control still at Control, as control comes back with the picture.
     static var paused: ViewerChromeState {
       var state = controlling
       state.status = "Reconnecting"
       state.dot = .waiting
       state.mode = .watching
-      state.canControl = false
       state.controlReturns = true
       state.showsStats = false
       state.statsLines = []

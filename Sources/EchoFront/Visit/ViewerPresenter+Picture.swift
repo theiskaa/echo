@@ -29,12 +29,14 @@ extension ViewerPresenter {
 
   /// A picture that isn't live: dimmed, Reconnecting in the header, and nothing typed is sent, control coming back
   /// with the next picture if it was on; the chip says so over it once the pause has lasted, so a short one shows
-  /// little. Only a Mac says that nothing typed is sent: an iPad sends none.
+  /// little. Only a Mac says that nothing typed is sent: an iPad sends none. Watch · Control stays as it was while
+  /// control comes back, Control chosen, so a short pause doesn't grey it out and back; Watch then gives control back
+  /// for good. Otherwise Control waits for the picture.
   static func pause(_ state: inout ViewerChromeState, _ facts: ChromeFacts) {
     state.controlReturns = state.canControl && facts.mode == .controlling
     state.status = ViewerWords.reconnectingState
     state.dot = .waiting
-    state.canControl = false
+    state.canControl = state.controlReturns
     state.mode = .watching
     state.note = nil
     state.dimmed = true
