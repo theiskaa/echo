@@ -19,12 +19,14 @@ extension HostSession {
     var served: Served?
     // The newest ask taken up.
     var taken: UInt32 = 0
+    // The ask waiting for the person here to answer whether the viewer may hear this Mac.
+    var asking: UInt32?
     var epoch: UInt32 = 0
   }
 
   /// Owns the Mac's sound for the session's life. On each news of ``SoundGuard`` it acts on the newest of what stands:
-  /// a setup no longer admitted stops first, then the newest ask not yet taken up is answered, then a ready that names
-  /// the setup waiting starts its capture. Nothing is made or captured until a viewer that may hear it asks, nothing
+  /// a setup no longer admitted stops first, then an ask waiting for the person here is answered once they did, then
+  /// the newest ask not yet taken up is answered, then a ready that names the setup waiting starts its capture. Nothing is made or captured until a viewer that may hear it asks, nothing
   /// runs while it doesn't, and everything stops as the session ends, however it ends. Answers go out through
   /// ``answerSound(_:)``, so a slow send never holds a stop up.
   ///
@@ -56,6 +58,19 @@ extension HostSession {
         }
         continue
       }
+      if let asking = owned.asking, news.wanted?.request != asking || news.leave != nil || !news.stands(asking) {
+        owned.asking = nil
+        // Answered by the person here, it goes on; ended meanwhile, as by a lock or a stop, it is denied; replaced,
+        // the newer ask is answered itself.
+        if let wanted = news.wanted, wanted.request == asking {
+          if news.stands(asking) {
+            await consider(wanted, news, &owned, wires)
+          } else {
+            abandon(asking, as: .denied, wires)
+          }
+        }
+        continue
+      }
       if let wanted = news.wanted, wanted.request > owned.taken {
         guard wanted.profile == nil || news.locked != nil else {
           // The ask waits for the lock to be read.
@@ -75,19 +90,24 @@ extension HostSession {
     }
   }
 
-  // Answers an ask: sets up the encoder and says configured when the gate opens and the link carries datagrams, or
-  // says why not. The channel is opened only for an ask that may be heard.
+  // Answers an ask: sets up the encoder and says configured when the gate opens and the link carries datagrams, has
+  // the person here asked when they haven't answered yet, or says why not. The channel is opened only for an ask that
+  // may be heard.
   private func consider(_ wanted: SoundWanted, _ news: SoundGuard.News, _ owned: inout Owned, _ wires: Wires) async {
     let verdict = SoundGate.verdict(
       asked: wanted.profile,
       // A screen that can't be read counts as locked.
       locked: news.locked.map { $0 || !sounding.unlockedHere() },
-      allowed: !news.withdrawn
+      leave: news.withdrawn ? false : news.leave
     )
     let profile: SoundProfile
     switch verdict {
     case .wait:
       return
+    case .ask:
+      owned.asking = wanted.request
+      answer(wanted.request, .asking, wires)
+      return await ties.soundGrant.askPerson()
     case .off:
       return answer(wanted.request, .off, wires)
     case .denied:
@@ -158,6 +178,7 @@ extension HostSession {
     }
     Log.sound.notice("Sound started: profile \(served.profile.rawValue, privacy: .public)")
     answer(served.request, .listening, wires)
+    await ties.soundGrant.heard(true)
   }
 
   // A capture's start, waited for at most ``SoundLimits/startLasts``: one that answers later is stopped on its own.
@@ -223,10 +244,13 @@ extension HostSession {
     }
     .value
     Log.sound.notice("Sound stopped: \(current.line.tally.logLine, privacy: .public)")
+    if current.started {
+      await ties.soundGrant.heard(false)
+    }
   }
 
-  // An ask that was ended while it was taken up, by a lock, the grant or the lease: the viewer is told `answer` if it
-  // is still the newest; a newer ask is answered itself.
+  // An ask that was ended while it was taken up, by a lock, the person here or the lease: the viewer is told `answer`
+  // if it is still the newest; a newer ask is answered itself.
   private func abandon(_ request: UInt32, as answer: SoundAnswer, _ wires: Wires) {
     let news = wires.soundGuard.news
     if news.wanted?.request == request, !news.ended {

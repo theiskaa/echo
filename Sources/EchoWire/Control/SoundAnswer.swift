@@ -12,4 +12,6 @@ public enum SoundAnswer: Sendable, Equatable {
   case listening
   /// This Mac stopped on its own, as at a lock or when the person there stopped it.
   case stopped
+  /// The person at this Mac is being asked whether the viewer may hear it; the answer to the same ask follows.
+  case asking
 }

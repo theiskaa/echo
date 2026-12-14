@@ -121,9 +121,23 @@ enum SettingsWords {
     comment: "Settings: no other Mac found"
   )
   static let rememberedFootnote = String(
-    localized: "These Macs open this one without asking. Forget one and it has to ask again.",
-    comment: "Settings: under the remembered Macs"
+    localized: """
+      These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
+      everything this Mac plays: other apps, alerts and calls too.
+      """,
+    comment: "Settings: under the remembered Macs; Sound is the switch on each that lets it hear this Mac"
   )
+  static let sound = String(
+    localized: "Sound",
+    comment: "Settings: the switch on a remembered Mac that lets it hear what this Mac plays"
+  )
+
+  static func letHear(_ name: String) -> String {
+    String(
+      localized: "Let \(name) hear this Mac",
+      comment: "Settings: what VoiceOver calls the Sound switch on a remembered Mac"
+    )
+  }
   static let canControl = String(localized: "Can control", comment: "Settings: a remembered Mac")
   static let canWatch = String(localized: "Can watch", comment: "Settings: a remembered Mac")
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")

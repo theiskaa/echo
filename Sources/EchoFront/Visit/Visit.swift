@@ -38,6 +38,9 @@ package final class Visit {
   /// keeps the screen lit. Nil until a front end asks, as the Mac's never does.
   @ObservationIgnored package internal(set) var frameCap: FrameCap?
   @ObservationIgnored package internal(set) var screenQuiet: Duration?
+  /// What this device says of its network, which picks the profile sound is asked in, given to every session as it is
+  /// to the session under way.
+  @ObservationIgnored package internal(set) var soundNetwork = SoundNetwork()
   /// Whether this device wants to hear the other Mac's focus, given to each session of the visit as it is to the
   /// session under way.
   @ObservationIgnored package internal(set) var focusWanted = false

@@ -23,15 +23,21 @@ struct MacList<Row: View>: View {
 }
 
 extension MacList where Row == RememberedMacRow {
-  /// A list whose rows have Forget where a Mac can be forgotten.
+  /// A list whose rows have Forget where a Mac can be forgotten, and Sound where it may be let hear this Mac.
   ///
   /// - Parameters:
   ///   - list: The list.
   ///   - forget: "Forget".
+  ///   - hear: Receives a Mac's row and whether it may hear this Mac, as Sound is switched.
   ///   - ask: Receives the Mac Forget was clicked for, which asks before it is forgotten.
-  init(list: MacListState, forget: String, ask: @escaping (RememberedMac) -> Void) {
+  init(
+    list: MacListState,
+    forget: String,
+    hear: @escaping (String, Bool) -> Void = { _, _ in },
+    ask: @escaping (RememberedMac) -> Void
+  ) {
     self.init(list: list) { mac in
-      RememberedMacRow(mac: mac, forget: forget, ask: ask)
+      RememberedMacRow(mac: mac, forget: forget, ask: ask, hear: hear)
     }
   }
 }

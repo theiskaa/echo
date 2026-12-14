@@ -1,51 +1,98 @@
 import Synchronization
 
-/// Whether the person here lets one seated viewer hear this Mac, shared by the service and that viewer's session. The
-/// service withdraws it the moment it decides the session ends or the viewer may no longer hear, before any wait, and a
-/// withdrawn grant never comes back: the session stops its sound at once.
+/// Whether the person here lets one seated viewer hear this Mac, shared by the service and that viewer's session: as
+/// its paired record says when it was seated, then as the person answers, at the session's ask or in Settings. Only the
+/// person here changes it; nothing the viewer sends can. The service withdraws it the moment it decides the session
+/// ends or the viewer may no longer connect, before any wait, and a withdrawn grant never comes back. Every change
+/// reaches the session's ``SoundGuard`` at once.
 final class SoundGrant: Sendable {
   private struct State {
-    var allows: Bool
-    var withdrawn: [@Sendable () -> Void] = []
+    var leave: Bool?
+    var withdrawn = false
+    var told: SoundGuard?
   }
 
   private let state: Mutex<State>
+  private let ask: @Sendable () async -> Void
+  private let hearing: @Sendable (Bool) async -> Void
 
   /// A grant as the person here gave it.
   ///
-  /// - Parameter allows: Whether the viewer may hear this Mac.
-  init(allows: Bool) {
-    state = Mutex(State(allows: allows))
+  /// - Parameters:
+  ///   - leave: Whether the viewer may hear this Mac; nil until the person here answered, which they are asked to at
+  ///     the viewer's first ask.
+  ///   - ask: Asks the person here to answer, as the viewer asks to hear it.
+  ///   - hearing: Told when the viewer starts or stops hearing this Mac.
+  init(
+    leave: Bool?,
+    ask: @escaping @Sendable () async -> Void = {},
+    hearing: @escaping @Sendable (Bool) async -> Void = { _ in }
+  ) {
+    state = Mutex(State(leave: leave))
+    self.ask = ask
+    self.hearing = hearing
   }
 
-  /// Withdraws it for good, telling whoever asked to be told.
-  func withdraw() {
-    let told = state.withLock { state -> [@Sendable () -> Void] in
-      guard state.allows else {
-        return []
-      }
-      state.allows = false
-      defer { state.withdrawn = [] }
-      return state.withdrawn
-    }
-    for tell in told {
-      tell()
-    }
+  /// Whether the viewer may hear this Mac now: nil until the person here answered, false once withdrawn.
+  var leave: Bool? {
+    state.withLock { $0.withdrawn ? false : $0.leave }
   }
 
-  /// Calls `told` once the grant is withdrawn, at once if it already is or never allowed.
+  /// The person here answered: from now on the viewer may hear this Mac, or not, until they answer again. A no stops
+  /// what it hears at once.
   ///
-  /// - Parameter told: Called once, on no particular thread.
-  func whenWithdrawn(_ told: @escaping @Sendable () -> Void) {
-    let now = state.withLock { state -> Bool in
-      guard state.allows else {
-        return true
+  /// - Parameter allows: Whether it may.
+  func answer(_ allows: Bool) {
+    // The guard is told holding the lock, so two changes reach it in the order they were made.
+    state.withLock { state in
+      guard !state.withdrawn else {
+        return
       }
-      state.withdrawn.append(told)
-      return false
+      state.leave = allows
+      state.told?.leave(allows)
     }
-    if now {
-      told()
+  }
+
+  /// The person here stopped what the viewer hears: that ask is over for good, and only a new one is heard.
+  func stop() {
+    let told = state.withLock { $0.told }
+    told?.expire()
+  }
+
+  /// Withdraws it for good, stopping what the viewer hears.
+  func withdraw() {
+    state.withLock { state in
+      state.withdrawn = true
+      state.told?.withdraw()
     }
+  }
+
+  /// Has the session's guard hear every change from now on, and where the grant stands now, at once.
+  ///
+  /// - Parameter soundGuard: The session's guard.
+  func tell(_ soundGuard: SoundGuard) {
+    state.withLock { state in
+      state.told = soundGuard
+      if state.withdrawn {
+        soundGuard.withdraw()
+      } else if let leave = state.leave {
+        soundGuard.leave(leave)
+      }
+    }
+  }
+
+  /// Asks the person here whether the viewer may hear this Mac, unless they answered or it was withdrawn.
+  func askPerson() async {
+    guard state.withLock({ $0.leave == nil && !$0.withdrawn }) else {
+      return
+    }
+    await ask()
+  }
+
+  /// The viewer started or stopped hearing this Mac.
+  ///
+  /// - Parameter on: Whether it hears it now.
+  func heard(_ on: Bool) async {
+    await hearing(on)
   }
 }

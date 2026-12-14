@@ -6,6 +6,8 @@ extension HostService {
     state.viewer = nil
     state.viewerKey = nil
     state.viewerMayControl = false
+    state.askingToHear = false
+    state.viewerHears = false
     state.pictureBlocked = false
     state.controlBlocked = false
     state.transferred = nil

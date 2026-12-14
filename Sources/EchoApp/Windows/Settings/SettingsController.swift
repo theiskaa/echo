@@ -18,11 +18,14 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private var session = SettingsSession()
   // The sheet that pairs an iPhone or iPad, made with the window it shows over.
   private var pairCode: PairCodeController?
+  // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
+  private let hear: HearPress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
   init(handler: SettingsHandler) {
     self.handler = handler
+    hear = HearPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
@@ -198,6 +201,16 @@ final class SettingsController: NSObject, NSWindowDelegate {
       redraw()
     case .showPairCode, .closePairCode, .allowScan, .denyScan:
       pairCode?.handle(event)
+    case .letHear(let row, let allows):
+      // Read first, while AppKit is still handling the click or key that ran the switch, if one did.
+      let origin = PressOrigin.now(in: window)
+      let echo = handler.echo
+      guard let mac = echo.macs.first(where: { $0.rowID == row }) else {
+        return
+      }
+      let name = echo.looks.look(of: mac)
+        .shownName(own: mac.name)
+      hear.answer(mac.key, name: name, allows: allows, from: origin)
     default:
       handler.handle(event, from: .settings)
     }

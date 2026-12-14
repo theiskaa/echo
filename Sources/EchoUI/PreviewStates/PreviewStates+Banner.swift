@@ -6,6 +6,19 @@
       stop: "Stop"
     )
 
+    /// The Mac connected asks to hear this one.
+    static let bannerAskingToHear = BannerState(
+      title: "Maya's iMac is connected",
+      detail: "Controlling this Mac · since 10:31",
+      stop: "Stop",
+      ask: BannerState.Ask(
+        line:
+          "Maya's iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too.",
+        deny: "Don't Allow",
+        allow: "Allow"
+      )
+    )
+
     /// Screen Recording off here, never asked for.
     static let bannerNoPicture = BannerState(
       title: "MacBook Pro can't see this screen",

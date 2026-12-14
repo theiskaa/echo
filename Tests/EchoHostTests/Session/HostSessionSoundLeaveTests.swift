@@ -1,0 +1,114 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Synchronization
+import Testing
+
+@testable import EchoHost
+
+@Suite(.timeLimit(.minutes(1)))
+struct HostSessionSoundLeaveTests {
+  private let keys = SessionFixture.keys
+
+  @Test("a viewer the person here hasn't answered for is told so, nothing is made, and a yes sets it up")
+  func askedThenAllowed() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let asks = Mutex(0)
+    let grant = SoundGrant(leave: nil, ask: { asks.withLock { $0 += 1 } })
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    #expect(asks.withLock { $0 } == 1)
+    #expect(sound.counts.withLock { $0.prepared } == 0)
+    grant.answer(true)
+    let setup = try #require(SoundSetup(epoch: 1, profile: .local, cookie: FakeSound.cookie))
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .configured(setup)))
+    close()
+    _ = await session
+  }
+
+  @Test("a no to a viewer waiting is denied, and it is never heard though the person says yes after")
+  func askedThenRefused() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let grant = SoundGrant(leave: nil)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
+    grant.answer(false)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+    grant.answer(true)
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    #expect(sound.counts.withLock { $0.prepared } == 0)
+    try await SoundViewer.listen(2, epoch: 1, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
+    close()
+    _ = await session
+  }
+
+  @Test("Stop Sound ends what plays for good, and only a new ask is heard again")
+  func stopSound() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let heard = Mutex<[Bool]>([])
+    let grant = SoundGrant(leave: true, hearing: { on in heard.withLock { $0.append(on) } })
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+    grant.stop()
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(sound.counts.withLock { $0.stopped } == 1)
+    #expect(heard.withLock { $0 } == [true, false])
+    try await SoundViewer.ready(1, epoch: 1, on: viewer)
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    #expect(sound.counts.withLock { $0.started } == 1)
+    try await SoundViewer.listen(2, epoch: 2, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
+    close()
+    _ = await session
+  }
+
+  @Test("a no while sound plays stops it at once, and a yes after lets only a new ask be heard")
+  func refusedWhilePlaying() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let grant = SoundGrant(leave: true)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+    grant.answer(false)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    try await SoundViewer.want(2, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .denied))
+    grant.answer(true)
+    try await SoundViewer.listen(3, epoch: 2, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 3, answer: .listening))
+    close()
+    _ = await session
+  }
+
+  @Test("a viewer waiting for the person that mutes is told off, and a later yes starts nothing")
+  func mutedWhileAsking() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let grant = SoundGrant(leave: nil)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.want(1, .local, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .asking))
+    try await SoundViewer.want(2, nil, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .off))
+    grant.answer(true)
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    #expect(sound.counts.withLock { $0.prepared } == 0)
+    close()
+    _ = await session
+  }
+}

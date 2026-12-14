@@ -186,6 +186,23 @@ struct PanelPresenterTests {
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .inUse)
   }
 
+  @Test("while the Mac using this one hears it, the panel and the menu bar say so by its name, with Stop Sound")
+  func hearing() {
+    var host = HostState()
+    host.viewer = "work"
+    let facts = {
+      PanelFacts(sharing: true, host: host, since: .now, macs: [], connection: .idle, problem: nil, now: .now)
+    }
+    #expect(PanelPresenter.state(facts()).person?.hearing == nil)
+    host.viewerHears = true
+    let person = PanelPresenter.state(facts()).person
+    #expect(person?.hearing == MenuWords.hearsSound)
+    #expect(person?.stopSound == MenuWords.stopSound)
+    let glyph = PanelPresenter.glyph(sharing: true, host: host, connection: .idle)
+    #expect(glyph == .hearing("work"))
+    #expect(glyph.spoken == MenuWords.hearing("work"))
+  }
+
   @Test("choices that couldn't be read at launch are a line with no button, as Settings is where they are checked")
   func choicesUnread() {
     let state = panel(problem: .choicesUnread)

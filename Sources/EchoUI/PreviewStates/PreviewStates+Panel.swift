@@ -83,6 +83,14 @@
       return state
     }
 
+    /// A Mac using this one that hears its sound.
+    static var panelHearing: PanelState {
+      var state = panelInUse
+      state.person?.hearing = "Hears this Mac's sound"
+      state.person?.stopSound = "Stop Sound"
+      return state
+    }
+
     static var panelOpening: PanelState {
       var state = panelInUse
       state.person = nil

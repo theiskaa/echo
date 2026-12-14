@@ -40,6 +40,14 @@ enum ApprovalWords {
     )
   }
 
+  static func confirmHearing(_ name: String) -> String {
+    String(
+      localized: "let “\(name)” hear this Mac",
+      comment:
+        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow on sound was pressed other than by a click"
+    )
+  }
+
   static func countdown(_ time: String) -> String {
     String(localized: "Closes in \(time) if you don't answer.", comment: "Approval prompt: time left, as 0:52")
   }

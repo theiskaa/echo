@@ -4,4 +4,6 @@ public enum BannerEvent: Equatable, Sendable {
   case stop
   /// Takes the step that gives the Mac connected what this one can't yet, as the permission's row would.
   case fix(SettingsEvent)
+  /// Answers whether the Mac connected may hear this one.
+  case hear(Bool)
 }

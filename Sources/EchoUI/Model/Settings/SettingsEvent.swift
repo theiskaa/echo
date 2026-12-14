@@ -24,6 +24,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case forget(String)
   /// This Mac no longer opens a Mac as paired, by its row's id.
   case forgetOpened(String)
+  /// Whether a remembered Mac may hear this one, by its row's id.
+  case letHear(String, Bool)
   /// Whether the stats show over the picture at first.
   case showStats(Bool)
   /// Turns checking for updates by itself on or off.

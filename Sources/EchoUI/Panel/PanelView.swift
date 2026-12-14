@@ -97,7 +97,7 @@ public struct PanelView: View {
         .transition(entrance)
     }
     if let person = state.person {
-      PanelPersonRow(person: person) { send(.stop) }
+      PanelPersonRow(person: person, send: send)
         .transition(entrance)
     }
   }

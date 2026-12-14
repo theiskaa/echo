@@ -23,7 +23,7 @@ enum MenuGlyph {
     switch state {
     case .idle, .connecting: idle
     case .sharing, .notShared: sharing
-    case .inUse: inUse
+    case .inUse, .hearing: inUse
     }
   }
 

@@ -148,4 +148,22 @@ struct WatchingTests {
       #expect(!paused.soundMayPlay)
     }
   }
+
+  @Test("sound keeps playing as control comes and goes, and as the Mac's display is resized and its picture restarts")
+  func soundThroughControlAndResize() {
+    var watching = Watching(name: "Studio")
+    watching.describe(Displays(firstOf: [builtIn, studio]))
+    #expect(watching.soundMayPlay)
+    watching.note(.accessibilityOff)
+    #expect(watching.soundMayPlay)
+    watching.note(.controlBack)
+    watching.note(.watchOnly)
+    #expect(watching.soundMayPlay)
+    var bigger = builtIn
+    bigger.pixelWidth = builtIn.pixelWidth * 2
+    watching.describe(Displays(firstOf: [bigger, studio]))
+    #expect(watching.soundMayPlay)
+    watching.pictureStarted(StreamStarted(generation: 2, display: bigger.id, width: 3024, height: 1964))
+    #expect(watching.soundMayPlay)
+  }
 }

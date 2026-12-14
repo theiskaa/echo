@@ -5,10 +5,11 @@ import Synchronization
 /// owner, which may be waiting on a capture meanwhile. Each news wakes the owner, and what it acts on is always the
 /// newest: asks it hasn't taken up yet that a newer one replaced are never answered or set up.
 ///
-/// It also stops the sound ahead of the owner: a newer ask, the lock, the grant withdrawn, the lease run out and the
-/// session's end close the line at once, and a datagram of any setup but the one sending now is never sent. An ask
-/// seen through a lock, a withdrawal or a lapsed lease, or made while the screen was locked or the leave withdrawn, is
-/// over for good: unlocking never brings it back, and only a new ask is heard.
+/// It also stops the sound ahead of the owner: a newer ask, the lock, the person here saying no or stopping it, the
+/// grant withdrawn, the lease run out and the session's end close the line at once, and a datagram of any setup but the
+/// one sending now is never sent. An ask seen through a lock, a no, a stop, a withdrawal or a lapsed lease, or made
+/// while the screen was locked or the person's answer was no, is over for good: unlocking or a yes never brings it
+/// back, and only a new ask is heard. An ask made before the person answered waits for their answer.
 final class SoundGuard: Sendable {
   /// What the owner reads.
   struct News: Sendable {
@@ -18,7 +19,9 @@ final class SoundGuard: Sendable {
     var ready: SoundReady?
     /// Whether the screen is locked or another account is in front; nil before it was read.
     var locked: Bool?
-    /// Whether the person here withdrew this viewer's leave to hear the Mac.
+    /// Whether the person here lets this viewer hear the Mac; nil until they answered.
+    var leave: Bool?
+    /// Whether this viewer's leave to hear the Mac was withdrawn for good, as its session ends.
     var withdrawn = false
     /// Whether the session is ending.
     var ended = false
@@ -32,7 +35,15 @@ final class SoundGuard: Sendable {
     /// - Parameter request: The ask.
     /// - Returns: Whether it may.
     func admits(_ request: UInt32) -> Bool {
-      !ended && !withdrawn && locked == false && wanted?.request == request && request > overThrough
+      !ended && !withdrawn && leave == true && locked == false && wanted?.request == request && request > overThrough
+    }
+
+    /// Whether this ask is the newest, and nothing ended it yet, though the person here may not have answered.
+    ///
+    /// - Parameter request: The ask.
+    /// - Returns: Whether it stands.
+    func stands(_ request: UInt32) -> Bool {
+      !ended && !withdrawn && wanted?.request == request && request > overThrough
     }
   }
 
@@ -74,7 +85,7 @@ final class SoundGuard: Sendable {
       state.news.wanted = wanted
       Self.shut(&state)
       // Asked while it may not be heard: denied, and never heard once that changes.
-      if wanted.profile != nil, state.news.locked == true || state.news.withdrawn {
+      if wanted.profile != nil, state.news.locked == true || state.news.withdrawn || state.news.leave == false {
         state.news.overThrough = wanted.request
       }
     }
@@ -104,7 +115,20 @@ final class SoundGuard: Sendable {
     }
   }
 
-  /// The person here withdrew the viewer's leave to hear the Mac: nothing is sent from now on, and every ask is denied.
+  /// The person here answered whether the viewer may hear the Mac: a no ends the ask served or waiting now for good,
+  /// and a yes lets the ask waiting for it go on.
+  ///
+  /// - Parameter allows: Whether it may.
+  func leave(_ allows: Bool) {
+    tell { state in
+      state.news.leave = allows
+      if !allows {
+        Self.end(asked: &state)
+      }
+    }
+  }
+
+  /// The viewer's leave to hear the Mac was withdrawn for good: nothing is sent from now on, and every ask is denied.
   func withdraw() {
     tell { state in
       state.news.withdrawn = true
@@ -202,13 +226,15 @@ final class SoundGuard: Sendable {
   }
 
   /// Whether an answer for this ask may still go: any that ends it, but one that sets up or starts sound only while
-  /// the ask is the newest and nothing ended it.
+  /// the ask is the newest and nothing ended it, and one that says the person is asked only while that still holds.
   ///
   /// - Parameter state: The answer.
   /// - Returns: Whether it may.
   func answers(_ state: SoundState) -> Bool {
-    switch state.answer {
+    let news = news
+    return switch state.answer {
     case .configured, .listening: news.admits(state.request)
+    case .asking: news.stands(state.request) && news.leave == nil
     case .off, .denied, .unavailable, .stopped: true
     }
   }

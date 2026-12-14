@@ -11,6 +11,7 @@ struct SoundGuardTests {
   @Test("an ask made while the screen is locked is never heard, even once it unlocks")
   func askedWhileLocked() throws {
     let guarded = SoundGuard()
+    guarded.leave(true)
     guarded.lock(true)
     guarded.asked(try Self.wanted(1))
     guarded.lock(false)
@@ -22,6 +23,7 @@ struct SoundGuardTests {
   @Test("a lease of an ask a newer one replaced ends by itself, never the newer ask")
   func staleLease() throws {
     let guarded = SoundGuard()
+    guarded.leave(true)
     guarded.lock(false)
     guarded.asked(try Self.wanted(1))
     guarded.asked(try Self.wanted(2))
@@ -41,5 +43,25 @@ struct SoundGuardTests {
     #expect(guarded.news.ready == nil)
     guarded.readied(try #require(SoundReady(request: 2, epoch: 1)))
     #expect(guarded.news.ready?.request == 2)
+  }
+
+  @Test("an ask before the person answers stands but isn't heard until a yes; one made after a no never is")
+  func personAnswers() throws {
+    let guarded = SoundGuard()
+    guarded.lock(false)
+    guarded.asked(try Self.wanted(1))
+    #expect(guarded.news.stands(1))
+    #expect(!guarded.news.admits(1))
+    #expect(guarded.answers(try #require(SoundState(request: 1, answer: .asking))))
+    guarded.leave(true)
+    #expect(guarded.news.admits(1))
+    #expect(!guarded.answers(try #require(SoundState(request: 1, answer: .asking))))
+    guarded.leave(false)
+    #expect(!guarded.news.stands(1))
+    guarded.asked(try Self.wanted(2))
+    guarded.leave(true)
+    #expect(!guarded.news.admits(2))
+    guarded.asked(try Self.wanted(3))
+    #expect(guarded.news.admits(3))
   }
 }

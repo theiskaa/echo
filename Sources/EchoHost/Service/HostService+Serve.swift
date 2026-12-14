@@ -187,9 +187,14 @@ extension HostService {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     let (letGo, lettingGo) = AsyncStream<Void>.makeStream()
     let (done, finished) = AsyncStream<Void>.makeStream()
-    // Until the person here has a choice of their own for it, a paired viewer may hear the Mac, one let in once may
-    // not.
-    let soundGrant = SoundGrant(allows: guest.paired)
+    // A paired viewer may hear the Mac as the person here answered for it, and they are asked once it asks if they
+    // haven't; one let in once never may.
+    let number = guest.number
+    let soundGrant = SoundGrant(
+      leave: guest.paired ? (still ?? guest.known)?.mayHear : false,
+      ask: { [weak self] in await self?.askToHear(number) },
+      hearing: { [weak self] on in await self?.hears(on, number) }
+    )
     var posting = posting
     let finishing = posting.finish
     posting.finish = {
@@ -210,6 +215,8 @@ extension HostService {
     seated.viewer = guest.viewer
     seated.viewerKey = link.peer
     seated.viewerMayControl = control
+    seated.askingToHear = false
+    seated.viewerHears = false
     state = seated
     return Seat(
       number: guest.number,

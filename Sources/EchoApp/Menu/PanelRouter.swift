@@ -24,6 +24,8 @@ struct PanelRouter {
       echo.send(.share(on))
     case .stop:
       echo.send(.endSession)
+    case .stopSound:
+      echo.send(.stopSound)
     case .open(let id):
       open(id)
     case .checkUpdates:
@@ -53,7 +55,7 @@ struct PanelRouter {
     switch event {
     case .open, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .close:
       true
-    case .share, .stop, .pairAgainSeen, .quit:
+    case .share, .stop, .stopSound, .pairAgainSeen, .quit:
       false
     }
   }

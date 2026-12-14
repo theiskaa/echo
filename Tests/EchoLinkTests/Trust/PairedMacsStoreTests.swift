@@ -297,6 +297,17 @@ struct PairedMacsStoreTests {
     #expect(await store.macs == [work])
   }
 
+  @Test("the answer on sound is saved with the Mac, and read back at the next launch")
+  func soundSaved() async throws {
+    let kept = ListKeeping.unsaved()
+    let store = PairedMacsStore(keeping: kept, seal: seal)
+    try await store.remember(work)
+    #expect(await store.mac(with: work.key)?.mayHear == nil)
+    try await store.letHear(work.key, true)
+    let again = PairedMacsStore(keeping: kept, seal: seal)
+    #expect(await again.mac(with: work.key)?.mayHear == true)
+  }
+
   @Test("a dial's routes are the expected Mac's, else those of the Mac paired last at the address")
   func routes() async throws {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)

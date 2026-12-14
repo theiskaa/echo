@@ -78,6 +78,9 @@ public actor ViewerSession {
   let sound = Mutex<(line: AsyncStream<SoundEvent>.Continuation, hearing: Hearing)?>(nil)
   // Whether the picture published last is live, beside which sound may play: read by a press from any thread.
   let soundMayPlay = Mutex(false)
+  // What the device says of its network now, which picks the profile sound is asked in: read by the link's sound at
+  // each event, and kept from link to link.
+  let network = Mutex(SoundNetwork())
   // The speaker sound plays on.
   let soundOutput: SoundOutput
   var watching: Watching?
@@ -276,7 +279,7 @@ public actor ViewerSession {
     // Sound plays only beside a live picture: a lock, a picture that stopped or a Mac gone quiet mutes it, and only a
     // new press asks again.
     soundMayPlay.withLock { $0 = watching.soundMayPlay }
-    if !watching.soundMayPlay, watching.sound == .starting || watching.sound == .on {
+    if !watching.soundMayPlay, watching.sound == .starting || watching.sound == .asking || watching.sound == .on {
       wantSound(false)
     }
     published = watching

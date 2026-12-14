@@ -121,4 +121,21 @@ struct VisitStateHeardTests {
     #expect(state.carried(with: nil) == tally.carried)
     #expect(state.carried(with: tally.carried) == tally.carried + tally.carried)
   }
+
+  @Test("the person at the Mac being asked about sound is said once, and a no only after an ask")
+  func soundAskedOnce() {
+    var state = VisitState.open()
+    var watching = Watching.sample()
+    watching.sound = .starting
+    _ = state.heard(.connected(watching))
+    watching.sound = .asking
+    #expect(state.heard(.connected(watching))?.soundAsked == true)
+    #expect(state.heard(.connected(watching))?.soundAsked != true)
+    watching.sound = .denied
+    #expect(state.heard(.connected(watching))?.soundRefused == true)
+    watching.sound = .starting
+    _ = state.heard(.connected(watching))
+    watching.sound = .denied
+    #expect(state.heard(.connected(watching))?.soundRefused != true)
+  }
 }

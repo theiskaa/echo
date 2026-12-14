@@ -101,7 +101,16 @@ enum ApprovalPresenter {
   ///   - upFor: How long the prompt has shown that request.
   /// - Returns: Whether the click lets the Mac in.
   static func counts(id: String, shown: String?, upFor: Duration) -> Bool {
-    shown == id && upFor >= settle
+    shown == id && settled(upFor)
+  }
+
+  /// Whether a question has been up long enough for a click on Allow to count, so a click meant for what was under it
+  /// never allows anything.
+  ///
+  /// - Parameter upFor: How long it has been up.
+  /// - Returns: Whether a click counts.
+  static func settled(_ upFor: Duration) -> Bool {
+    upFor >= settle
   }
 
   /// Whether Allow needs macOS to confirm the owner first: unless the person pressed it with their own click or key,

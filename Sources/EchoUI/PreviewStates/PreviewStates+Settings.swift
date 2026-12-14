@@ -98,7 +98,8 @@
             symbol: "laptopcomputer",
             forgetQuestion: "Forget isswork?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("isswork")
+            forgetEvent: .forget("isswork"),
+            sound: RememberedMac.Sound(title: "Sound", label: "Let isswork hear this Mac", isOn: true, row: "isswork")
           ),
           RememberedMac(
             id: "allowed studio",
@@ -107,11 +108,15 @@
             symbol: "macstudio",
             forgetQuestion: "Forget Studio?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("studio")
+            forgetEvent: .forget("studio"),
+            sound: RememberedMac.Sound(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio")
           ),
         ],
         empty: "None yet. A Mac you allow from the prompt is listed here.",
-        footnote: "These Macs open this one without asking. Forget one and it has to ask again."
+        footnote: """
+          These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
+          everything this Mac plays: other apps, alerts and calls too.
+          """
       ),
       opened: MacListState(
         title: "Opened from this Mac",

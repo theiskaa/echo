@@ -188,6 +188,11 @@ final class EchoController {
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
       tell { await $0.stopSession() }
+    case .stopSound:
+      tell { await $0.stopSound() }
+    case .letHear(let key, let allows):
+      failure = nil
+      letHear(key, allows)
     case .forget(let id):
       failure = nil
       forget(id)

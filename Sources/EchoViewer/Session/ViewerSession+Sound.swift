@@ -22,6 +22,20 @@ extension ViewerSession {
     held?.line.yield(.pressed(wanted))
   }
 
+  /// The device's network changed: what is asked or heard now is asked again in the profile that suits it, and every
+  /// later ask on this session's links is asked in it.
+  ///
+  /// - Parameter network: What the device says of its network now.
+  public nonisolated func soundNetwork(_ network: SoundNetwork) {
+    let changed = self.network.withLock { kept in
+      defer { kept = network }
+      return kept != network
+    }
+    if changed {
+      hearSound(.rerouted)
+    }
+  }
+
   /// What the sound playing now has done so far; nil while none plays.
   nonisolated var soundCounts: SoundCounts? {
     sound.withLock { $0?.hearing }?
@@ -52,12 +66,14 @@ extension ViewerSession {
     outgoing: AsyncStream<SoundErrand>.Continuation,
     hearing: Hearing
   ) async {
-    let profile = SoundRoute.profile(interface: link.interface, overTailnet: link.tally.isOverTailnet)
+    let (interface, overTailnet) = (link.interface, link.tally.isOverTailnet)
     var ask = SoundAsk()
     var timer: Task<Void, Never>?
     defer { timer?.cancel() }
     for await event in sounds {
       let waited = ask.waitingOn
+      let network = self.network.withLock { $0 }
+      let profile = SoundRoute.profile(interface: interface, overTailnet: overTailnet, network: network)
       let steps = ask.take(event, asking: profile)
       if steps.silence {
         await hearing.stop()
@@ -79,7 +95,7 @@ extension ViewerSession {
       } else if let message = steps.send {
         outgoing.yield(.say(message))
       }
-      await soundStood(ask.standing)
+      await soundStood(ask.standing, profile: ask.profile)
     }
     await hearing.stop()
   }
@@ -150,8 +166,9 @@ extension ViewerSession {
     }
   }
 
-  private func soundStood(_ standing: SoundStanding) {
+  private func soundStood(_ standing: SoundStanding, profile: SoundProfile?) {
     watching?.sound = standing
+    watching?.soundProfile = profile
     publish()
   }
 }

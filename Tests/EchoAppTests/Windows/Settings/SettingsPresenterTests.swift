@@ -311,6 +311,20 @@ struct SettingsPresenterTests {
     #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(macs[1].rowID))
   }
 
+  @Test("each Mac that may open this one has Sound, off until the person let it hear; a Mac only opened has none")
+  func sound() {
+    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
+    var mac = PairedMac(name: "Home", address: "home.ts.net", key: key, mayConnectHere: true)
+    let off = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
+    #expect(off.allowed.macs.first?.sound?.isOn == false)
+    #expect(off.allowed.macs.first?.sound?.row == mac.rowID)
+    #expect(off.allowed.macs.first?.sound?.label == SettingsWords.letHear("Home"))
+    #expect(off.opened.macs.first?.sound == nil)
+    mac.mayHear = true
+    let on = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
+    #expect(on.allowed.macs.first?.sound?.isOn == true)
+  }
+
   @Test("a Mac paired both ways is in both lists, under a different row identity in each")
   func bothWays() {
     let key = KeyHash(bytes: Data(repeating: 2, count: 32))

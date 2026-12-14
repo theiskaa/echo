@@ -8,7 +8,9 @@ import EchoWire
 /// answer must bring a new epoch and a profile that costs no more than the one asked. Each of the Mac's words is
 /// waited for from when it is due: its answer for ``SoundWaits/answer``, its listening once ready for as long as its
 /// capture may take to start as well. A Mac that says nothing in that time is taken to have no sound, as a build that
-/// welcomes again but has none drops the ask unread.
+/// welcomes again but has none drops the ask unread; one that says it is asking the person there is waited for without
+/// a bound, until it answers or the person here stops. While the same ask stands, a change of the network that changes
+/// the profile asks again in the new one.
 struct SoundAsk: Sendable, Equatable {
   private enum Welcome: Equatable {
     case unknown
@@ -53,6 +55,8 @@ struct SoundAsk: Sendable, Equatable {
   private(set) var standing = SoundStanding.off
   /// The setup readied for the newest request, whose packets are played.
   private(set) var epoch: UInt32?
+  /// The profile of the setup readied for the newest request.
+  private(set) var profile: SoundProfile?
 
   /// The newest request sent; 0 before the first.
   var request: UInt32 {
@@ -77,11 +81,31 @@ struct SoundAsk: Sendable, Equatable {
     case .outputEnded(let epoch): epoch == self.epoch || epoch == preparing?.epoch ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
     case .unheard: unheard()
+    case .rerouted: reroute(profile)
     }
   }
 
+  // Asked in another profile, the same ask stands: one waiting for the welcome or the channel takes it, and one asked
+  // already asks again, what plays stopping until the new setup is ready.
+  private mutating func reroute(_ profile: SoundProfile) -> SoundSteps {
+    if held != nil {
+      held = profile
+      return SoundSteps()
+    }
+    guard standing == .starting || standing == .asking || standing == .on, asked != profile else {
+      return SoundSteps()
+    }
+    standing = .starting
+    preparing = nil
+    epoch = nil
+    self.profile = nil
+    var steps = ask(profile)
+    steps.silence = true
+    return steps
+  }
+
   private mutating func want(_ profile: SoundProfile) -> SoundSteps {
-    guard standing != .starting, standing != .on else {
+    guard standing != .starting, standing != .asking, standing != .on else {
       return SoundSteps()
     }
     guard channel != .gone else {
@@ -142,6 +166,7 @@ struct SoundAsk: Sendable, Equatable {
     held = nil
     preparing = nil
     epoch = nil
+    profile = nil
     waitingOn = nil
     var steps = told ? ask(nil) : SoundSteps()
     steps.silence = true
@@ -188,9 +213,16 @@ struct SoundAsk: Sendable, Equatable {
       return SoundSteps()
     }
     switch state.answer {
+    case .asking:
+      guard standing == .starting, preparing == nil, epoch == nil else {
+        return SoundSteps()
+      }
+      standing = .asking
+      waitingOn = nil
+      return SoundSteps()
     case .configured(let setup):
       // Taken once: a second configured for the same ask, whatever its epoch, is not what this viewer readies.
-      guard standing == .starting, preparing == nil, epoch == nil else {
+      guard standing == .starting || standing == .asking, preparing == nil, epoch == nil else {
         return SoundSteps()
       }
       // An epoch used before could let an earlier setup's packets play, and a costlier profile isn't what was asked.
@@ -199,6 +231,8 @@ struct SoundAsk: Sendable, Equatable {
       }
       highestEpoch = setup.epoch
       preparing = Preparing(request: newest, epoch: setup.epoch)
+      standing = .starting
+      profile = setup.profile
       waitingOn = nil
       var steps = SoundSteps()
       steps.prepare = setup
@@ -225,6 +259,7 @@ struct SoundAsk: Sendable, Equatable {
     outstanding = false
     preparing = nil
     epoch = nil
+    profile = nil
     waitingOn = nil
     var steps = SoundSteps()
     steps.silence = true

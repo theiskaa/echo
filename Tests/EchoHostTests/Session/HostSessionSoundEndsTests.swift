@@ -66,7 +66,7 @@ struct HostSessionSoundEndsTests {
   @Test("the grant withdrawn stops what plays at once, and every ask after is denied")
   func withdrawn() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let (hands, sound, grant) = (FakeHands(), FakeSound(), SoundGrant(allows: true))
+    let (hands, sound, grant) = (FakeHands(), FakeSound(), SoundGrant(leave: true))
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
     try await SoundViewer.listen(1, epoch: 1, on: viewer)

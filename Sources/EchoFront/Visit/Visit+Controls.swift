@@ -144,6 +144,15 @@ extension Visit {
     session?.cap(cap)
   }
 
+  /// The device's network changed: sound is asked in the profile that suits it, by the session under way at once if it
+  /// is asked or heard, and by every later one.
+  ///
+  /// - Parameter network: What the device says of its network now.
+  package func soundNetwork(_ network: SoundNetwork) {
+    soundNetwork = network
+    session?.soundNetwork(network)
+  }
+
   /// Asks the Mac visited for where its focus is, or stops asking: the session under way is told at once, and each
   /// later one of the visit before its first viewport.
   ///
