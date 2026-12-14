@@ -217,6 +217,43 @@ struct StageInputCommandsTests {
     )
   }
 
+  @Test("Quit App after ⌘. went as a bare Esc with ⌘ held still types Q with ⌘, never a q")
+  func quitAfterCommandPeriod() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(0xE3, 1 << 20))
+    _ = input.began(.test(0x37, 0, MobileKeyCharacters.escape))
+    _ = input.ended(.test(0x37, 0, MobileKeyCharacters.escape))
+    input.run(.quitApp)
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == .command)
+  }
+
+  @Test("Spotlight from the menu with ⌃ and ⌥ held goes as ⌘Space alone, never ⌃⌥Space")
+  func spotlightWithControlOptionHeld() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftControl, control))
+    _ = input.began(.test(leftOption, control | option))
+    input.sendCommand(KeyCode.space)
+    let spaces = sent.all.compactMap { message -> Key? in
+      if case .key(let key) = message, key.code == KeyCode.space { key } else { nil }
+    }
+    let down = try #require(Key(code: KeyCode.space, down: true, modifiers: .command))
+    let up = try #require(Key(code: KeyCode.space, down: false, modifiers: .command))
+    #expect(spaces == [down, up])
+  }
+
+  @Test("Switch App from the panel while a hardware Tab is held sends no second Tab down")
+  func switchAppWithTabHeld() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(0x2B))
+    input.run(.switchApp)
+    _ = input.ended(.test(0x2B))
+    let tabs = sent.all.compactMap { message -> Bool? in
+      if case .key(let key) = message, key.code == KeyCode.tab { key.down } else { nil }
+    }
+    #expect(tabs == [true, false])
+  }
+
   @Test("Quit App with ⌥ and ⇧ held goes as ⌘Q alone, never logging out, and both are held again after")
   func quitWithOptionShiftHeld() {
     let (input, sent) = StageInput.controlling()

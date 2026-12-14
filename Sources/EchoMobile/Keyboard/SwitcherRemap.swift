@@ -5,9 +5,9 @@ import EchoWire
 /// Spotlight. From the remap until ⌥ comes up the Mac holds ⌘ in ⌥'s place, as a person's ⌘ held there would be: more
 /// Tabs step through its switcher, ⇧Tab steps back, Q quits the app picked with ⌘ alone, so a ⇧ or ⌃ held never makes
 /// it log out or lock the Mac, and letting go of ⌥ picks it. Only a hardware keyboard's ⌥ remaps: the keys row's ⌥ with
-/// its Tab or Space is the chord the person spelled out, and goes as it is. A key other than Tab or Space pressed with
-/// ⌥ before a remap goes as it is. A ⌘ the keyboard pressed during a remap keeps the Mac's ⌘ down after ⌥ lets go, as
-/// its own.
+/// any key is the chord the person spelled out, and goes as it is, a remap's included, where it is its own beside the
+/// Mac's ⌘. A key other than Tab or Space pressed with ⌥ before a remap goes as it is. A ⌘ the keyboard pressed
+/// during a remap keeps the Mac's ⌘ down after ⌥ lets go, as its own.
 nonisolated struct SwitcherRemap: Equatable {
   private static let starters: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   private static let optionKeys: Set<UInt16> = [KeyCode.leftOption, KeyCode.rightOption]
@@ -17,9 +17,11 @@ nonisolated struct SwitcherRemap: Equatable {
   /// on the Mac. Turned off during a remap, that remap still ends as ⌥ comes up.
   var isOn: Bool
 
-  // The ⌥ and ⌘ keys a hardware keyboard holds, and whether the Mac holds ⌘ in the ⌥ keys' place.
+  // The ⌥ and ⌘ keys a hardware keyboard holds, the ⌥ keys the keys row holds, and whether the Mac holds ⌘ in the
+  // hardware ⌥ keys' place.
   private var options: Set<UInt16> = []
   private var commands: Set<UInt16> = []
+  private var rowOptions: Set<UInt16> = []
   private var remapping = false
 
   /// Creates the remap.
@@ -37,15 +39,18 @@ nonisolated struct SwitcherRemap: Equatable {
   /// - Returns: The keys to send, in order: none, itself, or itself with ⌥ and ⌘ swapped around it.
   mutating func key(_ key: Key, fromKeyboard: Bool = true) -> [Key] {
     let isOption = Self.optionKeys.contains(key.code)
-    if fromKeyboard {
-      note(key)
-    }
+    note(key, fromKeyboard: fromKeyboard)
     guard remapping else {
       return starts(key, fromKeyboard: fromKeyboard) ? begin(key) : [key]
     }
+    // The row's ⌥ goes as its own beside the Mac's ⌘, which its up leaves down.
+    if isOption, !fromKeyboard {
+      let modifiers = key.down ? key.modifiers : key.modifiers.subtracting(.option)
+      return Self.keys(key.code, down: key.down, modifiers.union(.command))
+    }
     // While the Mac holds ⌘ for the ⌥ keys, theirs and the left ⌘'s own presses aren't sent, until the last ⌥ is up.
     if isOption {
-      guard fromKeyboard, !key.down, options.isEmpty else {
+      guard !key.down, options.isEmpty else {
         return []
       }
       remapping = false
@@ -53,24 +58,31 @@ nonisolated struct SwitcherRemap: Equatable {
       guard !commands.contains(KeyCode.leftCommand) else {
         return []
       }
-      // The ⌘ going up is no longer down, as a ⌘ the row holds for the next key isn't yet, unless the right ⌘ holds it.
-      let left = key.modifiers.subtracting(commands.isEmpty ? [.option, .command] : .option)
-      return Self.keys(KeyCode.leftCommand, down: false, left)
+      // The ⌘ going up is no longer down, as a ⌘ the row holds for the next key isn't yet, unless the right ⌘ holds it;
+      // ⌥ is down only while the row holds it.
+      var gone: Modifiers = commands.isEmpty ? .command : []
+      if rowOptions.isEmpty {
+        gone.insert(.option)
+      }
+      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting(gone))
     }
     if key.code == KeyCode.leftCommand {
       return []
     }
     let modifiers = key.modifiers.subtracting(.option)
       .union(.command)
-    return Self.keys(key.code, down: key.down, key.code == KeyCode.q ? .command : modifiers)
+    // Q goes down with ⌘ alone, and comes up with what is held, so the Mac's next click keeps a ⇧ held.
+    return Self.keys(key.code, down: key.down, key.code == KeyCode.q && key.down ? .command : modifiers)
   }
 
-  /// Whether a key, pressed with ⌥, is one the remaps send with ⌘: Tab or Space.
+  /// Whether a key is one the remaps send with ⌘: Tab or Space, with ⌥ and with neither ⌘ nor ⌃.
   ///
-  /// - Parameter code: The key.
+  /// - Parameters:
+  ///   - code: The key.
+  ///   - modifiers: The modifiers it goes with.
   /// - Returns: Whether it is.
-  static func remaps(_ code: UInt16) -> Bool {
-    starters.contains(code)
+  static func remaps(_ code: UInt16, with modifiers: Modifiers) -> Bool {
+    starters.contains(code) && modifiers.contains(.option) && modifiers.isDisjoint(with: [.command, .control])
   }
 
   /// Everything was let go on the Mac: a remap under way ends there, and the ⌥ keys still held here are no longer held
@@ -78,28 +90,35 @@ nonisolated struct SwitcherRemap: Equatable {
   mutating func letGo() {
     options = []
     commands = []
+    rowOptions = []
     remapping = false
   }
 
-  // A hardware keyboard's ⌥ or ⌘ went down or up.
-  private mutating func note(_ key: Key) {
-    if Self.optionKeys.contains(key.code), key.down {
-      options.insert(key.code)
+  // A ⌥ or ⌘ went down or up: a hardware keyboard's ⌥ and ⌘, and the keys row's ⌥.
+  private mutating func note(_ key: Key, fromKeyboard: Bool) {
+    if Self.optionKeys.contains(key.code), fromKeyboard {
+      Self.press(key, in: &options)
     } else if Self.optionKeys.contains(key.code) {
-      options.remove(key.code)
-    } else if Self.commandKeys.contains(key.code), key.down {
-      commands.insert(key.code)
-    } else if Self.commandKeys.contains(key.code) {
-      commands.remove(key.code)
+      Self.press(key, in: &rowOptions)
+    } else if Self.commandKeys.contains(key.code), fromKeyboard {
+      Self.press(key, in: &commands)
     }
   }
 
-  // Whether a key starts a remap: Tab or Space going down with ⌥, and with neither ⌘ nor ⌃, pressed on a hardware
-  // keyboard or while one holds ⌥.
+  // A key going down joins `keys`, and one coming up leaves them.
+  private static func press(_ key: Key, in keys: inout Set<UInt16>) {
+    if key.down {
+      keys.insert(key.code)
+    } else {
+      keys.remove(key.code)
+    }
+  }
+
+  // Whether a key starts a remap: Tab or Space going down with ⌥, and with neither ⌘ nor ⌃, while a hardware keyboard
+  // holds ⌥, or pressed on one with a ⌥ the row doesn't hold, as a ⌥ held from before control began.
   private func starts(_ key: Key, fromKeyboard: Bool) -> Bool {
-    isOn && key.down && Self.starters.contains(key.code) && key.modifiers.contains(.option)
-      && (fromKeyboard || !options.isEmpty)
-      && key.modifiers.isDisjoint(with: [.command, .control])
+    isOn && key.down && Self.remaps(key.code, with: key.modifiers)
+      && (!options.isEmpty || fromKeyboard && rowOptions.isEmpty)
   }
 
   // ⌥ up on the Mac for each side held, then ⌘ down, then the key with ⌘.

@@ -67,6 +67,8 @@ final class StageKeys {
   private var held = HeldKeys()
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
+  // The modifiers the last key sent went with, which the Mac's next text and click go with.
+  private var lastModifiers: Modifiers?
   private var command: CommandPress?
   private var resigned: Duration?
   // Where keys go, while controlling.
@@ -172,11 +174,16 @@ final class StageKeys {
   /// comes up on the Mac now, once, a remap under way ends there and nothing of it repeats, and its modifier keys are
   /// no longer known held. What the keys row and the on-screen keyboard hold stays held.
   func keyboardGone() {
+    let pressed = held.down.filter { held.holds($0, from: .keyboard) }
     lift(held.release(.keyboard))
+    // A key something else still holds no longer repeats unless that holder repeats it.
+    for code in pressed where held.isDown(code) && !held.repeats(code) {
+      repeater.lifted(code)
+    }
     remaps.letGo()
     passedPaste = nil
     reader.forget()
-    shortcutCatch.forget()
+    shortcutCatch.forget(.keyboard)
     taken = []
   }
 
@@ -357,14 +364,15 @@ final class StageKeys {
   ///
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
-    guard isControlling else {
+    // A key already down here would go down twice.
+    guard isControlling, !held.isDown(code) else {
       return
     }
     endDelete()
     repeater.stop()
     sendRow(row.endSwitch(held: reader.held))
     let modifiers = reader.held
-    if remaps.isOn, modifiers.contains(.option), SwitcherRemap.remaps(code) {
+    if remaps.isOn, SwitcherRemap.remaps(code, with: modifiers) {
       taken.insert(code)
       for down in [true, false] {
         send(Key(code: code, down: down, modifiers: modifiers), from: .keyboard, repeats: false)
@@ -393,8 +401,11 @@ final class StageKeys {
     }
     endDelete()
     if let passedPaste {
-      // V is down on the Mac from now, until its own up, or until everything held here comes up.
-      _ = held.down(passedPaste.code, from: .keyboard)
+      // V is down on the Mac from now, until its own up, or until everything held here comes up; told again, it is
+      // down already.
+      guard held.down(passedPaste.code, from: .keyboard) else {
+        return nil
+      }
       return (passedPaste, nil)
     }
     let held = reader.held.union(row.modifiers)
@@ -499,14 +510,15 @@ final class StageKeys {
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    guard isControlling else {
+    let (letter, modifiers) = MacCommandKeys.chord(command)
+    // A Tab already down here would go down twice.
+    guard isControlling, letter != nil || !held.isDown(KeyCode.tab) else {
       return
     }
     endDelete()
     repeater.stop()
     sendRow(row.interrupt(held: reader.held))
     sendRow(row.use(held: reader.held))
-    let (letter, modifiers) = MacCommandKeys.chord(command)
     isolated(modifiers) { chord in
       if let letter = letter.flatMap({ TypedText(String($0)) }) {
         type(letter)
@@ -650,6 +662,9 @@ final class StageKeys {
           pressAgain(key)
         case .down, .up:
           send(key, from: .screen, repeats: false)
+        case .again where key.modifiers.contains(.command):
+          // ⌘Delete is a command, which goes once however long the keyboard's Delete is held.
+          break
         case .again:
           pressAgain(key)
         }
@@ -766,6 +781,12 @@ final class StageKeys {
     for code in pressed {
       flip(code, true)
     }
+    // A key that went with modifiers other than those down, as ⌘. going as a bare Esc, left the Mac going with those:
+    // a key of the chord comes up and goes down again, so the command's keys go with the chord.
+    if lastModifiers != chord, let code = down.min() {
+      flip(code, false)
+      flip(code, true)
+    }
     command(chord)
     for code in pressed.reversed() {
       flip(code, false)
@@ -801,6 +822,7 @@ final class StageKeys {
 
   // A key goes to the Mac as it is.
   private func go(_ key: Key) {
+    lastModifiers = key.modifiers
     input?.input(.key(key))
     sent(.key(key))
   }

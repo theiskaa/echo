@@ -75,7 +75,6 @@ struct StageInputLineTests {
   func hardwareKeys() {
     let (input, sent) = writing()
     input.hardwareKeyboard = true
-    input.toggleKeyboard()
     #expect(input.typing)
     #expect(input.began(.test(0x04, 0, "a")))
     #expect(input.ended(.test(0x04, 0, "a")))
@@ -87,6 +86,35 @@ struct StageInputLineTests {
     _ = input.began(.test(0x2B, 0x10_0000))
     _ = input.ended(.test(0x2B, 0x10_0000))
     #expect(!sent().isEmpty)
+  }
+
+  @Test("a hardware keyboard attached with the line empty keeps Line's edits, so its Return reaches nothing")
+  func attachedWithTheLineEmpty() {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = false
+    if !input.typing {
+      input.toggleKeyboard()
+    }
+    input.hardwareKeyboard = true
+    #expect(input.typing)
+    _ = input.began(.test(0x28))
+    _ = input.ended(.test(0x28))
+    #expect(sent().isEmpty)
+  }
+
+  @Test("the row hidden with a key down in the line forgets it, so the key's next press in Live comes up on the Mac")
+  func rowHiddenForgetsTheLine() {
+    let (input, sent) = writing()
+    input.row(.press(.delete), at: .zero)
+    input.rowHidden()
+    input.line = false
+    input.row(.press(.delete), at: .seconds(1))
+    input.row(.lift(.delete), at: .seconds(2))
+    let all = sent()
+    let deletes = all.compactMap { message -> Bool? in
+      if case .key(let key) = message, key.code == KeyCode.delete { key.down } else { nil }
+    }
+    #expect(deletes.last == false)
   }
 
   @Test("a paste in Line writes what was copied here into the line and sends nothing")

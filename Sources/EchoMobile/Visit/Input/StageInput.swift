@@ -91,8 +91,9 @@ final class StageInput {
   }
   /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
   /// as GameController or Echo's own keyboard tells, or as a key comes from one.
-  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless a line waits in
-  /// Line, which the keyboard's keys go on writing, and the keys row gives way at once, as after a key typed on it.
+  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless Line owns the
+  /// edits, an empty line too, which the keyboard's keys go on writing, and the keys row gives way at once, as after a
+  /// key typed on it.
   /// With none attached, the row shows by itself, and whatever the last one held comes up on the Mac, as its ups may
   /// never come.
   var hardwareKeyboard: Bool {
@@ -101,7 +102,7 @@ final class StageInput {
         return
       }
       if hardwareKeyboard {
-        typing = typing && lineWaits
+        typing = lineEdits
         note(.keyOrClick)
       } else {
         lineKeys = []

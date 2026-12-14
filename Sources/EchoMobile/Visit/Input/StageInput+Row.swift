@@ -132,9 +132,10 @@ extension StageInput {
     }
   }
 
-  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, and More's tray is closed when
-  /// it comes back.
+  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, its keys down in the line are
+  /// forgotten, and More's tray is closed when it comes back.
   func rowHidden() {
+    lineRowKeys = []
     keys.row { $0.hidden(held: $1) }
   }
 

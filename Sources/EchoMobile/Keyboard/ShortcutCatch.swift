@@ -148,4 +148,15 @@ nonisolated struct ShortcutCatch: Equatable {
     byMenu = false
     seen = []
   }
+
+  /// No key's up comes here any more from `source`, as a hardware keyboard went: the other's presses come up as ever.
+  ///
+  /// - Parameter source: The keys that went.
+  mutating func forget(_ source: Source) {
+    if held?.source == source {
+      held = nil
+      byMenu = false
+    }
+    seen = seen.filter { $0.source != source }
+  }
 }

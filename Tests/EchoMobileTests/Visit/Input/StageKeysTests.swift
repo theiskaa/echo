@@ -397,6 +397,47 @@ struct StageKeysTests {
     await eventually { clock.sleeping == 1 }
   }
 
+  @Test("a hardware keyboard going stops its key repeating, though the row still holds it")
+  func keyboardGoneStopsItsRepeat() async {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(.test(0x28))
+    await eventually { clock.sleeping == 1 }
+    keys.row { $0.press(.returnKey, at: .zero, held: $1) }
+    await settle(turns: 100)
+    #expect(clock.sleeping == 1)
+    keys.keyboardGone()
+    await eventually { clock.sleeping == 0 }
+  }
+
+  @Test("the on-screen keyboard's Delete held with ⌘ locked on the row deletes once, never again and again")
+  func commandDeleteGoesOnce() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    keys.row { $0.press(.command, at: .zero, held: $1) }
+    keys.row { $0.lift(.command, at: .milliseconds(50), held: $1) }
+    keys.row { $0.press(.command, at: .milliseconds(100), held: $1) }
+    keys.row { $0.lift(.command, at: .milliseconds(150), held: $1) }
+    keys.typeDelete()
+    keys.typeDelete()
+    keys.typeDelete()
+    let downs = sent.all.filter { message in
+      if case .key(let key) = message { key.code == KeyCode.delete && key.down } else { false }
+    }
+    #expect(downs.count == 1)
+  }
+
+  @Test("a ⌘V's paste told twice before its up sends V down once")
+  func pasteToldTwice() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    #expect(keys.began(.test(v, command, "v")) == .passOn)
+    #expect(keys.paste() != nil)
+    #expect(keys.paste() == nil)
+  }
+
   // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.
   private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<InputMessage>) {
     (StageKeys(choice: { KeyboardChoice(shortcut: Self.graveChord) }, clock: clock), Recorder<InputMessage>())
