@@ -63,6 +63,9 @@ enum HomeLayout {
   /// The info button at the end of a Mac's row, as wide as tall, and from it to the row's end.
   static let info: CGFloat = 44
   static let infoInset = Spacing.xs
+  /// The least a card's button's words shrink to, of their size, where text is at an accessibility size and the card
+  /// is as narrow as the sidebar: enough for Watch and a long name on one line.
+  static let buttonLeastScale: CGFloat = 0.5
   /// The widest a card's button stands as wide as the card; past it the button is as wide as its words.
   static let watchFillsBelow: CGFloat = 500
   /// The narrowest list in which the card stands beside the other Macs, the card taking the leading half.

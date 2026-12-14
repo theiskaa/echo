@@ -39,7 +39,7 @@ struct LastMacCard<Actions: View>: View {
       Button {
         send(card.action.event(for: card.id))
       } label: {
-        Label(card.button, systemImage: card.buttonSymbol)
+        buttonLabel
       }
       .buttonStyle(.capsule(.primary, .page, fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize))
     }
@@ -54,6 +54,22 @@ struct LastMacCard<Actions: View>: View {
       proxy.size.width
     } action: { made in
       width = made
+    }
+  }
+
+  // Watch or Try Again with its symbol; where text is at an accessibility size and the card is too narrow for both, as
+  // in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
+  @ViewBuilder private var buttonLabel: some View {
+    let label = Label(card.button, systemImage: card.buttonSymbol)
+    if textSize.isAccessibilitySize {
+      ViewThatFits(in: .horizontal) {
+        label
+        Text(card.button)
+          .lineLimit(1)
+          .minimumScaleFactor(HomeLayout.buttonLeastScale)
+      }
+    } else {
+      label
     }
   }
 
