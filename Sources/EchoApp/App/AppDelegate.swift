@@ -186,7 +186,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.toggleSidebar()
           }
         },
-        showWindow: { [weak self] in self?.presentMain() }
+        showWindow: { [weak self] in self?.presentMain() },
+        macName: { echo.viewer?.visit.macMenuName },
+        macItems: { echo.viewer?.visit.macItems },
+        run: { container.pane.run($0) },
+        spotlight: { container.pane.spotlight() },
+        leaveTitle: { echo.viewer?.visit.leaveTitle },
+        leave: { echo.viewer?.visit.send(.leave) }
       )
     )
     #if DEBUG

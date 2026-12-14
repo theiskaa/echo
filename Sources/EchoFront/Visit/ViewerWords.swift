@@ -11,7 +11,7 @@ package enum ViewerWords {
   static let exitFullScreen = String(localized: "Exit Full Screen", comment: "Viewer: leaves full screen")
   static let modeLabel = String(localized: "Watch or control", comment: "Viewer: VoiceOver's name for Watch · Control")
   static let scaleLabel = String(localized: "Picture size", comment: "Viewer: VoiceOver's name for Fit · 100%")
-  static let disconnect = String(localized: "Disconnect", comment: "Viewer: ends the session")
+  package static let disconnect = String(localized: "Disconnect", comment: "Viewer: ends the session")
   static let cancel = String(localized: "Cancel", comment: "Viewer: stops connecting")
   static let close = String(localized: "Close", comment: "Viewer: closes the window after the visit ended")
   static let openAgain = String(

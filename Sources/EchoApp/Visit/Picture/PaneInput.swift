@@ -135,6 +135,23 @@ final class PaneInput {
     }
   }
 
+  /// One of the Mac's commands, chosen from the menu named for it: its keys go once, with its own modifiers alone,
+  /// while control reaches the other Mac; never while a key that went there is still down, which would change it.
+  ///
+  /// - Parameters:
+  ///   - letter: The command's letter, typed as the other Mac's layout types it; nil where it has none.
+  ///   - code: The key pressed where it has no letter.
+  ///   - modifiers: The modifiers it goes with.
+  func send(letter: Character?, code: UInt16, modifiers: Modifiers) {
+    guard controlling, let input, sentDown.isEmpty else {
+      return
+    }
+    repeater.stop()
+    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers) {
+      input.input(message)
+    }
+  }
+
   /// A key meant for another app's panel: it goes to the other Mac only as the up of a key whose down went there, so
   /// nothing stays down there; whatever is typed in the panel never goes, and stops the key held repeating there, as a
   /// newer key or another chord.
