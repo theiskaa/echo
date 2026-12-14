@@ -31,7 +31,7 @@ struct HomeMacRow: View {
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
     .buttonStyle(PillRowStyle(isSelected: isChosen, outline: RoundedRectangle(cornerRadius: corner)))
-    .overlay(alignment: .trailing) {
+    .overlay(alignment: wordsUnder ? .topTrailing : .trailing) {
       if mac.action.hasInfo {
         Button(action: info) {
           Image(systemName: "info.circle")
@@ -41,6 +41,8 @@ struct HomeMacRow: View {
         }
         .buttonStyle(.borderless)
         .padding(.trailing, HomeLayout.infoInset)
+        // Beside the tile where the words stand under it, as the slot it stands over is.
+        .padding(.top, wordsUnder ? Spacing.s + max(.zero, tileSide - infoSide) / 2 : .zero)
         .accessibilityLabel(mac.info)
         .transition(.opacity)
       }
@@ -52,13 +54,23 @@ struct HomeMacRow: View {
   }
 
   // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes
-  // under them where the two don't fit side by side. The words stay one view whatever the end, so a change of where the
-  // Mac stands changes them in place.
+  // under them where the two don't fit side by side, and the info button's room stands beside the tile, the words
+  // under both at the row's whole width, so the name and the line wrap between whole words and none is cut or broken.
+  // The words stay one view whatever the end, so a change of where the Mac stands changes them in place.
   @ViewBuilder private var row: some View {
     if !mac.action.endsInSlot && ControlLayout.controlMayGoUnder(at: textSize) {
       BesideOrUnderLayout(gap: HomeLayout.gap, spacing: Spacing.s) {
         lead
         end
+      }
+    } else if wordsUnder {
+      VStack(alignment: .leading, spacing: Spacing.s) {
+        HStack(spacing: HomeLayout.gap) {
+          tile
+          Spacer(minLength: 0)
+          end
+        }
+        words
       }
     } else {
       HStack(spacing: HomeLayout.gap) {
@@ -69,12 +81,20 @@ struct HomeMacRow: View {
     }
   }
 
+  // Whether the words stand under the tile and the row's end, as where text is at an accessibility size the row's end
+  // is the info button's room.
+  private var wordsUnder: Bool {
+    mac.action.endsInSlot && textSize.isAccessibilitySize
+  }
+
   private var words: some View {
     VStack(alignment: .leading, spacing: Typography.lineGap) {
       Text(mac.name)
         .font(isChosen ? Typography.headline : Typography.name)
-        // A long name wraps between its words before it is cut.
-        .lineLimit(2)
+        // A long name wraps between its words before it is cut; where the words stand under the tile it is never cut,
+        // as the name says which Mac the row is.
+        .lineLimit(wordsUnder ? nil : 2)
+        .fixedSize(horizontal: false, vertical: wordsUnder)
       HomeLine(line: mac.line, status: mac.status, dot: mac.dot?.color)
         .font(Typography.caption)
         .foregroundStyle(.secondary)
@@ -87,16 +107,24 @@ struct HomeMacRow: View {
   // row's whole width, so no word of them breaks.
   private var lead: some View {
     leadLayout {
-      Tile(
-        symbol: mac.symbol,
-        side: HomeLayout.tile * tileScale,
-        iconSize: HomeLayout.tileIcon * tileScale,
-        shape: .square,
-        corner: HomeLayout.tileCorner,
-        foreground: mac.isDimmed ? Palette.resting : .primary
-      )
+      tile
       words
     }
+  }
+
+  private var tile: some View {
+    Tile(
+      symbol: mac.symbol,
+      side: tileSide,
+      iconSize: HomeLayout.tileIcon * tileScale,
+      shape: .square,
+      corner: HomeLayout.tileCorner,
+      foreground: mac.isDimmed ? Palette.resting : .primary
+    )
+  }
+
+  private var tileSide: CGFloat {
+    HomeLayout.tile * tileScale
   }
 
   private var leadLayout: AnyLayout {
