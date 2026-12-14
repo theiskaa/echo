@@ -262,21 +262,30 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
   }
 
-  @Test(
-    "More opens the keys row's tray, the keys that send nothing stop there, and Keyboard or the row hiding close it"
-  )
-  func rowTray() async throws {
+  @Test("More swaps the shortcut keys in, the keys that send nothing stop there, and the row hiding swaps them back")
+  func rowSwap() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     stage.keys(.press(.more))
-    #expect(stage.pane.input.row.trayOpen)
+    #expect(stage.pane.input.row.swapped)
     stage.keys(.press(.paste))
     stage.keys(.lift(.more))
-    #expect(stage.pane.input.row.trayOpen)
-    stage.keys(.press(.keyboard))
-    #expect(!stage.pane.input.row.trayOpen)
-    stage.keys(.activate(.more))
+    #expect(stage.pane.input.row.swapped)
+    stage.keys(.press(.allKeys))
+    #expect(stage.pane.input.row.allKeys)
+    stage.keys(.closeAllKeys)
+    #expect(!stage.pane.input.row.allKeys)
     stage.row(shows: false)
-    #expect(!stage.pane.input.row.trayOpen)
+    #expect(!stage.pane.input.row.swapped)
+  }
+
+  @Test("Paste among the shortcut keys pastes what was copied here, as the row's Paste does")
+  func shortcutPaste() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage)
+    stage.keys(.press(.macCommand(.paste)))
+    stage.keys(.lift(.macCommand(.paste)))
+    #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: ""))
+    #expect(sent.all.isEmpty)
   }
 
   @Test("the row's Paste with nothing to send shows why, not the paste tip, and sends nothing")
@@ -380,7 +389,7 @@ struct StageControllerTests {
     #expect(preferences.pointing[mac] == first)
   }
 
-  @Test("a system key in More's tray asks the Mac for its action as it lands, and its lift sends nothing")
+  @Test("a system key asks the Mac for its action as it lands, and its lift sends nothing")
   func systemKeySends() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     let sent = controlling(stage)

@@ -16,7 +16,7 @@ struct KeyRowFitTests {
   private let key = KeyRowLayout.key
   private let later = (13...19)
     .map(KeyRowKey.function)
-  // Thirty-nine keys, for trays of every size up to it.
+  // Thirty-nine keys, for panels of every size up to it.
   private var many: [KeyRowKey] {
     functions + others + [.customize] + later + [.tab, .space, .escape, .returnKey, .delete, .control, .option]
   }
@@ -144,12 +144,12 @@ struct KeyRowFitTests {
     #expect(KeyRowLayout.highlight < key)
   }
 
-  @Test("More's tray takes as few lines as fit, its lines differing by one key at most, the longer first, in order")
-  func trayLines() {
+  @Test("the panel of the Mac's commands takes as few lines as fit, differing by one at most, the longer first")
+  func panelLines() {
     for count in 1...many.count {
       let keys = Array(many.prefix(count))
       for cells in 1...30 {
-        let lines = KeyRowFit.tray(keys, cells: cells)
+        let lines = KeyRowFit.lines(keys, cells: cells)
         let counts = lines.map(\.count)
         #expect(Array(lines.joined()) == keys)
         #expect(counts.allSatisfy { $0 <= cells })
@@ -160,49 +160,148 @@ struct KeyRowFitTests {
     }
   }
 
-  @Test("no line of More's tray leaves a key alone where a line holds three cells or more")
-  func trayNoneAlone() {
+  @Test("no line of the panel of the Mac's commands leaves one alone where a line holds three cells or more")
+  func panelNoneAlone() {
     for count in 2...many.count {
       let keys = Array(many.prefix(count))
       for cells in 3...30 {
-        let alone = KeyRowFit.tray(keys, cells: cells)
+        let alone = KeyRowFit.lines(keys, cells: cells)
           .contains { $0.count == 1 }
         #expect(!alone)
       }
     }
   }
 
-  @Test("More's tray shares its keys evenly: twenty-one in five cells go five, four, four, four and four")
-  func trayBalance() {
+  @Test("the panel shares its commands evenly: twenty-one in five cells go five, four, four, four and four")
+  func panelBalance() {
     let keys = functions + others + [.customize]
     let counts = [(21, 5), (25, 10), (25, 6), (25, 18), (25, 4)]
       .map { count, cells in
-        KeyRowFit.tray(Array(keys.prefix(count)), cells: cells)
+        KeyRowFit.lines(Array(keys.prefix(count)), cells: cells)
           .map(\.count)
       }
     #expect(counts == [[5, 4, 4, 4, 4], [9, 8, 8], [5, 5, 5, 5, 5], [13, 12], [4, 4, 4, 4, 3, 3, 3]])
   }
 
-  @Test("a cell of More's tray shares the tray's width inside its padding, never over the most, never under a key's")
-  func trayCell() {
-    let lines = KeyRowFit.tray(functions + others + [.customize], cells: 6)
+  @Test("a cell of the panel shares its width inside its padding, never over the most, never under a key's")
+  func panelCell() {
+    let lines = KeyRowFit.lines(functions + others + [.customize], cells: 6)
     let inside = 300 + KeyRowLayout.padding * 2
-    #expect(KeyRowFit.trayCell(width: inside, key: key, lines: lines) == 60)
-    #expect(KeyRowFit.trayCell(width: 1, key: key, lines: lines) == cell)
-    #expect(KeyRowFit.trayCell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.trayCellMost)
+    #expect(KeyRowFit.panelCell(width: inside, key: key, lines: lines) == 60)
+    #expect(KeyRowFit.panelCell(width: 1, key: key, lines: lines) == cell)
+    #expect(KeyRowFit.panelCell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.panelCellMost)
   }
 
-  @Test("a line of More's tray with names under its symbols is taller than one of words alone, as the F-keys")
-  func trayLineHeights() {
-    #expect(KeyRowFit.trayLine(key: key, named: false) == key)
-    #expect(KeyRowFit.trayLine(key: key, named: true) == key * KeyRowLayout.trayLine)
+  @Test("a phone's panel holds four cells across, a wide row's six at most, and one at least")
+  func panelColumns() {
+    #expect(KeyRowFit.panelColumns(width: 386, key: key) == 4)
+    #expect(KeyRowFit.panelColumns(width: 1180, key: key) == KeyRowLayout.panelColumnsMost)
+    #expect(KeyRowFit.panelColumns(width: 1, key: key) == 1)
   }
 
-  @Test("a phone's tray holds four cells across, a wide row's eight at most, and one at least")
-  func trayColumns() {
-    #expect(KeyRowFit.trayColumns(width: 386, key: key) == 4)
-    #expect(KeyRowFit.trayColumns(width: 1180, key: key) == KeyRowLayout.trayColumnsMost)
-    #expect(KeyRowFit.trayColumns(width: 1, key: key) == 1)
+  @Test("the middle takes room for the longer of its pages, so the cards stand where they stood after a swap")
+  func middleRoomForBoth() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .macCommand(.copy), .spotlight, .allKeys] + functions
+    for width in [377, 728, 1180, 1357] as [CGFloat] {
+      let row = KeyRowFit.layout(width: width, key: key, left: left, middle: middle, right: right, shortcuts: shortcuts)
+      let longer = KeyRowFit.layout(width: width, key: key, left: left, middle: shortcuts, right: right)
+      #expect(row.slots == shortcuts.count)
+      #expect(row.span(in: width) == longer.span(in: width))
+      #expect(row.cell == longer.cell)
+      #expect(row.whole == longer.whole)
+      #expect(row.cut == longer.cut)
+    }
+  }
+
+  @Test("a page shows the person's keys, or the shortcut keys while swapped in")
+  func pages() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .allKeys]
+    let row = KeyRowFit.layout(width: 1357, key: key, left: left, middle: middle, right: right, shortcuts: shortcuts)
+    #expect(row.page(swapped: false) == middle)
+    #expect(row.page(swapped: true) == shortcuts)
+    #expect(row.slots == middle.count)
+  }
+
+  @Test("where the left card's keys join a narrow middle, they stay first on the shortcut keys' page too")
+  func joinedStayFirst() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .allKeys]
+    let row = KeyRowFit.layout(width: 200, key: key, left: left, middle: middle, right: right, shortcuts: shortcuts)
+    #expect(row.mode == .twoCards)
+    #expect(row.page(swapped: false) == left + middle)
+    #expect(row.page(swapped: true) == left + shortcuts)
+  }
+
+  @Test(
+    "where the shortcut keys don't all show, All Keys stays in view at their end and the favorites before it scroll"
+  )
+  func allKeysPinned() {
+    let favorites: [KeyRowKey] = [
+      .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
+      .spotlight, .macCommand(.screenshot),
+    ]
+    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
+    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
+    let sizes: [(width: CGFloat, key: CGFloat)] = [
+      (320, key), (377, key), (402, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
+    ]
+    for size in sizes {
+      let row = KeyRowFit.layout(
+        width: size.width,
+        key: size.key,
+        left: [],
+        middle: mine,
+        right: tools,
+        shortcuts: favorites + [.allKeys]
+      )
+      #expect(row.scrolls)
+      #expect(row.pinnedShortcuts == [.allKeys])
+      #expect(row.scrollingShortcuts == favorites)
+      #expect(row.shortcutsRoom.whole == row.whole - 1)
+      #expect(row.shownWhole(swapped: true) == Array(favorites.prefix(row.whole - 1)) + [.allKeys])
+      #expect(row.shownWhole(swapped: false) == Array(mine.prefix(row.whole)))
+    }
+    let phone = KeyRowFit.layout(
+      width: 386,
+      key: key,
+      left: [],
+      middle: mine,
+      right: tools,
+      shortcuts: favorites + [.allKeys]
+    )
+    #expect(
+      phone.shownWhole(swapped: true) == [
+        .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
+        .allKeys,
+      ]
+    )
+    #expect(
+      KeyRowFit.layout(width: 402, key: key, left: [], middle: mine, right: tools, shortcuts: favorites + [.allKeys])
+        .shownWhole(swapped: true) == Array(favorites.prefix(6)) + [.allKeys]
+    )
+    let largest = KeyRowFit.layout(
+      width: 386,
+      key: KeyRowLayout.keyMost,
+      left: [],
+      middle: mine,
+      right: tools,
+      shortcuts: favorites + [.allKeys]
+    )
+    #expect(largest.shownWhole(swapped: true) == [.macCommand(.undo), .macCommand(.copy), .allKeys])
+  }
+
+  @Test("where every shortcut key shows whole, as on an iPad's row or with few favorites, nothing is pinned")
+  func nothingPinned() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .spotlight, .allKeys]
+    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
+    let wide = KeyRowFit.layout(width: 820, key: key, left: [], middle: mine, right: right, shortcuts: shortcuts)
+    #expect(!wide.scrolls)
+    #expect(wide.pinnedShortcuts.isEmpty)
+    #expect(wide.shownWhole(swapped: true) == shortcuts)
+    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
+    let phone = KeyRowFit.layout(width: 370, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
+    #expect(phone.scrolls)
+    #expect(phone.pinnedShortcuts.isEmpty)
+    #expect(phone.shownWhole(swapped: true) == shortcuts)
   }
 
   @Test("in Customize Keys the row lays out at the window's width and is drawn smaller where the page is narrower")
@@ -219,9 +318,9 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.preview(width: nil, room: 0) == (0, 1))
   }
 
-  @Test("a tray of one key is one line")
-  func oneKeyTray() {
-    #expect(KeyRowFit.tray([KeyRowKey.customize], cells: 8) == [[.customize]])
+  @Test("a panel of one command is one line")
+  func oneCommandPanel() {
+    #expect(KeyRowFit.lines([KeyRowKey.customize], cells: 8) == [[.customize]])
   }
 
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")

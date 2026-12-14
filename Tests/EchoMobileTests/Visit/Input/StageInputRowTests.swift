@@ -364,18 +364,6 @@ struct StageInputRowTests {
     #expect(input.row.latches[.command] == .off)
   }
 
-  @Test("More opens its tray and closes it, and a touch on the picture closes it too")
-  func tray() {
-    let (input, _) = StageInput.controlling()
-    input.toggleTray()
-    #expect(input.row.trayOpen)
-    input.toggleTray()
-    #expect(!input.row.trayOpen)
-    input.toggleTray()
-    input.press(0, at: inside, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
-    #expect(!input.row.trayOpen)
-  }
-
   @Test("a held esc goes once")
   func heldEscGoesOnce() async throws {
     let clock = ManualClock()

@@ -20,7 +20,7 @@ extension StageInput {
         haptics.feel(.joystickRim(arrow))
       }
     case .activate, .middleStart, .laidOut, .nudged, .openSystemSettings, .pasteMacCopy, .moved, .commandsLaidOut,
-      .command, .showCommands, .closeCommands:
+      .command, .showCommands, .closeCommands, .closeAllKeys, .favorite:
       break
     }
   }

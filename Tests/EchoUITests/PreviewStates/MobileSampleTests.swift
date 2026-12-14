@@ -286,15 +286,28 @@ struct MobileSampleTests {
     #expect(after.page.editor == nil)
   }
 
-  @Test("More opens its tray and shows on, and pressed again closes it")
-  func tray() throws {
+  @Test("More swaps the shortcut keys in, each once with All Keys last, and shows on; pressed again swaps them out")
+  func swap() throws {
     var keys = try sample("keys")
     keys.answer(.keys(.press(.more)))
-    #expect(keys.state.keys?.trayOpen == true)
+    let shortcuts = try #require(keys.state.keys?.shortcuts)
+    #expect(Set(shortcuts).count == shortcuts.count)
+    #expect(shortcuts.last == .allKeys)
+    #expect(keys.state.keys?.swapped == true)
     #expect(keys.state.keys?.caps([.more]).first?.isOn == true)
+    #expect(keys.state.keys?.caps([.more]).first?.value == "Shown")
     keys.answer(.keys(.press(.more)))
-    #expect(keys.state.keys?.trayOpen == false)
+    #expect(keys.state.keys?.swapped == false)
     #expect(keys.state.keys?.caps([.more]).first?.isOn == false)
+  }
+
+  @Test("All Keys opens the list of every key, and Done closes it")
+  func allKeys() throws {
+    var keys = try sample("keys-swapped")
+    keys.answer(.keys(.press(.allKeys)))
+    #expect(keys.state.keys?.allKeys != nil)
+    keys.answer(.keys(.closeAllKeys))
+    #expect(keys.state.keys?.allKeys == nil)
   }
 
   @Test("Hide Keys takes the row away and the menu says Show Keys, which brings the same row back")

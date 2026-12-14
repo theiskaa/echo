@@ -29,7 +29,10 @@ nonisolated enum KeyRowEditorWords {
   static let left = String(localized: "Left", comment: "Customize Keys: the left card's keys")
   static let middle = String(localized: "Middle", comment: "Customize Keys: the middle's keys")
   static let right = String(localized: "Right", comment: "Customize Keys: the right card's keys, which stay")
-  static let more = String(localized: "More", comment: "Customize Keys: the keys in More's tray")
+  static let more = String(
+    localized: "Favorites",
+    comment: "Customize Keys: the favorites, the keys More swaps into the middle of the row in place of the person's"
+  )
   static let leftFootnote = String(
     localized: "Up to two keys, always at the left end. On a very narrow screen they scroll with the middle.",
     comment: "Customize Keys: under the left card's keys"
@@ -43,8 +46,8 @@ nonisolated enum KeyRowEditorWords {
     comment: "Customize Keys: under the right card's keys"
   )
   static let moreFootnote = String(
-    localized: "One tap away, under More.",
-    comment: "Customize Keys: under More's keys; More is the key, drawn as an ellipsis, that opens their tray"
+    localized: "Tap More to swap these in for your keys.",
+    comment: "Customize Keys: under the favorites; More is the key, drawn as an ellipsis, that swaps them in"
   )
   static let arrows = String(localized: "Arrows", comment: "Customize Keys: the switch that shows the arrow keys")
   static let addKeys = String(localized: "Add Keys", comment: "Customize Keys: the keys on no part, to add")
@@ -55,6 +58,10 @@ nonisolated enum KeyRowEditorWords {
     comment: "Customize Keys, Add Keys: ⌦, home, end, page up and page down"
   )
   static let functionKeys = String(localized: "Function Keys", comment: "Customize Keys, Add Keys: F1 to F19")
+  static let commandKeys = String(
+    localized: "Commands",
+    comment: "Customize Keys, Add Keys: the Mac's commands, Undo, Copy, Find and the like"
+  )
   static let mac = String(
     localized: "Mac",
     comment: "Customize Keys, Add Keys: the Mac's own keys, Switch Apps, Spotlight, Mission Control and the like"
@@ -116,7 +123,7 @@ nonisolated enum KeyRowEditorWords {
     comment: "The shortcut's form: the Mac a warning names, with no visit open"
   )
 
-  /// "Move to Left", "Move to Middle", "Move to More".
+  /// "Move to Left", "Move to Middle", "Move to Favorites".
   static func moveTo(_ part: String) -> String {
     String(
       localized: "Move to \(part)",
@@ -124,7 +131,7 @@ nonisolated enum KeyRowEditorWords {
     )
   }
 
-  /// "Add to Left", "Add to Middle", "Add to More".
+  /// "Add to Left", "Add to Middle", "Add to Favorites".
   static func addTo(_ part: String) -> String {
     String(
       localized: "Add to \(part)",

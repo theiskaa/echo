@@ -33,7 +33,7 @@
 
     /// The keys row with ⌘ held a moment, the panel of the Mac's commands open over the pad, Undo under the finger.
     static var keyRowCommands: KeyRowState {
-      var row = keyRow(latches: [.command: .held], trayOpen: false)
+      var row = keyRow(latches: [.command: .held], swapped: false)
       row.panel = commandPanel
       return row
     }

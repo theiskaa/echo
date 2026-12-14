@@ -14,12 +14,13 @@ import EchoWire
 /// Switch Apps holds ⌘ down while Tab steps the Mac's switcher, ⇧ held stepping back, but only when nothing else holds
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
 /// for as long as that ⌘ does. Its lift ends it, so a tap switches once and a hold browses until it lifts, and so does
-/// any other input but a modifier, the row's ⌘ key included: ⌘ comes up first, which is what picks the app there, so
-/// ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
-/// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
-/// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
-/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down, and
-/// none with ⌘ (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
+/// any other input but a modifier, the row's ⌘ key included: ⌘ comes up first, which is what picks the app there, so ⌘
+/// is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held once going with it and no other latch. More
+/// swaps the shortcut keys into the middle and back here too, and All Keys opens the list of every key; Paste pastes on
+/// the first lift after a finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row
+/// lights each. Of the row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up
+/// and Page Down, and none with ⌘ (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch
+/// shouldn't fire again.
 ///
 /// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
 /// modifier waiting there goes down at once when another input comes, ahead of it, as a hold, and its press counts from
@@ -27,13 +28,15 @@ import EchoWire
 /// it, whatever ends the key, each with the modifiers left after it. What each call returns goes to the Mac in order.
 /// Pure.
 nonisolated struct KeyRowPresses {
-  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, and whether More's tray is
-  /// open.
+  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether the shortcut keys
+  /// stand in the middle, and whether the list of every key is open.
   struct Shown: Equatable {
     /// Each modifier's latch, by its key.
     var latches: [KeyRowKey: Latch] = [:]
-    /// Whether More's tray is open.
-    var trayOpen = false
+    /// Whether the shortcut keys stand in the middle in place of the person's keys.
+    var swapped = false
+    /// Whether the list of every key is open.
+    var allKeys = false
     /// The commands of the panel over the pad, while it is open; nil while it is closed.
     var commands: [MacCommand]?
     /// The command under the finger on ⌘ that opened the panel.
@@ -69,7 +72,8 @@ nonisolated struct KeyRowPresses {
   private var joystick = ArrowSlide()
   /// Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
   private(set) var isSwitching = false
-  private var trayOpen = false
+  private var swapped = false
+  private var allKeys = false
   private var lit: KeyRowKey?
   private var beats = 0
   // Whether a finger landed on Paste and hasn't lifted, so its first lift pastes.
@@ -99,7 +103,7 @@ nonisolated struct KeyRowPresses {
 
   /// What the row draws from now.
   var shown: Shown {
-    var shown = Shown(latches: latches.mapValues(\.latch), trayOpen: trayOpen)
+    var shown = Shown(latches: latches.mapValues(\.latch), swapped: swapped, allKeys: allKeys)
     shown.commands = panel?.commands
     shown.under = panel?.under
     if isSwitching {
@@ -400,16 +404,22 @@ nonisolated struct KeyRowPresses {
     return pasteArmed
   }
 
-  /// More: its tray opens, or closes. The latches stay, so ⌘ latched goes with an F-key; a key of the tray still down
+  /// More: the shortcut keys swap into the middle in place of the person's keys, or back, and the panel of the Mac's
+  /// commands closes. The latches stay, so ⌘ latched goes with a key of the other page; a key of a page still down
   /// comes up as its view goes.
-  mutating func toggleTray() {
-    trayOpen.toggle()
+  mutating func toggleShortcuts() {
+    swapped.toggle()
     panel = nil
   }
 
-  /// More's tray closes, as the person touched the picture or the Keyboard key.
-  mutating func closeTray() {
-    trayOpen = false
+  /// All Keys: the list of every key opens.
+  mutating func openAllKeys() {
+    allKeys = true
+  }
+
+  /// The list of every key closes, by Done, a touch outside it, or Customize Keys opening.
+  mutating func closeAllKeys() {
+    allKeys = false
   }
 
   /// An arrow went again, as a held key repeats: if it is the row's arrow going, it lights again.
@@ -422,17 +432,18 @@ nonisolated struct KeyRowPresses {
   }
 
   /// The row hid: every key it holds comes up, latches and Switch Apps' ⌘ too, as nothing shows them any more, and
-  /// More's tray is closed when it comes back.
+  /// the person's keys stand in the middle when it comes back, the list of every key closed.
   ///
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func hidden(held: Modifiers) -> [Key] {
-    trayOpen = false
+    swapped = false
+    allKeys = false
     return release(held: held)
   }
 
   /// Every key the row holds comes up, latches and Switch Apps' ⌘ too, as the stage stopped following them; a finger
-  /// still on a key sends nothing as it lifts. More's tray stays as it is.
+  /// still on a key sends nothing as it lifts. The middle's page stays as it is.
   ///
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
@@ -449,7 +460,8 @@ nonisolated struct KeyRowPresses {
     return ups + self.ups(from: before, held: held)
   }
 
-  /// Everything was let go on the Mac: nothing here is down any more, and nothing is sent for it. More's tray closes.
+  /// Everything was let go on the Mac: nothing here is down any more, and nothing is sent for it. The person's keys
+  /// come back to the middle, and the list of every key closes.
   mutating func letGo() {
     for key in latches.keys {
       latches[key]?.letGo()
@@ -459,7 +471,8 @@ nonisolated struct KeyRowPresses {
     waiting = [:]
     joystick = ArrowSlide()
     isSwitching = false
-    trayOpen = false
+    swapped = false
+    allKeys = false
     lit = nil
     pasteArmed = false
     forgetCommands()
@@ -502,7 +515,7 @@ nonisolated struct KeyRowPresses {
   }
 
   /// The hold on ⌘ may have lasted: once ``panelDue`` has come, the panel of the Mac's commands opens over the pad,
-  /// following the finger on ⌘, More's tray closes, and ⌘'s touch ends as a hold does, so ⌘ comes up unless latched.
+  /// following the finger on ⌘, and ⌘'s touch ends as a hold does, so ⌘ comes up unless latched.
   ///
   /// - Parameters:
   ///   - time: Now.
@@ -514,7 +527,6 @@ nonisolated struct KeyRowPresses {
     }
     let before = modifiers
     latches[.command]?.endTouch()
-    trayOpen = false
     var opened = CommandPanel(commands: commands, following: true)
     if let commandLanding {
       opened.moved(to: commandLanding)
@@ -523,10 +535,9 @@ nonisolated struct KeyRowPresses {
     return ups(from: before, held: held)
   }
 
-  /// ⌘'s action, from VoiceOver: the panel of the Mac's commands opens, for a command to be chosen on it, and More's
-  /// tray closes. ⌘'s latch stays as it is.
+  /// ⌘'s action, from VoiceOver: the panel of the Mac's commands opens, for a command to be chosen on it. ⌘'s latch
+  /// stays as it is.
   mutating func showPanel() {
-    trayOpen = false
     panel = CommandPanel(commands: commands, following: false)
   }
 
@@ -662,12 +673,12 @@ nonisolated struct KeyRowPresses {
     case .pageUp: KeyCode.pageUp
     case .pageDown: KeyCode.pageDown
     case .arrows, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
-      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .customize:
+      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .macCommand, .allKeys, .customize:
       nil
     }
   }
 
-  /// The system action a key of More's tray asks the Mac for; nil for a key that is none.
+  /// The system action a key asks the Mac for, from the row or the list of every key; nil for a key that is none.
   ///
   /// - Returns: The action.
   static func action(_ key: KeyRowKey) -> SystemAction? {

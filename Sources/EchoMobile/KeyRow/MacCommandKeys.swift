@@ -24,6 +24,7 @@ nonisolated enum MacCommandKeys {
     case .closeWindow: ("w", .command)
     case .quitApp: ("q", .command)
     case .switchApp: (nil, .command)
+    case .screenshot: ("4", [.command, .shift])
     }
   }
 
@@ -34,7 +35,7 @@ nonisolated enum MacCommandKeys {
   static func editsText(_ command: MacCommand) -> Bool {
     switch command {
     case .undo, .redo, .cut, .copy, .paste, .selectAll: true
-    case .find, .save, .newTab, .closeWindow, .quitApp, .switchApp: false
+    case .find, .save, .newTab, .closeWindow, .quitApp, .switchApp, .screenshot: false
     }
   }
 

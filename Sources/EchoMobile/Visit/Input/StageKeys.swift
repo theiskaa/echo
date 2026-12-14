@@ -45,7 +45,7 @@ final class StageKeys {
   // Opens the panel of the Mac's commands once ⌘'s still hold has lasted, and when it was set to.
   private var panelOpens: Task<Void, Never>?
   private var panelArmed: Duration?
-  // The keys row's keys, its latches, Switch Apps, More's tray and Paste.
+  // The keys row's keys, its latches, Switch Apps, the shortcut keys and Paste.
   private var row = KeyRowPresses() {
     didSet {
       let shown = row.shown

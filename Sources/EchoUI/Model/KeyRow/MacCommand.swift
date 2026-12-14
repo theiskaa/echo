@@ -24,4 +24,6 @@ public enum MacCommand: String, CaseIterable, Hashable, Sendable {
   case quitApp
   /// ⌘Tab, once: back to the app used before.
   case switchApp
+  /// ⇧⌘4: a picture of a part of the Mac's screen, dragged out on the picture.
+  case screenshot
 }

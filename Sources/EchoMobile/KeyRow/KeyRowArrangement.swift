@@ -1,13 +1,14 @@
 import EchoUI
 
 /// Where the person's keys stand on the keys row: up to two in the left card, which stays; the middle's, which scroll
-/// where they don't fit; More's tray's; and whether the arrows show in the right card. Pure.
+/// where they don't fit; the favorites, which More swaps into the middle; and whether the arrows show in the right
+/// card. Pure.
 nonisolated struct KeyRowArrangement: Equatable, Sendable {
   /// The left card's keys.
   var left: [KeyRowKey]
   /// The middle's keys, in order.
   var middle: [KeyRowKey]
-  /// More's tray's keys, in order.
+  /// The favorites, in order: the shortcut keys More swaps into the middle in place of the person's.
   var more: [KeyRowKey]
   /// Whether the arrows show in the right card.
   var arrows: Bool

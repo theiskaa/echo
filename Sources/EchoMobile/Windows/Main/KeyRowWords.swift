@@ -21,7 +21,7 @@ nonisolated enum KeyRowWords {
   )
   static let customize = String(
     localized: "Customize Keys",
-    comment: "Keys row: the last key of More's tray, which opens the page where the person arranges the row's keys"
+    comment: "Keys row: opens the page where the person arranges the row's keys"
   )
   static let scrollTip = String(
     localized: "Swipe these keys for more.",
@@ -59,6 +59,11 @@ nonisolated enum KeyRowWords {
     case .quitApp: String(localized: "Quit App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Q")
     case .switchApp:
       String(localized: "Switch App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Tab once")
+    case .screenshot:
+      String(
+        localized: "Screenshot",
+        comment: "Keys row: the Mac's command that takes a picture of part of its screen, ⇧⌘4"
+      )
     }
   }
 
@@ -84,7 +89,40 @@ nonisolated enum KeyRowWords {
     localized: "Hide Keyboard",
     comment: "Keys row, VoiceOver: the key that puts the soft keyboard away while it shows"
   )
-  static let more = String(localized: "More Keys", comment: "Keys row, VoiceOver: opens the tray of more keys")
+  static let more = String(
+    localized: "More Keys",
+    comment: "Keys row, VoiceOver: swaps the middle's keys for the favorites, the shortcut keys, or back"
+  )
+  static let allKeys = String(
+    localized: "All Keys",
+    comment: "Keys row: the key after the favorites that opens the list of every key and command, and the list's title"
+  )
+  static let favorites = String(
+    localized: "Favorites",
+    comment: "Keys row, All Keys: the person's favorites, the keys More swaps into the row"
+  )
+  static let commandKeys = String(
+    localized: "Commands",
+    comment: "Keys row, All Keys: the Mac's commands, Undo, Copy, Find and the like"
+  )
+  static let macKeys = String(
+    localized: "Mac",
+    comment: "Keys row, All Keys: the Mac's own keys, Spotlight, Mission Control and the like"
+  )
+  static let movingKeys = String(
+    localized: "Moving",
+    comment: "Keys row, All Keys: Forward Delete, Home, End, Page Up and Page Down"
+  )
+  static let functionKeys = String(localized: "Function Keys", comment: "Keys row, All Keys: F1 to F12")
+  static let addFavorite = String(
+    localized: "Add to Favorites",
+    comment: "Keys row, All Keys: a key's menu, adds it to the keys More swaps into the row"
+  )
+  static let removeFavorite = String(
+    localized: "Remove from Favorites",
+    comment: "Keys row, All Keys: a key's menu, takes it off the keys More swaps into the row"
+  )
+  static let done = String(localized: "Done", comment: "Keys row, All Keys: closes the list of every key")
   static let paste = String(
     localized: "Paste",
     comment: "Keys row, VoiceOver: pastes what was copied on this device on the Mac"
@@ -277,13 +315,13 @@ nonisolated enum KeyRowWords {
     }
   }
 
-  static let trayShown = String(
+  static let shortcutsShown = String(
     localized: "Shown",
-    comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is open above the row"
+    comment: "Keys row, VoiceOver: the value of More Keys while the favorites stand in the row's middle"
   )
-  static let trayHidden = String(
+  static let shortcutsHidden = String(
     localized: "Hidden",
-    comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is closed"
+    comment: "Keys row, VoiceOver: the value of More Keys while the person's own keys stand in the row's middle"
   )
 
   static let typingMode = String(localized: "Typing", comment: "Typing strip, VoiceOver: the choice of Live or Line")

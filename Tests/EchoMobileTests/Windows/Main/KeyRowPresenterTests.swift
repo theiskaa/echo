@@ -16,17 +16,18 @@ struct KeyRowPresenterTests {
     return shown
   }
 
-  @Test("More is an ellipsis, filled while its tray shows, and reads whether it does")
-  func moreTray() throws {
+  @Test("More is an ellipsis, filled while the shortcut keys show, and reads whether they do")
+  func moreSwaps() throws {
     let closed = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(try cap(.more, in: closed).value == "Hidden")
     #expect(try cap(.more, in: closed).face == .more)
     #expect(try !cap(.more, in: closed).isOn)
-    let open = KeyRowPresenter.state(KeyRowPresses.Shown(trayOpen: true), isEnabled: true)
+    let open = KeyRowPresenter.state(KeyRowPresses.Shown(swapped: true), isEnabled: true)
     #expect(try cap(.more, in: open).name == "More Keys")
     #expect(try cap(.more, in: open).value == "Shown")
     #expect(try cap(.more, in: open).isOn)
-    #expect(open.trayOpen)
+    #expect(open.swapped)
+    #expect(open.middle == closed.middle)
   }
 
   @Test("Paste is a key like the others, its glyph on its face and its name read")
@@ -98,15 +99,64 @@ struct KeyRowPresenterTests {
     #expect(joystick.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
   }
 
-  @Test("More holds the F-keys, then the keys above the arrows, Switch Apps, Spotlight, the Mac's keys and Customize")
-  func moreKeys() {
+  @Test("the shortcut keys are Undo, Copy, Select All, Find, Switch App, Spotlight and Screenshot, then All Keys")
+  func shortcutKeys() {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: false)
+    let favorites: [KeyRowKey] = [
+      .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
+      .spotlight, .macCommand(.screenshot),
+    ]
+    #expect(state.shortcuts == favorites + [.allKeys])
+    #expect(state.caps(state.shortcuts).count == state.shortcuts.count)
+    #expect(!state.isEnabled)
+  }
+
+  @Test("a shortcut key shows its command's symbol, reads its name and keys, and its callout shows them, as Undo ⌘Z")
+  func commandCap() throws {
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
+    let undo = try cap(.macCommand(.undo), in: state)
+    #expect(undo.face == .symbol(KeyRowSymbols.command(.undo)))
+    #expect(undo.name == "Undo")
+    #expect(undo.keys == "⌘Z")
+    #expect(undo.value == "Command Z")
+    let shot = try cap(.macCommand(.screenshot), in: state)
+    #expect(shot.keys == "⇧⌘4")
+    #expect(try cap(.allKeys, in: state).name == "All Keys")
+  }
+
+  @Test("the list of every key shows only while open: favorites, commands, the Mac's keys, moving keys and F1 to F12")
+  func allKeysList() throws {
+    let closed = KeyRowPresenter.state(KeyRowPresses.Shown(swapped: true), isEnabled: true)
+    #expect(closed.allKeys == nil)
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(swapped: true, allKeys: true), isEnabled: true)
+    let list = try #require(state.allKeys)
+    #expect(list.title == "All Keys")
+    #expect(list.sections.map(\.title) == ["Favorites", "Commands", "Mac", "Moving", "Function Keys"])
+    #expect(list.sections[0].keys.map(\.key) == KeyRowCatalog.standard.more)
+    #expect(list.sections[1].keys.map(\.key) == CommandPanel.catalog.map(KeyRowKey.macCommand))
+    let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+    #expect(list.sections[2].keys.map(\.key) == mac)
+    #expect(list.sections[3].keys.map(\.key) == [.forwardDelete, .home, .end, .pageUp, .pageDown])
     let functions = (1...12)
       .map(KeyRowKey.function)
-    let others: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
-    let system: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
-    #expect(state.tray == functions + others + system + [.customize])
-    #expect(!state.isEnabled)
+    #expect(list.sections[4].keys.map(\.key) == functions)
+    #expect(list.favorites == KeyRowCatalog.standard.more)
+  }
+
+  @Test("the panel of the Mac's commands and the list of every key share one list of commands and their words")
+  func commandsShared() throws {
+    let list = KeyRowPresenter.allKeys(KeyRowChoice())
+    let listed = list.sections[1].keys
+    let items = CommandPanel.catalog.map(KeyRowPresenter.commandItem)
+    #expect(listed.map(\.name) == items.map(\.name))
+    #expect(listed.map(\.keys) == items.map(\.keys))
+  }
+
+  @Test("with no favorites the list starts at the commands")
+  func noFavorites() {
+    let row = KeyRowArrangement(left: [], middle: [.tab], more: [], arrows: true)
+    let list = KeyRowPresenter.allKeys(KeyRowChoice(arrangement: row))
+    #expect(list.sections.first?.title == "Commands")
   }
 
   @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⇧ ⌘ and Paste in the middle, Keyboard last")
@@ -117,12 +167,12 @@ struct KeyRowPresenterTests {
     #expect(state.right == [.more, .arrows, .keyboard])
   }
 
-  @Test("with the arrows hidden the right card is More and the Keyboard, and More stays with an empty tray")
+  @Test("with the arrows hidden the right card is More and the Keyboard, and More swaps in All Keys alone")
   func arrowsHidden() {
     let row = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: KeyRowChoice(arrangement: row), isEnabled: true)
     #expect(state.right == [.more, .keyboard])
-    #expect(state.tray == [.customize])
+    #expect(state.shortcuts == [.allKeys])
     #expect(state.caps([.up]).isEmpty)
   }
 
@@ -153,9 +203,8 @@ struct KeyRowPresenterTests {
 
   @Test("Mission Control, App Windows and Notification Center say the gesture that does the same")
   func systemKeyHints() throws {
-    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
-    let hinted = try [KeyRowKey.missionControl, .appWindows, .notificationCenter]
-      .map { try cap($0, in: state).hint }
+    let hinted = [KeyRowKey.missionControl, .appWindows, .notificationCenter]
+      .map { KeyRowPresenter.cap($0, shortcuts: []).hint }
     let gestures = [
       "Or swipe up with three fingers on the screen", "Or swipe down with three fingers on the screen",
       "Or swipe in from the right edge with two fingers",
@@ -181,21 +230,20 @@ struct KeyRowPresenterTests {
     #expect(out.words == "With ⇧⌘ on, this would log out of Studio.")
   }
 
-  @Test("the strip shows only while text is held, and not while More's tray stands in its place")
+  @Test("the strip shows only while text is held")
   func shows() {
-    #expect(KeyRowPresenter.strip(TypingShown(), mac: "Studio", trayOpen: false, sending: true) == nil)
-    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: true, sending: true) == nil)
-    let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", trayOpen: false, sending: true)
+    #expect(KeyRowPresenter.strip(TypingShown(), mac: "Studio", sending: true) == nil)
+    let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", sending: true)
     #expect(strip?.waiting == "hi")
     #expect(strip?.composing == "かな")
     #expect(strip?.canSend == false)
     #expect(strip?.note == nil)
-    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: true)?.canSend == true)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", sending: true)?.canSend == true)
   }
 
   @Test("a line break or tab in the strip's text shows by its symbol, and the note says to remove it")
   func stripShowsKeys() {
-    let strip = KeyRowPresenter.strip(shown("ls\ncd\tx"), mac: "Studio", trayOpen: false, sending: true)
+    let strip = KeyRowPresenter.strip(shown("ls\ncd\tx"), mac: "Studio", sending: true)
     #expect(strip?.waiting == "ls↵cd⇥x")
     #expect(strip?.note == "Remove the line break ↵ to send. It would press Return partway.")
     #expect(strip?.canSend == false)
@@ -203,7 +251,7 @@ struct KeyRowPresenterTests {
 
   @Test("while paused what is typed waits and Send waits, with the note that says so")
   func notes() {
-    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", trayOpen: false, sending: true)
+    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", sending: true)
     #expect(paused?.note == "The picture is paused. What you type waits here.")
     #expect(paused?.canSend == false)
   }
@@ -212,7 +260,7 @@ struct KeyRowPresenterTests {
   func attempts() {
     var typed = shown("C")
     typed.attempts = [.init(text: "rm -rf build", returned: true), .init(text: "B", returned: false)]
-    let strip = KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: true, sending: true)
+    let strip = KeyRowPresenter.strip(typed, mac: "Studio", sending: true)
     #expect(strip?.waiting == "C")
     #expect(
       strip?.attempts == [
@@ -222,8 +270,8 @@ struct KeyRowPresenterTests {
     )
     #expect(strip?.canEdit == false)
     typed.waiting = ""
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.canEdit == true)
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.hasText == false)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)?.canEdit == true)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)?.hasText == false)
   }
 
   @Test("sends that may not have reached the Mac are hidden with everything else in a password field")
@@ -231,18 +279,18 @@ struct KeyRowPresenterTests {
     var typed = shown("")
     typed.attempts = [.init(text: "my notes", returned: false)]
     typed.secret = true
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)?.attempts.isEmpty == true)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)?.attempts.isEmpty == true)
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")
   func composingAlone() {
-    let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", trayOpen: false, sending: true)
+    let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", sending: true)
     #expect(strip?.canSend == false)
   }
 
   @Test("Send waits while what is typed can't go to the Mac, as the window isn't key")
   func sendWaitsWhileNotSending() {
-    let strip = KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: false)
+    let strip = KeyRowPresenter.strip(shown("hi"), mac: "Studio", sending: false)
     #expect(strip?.canSend == false)
   }
 
@@ -251,7 +299,7 @@ struct KeyRowPresenterTests {
     var typed = shown("")
     typed.line = true
     typed.keyboardUp = true
-    let empty = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    let empty = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true))
     #expect(empty.line)
     #expect(empty.placeholder == KeyRowWords.linePlaceholder("Studio"))
     #expect(empty.send == KeyRowWords.insert)
@@ -260,7 +308,7 @@ struct KeyRowPresenterTests {
     #expect(empty.modes?.canSwitch == true)
     typed.waiting = "hello"
     typed.note = .moved
-    let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true))
     #expect(moved.send == KeyRowWords.insertHere)
     #expect(moved.sendAndReturn == KeyRowWords.insertHereAndReturn)
     #expect(moved.modes?.canSwitch == false)
@@ -270,13 +318,13 @@ struct KeyRowPresenterTests {
   func noModesWithoutKeyboard() {
     var typed = shown("")
     typed.line = true
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true) == nil)
-    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: true)?.modes == nil)
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true) == nil)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", sending: true)?.modes == nil)
   }
 
   @Test("spoken words waiting outside Line take the field with Discard leading, named as Line's two circles are")
   func spokenWordsShareLineWords() throws {
-    let words = try #require(KeyRowPresenter.strip(shown("and push it"), mac: "Studio", trayOpen: false, sending: true))
+    let words = try #require(KeyRowPresenter.strip(shown("and push it"), mac: "Studio", sending: true))
     #expect(words.leadsWithDiscard)
     #expect(!words.leadsWithSwitch)
     #expect(words.showsField)
@@ -287,7 +335,7 @@ struct KeyRowPresenterTests {
     var typed = shown("and push it")
     typed.line = true
     typed.keyboardUp = true
-    let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true))
     #expect(line.send == words.send)
     #expect(line.sendAndReturn == words.sendAndReturn)
     #expect(line.leadsWithSwitch)
@@ -298,7 +346,7 @@ struct KeyRowPresenterTests {
   func liveShowsOnlyTheSwitch() throws {
     var typed = shown("")
     typed.keyboardUp = true
-    let live = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    let live = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true))
     #expect(live.leadsWithSwitch)
     #expect(!live.showsField)
     #expect(live.showsRow)
@@ -315,11 +363,11 @@ struct KeyRowPresenterTests {
     var typed = shown("hello")
     typed.keyboardUp = true
     typed.line = true
-    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 5)
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)).caret == 5)
     typed.caret = 2
-    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 2)
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)).caret == 2)
     typed.caret = 9
-    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 5)
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true)).caret == 5)
   }
 
   @Test("a password field hides the field and the switch, leaving its note")
@@ -327,7 +375,7 @@ struct KeyRowPresenterTests {
     var typed = shown("")
     typed.secret = true
     typed.keyboardUp = true
-    let hidden = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    let hidden = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true))
     #expect(!hidden.showsRow)
     #expect(hidden.note != nil)
   }

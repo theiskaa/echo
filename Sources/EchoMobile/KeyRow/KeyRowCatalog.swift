@@ -15,6 +15,8 @@ nonisolated enum KeyRowCatalog {
     case functionKeys
     /// The Mac's own: Switch Apps, Spotlight and the trackpad's gestures as keys.
     case mac
+    /// The Mac's commands, as Undo and Copy, each sent with its own keys alone.
+    case commands
     /// The person's own shortcuts.
     case shortcuts
   }
@@ -25,6 +27,7 @@ nonisolated enum KeyRowCatalog {
     (.modifiers, [.control, .option, .command, .shift]),
     (.moving, [.forwardDelete, .home, .end, .pageUp, .pageDown]),
     (.functionKeys, functionKeys),
+    (.commands, commands),
     (
       .mac,
       [
@@ -35,13 +38,14 @@ nonisolated enum KeyRowCatalog {
   ]
 
   /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
-  /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways.
+  /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways; and the favorites More swaps in,
+  /// the commands people reach for most.
   static let standard = KeyRowArrangement(
     left: [],
     middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
-    more: Array(functionKeys.prefix(standardFunctionKeys)) + [
-      .forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight, .missionControl, .appWindows,
-      .showDesktop, .apps, .notificationCenter,
+    more: [
+      .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
+      .spotlight, .macCommand(.screenshot),
     ],
     arrows: true
   )
@@ -50,8 +54,9 @@ nonisolated enum KeyRowCatalog {
   static let functionKeys = (1...19)
     .map(KeyRowKey.function)
 
-  // How many F-keys the standard row's tray holds, as a Mac's keyboard has.
-  private static let standardFunctionKeys = 12
+  /// The Mac's commands as keys, in the panel's order.
+  static let commands = CommandPanel.catalog
+    .map(KeyRowKey.macCommand)
 
   /// The most keys the left card holds.
   static let leftMost = 2
@@ -74,14 +79,18 @@ nonisolated enum KeyRowCatalog {
   }()
   private static let keys = Dictionary(uniqueKeysWithValues: names.map { ($1, $0) })
   private static let shortcutPrefix = "shortcut."
+  private static let commandPrefix = "command."
 
-  /// The name a key is kept by: "escape", "f5", "shortcut." and a shortcut's id. The arrows' own keys have names too,
-  /// as a shortcut's key, though they are no catalog keys.
+  /// The name a key is kept by: "escape", "f5", "command.undo", "shortcut." and a shortcut's id. The arrows' own keys
+  /// have names too, as a shortcut's key, though they are no catalog keys.
   ///
   /// - Returns: Its name; nil for a key that is kept by none, as More.
   static func name(_ key: KeyRowKey) -> String? {
     if case .shortcut(let id) = key {
       return shortcutPrefix + id
+    }
+    if case .macCommand(let command) = key {
+      return commandPrefix + command.rawValue
     }
     return names[key]
   }
@@ -94,10 +103,14 @@ nonisolated enum KeyRowCatalog {
       let id = String(name.dropFirst(shortcutPrefix.count))
       return id.isEmpty ? nil : .shortcut(id)
     }
+    if name.hasPrefix(commandPrefix) {
+      return MacCommand(rawValue: String(name.dropFirst(commandPrefix.count)))
+        .map(KeyRowKey.macCommand)
+    }
     return keys[name]
   }
 
-  /// Whether a key can stand in the left card, the middle or More's tray: a catalog key, or one of the person's own.
+  /// Whether a key can stand in the left card, the middle or the favorites: a catalog key, or one of the person's own.
   ///
   /// - Returns: Whether it can.
   static func isPlaceable(_ key: KeyRowKey) -> Bool {

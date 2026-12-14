@@ -129,6 +129,7 @@ nonisolated enum KeyRowEditorPresenter {
     case .modifiers: KeyRowEditorWords.modifiers
     case .moving: KeyRowEditorWords.moving
     case .functionKeys: KeyRowEditorWords.functionKeys
+    case .commands: KeyRowEditorWords.commandKeys
     case .mac: KeyRowEditorWords.mac
     case .shortcuts: KeyRowEditorWords.yourShortcuts
     }

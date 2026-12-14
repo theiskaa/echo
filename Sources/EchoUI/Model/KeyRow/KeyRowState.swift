@@ -1,6 +1,6 @@
 /// The keys row as it shows over the bottom of the Mac's picture while the person controls it: the person's keys in a
-/// left card, a middle and More's tray, the right card's keys, which the row lays out at its width (``KeyRowFit``),
-/// whether the tray is open, and whether its keys send.
+/// left card and a middle, the shortcut keys More swaps into the middle in their place, the right card's keys, which
+/// the row lays out at its width (``KeyRowFit``), and whether its keys send.
 public struct KeyRowState: Equatable, Sendable {
   /// Every key it can show, each as it shows, looked up by its key.
   public var caps: [KeyRowCap]
@@ -8,13 +8,15 @@ public struct KeyRowState: Equatable, Sendable {
   public var left: [KeyRowKey]
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
-  /// The right card's keys, which stay at the row's trailing end: More while its tray holds a key, the arrows as
-  /// their joystick unless hidden, and the on-screen keyboard's key.
+  /// The right card's keys, which stay at the row's trailing end: More, the arrows as their joystick unless hidden, and
+  /// the on-screen keyboard's key.
   public var right: [KeyRowKey]
-  /// More's keys, in the person's order, then Customize.
-  public var tray: [KeyRowKey]
-  /// Whether More's tray is open above the row.
-  public var trayOpen: Bool
+  /// The shortcut keys: the person's favorites, in their order, then All Keys.
+  public var shortcuts: [KeyRowKey]
+  /// Whether the shortcut keys stand in the middle in place of the person's keys, as More turned them on.
+  public var swapped: Bool
+  /// The list of every key and command while it is open from All Keys; nil while it is closed.
+  public var allKeys: AllKeysState?
   /// The tip over it, about pasting or about the middle's keys; nil while none shows.
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
@@ -32,8 +34,9 @@ public struct KeyRowState: Equatable, Sendable {
     left: [KeyRowKey],
     middle: [KeyRowKey],
     right: [KeyRowKey],
-    tray: [KeyRowKey],
-    trayOpen: Bool = false,
+    shortcuts: [KeyRowKey] = [],
+    swapped: Bool = false,
+    allKeys: AllKeysState? = nil,
     tip: KeyRowTip? = nil,
     isEnabled: Bool = true,
     middleStart: KeyRowKey? = nil,
@@ -44,8 +47,9 @@ public struct KeyRowState: Equatable, Sendable {
     self.left = left
     self.middle = middle
     self.right = right
-    self.tray = tray
-    self.trayOpen = trayOpen
+    self.shortcuts = shortcuts
+    self.swapped = swapped
+    self.allKeys = allKeys
     self.tip = tip
     self.isEnabled = isEnabled
     self.middleStart = middleStart
@@ -62,11 +66,12 @@ public struct KeyRowState: Equatable, Sendable {
     }
   }
 
-  /// Whether More wears its dot: while its tray is closed, a modifier in it is held once, locked or held.
+  /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of
+  /// sight there is held once, locked or held, so a latch never goes on unseen.
   var marksMore: Bool {
-    let latched = caps(tray)
+    let latched = caps(middle)
       .contains { ($0.latch ?? .off) != .off }
-    return !trayOpen && latched
+    return swapped && latched
   }
 
   /// The caps of `keys`, in their order, leaving out any it doesn't have.

@@ -18,7 +18,7 @@ nonisolated struct MobileSettingsSession: Equatable {
   /// A shortcut of the person's own as its form stands, while the form is open.
   private(set) var shortcut: ShortcutDraft?
 
-  /// The pages Customize Keys opens at, from More's tray or the menus.
+  /// The pages Customize Keys opens at, from the list of every key or the menus.
   static let customizeKeys: [MobileSettingsPage] = [.section(.keyboard), .customizeKeys]
 
   /// Whether Keyboard's page is in front, where the control shortcut is recorded.

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
-  /// A finger landed on a key: it goes down, or, for More, its tray opens or closes. In a middle that scrolls, the
+  /// A finger landed on a key: it goes down; for More, the shortcut keys swap in or out; for a command, it goes once;
+  /// for All Keys, the list of every key opens. In a middle that scrolls, the
   /// key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed (``landed(_:)``).
   case press(KeyRowKey)
   /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
@@ -28,6 +29,10 @@ public enum KeyRowEvent: Equatable, Sendable {
   case showCommands
   /// The panel's Close, or VoiceOver's escape on it.
   case closeCommands
+  /// The list of every key closed, by Done or a touch outside it.
+  case closeAllKeys
+  /// A key held in the list of every key was added to the favorites, or taken off them.
+  case favorite(KeyRowKey, Bool)
   /// The middle came to rest with this key first in view; nil at its start.
   case middleStart(KeyRowKey?)
   /// The row laid out anew at a width: every key fitting, or a middle that scrolls.

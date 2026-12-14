@@ -26,10 +26,10 @@ public enum KeyRowLayout {
   /// The least a key's word shrinks to, of its size, so no word is ever cut: the person's longest shortcut, four
   /// modifiers and a key such as F12, needs a third of its size.
   static let wordLeastScale: CGFloat = 0.3
-  /// How far a tile's fill in More's tray stands in from its cell all round, so a line of the tray's glass shows round
-  /// it; the cell the finger touches keeps its whole size.
+  /// How far a tile's fill on the panel of the Mac's commands stands in from its cell all round, so the panel's glass
+  /// shows round it; the cell the finger touches keeps its whole size.
   static let fillInset: CGFloat = 4
-  /// A tile's corner in More's tray.
+  /// A tile's corner on the panel of the Mac's commands.
   static let tileCorner: CGFloat = 12
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
@@ -42,11 +42,12 @@ public enum KeyRowLayout {
   static let glyphBox: CGFloat = 22
   /// A word's size on a key at the default text size, on the symbols' middle line.
   static let wordSize: CGFloat = 15
-  /// The dot on More while a modifier in its tray is held or locked.
+  /// The dot on More while the shortcut keys stand in the middle and a modifier of the person's keys out of sight is
+  /// held or locked.
   static let moreDot: CGFloat = 6
   /// How far in from More's top trailing corner the dot sits.
   static let moreDotInset: CGFloat = 7
-  /// Between the row and More's tray above it, and between a pressed key and its callout.
+  /// Between the row and what stands above it, and between a pressed key and its callout.
   static let lift: CGFloat = 6
   /// Around the words of a pressed key's callout.
   static let calloutPadding = EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
@@ -55,21 +56,15 @@ public enum KeyRowLayout {
   /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
   /// end, it lines up with the key's outer side, so it stays on the screen.
   static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
-  /// More's tray's corners: a tile's, round its padding.
-  static let trayCorner = tileCorner + padding
-  /// The least a cell of More's tray takes across, of a key's height: room for a name of two short lines under its
-  /// symbol, as "Mission Control", so a phone's tray holds four across.
-  static let trayCellLeast: CGFloat = 2
-  /// The most a cell of More's tray takes across, of a key's height, where the row is wide.
-  static let trayCellMost: CGFloat = 2.25
-  /// The most cells across a line of More's tray, so on a wide row it stays a tray, not a strip.
-  static let trayColumnsMost = 8
-  /// A line of More's tray with names in it, down, of a key's height: a symbol over a name of up to two lines.
-  static let trayLine: CGFloat = 1.4
-  /// Between a symbol in More's tray and its name under it.
-  static let trayNameGap: CGFloat = 2
-  /// How big More's tray is as it starts to open, and as it has closed, of its size.
-  static let trayScale: CGFloat = 0.92
+  /// The panel of the Mac's commands' corners: a tile's, round its padding.
+  static let panelCorner = tileCorner + padding
+  /// The least a cell of the panel of the Mac's commands takes across, of a key's height: room for a name, as
+  /// "Close Window", so a phone's panel holds four across.
+  static let panelCellLeast: CGFloat = 2
+  /// The most a cell of the panel of the Mac's commands takes across, of a key's height, where the row is wide.
+  static let panelCellMost: CGFloat = 2.25
+  /// How big the panel of the Mac's commands is as it starts to open, and as it has closed, of its size.
+  static let panelScale: CGFloat = 0.92
   /// The arrows' dial over their joystick while a finger holds it, of the key's size: 132 pt at the default text size,
   /// wider than a thumb's tip, so its arrowheads are as large as a glyph on the row and the dot's lean shows past the
   /// thumb's edge.
@@ -120,13 +115,17 @@ public enum KeyRowLayout {
   public static var rowSpace: NamedCoordinateSpace {
     .named("KeyRowLayout.rowSpace")
   }
-  /// The most cells across a line of the panel of the Mac's commands: on a phone four, as More's tray, and on a wide
-  /// row two lines of six, so the panel stays a panel over the pad, never a strip.
+  /// The most cells across a line of the panel of the Mac's commands: on a phone four, and on a wide row two lines of
+  /// six, so the panel stays a panel over the pad, never a strip.
   static let panelColumnsMost = 6
   /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
   static let panelLine: CGFloat = 1.6
   /// Around the panel's title and its Close, inside the panel.
   static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
+  /// The list of every key across, as a popover from All Keys where the room is wide, at the standard text size.
+  static let allKeysWidth: CGFloat = 360
+  /// The list of every key down, as a popover, before it scrolls, at the standard text size.
+  static let allKeysHeight: CGFloat = 560
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
   /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.

@@ -1032,9 +1032,11 @@ struct MobilePresenterTests {
     var choice = KeyRowChoice()
     choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
     let typed = KeyRowPresenter.cards(choice, hardwareKeyboard: true)
-    #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more]))
+    #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
     let row = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true, hardwareKeyboard: true)
-    #expect(KeyRowCards(left: row.left, middle: row.middle, right: row.right) == typed)
+    #expect(
+      KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed
+    )
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), rowCards: typed)
     #expect(try #require(shown.picture).watching?.cards == typed)
   }
