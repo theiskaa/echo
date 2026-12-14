@@ -48,6 +48,10 @@
     /// When the Mac is asked for where a zoom to type rests, on the refreshes' clock, while it waits for the room
     /// Echo's keyboard takes (``TypingZoom/roomWait``); nil once asked, and for any other zoom.
     var askWaits: CFTimeInterval?
+    /// Until when a zoom to type holds where it starts, on the refreshes' clock, while the room Echo's keyboard takes
+    /// is still to change, so it moves once, to where it rests in that room (``TypingZoom/roomWait``); nil while none
+    /// holds.
+    var settleWaits: CFTimeInterval?
     /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
     /// once the stage has laid out in it.
     var roomMoved = false

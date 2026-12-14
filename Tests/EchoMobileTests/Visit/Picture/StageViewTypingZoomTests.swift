@@ -21,10 +21,10 @@
     @Test("the keyboard's room coming during the zoom to type lands the caret in the middle of the room it leaves")
     func keyboardRoomDuringTheZoom() throws {
       try typing { stage, pane in
-        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
+        refresh(stage, in: 0.05)
         keyboardCame(pane, stage)
         let landing = try #require(heading(stage))
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         #expect(stage.zooming.isIdle)
         let middle = caret.midY * stage.canvas.bounds.height - stage.uncovered.height / 2
         #expect(abs(landing.offset.y - middle) < 1)
@@ -36,11 +36,11 @@
     @Test("the zoom to type comes to rest where its spring was going, and the caret heard again moves nothing after")
     func noJumpAfterRest() throws {
       try typing { stage, pane in
-        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
+        refresh(stage, in: 0.05)
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 0.2)
+        refresh(stage, in: 0.2)
         let landing = try #require(heading(stage))
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         let rested = stage.scroller.contentOffset
         let pixel = 1 / stage.nativeScale
         #expect(abs(rested.x - landing.offset.x) <= pixel)
@@ -55,9 +55,9 @@
     func noAskForTheTallerRoom() throws {
       let told = Recorder<Viewport>()
       try typing(told: told) { stage, pane in
-        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
+        refresh(stage, in: 0.05)
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
       }
       #expect(!told.all.isEmpty)
       let heights = told.all.compactMap { $0.region.map { Pointer.share($0.height) } }
@@ -70,8 +70,8 @@
     func asksWithoutAKeyboardRoom() throws {
       let told = Recorder<Viewport>()
       try typing(told: told) { stage, _ in
-        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
-        stage.stepSettle(at: CACurrentMediaTime() + 0.3)
+        refresh(stage, in: 0.05)
+        refresh(stage, in: 0.3)
       }
       #expect(told.all.count == 1)
     }
@@ -82,9 +82,9 @@
       let corrected = CGRect(x: 0.3, y: 0.8, width: 0.001, height: 0.02)
       try typing(at: stale) { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 0.1)
+        refresh(stage, in: 0.1)
         pane.caretHeard(region(corrected))
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         #expect(stage.zooming.isIdle)
         #expect(stage.uncovered.contains(shown(corrected, on: stage)))
       }
@@ -94,10 +94,10 @@
     func stripDuringTheZoom() throws {
       try typing { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 0.15)
+        refresh(stage, in: 0.15)
         pane.room(PictureRoom(whole: whole, row: row, keyboard: keyboard, strip: 60))
         stage.update()
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         let middle = caret.midY * stage.canvas.bounds.height - stage.uncovered.height / 2
         #expect(abs(stage.uncovered.height - 240) < 0.5)
         #expect(abs(stage.scroller.contentOffset.y - middle) < 1)
@@ -120,11 +120,11 @@
         stage.layoutIfNeeded()
         pane.caret = caret
         pane.input.typing = true
-        stage.stepSettle(at: CACurrentMediaTime() + 0.05)
+        refresh(stage, in: 0.05)
         let before = try #require(pane.stands(at: pane.zoom))
         pane.room(PictureRoom(whole: tall, row: row, keyboard: keyboard, deck: true))
         stage.update()
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         let stands = try #require(pane.stands(at: pane.zoom))
         #expect(stage.zooming.isIdle)
         #expect(stands.frame.height < before.frame.height)
@@ -138,9 +138,9 @@
     @Test("a pan by hand during the zoom to type stays as the keyboard's room comes and as the keyboard is put away")
     func handPanStays() throws {
       try typing { stage, pane in
-        stage.stepSettle(at: CACurrentMediaTime() + 0.1)
+        refresh(stage, in: 0.2)
         stage.catchZoom()
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         #expect(stage.moveView(CGVector(dx: 1, dy: 0)))
         let panned = stage.scroller.contentOffset
         keyboardCame(pane, stage)
@@ -162,11 +162,11 @@
     func hiddenDuringTheZoom() throws {
       try typing { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 0.1)
+        refresh(stage, in: 0.1)
         pane.keyboardWent(byPerson: true)
         pane.room(PictureRoom(whole: whole, row: row))
         stage.update()
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         #expect(stage.zooming.isIdle)
         #expect(pane.zoom == .fit)
         #expect(stage.layout?.fits == true)
@@ -177,7 +177,7 @@
     func followCutAsks() throws {
       try typing { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         pane.caretHeard(region(CGRect(x: 0.9, y: 0.9, width: 0.001, height: 0.02)))
         #expect(stage.following != nil)
         stage.scroller.contentOffset.x += 40
@@ -235,10 +235,10 @@
     func turnedOffWhileTyping() throws {
       try typing { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         #expect(pane.zoom != .fit)
         pane.zoomsToType = false
-        stage.stepSettle(at: CACurrentMediaTime() + 20)
+        refresh(stage, in: 20)
         #expect(stage.zooming.isIdle)
         #expect(pane.zoom == .fit)
         #expect(pane.keyboardUp)
@@ -254,13 +254,13 @@
     func backToFitInTheRoomLeft() throws {
       try typing { stage, pane in
         keyboardCame(pane, stage)
-        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        refresh(stage, in: 10)
         try #require(pane.zoom != .fit)
         pane.keyboardWent(byPerson: true)
         try #require(!stage.zooming.isIdle)
         pane.room(PictureRoom(whole: whole, row: row))
         stage.update()
-        stage.stepSettle(at: CACurrentMediaTime() + 20)
+        refresh(stage, in: 20)
         #expect(stage.zooming.isIdle)
         #expect(pane.zoom == .fit)
         let fit = try #require(pane.stands(at: .fit)?.frame)
@@ -304,6 +304,12 @@
         stage.layoutIfNeeded()
         try body(stage, pane)
       }
+    }
+
+    // The refresh `seconds` from now steps the settle under way; one no refresh stepped yet begins now.
+    private func refresh(_ stage: StageView, in seconds: Double) {
+      let now = CACurrentMediaTime()
+      stage.stepSettle(at: now + seconds, after: now)
     }
 
     // Echo's keyboard reports the room it takes, and the stage reads the pane again, as the window would.
