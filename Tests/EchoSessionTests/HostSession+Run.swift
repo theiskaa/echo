@@ -13,6 +13,8 @@ extension HostSession {
     _ link: Link,
     capturing: Capturing,
     posting: Posting,
+    sounding: Sounding = .none,
+    mayHear: Bool = true,
     mayControl: Bool,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     ended: AsyncStream<Closing>,
@@ -34,6 +36,7 @@ extension HostSession {
       link: link,
       capturing: capturing,
       posting: posting,
+      sounding: sounding,
       mayControl: mayControl,
       waits: Waits(pause: pause, pace: paceWait, drag: dragWait),
       ties: Ties(
@@ -44,7 +47,8 @@ extension HostSession {
         arrived: arrived,
         sent: sent,
         routes: routes,
-        tailnetMacs: tailnetMacs
+        tailnetMacs: tailnetMacs,
+        mayHear: { mayHear }
       ),
       files: Files(
         landing: landing,

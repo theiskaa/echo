@@ -34,13 +34,9 @@ extension HostSession {
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
       case .soundWanted(let wanted):
-        // No sound is sent from here yet: an ask is answered at once, so the viewer stays silent and stops waiting.
-        let answer: SoundAnswer = wanted.profile == nil ? .off : .unavailable
-        if let state = SoundState(request: wanted.request, answer: answer) {
-          try await link.control.send(.sound(state))
-        }
-      case .soundReady:
-        break
+        wires.hearSound.yield(.wanted(wanted))
+      case .soundReady(let ready):
+        wires.hearSound.yield(.ready(ready))
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,

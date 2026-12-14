@@ -15,6 +15,8 @@ struct HostSession: Sendable {
   let capturing: Capturing
   /// This Mac's input.
   let posting: Posting
+  /// This Mac's sound.
+  let sounding: Sounding
   /// Whether the person here let this viewer control the Mac, or only watch.
   let mayControl: Bool
   /// The clock's sleeps.
@@ -57,6 +59,8 @@ struct HostSession: Sendable {
         addInput(to: &group, wires, offers)
         addSending(to: &group, wires)
         addEnding(to: &group, wires)
+        group.addTask { try await sound(wires) }
+        group.addTask { await sendSound(wires) }
         group.addTask {
           await FileDoor.sort(streams, pause: waits.pause, arriving: wires.arrive, leaving: wires.leave)
         }
