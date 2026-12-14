@@ -158,6 +158,22 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "ls")
   }
 
+  @Test("a control shortcut of ⌥ and a letter gives control back while Line owns the edits, writing nothing")
+  func shortcutBeforeTheLine() {
+    let shortcut = ControlShortcut(keyCode: 40, character: "k", modifiers: .option)
+    let (input, _) = StageInput.kept(choice: KeyboardChoice(shortcut: shortcut))
+    let toggles = Recorder<Int>()
+    input.events.toggle = { toggles.record(toggles.all.count) }
+    input.show(.controlling)
+    input.lineKept = { true }
+    input.toggleKeyboard()
+    input.type("a")
+    #expect(!input.began(.test(0x0E, 0x8_0000, "k")))
+    #expect(!input.ended(.test(0x0E, 0x8_0000, "k")))
+    #expect(toggles.all.count == 1)
+    #expect(input.typed.waiting == "a")
+  }
+
   @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
   func returnWaitsAfterAMove() throws {
     let (input, sent) = writing()

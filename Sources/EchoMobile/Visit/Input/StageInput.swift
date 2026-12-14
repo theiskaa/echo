@@ -292,7 +292,7 @@ final class StageInput {
     if !switching {
       note(.keyOrClick)
     }
-    if !switching, lineEdits, LinePress.edits(press) {
+    if !switching, lineEdits, LinePress.edits(press, shortcut: choice().shortcut) {
       lineKeys.insert(press.usage)
       return true
     }

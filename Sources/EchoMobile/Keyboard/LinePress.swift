@@ -14,12 +14,17 @@ nonisolated enum LinePress {
   private static let control = 0x40000
   private static let command = 0x100000
 
-  /// Whether `press` writes or edits the line.
+  /// Whether `press` writes or edits the line. The control shortcut never does, so it takes or gives back control
+  /// whatever it is.
   ///
-  /// - Parameter press: The key press.
+  /// - Parameters:
+  ///   - press: The key press.
+  ///   - shortcut: The control shortcut.
   /// - Returns: Whether it does.
-  static func edits(_ press: KeyPress) -> Bool {
-    guard let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) else {
+  static func edits(_ press: KeyPress, shortcut: ControlShortcut) -> Bool {
+    guard let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code),
+      !shortcut.matches(code, ModifierKeys.modifiers(press.flags))
+    else {
       return false
     }
     guard press.flags & control == 0 else {

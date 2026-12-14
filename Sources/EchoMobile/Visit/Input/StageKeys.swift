@@ -123,15 +123,16 @@ final class StageKeys {
     self.input = input
     remaps.isOn = choice().remaps
     row.letGo()
-    // Presses seen while watching never went to the Mac, so none is the shortcut's or a key's down there.
-    shortcutCatch.forget()
+    // Presses seen while watching never went to the Mac, so none is a key's down there.
+    shortcutCatch.controlChanged()
     for key in reader.heldDowns {
       send(key, from: .keyboard)
     }
   }
 
   /// Control stopped: no key goes to the Mac, nothing repeats, a remap under way ends there, a held Delete's run ends,
-  /// a ⌘V gone on to the system pastes nothing, and no key is the control shortcut's any more. The let go that frees
+  /// a ⌘V gone on to the system pastes nothing, and no key seen before goes on, but a hardware press of the shortcut
+  /// stays caught until its up. The let go that frees
   /// what is held there is the caller's.
   func stop() {
     input = nil
@@ -145,7 +146,7 @@ final class StageKeys {
     remaps.letGo()
     row.letGo()
     passedPaste = nil
-    shortcutCatch.forget()
+    shortcutCatch.controlChanged()
   }
 
   /// What holds keys here stopped being followed, as the view's window stopped being key, the keyboard went, the
@@ -208,7 +209,10 @@ final class StageKeys {
     if reader.held.contains(.command) {
       command?.otherKey = true
     }
-    if shortcutCatch.down(read.code, from: .keyboard, modifiers: modifiers, shortcut: choice().shortcut) == .toggle {
+    // The shortcut by the press's own modifiers is the shortcut whatever the row has latched.
+    let shortcut = choice().shortcut
+    let chord = shortcut.matches(read.code, read.modifiers) ? read.modifiers : modifiers
+    if shortcutCatch.down(read.code, from: .keyboard, modifiers: chord, shortcut: shortcut) == .toggle {
       repeater.stop()
       return .toggle
     }
@@ -240,11 +244,14 @@ final class StageKeys {
     let modifiers = read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: false, at: press.time)
+      shortcutCatch.modifiersHeld(reader.held, shortcut: choice().shortcut)
       send(Key(code: read.code, down: false, modifiers: modifiers), from: .keyboard)
       return isControlling ? .handled : .passOn
     }
     let wasPressed = held.holds(read.code, from: .keyboard)
-    let caught = shortcutCatch.up(read.code, from: .keyboard, modifiers: modifiers, shortcut: choice().shortcut)
+    let shortcut = choice().shortcut
+    let chord = shortcut.matches(read.code, read.modifiers) ? read.modifiers : modifiers
+    let caught = shortcutCatch.up(read.code, from: .keyboard, modifiers: chord, shortcut: shortcut)
     if taken.remove(read.code) != nil || caught == .swallow {
       return .handled
     }

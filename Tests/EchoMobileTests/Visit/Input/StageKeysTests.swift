@@ -244,6 +244,34 @@ struct StageKeysTests {
     #expect(sent.all.count == 5)
   }
 
+  @Test("with ⇧ latched on the row, the hardware control shortcut still gives control back, and none of it goes")
+  func shortcutPastALatch() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    keys.row { $0.press(.shift, at: .zero, held: $1) }
+    keys.row { $0.lift(.shift, at: .milliseconds(100), held: $1) }
+    _ = keys.began(.test(leftControl, control))
+    _ = keys.began(.test(leftCommand, control | command))
+    #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
+    #expect(keys.ended(.test(grave, control | command, "`")) == .handled)
+    #expect(!sent.all.contains { if case .key(let key) = $0 { key.code == KeyCode.grave } else { false } })
+  }
+
+  @Test("the menu's Take Control chosen by its keys toggles once as control is taken, until its modifiers let go")
+  func menuOnceAcrossTakeover() {
+    let (keys, sent) = stage()
+    _ = keys.began(.test(leftControl, control))
+    _ = keys.began(.test(leftCommand, control | command))
+    #expect(keys.menuToggles())
+    keys.start(input(sent))
+    #expect(!keys.menuToggles())
+    keys.stop()
+    #expect(!keys.menuToggles())
+    _ = keys.ended(.test(leftCommand, control))
+    _ = keys.began(.test(leftCommand, control | command))
+    #expect(keys.menuToggles())
+  }
+
   @Test("Spotlight chosen with the pointer while ⌃ is held goes as ⌘Space alone, ⌃ held again after it")
   func spotlightIsolated() throws {
     let (keys, sent) = stage()
