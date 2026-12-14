@@ -23,6 +23,7 @@ struct StageRail: View {
   /// Whether Echo's keyboard is up, which the keys stand on instead.
   let keyboardUp: Bool
   let send: (MobileEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: RailLayout.spacing) {
@@ -36,8 +37,9 @@ struct StageRail: View {
           modes(controls)
         }
         if let keys, !keyboardUp {
+          // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
           KeyRail(state: keys, side: side, trayWidth: trayWidth) { send(.keys($0)) }
-            .transition(KeyRowEntrance.rising(reduceMotion: false))
+            .transition(KeyRowEntrance(travels: !reduceMotion))
         }
       }
     }
