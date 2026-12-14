@@ -6,7 +6,9 @@ import Synchronization
 /// from the end of its encode on the shared Mac to its arrival here and its age as it arrived, its wait in the queue to
 /// the decoder and how many waited behind it, the decode, and for those drawn the time to the screen and the whole way
 /// from the shared Mac's screen to this one's; besides, the clock probes' round trips. Each stage is a ``Spread``, so a
-/// script adds the lines of a run up and reads its median and p95 from every frame.
+/// script adds the lines of a run up and reads its median and p95 from every frame. A debug build also logs each gap in
+/// what reached the screen that the shared Mac's screen didn't make (``GapWatch``) and each new picture's way to the
+/// screen (``CropWatch``), and the lines give the age of the input this device sent.
 ///
 /// A run is named by the session's first frame (``RunName``), which the shared Mac names its own log's run by, so the
 /// two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
@@ -36,6 +38,11 @@ final class ViewerMeasure: Sendable {
     var present = Spread(.time)
     var glass = Spread(.time)
     var roundTrip = Spread(.time)
+    // From input being queued here to its going on the link.
+    var input = Spread(.time)
+    // Gaps and new pictures, followed across lines.
+    var gaps = GapWatch()
+    var crops = CropWatch()
     // How frames clumped as they arrived; a clump still arriving counts in the next line.
     var clumps = Clumps()
   }
@@ -67,7 +74,10 @@ final class ViewerMeasure: Sendable {
   ///   - received: When, on this device's clock.
   ///   - bytes: Its size on the wire.
   func arrived(_ frame: Frame, at received: UInt64, bytes: Int) {
+    let record = FrameRecord(frame, received: received)
     counts.withLock { counts in
+      counts.gaps.arrivedOne()
+      counts.crops.arrived(record)
       counts.run = counts.run ?? RunName.of(capturedAt: frame.capturedAt, encodedAt: frame.encodedAt)
       counts.since = counts.since ?? received
       counts.frames += 1
@@ -99,6 +109,9 @@ final class ViewerMeasure: Sendable {
       counts.queued.add(began > received ? began - received : 0)
       counts.behind.add(UInt64(waiting))
       counts.skipped += drawn ? 0 : 1
+      if !drawn {
+        counts.gaps.skippedOne()
+      }
     }
   }
 
@@ -113,12 +126,44 @@ final class ViewerMeasure: Sendable {
 
   /// A frame reached the screen.
   ///
-  /// - Parameter timing: Where its time went.
-  func presented(_ timing: FrameTiming) {
+  /// - Parameters:
+  ///   - record: The frame.
+  ///   - timing: Where its time went.
+  /// - Returns: The lines it ends, of a gap or of a new picture's way to the screen, for a debug build's log.
+  @discardableResult
+  func presented(_ record: FrameRecord, _ timing: FrameTiming) -> [String] {
     counts.withLock { counts in
       counts.present.add(UInt64(max(0, timing.present / .nanoseconds(1))))
       counts.glass.add(UInt64(max(0, timing.glass / .nanoseconds(1))))
+      let run = counts.run ?? "-"
+      let gap = counts.gaps.shown(record, timing)
+      let crop = counts.crops.shown(record, at: timing.presentedAt)
+      return [gap.map { "run=\(run) side=gap \($0)" }, crop.map { "run=\(run) side=crop \($0)" }]
+        .compactMap { $0 }
     }
+  }
+
+  /// A viewport was told to the shared Mac.
+  ///
+  /// - Parameter now: Host time.
+  func asked(at now: UInt64) {
+    counts.withLock { $0.crops.asked(at: now) }
+  }
+
+  /// The shared Mac started a picture.
+  ///
+  /// - Parameters:
+  ///   - started: What it started.
+  ///   - now: Host time.
+  func started(_ started: StreamStarted, at now: UInt64) {
+    counts.withLock { $0.crops.started(started, at: now) }
+  }
+
+  /// Input went on the link.
+  ///
+  /// - Parameter age: How long it waited here since it was queued.
+  func inputSent(age: UInt64) {
+    counts.withLock { $0.input.add(age) }
   }
 
   /// The line for the second just ended, once a second has passed since the last line or, after a still spell, its
@@ -155,10 +200,13 @@ final class ViewerMeasure: Sendable {
     let stages =
       "transit=\(counts.transit.line) age=\(counts.age.line) queued=\(counts.queued.line) "
       + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
-      + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line)"
+      + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line) input=\(counts.input.line)"
     let kept = (offset: counts.offset, dropped: counts.dropped, clumps: counts.clumps)
+    let watches = (gaps: counts.gaps, crops: counts.crops)
     counts = Counts()
     counts.clumps = kept.clumps
+    counts.gaps = watches.gaps
+    counts.crops = watches.crops
     counts.run = run
     // The next line goes on from this one, so a frame shown after it is counted, and lines stay a second long.
     counts.since = now

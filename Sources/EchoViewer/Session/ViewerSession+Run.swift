@@ -112,6 +112,10 @@ extension ViewerSession {
 
   private nonisolated func sendInput(on link: Link) async throws(LinkError) {
     while let message = await outbox.next() {
+      if let sent = message.sent {
+        let now = HostTime.now()
+        measure.inputSent(age: now > sent ? now - sent : 0)
+      }
       try await link.input.send(message)
     }
   }
@@ -124,6 +128,7 @@ extension ViewerSession {
       while let message = asks.withLock({ $0.next() }) {
         if case .viewport = message {
           redraws.say()
+          measure.asked(at: HostTime.now())
         }
         try await link.control.send(message)
       }

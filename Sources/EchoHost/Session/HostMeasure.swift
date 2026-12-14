@@ -5,11 +5,20 @@ import EchoLink
 /// took it, how many still waited behind it, its quantizer, and what the schedule believed of the link meanwhile. Each
 /// stage is a ``Spread``, so a script adds the lines of a run up and reads its median and p95 from every frame.
 ///
+/// A debug build also logs each frame that was slow to leave (``slow(_:handing:handed:waiting:)``), by its generation
+/// and number, so the viewer's line for a gap that frame ended can be split into what waited here and what was on the
+/// path.
+///
 /// A run is named by the session's first frame (``RunName``), which the viewer reads from the same frame, so the two
 /// logs of one run are joined without anything more on the wire; a new session, as after a handover, is a new run.
 struct HostMeasure {
   private static let every: UInt64 = 1_000_000_000
   private static let kilobyte = 1_000
+  // A frame is slow to leave when it was this old as the link took it, or waited or was handed over this long.
+  private static let slowAge: UInt64 = 100_000_000
+  private static let slowStage: UInt64 = 50_000_000
+  // At most this many slow frames are told a line, so a stalled link fills no log.
+  private static let slowPerLine = 8
 
   /// The run's name, once its first frame has left.
   private(set) var run: String?
@@ -38,6 +47,7 @@ struct HostMeasure {
   private var droppedBefore = 0
   // How frames clumped as they left; a clump still leaving counts in the next line.
   private var clumps = Clumps()
+  private var slowTold = 0
 
   /// A frame the link took.
   ///
@@ -70,6 +80,39 @@ struct HostMeasure {
     slowest = min(slowest, notes.rate)
     fastest = max(fastest, notes.rate)
     inFlight = max(inFlight, notes.inFlight)
+  }
+
+  /// The fields of a frame the link took, when it was slow to leave: its generation and number, its stages here, how
+  /// many waited behind it and what was in flight. Nil when it wasn't, and past the most a line tells. A sharpening
+  /// step is slow only by its own wait or handing over.
+  ///
+  /// - Parameters:
+  ///   - frame: The frame.
+  ///   - handing: When handing it to the link began.
+  ///   - handed: When the link took it.
+  ///   - waiting: How many frames still waited behind it as it was taken.
+  /// - Returns: The fields, after the run's name.
+  mutating func slow(_ frame: EncodedFrame, handing: UInt64, handed: UInt64, waiting: Int) -> String? {
+    let notes = frame.notes
+    let wait = Self.span(frame.encodedAt, handing)
+    let handover = Self.span(handing, handed)
+    let age = Self.span(frame.capturedAt, handed)
+    // A sharpening step goes over an old capture, so its age says nothing of a wait.
+    let old = !frame.isSharpening && age >= Self.slowAge
+    guard old || wait >= Self.slowStage || handover >= Self.slowStage, slowTold < Self.slowPerLine,
+      let run
+    else {
+      return nil
+    }
+    slowTold += 1
+    let stages =
+      "held=\(Self.milliseconds(Self.span(frame.capturedAt, notes.encodeStarted))) "
+      + "encode=\(Self.milliseconds(Self.span(notes.encodeStarted, frame.encodedAt))) wait=\(Self.milliseconds(wait)) "
+      + "handing=\(Self.milliseconds(handover)) age=\(Self.milliseconds(age))"
+    return
+      "run=\(run) side=macframe gen=\(frame.generation) id=\(frame.id) key=\(frame.isKey ? 1 : 0) "
+      + "repair=\(frame.isSharpening ? 1 : 0) qp=\(frame.qp) kb=\(frame.bytes / Self.kilobyte) \(stages) "
+      + "behind=\(waiting) flight=\(notes.inFlight / Self.kilobyte) rate=\(notes.rate / Self.kilobyte)"
   }
 
   /// The line for the second just ended, once a second has passed since its first frame; nil until then.
@@ -119,6 +162,7 @@ struct HostMeasure {
 
   private mutating func clear() {
     droppedBefore = dropped
+    slowTold = 0
     since = nil
     frames = 0
     keys = 0
@@ -143,6 +187,10 @@ struct HostMeasure {
   // From one host time to a later one; none when the clocks' order is off.
   private static func span(_ from: UInt64, _ to: UInt64) -> UInt64 {
     to > from ? to - from : 0
+  }
+
+  private static func milliseconds(_ ns: UInt64) -> String {
+    "\(ns / 1_000_000)"
   }
 
   private static func milliseconds(_ ns: UInt64?) -> String {
