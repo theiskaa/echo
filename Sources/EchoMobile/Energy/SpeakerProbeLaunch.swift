@@ -1,13 +1,23 @@
 #if DEBUG
   import EchoViewer
   import Foundation
+  import Synchronization
 
   /// A debug build launched with `-speakerProbe <seconds>` checks this device's speaker alone as it starts: a made-up
   /// tone played silently for that long, and one line of what the speaker made of it logged. Read once from the
-  /// launch's arguments alone, so nothing kept in the defaults starts it.
+  /// launch's arguments alone, so nothing kept in the defaults starts it, and once a launch however many scenes open.
   enum SpeakerProbeLaunch {
-    /// Starts the check, if the launch asked for one.
+    private static let started = Mutex(false)
+
+    /// Starts the check, if the launch asked for one and it hasn't started yet.
     static func start() {
+      let first = started.withLock { started in
+        defer { started = true }
+        return !started
+      }
+      guard first else {
+        return
+      }
       let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
       let asked = (arguments["speakerProbe"] as? String)
         .flatMap(Int.init)

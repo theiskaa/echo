@@ -38,8 +38,7 @@
       let pulls = Mutex(Pulls())
       let heard = Mutex(Heard())
       let rate = Double(48_000)
-      let pull: SoundOutput.Pull = { chunk in
-        let frames = chunk.count / 2
+      let pull: SoundOutput.Pull = { chunk, frames in
         let now = DispatchTime.now().uptimeNanoseconds
         let first = pulls.withLock { pulls in
           if let last = pulls.last {
@@ -65,10 +64,15 @@
       guard await speaker.start() else {
         return "Speaker probe: the speaker didn't start"
       }
+      let began = ContinuousClock.now
       try? await Task.sleep(for: .seconds(seconds))
+      // Read while the session still runs as it played.
+      let device = Self.device()
+      let played = Int((ContinuousClock.now - began) / .milliseconds(1))
       await speaker.stop()
       let (made, asked) = (heard.withLock { $0 }, pulls.withLock { $0 })
-      return "Speaker probe: \(Self.device()); \(made.frames / 48) ms heard in \(made.buffers) buffers of up to "
+      return
+        "Speaker probe: \(device); \(made.frames / 48) ms heard of \(played) ms in \(made.buffers) buffers of up to "
         + "\(made.largestBuffer); \(made.gaps) gaps (\(made.gapFrames / 48) ms), \(made.clicks) clicks; "
         + "\(asked.count) pulls, longest between two \(asked.longest / 1_000_000) ms"
     }

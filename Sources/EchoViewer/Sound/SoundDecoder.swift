@@ -153,7 +153,7 @@ final class SoundDecoder {
     let channels = feed.channels
     return unsafe AVAudioSourceNode(format: format) { silent, _, frameCount, list in
       let frames = Int(frameCount)
-      feed.render(frames) { samples in
+      feed.render(frames) { samples, from, count in
         let planes = unsafe UnsafeMutableAudioBufferListPointer(list)
         for plane in 0..<min(planes.count, channels) {
           let buffer = unsafe planes[plane]
@@ -161,8 +161,8 @@ final class SoundDecoder {
             continue
           }
           let room = unsafe Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-          for frame in 0..<min(frames, room) {
-            unsafe data[frame] = samples[frame * channels + plane]
+          for frame in 0..<max(min(count, room - from), 0) {
+            unsafe data[from + frame] = samples[frame * channels + plane]
           }
         }
       }

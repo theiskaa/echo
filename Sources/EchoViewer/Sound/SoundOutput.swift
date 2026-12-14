@@ -1,9 +1,9 @@
 /// This device's speaker as the session's sound uses it: a seam, live through AVAudioEngine and faked in tests. It is
 /// opened only once the shared Mac set up sound for an ask, and nothing of it runs before or after. Opened, it asks for
-/// each chunk it plays, so the sound waiting is timed by the speaker's own clock.
+/// each chunk it plays, as many frames as it plays at once, so the sound waiting is timed by the speaker's own clock.
 public struct SoundOutput: Sendable {
-  /// Fills one chunk to play, interleaved; its length says how many frames.
-  public typealias Pull = @Sendable (_ chunk: inout [Float]) -> Void
+  /// Fills the first `frames` frames of a chunk to play, interleaved; the chunk holds at least that many.
+  public typealias Pull = @Sendable (_ chunk: inout [Float], _ frames: Int) -> Void
 
   /// Opens the speaker for sound of this many channels at 48 kHz, which pulls each chunk it plays and calls `ended`
   /// once if the output changes under it and it stops; nil when it can't.

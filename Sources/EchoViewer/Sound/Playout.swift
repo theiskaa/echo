@@ -11,8 +11,9 @@ struct Playout: Sendable {
   static let fade = 120
   /// How much faster or slower it plays to follow the other Mac's clock: a thousandth, under any pitch change heard.
   static let drift = 0.001
-  // How quickly the level it steers by follows the level now, a chunk at a time: over about half a second.
+  // How quickly the level it steers by follows the level now, for each 10 ms played: over about half a second.
   private static let smoothing = 0.02
+  private static let smoothingFrames = 480.0
 
   /// The channels, interleaved.
   let channels: Int
@@ -51,13 +52,19 @@ struct Playout: Sendable {
     samples.reserveCapacity((self.most + self.target) * self.channels)
   }
 
-  /// Aims to keep this many frames waiting from now, letting twice as many wait before the oldest goes: sound that
-  /// plays steers towards it, and sound that ran dry waits for it before it starts again.
+  /// Aims to keep this many frames waiting from now: sound that plays steers towards it, and sound that ran dry waits
+  /// for it before it starts again. Twice as many may wait before the oldest goes, but a lower aim never cuts what
+  /// already waits: that drains as it steers.
   ///
   /// - Parameter frames: The frames, 1 or more.
   mutating func aim(_ frames: Int) {
     target = max(frames, 1)
-    most = 2 * target
+    most = max(2 * target, min(most, level + target))
+  }
+
+  /// Whether sound plays now, rather than waiting for enough to start.
+  var isPlaying: Bool {
+    playing
   }
 
   /// The frames waiting to play.
@@ -112,14 +119,24 @@ struct Playout: Sendable {
   ///
   /// - Parameter chunk: The chunk to fill, interleaved; its length says how many frames.
   mutating func pull(into chunk: inout [Float]) {
-    let frames = chunk.count / channels
-    for index in chunk.indices {
+    pull(into: &chunk, frames: chunk.count / channels)
+  }
+
+  /// Fills the first frames of a chunk the speaker plays next, as ``pull(into:)`` does; what is after them is left.
+  ///
+  /// - Parameters:
+  ///   - chunk: The chunk to fill, interleaved.
+  ///   - frames: How many frames, at most what the chunk holds.
+  mutating func pull(into chunk: inout [Float], frames: Int) {
+    let frames = max(min(frames, chunk.count / channels), 0)
+    for index in 0..<(frames * channels) {
       chunk[index] = 0
     }
     guard frames > 0 else {
       return
     }
-    smoothed += Self.smoothing * (Double(level) - smoothed)
+    let weight = min(Self.smoothing * Double(frames) / Self.smoothingFrames, 1)
+    smoothed += weight * (Double(level) - smoothed)
     if !playing {
       guard level >= target || ending else {
         return
@@ -134,7 +151,7 @@ struct Playout: Sendable {
     let reads = Int(phase + Double(frames) * ratio)
     let furthest = Int(phase + Double(frames - 1) * ratio) + 1
     guard level > max(reads, furthest) else {
-      runDry(into: &chunk)
+      runDry(into: &chunk, frames: frames)
       return
     }
     for frame in 0..<frames {
@@ -158,8 +175,8 @@ struct Playout: Sendable {
   }
 
   // Plays what is left, fading it out, and waits for the target again.
-  private mutating func runDry(into chunk: inout [Float]) {
-    let left = min(level, chunk.count / channels)
+  private mutating func runDry(into chunk: inout [Float], frames: Int) {
+    let left = min(level, frames)
     for index in 0..<(left * channels) {
       chunk[index] = samples[start + index]
     }
@@ -186,9 +203,11 @@ struct Playout: Sendable {
   private mutating func steer() {
     let band = Double(target) / 4
     let off = smoothed - Double(target)
-    if abs(off) < band / 4 {
+    // Within a little of the target, or steering away from it once the target moved: plain speed again.
+    if abs(off) < band / 4 || (steering - 1) * off < 0 {
       steering = 1
-    } else if off > band {
+    }
+    if off > band {
       steering = 1 + Self.drift
     } else if off < -band {
       steering = 1 - Self.drift

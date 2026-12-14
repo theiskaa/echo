@@ -5,27 +5,47 @@ import Synchronization
 /// What one link's sound plays: the setup the shared Mac made, its queue, its decoder and what waits to play, from the
 /// moment a setup is prepared until it stops. A prepared setup plays nothing until it is told to, once its ready is
 /// committed, so nothing reaches the speaker before the person's ask is sure. The session's one datagram reader hands
-/// it each datagram, which is decoded there, and the speaker pulls each chunk of decoded sound on its own clock,
-/// never waiting on a decoder; a missing packet is given up ``reorderWait`` after a later one came. A missing packet,
-/// one that can't be decoded and one the decoder fails on each cost their time in silence, faded. How much waits to
-/// play follows how unevenly the packets arrive (``SoundJitter``).
+/// it each datagram, which is decoded there, and the speaker pulls decoded sound on its own clock, never waiting on a
+/// decoder or the queue: what waits to play has a lock of its own, held only to put sound in or take it out. A missing
+/// packet is given up ``reorderWait`` after a later one came, checked as packets arrive and every half of that wait
+/// between them. A missing packet, one that can't be decoded and one the decoder fails on each cost their time in
+/// silence, faded. How much waits to play follows how unevenly the packets arrive (``SoundJitter``) and how much the
+/// speaker plays at once.
 final class Hearing: Sendable {
   /// How long a packet waits for an earlier one before that one is given up: two of 10 ms.
   static let reorderWait = Duration.milliseconds(20)
 
+  // What the datagram reader works with: the queue, the decoder and the measure of the network.
   private struct Playing {
     let epoch: UInt32
     var queue: SoundQueue
     let decoder: SoundDecoder
-    var playout: Playout
     var jitter: SoundJitter
     var plays = false
     var tally = HearingTally()
   }
 
+  // What the speaker works with: the sound waiting to play, and the most it asked for at once.
+  private struct Waiting {
+    let epoch: UInt32
+    var playout: Playout
+    var rendering = 0
+  }
+
+  // A packet's worth of what the reader hands the speaker, in order.
+  private enum Step {
+    case sound([Float])
+    case gap(Int)
+    case end
+  }
+
   private let output: SoundOutput
   private let now: @Sendable () -> Duration
+  // Locked before ``waiting`` when both are; the speaker only ever locks ``waiting``.
   private let playing = Mutex<Playing?>(nil)
+  private let waiting = Mutex<Waiting?>(nil)
+  // Gives up missing packets while none arrive.
+  private let ticking = Mutex<Task<Void, Never>?>(nil)
   private let woken: AsyncStream<Void>
   private let wake: AsyncStream<Void>.Continuation
   private let sink = Mutex<SoundSink?>(nil)
@@ -76,29 +96,31 @@ final class Hearing: Sendable {
         epoch: epoch,
         queue: SoundQueue(epoch: epoch, depth: Self.depth(for: setup.profile), reorderWait: Self.reorderWait),
         decoder: decoder,
-        playout: Playout(channels: setup.profile.channels, target: jitter.aim, most: 2 * jitter.aim),
         jitter: jitter
       )
+      let playout = Playout(channels: setup.profile.channels, target: jitter.aim, most: 2 * jitter.aim)
+      waiting.withLock { $0 = Waiting(epoch: epoch, playout: playout) }
       return true
     }
     guard made else {
       return false
     }
-    let opened = await output.open(setup.profile.channels) { [weak self] chunk in
+    let opened = await output.open(setup.profile.channels) { [weak self] chunk, frames in
       // Once nothing plays here the speaker plays silence, never what it played before.
       guard let self else {
-        for index in chunk.indices {
-          chunk[index] = 0
-        }
+        Self.silent(&chunk)
         return
       }
-      self.pull(epoch, into: &chunk)
+      self.pull(epoch, into: &chunk, frames: frames)
     } _: { [weak self] in
       self?.silence(epoch)
       ended()
     }
     guard let opened else {
-      playing.withLock { $0 = nil }
+      playing.withLock { playing in
+        playing = nil
+        waiting.withLock { $0 = nil }
+      }
       return false
     }
     // Stopped meanwhile: the speaker just opened goes too.
@@ -107,6 +129,16 @@ final class Hearing: Sendable {
       return false
     }
     sink.withLock { $0 = opened }
+    // Unstructured: it ticks for the setup's life, and goes when the setup is silenced or stops.
+    let tick = Task { [weak self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: Self.reorderWait / 2)
+        guard let self, self.due(epoch) else {
+          return
+        }
+      }
+    }
+    ticking.withLock { $0 = tick }
     wake.yield()
     return true
   }
@@ -140,13 +172,35 @@ final class Hearing: Sendable {
       }
       playing = nil
       current.tally.arrived += 1
-      if packet.epoch == current.epoch {
-        current.jitter.arrived(captured: packet.firstSample, at: now)
-        current.playout.aim(current.jitter.aim)
-      }
+      let dropped = current.queue.dropped
       let pieces = current.queue.put(SoundPacketArrival(packet), at: now)
-      Self.play(pieces, in: &current)
+      // Only sound the queue took counts for the network's unevenness: not a copy, an old run or a quiet mark.
+      if packet.epoch == current.epoch, !packet.isQuiet, current.queue.dropped == dropped {
+        current.jitter.arrived(captured: packet.firstSample, at: now)
+      }
+      hand(Self.decode(pieces, in: &current), aim: current.jitter)
       playing = current
+    }
+  }
+
+  /// Gives up the packets that waited too long for a missing one, as no packet arrived to do it.
+  ///
+  /// - Parameter epoch: The setup's epoch.
+  /// - Returns: Whether the setup still plays here.
+  @discardableResult
+  func due(_ epoch: UInt32) -> Bool {
+    let now = now()
+    return playing.withLock { playing in
+      guard var current = playing, current.epoch == epoch else {
+        return false
+      }
+      guard current.plays else {
+        return true
+      }
+      playing = nil
+      hand(Self.decode(current.queue.due(at: now), in: &current), aim: current.jitter)
+      playing = current
+      return true
     }
   }
 
@@ -155,17 +209,19 @@ final class Hearing: Sendable {
   ///
   /// - Parameter epoch: The setup to silence; any when nil.
   func silence(_ epoch: UInt32? = nil) {
-    let silenced = playing.withLock { playing -> Playing? in
+    let silenced = playing.withLock { playing -> (Playing, Waiting?)? in
       guard let current = playing, epoch == nil || current.epoch == epoch else {
         return nil
       }
       playing = nil
-      return current
+      return (current, waiting.withLock { $0.take() })
     }
-    guard let silenced else {
+    guard let (silenced, left) = silenced else {
       return
     }
-    Self.log(silenced)
+    ticking.withLock { $0.take() }?
+      .cancel()
+    Self.log(silenced, left)
     guard let stopped = sink.withLock({ $0.take() }) else {
       return
     }
@@ -176,8 +232,13 @@ final class Hearing: Sendable {
 
   /// Stops playing, if anything plays, and logs what it heard; a speaker silenced before is waited for too.
   func stop() async {
-    if let ended = playing.withLock({ $0.take() }) {
-      Self.log(ended)
+    let ended = playing.withLock { playing in
+      (playing.take(), waiting.withLock { $0.take() })
+    }
+    ticking.withLock { $0.take() }?
+      .cancel()
+    if let stopped = ended.0 {
+      Self.log(stopped, ended.1)
     }
     let stopped = sink.withLock { $0.take() }
     await stopped?.stop()
@@ -187,10 +248,10 @@ final class Hearing: Sendable {
   /// What the setup playing now has done so far; nil while nothing plays.
   var counts: SoundCounts? {
     playing.withLock { playing in
-      guard let current = playing, current.plays else {
+      guard let current = playing, current.plays, let playout = waiting.withLock({ $0?.playout }) else {
         return nil
       }
-      return current.tally.counts(queue: current.queue, playout: current.playout)
+      return current.tally.counts(queue: current.queue, playout: playout)
     }
   }
 
@@ -204,59 +265,85 @@ final class Hearing: Sendable {
     return false
   }
 
-  // The speaker's next chunk, on its own thread: sound already decoded, never a decode. Silence once the setup is
+  // The speaker's next frames, on its own thread: sound already decoded, never a decode. Silence once the setup is
   // silenced or replaced.
-  private func pull(_ epoch: UInt32, into chunk: inout [Float]) {
-    let played = playing.withLock { playing -> Bool in
-      guard var current = playing, current.epoch == epoch else {
+  private func pull(_ epoch: UInt32, into chunk: inout [Float], frames: Int) {
+    let played = waiting.withLock { waiting -> Bool in
+      guard var current = waiting, current.epoch == epoch else {
         return false
       }
-      playing = nil
-      current.playout.pull(into: &chunk)
-      playing = current
+      waiting = nil
+      current.rendering = max(current.rendering, frames)
+      current.playout.pull(into: &chunk, frames: frames)
+      waiting = current
       return true
     }
     if !played {
-      for index in chunk.indices {
-        chunk[index] = 0
+      Self.silent(&chunk)
+    }
+  }
+
+  // Hands the speaker what was decoded, in order, and how much should wait now.
+  private func hand(_ steps: [Step], aim jitter: SoundJitter) {
+    waiting.withLock { waiting in
+      guard var current = waiting else {
+        return
       }
+      waiting = nil
+      current.playout.aim(jitter.aim(rendering: current.rendering))
+      for step in steps {
+        switch step {
+        case .sound(let samples):
+          current.playout.push(samples)
+        case .gap(let frames):
+          current.playout.gap(frames)
+        case .end:
+          current.playout.end()
+        }
+      }
+      waiting = current
+    }
+  }
+
+  // Silence for the speaker: all the chunk holds, so at least the frames it asked for.
+  private static func silent(_ chunk: inout [Float]) {
+    for index in chunk.indices {
+      chunk[index] = 0
     }
   }
 
   // What one setup heard, in counts alone, once it stops playing.
-  private static func log(_ ended: Playing) {
-    guard ended.plays else {
+  private static func log(_ ended: Playing, _ left: Waiting?) {
+    guard ended.plays, let playout = left?.playout else {
       return
     }
-    let line = ended.tally.logLine(queue: ended.queue, playout: ended.playout.counts)
+    let line = ended.tally.logLine(queue: ended.queue, playout: playout.counts)
     Log.sound.notice("Heard: \(line, privacy: .public)")
   }
 
   // Each piece in order: sound decoded, a packet's time of silence for one missing or that couldn't be decoded, and
   // at silence an end, after which the decoder starts afresh.
-  private static func play(_ pieces: [SoundPiece], in current: inout Playing) {
+  private static func decode(_ pieces: [SoundPiece], in current: inout Playing) -> [Step] {
     let frames = current.decoder.frames
+    var steps: [Step] = []
     for piece in pieces {
       switch piece {
       case .sound(let opus):
         guard let samples = current.decoder.decode(opus) else {
           current.tally.undecoded += 1
-          current.playout.gap(frames)
+          steps.append(.gap(frames))
           continue
         }
         // A packet the decoder took but gave nothing for, as at a run's start, still costs its time.
-        if samples.isEmpty {
-          current.playout.gap(frames)
-        } else {
-          current.playout.push(samples)
-        }
+        steps.append(samples.isEmpty ? .gap(frames) : .sound(samples))
       case .missing:
         current.tally.missing += 1
-        current.playout.gap(frames)
+        steps.append(.gap(frames))
       case .quiet:
-        current.playout.end()
+        steps.append(.end)
         current.decoder.reset()
       }
     }
+    return steps
   }
 }

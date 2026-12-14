@@ -31,7 +31,7 @@ struct HearingTests {
           return sounding
         }
         var chunk = [Float](repeating: 0, count: 960)
-        pull(&chunk)
+        pull(&chunk, 480)
         sounding +=
           stride(from: 0, to: chunk.count, by: 2)
           .filter { chunk[$0] != 0 }

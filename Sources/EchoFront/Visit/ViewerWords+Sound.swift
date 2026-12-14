@@ -67,10 +67,11 @@ extension ViewerWords {
 
   static func soundCounts(_ counts: SoundCounts) -> String {
     let (waiting, target, dry) = (counts.waiting, counts.target, counts.underruns)
-    let (cut, late, filled) = (counts.trimmed, counts.late, counts.concealed)
+    let (cut, dropped, filled) = (counts.trimmed, counts.dropped, counts.concealed)
     return String(
-      localized: "\(waiting)/\(target) ms · \(dry) dry · \(cut) ms cut · \(late) late · \(filled) ms filled",
-      comment: "Stats, debug builds: sound waiting of its aim, times it ran dry, sound cut, late packets, gaps filled"
+      localized: "\(waiting)/\(target) ms · \(dry) dry · \(cut) ms cut · \(dropped) dropped · \(filled) ms filled",
+      comment:
+        "Stats, debug builds: sound waiting of its aim, times it ran dry, sound cut, packets dropped, gaps filled"
     )
   }
 }

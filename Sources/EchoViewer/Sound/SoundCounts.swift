@@ -12,7 +12,7 @@ public struct SoundCounts: Sendable, Equatable {
   /// Milliseconds of the oldest sound dropped, as too much waited.
   public var trimmed = 0
   /// Packets dropped: later than their turn, a second copy, or of another setup.
-  public var late = 0
+  public var dropped = 0
   /// Milliseconds of silence played in a missing or undecodable packet's place.
   public var concealed = 0
 
@@ -21,7 +21,7 @@ public struct SoundCounts: Sendable, Equatable {
 
   /// The counts as the log shows them.
   var logLine: String {
-    "\(waiting) ms waiting of \(target) ms, \(arrived) arrived, \(late) late; \(underruns) underruns, "
+    "\(waiting) ms waiting of \(target) ms, \(arrived) arrived, \(dropped) dropped; \(underruns) underruns, "
       + "\(concealed) ms concealed, \(trimmed) ms trimmed"
   }
 }

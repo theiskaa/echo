@@ -32,7 +32,7 @@ struct HearingPlaybackTests {
           return heard
         }
         var chunk = [Float](repeating: 0, count: 960)
-        pull(&chunk)
+        pull(&chunk, 480)
         heard += stride(from: 0, to: chunk.count, by: 2)
           .map { chunk[$0] }
       }
@@ -122,6 +122,28 @@ struct HearingPlaybackTests {
     let counts = try #require(hearing.counts)
     #expect(counts.underruns == 1)
     #expect(counts.trimmed == 0)
+    await hearing.stop()
+  }
+
+  @Test("a packet missing just as the link pauses is given up 20 ms on, though no later packet comes to do it")
+  func givesUpWhilePaused() async throws {
+    let (setup, datagrams) = try Self.packets(40, profile: .tailnet)
+    let speaker = Speaker()
+    let clock = Mutex(Duration.zero)
+    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
+    #expect(await hearing.prepare(setup) {})
+    #expect(hearing.play(7))
+    // The first ten arrive on time, the eleventh is lost, the twelfth arrives and then nothing for 100 ms.
+    for index in 0..<12 where index != 10 {
+      clock.withLock { $0 = .milliseconds(index * 20) }
+      hearing.take(datagrams[index])
+    }
+    for millisecond in stride(from: 240, to: 340, by: 10) {
+      clock.withLock { $0 = .milliseconds(millisecond) }
+      hearing.due(7)
+    }
+    let counts = try #require(hearing.counts)
+    #expect(counts.concealed == 20)
     await hearing.stop()
   }
 }

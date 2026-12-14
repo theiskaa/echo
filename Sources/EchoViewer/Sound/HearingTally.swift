@@ -35,7 +35,7 @@ struct HearingTally: Sendable, Equatable {
     counts.arrived = arrived
     counts.underruns = playout.counts.underruns
     counts.trimmed = ms(playout.counts.trimmed)
-    counts.late = queue.dropped
+    counts.dropped = queue.dropped
     counts.concealed = ms(playout.counts.concealed)
     return counts
   }

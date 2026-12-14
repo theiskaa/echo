@@ -52,4 +52,33 @@ struct SoundJitterTests {
     #expect(jitter.aim > raised - 48 * 10)
     #expect(jitter.aim > SoundJitter.least)
   }
+
+  @Test("a stall before a long silence is forgotten by the time sound comes again")
+  func forgetsOverSilence() {
+    var jitter = SoundJitter(packetFrames: 960)
+    Self.arrive(&jitter, packets: 0..<100)
+    Self.arrive(&jitter, packets: 100..<101) { _ in 100 }
+    #expect(jitter.aim > SoundJitter.least)
+    // Two minutes on, a steady second.
+    Self.arrive(&jitter, packets: 6_100..<6_150)
+    #expect(jitter.aim == SoundJitter.least)
+  }
+
+  @Test("capture times anywhere on the other Mac's clock, even at its ends, keep the aim within its bounds")
+  func extremeTimes() {
+    var jitter = SoundJitter(packetFrames: 960)
+    for captured in [UInt64.max, 0, UInt64(Int64.max), UInt64(Int64.max) + 1, 1] {
+      jitter.arrived(captured: captured, at: .milliseconds(5))
+    }
+    #expect(jitter.aim >= SoundJitter.least)
+    #expect(jitter.aim <= SoundJitter.most)
+  }
+
+  @Test("a speaker that plays much at once has that much, a packet and the spare waiting, up to 150 ms")
+  func rendering() {
+    let jitter = SoundJitter(packetFrames: 960)
+    #expect(jitter.aim(rendering: 1_024) == SoundJitter.least)
+    #expect(jitter.aim(rendering: 4_096) == 4_096 + 960 + SoundJitter.spare)
+    #expect(jitter.aim(rendering: 9_000) == SoundJitter.most)
+  }
 }

@@ -41,7 +41,7 @@ struct SoundTests {
         return
       }
       var chunk = [Float](repeating: 0, count: 480 * channels)
-      pull(&chunk)
+      pull(&chunk, 480)
       let sounding = stride(from: 0, to: chunk.count, by: channels)
         .filter { chunk[$0] != 0 }
         .count

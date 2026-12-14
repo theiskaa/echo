@@ -193,4 +193,36 @@ struct PlayoutTests {
         .contains { $0 != 0 }
     )
   }
+
+  @Test("a target raised past what waits while it plays fast stops it speeding up, so nothing more drains")
+  func raisedWhileSteering() {
+    var playout = Playout(channels: 1, target: 2_880, most: 20_000)
+    playout.push(Self.tone(4_800))
+    var chunk = [Float](repeating: 0, count: 480)
+    var from = 4_800
+    // Long enough for its smoothed level to settle 40 ms above the target, so it plays a little fast.
+    for _ in 0..<400 {
+      playout.push(Self.tone(480, from: from))
+      from += 480
+      playout.pull(into: &chunk)
+    }
+    playout.aim(playout.level + 1_200)
+    let before = playout.level
+    for _ in 0..<300 {
+      playout.push(Self.tone(480, from: from))
+      from += 480
+      playout.pull(into: &chunk)
+    }
+    #expect(playout.level >= before)
+  }
+
+  @Test("a lower aim never cuts what already waits")
+  func lowerAimKeeps() {
+    var playout = Playout(channels: 1, target: 7_200, most: 14_400)
+    playout.push(Self.tone(12_000))
+    playout.aim(2_880)
+    playout.push(Self.tone(480, from: 12_000))
+    #expect(playout.counts.trimmed == 0)
+    #expect(playout.level == 12_480)
+  }
 }

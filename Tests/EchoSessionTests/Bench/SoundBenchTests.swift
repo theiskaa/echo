@@ -38,7 +38,8 @@
         ("wired", run(.wired, delay: 1)),
         ("wifi", run(.wifi, delay: 3, jitter: 8, stalls: (every: 2, most: 90))),
         ("wifi-busy", run(.wifi, delay: 3, jitter: 8, stalls: (every: 2, most: 90), rate: 3_000_000, plan: busy)),
-        ("relayed", run(.other, delay: 68, jitter: 15, stalls: (every: 3, most: 150))),
+        // An address of no known kind, as a far relayed path reads: the poor path's sound.
+        ("far", run(.other, delay: 68, jitter: 15, stalls: (every: 3, most: 150))),
       ]
     }
 
@@ -53,7 +54,8 @@
         _ = try await run.run()
         let heard = try #require(run.sound?.outcome())
         Self.write(Self.line(arm: arm, link: name, heard))
-        #expect(heard.seconds > 0)
+        // Heard for nearly the whole run, so a run that never played or stopped early doesn't pass.
+        #expect(heard.seconds > 0.9 * Double(seconds))
       }
     }
 
@@ -61,11 +63,11 @@
       let counts = heard.counts
       let fields: [String] = [
         arm, link, String(format: "%.1f s", heard.seconds), "gaps \(heard.gaps)",
-        String(format: "%.0f ms silent", heard.gapMilliseconds), "clicks \(heard.clicks)",
+        String(format: "%.0f ms silent", heard.gapMilliseconds), "clicks \(heard.clicks)", "missed \(heard.missed)",
         "underruns \(counts.map { String($0.underruns) } ?? "-")",
         "trimmed \(counts.map { String($0.trimmed) } ?? "-") ms",
         "concealed \(counts.map { String($0.concealed) } ?? "-") ms",
-        "late \(counts.map { String($0.late) } ?? "-")",
+        "dropped \(counts.map { String($0.dropped) } ?? "-")",
         "arrived \(counts.map { String($0.arrived) } ?? "-")",
         "waiting \(counts.map { "\($0.waiting)/\($0.target)" } ?? "-") ms",
       ]

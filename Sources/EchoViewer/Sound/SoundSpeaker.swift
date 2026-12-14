@@ -46,6 +46,8 @@ actor SoundSpeaker {
   }
 
   #if DEBUG
+    // How much a debug build's check takes at a time: about 170 ms, within what a tap takes.
+    private static let tapFrames: AVAudioFrameCount = 8_192
     // What a debug build's check of the device hears, which also makes the speaker silent.
     private var heard: (@Sendable (AVAudioPCMBuffer) -> Void)?
 
@@ -83,7 +85,7 @@ actor SoundSpeaker {
       #if DEBUG
         if let heard {
           engine.mainMixerNode.outputVolume = 0
-          source.installTap(onBus: 0, bufferSize: AVAudioFrameCount(SoundFeed.mostFrames), format: format) {
+          source.installTap(onBus: 0, bufferSize: Self.tapFrames, format: nil) {
             buffer,
             _ in
             heard(buffer)

@@ -219,6 +219,10 @@ extension ViewerSession {
     }
     let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.pictureVisible, $0.screenQuiet) }
     let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: pictureVisible, quietAfter: quiet)
+    // Counts kept while the stats are hidden would show a sound already stopped when they open again.
+    if !showsStats, watching?.soundCounts != nil {
+      watching?.soundCounts = nil
+    }
     guard showsStats || flipped else {
       return
     }

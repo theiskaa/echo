@@ -122,11 +122,12 @@
       }
       try await clock.sleep(for: .seconds(1))
       if sound != nil {
-        // The press counts once the session reads its picture as live; asked again until sound plays.
-        for _ in 0..<50 where viewer.soundCounts == nil {
+        // The press counts once the session reads its picture as live; asked again until sound arrives.
+        for _ in 0..<50 where (viewer.soundCounts?.arrived ?? 0) == 0 {
           viewer.wantSound(true)
           try await clock.sleep(for: .milliseconds(200))
         }
+        sound?.begin()
       }
       relay?.begin()
       let before = Self.cpu()
