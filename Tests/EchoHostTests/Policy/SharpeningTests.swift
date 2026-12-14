@@ -19,6 +19,17 @@ struct SharpeningTests {
     #expect(sharpening.coarse == nil)
   }
 
+  @Test("a caret blinking at the coarse parts' quantizer leaves the second's wait for the finest running")
+  func caretKeepsWait() {
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 30, area: screen / 2, of: screen, at: 0)
+    sharpening.sent(qp: 30, area: 40 * 40, of: screen, at: second / 2, small: true)
+    #expect(sharpening.coarseAt == 0)
+    sharpening.sent(qp: 34, area: 40 * 40, of: screen, at: second, small: true)
+    #expect(sharpening.coarseAt == second)
+    #expect(sharpening.coarse?.qp == 34)
+  }
+
   @Test("a coarse still picture is sharpened to QP 22, each step the finest within 150 ms of the link")
   func toSharp() {
     var quality = QualityRule()

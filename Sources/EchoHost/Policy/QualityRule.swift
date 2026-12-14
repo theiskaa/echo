@@ -73,13 +73,21 @@ struct QualityRule {
     bytesPerSecond: Int
   ) -> (qp: UInt8, refines: (qp: UInt8, area: Int)?) {
     let alone = qp(changed: changed, bytesPerSecond: bytesPerSecond)
-    guard let coarse, predicted(changed: changed, qp: Self.finest) <= Self.alwaysSharp, coarse.qp > Self.finest else {
+    guard let coarse, isSmall(changed: changed), coarse.qp > Self.finest else {
       return (alone, nil)
     }
     let budget = Double(bytesPerSecond) * Double(Sharpening.stepBudget) / 1_000_000_000
     let range = Self.finest...coarse.qp
     let qp = range.first { predicted(changed: changed, qp: $0, over: coarse) <= budget } ?? coarse.qp
     return (qp, qp < coarse.qp ? coarse : nil)
+  }
+
+  /// Whether a change is small, a typed letter or the caret: one that goes at the finest whatever the link.
+  ///
+  /// - Parameter changed: The pixels that changed.
+  /// - Returns: Whether it is.
+  func isSmall(changed: Int) -> Bool {
+    predicted(changed: changed, qp: Self.finest) <= Self.alwaysSharp
   }
 
   /// The predicted size of a new picture over one whose parts went coarser: the parts coarser than it are made as fine.

@@ -270,6 +270,7 @@ struct FrameSchedule {
       sharpening.stepped(to: qp, at: lastStep ?? at)
     } else {
       let area = key ? pixels : changed
+      let small = !key && quality.isSmall(changed: changed)
       // A key frame costs more than changes over the same area; it would teach the cost of something else. A picture
       // that went over coarse parts finer covered them too.
       if !key {
@@ -278,7 +279,7 @@ struct FrameSchedule {
       if refining > 0 {
         sharpening.refined(to: qp)
       }
-      sharpening.sent(qp: qp, area: area, of: pixels, at: at)
+      sharpening.sent(qp: qp, area: area, of: pixels, at: at, small: small)
     }
     refining = 0
   }

@@ -32,22 +32,28 @@ struct Sharpening {
   private var settled = false
 
   /// A new picture went at `qp`, covering `area` pixels; coarse parts add up, sharp ones leave earlier coarse parts
-  /// coarse.
+  /// coarse. A small change, a typed letter or the caret, no coarser than the coarse parts already are, leaves the wait
+  /// for the finest running: a caret blinking at the coarse parts' quantizer would otherwise hold it back for good.
   ///
   /// - Parameters:
   ///   - qp: Its quantizer.
   ///   - area: The pixels it changed.
   ///   - pixels: The whole picture's pixels.
   ///   - at: When it went.
-  mutating func sent(qp: UInt8, area: Int, of pixels: Int, at: UInt64) {
+  ///   - small: Whether it was a small change.
+  mutating func sent(qp: UInt8, area: Int, of pixels: Int, at: UInt64, small: Bool = false) {
     guard qp > Self.sharp else {
+      return
+    }
+    // Parts already sharpened to QP 22 stay out: only the new coarse area needs going over again.
+    let earlier: (qp: UInt8, area: Int) = coarse.flatMap { $0.qp > Self.sharp ? $0 : nil } ?? (qp, 0)
+    let older = earlier.area > 0
+    coarse = (max(qp, earlier.qp), min(pixels, earlier.area + area))
+    guard !small || !older || qp > earlier.qp else {
       return
     }
     coarseAt = at
     settled = false
-    // Parts already sharpened to QP 22 stay out: only the new coarse area needs going over again.
-    let earlier: (qp: UInt8, area: Int) = coarse.flatMap { $0.qp > Self.sharp ? $0 : nil } ?? (qp, 0)
-    coarse = (max(qp, earlier.qp), min(pixels, earlier.area + area))
   }
 
   /// A new picture went at `qp`, finer than the coarse parts: the encoder made them as fine as it, so they are now that
