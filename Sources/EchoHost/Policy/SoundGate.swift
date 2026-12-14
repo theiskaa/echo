@@ -1,8 +1,8 @@
 import EchoWire
 
-/// Whether a viewer hears this Mac's sound: only when it asked, the person here lets it, the screen is known to be
-/// unlocked, and the link carries datagrams. Nothing else opens it, and an ask that comes before the lock is read waits
-/// for it.
+/// Whether a viewer hears this Mac's sound: only when it asked, the person here lets it, and the screen is known to be
+/// unlocked with this account in front. An ask that comes before the lock is read waits for it. Whether the link
+/// carries datagrams is asked only after a yes, so an ask that is off or denied never opens the channel.
 enum SoundGate {
   /// What a viewer's ask comes to.
   enum Verdict: Equatable {
@@ -10,11 +10,9 @@ enum SoundGate {
     case off
     /// It may not hear this Mac now.
     case denied
-    /// It can't, as on a link without datagrams.
-    case unavailable
     /// Not yet: the lock isn't read.
     case wait
-    /// It hears the sound, in this profile.
+    /// It may hear the sound, in this profile, once the link is found to carry it.
     case listen(SoundProfile)
   }
 
@@ -22,11 +20,10 @@ enum SoundGate {
   ///
   /// - Parameters:
   ///   - asked: The profile the viewer asked for; none to stop.
-  ///   - locked: Whether the screen is locked; nil before it was read.
+  ///   - locked: Whether the screen is locked or another account is in front; nil before it was read.
   ///   - allowed: Whether the person here lets this viewer hear the Mac.
-  ///   - carries: Whether the link carries datagrams.
   /// - Returns: The verdict.
-  static func verdict(asked: SoundProfile?, locked: Bool?, allowed: Bool, carries: Bool) -> Verdict {
+  static func verdict(asked: SoundProfile?, locked: Bool?, allowed: Bool) -> Verdict {
     guard let asked else {
       return .off
     }
@@ -36,6 +33,6 @@ enum SoundGate {
     guard allowed, !locked else {
       return .denied
     }
-    return carries ? .listen(asked) : .unavailable
+    return .listen(asked)
   }
 }

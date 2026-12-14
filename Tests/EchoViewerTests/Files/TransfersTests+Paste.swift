@@ -8,6 +8,11 @@ import Testing
 @testable import EchoViewer
 
 extension TransfersTests {
+  // Waits until the session serves: a paste made before fails at once, as it would land late, and no stream opens.
+  private static func served(_ transfers: Transfers) async {
+    await eventually { transfers.isServing }
+  }
+
   @Test("a paste made while no session serves fails at once, as it would land late")
   func pastesFail() async throws {
     let reports = Told<TransferReport>()
@@ -24,6 +29,7 @@ extension TransfersTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
+    await Self.served(transfers)
     async let step = transfers.paste(picture: Data("png".utf8), named: "Picture.png")
     let offer = try await Self.land(try #require(await streams.next()), as: .onClipboard)
     #expect(offer?.purpose == .pastedPicture && offer?.bytes == 3)
@@ -46,6 +52,7 @@ extension TransfersTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
+    await Self.served(transfers)
     let step = Task { await transfers.paste([URL(filePath: "/d/b.txt")]) }
     let offer = try await Self.land(try #require(await streams.next()), as: .onClipboard) {
       await eventually { clock.sleeping == 1 }

@@ -4,77 +4,108 @@ import EchoWire
 // Hearing the shared Mac: asked only when the person presses, and every link starts silent.
 extension ViewerSession {
   /// Asks to hear what the shared Mac plays, or stops. Every link starts silent, and only the person's press asks:
-  /// nothing about connecting, control or the window does, and a press while no link runs is dropped. A Mac that can't
-  /// send sound, or won't now, leaves the session silent and says why in ``Watching/sound``.
+  /// nothing about connecting, control or the window does, and a press while no link runs is dropped. A stop silences
+  /// what plays here at once, before the Mac hears of it. A Mac that can't send sound, or won't now, leaves the
+  /// session silent and says why in ``Watching/sound``.
   ///
   /// - Parameter wanted: True to hear it, false to stop.
   public nonisolated func wantSound(_ wanted: Bool) {
-    hearSound(.pressed(wanted))
-  }
-
-  /// The speaker was pressed: hears the shared Mac when nothing is asked on the running link, else stops. Unlike
-  /// ``wantSound(_:)``, this goes by where the link's own ask stands, not by what the window last showed, which may
-  /// still be an earlier link's.
-  public nonisolated func toggleSound() {
-    hearSound(.toggled)
+    // A press to hear counts only beside this session's live picture, so one made over an earlier picture never
+    // reaches a link that replaced it.
+    guard !wanted || soundMayPlay.withLock({ $0 }) else {
+      return
+    }
+    let held = sound.withLock { $0 }
+    if !wanted {
+      held?.hearing.silence()
+    }
+    held?.line.yield(.pressed(wanted))
   }
 
   nonisolated func hearSound(_ event: SoundEvent) {
-    let line = soundLine.withLock { $0 }
-    line?.yield(event)
+    let held = sound.withLock { $0 }
+    held?.line.yield(event)
   }
 
   /// The link's sound, for its life: the person's asks, the Mac's answers, the bounded wait for each, and the decoder
-  /// and speaker made only once the Mac set sound up. A setup made ready is taken in behind whatever came while it was
-  /// made, so a mute meanwhile is never followed by a ready. Nothing runs while nothing is asked, and it all stops with
-  /// the link.
+  /// and speaker made only once the Mac set sound up. What it says to the Mac goes through `outgoing`, in order, so
+  /// no wait on the link holds up a mute, and each wait for the Mac's word starts before what it waits on is said. A
+  /// setup made ready is taken in behind whatever came while it was made, so a mute meanwhile is never followed by a
+  /// ready. Nothing runs while nothing is asked, and it all stops with the link.
   ///
   /// - Parameters:
   ///   - link: The session's link.
   ///   - sounds: What the link's sound hears.
   ///   - line: Where it tells itself what it learned.
+  ///   - outgoing: Where what it has the link do goes.
   ///   - hearing: What plays it.
-  /// - Throws: ``LinkError`` when the link ends.
   nonisolated func listen(
     _ link: Link,
     _ sounds: AsyncStream<SoundEvent>,
     telling line: AsyncStream<SoundEvent>.Continuation,
+    outgoing: AsyncStream<SoundErrand>.Continuation,
     hearing: Hearing
-  ) async throws(LinkError) {
+  ) async {
     let profile = SoundRoute.profile(interface: link.interface, overTailnet: link.tally.isOverTailnet)
     var ask = SoundAsk()
     var timer: Task<Void, Never>?
     defer { timer?.cancel() }
-    do throws(LinkError) {
-      for await event in sounds {
-        let waited = ask.waitingOn
-        let steps = ask.take(event, asking: profile)
-        if steps.silence {
-          await hearing.stop()
-        }
-        if let setup = steps.prepare {
-          let request = ask.request
-          let ready = await hearing.prepare(setup) { line.yield(.pressed(false)) }
-          let opened = ready ? await link.datagrams.open() : false
-          if !opened {
-            await hearing.stop()
-          }
-          line.yield(.prepared(request: request, epoch: opened ? setup.epoch : nil))
-        }
-        for message in steps.send {
-          try await link.control.send(message)
-        }
-        if ask.waitingOn != waited {
-          timer?.cancel()
-          timer = ask.waitingOn.map { Self.time($0, on: clock, telling: line) }
-        }
-        await soundStood(ask.standing)
+    for await event in sounds {
+      let waited = ask.waitingOn
+      let steps = ask.take(event, asking: profile)
+      if steps.silence {
+        await hearing.stop()
       }
-    } catch {
-      await hearing.stop()
-      throw error
+      if ask.waitingOn != waited {
+        timer?.cancel()
+        timer = ask.waitingOn.map { Self.time($0, lasting: ask.waitLasts, on: clock, telling: line) }
+      }
+      if let setup = steps.prepare {
+        let request = ask.request
+        let ready = await hearing.prepare(setup) { line.yield(.outputEnded(epoch: setup.epoch)) }
+        line.yield(.prepared(request: request, epoch: setup.epoch, ready: ready))
+      }
+      if steps.open {
+        outgoing.yield(.openChannel)
+      }
+      if let epoch = steps.play, let message = steps.send {
+        outgoing.yield(.ready(message, epoch: epoch))
+      } else if let message = steps.send {
+        outgoing.yield(.say(message))
+      }
+      await soundStood(ask.standing)
     }
     await hearing.stop()
+  }
+
+  /// Does what the link's sound has the link do, in order: opens the datagram channel, saying whether it opened, and
+  /// says its messages to the Mac. A ready is said only for the setup still prepared as its turn comes, which plays
+  /// from then.
+  ///
+  /// - Parameters:
+  ///   - link: The session's link.
+  ///   - errands: What to do.
+  ///   - hearing: What plays the link's sound.
+  ///   - line: Where the link's sound hears whether the channel opened.
+  /// - Throws: ``LinkError`` when the link ends.
+  nonisolated func runErrands(
+    _ link: Link,
+    _ errands: AsyncStream<SoundErrand>,
+    hearing: Hearing,
+    telling line: AsyncStream<SoundEvent>.Continuation
+  ) async throws(LinkError) {
+    for await errand in errands {
+      switch errand {
+      case .openChannel:
+        line.yield(.opened(await link.datagrams.open()))
+      case .say(let message):
+        try await link.control.send(message)
+      case .ready(let message, let epoch):
+        if hearing.play(epoch) {
+          try await link.control.send(message)
+        }
+      }
+    }
   }
 
   /// The link's one datagram reader, which starts at its first setup, so nothing is read while nothing is asked, and
@@ -90,7 +121,7 @@ extension ViewerSession {
       return
     }
     while let datagram = try? await link.datagrams.receive() {
-      await hearing.take(datagram)
+      hearing.take(datagram)
     }
     line.yield(.unheard)
   }
@@ -99,13 +130,14 @@ extension ViewerSession {
   // answer came or another wait began. Cancelled as soon as it no longer counts.
   private nonisolated static func time(
     _ wait: UInt32,
+    lasting: Duration,
     on clock: any Clock<Duration>,
     telling line: AsyncStream<SoundEvent>.Continuation
   ) -> Task<Void, Never> {
     // Unstructured: one wait at a time, cancelled by the link's sound as soon as the Mac's word comes, another wait
     // begins or the link ends, so nothing keeps running while sound is muted.
     Task {
-      guard (try? await clock.sleep(for: SoundAsk.answerLimit)) != nil else {
+      guard (try? await clock.sleep(for: lasting)) != nil else {
         return
       }
       line.yield(.noAnswer(wait))

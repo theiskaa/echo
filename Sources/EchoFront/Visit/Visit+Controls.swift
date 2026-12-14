@@ -56,8 +56,8 @@ extension Visit {
       files?.cancel()
     case .bringFiles:
       files?.bring(since: input?.count ?? 0)
-    case .toggleSound:
-      session?.toggleSound()
+    case .wantSound(let wanted):
+      session?.wantSound(wanted)
     }
   }
 

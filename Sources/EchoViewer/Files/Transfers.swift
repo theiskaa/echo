@@ -125,6 +125,11 @@ public actor Transfers {
     pacing.heard(roundTrip, at: at)
   }
 
+  /// Whether a session serves now, so a paste may go.
+  nonisolated var isServing: Bool {
+    queue.withLock { $0.serving }
+  }
+
   /// Sends what is dropped on the link of one session, until it is cancelled or its link ends: first the word that a
   /// drop the last link cut was cancelled, if one was, which waits up to the other Mac's lingering; then a drop the
   /// last link cut, taken up where it stopped. Then pastes still waiting fail, as one landing late could overwrite a

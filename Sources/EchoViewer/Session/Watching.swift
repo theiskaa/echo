@@ -71,6 +71,13 @@ public struct Watching: Equatable, Sendable {
     self.interface = interface
   }
 
+  /// Whether the Mac's sound may play beside its picture: only while a display's picture runs, not while there is
+  /// none, it is tried again, the Mac's screen is locked, its picture stopped or this Mac can't decode it, it has gone
+  /// quiet, or the session ended. The speaker itself shows only once the picture is drawn.
+  public var soundMayPlay: Bool {
+    display != nil && !retrying && !locked && pictureProblem == nil && !cantDecode && !silent && !ended
+  }
+
   /// Takes in a notice from the Mac.
   public mutating func note(_ notice: Notice) {
     switch notice {

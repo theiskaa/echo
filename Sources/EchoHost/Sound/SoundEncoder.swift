@@ -2,31 +2,30 @@ import AudioToolbox
 import EchoWire
 import Foundation
 
-/// Apple's Opus encoder for one profile, used only on the sound's capture queue: it takes what the Mac plays as it
-/// comes, 48 kHz float samples, makes a packet each time a packet's worth is in, and marks the moment it falls silent,
-/// after which nothing is made until it plays again.
+/// Apple's Opus encoder for one profile, used only on the sound's capture queue: one packet's samples, 48 kHz floats
+/// interleaved, in, one Opus packet out.
 ///
-/// Unsafe: Audio Toolbox reads and writes through C pointers. The input and output buffers are this encoder's own,
-/// allocated once at their largest and freed with it. The converter may read what it was handed until it asks again,
-/// so the input is two buffers taken in turn: the one written is never the one last handed over.
+/// Unsafe: Audio Toolbox reads and writes through C pointers. The input handed over and the output buffer are this
+/// encoder's own, allocated once at their largest and freed with it. The converter may read what it was handed until it
+/// asks again, so the input handed over is written only inside its call for input, the one moment the converter is
+/// done with the last: nothing else writes it, whether a fill asks for input or not, and whether it then succeeds or
+/// fails. What it made is read only within the bytes the converter says it wrote.
 @safe
-final class SoundEncoder {
-  // What a call for input says when it has handed over its packet: none now, rather than the end of the sound.
-  private static let handedOver: OSStatus = 1
+final class SoundEncoder: SoundCodec {
+  // What a call for input says when it has nothing more: none now, rather than the end of the sound.
+  private static let noneNow: OSStatus = 1
 
   /// The bytes the viewer's decoder is told before the first packet.
   let cookie: Data
+  /// The channels, interleaved.
+  let channels: Int
+  /// The samples a packet holds, in each channel.
+  let frames: Int
   private let converter: AudioConverterRef
-  private let channels: Int
-  private let frames: Int
-  private let packetDuration: UInt64
-  private var input: UnsafeMutableBufferPointer<Float>
-  private var handedLast: UnsafeMutableBufferPointer<Float>
+  private let handed: UnsafeMutableBufferPointer<Float>
   private let output: UnsafeMutableRawBufferPointer
-  private var waiting: [Float] = []
-  private var waitingSince: UInt64 = 0
-  private var playing = false
-  private var handed = false
+  // The packet's samples to hand over at the converter's next call for input.
+  private var pending: [Float]?
 
   /// An encoder for a profile; nil when Audio Toolbox has none.
   ///
@@ -34,7 +33,6 @@ final class SoundEncoder {
   init?(profile: SoundProfile) {
     channels = profile.channels
     frames = profile.samplesPerPacket
-    packetDuration = UInt64(frames) * 1_000_000_000 / UInt64(SoundProfile.sampleRate)
     var source = Self.pcm(channels: channels)
     var target = AudioStreamBasicDescription(
       mSampleRate: Double(SoundProfile.sampleRate),
@@ -65,63 +63,33 @@ final class SoundEncoder {
     }
     unsafe converter = made
     self.cookie = cookie
-    unsafe input = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
-    unsafe handedLast = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
+    unsafe handed = UnsafeMutableBufferPointer.allocate(capacity: frames * channels)
     unsafe output = UnsafeMutableRawBufferPointer.allocate(byteCount: Int(largest), alignment: 16)
   }
 
   deinit {
     unsafe AudioConverterDispose(converter)
-    unsafe input.deallocate()
-    unsafe handedLast.deallocate()
+    unsafe handed.deallocate()
     unsafe output.deallocate()
   }
 
-  /// Takes what the Mac played, interleaved by channel, from the host time of its first sample.
+  /// Encodes one packet's samples.
   ///
-  /// - Parameters:
-  ///   - samples: The samples, interleaved.
-  ///   - time: The host time of the first, in nanoseconds.
-  /// - Returns: What is ready to send, in order.
-  func take(_ samples: [Float], at time: UInt64) -> [SoundChunk] {
-    if waiting.isEmpty {
-      waitingSince = time
+  /// - Parameter samples: A packet's samples, interleaved.
+  /// - Returns: The Opus packet, or nil when there aren't a packet's samples, or the encoder didn't take them, or made
+  ///   none of them.
+  func encode(_ samples: [Float]) -> [UInt8]? {
+    guard samples.count == frames * channels else {
+      return nil
     }
-    waiting += samples
-    var chunks: [SoundChunk] = []
-    let packet = frames * channels
-    while waiting.count >= packet {
-      let at = waitingSince
-      let silent = waiting[0..<packet].allSatisfy { $0 == 0 }
-      if silent {
-        if playing {
-          chunks.append(.quiet(at: at))
-        }
-        playing = false
-      } else if let opus = encode(waiting[0..<packet]) {
-        chunks.append(.sound(opus, at: at))
-        playing = true
-      }
-      waiting.removeFirst(packet)
-      waitingSince = at + packetDuration
-    }
-    return chunks
-  }
-
-  // One packet's samples, or nil when the encoder failed or is still taking in its first.
-  private func encode(_ samples: ArraySlice<Float>) -> [UInt8]? {
-    unsafe swap(&input, &handedLast)
-    _ = unsafe input.update(fromContentsOf: samples)
-    handed = false
+    pending = samples
+    defer { pending = nil }
     var made: UInt32 = 1
     var description = AudioStreamPacketDescription()
+    let room = unsafe UInt32(output.count)
     var list = unsafe AudioBufferList(
       mNumberBuffers: 1,
-      mBuffers: AudioBuffer(
-        mNumberChannels: UInt32(channels),
-        mDataByteSize: UInt32(output.count),
-        mData: output.baseAddress
-      )
+      mBuffers: AudioBuffer(mNumberChannels: UInt32(channels), mDataByteSize: room, mData: output.baseAddress)
     )
     let status = unsafe AudioConverterFillComplexBuffer(
       converter,
@@ -132,33 +100,42 @@ final class SoundEncoder {
       &list,
       &description
     )
-    guard status == noErr || status == Self.handedOver, made == 1 else {
+    // A packet made without taking these samples would be of others, and these lost: none is made of them.
+    guard status == noErr || status == Self.noneNow, made == 1, pending == nil else {
       return nil
     }
+    // The packet lies within what the converter wrote: its start first, then its length in what is left.
+    let written = unsafe Int(min(list.mBuffers.mDataByteSize, room))
     let start = Int(description.mStartOffset)
     let count = Int(description.mDataByteSize)
-    let room = unsafe output.count
-    guard start >= 0, count > 0, start + count <= room else {
+    guard start >= 0, start < written, count > 0, count <= written - start else {
       return nil
     }
     return unsafe Array(UnsafeRawBufferPointer(rebasing: output[start..<(start + count)]))
   }
 
-  // Hands the converter this encoder's one packet of samples, once a call.
+  /// Starts afresh, as at a new run after silence, so nothing of the run before carries into it.
+  func reset() {
+    pending = nil
+    _ = unsafe AudioConverterReset(converter)
+  }
+
+  // Hands the converter the pending samples, copied into the storage it is handed in now that it has asked again.
   private static let feed: AudioConverterComplexInputDataProc = { _, packets, data, _, owner in
     guard let owner = unsafe owner else {
       unsafe packets.pointee = 0
-      return handedOver
+      return noneNow
     }
     let encoder = unsafe Unmanaged<SoundEncoder>.fromOpaque(owner)
       .takeUnretainedValue()
-    guard !encoder.handed else {
+    guard let samples = encoder.pending else {
       unsafe packets.pointee = 0
-      return handedOver
+      return noneNow
     }
-    encoder.handed = true
-    unsafe data.pointee.mBuffers.mData = UnsafeMutableRawPointer(encoder.input.baseAddress)
-    unsafe data.pointee.mBuffers.mDataByteSize = UInt32(encoder.input.count * MemoryLayout<Float>.size)
+    encoder.pending = nil
+    _ = unsafe encoder.handed.update(fromContentsOf: samples)
+    unsafe data.pointee.mBuffers.mData = UnsafeMutableRawPointer(encoder.handed.baseAddress)
+    unsafe data.pointee.mBuffers.mDataByteSize = UInt32(samples.count * MemoryLayout<Float>.size)
     unsafe data.pointee.mBuffers.mNumberChannels = UInt32(encoder.channels)
     unsafe packets.pointee = UInt32(encoder.frames)
     return noErr
@@ -176,6 +153,10 @@ final class SoundEncoder {
     var bytes = [UInt8](repeating: 0, count: Int(size))
     guard unsafe AudioConverterGetProperty(converter, kAudioConverterCompressionMagicCookie, &size, &bytes) == noErr
     else {
+      return nil
+    }
+    // The property's size again, checked before the bytes are kept: never more than were read.
+    guard sizes.contains(size), Int(size) <= bytes.count else {
       return nil
     }
     return Data(bytes.prefix(Int(size)))

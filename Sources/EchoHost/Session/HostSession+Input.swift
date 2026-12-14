@@ -200,24 +200,32 @@ extension HostSession {
     }
   }
 
-  /// The gate follows the lock, and the viewer is told as the screen locks and unlocks. Locking lets go of every key
-  /// held here, and nothing sent while locked is posted, so none counts as held for when this Mac's key repeat is read
-  /// again.
+  /// The gate and the sound follow the lock at once, from the one reader of it, and the viewer is told in order
+  /// beside it, so a slow notice never holds up a lock behind it. Locking lets go of every key held here, and nothing
+  /// sent while locked is posted, so none counts as held for when this Mac's key repeat is read again.
   ///
   /// - Parameter wires: What the session's tasks share.
-  /// - Throws: ``LinkError`` when the link ends.
-  func locks(_ wires: Wires) async throws(LinkError) {
+  func locks(_ wires: Wires) async {
     var last: Bool?
     for await locked in posting.locks where locked != last {
       wires.gate.lock(locked)
       wires.follow.yield(.gate)
       wires.soundGuard.lock(locked)
-      wires.hearSound.yield(.locked(locked))
       // An unlocked screen at the start is the usual case, and says nothing.
       if last != nil || locked {
-        try await say(locked ? .locked : .unlocked)
+        wires.noticeLock.yield(locked)
       }
       last = locked
+    }
+  }
+
+  /// Tells the viewer as the screen locks and unlocks, in order.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func sayLocks(_ wires: Wires) async throws(LinkError) {
+    for await locked in wires.lockNotices {
+      try await say(locked ? .locked : .unlocked)
     }
   }
 }

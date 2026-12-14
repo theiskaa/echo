@@ -13,6 +13,8 @@ public struct ViewerOverlay: View {
   let corner: CGFloat
   /// How much of the picture's foot something over it covers, which the notes stand above.
   let footInset: CGFloat
+  /// How much of the picture's top something over it covers, which the stats stand below.
+  let headInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
 
@@ -23,18 +25,21 @@ public struct ViewerOverlay: View {
   ///   - showsControlNote: Whether the control note shows now.
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
+  ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
   public init(
     state: ViewerChromeState,
     showsControlNote: Bool,
     corner: CGFloat,
     footInset: CGFloat = 0,
+    headInset: CGFloat = 0,
     drawsRing: Bool = true
   ) {
     self.state = state
     self.showsControlNote = showsControlNote
     self.corner = corner
     self.footInset = footInset
+    self.headInset = headInset
     self.drawsRing = drawsRing
   }
 
@@ -159,6 +164,7 @@ public struct ViewerOverlay: View {
           stats(columns: 2)
         }
       }
+      .padding(.top, headInset)
       .transition(.opacity)
     }
   }

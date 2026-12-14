@@ -136,7 +136,7 @@ final class PicturePane: NSView {
     drawn = nil
     note.newVisit()
     card.show(nil, primary: {}, cancel: {})
-    speaker.show(nil) {}
+    speaker.show(nil) { _ in }
     self.input.begin(input)
     isHidden = false
     needsLayout = true
@@ -275,8 +275,8 @@ final class PicturePane: NSView {
       self?.events.event(.cancelTransfer)
     }
     host.cardMoved()
-    speaker.show(chrome.sound) { [weak self] in
-      self?.events.event(.toggleSound)
+    speaker.show(chrome.sound) { [weak self] wanted in
+      self?.events.event(.wantSound(wanted))
     }
     if chrome.transfer != nil {
       needsLayout = true

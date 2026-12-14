@@ -198,7 +198,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         deckTakes: deckTakes,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
-        toggleSound: { send(.main(.viewer(.toggleSound))) }
+        wantSound: { send(.main(.viewer(.wantSound($0)))) }
       ) {
         picture
       }

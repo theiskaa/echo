@@ -40,8 +40,8 @@ struct PictureCard<Picture: View>: View {
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
   var take: () -> Void = {}
-  /// Plays the Mac's sound here, or mutes it, as the speaker at the picture's top right asks.
-  var toggleSound: () -> Void = {}
+  /// Plays the Mac's sound here (true), or mutes it (false), as the speaker at the picture's top right offers.
+  var wantSound: (Bool) -> Void = { _ in }
   @ViewBuilder let picture: Picture
 
   var body: some View {
@@ -137,6 +137,11 @@ struct PictureCard<Picture: View>: View {
     return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: height)
   }
 
+  // How much of the card's top has risen out of the room, under the bar: what stands at its top stands below that.
+  private func coveredTop(_ frame: CGRect) -> CGFloat {
+    max(.zero, lift - frame.minY)
+  }
+
   // The picture's frame as it stands now, risen clear of a keyboard.
   private func lifted(_ frame: CGRect) -> CGRect {
     frame.offsetBy(dx: .zero, dy: -lift)
@@ -160,6 +165,7 @@ struct PictureCard<Picture: View>: View {
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
+            headInset: coveredTop(frame),
             drawsRing: false
           )
           .clipShape(shape)
@@ -167,8 +173,10 @@ struct PictureCard<Picture: View>: View {
       }
       .overlay(alignment: .topTrailing) {
         if let sound = state?.chrome.sound {
-          SoundButton(state: sound, toggle: toggleSound)
+          SoundButton(state: sound, press: wantSound)
             .padding(ViewerLayout.soundInset)
+            // A card risen clear of a keyboard has its top under the bar: the speaker stays where it can be seen.
+            .padding(.top, coveredTop(frame))
             .transition(.opacity)
         }
       }

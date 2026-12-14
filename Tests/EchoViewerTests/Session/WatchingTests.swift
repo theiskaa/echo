@@ -123,4 +123,29 @@ struct WatchingTests {
     watching.describe(Displays(firstOf: [bigger, studio]))
     #expect(watching.display == bigger)
   }
+
+  @Test("sound may play only beside a display's live picture: losing it, a retry, a lock or a quiet Mac stop it")
+  func soundBesideLivePicture() {
+    var live = Watching(name: "Studio")
+    #expect(!live.soundMayPlay)
+    live.display = builtIn
+    #expect(live.soundMayPlay)
+    var gone = live
+    gone.display = nil
+    var retried = live
+    retried.retrying = true
+    var locked = live
+    locked.note(.locked)
+    var failed = live
+    failed.note(.pictureFailed)
+    var undecoded = live
+    undecoded.couldntDecode()
+    var quiet = live
+    quiet.silent = true
+    var ended = live
+    ended.note(.ended)
+    for paused in [gone, retried, locked, failed, undecoded, quiet, ended] {
+      #expect(!paused.soundMayPlay)
+    }
+  }
 }

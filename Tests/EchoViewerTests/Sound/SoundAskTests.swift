@@ -11,122 +11,176 @@ struct SoundAskTests {
     .answered(try #require(SoundState(request: request, answer: answer)))
   }
 
-  @Test("nothing is asked before a press, and a press before the second welcome is asked once it comes")
-  func askedOnlyOnPressAfterWelcome() throws {
+  private static func wanted(_ request: UInt32, _ profile: SoundProfile?) throws -> ControlMessage {
+    .soundWanted(try #require(SoundWanted(request: request, profile: profile)))
+  }
+
+  // An ask welcomed again, its channel open, asked once for `profile`.
+  private static func asked(_ profile: SoundProfile = .poorPath) -> SoundAsk {
     var ask = SoundAsk()
-    #expect(ask.take(.welcomed).send.isEmpty)
+    _ = ask.take(.welcomed)
+    _ = ask.take(.pressed(true), asking: profile)
+    _ = ask.take(.opened(true))
+    return ask
+  }
+
+  @Test("nothing is asked before a press, and a press opens the channel first, then asks once it is open")
+  func askedOnlyOnPressOverAnOpenChannel() throws {
+    var ask = SoundAsk()
+    #expect(ask.take(.welcomed) == SoundSteps())
     #expect(ask.standing == .off)
-    var early = SoundAsk()
-    #expect(early.take(.pressed(true), asking: .local).send.isEmpty)
-    #expect(early.standing == .starting)
-    let steps = early.take(.welcomed)
-    #expect(steps.send == [.soundWanted(try #require(SoundWanted(request: 1, profile: .local)))])
-    #expect(early.waitingOn == 1)
+    let pressed = ask.take(.pressed(true), asking: .local)
+    #expect(pressed.open)
+    #expect(pressed.send == nil)
+    #expect(ask.standing == .starting)
+    #expect(ask.take(.opened(true)).send == (try Self.wanted(1, .local)))
+    #expect(ask.waitingOn == 1)
+    _ = ask.take(.pressed(false))
+    let again = ask.take(.pressed(true), asking: .local)
+    #expect(!again.open)
+    #expect(again.send == (try Self.wanted(3, .local)))
+  }
+
+  @Test("a press before the second welcome waits for it, and opens the channel only then")
+  func pressBeforeWelcome() throws {
+    var ask = SoundAsk()
+    #expect(ask.take(.pressed(true), asking: .local) == SoundSteps())
+    #expect(ask.standing == .starting)
+    #expect(ask.take(.welcomed).open)
+    #expect(ask.take(.opened(true)).send == (try Self.wanted(1, .local)))
+  }
+
+  @Test("a channel that can't open sends nothing at all, and the link's sound is lost")
+  func noChannel() {
+    var ask = SoundAsk()
+    _ = ask.take(.welcomed)
+    _ = ask.take(.pressed(true))
+    #expect(ask.take(.opened(false)).send == nil)
+    #expect(ask.standing == .lost)
+    #expect(ask.take(.pressed(true)) == SoundSteps())
+    #expect(ask.standing == .lost)
+  }
+
+  @Test("a mute while the channel opens leaves nothing to say, and the channel opening asks nothing")
+  func muteWhileOpening() {
+    var ask = SoundAsk()
+    _ = ask.take(.welcomed)
+    _ = ask.take(.pressed(true))
+    let muted = ask.take(.pressed(false))
+    #expect(muted.silence)
+    #expect(muted.send == nil)
+    #expect(ask.take(.opened(true)) == SoundSteps())
+    #expect(ask.standing == .off)
   }
 
   @Test("a Mac that spoke without welcoming again is never asked, and a press there is unavailable at once")
   func olderMacNeverAsked() {
     var ask = SoundAsk()
     _ = ask.take(.spoke)
-    #expect(ask.take(.pressed(true)).send.isEmpty)
+    #expect(ask.take(.pressed(true)) == SoundSteps())
     #expect(ask.standing == .unavailable)
   }
 
-  @Test("sound plays only after the configured answer, the ready and the listening answer, in that order")
+  @Test("sound plays only after the configured answer and the ready, and is on once the Mac listens")
   func setupInTwoSteps() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true))
+    var ask = Self.asked()
     let setup = try #require(Self.setup)
     #expect(ask.take(try Self.state(1, .listening)) == SoundSteps())
     #expect(ask.take(try Self.state(1, .configured(setup))).prepare == setup)
-    let ready = ask.take(.prepared(request: 1, epoch: 4))
-    #expect(ready.send == [.soundReady(try #require(SoundReady(request: 1, epoch: 4)))])
+    let ready = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    #expect(ready.send == .soundReady(try #require(SoundReady(request: 1, epoch: 4))))
+    #expect(ready.play == 4)
     #expect(ask.standing == .starting)
     _ = ask.take(try Self.state(1, .listening))
     #expect(ask.standing == .on)
     #expect(ask.epoch == 4)
   }
 
-  @Test("an answer to an older request is ignored, as is a decoder made for one")
-  func onlyTheNewest() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true))
-    _ = ask.take(.pressed(false))
-    _ = ask.take(.pressed(true))
+  @Test("a configured answer is taken once: a second, even with a newer epoch, readies nothing")
+  func configuredOnce() throws {
+    var ask = Self.asked()
+    let first = try #require(Self.setup)
+    let second = try #require(SoundSetup(epoch: 5, profile: .poorPath, cookie: Data([1])))
+    _ = ask.take(try Self.state(1, .configured(first)))
+    #expect(ask.take(try Self.state(1, .configured(second))) == SoundSteps())
+    #expect(ask.take(.prepared(request: 1, epoch: 5, ready: true)) == SoundSteps())
+    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true)).play == 4)
+  }
+
+  @Test("a setup made ready after a mute, or for an older request, readies and plays nothing")
+  func staleSetups() throws {
+    var ask = Self.asked()
     let setup = try #require(Self.setup)
+    _ = ask.take(try Self.state(1, .configured(setup)))
+    _ = ask.take(.pressed(false))
+    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true)) == SoundSteps())
+    _ = ask.take(.pressed(true))
     #expect(ask.take(try Self.state(1, .configured(setup))) == SoundSteps())
-    #expect(ask.take(.prepared(request: 1, epoch: 4)) == SoundSteps())
-    #expect(ask.take(try Self.state(3, .configured(setup))).prepare == setup)
+    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true)) == SoundSteps())
   }
 
   @Test("stopping tells a Mac that was asked, silences at once, and a later answer starts nothing")
   func stopping() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true))
+    var ask = Self.asked()
     let steps = ask.take(.pressed(false))
     #expect(steps.silence)
-    #expect(steps.send == [.soundWanted(try #require(SoundWanted(request: 2, profile: nil)))])
-    let setup = try #require(Self.setup)
-    #expect(ask.take(try Self.state(1, .configured(setup))) == SoundSteps())
+    #expect(steps.send == (try Self.wanted(2, nil)))
+    #expect(ask.take(try Self.state(1, .configured(try #require(Self.setup)))) == SoundSteps())
+    #expect(ask.standing == .off)
+  }
+
+  @Test("a press to hear while sound is asked changes nothing, and one to mute only ever stops")
+  func pressesCarryIntent() throws {
+    var ask = Self.asked()
+    #expect(ask.take(.pressed(true)) == SoundSteps())
+    _ = ask.take(.pressed(false))
+    let again = ask.take(.pressed(false))
+    #expect(again.send == nil)
     #expect(ask.standing == .off)
   }
 
   @Test("a Mac that says nothing in time leaves sound unavailable, and is told none")
   func noAnswer() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true))
+    var ask = Self.asked()
     let steps = ask.take(.noAnswer(1))
     #expect(ask.standing == .unavailable)
-    #expect(steps.send == [.soundWanted(try #require(SoundWanted(request: 2, profile: nil)))])
+    #expect(steps.send == (try Self.wanted(2, nil)))
   }
 
   @Test("the Mac stopping or refusing silences, and a decoder that couldn't be made leaves sound unavailable")
   func endings() throws {
-    var stopped = SoundAsk()
-    _ = stopped.take(.welcomed)
-    _ = stopped.take(.pressed(true))
+    var stopped = Self.asked()
     #expect(stopped.take(try Self.state(1, .stopped)).silence)
     #expect(stopped.standing == .off)
-    var denied = SoundAsk()
-    _ = denied.take(.welcomed)
-    _ = denied.take(.pressed(true))
+    #expect(stopped.take(.pressed(false)).send == nil)
+    var denied = Self.asked()
     _ = denied.take(try Self.state(1, .denied))
     #expect(denied.standing == .denied)
-    var failed = SoundAsk()
-    _ = failed.take(.welcomed)
-    _ = failed.take(.pressed(true))
+    var failed = Self.asked()
     _ = failed.take(try Self.state(1, .configured(try #require(Self.setup))))
-    _ = failed.take(.prepared(request: 1, epoch: nil))
+    _ = failed.take(.prepared(request: 1, epoch: 4, ready: false))
     #expect(failed.standing == .unavailable)
   }
 
-  @Test("a press goes by where the link's ask stands: it asks when nothing is asked, and stops what is")
-  func toggled() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    let asked = ask.take(.toggled, asking: .local)
-    #expect(asked.send == [.soundWanted(try #require(SoundWanted(request: 1, profile: .local)))])
-    let stopped = ask.take(.toggled)
-    #expect(stopped.send == [.soundWanted(try #require(SoundWanted(request: 2, profile: nil)))])
+  @Test("an output that changed stops only its own setup, never a later one")
+  func outputEndedScoped() throws {
+    var ask = Self.asked()
+    _ = ask.take(try Self.state(1, .configured(try #require(Self.setup))))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    #expect(ask.take(.outputEnded(epoch: 3)) == SoundSteps())
+    #expect(ask.standing == .starting)
+    #expect(ask.take(.outputEnded(epoch: 4)).silence)
     #expect(ask.standing == .off)
   }
 
   @Test("a configured answer with an epoch used before, or a profile costlier than asked, leaves sound unavailable")
   func strictSetup() throws {
     let costly = try #require(SoundSetup(epoch: 4, profile: .local, cookie: Data([1])))
-    var dearer = SoundAsk()
-    _ = dearer.take(.welcomed)
-    _ = dearer.take(.pressed(true), asking: .cellular)
+    var dearer = Self.asked(.cellular)
     let refused = dearer.take(try Self.state(1, .configured(costly)))
     #expect(refused.prepare == nil)
     #expect(dearer.standing == .unavailable)
-    var reused = SoundAsk()
-    _ = reused.take(.welcomed)
-    _ = reused.take(.pressed(true), asking: .local)
+    var reused = Self.asked(.local)
     #expect(reused.take(try Self.state(1, .configured(costly))).prepare == costly)
     _ = reused.take(.pressed(false))
     _ = reused.take(.pressed(true), asking: .local)
@@ -136,30 +190,28 @@ struct SoundAskTests {
 
   @Test("each of the Mac's words has a wait of its own, so the first running out after it spoke ends nothing")
   func waitsByNumber() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true), asking: .local)
+    var ask = Self.asked(.local)
     let first = try #require(ask.waitingOn)
     _ = ask.take(try Self.state(1, .configured(try #require(Self.setup))))
     #expect(ask.waitingOn == nil)
-    _ = ask.take(.prepared(request: 1, epoch: 4))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
     let second = try #require(ask.waitingOn)
     #expect(second != first)
+    // Once ready, the wait covers the capture's start as well.
+    #expect(ask.waitLasts == SoundWaits.captureStart + SoundWaits.answer)
     #expect(ask.take(.noAnswer(first)) == SoundSteps())
     #expect(ask.standing == .starting)
     _ = ask.take(.noAnswer(second))
     #expect(ask.standing == .unavailable)
   }
 
-  @Test("once the link's datagrams end, what was asked stops and a press is unavailable at once")
+  @Test("once the link's datagrams end, what was asked stops and a press says the sound is lost")
   func unheard() throws {
-    var ask = SoundAsk()
-    _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true))
+    var ask = Self.asked()
     let steps = ask.take(.unheard)
     #expect(steps.silence)
-    #expect(ask.standing == .unavailable)
-    #expect(ask.take(.pressed(true)).send.isEmpty)
-    #expect(ask.standing == .unavailable)
+    #expect(ask.standing == .lost)
+    #expect(ask.take(.pressed(true)) == SoundSteps())
+    #expect(ask.standing == .lost)
   }
 }

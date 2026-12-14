@@ -22,29 +22,37 @@ struct SoundEncoderTests {
     }
   }
 
-  @Test("sound comes out a packet per packet's worth, timed from the first sample, then one quiet mark for silence")
+  @Test("each packet's samples come out as one Opus packet of one frame of the profile's length, within a datagram")
   func packets() throws {
-    let profile = SoundProfile.local
-    let encoder = try #require(SoundEncoder(profile: profile))
-    let frames = profile.samplesPerPacket
-    var chunks = encoder.take(Self.tone(frames: frames * 5 + frames / 2, channels: 2), at: 1_000)
-    chunks += encoder.take([Float](repeating: 0, count: frames * 2 * 3), at: 0)
-    let sounds = chunks.filter {
-      if case .sound = $0 { true } else { false }
+    for profile in [SoundProfile.local, .cellular] {
+      let encoder = try #require(SoundEncoder(profile: profile))
+      let frames = profile.samplesPerPacket
+      let tone = Self.tone(frames: frames * 8, channels: profile.channels)
+      var made: [[UInt8]] = []
+      for packet in 0..<8 {
+        let start = packet * frames * profile.channels
+        if let opus = encoder.encode(Array(tone[start..<(start + frames * profile.channels)])) {
+          made.append(opus)
+        }
+      }
+      // The first may be taken in without a packet, as the encoder primes.
+      #expect(made.count >= 7)
+      for opus in made {
+        #expect(opus.count <= SoundPacket.longestOpus)
+      }
     }
-    #expect(sounds.count >= 4)
-    #expect(sounds.first.map { if case .sound(_, let at) = $0 { at } else { 0 } } ?? 0 >= 1_000)
-    #expect(chunks.last == .quiet(at: 1_000 + 6 * 10_000_000))
-    #expect(chunks.filter { $0 == .quiet(at: 1_000 + 6 * 10_000_000) }.count == 1)
-    let longest =
-      sounds.map { if case .sound(let opus, _) = $0 { opus.count } else { 0 } }
-      .max() ?? 0
-    #expect(longest <= SoundPacket.longestOpus)
   }
 
-  @Test("silence from the start makes nothing at all")
-  func silence() throws {
-    let encoder = try #require(SoundEncoder(profile: .cellular))
-    #expect(encoder.take([Float](repeating: 0, count: 960 * 4), at: 0).isEmpty)
+  @Test("a packet of the wrong length makes nothing, and the encoder goes on after a reset")
+  func wrongLengthAndReset() throws {
+    let encoder = try #require(SoundEncoder(profile: .local))
+    #expect(encoder.encode([0.1, 0.1]) == nil)
+    encoder.reset()
+    let frames = SoundProfile.local.samplesPerPacket
+    var made = 0
+    for _ in 0..<3 where encoder.encode(Self.tone(frames: frames, channels: 2)) != nil {
+      made += 1
+    }
+    #expect(made >= 2)
   }
 }

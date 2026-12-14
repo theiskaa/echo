@@ -29,4 +29,36 @@ extension ViewerWords {
       comment: "Viewer: the speaker over the picture when the other Mac won't send its sound, as while it is locked"
     )
   }
+
+  static func soundLost(_ name: String) -> String {
+    String(
+      localized: "\(name)'s sound stopped. Reconnect to try again",
+      comment: "Viewer: the speaker over the picture when the connection's way for sound ended"
+    )
+  }
+
+  static let soundOff = String(
+    localized: "Off",
+    comment: "Viewer: what VoiceOver says the speaker over the picture stands at while muted"
+  )
+
+  static let soundStarting = String(
+    localized: "Starting",
+    comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac's sound is asked for"
+  )
+
+  static let soundPlaying = String(
+    localized: "Playing",
+    comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac's sound plays"
+  )
+
+  static let soundNotShared = String(
+    localized: "Not shared now",
+    comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac won't send its sound"
+  )
+
+  static let soundNotAvailable = String(
+    localized: "Not available",
+    comment: "Viewer: what VoiceOver says the speaker stands at when the other Mac's sound can't come"
+  )
 }

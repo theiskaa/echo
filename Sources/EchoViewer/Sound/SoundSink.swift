@@ -1,17 +1,12 @@
-/// Where decoded sound plays, opened for one setup.
+/// The speaker opened for one setup, taking its sound a chunk at a time on its own clock until it stops.
 public struct SoundSink: Sendable {
-  /// Plays samples, interleaved, after what was played before; dropped while too much waits to play.
-  let play: @Sendable ([Float]) async -> Void
-  /// Stops playing, dropping what waits, and lets other sound have the device back.
+  /// Stops playing, dropping what waits, and lets other sound have the device back. Nothing plays after it.
   let stop: @Sendable () async -> Void
 
-  /// A sink from its halves.
+  /// A sink from its stop.
   ///
-  /// - Parameters:
-  ///   - play: Plays samples, interleaved.
-  ///   - stop: Stops playing.
-  public init(play: @escaping @Sendable ([Float]) async -> Void, stop: @escaping @Sendable () async -> Void) {
-    self.play = play
+  /// - Parameter stop: Stops playing.
+  public init(stop: @escaping @Sendable () async -> Void) {
     self.stop = stop
   }
 }

@@ -32,6 +32,8 @@ extension HostService {
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
     let ended: AsyncStream<Closing>
+    // Whether it may hear this Mac.
+    let soundGrant: SoundGrant
     // The session this one took the place of.
     let previous: Current?
     let lettingGo: AsyncStream<Void>.Continuation
@@ -185,6 +187,9 @@ extension HostService {
     let (ended, end) = AsyncStream<Closing>.makeStream()
     let (letGo, lettingGo) = AsyncStream<Void>.makeStream()
     let (done, finished) = AsyncStream<Void>.makeStream()
+    // Until the person here has a choice of their own for it, a paired viewer may hear the Mac, one let in once may
+    // not.
+    let soundGrant = SoundGrant(allows: guest.paired)
     var posting = posting
     let finishing = posting.finish
     posting.finish = {
@@ -196,6 +201,7 @@ extension HostService {
       key: link.peer,
       showingPointer: showingPointer,
       end: end,
+      soundGrant: soundGrant,
       letGo: letGo,
       done: done
     )
@@ -214,6 +220,7 @@ extension HostService {
       asksBefore: tailnetAsks,
       posting: posting,
       ended: ended,
+      soundGrant: soundGrant,
       previous: previous,
       lettingGo: lettingGo,
       finished: finished
@@ -279,9 +286,7 @@ extension HostService {
       tailnetMacs: tailnet == nil
         ? nil
         : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) },
-      // Until the person here has a choice of their own for it, a paired viewer may hear the Mac, one let in once may
-      // not.
-      mayHear: { paired }
+      soundGrant: seat.soundGrant
     )
   }
 }

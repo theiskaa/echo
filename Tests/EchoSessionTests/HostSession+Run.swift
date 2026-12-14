@@ -14,7 +14,7 @@ extension HostSession {
     capturing: Capturing,
     posting: Posting,
     sounding: Sounding = .none,
-    mayHear: Bool = true,
+    soundGrant: SoundGrant = SoundGrant(allows: true),
     mayControl: Bool,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     ended: AsyncStream<Closing>,
@@ -48,7 +48,7 @@ extension HostSession {
         sent: sent,
         routes: routes,
         tailnetMacs: tailnetMacs,
-        mayHear: { mayHear }
+        soundGrant: soundGrant
       ),
       files: Files(
         landing: landing,

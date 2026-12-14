@@ -6,6 +6,8 @@ import Observation
 final class Presence {
   /// Whether the person is away now.
   private(set) var isAway: Bool
+  /// Called on the main thread as the person goes away, so what plays for them stops.
+  @ObservationIgnored var wentAway: () -> Void = {}
   @ObservationIgnored private var watch: AwayWatch?
 
   /// Starts following the person's presence: from how this Mac stands, then by the notices macOS posts.
@@ -14,7 +16,14 @@ final class Presence {
   init(from now: Away) {
     isAway = now.isAway
     let watch = AwayWatch { [weak self] in
-      self?.isAway = self?.watch?.isAway ?? false
+      guard let self else {
+        return
+      }
+      let away = watch?.isAway ?? false
+      if away, !isAway {
+        wentAway()
+      }
+      isAway = away
     }
     watch.start(from: now)
     self.watch = watch

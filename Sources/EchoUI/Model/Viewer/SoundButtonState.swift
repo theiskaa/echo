@@ -1,4 +1,5 @@
-/// The speaker at the top right of the picture: whether the other Mac's sound plays here, and what it is called.
+/// The speaker at the top right of the picture: whether the other Mac's sound plays here, what a press does and what
+/// VoiceOver says of it.
 public struct SoundButtonState: Equatable, Sendable {
   /// How the speaker looks.
   public enum Look: Equatable, Sendable {
@@ -8,7 +9,9 @@ public struct SoundButtonState: Equatable, Sendable {
     case starting
     /// Playing.
     case playing
-    /// The other Mac can't, or won't, send its sound now.
+    /// The other Mac won't send its sound now, as while it is locked.
+    case refused
+    /// The other Mac can't send its sound, or the way for it ended.
     case unavailable
   }
 
@@ -16,20 +19,29 @@ public struct SoundButtonState: Equatable, Sendable {
   public var look: Look
   /// What it does when pressed, as VoiceOver and the pointer resting on it say: "Hear Studio", "Mute Studio".
   public var label: String
+  /// How it stands, as VoiceOver says after the label: "Off", "Starting", "Playing".
+  public var value: String
 
   /// Creates the state.
   ///
   /// - Parameters:
   ///   - look: How it looks.
   ///   - label: What it does when pressed.
-  public init(look: Look, label: String) {
+  ///   - value: How it stands.
+  public init(look: Look, label: String, value: String) {
     self.look = look
     self.label = label
+    self.value = value
   }
 
-  /// Whether sound was asked for, so a press stops it.
-  public var isOn: Bool {
-    look == .playing || look == .starting
+  /// What a press asks for: to hear the other Mac, or, once asked, to stop.
+  public var pressHears: Bool {
+    look != .playing && look != .starting
+  }
+
+  /// Whether it is drawn dimmed, as nothing plays and the other Mac said why.
+  public var isDimmed: Bool {
+    look == .refused || look == .unavailable
   }
 
   /// The speaker's symbol.
@@ -41,8 +53,10 @@ public struct SoundButtonState: Equatable, Sendable {
       "speaker.fill"
     case .playing:
       "speaker.wave.2.fill"
-    case .unavailable:
+    case .refused:
       "speaker.slash"
+    case .unavailable:
+      "speaker.badge.exclamationmark"
     }
   }
 }

@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// The connection's datagrams: messages that may be lost, come twice or out of order, and are never waited for, as
@@ -5,23 +6,26 @@ import Foundation
 /// link's life, and a pending receive is never cancelled while the link stays in use: on QUIC that ends the channel,
 /// though not the connection.
 public struct Datagrams: Sendable {
-  /// The longest datagram sent or taken, in bytes: well under what each Mac offers (``LinkParameters``) and any path's
-  /// packet.
-  public static let longest = 1_000
+  /// Sends one datagram if `permitted` still says yes at the moment it is handed over: whether it went.
+  public typealias Send =
+    @Sendable (_ datagram: Data, _ permitted: @escaping @Sendable () -> Bool) async throws(LinkError) -> Bool
+
+  /// The longest datagram sent or taken, in bytes: Wire's sound packet at its longest.
+  public static let longest = SoundPacket.longest
 
   private let openChannel: @Sendable () async -> Bool
-  private let sendBytes: @Sendable (Data) async throws(LinkError) -> Void
+  private let sendBytes: Send
   private let receiveBytes: @Sendable () async throws(LinkError) -> Data
 
   /// Datagrams from their halves.
   ///
   /// - Parameters:
   ///   - open: Opens the channel, and says whether it is open.
-  ///   - send: Sends one datagram.
+  ///   - send: Sends one datagram, if its permission still holds as it is handed over.
   ///   - receive: Waits for the next one.
   public init(
     open: @escaping @Sendable () async -> Bool = { true },
-    send: @escaping @Sendable (Data) async throws(LinkError) -> Void,
+    send: @escaping Send,
     receive: @escaping @Sendable () async throws(LinkError) -> Data
   ) {
     openChannel = open
@@ -33,28 +37,38 @@ public struct Datagrams: Sendable {
   /// closed.
   public static let none = Datagrams(
     open: { false },
-    send: { (_: Data) async throws(LinkError) in throw .notOpened },
+    send: { (_: Data, _: @Sendable () -> Bool) async throws(LinkError) -> Bool in throw .notOpened },
     receive: { () async throws(LinkError) -> Data in throw .closed }
   )
 
   /// Opens the channel, for a side about to be sent datagrams: Network drops what arrives before this side's channel is
-  /// open (macOS 27, loopback), so a viewer opens it before it says it is ready for sound.
+  /// open (macOS 27, loopback), so a viewer opens it before it asks for sound. A cancelled caller stops waiting at
+  /// once.
   ///
-  /// - Returns: Whether it is open: false when the other Mac offered none, or the connection ended.
+  /// - Returns: Whether it is open: false when the other Mac offered none, the connection ended, or the caller was
+  ///   cancelled.
   public func open() async -> Bool {
     await openChannel()
   }
 
-  /// Sends one datagram, which may never arrive.
+  /// Sends one datagram, which may never arrive, if `permitted` still says yes once every wait before it is over, the
+  /// moment the bytes are handed to the connection: what was withdrawn meanwhile never goes.
   ///
-  /// - Parameter datagram: Its bytes, at most ``longest``.
-  /// - Throws: ``LinkError/notOpened`` when the other Mac offered no datagrams or one is longer than ``longest``,
-  ///   ``LinkError/closed`` when the connection has ended.
-  public func send(_ datagram: Data) async throws(LinkError) {
+  /// - Parameters:
+  ///   - datagram: Its bytes, at most ``longest``.
+  ///   - permitted: Read as the bytes are handed over.
+  /// - Returns: Whether it was handed over; false when `permitted` said no.
+  /// - Throws: ``LinkError/notOpened`` when the other Mac offered no datagrams or one is longer than this connection
+  ///   carries, ``LinkError/closed`` when the connection has ended.
+  @discardableResult
+  public func send(
+    _ datagram: Data,
+    if permitted: @escaping @Sendable () -> Bool = { true }
+  ) async throws(LinkError) -> Bool {
     guard datagram.count <= Self.longest else {
       throw .notOpened
     }
-    try await sendBytes(datagram)
+    return try await sendBytes(datagram, permitted)
   }
 
   /// The next datagram, as it arrived: one longer than ``longest`` is dropped here.
@@ -82,9 +96,9 @@ public struct Datagrams: Sendable {
     func held(by fault: LinkFault, as number: Int) -> Datagrams {
       Datagrams(
         open: openChannel,
-        send: { [sendBytes] (bytes: Data) async throws(LinkError) in
+        send: { [sendBytes] (bytes: Data, permitted: @escaping @Sendable () -> Bool) async throws(LinkError) -> Bool in
           try await fault.pass(number)
-          try await sendBytes(bytes)
+          return try await sendBytes(bytes, permitted)
         },
         receive: { [receiveBytes] () async throws(LinkError) -> Data in
           let bytes = try await receiveBytes()

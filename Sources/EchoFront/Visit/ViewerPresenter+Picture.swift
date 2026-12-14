@@ -31,8 +31,10 @@ extension ViewerPresenter {
   /// with the next picture if it was on; the chip says so over it once the pause has lasted, so a short one shows
   /// little. Only a Mac says that nothing typed is sent: an iPad sends none. Watch · Control stays as it was while
   /// control comes back, Control chosen, so a short pause doesn't grey it out and back; Watch then gives control back
-  /// for good. Otherwise Control waits for the picture.
+  /// for good. Otherwise Control waits for the picture. No speaker shows over it.
   static func pause(_ state: inout ViewerChromeState, _ facts: ChromeFacts) {
+    // A paused picture has no speaker: the sound it played is muted, and a press on it could reach the next link.
+    state.sound = nil
     state.controlReturns = state.canControl && facts.mode == .controlling
     state.status = ViewerWords.reconnectingState
     state.dot = .waiting

@@ -43,4 +43,14 @@ public final class LinkTally: Sendable {
   package func received(_ bytes: Int) {
     count.withLock { $0.received(bytes) }
   }
+
+  /// One datagram of `bytes` handed to QUIC.
+  package func sentDatagram(_ bytes: Int) {
+    count.withLock { $0.sentDatagram(bytes) }
+  }
+
+  /// One datagram of `bytes` taken from QUIC.
+  package func receivedDatagram(_ bytes: Int) {
+    count.withLock { $0.receivedDatagram(bytes) }
+  }
 }

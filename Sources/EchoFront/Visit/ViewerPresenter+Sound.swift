@@ -11,15 +11,21 @@ extension ViewerPresenter {
   static func sound(_ standing: SoundStanding, name: String) -> SoundButtonState {
     switch standing {
     case .off:
-      SoundButtonState(look: .muted, label: ViewerWords.hearSound(name))
+      SoundButtonState(look: .muted, label: ViewerWords.hearSound(name), value: ViewerWords.soundOff)
     case .starting:
-      SoundButtonState(look: .starting, label: ViewerWords.muteSound(name))
+      SoundButtonState(look: .starting, label: ViewerWords.muteSound(name), value: ViewerWords.soundStarting)
     case .on:
-      SoundButtonState(look: .playing, label: ViewerWords.muteSound(name))
+      SoundButtonState(look: .playing, label: ViewerWords.muteSound(name), value: ViewerWords.soundPlaying)
     case .unavailable:
-      SoundButtonState(look: .unavailable, label: ViewerWords.soundUnavailable(name))
+      SoundButtonState(
+        look: .unavailable,
+        label: ViewerWords.soundUnavailable(name),
+        value: ViewerWords.soundNotAvailable
+      )
     case .denied:
-      SoundButtonState(look: .unavailable, label: ViewerWords.soundDenied(name))
+      SoundButtonState(look: .refused, label: ViewerWords.soundDenied(name), value: ViewerWords.soundNotShared)
+    case .lost:
+      SoundButtonState(look: .unavailable, label: ViewerWords.soundLost(name), value: ViewerWords.soundNotAvailable)
     }
   }
 }

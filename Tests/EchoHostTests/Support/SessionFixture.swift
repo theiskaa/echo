@@ -21,13 +21,13 @@ enum SessionFixture {
   }
 
   /// A session on `host` for a viewer that may control unless told, on fakes, with no sound unless given, which it may
-  /// hear unless told; its waits pass only as `clock` moves.
+  /// hear unless its grant says otherwise; its waits pass only as `clock` moves.
   static func run(
     _ host: Link,
     screen: FakeScreen = FakeScreen(),
     hands: FakeHands = FakeHands(),
     sounding: Sounding = .none,
-    mayHear: Bool = true,
+    soundGrant: SoundGrant = SoundGrant(allows: true),
     mayControl: Bool = true,
     on clock: ManualClock = ManualClock(),
     ended: AsyncStream<Closing> = AsyncStream { _ in }
@@ -37,7 +37,7 @@ enum SessionFixture {
       capturing: screen.capturing,
       posting: hands.posting,
       sounding: sounding,
-      mayHear: mayHear,
+      soundGrant: soundGrant,
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
       ended: ended,

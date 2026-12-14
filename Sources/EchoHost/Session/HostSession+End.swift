@@ -27,7 +27,6 @@ extension HostSession {
     wires.gate.withdraw()
     // Nothing more of the Mac's sound goes, and its capture stops, while the goodbye is said.
     wires.soundGuard.end()
-    wires.hearSound.yield(.ended)
     // Before anything waits: a key already queued never goes while the posting finishes.
     posting.cut()
     await posting.finish()

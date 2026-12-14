@@ -68,6 +68,8 @@ final class AppContainer {
       folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept)
     )
     let echo = echo
+    // Locked, asleep or another user in front: the other Mac's sound stops here, and only a press brings it back.
+    presence.wentAway = { echo.viewer?.visit.muteSound() }
     updates = UpdateController(
       configuration: configuration,
       preferences: preferences,

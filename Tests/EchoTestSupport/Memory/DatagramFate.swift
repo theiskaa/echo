@@ -8,4 +8,6 @@ public enum DatagramFate: Sendable, Equatable {
   case twice
   /// It arrives after the next `count` datagrams sent after it.
   case late(Int)
+  /// The connection doesn't take it: its send fails.
+  case refused
 }
