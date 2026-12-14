@@ -23,6 +23,7 @@ struct AddMacPage: View {
   private let look = FormLook.page
   @FocusState private var nameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -110,19 +111,37 @@ struct AddMacPage: View {
     }
   }
 
-  // The name Macs see this device as, with the button that changes it.
+  // The name Macs see this device as, with the button that changes it; where text is at an accessibility size the
+  // button goes under the words where the two don't fit side by side, so neither is broken inside a word.
   @ViewBuilder private var seenAsLine: some View {
     if let seenAs = page.seenAs {
-      HStack(spacing: Spacing.s) {
-        Text(seenAs.text(quiet: .secondary, strong: .primary))
-          .font(Typography.small)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        Button(seenAs.change) { send(.deviceName) }
-          .buttonStyle(.capsule(.quiet, .small))
+      Group {
+        if ControlLayout.controlMayGoUnder(at: textSize) {
+          BesideOrUnderLayout(gap: Spacing.s, spacing: Spacing.s) {
+            seenAsWords(seenAs)
+            change(seenAs)
+          }
+        } else {
+          HStack(spacing: Spacing.s) {
+            seenAsWords(seenAs)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            change(seenAs)
+          }
+        }
       }
       .padding(.horizontal, Spacing.xs)
     }
+  }
+
+  private func seenAsWords(_ seenAs: SeenAsState) -> some View {
+    Text(seenAs.text(quiet: .secondary, strong: .primary))
+      .font(Typography.small)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func change(_ seenAs: SeenAsState) -> some View {
+    Button(seenAs.change) { send(.deviceName) }
+      .buttonStyle(.capsule(.quiet, .small))
   }
 
   // That Local Network is off for Echo, with the button to its page in Settings.

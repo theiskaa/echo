@@ -20,6 +20,7 @@ struct ControlHint: View {
     .padding(.horizontal, MainLayout.hintPadding)
     .frame(height: MainLayout.hintHeight)
     .glassEffect(.regular, in: .capsule)
+    .dynamicTypeSize(...ControlLayout.noteLargestText)
     .environment(\.colorScheme, .dark)
     .keyframeAnimator(initialValue: hidden, trigger: plays) { content, pose in
       content

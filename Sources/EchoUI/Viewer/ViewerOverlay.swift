@@ -57,6 +57,7 @@ public struct ViewerOverlay: View {
         OverlayChip(height: height, content: content)
           .fixedSize(horizontal: true, vertical: false)
         OverlayChip(height: height, corner: ControlLayout.wrappedNoteCorner, content: content)
+          .dynamicTypeSize(...ControlLayout.noteLargestText)
       }
     } else {
       OverlayChip(height: height, content: content)
