@@ -92,6 +92,7 @@ struct LinkBenchTests {
       number(echoes.max() ?? .nan), "\(echoes.count)/\(outcome.keysSent.count)", String(traffic.kilobytes),
       String(traffic.frames), String(traffic.shown), String(format: "%.2f", cpu), String(dropped),
       outcome.crops.map { "\($0.shown) \(number($0.first)) \(number($0.sharp))" } ?? "-",
+      outcome.typed.map { "\($0.echo) \($0.end)" } ?? "-",
     ]
     return fields.joined(separator: "\t")
   }

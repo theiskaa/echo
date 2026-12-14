@@ -95,6 +95,23 @@ struct BenchOutcome {
 
   /// Each key's echo: from being sent to the first new picture captured after it was posted being shown, in ms.
   var echoes: [Double] {
+    echoed.map(\.after)
+  }
+
+  /// How sharp typed letters showed: the median QP of the pictures that echoed them, and the QP of the picture shown
+  /// as typing ended.
+  var typed: (echo: UInt8, end: UInt8)? {
+    let quantizers = echoed.map(\.qp)
+      .sorted()
+    guard !quantizers.isEmpty, let typing = span(of: .keys).first else {
+      return nil
+    }
+    let last = shown.last { $0.presented < typing.to }
+    return (quantizers[quantizers.count / 2], last?.qp ?? 51)
+  }
+
+  // Each key's echo and the QP of the picture that showed it.
+  private var echoed: [(after: Double, qp: UInt8)] {
     let pairs = zip(keysSent, keysPosted)
     return pairs.compactMap { sent, posted in
       let echo = shown.first { shown in
@@ -103,7 +120,7 @@ struct BenchOutcome {
         }
         return entry.capturedAt >= posted
       }
-      return echo.map { Double($0.presented - sent) / Self.millisecond }
+      return echo.map { (Double($0.presented - sent) / Self.millisecond, $0.qp) }
     }
   }
 
