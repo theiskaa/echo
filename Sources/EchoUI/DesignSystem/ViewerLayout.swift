@@ -118,6 +118,9 @@ public enum ViewerLayout {
   public static let soundInset = Spacing.s
   /// How far down the speaker reaches from the picture's top.
   public static let soundFoot = soundInset + soundButton
+  /// The largest text size the speaker's symbol takes, as the bar's take no larger: past it the symbol outgrows its
+  /// round chip, which keeps its size. A long press shows it large instead.
+  static let soundLargestText = DynamicTypeSize.xxxLarge
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
 }

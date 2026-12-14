@@ -27,6 +27,7 @@ public struct SoundButton: View {
     } label: {
       Image(systemName: state.symbol)
         .font(Typography.callout)
+        .dynamicTypeSize(...ViewerLayout.soundLargestText)
         .foregroundStyle(Palette.overlayText)
         .opacity(state.isDimmed ? ViewerLayout.soundDimmed : 1)
         .contentTransition(.symbolEffect(.replace))
@@ -42,6 +43,7 @@ public struct SoundButton: View {
     .help(state.label)
     .accessibilityLabel(state.label)
     .accessibilityValue(state.value)
+    .accessibilityShowsLargeContentViewer()
     .animation(Motion.strong(Motion.crossFade), value: state.look)
   }
 }
