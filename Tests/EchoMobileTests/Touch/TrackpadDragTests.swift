@@ -325,7 +325,7 @@ struct TrackpadDragTests {
   @Test("a hold that only picks an app in the Mac's switcher, and a tap the display fence holds back, feel nothing")
   func nothingFeltForWhatNeverWent() {
     let (input, _) = trackpad()
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     let heard = hear(input)
     land(input, at: .zero)
     _ = input.padWoke(at: OneFinger.holdTime, in: travel)
