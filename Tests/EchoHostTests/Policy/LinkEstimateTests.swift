@@ -466,4 +466,24 @@ struct LinkEstimateTests {
     #expect(link.carried == 400_000)
     #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
   }
+
+  @Test("a large frame timed alone says what a slow link untimed so far carries, and never lowers what a fast one did")
+  func largeFrameTimedAlone() {
+    let ms = Self.millisecond
+    var slow = LinkEstimate()
+    slow.probed(oneWay: Self.path, at: 0)
+    // 100 KB, 2 s beyond the path's least: 50 KB/s, with nothing before it to time a span against.
+    slow.add(Self.frame(100_000, delay: Self.path + 2_000 * ms, trip: 2 * Self.path + 2_000 * ms), at: 2_100 * ms)
+    #expect(slow.delivered == 50_000)
+    // A second one, 400 ms beyond: the link came back to 250 KB/s.
+    slow.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 5_000 * ms)
+    #expect(slow.delivered == 250_000)
+    var fast = LinkEstimate()
+    fast.probed(oneWay: Self.path, at: 0)
+    fast.add(Self.frame(100_000, delay: Self.path + 50 * ms, trip: 2 * Self.path + 50 * ms), at: 100 * ms)
+    #expect(fast.delivered == nil)
+    Self.steady(&fast, from: 200 * ms, until: 400 * ms)
+    fast.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 900 * ms)
+    #expect(fast.delivered == 3_000_000)
+  }
 }

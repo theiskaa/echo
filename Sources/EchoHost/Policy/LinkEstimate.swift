@@ -33,6 +33,16 @@ struct LinkEstimate {
   // Delivery is timed over at least this long: longer than a hold of a Mac on 2.4 GHz Wi-Fi (80–110 ms), so a clump it
   // lets go at once is counted with the wait before it.
   private static let span: UInt64 = 150_000_000
+  // A frame at least this large, a key frame or a sharpening step, is timed alone too, on a link slower than the least
+  // of `rates`: its bytes over its delay beyond the path's least. Anything else on the way, a radio's hold or frames
+  // ahead, only makes that slower than the link, so it is what the link carries at least. A screen kept still sends no
+  // run of frames to time: on a modelled 50 KB/s link nothing was timed through two seconds of typing, the rate stayed
+  // at the starting 800 KB/s, and the pictures after came 2.8 s after their capture at the median, against 0.16 s. It
+  // may say what a link untimed so far carries, when that is under the least of `rates`, and raise what a link under it
+  // delivers, so the floor such a link is sent at comes back up as soon as one frame shows it faster. On a fast link it
+  // would only raise a rate already learned: a letter typed there went finer and larger, 16 ms slower to show at the
+  // 95th percentile over a modelled link with jitter.
+  private static let timedAlone = 50_000
   // Samples from the last two seconds, so a link that slows is followed quickly.
   private static let memory: UInt64 = 2_000_000_000
   // The rate is read from at least this many recent samples, however old: two seconds of typing, which times nothing,
@@ -218,6 +228,11 @@ struct LinkEstimate {
     if let sample = deliverySample() {
       samples.append((at, sample))
     }
+    if let alone = timedAlone(frame),
+      delivered.map({ alone > $0 && $0 < Self.rates.lowerBound }) ?? (alone < Self.rates.lowerBound)
+    {
+      samples.append((at, alone))
+    }
     if let floor, floor.at + Self.memory < at, samples.contains(where: { $0.at > floor.at }) {
       self.floor = nil
     }
@@ -337,6 +352,18 @@ struct LinkEstimate {
       return rate
     }
     return nil
+  }
+
+  // A large frame's bytes over its delay beyond the path's least, nil for a small one or before the path is known.
+  private func timedAlone(_ frame: Delivery) -> Int? {
+    guard frame.bytes >= Self.timedAlone, let quickest else {
+      return nil
+    }
+    let beyond = Int64(bitPattern: frame.delay &- quickest.delay)
+    guard beyond > 0 else {
+      return nil
+    }
+    return Int(Double(frame.bytes) * 1_000_000_000 / Double(beyond))
   }
 
   // How far the least of the recent path delays is over the quickest one, kept ten seconds; nil when this frame, `sure`
