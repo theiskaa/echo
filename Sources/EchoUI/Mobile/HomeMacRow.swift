@@ -91,10 +91,10 @@ struct HomeMacRow: View {
     VStack(alignment: .leading, spacing: Typography.lineGap) {
       Text(mac.name)
         .font(isChosen ? Typography.headline : Typography.name)
-        // A long name wraps between its words before it is cut; where the words stand under the tile it is never cut,
-        // as the name says which Mac the row is.
-        .lineLimit(wordsUnder ? nil : 2)
-        .fixedSize(horizontal: false, vertical: wordsUnder)
+        // A long name wraps between its words before it is cut; where text is at an accessibility size, when the words
+        // stand under the tile, it is never cut, as the name says which Mac the row is.
+        .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+        .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
       HomeLine(line: mac.line, status: mac.status, dot: mac.dot?.color)
         .font(Typography.caption)
         .foregroundStyle(.secondary)
