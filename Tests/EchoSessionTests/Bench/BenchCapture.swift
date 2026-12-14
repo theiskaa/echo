@@ -16,6 +16,8 @@ final class BenchCapture: Sendable {
     var height: Int
     var origin: CGPoint
     var pool: CVPixelBufferPool?
+    // Whether the next tick hands over the whole picture, as a stream's first after it starts or changes part does.
+    var fresh = true
   }
 
   private static let every = DispatchTimeInterval.nanoseconds(16_666_667)
@@ -47,6 +49,7 @@ final class BenchCapture: Sendable {
   }
 
   private func start() {
+    shape.withLock { $0.fresh = true }
     let source = DispatchSource.makeTimerSource(flags: .strict, queue: ticking)
     source.schedule(deadline: .now(), repeating: Self.every, leeway: .nanoseconds(0))
     source.setEventHandler { [weak self] in self?.tick() }
@@ -63,7 +66,10 @@ final class BenchCapture: Sendable {
 
   private func tick() {
     let now = HostTime.now()
-    let shape = shape.withLock { $0 }
+    let shape = shape.withLock { shape in
+      defer { shape.fresh = false }
+      return shape
+    }
     guard
       let (picture, rects) = scene.tick(
         into: {
@@ -75,6 +81,7 @@ final class BenchCapture: Sendable {
           return buffer
         },
         origin: shape.origin,
+        whole: shape.fresh,
         at: now
       )
     else {

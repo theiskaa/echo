@@ -56,6 +56,7 @@ extension ModelledLink {
     private let forth: [UInt64]
     private let back: [UInt64]
     private let slowsAt: UInt64?
+    private let recoversAt: UInt64?
     private var schedule: FrameSchedule
     private var queue: [(at: UInt64, order: Int, event: Event)] = []
     private var order = 0
@@ -89,6 +90,7 @@ extension ModelledLink {
       forth = link.radio?.releases(to: end + 10_000 * Self.millisecond, way: 1) ?? []
       back = link.radio?.releases(to: end + 10_000 * Self.millisecond, way: 2) ?? []
       slowsAt = link.slows.map { [start] in start + $0.after * 1_000 * Self.millisecond }
+      recoversAt = link.recovers.map { [start] in start + $0 * 1_000 * Self.millisecond }
       for capture in stride(from: start, to: end, by: Int(Self.captureEvery)) {
         push(capture, .capture)
       }
@@ -132,7 +134,7 @@ extension ModelledLink {
         proceed(now)
       case .probe:
         let reaches = Self.across(max(now, linkFree) + link.oneWay, forth)
-        push(Self.across(reaches + link.oneWay, back), .probed(sent: now, reached: reaches))
+        push(Self.across(reaches + link.oneWay + link.backDelay, back), .probed(sent: now, reached: reaches))
       case .probed(let sentAt, let reached):
         schedule.probed(now - sentAt, oneWay: reached - sentAt, at: now)
         proceed(now)
@@ -214,7 +216,7 @@ extension ModelledLink {
           ahead: frame.ahead
         )
       )
-      push(Self.across(arrives + link.oneWay, back), .acknowledged(id: frame.id, received: arrives))
+      push(Self.across(arrives + link.oneWay + link.backDelay, back), .acknowledged(id: frame.id, received: arrives))
       push(handed, .handed)
     }
 
@@ -258,7 +260,7 @@ extension ModelledLink {
 
     // The link's rate at a moment, slower from when it slows.
     private func rate(at now: UInt64) -> Double {
-      guard let slows = link.slows, let slowsAt, now >= slowsAt else {
+      guard let slows = link.slows, let slowsAt, now >= slowsAt, now < recoversAt ?? .max else {
         return link.bytesPerSecond
       }
       return slows.bytesPerSecond
@@ -271,6 +273,9 @@ extension ModelledLink {
       let last = measured.filter { $0.capturedAt + 1_000 * Self.millisecond >= end }
       let sharp = sent.first { $0.sharpening && $0.capturedAt >= end && $0.qp <= Sharpening.sharp }
       let waits = measured.map { Double($0.taken - $0.encodedAt) / 1e6 }
+      let arrivals = measured.map(\.arrived)
+        .sorted()
+      let gaps = zip(arrivals, arrivals.dropFirst()).map { Double($1 - $0) / 1e6 }
       return Run(
         framesPerSecond: Double(measured.count) / (Double(end - half) / 1e9),
         delay: Self.median(delays) ?? .infinity,
@@ -284,7 +289,8 @@ extension ModelledLink {
         slowDelay: Self.percentile(delays, 95) ?? .infinity,
         wait: Self.median(waits) ?? 0,
         slowWait: Self.percentile(waits, 95) ?? 0,
-        deepest: deepest
+        deepest: deepest,
+        longestGap: gaps.max() ?? 0
       )
     }
 

@@ -83,15 +83,21 @@ final class BenchScene: Sendable {
   /// - Parameters:
   ///   - picture: Where the screen is drawn, a BGRA picture.
   ///   - origin: The part's top left on the screen, in pixels.
+  ///   - whole: Whether the whole picture is new, as the first of a stream or of a new part is.
   ///   - now: Host time.
   /// - Returns: What changed, in the picture's pixels, or nil when nothing did.
-  func tick(into picture: () -> CVPixelBuffer?, origin: CGPoint, at now: UInt64) -> (CVPixelBuffer, [CGRect])? {
+  func tick(
+    into picture: () -> CVPixelBuffer?,
+    origin: CGPoint,
+    whole: Bool,
+    at now: UInt64
+  ) -> (CVPixelBuffer, [CGRect])? {
     let (snapshot, changed) = state.withLock { state -> (State, [CGRect]) in
       var changed: [CGRect] = []
-      let whole = CGRect(x: 0, y: 0, width: width, height: height)
-      if state.first {
+      let all = CGRect(x: 0, y: 0, width: width, height: height)
+      if state.first || whole {
         state.first = false
-        changed.append(whole)
+        changed.append(all)
       }
       switch state.phase {
       case .still:
@@ -112,7 +118,7 @@ final class BenchScene: Sendable {
         }
       case .scroll:
         state.scroll = (state.scroll + Self.scrollStep) % (height * 4)
-        changed.append(whole)
+        changed.append(all)
       case .video:
         state.film += 1
         changed.append(Self.filmRect(width: width, height: height))
