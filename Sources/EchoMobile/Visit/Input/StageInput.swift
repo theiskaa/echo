@@ -66,6 +66,8 @@ final class StageInput {
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
   /// any, and once the visit, its session or the display changes. Only the view ever goes back there.
   @ObservationIgnored var lastClick: CGPoint?
+  /// Where the zoom to type aims while the Mac names no caret: about the last click, once typing starts soon after it.
+  @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
   @ObservationIgnored var lineKept: () -> Bool = { false }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
@@ -326,6 +328,7 @@ final class StageInput {
   /// The visit ended: nothing goes to the Mac, and nothing typed waits for it.
   func end() {
     lastClick = nil
+    clickAim.forget()
     chrome = nil
     settled = nil
     route()
