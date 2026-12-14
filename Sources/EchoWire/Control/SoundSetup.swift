@@ -34,7 +34,12 @@ public struct SoundSetup: Sendable, Equatable {
     guard let profile = SoundProfile(rawValue: try reader.u8()) else {
       throw .unknownValue
     }
+    // The length is checked before anything is read for it.
     let length = Int(try reader.u16())
+    let lengths = 1...Self.longestCookie
+    guard lengths.contains(length) else {
+      throw .unknownValue
+    }
     let cookie = try reader.bytes(length)
     guard let setup = SoundSetup(epoch: epoch, profile: profile, cookie: Data(cookie)) else {
       throw .unknownValue

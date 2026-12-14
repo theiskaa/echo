@@ -53,7 +53,7 @@ extension ViewerSession {
       }
       if ask.waitingOn != waited {
         timer?.cancel()
-        timer = ask.waitingOn.map { Self.time($0, on: clock, telling: line) }
+        timer = ask.waitingOn.map { Self.time($0, lasting: ask.waitLasts, on: clock, telling: line) }
       }
       if let setup = steps.prepare {
         let request = ask.request
@@ -119,13 +119,14 @@ extension ViewerSession {
   // answer came or another wait began. Cancelled as soon as it no longer counts.
   private nonisolated static func time(
     _ wait: UInt32,
+    lasting: Duration,
     on clock: any Clock<Duration>,
     telling line: AsyncStream<SoundEvent>.Continuation
   ) -> Task<Void, Never> {
     // Unstructured: one wait at a time, cancelled by the link's sound as soon as the Mac's word comes, another wait
     // begins or the link ends, so nothing keeps running while sound is muted.
     Task {
-      guard (try? await clock.sleep(for: SoundAsk.answerLimit)) != nil else {
+      guard (try? await clock.sleep(for: lasting)) != nil else {
         return
       }
       line.yield(.noAnswer(wait))

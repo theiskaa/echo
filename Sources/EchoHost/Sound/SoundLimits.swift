@@ -1,7 +1,9 @@
+import EchoWire
+
 /// The Mac's limits for sound, in one place. None is measured on devices yet.
 enum SoundLimits {
-  /// How long a capture's start is waited for: as long as the picture's, as ScreenCaptureKit may never answer.
-  static let startLasts = Duration.seconds(10)
+  /// How long a capture's start is waited for, as long as the viewer waits for it: ScreenCaptureKit may never answer.
+  static let startLasts = SoundWaits.captureStart
   /// How long a capture's stop is waited for before it runs on alone, as the picture's.
   static let stopLasts = Duration.seconds(2)
   /// How often the lease is checked while sound goes.

@@ -169,6 +169,8 @@ struct PictureCard<Picture: View>: View {
         if let sound = state?.chrome.sound {
           SoundButton(state: sound, press: wantSound)
             .padding(ViewerLayout.soundInset)
+            // A card risen clear of a keyboard has its top under the bar: the speaker stays where it can be seen.
+            .padding(.top, max(.zero, lift - frame.minY))
             .transition(.opacity)
         }
       }

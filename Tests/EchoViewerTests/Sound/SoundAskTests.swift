@@ -197,6 +197,8 @@ struct SoundAskTests {
     _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
     let second = try #require(ask.waitingOn)
     #expect(second != first)
+    // Once ready, the wait covers the capture's start as well.
+    #expect(ask.waitLasts == SoundWaits.captureStart + SoundWaits.answer)
     #expect(ask.take(.noAnswer(first)) == SoundSteps())
     #expect(ask.standing == .starting)
     _ = ask.take(.noAnswer(second))

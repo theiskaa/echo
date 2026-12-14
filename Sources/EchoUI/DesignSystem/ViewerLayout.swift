@@ -55,9 +55,15 @@ public enum ViewerLayout {
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
   static let statsWidth: CGFloat = 196
-  /// How far down the stats card stands from the picture's top: on iOS clear under the zoom map and the zoom hint's
-  /// reach (``ZoomHintLook/foot``), so none covers another.
-  public static let statsTop: CGFloat = Platform.pick(mac: 36, mobile: ZoomHintLook.foot + Spacing.s)
+  /// How far down the stats card stands from the picture's top: clear under the speaker in the same corner, and on iOS
+  /// under the zoom map and the zoom hint's reach too (``ZoomHintLook/foot``), which stand below the speaker, so none
+  /// covers another.
+  public static let statsTop: CGFloat = Platform.pick(
+    mac: soundFoot + Spacing.xs,
+    mobile: soundFoot + ZoomHintLook.foot + Spacing.s
+  )
+  /// How high the stats card may rise in a shorter picture, where it rises: clear under the speaker.
+  static let statsHighest: CGFloat = soundFoot + Spacing.xs
   static let statsTrailing: CGFloat = 12
   /// Whether the stats card rises toward the picture's top in a shorter picture: on the Mac; on iOS it stays under the
   /// zoom's map and closes up its rows instead.
@@ -113,6 +119,8 @@ public enum ViewerLayout {
   public static let soundButton = ControlLayout.chip
   /// Its inset from the picture's top and trailing edges.
   public static let soundInset = Spacing.s
+  /// How far down the speaker reaches from the picture's top.
+  public static let soundFoot = soundInset + soundButton
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
 }

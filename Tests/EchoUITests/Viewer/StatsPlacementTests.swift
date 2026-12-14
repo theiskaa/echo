@@ -11,11 +11,22 @@ struct StatsPlacementTests {
     #expect(StatsPlacement.stand(ideal: 218, in: fits) == (ViewerLayout.statsTop, 218))
   }
 
-  @Test("where the card may rise, as on the Mac, in a shorter picture it rises before its rows close up")
+  @Test(
+    "where the card may rise, as on the Mac, in a shorter picture it rises before its rows close up, never under the speaker"
+  )
   func risesFirst() {
     let inset = ViewerLayout.statsTrailing
-    #expect(StatsPlacement.stand(ideal: 218, in: 260, rises: true) == (260 - 218 - inset, 218))
-    #expect(StatsPlacement.stand(ideal: 218, in: 200, rises: true) == (inset, 200 - inset * 2))
+    let highest = ViewerLayout.statsHighest
+    let tall = highest + 218 + inset
+    #expect(StatsPlacement.stand(ideal: 218, in: tall, rises: true).top == highest)
+    #expect(StatsPlacement.stand(ideal: 218, in: 200, rises: true) == (highest, 200 - highest - inset))
+    #expect(highest >= ViewerLayout.soundFoot)
+  }
+
+  @Test("the card stands clear under the speaker, and on iOS under the zoom map pushed below it too")
+  func clearOfTheSpeaker() {
+    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot)
+    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot + Platform.pick(mac: .zero, mobile: ZoomHintLook.foot))
   }
 
   @Test("as a picture gets shorter the card never jumps")

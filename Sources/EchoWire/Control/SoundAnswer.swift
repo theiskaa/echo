@@ -12,12 +12,4 @@ public enum SoundAnswer: Sendable, Equatable {
   case listening
   /// This Mac stopped on its own, as at a lock or when the person there stopped it.
   case stopped
-
-  /// Whether the ask is over with it: every answer but configured and listening.
-  public var ends: Bool {
-    switch self {
-    case .configured, .listening: false
-    case .off, .denied, .unavailable, .stopped: true
-    }
-  }
 }

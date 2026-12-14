@@ -21,8 +21,11 @@ public struct SoundState: WireMessage {
     self.answer = answer
   }
 
+  // The request, the answer's kind, and a setup's epoch, profile and cookie length, before the cookie.
+  private static let fixedBytes = 4 + 1 + 4 + 1 + 2
+
   var capacity: Int {
-    64 + SoundSetup.longestCookie
+    Self.fixedBytes + SoundSetup.longestCookie
   }
 
   init(from reader: inout ByteReader) throws(WireError) {

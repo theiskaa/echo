@@ -6,12 +6,10 @@ import EchoWire
 /// newest is taken. Setup goes in two steps: the Mac's configured answer, taken once, then this viewer's ready once its
 /// decoder and output are made; only then does the Mac start, and only then does what arrives play. A configured
 /// answer must bring a new epoch and a profile that costs no more than the one asked. Each of the Mac's words is
-/// waited for ``answerLimit`` from when it is due; a Mac that says nothing in that time is taken to have no sound, as a
-/// build that welcomes again but has none drops the ask unread.
+/// waited for from when it is due: its answer for ``SoundWaits/answer``, its listening once ready for as long as its
+/// capture may take to start as well. A Mac that says nothing in that time is taken to have no sound, as a build that
+/// welcomes again but has none drops the ask unread.
 struct SoundAsk: Sendable, Equatable {
-  /// How long the Mac's word is waited for: its answer is one round trip, and making its encoder a few milliseconds.
-  static let answerLimit = Duration.seconds(2)
-
   private enum Welcome: Equatable {
     case unknown
     case again
@@ -49,6 +47,8 @@ struct SoundAsk: Sendable, Equatable {
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
+  /// How long the wait running lasts.
+  private(set) var waitLasts = SoundWaits.answer
   /// Where the person's ask stands.
   private(set) var standing = SoundStanding.off
   /// The setup readied for the newest request, whose packets are played.
@@ -122,6 +122,7 @@ struct SoundAsk: Sendable, Equatable {
     asked = profile
     outstanding = profile != nil
     waitingOn = profile == nil ? nil : nextWait()
+    waitLasts = SoundWaits.answer
     var steps = SoundSteps()
     if let wanted = SoundWanted(request: newest, profile: profile) {
       steps.send = .soundWanted(wanted)
@@ -241,6 +242,7 @@ struct SoundAsk: Sendable, Equatable {
     }
     epoch = made.epoch
     waitingOn = nextWait()
+    waitLasts = SoundWaits.captureStart + SoundWaits.answer
     var steps = SoundSteps()
     steps.play = made.epoch
     steps.send = .soundReady(message)
