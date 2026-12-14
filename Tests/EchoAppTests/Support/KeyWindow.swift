@@ -4,12 +4,14 @@ import AppKit
 final class KeyWindow: NSWindow {
   /// Whether it says it is key.
   var key = true
+  /// Whether it says it is on the Space on screen.
+  var onSpace = true
 
   override var isKeyWindow: Bool {
     key
   }
 
   override var isOnActiveSpace: Bool {
-    true
+    onSpace
   }
 }

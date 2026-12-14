@@ -5,6 +5,11 @@
 nonisolated struct ShortcutPress: Equatable, Sendable {
   private var held: UInt16?
 
+  /// Whether the shortcut's key is down, from its press to its key up.
+  var isHeld: Bool {
+    held != nil
+  }
+
   /// The shortcut went down.
   ///
   /// - Parameters:

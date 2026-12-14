@@ -33,6 +33,10 @@ final class PictureView: NSView {
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
   var shape = CGSize.zero
+  /// Whether the control shortcut's key is down, from its press here to its key up.
+  var holdsShortcut: Bool {
+    shortcutPress.isHeld
+  }
 
   private let events: PaneEvents
   private let shortcut: () -> ControlShortcut

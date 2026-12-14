@@ -32,7 +32,8 @@ final class KeyCapture {
     /// Leave a key's up to this Mac, as it is meant for another app's panel, and stop the key repeating here.
     case passLift(UInt16)
     /// Leave it to this Mac, as it is meant for another app's panel, and offer it to the shared Mac: a key's up or a
-    /// modifier's change, which goes there only for a key whose down went there, so nothing stays down there.
+    /// modifier's change goes there only for a key whose down went there, so nothing stays down there; any other key
+    /// stops the key held repeating there.
     case passSend(Key)
   }
 
@@ -82,6 +83,11 @@ final class KeyCapture {
   /// Whether keys are caught now.
   var isCatching: Bool {
     tap != nil
+  }
+
+  /// Whether the control shortcut's key is down, from its press here to its key up.
+  var holdsShortcut: Bool {
+    held != nil
   }
 
   /// The shortcuts macOS has on now, which the control shortcut can't take; empty when they can't be read.
@@ -239,14 +245,12 @@ final class KeyCapture {
     }
     let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
     let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
-    // Keys meant for another app's panel, such as Spotlight opened from its menu bar icon, go to it. A key's up and a
-    // modifier's change are offered to the shared Mac too while every key goes there, as the key's down may have gone
-    // there before the panel took the keys; only those go. The shortcut's key coming up there is no longer held here.
+    // Keys meant for another app's panel, such as Spotlight opened from its menu bar icon, go to it. They are offered
+    // to the shared Mac too, however many keys are caught, as a key's down may have gone there, by the tap or the
+    // picture, before the panel took the keys: only such a key's up goes. The shortcut's key coming up there is no
+    // longer held here.
     let target = event.getIntegerValueField(.eventTargetUnixProcessID)
     guard target == 0 || target == Int64(getpid()) else {
-      guard type != .keyDown else {
-        return .pass
-      }
       if type == .keyUp, held == code {
         held = nil
         return .passLift(code)
@@ -254,11 +258,8 @@ final class KeyCapture {
       let key =
         type == .flagsChanged
         ? InputMapping.modifierKey(code: code, flags: flags)
-        : InputMapping.key(code: code, down: false, flags: flags)
-      guard everything, let key else {
-        return type == .keyUp ? .passLift(code) : .pass
-      }
-      return .passSend(key)
+        : InputMapping.key(code: code, down: type == .keyDown, flags: flags)
+      return key.map { .passSend($0) } ?? .pass
     }
     // The shortcut is told by its key's first down alone: it switches once, and its repeats and its key up are
     // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as
