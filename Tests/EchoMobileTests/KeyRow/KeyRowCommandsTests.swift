@@ -101,7 +101,7 @@ struct KeyRowCommandsTests {
     #expect(row.panelDue == .seconds(1) + CommandPanel.hold)
   }
 
-  @Test("the finger's lift on a command chooses it and closes the panel, and it goes as ⌘ with its letter typed")
+  @Test("the finger's lift on a command chooses it and closes the panel")
   func liftChooses() throws {
     var (row, _) = opened()
     row.moved(.command, to: CGPoint(x: 40, y: -60))
@@ -110,12 +110,9 @@ struct KeyRowCommandsTests {
     #expect(row.panel == nil)
     #expect(row.takeCommand() == .undo)
     #expect(row.takeCommand() == nil)
-    let press = row.run(.undo, held: [])
-    #expect(try press == MacCommandPress(before: [key(55, true, .command)], letter: "z", after: [key(55, false)]))
-    #expect(row.modifiers.isEmpty)
   }
 
-  @Test("a lift on no command leaves the panel open, and a tap on one chooses it, with ⇧ pressed for Redo")
+  @Test("a lift on no command leaves the panel open, and a tap on one chooses it")
   func letGoAndTap() throws {
     var (row, _) = opened()
     #expect(row.lift(.command, at: .seconds(1), held: []).isEmpty)
@@ -125,66 +122,6 @@ struct KeyRowCommandsTests {
     row.choose(.redo)
     #expect(row.panel == nil)
     #expect(row.takeCommand() == .redo)
-    #expect(
-      try row.run(.redo, held: [])
-        == MacCommandPress(
-          before: [key(55, true, .command), key(56, true, [.command, .shift])],
-          letter: "z",
-          after: [key(55, false, .shift), key(56, false)]
-        )
-    )
-  }
-
-  @Test("⇧ latched comes up before a command and its once is used up, so Quit App never goes with it")
-  func latchesStayOut() throws {
-    var row = KeyRowPresses()
-    _ = row.press(.shift, at: .zero, held: [])
-    _ = row.lift(.shift, at: .milliseconds(100), held: [])
-    #expect(
-      try row.run(.quitApp, held: [])
-        == MacCommandPress(before: [key(56, false), key(55, true, .command)], letter: "q", after: [key(55, false)])
-    )
-    #expect(row.shown.latches[.shift] == .off)
-  }
-
-  @Test("with ⌘ locked a command goes without pressing ⌘ again, and ⌘ stays locked")
-  func commandLocked() throws {
-    var row = KeyRowPresses()
-    _ = row.press(.command, at: .zero, held: [])
-    _ = row.lift(.command, at: .milliseconds(100), held: [])
-    _ = row.press(.command, at: .milliseconds(200), held: [])
-    _ = row.lift(.command, at: .milliseconds(300), held: [])
-    #expect(row.run(.copy, held: []) == MacCommandPress(before: [], letter: "c", after: []))
-    #expect(row.shown.latches[.command] == .locked)
-  }
-
-  @Test("with ⇧ and ⌘ locked, ⇧ comes up around Copy and goes back down, so the next click is still ⇧⌘")
-  func lockedRestored() throws {
-    var row = KeyRowPresses()
-    for key in [KeyRowKey.shift, .command] {
-      _ = row.press(key, at: .zero, held: [])
-      _ = row.lift(key, at: .milliseconds(100), held: [])
-      _ = row.press(key, at: .milliseconds(200), held: [])
-      _ = row.lift(key, at: .milliseconds(300), held: [])
-    }
-    #expect(
-      try row.run(.copy, held: [])
-        == MacCommandPress(before: [key(56, false, .command)], letter: "c", after: [key(56, true, [.command, .shift])])
-    )
-    #expect(row.modifiers == [.command, .shift])
-  }
-
-  @Test("Switch App goes as ⌘Tab, with no letter")
-  func switchApp() throws {
-    var row = KeyRowPresses()
-    #expect(
-      try row.run(.switchApp, held: [])
-        == MacCommandPress(
-          before: [key(55, true, .command), key(48, true, .command), key(48, false, .command)],
-          letter: nil,
-          after: [key(55, false)]
-        )
-    )
   }
 
   @Test("a tap on ⌘ while the panel is open only closes it")

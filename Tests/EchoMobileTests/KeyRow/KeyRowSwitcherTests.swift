@@ -47,13 +47,13 @@ struct KeyRowSwitcherTests {
     #expect(try row.lift(.switchApps, at: .milliseconds(100), held: []) == [key(55, false)])
   }
 
-  @Test("a quick tap leaves the switcher showing with ⌘ held, as before, and a slide after it steps nothing")
-  func tapStays() {
+  @Test("a quick tap switches once, ⌘ coming up as it lifts, and a slide after it steps nothing")
+  func tapSwitchesOnce() throws {
     var row = holding()
-    #expect(row.lift(.switchApps, at: .milliseconds(100), held: []).isEmpty)
+    #expect(try row.lift(.switchApps, at: .milliseconds(100), held: []) == [key(55, false)])
     #expect(row.cancel(.switchApps, held: []).isEmpty)
-    #expect(row.isSwitching)
-    #expect(row.modifiers == .command)
+    #expect(!row.isSwitching)
+    #expect(row.modifiers.isEmpty)
     #expect(row.slideSwitcher(by: 80, held: []).isEmpty)
   }
 

@@ -13,12 +13,13 @@ import EchoWire
 ///
 /// Switch Apps holds ⌘ down while Tab steps the Mac's switcher, ⇧ held stepping back, but only when nothing else holds
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
-/// for as long as that ⌘ does. Any other input but a modifier, the row's ⌘ key included, ends it: ⌘ comes up first,
-/// which is what picks the app there, so ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
+/// for as long as that ⌘ does. Its lift ends it, so a tap switches once and a hold browses until it lifts, and so does
+/// any other input but a modifier, the row's ⌘ key included: ⌘ comes up first, which is what picks the app there, so
+/// ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
 /// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
 /// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
-/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down
-/// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
+/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down, and
+/// none with ⌘ (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
 ///
 /// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
 /// modifier waiting there goes down at once when another input comes, ahead of it, as a hold, and its press counts from
@@ -142,7 +143,7 @@ nonisolated struct KeyRowPresses {
       let keys = switchApps(held: held)
       // Only while ⌘ stays down does the Mac's switcher show, for a slide to step or Q to quit in.
       let down = modifiers.union(held)
-      switcher = down.contains(.command) ? SwitcherSlide(landed: time) : nil
+      switcher = down.contains(.command) ? SwitcherSlide() : nil
       return keys
     case .spotlight:
       return spotlight(held: held)
@@ -174,10 +175,6 @@ nonisolated struct KeyRowPresses {
       return []
     }
     if key == .switchApps {
-      defer { switcher = nil }
-      guard let switcher, switcher.switches(at: time) else {
-        return []
-      }
       return endSwitch(held: held)
     }
     if key.isModifier {
@@ -626,45 +623,18 @@ nonisolated struct KeyRowPresses {
     return chosen
   }
 
-  /// One of the Mac's commands goes with its own modifiers alone: the row's others come up and the ones it needs go
-  /// down, its letter is typed, then the row's modifiers go back as they stand once a once is used up. So ⇧ latched or
-  /// locked never turns Undo into Redo, and the Mac refuses a letter that would lock it or log out of it whatever a
-  /// hardware keyboard holds. Switch Apps ends first.
+  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text, unless
+  /// ⌘ goes with it, which makes it a command that goes once, as ⌘⌫ must never delete line after line. Esc, Tab, the
+  /// F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger.
   ///
-  /// - Parameters:
-  ///   - command: The command.
-  ///   - held: The modifiers a hardware keyboard holds.
-  /// - Returns: How it goes.
-  mutating func run(_ command: MacCommand, held: Modifiers) -> MacCommandPress {
-    let (letter, with) = MacCommandKeys.chord(command)
-    var before = interrupt(held: held)
-    let row = modifiers
-    // The row presses what the chord needs and a hardware keyboard doesn't hold.
-    let during = with.subtracting(held)
-      .union(row.intersection(with))
-    before += flips(from: row, to: during, held: held)
-    if letter == nil {
-      before += tap(KeyCode.tab, during.union(held))
-    }
-    for key in latches.keys {
-      latches[key]?.use()
-    }
-    let after = flips(from: during, to: modifiers, held: held)
-    return MacCommandPress(before: before, letter: letter.map(String.init), after: after)
-  }
-
-  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
-  /// the F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger; a
-  /// hardware keyboard's keys all repeat, as a Mac's do.
-  ///
-  /// - Parameter code: The key's code.
+  /// - Parameter key: The key, with the modifiers it goes with.
   /// - Returns: Whether it repeats.
-  static func repeats(_ code: UInt16) -> Bool {
-    [
+  static func repeats(_ key: Key) -> Bool {
+    let moves: Set<UInt16> = [
       KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.delete, KeyCode.forwardDelete, KeyCode.pageUp,
       KeyCode.pageDown,
     ]
-    .contains(code)
+    return moves.contains(key.code) && !key.modifiers.contains(.command)
   }
 
   /// A key's code on the Mac; nil for a key that sends none itself.

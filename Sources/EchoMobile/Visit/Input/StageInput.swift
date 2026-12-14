@@ -91,17 +91,22 @@ final class StageInput {
   }
   /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
   /// as GameController or Echo's own keyboard tells, or as a key comes from one.
-  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless a line waits in
-  /// Line, which the keyboard's keys go on writing, and the keys row gives way at once, as after a key typed on it.
-  /// With none attached, the row shows by itself.
+  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless Line owns the
+  /// edits, an empty line too, which the keyboard's keys go on writing, and the keys row gives way at once, as after a
+  /// key typed on it.
+  /// With none attached, the row shows by itself, and whatever the last one held comes up on the Mac, as its ups may
+  /// never come.
   var hardwareKeyboard: Bool {
     didSet {
       guard hardwareKeyboard != oldValue else {
         return
       }
       if hardwareKeyboard {
-        typing = typing && lineWaits
+        typing = lineEdits
         note(.keyOrClick)
+      } else {
+        lineKeys = []
+        keys.keyboardGone()
       }
       askForFocus()
     }
@@ -111,6 +116,12 @@ final class StageInput {
   /// Whether a line waits in Line: text, or a word being chosen, written here for a field that isn't a password field.
   var lineWaits: Bool {
     line && !secret && (!buffer.unsent.isEmpty || buffer.marked != nil)
+  }
+  /// Whether Line owns the keys that edit text: from the keyboard coming up in Line until the person leaves Line or
+  /// puts the keyboard away, an empty line too, so a Delete past the line's start or a Return with nothing written
+  /// never edits the Mac's document. Never for a password field, of which nothing is kept here.
+  var lineEdits: Bool {
+    line && typing && !secret
   }
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
@@ -295,7 +306,7 @@ final class StageInput {
     if !switching {
       note(.keyOrClick)
     }
-    if !switching, line, typing, !secret, LinePress.edits(press) {
+    if !switching, lineEdits, LinePress.edits(press, shortcut: choice().shortcut) {
       lineKeys.insert(press.usage)
       return true
     }
@@ -481,7 +492,7 @@ final class StageInput {
   func paste() {
     // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
     // password field, where nothing waits.
-    if line, typing, !secret {
+    if lineEdits {
       pasteIntoLine()
       return
     }
@@ -510,7 +521,7 @@ final class StageInput {
     guard let visit, controlling else {
       return .watching
     }
-    if line, typing, !secret {
+    if lineEdits {
       return pasteIntoLine()
     }
     let copy: ClipboardText
@@ -593,9 +604,10 @@ final class StageInput {
   // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
   // controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
   // only forgotten, as control stopping let it go there already. The hardware keys that went into the line are
-  // forgotten too, so a later press of one goes to the Mac whole.
+  // forgotten too, so a later press of one goes to the Mac whole, and so are the row's.
   private func releaseHeld() {
     lineKeys = []
+    lineRowKeys = []
     keys.forgetHeld()
   }
 
@@ -613,7 +625,7 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
-  /// A menu item that sends the Mac a key with ⌘, as Switch Apps, Spotlight and Quit App
+  /// A menu item that sends the Mac a key with ⌘, as Switch Apps and Spotlight
   /// (``StageKeys/sendCommand(_:)``), which may move the Mac's focus from where waiting text was typed for.
   ///
   /// - Parameter code: The key.
@@ -624,6 +636,19 @@ final class StageInput {
     forgetTail()
     typedMayMove()
     keys.sendCommand(code)
+  }
+
+  /// One of the Mac's commands, from the panel over the pad or the menu (``StageKeys/run(_:)``), which may move the
+  /// Mac's focus from where waiting text was typed for. One that edits text does nothing while Line owns the edits.
+  ///
+  /// - Parameter command: The command.
+  func run(_ command: MacCommand) {
+    guard controlling, !(lineEdits && MacCommandKeys.editsText(command)) else {
+      return
+    }
+    forgetTail()
+    typedMayMove()
+    keys.run(command)
   }
 
   /// The trackpad's lesson begins at its first step, unless it runs already.

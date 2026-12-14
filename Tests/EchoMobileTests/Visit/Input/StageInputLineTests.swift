@@ -75,7 +75,6 @@ struct StageInputLineTests {
   func hardwareKeys() {
     let (input, sent) = writing()
     input.hardwareKeyboard = true
-    input.toggleKeyboard()
     #expect(input.typing)
     #expect(input.began(.test(0x04, 0, "a")))
     #expect(input.ended(.test(0x04, 0, "a")))
@@ -87,6 +86,35 @@ struct StageInputLineTests {
     _ = input.began(.test(0x2B, 0x10_0000))
     _ = input.ended(.test(0x2B, 0x10_0000))
     #expect(!sent().isEmpty)
+  }
+
+  @Test("a hardware keyboard attached with the line empty keeps Line's edits, so its Return reaches nothing")
+  func attachedWithTheLineEmpty() {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = false
+    if !input.typing {
+      input.toggleKeyboard()
+    }
+    input.hardwareKeyboard = true
+    #expect(input.typing)
+    _ = input.began(.test(0x28))
+    _ = input.ended(.test(0x28))
+    #expect(sent().isEmpty)
+  }
+
+  @Test("the row hidden with a key down in the line forgets it, so the key's next press in Live comes up on the Mac")
+  func rowHiddenForgetsTheLine() {
+    let (input, sent) = writing()
+    input.row(.press(.delete), at: .zero)
+    input.rowHidden()
+    input.line = false
+    input.row(.press(.delete), at: .seconds(1))
+    input.row(.lift(.delete), at: .seconds(2))
+    let all = sent()
+    let deletes = all.compactMap { message -> Bool? in
+      if case .key(let key) = message, key.code == KeyCode.delete { key.down } else { nil }
+    }
+    #expect(deletes.last == false)
   }
 
   @Test("a paste in Line writes what was copied here into the line and sends nothing")
@@ -121,6 +149,57 @@ struct StageInputLineTests {
     input.row(.press(.returnKey), at: .zero)
     input.row(.lift(.returnKey), at: .zero)
     #expect(try sent() == [text("ls ")])
+  }
+
+  @Test("the row's Delete and Return after the line is empty stay with the line, and Return inserts nothing")
+  func rowKeysAfterTheLineEmpties() {
+    let (input, sent) = writing()
+    input.type("a")
+    for key in [KeyRowKey.delete, .delete, .returnKey, .escape, .tab] {
+      input.row(.press(key), at: .zero)
+      input.row(.lift(key), at: .zero)
+    }
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting.isEmpty)
+  }
+
+  @Test("⌘Delete, ⌘ with an arrow, Home and End on a hardware keyboard edit the line and never reach the Mac")
+  func commandEditsStay() {
+    let (input, sent) = writing()
+    input.type("ls -la")
+    for usage in [0x2A, 0x4C, 0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D] {
+      #expect(input.began(.test(usage, 0x10_0000)))
+      #expect(input.ended(.test(usage, 0x10_0000)))
+    }
+    #expect(sent().isEmpty)
+  }
+
+  @Test("the panel's Undo, Redo, Cut, Copy and Select All while writing a line never reach the Mac")
+  func panelEditsStay() {
+    let (input, sent) = writing()
+    input.type("ls")
+    for command in [MacCommand.undo, .redo, .cut, .copy, .selectAll] {
+      input.row(.showCommands, at: .zero)
+      input.row(.command(command), at: .zero)
+    }
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+  }
+
+  @Test("a control shortcut of ⌥ and a letter gives control back while Line owns the edits, writing nothing")
+  func shortcutBeforeTheLine() {
+    let shortcut = ControlShortcut(keyCode: 40, character: "k", modifiers: .option)
+    let (input, _) = StageInput.kept(choice: KeyboardChoice(shortcut: shortcut))
+    let toggles = Recorder<Int>()
+    input.events.toggle = { toggles.record(toggles.all.count) }
+    input.show(.controlling)
+    input.lineKept = { true }
+    input.toggleKeyboard()
+    input.type("a")
+    #expect(!input.began(.test(0x0E, 0x8_0000, "k")))
+    #expect(!input.ended(.test(0x0E, 0x8_0000, "k")))
+    #expect(toggles.all.count == 1)
+    #expect(input.typed.waiting == "a")
   }
 
   @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
@@ -192,12 +271,14 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "l")
   }
 
-  @Test("an arrow the joystick held as a line began comes up on the Mac, and no other goes down")
+  @Test("an arrow the joystick held in Live comes up on the Mac as Line is chosen, and no other goes down")
   func joystickArrowUpAsTheLineBegins() throws {
     let (input, sent) = writing()
+    input.line = false
     input.row(.press(.arrows), at: .zero)
     input.row(.slide(CGSize(width: 80, height: 0)), at: .milliseconds(50))
     #expect(try sent() == [.key(KeyCode.right, true)])
+    input.line = true
     input.type("l")
     input.row(.slide(CGSize(width: 0, height: 80)), at: .milliseconds(100))
     #expect(try sent() == [.key(KeyCode.right, true), .key(KeyCode.right, false)])
@@ -213,6 +294,7 @@ struct StageInputLineTests {
     input.row(.activate(.delete), at: .zero)
     #expect(input.typed.waiting == "a")
     input.clearTyped()
+    input.line = false
     input.tapRow(.delete)
     #expect(try sent() == [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
   }

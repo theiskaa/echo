@@ -173,4 +173,190 @@ struct StageInputCommandsTests {
     #expect(input.keys.holdsSwitcher)
     #expect(input.keys.isSwitching)
   }
+
+  // `UIKeyModifierFlags`' bits and HID usages, as UIKit gives them.
+  private let shift = 1 << 17
+  private let control = 1 << 18
+  private let option = 1 << 19
+  private let leftControl = 0xE0
+  private let leftShift = 0xE1
+  private let leftOption = 0xE2
+
+  // The modifiers the Mac holds as a text goes: those of the last key before it.
+  private func heldAtText(_ sent: Recorder<InputMessage>) -> Modifiers? {
+    guard let text = sent.all.lastIndex(where: { if case .text = $0 { true } else { false } }) else {
+      return nil
+    }
+    return sent.all[..<text]
+      .compactMap { message -> Modifiers? in
+        if case .key(let key) = message { key.modifiers } else { nil }
+      }
+      .last
+  }
+
+  // The modifiers the Mac holds after the last key sent.
+  private func heldAfter(_ sent: Recorder<InputMessage>) -> Modifiers? {
+    sent.all.compactMap { message -> Modifiers? in
+      if case .key(let key) = message { key.modifiers } else { nil }
+    }
+    .last
+  }
+
+  @Test("Quit App with ⌃ held on a hardware keyboard goes as ⌘Q alone, never locking the Mac, and ⌃ is held again")
+  func quitWithControlHeld() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftControl, control))
+    let before = sent.all.count
+    input.run(.quitApp)
+    let q = try #require(TypedText("q"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.leftControl, false), .key(KeyCode.leftCommand, true, .command), .text(q),
+        .key(KeyCode.leftCommand, false), .key(KeyCode.leftControl, true, .control),
+      ]
+    )
+  }
+
+  @Test("Quit App after ⌘. went as a bare Esc with ⌘ held still types Q with ⌘, never a q")
+  func quitAfterCommandPeriod() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(0xE3, 1 << 20))
+    _ = input.began(.test(0x37, 0, MobileKeyCharacters.escape))
+    _ = input.ended(.test(0x37, 0, MobileKeyCharacters.escape))
+    input.run(.quitApp)
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == .command)
+  }
+
+  @Test("Spotlight from the menu with ⌃ and ⌥ held goes as ⌘Space alone, never ⌃⌥Space")
+  func spotlightWithControlOptionHeld() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftControl, control))
+    _ = input.began(.test(leftOption, control | option))
+    input.sendCommand(KeyCode.space)
+    let spaces = sent.all.compactMap { message -> Key? in
+      if case .key(let key) = message, key.code == KeyCode.space { key } else { nil }
+    }
+    let down = try #require(Key(code: KeyCode.space, down: true, modifiers: .command))
+    let up = try #require(Key(code: KeyCode.space, down: false, modifiers: .command))
+    #expect(spaces == [down, up])
+  }
+
+  @Test("Switch App from the panel while a hardware Tab is held sends no second Tab down")
+  func switchAppWithTabHeld() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(0x2B))
+    input.run(.switchApp)
+    _ = input.ended(.test(0x2B))
+    let tabs = sent.all.compactMap { message -> Bool? in
+      if case .key(let key) = message, key.code == KeyCode.tab { key.down } else { nil }
+    }
+    #expect(tabs == [true, false])
+  }
+
+  @Test("Quit App with ⌥ and ⇧ held goes as ⌘Q alone, never logging out, and both are held again after")
+  func quitWithOptionShiftHeld() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftShift, shift))
+    _ = input.began(.test(leftOption, shift | option))
+    input.run(.quitApp)
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == [.shift, .option])
+  }
+
+  @Test("the panel's Undo with ⇧ held on a hardware keyboard goes as ⌘Z, never Redo, and ⇧ is held again after")
+  func undoWithShiftHeld() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftShift, shift))
+    input.row(.showCommands, at: .zero)
+    input.row(.command(.undo), at: .seconds(1))
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == .shift)
+  }
+
+  @Test("Spotlight from the menu with ⇧ locked on the row goes as ⌘Space alone, and ⇧ is held on the Mac after")
+  func spotlightWithShiftLocked() throws {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.shift)
+    input.tapRow(.shift, at: .milliseconds(200))
+    let before = sent.all.count
+    input.sendCommand(KeyCode.space)
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.leftShift, false), .key(KeyCode.leftCommand, true, .command),
+        .key(KeyCode.space, true, .command), .key(KeyCode.space, false, .command), .key(KeyCode.leftCommand, false),
+        .key(KeyCode.leftShift, true, .shift),
+      ]
+    )
+    #expect(input.row.latches[.shift] == .locked)
+  }
+
+  @Test("⇧ held once on the row is used up before a command, so Quit App never goes with it")
+  func onceUsedUpBefore() {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.shift)
+    input.run(.quitApp)
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == [])
+    #expect(input.row.latches[.shift] == .off)
+  }
+
+  @Test("with ⇧ and ⌘ locked, ⇧ comes up around Copy and goes back down, so the next click is still ⇧⌘")
+  func lockedRestored() {
+    let (input, sent) = StageInput.controlling()
+    for key in [KeyRowKey.shift, .command] {
+      input.tapRow(key)
+      input.tapRow(key, at: .milliseconds(200))
+    }
+    input.row(.showCommands, at: .seconds(1))
+    input.row(.command(.copy), at: .seconds(1))
+    #expect(heldAtText(sent) == .command)
+    #expect(heldAfter(sent) == [.command, .shift])
+  }
+
+  @Test("with ⌘ locked a command goes without pressing ⌘ again, and ⌘ stays locked")
+  func commandLocked() throws {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.command)
+    input.tapRow(.command, at: .milliseconds(200))
+    let before = sent.all.count
+    input.row(.showCommands, at: .seconds(1))
+    input.row(.command(.copy), at: .seconds(1))
+    let c = try #require(TypedText("c"))
+    #expect(Array(sent.all.dropFirst(before)) == [.text(c)])
+    #expect(input.row.latches[.command] == .locked)
+  }
+
+  @Test("the panel's Switch App goes as one ⌘Tab, ⌘ up after it")
+  func switchAppOnce() throws {
+    let (input, sent) = StageInput.controlling()
+    input.row(.showCommands, at: .zero)
+    input.row(.command(.switchApp), at: .seconds(1))
+    #expect(
+      try Array(sent.all.suffix(4)) == [
+        .key(KeyCode.leftCommand, true, .command), .key(KeyCode.tab, true, .command),
+        .key(KeyCode.tab, false, .command), .key(KeyCode.leftCommand, false),
+      ]
+    )
+  }
+
+  @Test("⇧ and ⌥ kept down after ⇧⌥Tab, Q quits the app picked with ⌘ alone, never logging out")
+  func remappedQuitAlone() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftShift, shift))
+    _ = input.began(.test(leftOption, shift | option))
+    _ = input.began(.test(0x2B, shift | option, "\t"))
+    _ = input.ended(.test(0x2B, shift | option, "\t"))
+    _ = input.began(.test(0x14, shift | option, "q"))
+    #expect(try sent.all.last == .key(KeyCode.q, true, .command))
+  }
+
+  @Test("the row's ⌥ with the row's Space goes as ⌥Space, never as Spotlight")
+  func rowOptionSpaceLiteral() throws {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.option)
+    input.tapRow(.space, at: .milliseconds(200))
+    #expect(sent.all.contains(try .key(KeyCode.space, true, .option)))
+    #expect(!sent.all.contains(try .key(KeyCode.leftCommand, true, .command)))
+  }
 }

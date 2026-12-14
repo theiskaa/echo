@@ -11,6 +11,7 @@ struct ControlShortcutMobileTests {
       (KeyCode.tab, "\t", .command), (KeyCode.space, " ", .command), (KeyCode.tab, "\t", [.shift, .command]),
       (KeyCode.screenshots[0], "3", [.shift, .command]), (KeyCode.period, ".", .command), (KeyCode.q, "q", .command),
       (KeyCode.f, "f", .command), (KeyCode.b, "b", .command), (KeyCode.h, "h", .command),
+      (KeyCode.q, "q", [.control, .command]),
     ]
     for (code, character, modifiers) in kept {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: modifiers)

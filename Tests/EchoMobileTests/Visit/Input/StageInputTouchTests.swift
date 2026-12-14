@@ -138,7 +138,7 @@ struct StageInputTouchTests {
     practise(input)
     #expect(input.row.latches[.shift] == .once)
     #expect(!sent.all[before...].contains(where: isKey))
-    input.tapRow(.switchApps)
+    input.row(.press(.switchApps), at: .zero)
     before = sent.all.count
     practise(input)
     #expect(input.keys.isSwitching)
