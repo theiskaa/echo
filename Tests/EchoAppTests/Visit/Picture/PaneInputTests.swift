@@ -292,11 +292,65 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("a key held as the visit ends never comes up on the Mac of the next visit")
+  func heldAcrossVisits() throws {
+    let (routing, _, _) = try controlling()
+    routing.caught(try #require(Key(code: KeyCode.delete, down: true, modifiers: [])), isPaste: false)
+    routing.end()
+    let next = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { next.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    let sent = next.all.count
+    routing.caught(try #require(Key(code: KeyCode.delete, down: false, modifiers: [])), isPaste: false)
+    #expect(next.all.count == sent)
+    routing.end()
+  }
+
+  @Test("a key held as another visit begins over this one never comes up on the new Mac")
+  func heldAcrossABegin() throws {
+    let (routing, _, _) = try controlling()
+    routing.caught(try #require(Key(code: KeyCode.delete, down: true, modifiers: [])), isPaste: false)
+    let next = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { next.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    let sent = next.all.count
+    routing.caught(try #require(Key(code: KeyCode.delete, down: false, modifiers: [])), isPaste: false)
+    #expect(next.all.count == sent)
+    routing.end()
+  }
+
+  @Test("a key held as another Space comes on screen is let go there, stops repeating, and its up never goes after")
+  func heldAcrossASpaceChange() async throws {
+    let window = KeyWindow()
+    let (routing, recorder, clock) = try controlling(in: window)
+    let held = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
+    routing.caught(held, isPaste: false)
+    await eventually { clock.sleeping == 1 }
+    // As the Space watch routes again on a change of Space.
+    window.onSpace = false
+    routing.route()
+    #expect(!routing.controlling)
+    #expect(recorder.all.last == .letGo(LetGo()))
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: .seconds(1))
+    window.onSpace = true
+    routing.route()
+    try #require(routing.controlling)
+    let sent = recorder.all.count
+    routing.caught(try #require(Key(code: KeyCode.delete, down: false, modifiers: [])), isPaste: false)
+    #expect(recorder.all.count == sent)
+    #expect(recorder.all.filter { $0 == .key(held) }.count == 1)
+    routing.end()
+  }
+
   // A visit controlled through the picture, no keys caught by a tap, with repeats on a clock the test moves.
-  private func controlling() throws -> (PaneInput, Recorder<InputMessage>, ManualClock) {
+  private func controlling(in window: KeyWindow = KeyWindow()) throws -> (
+    PaneInput, Recorder<InputMessage>, ManualClock
+  ) {
     let preferences = Preferences(PreferenceStore.inMemory())
     let clock = ManualClock()
-    let window = KeyWindow()
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
     let routing = PaneInput(
       picture: picture,

@@ -138,7 +138,8 @@ final class PaneInput {
     caught(key, isPaste: false)
   }
 
-  /// A visit began: its input goes through `input`, and whether this Mac is at its screen is followed.
+  /// A visit began: its input goes through `input`, and whether this Mac is at its screen is followed. No key held
+  /// for a visit before it ever comes up on this one's Mac.
   ///
   /// - Parameter input: Where the visit's input goes.
   func begin(_ input: VisitInput) {
@@ -148,6 +149,7 @@ final class PaneInput {
     covered = false
     stopInput()
     repeater.stop()
+    sentDown = []
     let wasControlling = controlling
     controlling = false
     away.start()
@@ -157,11 +159,12 @@ final class PaneInput {
     }
   }
 
-  /// The visit ended: nothing goes to the other Mac, nothing of the visit is kept that could route input again, and
-  /// nothing is followed any more.
+  /// The visit ended: nothing goes to the other Mac, nothing of the visit is kept that could route input again or
+  /// lift a key on the next one, and nothing is followed any more.
   func end() {
     stopInput()
     repeater.stop()
+    sentDown = []
     keys.stop()
     away.stop()
     spaces.stop()
