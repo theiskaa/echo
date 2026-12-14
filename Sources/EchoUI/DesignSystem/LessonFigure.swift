@@ -39,8 +39,8 @@ enum LessonFigure {
   static func still(_ gesture: PadGesture) -> Double {
     switch gesture {
     case .move, .scroll: 0.45
-    case .click, .rightClick: 0.48
-    case .drag: 0.6
+    case .click, .rightClick, .drop: 0.48
+    case .drag, .regrip: 0.7
     }
   }
 
@@ -73,11 +73,42 @@ enum LessonFigure {
       let y = 0.7 - 0.4 * ease(phase, from: 0.15, to: 0.7)
       return [pair.0, pair.1].map { LessonFinger(at: point(CGPoint(x: $0, y: y), in: size), shown: shown) }
     case .drag:
+      // A tap, the finger back at once, a short rest as its ring fills, then the move that drags.
       let start = CGPoint(x: 0.24, y: 0.62)
       let end = CGPoint(x: 0.76, y: 0.38)
-      let at = between(start, end, ease(phase, from: 0.42, to: 0.8))
-      let hold = min(max((phase - 0.1) / 0.3, 0), 1)
-      return [LessonFinger(at: point(at, in: size), shown: shown, hold: hold, drags: phase >= 0.4)]
+      let at = between(start, end, ease(phase, from: 0.52, to: 0.85))
+      let hold = phase < 0.36 ? nil : min(max((phase - 0.36) / 0.14, 0), 1)
+      return [
+        LessonFinger(
+          at: point(at, in: size),
+          shown: shown * (1 - bump(phase, from: 0.24, to: 0.34)),
+          press: bump(phase, from: 0.1, to: 0.22),
+          ripple: span(phase, from: 0.16, to: 0.34),
+          hold: hold,
+          drags: phase >= 0.5
+        )
+      ]
+    case .regrip:
+      // Dragging, the finger lifts and comes back where it began, and drags on the same way.
+      let start = CGPoint(x: 0.24, y: 0.62)
+      let end = CGPoint(x: 0.6, y: 0.45)
+      let first = ease(phase, from: 0.08, to: 0.38)
+      let second = ease(phase, from: 0.56, to: 0.86)
+      let at = phase < 0.47 ? between(start, end, first) : between(start, end, second)
+      let lift = bump(phase, from: 0.38, to: 0.56)
+      return [LessonFinger(at: point(at, in: size), shown: shown * (1 - lift), drags: true)]
+    case .drop:
+      // Dragging, the finger lifts, then taps once to drop.
+      let at = point(CGPoint(x: 0.5, y: 0.5), in: size)
+      return [
+        LessonFinger(
+          at: at,
+          shown: shown * (1 - bump(phase, from: 0.2, to: 0.34)),
+          press: bump(phase, from: 0.36, to: 0.56),
+          ripple: span(phase, from: 0.46, to: 0.84),
+          drags: phase < 0.27
+        )
+      ]
     }
   }
 
@@ -93,9 +124,9 @@ enum LessonFigure {
     let starts: [CGPoint] =
       switch gesture {
       case .move: [CGPoint(x: 0.22, y: 0.64)]
-      case .drag: [CGPoint(x: 0.24, y: 0.62)]
+      case .drag, .regrip: [CGPoint(x: 0.24, y: 0.62)]
       case .scroll: [CGPoint(x: pair.0, y: 0.7), CGPoint(x: pair.1, y: 0.7)]
-      case .click, .rightClick: []
+      case .click, .rightClick, .drop: []
       }
     return zip(starts, fingers)
       .compactMap { start, finger in

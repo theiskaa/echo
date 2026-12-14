@@ -58,7 +58,9 @@
         ("Tap to click", "Tap to click"),
         ("Slide two fingers to scroll", "Two fingers to scroll"),
         ("Tap with two fingers to right-click", "Two-finger tap"),
-        ("Touch and hold, then move to drag", "Hold, then drag"),
+        ("Tap, then touch again, pause and move to drag", "Tap, pause, move"),
+        ("Lift and touch again quickly to keep dragging", "Lift, touch again"),
+        ("Tap to drop", "Tap to drop"),
       ]
     )
     .map { gesture, words in
@@ -66,7 +68,7 @@
         gesture: gesture,
         line: words.0,
         short: words.1,
-        note: "Just practice: only pointer moves and typing reach Studio.",
+        note: "Just practice: only typing reaches Studio.",
         skip: "Skip",
         progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
       )
@@ -167,6 +169,17 @@
       var chrome = mobileControlled
       chrome.status = "Controlling"
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
+    }
+
+    /// Studio's picture controlled in Trackpad mode while the drag lock holds a drag with no finger on the pad, which
+    /// says so at its top.
+    static var mobileTrackpadLocked: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      var picture = MobilePictureState(shape: displayShape, chrome: chrome)
+      picture.trackpadRoom = true
+      picture.padNote = "Dragging · Tap to drop"
+      return mobileShowing(picture)
     }
 
     /// Studio's picture the first time it is controlled in Trackpad mode: a step of the trackpad's lesson on the pad,

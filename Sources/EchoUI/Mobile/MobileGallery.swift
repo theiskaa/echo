@@ -55,9 +55,9 @@
     private let zoomedPad: ZoomedPad?
     // Whether a zoom past Fit moves the live stage's picture now.
     private let zoomMoves: Bool
-    // What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the sample's
-    // own.
-    private let pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)?
+    // What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words; nil for
+    // the sample's own.
+    private let pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)?
     // How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     private let lift: CGFloat?
     // Skips the live stage's lesson.
@@ -100,8 +100,8 @@
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
-    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
-    ///     sample's own.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
+    ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
@@ -124,7 +124,7 @@
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
-      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil,
+      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
       lift: CGFloat? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },

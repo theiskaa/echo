@@ -212,8 +212,21 @@ final class StageInput {
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
   /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
-  @ObservationIgnored var padDrag = PadDrag()
+  @ObservationIgnored var padDrag = PadDrag() {
+    didSet {
+      if padLocked != padDrag.locked {
+        padLocked = padDrag.locked
+      }
+      if padDrag.shown != oldValue.shown {
+        for follower in followers.values {
+          follower.padHeld()
+        }
+      }
+    }
+  }
   @ObservationIgnored var padLocks = false
+  /// Whether the drag lock holds the pad's button down, which the pad says in words.
+  private(set) var padLocked = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -674,11 +687,18 @@ final class StageInput {
     }
   }
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click. A
-  // practised press still held sends the Mac's pointer where the pointer is drawn as it comes up.
+  // A picture one point each way, in which a place on it is its own share of the display.
+  private static let unit = CGSize(width: 1, height: 1)
+
+  // The lesson ended, done or skipped: no press or tap it practised counts with the next click, and where practice
+  // moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised press still held
+  // sends it there as it comes up.
   private func lessonOver() {
     lessonEnded = true
     pointer.startOver()
+    if practice.pointerToTell() {
+      send(pointer.move(to: touch.cursor.place, in: Self.unit))
+    }
   }
 
   // The trackpad came to take fingers, or stopped, as control or the way to point changed: a lesson coming back into

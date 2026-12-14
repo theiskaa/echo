@@ -8,7 +8,14 @@
         .init(symbol: "hand.tap", words: "Tap to click"),
         .init(symbol: "hand.draw", words: "In Touch mode, slide one finger to scroll"),
         .init(symbol: "hand.point.up", words: "In Touch mode, touch and hold, then lift, for a right click"),
-        .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag"),
+        .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag; lifting drops"),
+        .init(
+          symbol: "hand.point.up.left.and.text",
+          words: """
+            In Trackpad mode, tap, then touch again, pause and move to drag farther. Lift and touch again within a \
+            moment to keep dragging; tap to drop, or lift and wait
+            """
+        ),
         .init(symbol: "scroll", words: "In Trackpad mode, two fingers to scroll"),
         .init(
           symbol: "contextualmenu.and.cursorarrow",

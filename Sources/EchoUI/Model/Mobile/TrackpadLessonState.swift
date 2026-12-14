@@ -8,7 +8,7 @@ public struct TrackpadLessonState: Equatable, Sendable {
   public var line: String
   /// The step's line, short, where the whole one has no room: "Tap to click".
   public var short: String
-  /// That it is only practice: "Just practice: only pointer moves and typing reach Studio."
+  /// That it is only practice: "Just practice: only typing reaches Studio."
   public var note: String
   /// "Skip".
   public var skip: String

@@ -4,13 +4,25 @@ import Testing
 @testable import EchoMobile
 
 struct PracticeGateTests {
-  @Test("while practising, the pointer's moves and a let go go, and no click, drag or scroll does")
-  func onlyMovesGo() throws {
+  @Test("while practising, a let go goes, and no move of the pointer, click, drag or scroll does")
+  func onlyLetGoGoes() throws {
     var gate = PracticeGate()
     let sent = [try move(), try click(down: true), try move(held: .left), try click(down: false), scroll(.began)]
     let all = sent + [.letGo(LetGo())]
     let gone = all.map { gate.passes($0, practising: true) }
-    #expect(gone == [true, false, false, false, false, true])
+    #expect(gone == [false, false, false, false, false, true])
+  }
+
+  @Test("the pointer is to be told once where practice moved it, and not where nothing moved it")
+  func pointerToTell() throws {
+    var gate = PracticeGate()
+    let untouched = gate.pointerToTell()
+    _ = gate.passes(try move(), practising: true)
+    let moved = gate.pointerToTell()
+    let again = gate.pointerToTell()
+    _ = gate.passes(try move(), practising: false)
+    let real = gate.pointerToTell()
+    #expect([untouched, moved, again, real] == [false, true, false, false])
   }
 
   @Test("a press practised stays held back to its up after the lesson ends, and the next press goes")

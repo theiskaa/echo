@@ -278,6 +278,133 @@ struct TrackpadDragTests {
     #expect(clicks(sent, \.down) == [true, false, true, false])
   }
 
+  @Test("a grab is felt once at the real press, a drop the person made once, and a cut or a pause nothing")
+  func feelsOnlyWhatHappened() {
+    let (input, _) = trackpad()
+    let heard = hear(input)
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    land(input, at: .milliseconds(200))
+    _ = input.padWoke(at: rests, in: travel)
+    let paused = heard.played
+    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(16))], in: travel)
+    _ = input.padMoved([sample(CGPoint(x: 40, y: 0), at: rests + .milliseconds(32))], in: travel)
+    _ = input.padLifted(sample(CGPoint(x: 40, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    let lifted = heard.played
+    _ = input.padWoke(at: .milliseconds(500) + PadDrag.grace, in: travel)
+    #expect(paused == [.light])
+    #expect(lifted == [.light, .rigid])
+    #expect(heard.played == [.light, .rigid, .soft])
+    let (cut, _) = trackpad()
+    let cutHeard = hear(cut)
+    drag(cut)
+    _ = cut.padJoined(in: travel, at: .milliseconds(500))
+    let (cancelled, _) = trackpad()
+    let cancelledHeard = hear(cancelled)
+    drag(cancelled)
+    _ = cancelled.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: true, in: travel)
+    #expect(cutHeard.played == [.light, .rigid])
+    #expect(cancelledHeard.played == [.light, .rigid])
+  }
+
+  @Test("a tap that drops is felt as a drop, not a click, and a let go of control is felt as nothing")
+  func tapDropFeelsADrop() {
+    let (input, _) = trackpad()
+    let heard = hear(input)
+    drag(input)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    land(input, at: .milliseconds(600))
+    _ = input.padLifted(sample(.zero, at: .milliseconds(660)), cancelled: false, in: travel)
+    #expect(heard.played == [.light, .rigid, .soft])
+    let (lost, _) = trackpad()
+    let lostHeard = hear(lost)
+    drag(lost)
+    lost.letGo()
+    #expect(lostHeard.played == [.light, .rigid])
+  }
+
+  @Test("a hold that only picks an app in the Mac's switcher, and a tap the display fence holds back, feel nothing")
+  func nothingFeltForWhatNeverWent() {
+    let (input, _) = trackpad()
+    input.tapRow(.switchApps)
+    let heard = hear(input)
+    land(input, at: .zero)
+    _ = input.padWoke(at: OneFinger.holdTime, in: travel)
+    let (fenced, sent) = trackpad()
+    let fencedHeard = hear(fenced)
+    fenced.fence.awaitDisplay()
+    tap(fenced, landing: .zero, lifting: .milliseconds(60))
+    #expect(!heard.played.contains(.rigid))
+    #expect(fencedHeard.played.isEmpty)
+    #expect(downs(sent).isEmpty)
+  }
+
+  @Test("VoiceOver's Start Drag presses at the pointer and the lock holds it, which Drop or a tap lets go")
+  func startDragAndDrop() {
+    let (input, sent) = trackpad()
+    let at = input.startDrag(in: picture, at: .zero)
+    #expect(at == input.pointerPoint(in: picture))
+    #expect(input.padHolds)
+    #expect(input.padLocked)
+    #expect(input.startDrag(in: picture, at: .zero) == nil)
+    #expect(input.dropDrag(in: picture, at: .seconds(1)))
+    #expect(!input.padLocked)
+    #expect(!input.dropDrag(in: picture, at: .seconds(1)))
+    input.startDrag(in: picture, at: .seconds(2))
+    tap(input, landing: .seconds(3), lifting: .seconds(3) + .milliseconds(60))
+    #expect(clicks(sent, \.down) == [true, false, true, false])
+    #expect(!input.padHolds)
+  }
+
+  @Test("the stage is told each time what the pad shows of its button changes, and never while it stays")
+  func stageHearsTheButton() {
+    let (input, _) = trackpad()
+    let owner = Recorder<PadDrag.Shown>()
+    input.follow(for: owner, StageFollower(padHeld: { [weak input] in owner.record(input?.padDrag.shown ?? .free) }))
+    drag(input)
+    _ = input.padMoved([sample(CGPoint(x: 40, y: 0), at: rests + .milliseconds(32))], in: travel)
+    let lift = Duration.milliseconds(500)
+    _ = input.padLifted(sample(CGPoint(x: 40, y: 0), at: lift), cancelled: false, in: travel)
+    land(input, at: lift + .milliseconds(100))
+    input.letGo()
+    #expect(owner.all == [.carried, .grace(ends: lift + PadDrag.grace), .carried, .free])
+  }
+
+  @Test("the lesson's whole drag passes by a tap, a pause and a move, a regrip and a tap that drops, all kept here")
+  func lessonTeachesTheWholeDrag() {
+    let clock = ManualClock()
+    let (input, sent) = lessonAtDrag(clock)
+    drag(input, by: 80)
+    #expect(input.lesson?.step == .regrip)
+    _ = input.padLifted(sample(CGPoint(x: 80, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    land(input, at: .milliseconds(600))
+    let steps = 1...6
+    let regrip = steps.map { sample(CGPoint(x: CGFloat($0) * 15, y: 0), at: .milliseconds(600 + $0 * 16)) }
+    _ = input.padMoved(regrip, in: travel)
+    #expect(input.lesson?.step == .drop)
+    _ = input.padLifted(sample(CGPoint(x: 90, y: 0), at: .milliseconds(720)), cancelled: false, in: travel)
+    land(input, at: .milliseconds(800))
+    _ = input.padLifted(sample(.zero, at: .milliseconds(860)), cancelled: false, in: travel)
+    #expect(input.lesson == nil)
+    #expect(input.lessonEnded)
+    #expect(clicks(sent).isEmpty)
+    #expect(moves(sent).count == 1)
+    #expect(moves(sent).last?.buttons == [])
+  }
+
+  @Test("the lesson's drag left to run out before its regrip goes back to its start, and a cut one does too")
+  func lessonDragEndsTooSoon() {
+    let clock = ManualClock()
+    let (input, _) = lessonAtDrag(clock)
+    drag(input, by: 80)
+    _ = input.padLifted(sample(CGPoint(x: 80, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    _ = input.padWoke(at: .milliseconds(500) + PadDrag.grace, in: travel)
+    #expect(input.lesson?.step == .drag)
+    clock.advance(by: TrackpadLesson.seen)
+    drag(input, by: 80, from: .seconds(2))
+    _ = input.padJoined(in: travel, at: .seconds(3))
+    #expect(input.lesson?.step == .drag)
+  }
+
   private var travel: PadTravel {
     PadTravel(picture: picture, display: picture, width: picture.width)
   }
@@ -309,11 +436,40 @@ struct TrackpadDragTests {
   }
 
   // A tap, then a touch that rests, is prepared and moves: a drag, its button down.
-  private func drag(_ input: StageInput, locks: Bool = false) {
-    tap(input, landing: .zero, lifting: .milliseconds(60), locks: locks)
-    land(input, at: .milliseconds(200), locks: locks)
-    _ = input.padWoke(at: rests, in: travel)
-    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(16))], in: travel)
+  private func drag(_ input: StageInput, locks: Bool = false, by distance: CGFloat = 20, from start: Duration = .zero) {
+    tap(input, landing: start, lifting: start + .milliseconds(60), locks: locks)
+    land(input, at: start + .milliseconds(200), locks: locks)
+    _ = input.padWoke(at: start + rests, in: travel)
+    _ = input.padMoved([sample(CGPoint(x: distance, y: 0), at: start + rests + .milliseconds(16))], in: travel)
+  }
+
+  // Haptics the input plays to the test.
+  private func hear(_ input: StageInput) -> HapticsHeard {
+    let heard = HapticsHeard()
+    input.haptics.player = heard.player
+    input.haptics.allowed = { true }
+    return heard
+  }
+
+  // The trackpad's lesson practised up to its drag, each step passed as the person would and seen first.
+  private func lessonAtDrag(_ clock: ManualClock) -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.touchMode = .trackpad
+    input.startLesson()
+    clock.advance(by: TrackpadLesson.seen)
+    let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
+    let finger = FingerMove(travel: slide, speed: 50, time: .zero, display: picture, room: picture.width)
+    input.pointerMoved(finger, in: picture)
+    clock.advance(by: TrackpadLesson.seen)
+    input.tap(Click.primary, at: origin, in: picture, time: .zero)
+    clock.advance(by: TrackpadLesson.seen)
+    let scroll = CGPoint(x: 0, y: TrackpadLesson.scrollTravel)
+    input.touchScroll(scroll, at: origin, picture: picture, display: picture, phase: .began)
+    input.touchScroll(.zero, at: origin, picture: picture, display: picture, phase: .ended)
+    clock.advance(by: TrackpadLesson.seen)
+    input.tap(Click.secondary, at: origin, in: picture, time: .zero)
+    clock.advance(by: TrackpadLesson.seen)
+    return (input, sent)
   }
 
   // A touch soon after that rests and moves: a drag if a tap armed it.

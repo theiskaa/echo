@@ -13,6 +13,28 @@ nonisolated struct PadDrag {
     case drops
   }
 
+  /// What the pad shows of the button: blue only while it is down, so nothing says held during a pause.
+  enum Shown: Equatable {
+    /// Nothing is held.
+    case free
+    /// A finger carries the press.
+    case carried
+    /// A drag's press with no finger, until its grace ends.
+    case grace(ends: Duration)
+    /// A drag's press the lock holds, with no finger, until a tap.
+    case locked
+  }
+
+  /// Which press a finger carries.
+  enum Press: Equatable {
+    /// The single hold's.
+    case hold
+    /// A drag's, in the stroke that began it.
+    case drag
+    /// A drag's, carried on by a finger that came back to it.
+    case regrip
+  }
+
   /// How long after a tap's lift the next touch may land and still be armed for a drag. Trials weigh 250, 350 and
   /// 450 ms.
   static let armWindow = Duration.milliseconds(350)
@@ -40,6 +62,34 @@ nonisolated struct PadDrag {
   /// Whether the button is down.
   var holds: Bool {
     held != nil
+  }
+
+  /// What the pad shows of the button now.
+  var shown: Shown {
+    switch held {
+    case nil: .free
+    case .press, .drag, .regrip: .carried
+    case .grace(let until): .grace(ends: until)
+    case .locked: .locked
+    }
+  }
+
+  /// Whether the lock holds the button, with a finger on it or none: a lift leaves it down until a tap.
+  var locked: Bool {
+    switch held {
+    case .locked, .regrip(_, nil, _): true
+    default: false
+    }
+  }
+
+  /// The press a finger carries now; nil while none does.
+  var press: Press? {
+    switch held {
+    case .press: .hold
+    case .drag: .drag
+    case .regrip: .regrip
+    case .grace, .locked, nil: nil
+    }
   }
 
   /// When the button drops with no finger telling it: a grace's end, or a still touch's that came back.
@@ -105,6 +155,12 @@ nonisolated struct PadDrag {
   /// A prepared touch moved past the commit distance: the drag's button went down.
   mutating func committed() {
     held = .drag
+  }
+
+  /// The button went down with no finger, as VoiceOver's Start Drag asks: the lock holds it until a tap or a drop.
+  mutating func startedByAction() {
+    armedUntil = nil
+    held = .locked
   }
 
   /// The pad's finger moved its pointer, the button held or not.

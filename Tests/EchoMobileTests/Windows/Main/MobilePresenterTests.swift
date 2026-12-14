@@ -60,6 +60,7 @@ struct MobilePresenterTests {
     facts: PageFacts? = nil,
     trackpadRoom: Bool = false,
     lesson: PadGesture? = nil,
+    padLocked: Bool = false,
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
@@ -98,6 +99,7 @@ struct MobilePresenterTests {
       savingOpen: savingOpen,
       trackpadRoom: trackpadRoom,
       lesson: lesson,
+      padLocked: padLocked,
       shownHeight: shownHeight,
       zoomedPad: zoomedPad,
       zoomMoves: zoomMoves,
@@ -987,6 +989,15 @@ struct MobilePresenterTests {
     #expect(lesson.note == MobileWords.lessonNote("Studio"))
     let touch = state([studio], chosen: chosen, visit: visit, lesson: .scroll)
     #expect(try #require(touch.picture).lesson == nil)
+  }
+
+  @Test("the pad says the lock holds its drag only while it does")
+  func padSaysTheLock() throws {
+    let visit = visit(.connected(watching), mode: .controlling)
+    let locked = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, padLocked: true)
+    let free = state([studio], chosen: chosen, visit: visit, trackpadRoom: true)
+    #expect(try #require(locked.picture).padNote == "Dragging · Tap to drop")
+    #expect(try #require(free.picture).padNote == nil)
   }
 
   @Test("the gesture tip shows in the control note's place, with no key")

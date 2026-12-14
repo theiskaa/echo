@@ -106,6 +106,15 @@
       [weak self] _ in
       self?.rightClickAtPointer() ?? false
     }
+    /// VoiceOver's Start Drag at the pointer while the pad takes fingers and nothing is held.
+    private(set) lazy var startDragAction = UIAccessibilityCustomAction(name: MobileWords.startDragAction) {
+      [weak self] _ in
+      self?.startDragAtPointer() ?? false
+    }
+    /// VoiceOver's Drop while the pad holds its button.
+    private(set) lazy var dropAction = UIAccessibilityCustomAction(name: MobileWords.dropAction) { [weak self] _ in
+      self?.dropAtPointer() ?? false
+    }
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
@@ -613,7 +622,8 @@
           Task {
             self?.typer.reread()
           }
-        }
+        },
+        padHeld: { [weak self] in self?.showHeld() }
       )
       input?.follow(for: self, follower)
     }

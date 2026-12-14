@@ -15,12 +15,13 @@ import SwiftUI
 /// and ends above what a keyboard brings to the room's foot. A trackpad room past Fit keeps its pad, shrinking as the
 /// picture grows over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The trackpad's lesson stands on
 /// the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and each step passed
-/// is felt. The pad stands while the person watches too, where it will once they control, so taking control or giving
-/// it back moves nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``),
-/// which fades as control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A
-/// zoom while watching moves only the picture. Watching and controlling switch as one springy move, felt once for each
-/// switch the person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside
-/// the window's card; the rule that fits it and what is over it are the Mac's.
+/// is felt. While the drag lock holds the Mac's button with no finger, the pad says so at its top (``PadNote``). The
+/// pad stands while the person watches too, where it will once they control, so taking control or giving it back moves
+/// nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``), which fades as
+/// control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while
+/// watching moves only the picture. Watching and controlling switch as one springy move, felt once for each switch the
+/// person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the
+/// rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -77,6 +78,15 @@ struct PictureCard<Picture: View>: View {
               room: room.size
             )
             .transition(lessonFade)
+          }
+        }
+        .overlay(alignment: .topLeading) {
+          if let note = padNote, let pad = deck ?? (besideRail ? lifted(frame) : nil) {
+            PadNote(words: note)
+              .padding(.top, TouchLayout.padNoteInset)
+              .frame(width: pad.width, height: pad.height, alignment: .top)
+              .offset(x: pad.minX, y: pad.minY)
+              .transition(.opacity)
           }
         }
         .overlay(alignment: .topLeading) {
@@ -187,6 +197,15 @@ struct PictureCard<Picture: View>: View {
       return nil
     }
     return state.shape ?? state.zoomedPad?.display
+  }
+
+  // What the pad says while the drag lock holds its button, on the trackpad the person controls with, its lesson not on
+  // it.
+  private var padNote: String? {
+    guard let state, state.trackpadRoom, state.lesson == nil, state.watching == nil else {
+      return nil
+    }
+    return state.padNote
   }
 
   // The pad's corner while it is the trackpad the person controls with and its lesson isn't on it.

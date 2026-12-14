@@ -104,7 +104,8 @@ extension StageInput {
   }
 
   /// A hold pressed: its button goes down where the finger is in Touch mode, at the pointer in Trackpad mode. One
-  /// finger's, the primary button's, is felt as a grab.
+  /// finger's, the primary button's, is felt as a grab, only where it pressed: not where it picked an app in the Mac's
+  /// switcher.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -119,7 +120,7 @@ extension StageInput {
     guard start != .watching else {
       return nil
     }
-    if button == Click.primary {
+    if button == Click.primary, start == .goes {
       haptics.feel(.grab)
       decided(.press, at: time)
     }
@@ -148,14 +149,15 @@ extension StageInput {
 
   /// The finger holding lifted, or its hold ended: the button comes up where the Mac's pointer was last sent, however
   /// fingers point by then, and wherever a finger that joined it moved the hold's middle. One finger's is felt as a
-  /// drop.
+  /// drop, where it came up and the person made it.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
   ///   - picture: The picture's size.
-  func holdLifted(_ button: UInt8, in picture: CGSize) {
-    release(button, at: touch.cursor.point(in: picture), in: picture)
-    if button == Click.primary {
+  ///   - felt: Whether the person made the drop, which is felt; a drop cut short is silent.
+  func holdLifted(_ button: UInt8, in picture: CGSize, felt: Bool = true) {
+    let up = release(button, at: touch.cursor.point(in: picture), in: picture)
+    if button == Click.primary, up, felt {
       haptics.feel(.drop)
     }
   }
@@ -365,10 +367,14 @@ extension StageInput {
     let holding: TrackpadLesson.Holding =
       if !pointer.holds {
         .nothing
-      } else if pointer.holdsOnly(Click.primary) {
-        .primary
-      } else {
+      } else if !pointer.holdsOnly(Click.primary) {
         .other
+      } else {
+        switch padDrag.press {
+        case .drag: .drag
+        case .regrip: .regrip
+        case .hold, nil: .press
+        }
       }
     practised { $0.moved(by: hypot(finger.travel.x, finger.travel.y), holding: holding, at: $1) }
     return point

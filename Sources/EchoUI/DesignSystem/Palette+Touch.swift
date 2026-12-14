@@ -48,4 +48,6 @@ extension Palette {
   public static let cornerFlash = 0.12
   /// How strong the corner's arc is, in the accent, as a tap there right-clicks.
   public static let cornerFlashArc = 0.6
+  /// How strong the inside of the ring is that marks a drag's button still down where its finger lifted.
+  public static let heldFill = 0.1
 }

@@ -333,6 +333,7 @@ final class MobileController {
       settled: stage?.pane.input.settled,
       lesson: stage?.pane.input.practising == true ? stage?.pane.input.lesson?.step : nil,
       padPresses: stage?.pane.padPresses ?? 0,
+      padLocked: stage?.pane.input.padLocked ?? false,
       padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
       zoomedPad: stage?.pane.zoomedPad,

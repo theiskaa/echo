@@ -68,6 +68,7 @@ enum MobilePresenter {
   ///     goes by through a reconnect.
   ///   - lesson: The trackpad lesson's step under way, while the person practises it on the trackpad.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
+  ///   - padLocked: Whether the drag lock holds the trackpad's button down, which the pad says in words.
   ///   - padPlaces: The pad's corner as the person has it.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - zoomedPad: How far past Fit the zoom is while the trackpad stays under the picture; nil otherwise.
@@ -110,6 +111,7 @@ enum MobilePresenter {
     settled: ViewerChromeState? = nil,
     lesson: PadGesture? = nil,
     padPresses: Int = 0,
+    padLocked: Bool = false,
     padPlaces: PadPlacesState = PadPlacesState(),
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
@@ -250,6 +252,7 @@ enum MobilePresenter {
           settled: settled,
           lesson: lesson,
           padPresses: padPresses,
+          padLocked: padLocked,
           padPlaces: padPlaces,
           shownHeight: shown.chrome.scale == .fit ? nil : shownHeight,
           zoomedPad: shown.chrome.scale == .fit ? nil : zoomedPad,
@@ -413,6 +416,7 @@ enum MobilePresenter {
     settled: ViewerChromeState?,
     lesson: PadGesture?,
     padPresses: Int,
+    padLocked: Bool,
     padPlaces: PadPlacesState,
     shownHeight: CGFloat?,
     zoomedPad: ZoomedPad?,
@@ -441,6 +445,7 @@ enum MobilePresenter {
     picture.lesson = practising ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
     picture.padPresses = padPresses
     picture.padPlaces = padPlaces
+    picture.padNote = padLocked ? MobileWords.dragLocked : nil
     picture.shownHeight = shownHeight
     picture.zoomedPad = zoomedPad
     picture.zoomMoves = zoomMoves

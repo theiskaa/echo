@@ -17,9 +17,11 @@
   /// its pad's corner stands on the left, with `-switch YES` the Mac it shows has two displays of one size, each kept
   /// at 100% about its own middle, and the stage switches between them every few seconds, and with `-slow YES` its
   /// stand-in Mac answers three times slower, as over a slow link, and with `-cursor copy`, or another of the Mac's
-  /// pointer shapes by its number on the wire, its drawn pointer takes that shape. `-pointing trackpad` or `-pointing
-  /// touch` draws the sample as fingers point so on the device, whatever its own way. A narrower window is
-  /// approximate: the sample is narrowed inside the device's whole window.
+  /// pointer shapes by its number on the wire, its drawn pointer takes that shape. `-held grace` or `-held locked`
+  /// leaves a drag's button down on its pad with no finger, through a grace that runs out slowly enough to see, or as
+  /// the drag lock holds it. `-pointing trackpad` or `-pointing touch` draws the sample as fingers point so on the
+  /// device, whatever its own way. A narrower window is approximate: the sample is narrowed inside the device's whole
+  /// window.
   struct SampleLaunch {
     /// The sample's name.
     let name: String
@@ -55,6 +57,8 @@
     let cursor: PointerShape?
     /// How fingers point in the sample, "trackpad" or "touch"; nil for the device's own way.
     let pointing: String?
+    /// How the live stage's pad holds a drag's button with no finger, "grace" or "locked"; nil for not at all.
+    let held: String?
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -85,7 +89,8 @@
         slow: arguments["slow"] as? String == "YES",
         cursor: (arguments["cursor"] as? String)
           .flatMap { cursor(named: $0) },
-        pointing: arguments["pointing"] as? String
+        pointing: arguments["pointing"] as? String,
+        held: arguments["held"] as? String
       )
     }()
 

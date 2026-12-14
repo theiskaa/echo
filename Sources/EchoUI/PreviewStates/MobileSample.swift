@@ -88,8 +88,8 @@
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
-    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
-    ///     sample's own.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
+    ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
     /// - Returns: The state to draw.
     func drawn(
@@ -98,7 +98,7 @@
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
-      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil,
+      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
       lift: CGFloat? = nil
     ) -> MobileMainState {
       var scaled = state
@@ -114,6 +114,7 @@
         scaled.picture?.trackpadRoom = pad.room
         scaled.picture?.lesson = pad.room ? pad.lesson : nil
         scaled.picture?.padPlaces = pad.places
+        scaled.picture?.padNote = pad.note
         // Over a live stage's pad the keys row stands while watching too, dimmed, as a visit's does.
         if pad.room, scaled.picture?.watching != nil, scaled.keys == nil {
           var row = PreviewStates.keyRow

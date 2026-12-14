@@ -70,4 +70,8 @@ public enum TouchLayout {
   public static let placeLinger = 0.3
   /// How far the ring a tap in the corner opens, from under the finger.
   public static let cornerRing: CGFloat = 44
+  /// How wide the ring is that marks a drag's button still down where its finger lifted: a fingertip's.
+  public static let heldRing: CGFloat = 44
+  /// How far in from the pad's top the words stand that say the lock holds a drag.
+  static let padNoteInset: CGFloat = 12
 }
