@@ -30,7 +30,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case arrows
   /// Pastes what was copied on this device, read as it is tapped.
   case paste
-  /// Opens More's tray of keys above the row, or closes it.
+  /// Swaps the middle's keys for the shortcut keys, the person's favorites, or back.
   case more
   /// Shows or hides the on-screen keyboard.
   case keyboard
@@ -68,6 +68,10 @@ public enum KeyRowKey: Hashable, Sendable {
   case lookUp
   /// One of the person's own Mac shortcuts, by the id it is kept by.
   case shortcut(String)
+  /// One of the Mac's commands, as Undo, sent with its own keys alone.
+  case macCommand(MacCommand)
+  /// Opens the list of every key and command, after the shortcut keys.
+  case allKeys
   /// Opens the editor where the person arranges the row's keys.
   case customize
 

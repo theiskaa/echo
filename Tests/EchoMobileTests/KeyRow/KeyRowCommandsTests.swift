@@ -158,13 +158,13 @@ struct KeyRowCommandsTests {
     #expect(row.panel == nil)
   }
 
-  @Test("another key, More's tray, a finger on the stage or the row hiding closes the panel")
+  @Test("another key, More, a finger on the stage or the row hiding closes the panel")
   func closes() {
     var (row, _) = opened()
     _ = row.press(.escape, at: .seconds(1), held: [])
     #expect(row.panel == nil)
     row.showPanel()
-    row.toggleTray()
+    row.toggleShortcuts()
     #expect(row.panel == nil)
     row.showPanel()
     row.stageTouched()

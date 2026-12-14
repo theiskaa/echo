@@ -22,7 +22,7 @@ extension StageInput {
     send(pointer.move(to: point, in: picture))
   }
 
-  /// A button went down, which closes More's tray over the picture. While watching, Control bounces instead.
+  /// A button went down. While watching, Control bounces instead.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -108,11 +108,11 @@ extension StageInput {
     clickAim.clicked(place, at: elapsed())
   }
 
-  /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click
-  /// only asks for it to go, as a click beside a sidebar over a page does. While watching, Control bounces. While the
-  /// trackpad's lesson is practised it is practice: the keys row is left as it is, Switch Apps open and a latched key
-  /// unused. While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes
-  /// there and ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
+  /// sidebar over a page does. While watching, Control bounces. While the trackpad's lesson is practised it is
+  /// practice: the keys row is left as it is, Switch Apps open and a latched key unused. While Switch Apps from the
+  /// keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes up, and no click
+  /// goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -130,7 +130,6 @@ extension StageInput {
       return .watching
     }
     guard !practising else {
-      closeTray()
       return .goes
     }
     guard !fence.awaits else {
@@ -138,7 +137,6 @@ extension StageInput {
     }
     forgetTail()
     typedMayMove()
-    closeTray()
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))
       keys.row { $0.endSwitch(held: $1) }
@@ -213,7 +211,6 @@ extension StageInput {
         key: choice().swipeKey
       )
       if kind == .swipe {
-        closeTray()
         send(pointer.endCoast())
         touch.swipe.began(.trackpadWithKey)
       }
@@ -228,7 +225,6 @@ extension StageInput {
       return
     }
     if phase == .began {
-      closeTray()
       if !practisesScroll() {
         keys.row { $0.interrupt(held: $1) }
       }
@@ -261,7 +257,6 @@ extension StageInput {
     guard translation != .zero else {
       return
     }
-    closeTray()
     let practice = practisesScroll()
     if !practice {
       keys.row { $0.interrupt(held: $1) }

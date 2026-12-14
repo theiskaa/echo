@@ -1,23 +1,32 @@
 #if DEBUG
   extension PreviewStates {
-    /// The keys row as iOS shows it while the person controls the Mac: nothing latched, More's tray closed.
+    /// The keys row as iOS shows it while the person controls the Mac: nothing latched, the person's keys in the
+    /// middle.
     static var keyRow: KeyRowState {
-      keyRow(latches: [:], trayOpen: false)
+      keyRow(latches: [:], swapped: false)
     }
 
     /// ⌘ held for the next key and ⇧ locked.
     static var keyRowLatched: KeyRowState {
-      keyRow(latches: [.command: .once, .shift: .locked], trayOpen: false)
+      keyRow(latches: [.command: .once, .shift: .locked], swapped: false)
     }
 
-    /// More's tray open: the F-keys, the keys that move through a document and the system's, then Customize.
-    static var keyRowMore: KeyRowState {
-      keyRow(latches: [:], trayOpen: true)
+    /// More on: the shortcut keys in the middle in place of the person's, ⇧ locked out of sight there, which More's
+    /// dot tells.
+    static var keyRowSwapped: KeyRowState {
+      keyRow(latches: [.shift: .locked], swapped: true)
+    }
+
+    /// The shortcut keys swapped in and the list of every key open from All Keys at their end.
+    static var keyRowAllKeys: KeyRowState {
+      var row = keyRowSwapped
+      row.allKeys = allKeys
+      return row
     }
 
     /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
     static var keyRowPinned: KeyRowState {
-      var row = keyRow(latches: [.control: .once], trayOpen: false)
+      var row = keyRow(latches: [.control: .once], swapped: false)
       row.middleStart = .option
       return row
     }
@@ -66,12 +75,12 @@
 
     /// ⌃ and ⌘ held once, ⌥ and ⇧ locked, so each modifier's look can be measured against the other's.
     static var keyRowLatchesA: KeyRowState {
-      keyRow(latches: [.control: .once, .option: .locked, .command: .once, .shift: .locked], trayOpen: false)
+      keyRow(latches: [.control: .once, .option: .locked, .command: .once, .shift: .locked], swapped: false)
     }
 
     /// ⌃ and ⌘ locked, ⌥ and ⇧ held once.
     static var keyRowLatchesB: KeyRowState {
-      keyRow(latches: [.control: .locked, .option: .once, .command: .locked, .shift: .once], trayOpen: false)
+      keyRow(latches: [.control: .locked, .option: .once, .command: .locked, .shift: .once], swapped: false)
     }
 
     /// The up arrow going from the joystick, lit, for the row's state ``keyRow``.
@@ -106,15 +115,15 @@
     }
 
     static let keyRows = [
-      PreviewSample(name: "tray closed", state: keyRow),
+      PreviewSample(name: "the person's keys", state: keyRow),
       PreviewSample(name: "⌘ once, ⇧ locked", state: keyRowLatched),
-      PreviewSample(name: "More's tray", state: keyRowMore),
+      PreviewSample(name: "the shortcut keys", state: keyRowSwapped),
       PreviewSample(name: "⌃ pinned", state: keyRowPinned),
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
     /// The row with every key, in the words iOS shows in English.
-    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool) -> KeyRowState {
+    static func keyRow(latches: [KeyRowKey: Latch], swapped: Bool) -> KeyRowState {
       let modifiers: [(KeyRowKey, String, String)] = [
         (.control, KeyRowSymbols.control, "Control"), (.option, KeyRowSymbols.option, "Option"),
         (.command, KeyRowSymbols.command, "Command"), (.shift, KeyRowSymbols.shift, "Shift"),
@@ -141,8 +150,8 @@
             key: .more,
             face: .more,
             name: "More Keys",
-            value: trayOpen ? "Shown" : "Hidden",
-            isOn: trayOpen
+            value: swapped ? "Shown" : "Hidden",
+            isOn: swapped
           ),
           KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
         ]
@@ -166,17 +175,67 @@
           name: "Notification Center"
         ),
       ]
-      let tray =
-        (functions + more)
-        .map(\.key) + [.customize]
       return KeyRowState(
-        caps: first + functions + more,
+        caps: first + functions + more + favorites,
         left: [],
         middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
         right: [.more, .arrows, .keyboard],
-        tray: tray,
-        trayOpen: trayOpen
+        shortcuts: favorites.map(\.key) + [.allKeys],
+        swapped: swapped
       )
+    }
+
+    /// The favorites as they come, and All Keys after them, in the words iOS shows in English.
+    static let favorites = [
+      command(.undo, "Undo", "⌘Z"),
+      command(.copy, "Copy", "⌘C"),
+      command(.selectAll, "Select All", "⌘A"),
+      command(.find, "Find", "⌘F"),
+      command(.switchApp, "Switch App", "⌘⇥"),
+      KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
+      command(.screenshot, "Screenshot", "⇧⌘4"),
+      KeyRowCap(key: .allKeys, face: .symbol(KeyRowSymbols.allKeys), name: "All Keys"),
+    ]
+
+    /// The list of every key, as All Keys opens it.
+    static var allKeys: AllKeysState {
+      let row = keyRow
+      let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+      let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
+      let functions = (1...12)
+        .map(KeyRowKey.function)
+      let commands = [
+        command(.undo, "Undo", "⌘Z"),
+        command(.redo, "Redo", "⇧⌘Z"),
+        command(.cut, "Cut", "⌘X"),
+        command(.copy, "Copy", "⌘C"),
+        command(.paste, "Paste", "⌘V"),
+        command(.selectAll, "Select All", "⌘A"),
+        command(.find, "Find", "⌘F"),
+        command(.save, "Save", "⌘S"),
+        command(.screenshot, "Screenshot", "⇧⌘4"),
+      ]
+      let favored = favorites.filter { $0.key != .allKeys }
+      return AllKeysState(
+        title: "All Keys",
+        sections: [
+          AllKeysSection(title: "Favorites", keys: favored),
+          AllKeysSection(title: "Commands", keys: commands),
+          AllKeysSection(title: "Mac", keys: row.caps(mac)),
+          AllKeysSection(title: "Moving", keys: row.caps(moving)),
+          AllKeysSection(title: "Function Keys", keys: row.caps(functions)),
+        ],
+        favorites: favored.map(\.key),
+        addFavorite: "Add to Favorites",
+        removeFavorite: "Remove from Favorites",
+        customize: "Customize Keys…",
+        done: "Done"
+      )
+    }
+
+    // One of the Mac's commands as a key, its keys with it.
+    private static func command(_ command: MacCommand, _ name: String, _ keys: String) -> KeyRowCap {
+      KeyRowCap(key: .macCommand(command), face: .symbol(KeyRowSymbols.command(command)), name: name, keys: keys)
     }
 
     private static func latchWords(_ latch: Latch) -> String {

@@ -18,7 +18,8 @@ final class StageInput {
   /// The arrow the keys row sends now and how many it has sent, which only the row reads, so the window isn't made
   /// again with each repeat.
   @ObservationIgnored let beat = KeyRowBeat()
-  /// What the keys row draws from: its latches, and whether More's tray is open.
+  /// What the keys row draws from: its latches, whether the shortcut keys stand in its middle, and whether the list
+  /// of every key is open.
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?

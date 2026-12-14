@@ -87,10 +87,24 @@ struct MobileControllerTests {
     #expect(opened.all.count == 1)
   }
 
-  @Test("Customize in More's tray and in the menus opens Settings at Customize Keys")
+  @Test("a key held in the list of every key is added to the favorites, or taken off them, and kept")
+  func favoriteKept() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.keys(.favorite(.macCommand(.redo), true)))
+    let added = MobilePreferences(suite.defaults, kind: .iPad)
+      .keyRow
+    #expect(added.row.more.last == .macCommand(.redo))
+    controller.send(.keys(.favorite(.macCommand(.undo), false)))
+    let removed = MobilePreferences(suite.defaults, kind: .iPad)
+      .keyRow
+    #expect(!removed.row.more.contains(.macCommand(.undo)))
+    #expect(removed.row.middle == KeyRowCatalog.standard.middle)
+  }
+
+  @Test("Customize in the list of every key and in the menus opens Settings at Customize Keys")
   func customizeOpens() async throws {
     let controller = try await controller(nearby: { [] })
-    controller.send(.keys(.lift(.customize)))
+    controller.send(.keys(.activate(.customize)))
     #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
     controller.send(.closeSettings)
     controller.send(.customizeKeys)

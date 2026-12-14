@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The panel of the Mac's commands over the pad while ⌘ is held, as iPadOS shows a keyboard's shortcuts while ⌘ is
 /// held: its title and Close, then each command on a tile, its symbol over its name over its keys, in balanced lines of
-/// equal cells on More's glass (``KeyRowFit/tray(_:cells:)``), across a phone's row and no wider than its cells on a
-/// wide one. The command under the finger that opened it is lit in the accent, and a tap on any chooses it. Each tile
+/// equal cells on glass of its own (``KeyRowFit/lines(_:cells:)``), across a phone's row and no wider than its cells on
+/// a wide one. The command under the finger that opened it is lit in the accent, and a tap on any chooses it. Each tile
 /// tells where it stands in the row's room, so the command under the finger can be found. VoiceOver reads each as a
 /// button, its keys after its name, and its escape closes the panel.
 struct CommandPanelView: View {
@@ -17,8 +17,8 @@ struct CommandPanelView: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphBox = KeyRowLayout.glyphBox
 
   var body: some View {
-    let lines = KeyRowFit.tray(state.items, cells: KeyRowFit.panelColumns(width: width, key: key))
-    let cell = KeyRowFit.trayCell(width: width, key: key, lines: lines)
+    let lines = KeyRowFit.lines(state.items, cells: KeyRowFit.panelColumns(width: width, key: key))
+    let cell = KeyRowFit.panelCell(width: width, key: key, lines: lines)
     let line = KeyRowFit.panelLine(key: key)
     VStack(alignment: .leading, spacing: .zero) {
       title
@@ -33,7 +33,7 @@ struct CommandPanelView: View {
       }
     }
     .padding(KeyRowLayout.padding)
-    .glassCardApart(radius: KeyRowLayout.trayCorner)
+    .glassCardApart(radius: KeyRowLayout.panelCorner)
     .onPreferenceChange(CommandPanelFrames.self) { frames in
       send(.commandsLaidOut(frames))
     }

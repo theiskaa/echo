@@ -217,18 +217,23 @@
       }
     }
 
-    // More opens or closes its tray, and the paste tip's button takes the tip away.
+    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Done closes it, and the paste
+    // tip's button takes the tip away.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {
       case .press(.more):
         guard var row = state.keys else {
           return
         }
-        row.trayOpen.toggle()
+        row.swapped.toggle()
         if let more = row.caps.firstIndex(where: { $0.key == .more }) {
-          row.caps[more].isOn = row.trayOpen
+          row.caps[more].isOn = row.swapped
         }
         state.keys = row
+      case .press(.allKeys):
+        state.keys?.allKeys = PreviewStates.allKeys
+      case .closeAllKeys:
+        state.keys?.allKeys = nil
       case .openSystemSettings:
         state.keys?.tip = nil
       default:

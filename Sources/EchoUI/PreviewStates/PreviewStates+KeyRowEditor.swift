@@ -1,11 +1,11 @@
 #if DEBUG
   extension PreviewStates {
     /// Customize Keys with the row as it comes: esc and ⌘ on the left, the other modifiers, tab, Paste and Pointing in
-    /// the middle, More's keys after, and the keys in no part to add.
+    /// the middle, the favorites after, and the keys in no part to add.
     static var keyRowEditor: KeyRowEditorState {
       let row = keyRow
       let cap = keyRowCap
-      let names: [KeyRowPart: String] = [.left: "Left", .middle: "Middle", .more: "More"]
+      let names: [KeyRowPart: String] = [.left: "Left", .middle: "Middle", .more: "Favorites"]
       let place = { (key: KeyRowKey, part: KeyRowPart) in
         KeyRowEditorState.Row(
           key: key,
@@ -27,7 +27,7 @@
             .map { KeyRowEditorState.Place(title: "Add to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }
         )
       }
-      let more = row.tray.filter { $0 != .customize }
+      let more = row.shortcuts.filter { $0 != .allKeys }
       return KeyRowEditorState(
         title: "Customize Keys",
         preview: row,
@@ -49,8 +49,8 @@
           ),
           KeyRowEditorState.Part(
             part: .more,
-            title: "More",
-            footnote: "One tap away, under More.",
+            title: "Favorites",
+            footnote: "More swaps these in for your keys.",
             rows: more.map { place($0, .more) }
           ),
         ],

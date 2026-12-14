@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What shows above a pressed key of the keys row, where the row draws it over everything else of its own, More's tray
-/// included: the key's callout, or, over the arrows' joystick, its dial.
+/// What shows above a pressed key of the keys row, where the row draws it over everything else of its own, the panel
+/// of the Mac's commands included: the key's callout, or, over the arrows' joystick, its dial.
 struct KeyRowPopup: Equatable {
   /// What it shows.
   enum Kind: Equatable {

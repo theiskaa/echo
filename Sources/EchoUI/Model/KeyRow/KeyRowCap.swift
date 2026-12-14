@@ -7,8 +7,12 @@ public struct KeyRowCap: Equatable, Sendable {
   public var face: KeyRowFace
   /// What VoiceOver calls it: "Escape", "Command", "Up Arrow".
   public var name: String
-  /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More's tray shows, "Shown".
+  /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More shows the shortcut keys,
+  /// "Shown".
   public var value: String?
+  /// A command's keys as a Mac's menu writes them, "⌘Z", shown after its name in its callout and the list of every
+  /// key; nil for a key that is its own keys.
+  public var keys: String?
   /// What VoiceOver reads after a pause: what it does, or the gesture that does the same, "Or swipe up with three
   /// fingers on the screen".
   public var hint: String?
@@ -16,7 +20,7 @@ public struct KeyRowCap: Equatable, Sendable {
   public var latch: Latch?
   /// The joystick's four arrows, which VoiceOver offers as its actions; none for any other key.
   public var parts: [KeyRowCap]
-  /// Whether it is drawn filled, as a pressed key is, while what it opens is open: More while its tray is.
+  /// Whether it is drawn filled, as a pressed key is, while what it turns on is on: More while the shortcut keys show.
   public var isOn: Bool
   /// On ⌘, which shows the Mac's commands when held: the name of its action that shows them, "Show Commands", and
   /// its finger is told as it moves; nil on any other key.
@@ -31,6 +35,7 @@ public struct KeyRowCap: Equatable, Sendable {
     face: KeyRowFace,
     name: String,
     value: String? = nil,
+    keys: String? = nil,
     hint: String? = nil,
     latch: Latch? = nil,
     parts: [KeyRowCap] = [],
@@ -42,6 +47,7 @@ public struct KeyRowCap: Equatable, Sendable {
     self.face = face
     self.name = name
     self.value = value
+    self.keys = keys
     self.hint = hint
     self.latch = latch
     self.parts = parts
@@ -50,8 +56,7 @@ public struct KeyRowCap: Equatable, Sendable {
     self.quiet = quiet
   }
 
-  /// The name its callout shows beside its face, and More's tray under it: none where the face already says it, as
-  /// "F5".
+  /// The name its callout shows beside its face: none where the face already says it, as "F5".
   var calloutName: String? {
     guard case .word(let word) = face else {
       return name

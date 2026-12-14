@@ -1,19 +1,20 @@
 import SwiftUI
 
 /// The keys row's keys standing in the rail beside a sideways picture (``RailKeys``): the keys' card, two keys to a
-/// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; and
-/// at the rail's foot, under the thumb, the tools' card, the arrows' joystick and the on-screen keyboard's key. Every
-/// key takes one square cell and presses as on the row (``KeyRowKeyFace``). More's tray, or the row's tip while the
-/// tray is closed, grows from beside the keys' card over the picture's near side, its foot on More's line; the panel
-/// of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in
-/// the rail's own room. While a finger holds the joystick the other keys dim; while input doesn't go to the Mac its
-/// keys, tray and tip are dimmed and take no touch.
+/// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; and at
+/// the rail's foot, under the thumb, the tools' card, the arrows' joystick and the on-screen keyboard's key. Every key
+/// takes one square cell and presses as on the row (``KeyRowKeyFace``). More swaps the middle's keys for the shortcut
+/// keys in their cells, and back, More and the tools staying where they stand; All Keys opens the list of every key
+/// from itself (``AllKeysAnchor``). The row's tip grows from beside the keys' card over the picture's near side, its
+/// foot on More's line; the panel of the Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its
+/// commands and ⌘'s finger told in the rail's own room. While a finger holds the joystick the other keys dim; while
+/// input doesn't go to the Mac its keys and tip are dimmed and take no touch.
 struct KeyRail: View {
   let state: KeyRowState
-  /// Which side of the page the rail stands on, so the tray grows toward the picture and the tools face the edge.
+  /// Which side of the page the rail stands on, so the panel grows toward the picture and the tools face the edge.
   let side: StageStand.Side
-  /// How wide More's tray is, over the picture's room.
-  let trayWidth: CGFloat
+  /// How wide the panel of the Mac's commands is, over the picture's room.
+  let panelWidth: CGFloat
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,55 +50,72 @@ struct KeyRail: View {
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())
     .dynamicTypeSize(...KeyRowLayout.largestText)
-    .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
+    .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
   }
 
   private var cards: RailKeys.Cards {
-    RailKeys.cards(left: state.left, middle: state.middle, right: state.right, side: side)
+    RailKeys.cards(
+      left: state.left,
+      middle: state.middle,
+      shortcuts: state.shortcuts,
+      swapped: state.swapped,
+      right: state.right,
+      side: side
+    )
   }
 
-  // The keys' card's keys, line by line, inside its padding; its glass is the card's, still or scrolling.
+  // The keys' card's keys, line by line, inside its padding; its glass is the card's, still or scrolling. A cell whose
+  // key changes as More swaps the pages cross-fades in place.
   private var keysCard: some View {
     VStack(spacing: .zero) {
       ForEach(cards.keys.indices, id: \.self) { line in
-        card(cards.keys[line])
+        HStack(spacing: .zero) {
+          ForEach(cards.keys[line].indices, id: \.self) { index in
+            cell(cards.keys[line][index])
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(KeyRowLayout.padding)
   }
 
+  // A cell of the keys' card: its key, or nothing where the shorter page leaves it empty.
+  private func cell(_ key: KeyRowKey?) -> some View {
+    ZStack {
+      if let key {
+        self.key(key, width: square)
+          .id(key)
+          .transition(Motion.keysSwapPage(still: reduceMotion))
+      }
+    }
+    .frame(width: square, height: square)
+  }
+
   // A line of keys, one cell each.
   private func card(_ keys: [KeyRowKey]) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: square, height: nil)
+        key(each, width: square)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // The panel of the Mac's commands while it is open, else More's tray while it is open, else the row's tip while
-  // there is one: beside the keys' card, toward the picture, its foot on the card's.
+  // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the keys' card,
+  // toward the picture, its foot on the card's.
   @ViewBuilder private var beside: some View {
     Group {
       if let panel = state.panel {
-        CommandPanelView(state: panel, width: trayWidth, key: scaled, send: send)
+        CommandPanelView(state: panel, width: panelWidth, key: scaled, send: send)
           .fixedSize()
-          .transition(trayMotion)
-      } else if state.trayOpen {
-        let lines = KeyRowFit.tray(state.tray, cells: RailLayout.trayColumns)
-        let cell = KeyRowFit.trayCell(width: trayWidth, key: scaled, lines: lines)
-        KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine), send: send) { each, height, _ in
-          key(each, width: cell, height: height)
-        }
-        .fixedSize()
-        .transition(trayMotion)
+          .transition(panelMotion)
       } else if let tip = state.tip {
         KeyRowTipView(tip: tip) { send(tip.action) }
-          .frame(width: trayWidth / 2)
+          .frame(width: panelWidth / 2)
           .transition(AnyTransition(OpacityTransition()))
       }
     }
@@ -106,12 +124,13 @@ struct KeyRail: View {
     }
   }
 
-  // A key in a cell, or, given a line's height, in More's tray.
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, height: CGFloat?) -> some View {
+  // A key in a cell; All Keys opens the list of every key from itself.
+  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
     if let cap = state.caps([key])
       .first
     {
-      face(cap, width: width, trayLine: height)
+      face(cap, width: width)
+        .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .overlay(alignment: .topTrailing) {
           if key == .more, state.marksMore {
@@ -125,33 +144,20 @@ struct KeyRail: View {
     }
   }
 
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
+  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat) -> some View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(cap: cap, width: width, height: square, lit: beat?.lit, send: send)
     case .word, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(
-        cap: cap,
-        width: width,
-        height: trayLine ?? square,
-        inTray: trayLine != nil,
-        send: send
-      )
+      KeyRowKeyFace(cap: cap, width: width, height: square, send: send)
     }
   }
 
-  // A line of More's tray, taller where a key in it has its name under its face.
-  private func trayLine(_ keys: [KeyRowKey]) -> CGFloat {
-    let named = state.caps(keys)
-      .contains { $0.calloutName != nil }
-    return KeyRowFit.trayLine(key: scaled, named: named)
-  }
-
-  private var trayMotion: AnyTransition {
+  private var panelMotion: AnyTransition {
     let fade = AnyTransition(OpacityTransition())
     let anchor: UnitPoint = side == .leading ? .bottomLeading : .bottomTrailing
     return reduceMotion
-      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.trayScale, anchor: anchor)))
+      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.panelScale, anchor: anchor)))
   }
 
   // A key's cell, square, at the person's text size.

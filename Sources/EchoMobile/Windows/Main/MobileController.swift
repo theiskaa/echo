@@ -583,6 +583,9 @@ final class MobileController {
       savingOpen = false
     case .saveEnergy(let on):
       preferences.saveEnergy = on
+    case .keys(.favorite(let key, let isOn)):
+      // Held in the list of every key: on or off the favorites, as Customize Keys places it.
+      preferences.keyRow = KeyRowEditing.apply(isOn ? .place(key, .more) : .remove(key), to: preferences.keyRow)
     case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
       keepLook(settings.open())
       openPages(MobileSettingsSession.customizeKeys)
@@ -1275,7 +1278,7 @@ final class MobileController {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
-    var strip = KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
+    var strip = KeyRowPresenter.strip(input.typed, mac: mac, sending: input.controlling)
     strip?.veiled = inBackground
     return strip
   }

@@ -18,8 +18,8 @@ struct StageRail: View {
   let watching: WatchingBarState?
   /// Which side of the page it stands on.
   let side: StageStand.Side
-  /// How wide More's tray is, over the picture's room.
-  let trayWidth: CGFloat
+  /// How wide the panel of the Mac's commands is, over the picture's room.
+  let panelWidth: CGFloat
   /// Whether Echo's keyboard is up, which the keys stand on instead.
   let keyboardUp: Bool
   let send: (MobileEvent) -> Void
@@ -38,7 +38,7 @@ struct StageRail: View {
         }
         if let keys, !keyboardUp {
           // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
-          KeyRail(state: keys, side: side, trayWidth: trayWidth) { send(.keys($0)) }
+          KeyRail(state: keys, side: side, panelWidth: panelWidth) { send(.keys($0)) }
             .transition(KeyRowEntrance(travels: !reduceMotion))
         }
       }

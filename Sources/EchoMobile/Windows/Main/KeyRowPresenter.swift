@@ -3,11 +3,12 @@ import EchoUI
 import EchoWire
 
 /// The keys row as it shows: the person's keys where they placed them, More, the arrows and the Keyboard key in the
-/// right card, More's tray ending in Customize, each key's face, its VoiceOver words and, for a modifier, its latch;
-/// the panel of the Mac's commands while ⌘ held opened it; its tips, and the strip of typed text over it. Pure.
+/// right card, the shortcut keys More swaps into the middle, the person's favorites ending in All Keys, and the list
+/// of every key All Keys opens; each key's face, its VoiceOver words and, for a modifier, its latch; the panel of the
+/// Mac's commands while ⌘ held opened it; its tips, and the strip of typed text over it. Pure.
 nonisolated enum KeyRowPresenter {
-  /// The row's keys card by card: the person's left and middle keys where they placed them, and More, the arrows
-  /// unless hidden, and the Keyboard key in the right card.
+  /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
+  /// swaps into the middle, and More, the arrows unless hidden, and the Keyboard key in the right card.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
@@ -16,13 +17,14 @@ nonisolated enum KeyRowPresenter {
   static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
     let row = choice.row
     let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
-    return KeyRowCards(left: row.left, middle: row.middle, right: right)
+    return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
   }
 
   /// The row's state.
   ///
   /// - Parameters:
-  ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
+  ///   - shown: The modifiers' latches, whether the shortcut keys are swapped in, and whether the list of every key
+  ///     is open.
   ///   - choice: Where the person's keys stand, and their own shortcuts.
   ///   - isEnabled: Whether its keys send.
   ///   - tip: The tip over it, if one shows.
@@ -46,12 +48,10 @@ nonisolated enum KeyRowPresenter {
     hardwareKeyboard: Bool = false,
     line: Bool = false
   ) -> KeyRowState {
-    let row = choice.row
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
-    let tray = row.more + [.customize]
     let actsOnTheMac = cards.left + cards.middle
     return KeyRowState(
-      caps: (cards.left + cards.middle + cards.right + tray)
+      caps: (cards.left + cards.middle + cards.right + cards.shortcuts)
         .map { key in
           var cap = cap(key, shown, shortcuts: choice.shortcuts, typing: typing)
           cap.quiet = line && actsOnTheMac.contains(key)
@@ -60,8 +60,9 @@ nonisolated enum KeyRowPresenter {
       left: cards.left,
       middle: cards.middle,
       right: cards.right,
-      tray: tray,
-      trayOpen: shown.trayOpen,
+      shortcuts: cards.shortcuts,
+      swapped: shown.swapped,
+      allKeys: shown.allKeys ? allKeys(choice) : nil,
       tip: tip,
       isEnabled: isEnabled,
       middleStart: middleStart,
@@ -76,6 +77,46 @@ nonisolated enum KeyRowPresenter {
       }
     )
   }
+
+  /// The list of every key, as All Keys opens it: the person's favorites, then the Mac's commands, the Mac's own keys,
+  /// the keys that move through a document and the F-keys of a Mac's keyboard, each as the row shows it.
+  ///
+  /// - Parameter choice: Where the person's keys stand, and their own shortcuts.
+  /// - Returns: The list.
+  static func allKeys(_ choice: KeyRowChoice) -> AllKeysState {
+    let favorites = choice.row.more
+    let caps = { (keys: [KeyRowKey]) in
+      keys.map { cap($0, shortcuts: choice.shortcuts) }
+    }
+    let sections = [
+      AllKeysSection(title: KeyRowWords.favorites, keys: caps(favorites)),
+      AllKeysSection(title: KeyRowWords.commandKeys, keys: caps(KeyRowCatalog.commands)),
+      AllKeysSection(title: KeyRowWords.macKeys, keys: caps(allKeysMac)),
+      AllKeysSection(title: KeyRowWords.movingKeys, keys: caps(allKeysMoving)),
+      AllKeysSection(
+        title: KeyRowWords.functionKeys,
+        keys: caps(Array(KeyRowCatalog.functionKeys.prefix(macFunctionKeys)))
+      ),
+    ]
+    return AllKeysState(
+      title: KeyRowWords.allKeys,
+      sections: sections.filter { !$0.keys.isEmpty },
+      favorites: favorites,
+      addFavorite: KeyRowWords.addFavorite,
+      removeFavorite: KeyRowWords.removeFavorite,
+      customize: KeyRowEditorWords.menuItem,
+      done: KeyRowWords.done
+    )
+  }
+
+  // The Mac's own keys the list of every key holds.
+  private static let allKeysMac: [KeyRowKey] = [
+    .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+  ]
+  // The keys that move through a document the list of every key holds.
+  private static let allKeysMoving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
+  // How many F-keys the list of every key holds, as a Mac's keyboard has.
+  private static let macFunctionKeys = 12
 
   /// One of the Mac's commands as the panel over the pad and Customize Keys show it: its name, its keys as a Mac's menu
   /// writes them and as VoiceOver reads them, and its symbol.
@@ -153,8 +194,8 @@ nonisolated enum KeyRowPresenter {
 
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
-  /// it can go; only while text is held or the keyboard is up, and not while More's tray stands in its place unless a
-  /// send may not have reached the Mac, which stays in reach, apart, to edit again or discard. Its two circles are
+  /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
+  /// reach, apart, to edit again or discard. Its two circles are
   /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
   /// nothing sends.
@@ -162,11 +203,10 @@ nonisolated enum KeyRowPresenter {
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
   ///   - mac: The Mac's name.
-  ///   - trayOpen: Whether More's tray is open.
   ///   - sending: Whether input goes to the Mac now.
   /// - Returns: The row; nil while it doesn't show.
-  static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool, sending: Bool) -> TypingStripState? {
-    guard typed.shows, !trayOpen || !typed.attempts.isEmpty else {
+  static func strip(_ typed: TypingShown, mac: String, sending: Bool) -> TypingStripState? {
+    guard typed.shows else {
       return nil
     }
     let moved = typed.note == .moved
@@ -235,8 +275,8 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // One key as it shows: a modifier with its latch, More with its tray, the joystick with its four arrows, and a system
-  // action's key with its gesture.
+  // One key as it shows: a modifier with its latch, More on while the shortcut keys are swapped in, a command with its
+  // keys, the joystick with its four arrows, and a system action's key with its gesture.
   private static func cap(
     _ key: KeyRowKey,
     _ shown: KeyRowPresses.Shown,
@@ -251,6 +291,10 @@ nonisolated enum KeyRowPresenter {
         name: shortcut.map(RowShortcutRules.name) ?? "",
         value: shortcut.map(spoken)
       )
+    }
+    if case .macCommand(let command) = key {
+      let item = commandItem(command)
+      return KeyRowCap(key: key, face: .symbol(item.symbol), name: item.name, value: item.spoken, keys: item.keys)
     }
     let (face, name) = look(key)
     var cap = KeyRowCap(key: key, face: face, name: name, hint: KeyRowWords.hint(key))
@@ -267,8 +311,8 @@ nonisolated enum KeyRowPresenter {
       cap.name = KeyRowWords.hideKeyboard
     }
     if key == .more {
-      cap.value = shown.trayOpen ? KeyRowWords.trayShown : KeyRowWords.trayHidden
-      cap.isOn = shown.trayOpen
+      cap.value = shown.swapped ? KeyRowWords.shortcutsShown : KeyRowWords.shortcutsHidden
+      cap.isOn = shown.swapped
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
@@ -314,6 +358,8 @@ nonisolated enum KeyRowPresenter {
     case .desktopRight: (.symbol(KeyRowSymbols.desktopRight), KeyRowWords.desktopRight)
     case .lookUp: (.symbol(KeyRowSymbols.lookUp), KeyRowWords.lookUp)
     case .customize: (.symbol(KeyRowSymbols.customize), KeyRowWords.customize)
+    case .allKeys: (.symbol(KeyRowSymbols.allKeys), KeyRowWords.allKeys)
+    case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), KeyRowWords.command(command))
     case .shortcut: (.word(""), "")
     }
   }

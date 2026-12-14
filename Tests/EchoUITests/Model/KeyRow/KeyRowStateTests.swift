@@ -3,16 +3,24 @@ import Testing
 @testable import EchoUI
 
 struct KeyRowStateTests {
-  @Test("More wears its dot while its tray is closed and a modifier in it is latched")
+  @Test("More wears its dot while the shortcut keys hide a latched modifier of the middle, and not while it shows")
   func moreDot() {
     let latched = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option", latch: .once)
     let off = KeyRowCap(key: .shift, face: .symbol(KeyRowSymbols.shift), name: "Shift", latch: .off)
-    var state = KeyRowState(caps: [latched, off], left: [], middle: [.shift], right: [.more], tray: [.option])
+    var state = KeyRowState(
+      caps: [latched, off],
+      left: [],
+      middle: [.option, .shift],
+      right: [.more],
+      shortcuts: [.macCommand(.undo), .allKeys],
+      swapped: true
+    )
     #expect(state.marksMore)
-    state.tray = [.shift]
+    state.swapped = false
     #expect(!state.marksMore)
-    state.tray = [.option]
-    state.trayOpen = true
+    state.swapped = true
+    state.middle = [.shift]
+    state.left = [.option]
     #expect(!state.marksMore)
   }
 
@@ -20,7 +28,7 @@ struct KeyRowStateTests {
   func capsInOrder() {
     let option = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option")
     let shift = KeyRowCap(key: .shift, face: .symbol(KeyRowSymbols.shift), name: "Shift")
-    let state = KeyRowState(caps: [option, shift], left: [], middle: [], right: [], tray: [])
+    let state = KeyRowState(caps: [option, shift], left: [], middle: [], right: [])
     #expect(state.caps([.shift, .tab, .option]) == [shift, option])
   }
 
@@ -28,7 +36,7 @@ struct KeyRowStateTests {
   func latches() {
     let option = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option", latch: .locked)
     let tab = KeyRowCap(key: .tab, face: .word("tab"), name: "Tab")
-    let state = KeyRowState(caps: [option, tab], left: [], middle: [], right: [], tray: [])
+    let state = KeyRowState(caps: [option, tab], left: [], middle: [], right: [])
     #expect(state.latches == [.option: .locked])
   }
 }

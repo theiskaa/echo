@@ -238,7 +238,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             keys: state.keys,
             watching: state.picture?.watching,
             side: stand.side,
-            trayWidth: stand.picture.width * RailLayout.trayShare,
+            panelWidth: stand.picture.width * RailLayout.panelShare,
             keyboardUp: keyboardRoom > .zero,
             send: send
           )

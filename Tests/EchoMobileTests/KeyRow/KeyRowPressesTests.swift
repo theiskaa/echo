@@ -104,16 +104,16 @@ struct KeyRowPressesTests {
     #expect(row.lift(.pageDown, at: .seconds(1), held: []).isEmpty)
   }
 
-  @Test("More's tray opens and closes, and a latch made on the row goes with a key from it")
-  func tray() throws {
+  @Test("More swaps the shortcut keys in and back, and a latch made on the person's keys goes with a key after it")
+  func swap() throws {
     var row = KeyRowPresses()
     _ = tap(&row, .command)
-    row.toggleTray()
-    #expect(row.shown.trayOpen)
+    row.toggleShortcuts()
+    #expect(row.shown.swapped)
     #expect(row.shown.latches[.command] == .once)
     #expect(try tap(&row, .function(5)) == [key(96, true, .command), key(96, false, .command), key(55, false)])
-    row.toggleTray()
-    #expect(!row.shown.trayOpen)
+    row.toggleShortcuts()
+    #expect(!row.shown.swapped)
   }
 
   @Test("Paste sends a plain ⌘V whatever is latched or held, V's up with what stays down, and keeps the latches")
@@ -233,18 +233,31 @@ struct KeyRowPressesTests {
     #expect(!hidden)
   }
 
-  @Test("More's tray closes when told, as the row hides, and at a let go")
-  func trayCloses() {
+  @Test("the person's keys come back and the list of every key closes as the row hides, and at a let go")
+  func swapsBack() {
     var row = KeyRowPresses()
-    row.toggleTray()
-    row.closeTray()
-    #expect(!row.shown.trayOpen)
-    row.toggleTray()
+    row.toggleShortcuts()
+    row.openAllKeys()
+    #expect(row.shown.allKeys)
     _ = row.hidden(held: [])
-    #expect(!row.shown.trayOpen)
-    row.toggleTray()
+    #expect(!row.shown.swapped)
+    #expect(!row.shown.allKeys)
+    row.toggleShortcuts()
+    row.openAllKeys()
     row.letGo()
-    #expect(!row.shown.trayOpen)
+    #expect(!row.shown.swapped)
+    #expect(!row.shown.allKeys)
+  }
+
+  @Test("the list of every key opens and closes when told, and leaves the shortcut keys swapped in")
+  func allKeysOpens() {
+    var row = KeyRowPresses()
+    row.toggleShortcuts()
+    row.openAllKeys()
+    #expect(row.shown.allKeys)
+    row.closeAllKeys()
+    #expect(!row.shown.allKeys)
+    #expect(row.shown.swapped)
   }
 
   @Test("an arrow going lights until its up, counted each time it goes and each time it repeats")

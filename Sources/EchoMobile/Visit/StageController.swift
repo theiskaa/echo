@@ -324,7 +324,8 @@ final class StageController {
       if pane.input.keys.takeRowPaste() {
         pasteFromRow()
       }
-    case .activate(.paste):
+    case .activate(.paste), .press(.macCommand(.paste)), .activate(.macCommand(.paste)):
+      // Paste among the shortcut keys or in the list of every key pastes what was copied here, as the row's does.
       pasteFromRow()
     case .openSystemSettings:
       pane.hideRowTip()
@@ -340,11 +341,11 @@ final class StageController {
       pane.rowLaidOut(mode, width: width)
     case .nudged(let slid):
       showedScrolling(slid: slid)
-    case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize):
-      // The window's own: it opens where the row's keys are arranged.
+    case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .favorite:
+      // The window's own: it opens where the row's keys are arranged, or changes the favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
-      .closeCommands:
+      .closeCommands, .closeAllKeys:
       pane.input.row(event, at: elapsed())
       // The panel's Paste pastes what was copied here, as the row's Paste does.
       if pane.input.keys.takePanelPaste() {

@@ -46,7 +46,7 @@
       return WatchingBarState(
         note: "Your touches stay here",
         take: "Take Control",
-        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right)
+        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts)
       )
     }
 

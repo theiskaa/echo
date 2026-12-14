@@ -23,10 +23,8 @@ enum RailLayout {
   /// The shape of Mac the rule weighs the two by, a MacBook's 16:10, so the choice never changes with the display
   /// shown.
   static let usualDisplay = CGSize(width: 16, height: 10)
-  /// How many cells across a line of More's tray beside the rail holds.
-  static let trayColumns = 6
-  /// How much of the picture's room More's tray beside the rail spans.
-  static let trayShare: CGFloat = 0.7
+  /// How much of the picture's room the panel of the Mac's commands beside the rail spans.
+  static let panelShare: CGFloat = 0.7
 
   /// The rail's width at the person's text size: two keys' cells, their card's padding, and the card's sides.
   ///

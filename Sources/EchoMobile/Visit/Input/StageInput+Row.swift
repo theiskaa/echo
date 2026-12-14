@@ -5,9 +5,10 @@ extension StageInput {
   /// A key of the keys row: a finger landed on it, lifted, or its touch ended with no lift; or VoiceOver, Full Keyboard
   /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
   /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
-  /// opens or closes its tray, the Keyboard key closes it and shows or hides the on-screen keyboard, and a system
-  /// action's key asks the Mac for it as the finger lands. ⌘ held still opens the panel of the Mac's commands, whose
-  /// command under its finger, or tapped, goes as its keys.
+  /// swaps the shortcut keys into the middle or back, All Keys opens the list of every key, a command goes once with
+  /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard, and a system action's key asks the
+  /// Mac for it as the finger lands. ⌘ held still opens the panel of the Mac's commands, whose command under its
+  /// finger, or tapped, goes as its keys.
   ///
   /// - Parameters:
   ///   - event: What happened.
@@ -15,9 +16,23 @@ extension StageInput {
   func row(_ event: KeyRowEvent, at time: Duration) {
     switch event {
     case .press(.more), .activate(.more):
-      toggleTray()
+      toggleShortcuts()
+    case .press(.allKeys), .activate(.allKeys):
+      keys.row { row, _ in
+        row.openAllKeys()
+        return []
+      }
+    case .closeAllKeys:
+      keys.row { row, _ in
+        row.closeAllKeys()
+        return []
+      }
+    case .press(.macCommand(let command)), .activate(.macCommand(let command)):
+      run(command)
+    case .lift(.macCommand), .cancel(.macCommand), .favorite:
+      // A command went whole as it was pressed, and the favorites are the window's own.
+      break
     case .press(.keyboard), .activate(.keyboard):
-      closeTray()
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
@@ -116,24 +131,16 @@ extension StageInput {
     }
   }
 
-  /// More: its tray opens above the keys row, or closes.
-  func toggleTray() {
+  /// More: the shortcut keys swap into the middle in place of the person's keys, or back.
+  func toggleShortcuts() {
     keys.row { row, _ in
-      row.toggleTray()
-      return []
-    }
-  }
-
-  /// More's tray closes, as the person touched the picture or the Keyboard key.
-  func closeTray() {
-    keys.row { row, _ in
-      row.closeTray()
+      row.toggleShortcuts()
       return []
     }
   }
 
   /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, its keys down in the line are
-  /// forgotten, and More's tray is closed when it comes back.
+  /// forgotten, and the person's keys stand in the middle when it comes back.
   func rowHidden() {
     lineRowKeys = []
     keys.row { $0.hidden(held: $1) }

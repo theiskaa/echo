@@ -212,7 +212,6 @@ extension StageInput {
     guard controlling else {
       return nil
     }
-    closeTray()
     touch.cursor.put(at: point, in: picture)
     pointer.startOver()
     send(pointer.move(to: point, in: picture))
@@ -245,7 +244,6 @@ extension StageInput {
     }
     if phase == .began {
       note(.touch)
-      closeTray()
       if !practisesScroll() {
         keys.row { $0.interrupt(held: $1) }
       }
@@ -286,7 +284,6 @@ extension StageInput {
     guard controlling else {
       return nil
     }
-    closeTray()
     send(pointer.move(to: point, in: picture))
     haptics.feel(.edgeReached)
     return point
@@ -303,7 +300,6 @@ extension StageInput {
     guard controlling else {
       return
     }
-    closeTray()
     guard !practising else {
       return
     }

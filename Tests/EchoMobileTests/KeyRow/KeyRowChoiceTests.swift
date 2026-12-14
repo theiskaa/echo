@@ -24,6 +24,16 @@ struct KeyRowChoiceTests {
     #expect(KeyRowChoice(data: choice.data) == choice)
   }
 
+  @Test("a favorite that is one of the Mac's commands is kept by its name and reads back, an unknown one dropped")
+  func commandKept() throws {
+    let row = KeyRowArrangement(left: [], middle: [.tab], more: [.macCommand(.redo), .spotlight], arrows: true)
+    let choice = KeyRowChoice(arrangement: row)
+    #expect(KeyRowChoice(data: choice.data) == choice)
+    #expect(KeyRowCatalog.name(.macCommand(.redo)) == "command.redo")
+    let kept = try data(["more": ["command.undo", "command.lockScreen", "home"]])
+    #expect(KeyRowChoice(data: kept).row.more == [.macCommand(.undo), .home])
+  }
+
   @Test("a row kept with the Pointing key reads back without it, the rest as it was")
   func pointingDropped() throws {
     let kept = try data(["left": ["tab"], "middle": ["pointing", "shift", "f15"], "more": ["home", "pointing"]])
