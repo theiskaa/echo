@@ -3,10 +3,10 @@ import SwiftUI
 /// Watch and Control as one round button, where a narrow bar has room for one beside the menu its controls fold into:
 /// it shows the mode the visit is in, the pointer lit in the accent while controlling and the eye while watching, and a
 /// tap switches to the other. As the mode changes the symbol gives way to the other in its place, each in its own ink
-/// (``Motion/symbolSwap(still:)``), so the ink never turns on its own first; with Reduce Motion the two only fade. The
-/// switch's tap is felt from the picture (``PictureCard``), whatever switched. It is as large as the menu beside it in
-/// their group. VoiceOver names the mode and hints how to switch, with the shortcut that switches too; greyed out, it
-/// says why.
+/// (``Motion/symbolSwap(still:)``), so the ink never turns on its own first; with Reduce Motion the two only fade,
+/// across each other. The switch's tap is felt from the picture (``PictureCard``), whatever switched. It is as large as
+/// the menu beside it in their group. VoiceOver names the mode and hints how to switch, with the shortcut that switches
+/// too; greyed out, it says why.
 struct ModeButton: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: the button bounces once.

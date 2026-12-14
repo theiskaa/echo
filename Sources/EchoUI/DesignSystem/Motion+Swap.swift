@@ -15,20 +15,23 @@ extension Motion {
   }
 
   /// Words giving way to others in their place: the old fade out first and the new fade in once they are gone, so the
-  /// two are never drawn over each other and the wider never shows past the narrower. A fade, so the same with Reduce
-  /// Motion.
-  @MainActor static var wordsSwap: some Transition {
+  /// two are never drawn over each other and the wider never shows past the narrower. With Reduce Motion the two fade
+  /// across each other at once, so the place is never empty.
+  ///
+  /// - Parameter still: Whether Reduce Motion is on.
+  /// - Returns: The transition.
+  @MainActor static func wordsSwap(still: Bool) -> some Transition {
     AsymmetricTransition(
       insertion: OpacityTransition()
-        .animation(swapComing),
+        .animation(still ? reduced : swapComing),
       removal: OpacityTransition()
-        .animation(eased(swapOut))
+        .animation(still ? reduced : eased(swapOut))
     )
   }
 
   /// A symbol giving way to another in its place, each in its own ink: the old shrinks away first and the new grows in
   /// once it is gone, in one move, so the ink never turns on its own and the two are never drawn over each other. With
-  /// Reduce Motion the two only fade, one after the other.
+  /// Reduce Motion the two only fade, across each other at once, so the place is never empty.
   ///
   /// - Parameter still: Whether Reduce Motion is on.
   /// - Returns: The transition.
@@ -37,10 +40,10 @@ extension Motion {
     return AsymmetricTransition(
       insertion: OpacityTransition()
         .combined(with: ScaleTransition(from))
-        .animation(swapComing),
+        .animation(still ? reduced : swapComing),
       removal: OpacityTransition()
         .combined(with: ScaleTransition(from))
-        .animation(eased(swapOut))
+        .animation(still ? reduced : eased(swapOut))
     )
   }
 }
