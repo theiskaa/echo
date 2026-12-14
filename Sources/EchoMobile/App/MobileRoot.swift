@@ -39,8 +39,8 @@ struct MobileRoot: View {
           } phase: {
             phase = $0
             controller?.enter($0)
-          } keyboard: { room, duration in
-            withAnimation(.easeOut(duration: duration)) {
+          } keyboard: { room, animation in
+            withAnimation(animation) {
               keyboardRoom = room
             }
           } hardwareKeyboard: {

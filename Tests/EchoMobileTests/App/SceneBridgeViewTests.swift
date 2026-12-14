@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoTestSupport
+  import EchoUI
   import SwiftUI
   import Testing
   import UIKit
@@ -10,7 +11,7 @@
   struct SceneBridgeViewTests {
     private struct Room: Equatable {
       let height: CGFloat
-      let seconds: Double
+      let animation: Animation?
     }
 
     private let fills = Recorder<Bool>()
@@ -18,9 +19,11 @@
     private let rooms = Recorder<Room>()
     private let keyboards = Recorder<Bool>()
     private let floats = Recorder<CGRect?>()
-    // How tall a letters keyboard is here, and how long it takes to come up or go.
+    // How tall a letters keyboard is here, how long it takes to come up or go, and on the keyboard's own curve, the one
+    // UIKit gives no name.
     private let letters: CGFloat = 300
     private let seconds = 0.25
+    private let curve = 7
 
     // The view, titled `title`, joins a window of the test's own, as large as its screen, for `body`; all are let go
     // as it returns.
@@ -33,7 +36,7 @@
           title: title,
           fills: fills.record,
           phase: phases.record,
-          keyboard: { [rooms] in rooms.record(Room(height: $0, seconds: $1)) },
+          keyboard: { [rooms] in rooms.record(Room(height: $0, animation: $1)) },
           hardwareKeyboard: keyboards.record,
           floating: floats.record
         )
@@ -56,6 +59,7 @@
         UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame),
         UIResponder.keyboardIsLocalUserInfoKey: isLocal,
         UIResponder.keyboardAnimationDurationUserInfoKey: seconds,
+        UIResponder.keyboardAnimationCurveUserInfoKey: curve,
       ]
       NotificationCenter.default.post(name: name, object: screen, userInfo: info)
     }
@@ -112,13 +116,14 @@
       }
     }
 
-    @Test("Echo's keyboard across the screen's foot takes its height of the window, and gives it back as it goes")
+    @Test("Echo's keyboard takes its height of the window and gives it back, each on the keyboard's own time and curve")
     func keyboardRoom() throws {
       try joined { _, _, scene in
+        let moves = Motion.keyboard(duration: seconds, curve: curve)
         keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
-        #expect(rooms.all == [Room(height: letters, seconds: seconds)])
+        #expect(rooms.all == [Room(height: letters, animation: moves)])
         keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
-        #expect(rooms.all.last == Room(height: .zero, seconds: seconds))
+        #expect(rooms.all.last == Room(height: .zero, animation: moves))
       }
     }
 
@@ -143,7 +148,7 @@
         keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
         let expected = [first, moved].map { window.convert($0, from: scene.screen.coordinateSpace) }
         #expect(floats.all == expected + [nil])
-        #expect(rooms.all == [Room(height: letters, seconds: seconds)])
+        #expect(rooms.all == [Room(height: letters, animation: Motion.keyboard(duration: seconds, curve: curve))])
       }
     }
 
@@ -178,7 +183,7 @@
         window.frame.size.height -= letters
         view.setNeedsLayout()
         view.layoutIfNeeded()
-        #expect(rooms.all.last == Room(height: .zero, seconds: .zero))
+        #expect(rooms.all.last == Room(height: .zero, animation: nil))
       }
     }
 

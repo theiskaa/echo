@@ -250,6 +250,25 @@
       }
     }
 
+    @Test("the zoom to type going back to Fit as Echo's keyboard goes rests the picture in the room the keyboard left")
+    func backToFitInTheRoomLeft() throws {
+      try typing { stage, pane in
+        keyboardCame(pane, stage)
+        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        try #require(pane.zoom != .fit)
+        pane.keyboardWent(byPerson: true)
+        try #require(!stage.zooming.isIdle)
+        pane.room(PictureRoom(whole: whole, row: row))
+        stage.update()
+        stage.stepSettle(at: CACurrentMediaTime() + 20)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == .fit)
+        let fit = try #require(pane.stands(at: .fit)?.frame)
+        #expect(stage.pictureFrame == fit)
+        #expect(stage.scroller.frame == fit)
+      }
+    }
+
     // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up, `at` told as the
     // caret, and Echo's keyboard just asked for, so the zoom to type has begun to settle; `told` records what the Mac
     // is told from then on.

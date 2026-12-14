@@ -575,15 +575,17 @@
       show(scale: first.scale, offset: first.offset, by: mover)
     }
 
-    // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, scrolled to where
-    // the settle left it. As the layout read the view before it scrolled there, the Mac is asked again for what shows,
-    // the map and the hint say where it rests, as `mover` moved it, and Trackpad mode's pointer comes back into sight.
+    // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, where its card
+    // stands now, in the room as it is now, which may have changed as it settled, as when Echo's keyboard went while a
+    // zoom to type went back to Fit; scrolled to where the settle left it. As the layout read the view before it
+    // scrolled there, the Mac is asked again for what shows, the map and the hint say where it rests, as `mover` moved
+    // it, and Trackpad mode's pointer comes back into sight.
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
       askWaits = nil
       zooming = .idle
       zoomFrames.stop()
       zoomMoves(false)
-      stand(at: landed.frame)
+      stand(at: pane?.standsNow ?? landed.frame)
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()

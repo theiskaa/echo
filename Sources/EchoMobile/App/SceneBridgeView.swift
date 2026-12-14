@@ -24,7 +24,7 @@
 
     private let fills: (Bool) -> Void
     private let phase: (ScenePhase) -> Void
-    private let keyboard: (CGFloat, Double) -> Void
+    private let keyboard: (CGFloat, Animation?) -> Void
     private let hardwareKeyboard: (Bool) -> Void
     private let floating: (CGRect?) -> Void
     // What it last said of each, so the same answer is said once.
@@ -42,8 +42,8 @@
     ///   - title: The scene's title; nil for the app's name.
     ///   - fills: Receives whether the window fills its screen.
     ///   - phase: Receives the scene's phase.
-    ///   - keyboard: Receives how far up the window's foot Echo's own keyboard reaches, and how long the keyboard takes
-    ///     to get there, in seconds.
+    ///   - keyboard: Receives how far up the window's foot Echo's own keyboard reaches, and the animation it gets there
+    ///     on, from the keyboard's own duration and curve; nil for at once.
     ///   - hardwareKeyboard: Receives whether a hardware keyboard is attached, as Echo's own keyboard tells.
     ///   - floating: Receives where Echo's own keyboard floats over the window, in its coordinates; nil while it is
     ///     docked or down.
@@ -51,7 +51,7 @@
       title: String?,
       fills: @escaping (Bool) -> Void,
       phase: @escaping (ScenePhase) -> Void,
-      keyboard: @escaping (CGFloat, Double) -> Void,
+      keyboard: @escaping (CGFloat, Animation?) -> Void,
       hardwareKeyboard: @escaping (Bool) -> Void,
       floating: @escaping (CGRect?) -> Void
     ) {
@@ -100,7 +100,7 @@
       guard let window, let screen = window.windowScene?.screen else {
         return
       }
-      tellKeyboard(duration: .zero)
+      tellKeyboard(on: nil)
       // A window fills its screen when it is as large as the screen: in full screen, on any device and however it is
       // turned, and never while it stands among others or beside another app.
       let fillsScreen = window.bounds.size == screen.bounds.size
@@ -143,12 +143,16 @@
       {
         hardwareKeyboard(attached)
       }
-      tellKeyboard(duration: info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? .zero)
+      let duration = info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? .zero
+      let told = info?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int
+      let curve = told ?? UIView.AnimationCurve.easeInOut.rawValue
+      tellKeyboard(on: Motion.keyboard(duration: duration, curve: curve))
     }
 
-    // How far up the window's foot Echo's own keyboard reaches now, and where it floats over the window, each said when
-    // it changed: a floating keyboard moved keeps its height, so where it stands is said apart.
-    private func tellKeyboard(duration: Double) {
+    // How far up the window's foot Echo's own keyboard reaches now, on the animation it moves on, and where it
+    // floats over the window, each said when it changed: a floating keyboard moved keeps its height, so where it
+    // stands is said apart.
+    private func tellKeyboard(on animation: Animation?) {
       var room = CGFloat.zero
       var floats: CGRect?
       if let lastKeyboard, let window, let screen = window.windowScene?.screen {
@@ -175,7 +179,7 @@
         return
       }
       saidKeyboard = room
-      keyboard(room, duration)
+      keyboard(room, animation)
     }
 
     private func say(_ next: ScenePhase) {
