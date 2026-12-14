@@ -6,9 +6,11 @@ import EchoWire
 /// on-screen keyboard follows the Mac's text fields. The turn goes up as
 /// focus is newly placed: another element or another app, or a click on the element that has focus, never as following
 /// starts. An app that didn't answer a read in time isn't looked at again until it is heard from or another comes to
-/// the front. An app that refuses observers, as Chromium's do unless their whole accessibility tree is switched on,
-/// which Echo never does, is told as nothing known. A class, as the workspace's and Accessibility's callbacks reach it
-/// from the observers they hold.
+/// the front. A Chromium app in front, which has no fields to read and refuses observers until asked for its whole
+/// accessibility tree, is asked for it only while it is followed there, and its tree goes back as it was as it leaves
+/// the front or following stops; observing it is tried again at each look, as it builds the tree a moment after it is
+/// asked. An app that refuses observers still is told as nothing known. A class, as the workspace's and
+/// Accessibility's callbacks reach it from the observers they hold.
 @MainActor
 final class FocusWatch {
   private let source: FocusSource
@@ -63,10 +65,14 @@ final class FocusWatch {
     guard !timedOut else {
       return
     }
+    if app != nil, stopApp == nil {
+      observe()
+    }
     tell(look: look)
   }
 
   private func stop() {
+    source.asks(nil)
     stopFronts?()
     stopFronts = nil
     stopApp?()
@@ -79,6 +85,7 @@ final class FocusWatch {
 
   private func frontChanged(_ front: pid_t?) {
     app = front
+    source.asks(front)
     observe()
     tell(raising: true)
   }

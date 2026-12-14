@@ -181,6 +181,13 @@ public actor HostService {
     }
   }
 
+  /// Switches back off the accessibility trees of the Chromium apps Echo switched on to follow a viewer's focus into
+  /// them, which Echo ending without switching them off left on: at launch.
+  @MainActor
+  public static func switchOffWebTrees() {
+    _ = WebTrees.live
+  }
+
   /// Creates the service on a clock and a machine given, as tests do.
   ///
   /// - Parameters:

@@ -15,10 +15,12 @@ extension FocusSource {
   private static let answerWithin: Float = 0.25
 
   /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
-  /// position and size, whether its value can be set and its selection, never its value, title or label. Nothing here
-  /// switches on an app's own accessibility tree (`AXManualAccessibility`), which costs that app dearly.
+  /// position and size, whether its value can be set and its selection, never its value, title or label. A Chromium
+  /// app's own accessibility tree, which it builds only once asked, is asked for only while it is followed in front
+  /// (``WebTrees``).
   static var live: FocusSource {
-    FocusSource(
+    let watch = UUID()
+    return FocusSource(
       fronts: { changed in
         let center = NSWorkspace.shared.notificationCenter
         let token = center.addObserver(
@@ -32,7 +34,8 @@ extension FocusSource {
         return { center.removeObserver(token) }
       },
       observe: observe,
-      read: read
+      read: read,
+      asks: { WebTrees.live.follow($0, by: watch) }
     )
   }
 
@@ -191,7 +194,13 @@ extension FocusSource {
     return answering(unsafe unsafeDowncast(value, to: AXUIElement.self))
   }
 
-  private static func attribute(of element: AXUIElement, _ name: String) -> CFTypeRef? {
+  /// An attribute of an element, as it answers; nil when it doesn't.
+  ///
+  /// - Parameters:
+  ///   - element: The element.
+  ///   - name: The attribute's name.
+  /// - Returns: Its value.
+  static func attribute(of element: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
     // Unsafe: the value is written through a pointer to a local that outlives the call.
     guard unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
@@ -215,7 +224,11 @@ extension FocusSource {
     return value
   }
 
-  private static func answering(_ element: AXUIElement) -> AXUIElement {
+  /// The element, asked to answer within the time any read of Echo's waits.
+  ///
+  /// - Parameter element: The element.
+  /// - Returns: The element.
+  static func answering(_ element: AXUIElement) -> AXUIElement {
     AXUIElementSetMessagingTimeout(element, answerWithin)
     return element
   }

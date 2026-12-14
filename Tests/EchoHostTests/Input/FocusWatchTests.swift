@@ -25,6 +25,7 @@ struct FocusWatchTests {
     var caret: CGRect?
     var frame = CGRect(x: 0, y: 0, width: 500, height: 250)
     var timedOut = false
+    var asked: [pid_t?] = []
 
     var source: FocusSource {
       FocusSource(
@@ -51,7 +52,8 @@ struct FocusWatchTests {
             field: self.field,
             timedOut: self.timedOut
           )
-        }
+        },
+        asks: { self.asked.append($0) }
       )
     }
   }
@@ -188,5 +190,30 @@ struct FocusWatchTests {
     apps.panel = 2
     watch.look(.keys)
     #expect(told.all.map(\.field) == [.unknown, .text])
+  }
+
+  @Test("the app in front is asked for its tree as it comes to the front, the next in its place, and none once stopped")
+  func asksForTrees() {
+    let apps = Apps()
+    let (watch, _) = watch(apps)
+    watch.follow(display)
+    apps.frontChanged?(2)
+    watch.follow(nil)
+    #expect(apps.asked == [1, 2, nil])
+  }
+
+  @Test("an app in front that refused observers, as before its tree is built, is observed from the next look on")
+  func observedOnceItsTreeComes() throws {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    apps.refusing = []
+    watch.look(.click(x: 0, y: 0))
+    let caret = CGRect(x: 100, y: 100, width: 2, height: 20)
+    apps.caret = caret
+    apps.observed[1]?()
+    #expect(told.all.map(\.field) == [.unknown, .text, .text])
+    #expect(told.all.last?.caret == Region(covering: caret, on: display))
   }
 }
