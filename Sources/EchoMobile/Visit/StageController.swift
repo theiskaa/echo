@@ -333,6 +333,9 @@ final class StageController {
     case .activate(.paste), .press(.macCommand(.paste)), .activate(.macCommand(.paste)):
       // Paste among the shortcut keys or in the list of every key pastes what was copied here, as the row's does.
       pasteFromRow()
+    case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
+      // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
+      pasteFromRow()
     case .openSystemSettings:
       pane.hideRowTip()
     case .pasteMacCopy:

@@ -94,7 +94,7 @@ nonisolated enum GestureWords {
     String(
       localized: """
         On a keyboard, \(shortcut) takes control and gives it back. While you control the Mac, every other key goes \
-        to it. The menu named for the Mac sends the keys this device keeps, like ⌘Q, ⌘H and ⇧⌘5.
+        to it. The menu named for the Mac sends the keys this device keeps, like ⌘Q and ⌘H.
         """,
       comment: "Help › Gestures: where keys go, the control shortcut first, and the menu that sends the keys iOS keeps"
     )

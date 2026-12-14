@@ -202,13 +202,13 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "a")
   }
 
-  @Test("⌘Return on a keyboard inserts a waiting line with a Return after it, and never reaches the Mac itself")
+  @Test("⌘Return on a keyboard inserts a waiting line with a Return after it; neither the Mac nor the system sees it")
   func commandReturnInserts() throws {
     let (input, sent) = writing()
     input.hardwareKeyboard = true
     input.type("ls")
     #expect(!input.began(.test(0x28, 0x10_0000)))
-    _ = input.ended(.test(0x28, 0x10_0000))
+    #expect(!input.ended(.test(0x28, 0x10_0000)))
     #expect(try sent() == [text("ls"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
   }
 
@@ -235,7 +235,8 @@ struct StageInputLineTests {
     _ = input.began(.test(0x28, 0x10_0000))
     _ = input.ended(.test(0x28, 0x10_0000))
     let down = try InputMessage.key(KeyCode.returnKey, true, .command)
-    #expect(sent().contains(down))
+    let messages = sent()
+    #expect(messages.contains(down))
   }
 
   @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")

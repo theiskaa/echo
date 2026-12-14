@@ -288,6 +288,18 @@ struct StageControllerTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("a shortcut of the person's own that is ⌘V pastes what was copied here, as the row's Paste does")
+  func savedPasteShortcut() async throws {
+    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let paste = RowShortcut(id: "p", name: "", modifiers: .command, key: .character("v"))
+    preferences.keyRow = KeyRowChoice(shortcuts: [paste])
+    let sent = controlling(stage)
+    stage.keys(.press(.shortcut("p")))
+    stage.keys(.lift(.shortcut("p")))
+    #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: ""))
+    #expect(sent.all.isEmpty)
+  }
+
   @Test("the row's Paste with nothing to send shows why, not the paste tip, and sends nothing")
   func pasteMissedTip() async throws {
     let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }

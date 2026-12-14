@@ -145,12 +145,14 @@ struct MobileClipboardTests {
     #expect(clipboard.pastingFromRow() == .failure(.nothing))
   }
 
-  @Test("the row's Paste stops on a copy of several things, without reading")
+  @Test("the row's Paste and a ⌘V stop on a copy of several things, without reading, rather than send its first")
   func rowPasteSeveral() {
     let (clipboard, board) = made()
     board.items = 2
     _ = clipboard.reader()
     #expect(clipboard.pastingFromRow() == .failure(.several))
+    board.count += 1
+    #expect(clipboard.pasting() == .failure(.several))
     #expect(board.reads == 0)
   }
 

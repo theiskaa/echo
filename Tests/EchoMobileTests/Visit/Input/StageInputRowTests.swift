@@ -180,6 +180,19 @@ struct StageInputRowTests {
     #expect(missed == [.marked])
   }
 
+  @Test("a held ⌘V that pasted nothing pastes nothing as UIKit repeats it, not even the Mac's older copy")
+  func hardwarePasteMissedRepeats() {
+    let (input, sent, _) = controlling(copied: "secret", isPrivate: true)
+    _ = input.began(.test(0xE3, 0x10_0000))
+    #expect(input.began(.test(0x19, 0x10_0000, "v")))
+    let before = sent.all.count
+    input.paste()
+    input.paste()
+    input.paste()
+    #expect(input.ended(.test(0x19, 0x10_0000, "v")))
+    #expect(sent.all.count == before)
+  }
+
   @Test("pasting from the Mac's clipboard sends a plain ⌘V and never reads this device's")
   func pasteMacCopy() async throws {
     let (input, sent, board) = controlling(copied: "here")

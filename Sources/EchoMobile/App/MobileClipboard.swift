@@ -51,8 +51,9 @@ final class MobileClipboard {
   /// The person pasted with ⌘V or the system's Paste: what was copied since the last copy the input read or wrote is
   /// read now, inside their paste, to go ahead of that ⌘V alone. With nothing new copied, the ⌘V pastes what the Mac
   /// holds, as with nothing copied here at all. A new copy that can't go stops the paste, so the Mac's older copy is
-  /// never pasted in its place: one marked private, with no text or too long counts as read, so the next ⌘V pastes the Mac's own copy, as the person then
-  /// chooses; one whose read failed, or that was replaced while it was read, is read again by the next ⌘V.
+  /// never pasted in its place: one marked private, of several things, with no text or too long counts as read, so the
+  /// next ⌘V pastes the Mac's own copy, as the person then chooses; one whose read failed, or that was replaced while
+  /// it was read, is read again by the next ⌘V.
   ///
   /// - Returns: The text to send ahead of the ⌘V, or why nothing pastes; nil when nothing new was copied.
   func pasting() -> Result<ClipboardText, PasteMiss>? {
@@ -77,6 +78,9 @@ final class MobileClipboard {
     }
     guard pasteboard.hasText() else {
       return .failure(.notText)
+    }
+    guard pasteboard.items() <= 1 else {
+      return .failure(.several)
     }
     guard let text = pasteboard.text() else {
       return .failure(.unreadable)

@@ -75,6 +75,8 @@ final class StageInput {
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
+  // The hardware keys the line took itself, as ⌘Return, which neither the system nor the Mac saw go down.
+  @ObservationIgnored var lineTaken: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
   /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
@@ -109,6 +111,7 @@ final class StageInput {
         note(.keyOrClick)
       } else {
         lineKeys = []
+        lineTaken = []
         keys.keyboardGone()
       }
       askForFocus()
@@ -315,7 +318,7 @@ final class StageInput {
     }
     // ⌘Return while a line waits never reaches the Mac, where it would act on the document behind the line.
     if !switching, lineEdits, lineWaits, LinePress.insertsAndReturns(press, shortcut: choice().shortcut) {
-      lineKeys.insert(press.usage)
+      lineTaken.insert(press.usage)
       insertAndReturn()
       return false
     }
@@ -337,6 +340,9 @@ final class StageInput {
   func ended(_ press: KeyPress) -> Bool {
     guard lineKeys.remove(press.usage) == nil else {
       return true
+    }
+    guard lineTaken.remove(press.usage) == nil else {
+      return false
     }
     return keys.ended(press) == .passOn
   }
@@ -486,6 +492,7 @@ final class StageInput {
     picking = []
     pressed = []
     lineKeys = []
+    lineTaken = []
     lineRowKeys = []
     squeezeGoes = squeezeGoes.map { _ in false }
     for follower in followers.values {
@@ -506,7 +513,7 @@ final class StageInput {
       pasteIntoLine()
       return
     }
-    guard controlling, let visit else {
+    guard controlling, let visit, !keys.refusesPaste else {
       return
     }
     let copy: ClipboardText?
@@ -631,6 +638,7 @@ final class StageInput {
   // forgotten too, so a later press of one goes to the Mac whole, and so are the row's.
   private func releaseHeld() {
     lineKeys = []
+    lineTaken = []
     lineRowKeys = []
     keys.forgetHeld()
   }

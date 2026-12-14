@@ -227,8 +227,8 @@ package final class VisitInput {
   }
 
   // Whether the person moved on from a ⌘V waiting for a late paste: a press there, which may move the focus, or another
-  // key or text typed, as a command's letter, which the paste would land after. A release, a move, a scroll or a modifier, as the ⌘ of another ⌘V, moves
-  // nothing on.
+  // key or text typed, as a command's letter, which the paste would land after. A release, a move, a scroll or a
+  // modifier, as the ⌘ of another ⌘V, moves nothing on.
   private static func movesOn(_ message: InputMessage) -> Bool {
     switch message {
     case .click(let click): click.down

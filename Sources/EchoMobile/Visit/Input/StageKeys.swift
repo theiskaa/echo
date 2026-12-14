@@ -67,6 +67,9 @@ final class StageKeys {
   private var held = HeldKeys()
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
+  // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
+  // nothing either.
+  private var refusedPaste: UInt16?
   // The modifiers the last key sent went with, which the Mac's next text and click go with.
   private var lastModifiers: Modifiers?
   private var command: CommandPress?
@@ -149,6 +152,7 @@ final class StageKeys {
     remaps.letGo()
     row.letGo()
     passedPaste = nil
+    refusedPaste = nil
     shortcutCatch.controlChanged()
   }
 
@@ -165,6 +169,7 @@ final class StageKeys {
     _ = row.release(held: reader.held)
     remaps.letGo()
     passedPaste = nil
+    refusedPaste = nil
     reader.forget()
     shortcutCatch.forget()
     taken = []
@@ -182,6 +187,7 @@ final class StageKeys {
     }
     remaps.letGo()
     passedPaste = nil
+    refusedPaste = nil
     reader.forget()
     shortcutCatch.forget(.keyboard)
     taken = []
@@ -267,6 +273,11 @@ final class StageKeys {
     let up = Key(code: read.code, down: false, modifiers: modifiers)
     if let pasted = passedPaste, pasted.code == read.code {
       passedPaste = nil
+      // A ⌘V that pasted nothing sent no V down.
+      if refusedPaste == read.code {
+        refusedPaste = nil
+        return .passOn
+      }
       send(up, from: .keyboard)
       sendRow(row.use(held: reader.held))
       return .passOn
@@ -417,11 +428,26 @@ final class StageKeys {
     return (down, Key(code: KeyCode.v, down: false, modifiers: held))
   }
 
-  /// The paste UIKit made sends nothing, as a new copy here couldn't go: no V goes down on the Mac, and the V's own up,
-  /// if it comes, is swallowed.
+  /// The paste UIKit made sends nothing, as a new copy here couldn't go: no V goes down on the Mac, and while the ⌘V
+  /// that made it is held, its repeats paste nothing and its up goes nowhere.
   func refusePaste() {
-    taken.insert(passedPaste?.code ?? KeyCode.v)
-    passedPaste = nil
+    repeater.stop()
+    refusedPaste = passedPaste?.code
+  }
+
+  /// Whether the paste UIKit makes is a repeat of a held ⌘V that pasted nothing, which pastes nothing either.
+  var refusesPaste: Bool {
+    refusedPaste != nil && refusedPaste == passedPaste?.code
+  }
+
+  /// Whether a key of the keys row is one of the person's shortcuts of ⌘V, which pastes as the row's Paste does.
+  ///
+  /// - Returns: Whether it is.
+  func pastes(_ key: KeyRowKey) -> Bool {
+    guard let typed = typedShortcut(key) else {
+      return false
+    }
+    return MenuKeys.isPaste(String(typed.character), typed.modifiers)
   }
 
   /// What a key of the keys row did, or the row itself: it changes as `change` says, given the modifiers a hardware
