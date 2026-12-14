@@ -50,6 +50,44 @@ enum KeyRowFit {
       swapped ? joined + shortcuts : middle
     }
 
+    /// The keys pinned at the trailing end of the shortcut keys' page, in view however the keys before them scroll:
+    /// All Keys, where the page holds more keys than show whole.
+    var pinnedShortcuts: [KeyRowKey] {
+      let page = page(swapped: true)
+      guard scrolls, page.last == .allKeys, page.count > whole else {
+        return []
+      }
+      return [.allKeys]
+    }
+
+    /// The shortcut keys' page's keys that scroll, before its pinned keys (``pinnedShortcuts``).
+    var scrollingShortcuts: [KeyRowKey] {
+      let page = page(swapped: true)
+      return Array(page.dropLast(pinnedShortcuts.count))
+    }
+
+    /// The room the shortcut keys' page's scrolling keys take: the middle's, less a whole cell for each pinned key.
+    var shortcutsRoom: Layout {
+      var room = self
+      room.whole = max(whole - pinnedShortcuts.count, .zero)
+      return room
+    }
+
+    /// The keys a page shows whole while it rests at its start: every key where the middle doesn't scroll; else the
+    /// person's keys that fit, or the shortcut keys that fit before the pinned ones, and those.
+    ///
+    /// - Parameter swapped: Whether the shortcut keys stand in the middle.
+    /// - Returns: The keys, in order.
+    func shownWhole(swapped: Bool) -> [KeyRowKey] {
+      guard scrolls else {
+        return page(swapped: swapped)
+      }
+      guard swapped else {
+        return Array(middle.prefix(whole))
+      }
+      return Array(scrollingShortcuts.prefix(shortcutsRoom.whole)) + pinnedShortcuts
+    }
+
     /// The card the watching bar's glass turns into as the person takes control: the middle, where the row has one,
     /// else the right card (``KeyRowGlassID``).
     var widest: KeyRowGlassID {

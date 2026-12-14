@@ -17,26 +17,49 @@ struct RailKeysTests {
     cards.keys.map { line in line.map(\.shortcut) }
   }
 
-  @Test("every key of the row's left card and middle and More stands in the keys' card, two to a line, in order")
+  @Test("every key of the row's left card and middle stands in the keys' card, two to a line, in order, More last")
   func keysCard() {
     let cards = RailKeys.cards(left: left, middle: middle, right: right, side: .leading)
-    #expect(mine(cards) == [[.escape, .tab], [.control, .option], [.shift, .command], [.paste, .more]])
+    #expect(mine(cards) == [[.escape, .tab], [.control, .option], [.shift, .command], [.paste]])
+    #expect(cards.pinned.map(\.mine) == [.more])
   }
 
-  @Test("each cell holds the shortcut key More swaps into it, the left card's keys and More the same on both pages")
+  @Test("each cell holds the favorite More swaps into it, the left card's keys the same on both pages")
   func swapCells() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .macCommand(.copy), .allKeys]
     let cards = RailKeys.cards(left: left, middle: [.tab, .shift], shortcuts: shortcuts, right: right, side: .leading)
-    #expect(mine(cards) == [[.escape, .tab], [.shift, nil], [.more]])
-    #expect(self.shortcuts(cards) == [[.escape, .macCommand(.undo)], [.macCommand(.copy), .allKeys], [.more]])
+    #expect(mine(cards) == [[.escape, .tab], [.shift]])
+    #expect(self.shortcuts(cards) == [[.escape, .macCommand(.undo)], [.macCommand(.copy)]])
+  }
+
+  @Test("More's line stays in view, All Keys beside More on the shortcut keys' page and nothing there on the other")
+  func pinned() {
+    let favorites = (1...9)
+      .map(KeyRowKey.function)
+    let cards = RailKeys.cards(
+      left: [],
+      middle: middle,
+      shortcuts: favorites + [.allKeys],
+      right: right,
+      side: .leading
+    )
+    #expect(cards.pinned == [RailCell(mine: .more, shortcut: .more), RailCell(mine: nil, shortcut: .allKeys)])
+    let cells = cards.keys
+      .joined()
+    #expect(!cells.contains { $0.shortcut == .allKeys })
+    #expect(cells.compactMap(\.shortcut) == favorites)
+    let noMore = RailKeys.cards(left: [], middle: middle, shortcuts: [.allKeys], right: [.keyboard], side: .leading)
+    #expect(noMore.pinned.isEmpty)
   }
 
   @Test("an odd count leaves the last key alone on its line")
   func odd() {
     let cards = RailKeys.cards(left: [], middle: [.tab, .control, .option], right: [.more, .keyboard], side: .leading)
-    #expect(mine(cards) == [[.tab, .control], [.option, .more]])
+    #expect(mine(cards) == [[.tab, .control], [.option]])
+    #expect(cards.pinned.map(\.mine) == [.more])
     let alone = RailKeys.cards(left: [], middle: [.tab, .control, .option], right: [.keyboard], side: .leading)
     #expect(mine(alone) == [[.tab, .control], [.option]])
+    #expect(alone.pinned.isEmpty)
   }
 
   @Test("with the rail on the left the keyboard's key stands at the screen's edge and the joystick toward the picture")

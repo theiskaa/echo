@@ -1,13 +1,17 @@
 /// The keys row's keys as the rail beside the picture holds them (``StageStand``): the keys' card, every key of the
-/// row's left card and middle, each cell with the shortcut key More swaps into its place (``RailCell``), then More, in
-/// the row's order, two to a line, More where the longer of the two pages puts it so a swap never moves it; and
-/// under it the tools' card, the arrows' joystick and the on-screen keyboard's key, the keyboard's on the screen's edge
-/// side, the joystick toward the picture. Pure.
+/// row's left card and middle, each cell with the shortcut key More swaps into its place (``RailCell``), in the row's
+/// order, two to a line, room left for the longer of the two pages; then its last line, which stays in view where the
+/// lines above it scroll, More and, beside it, All Keys while the shortcut keys show, so a swap never moves More and
+/// All Keys never scrolls away; and under it the tools' card, the arrows' joystick and the on-screen keyboard's key,
+/// the keyboard's on the screen's edge side, the joystick toward the picture. Pure.
 enum RailKeys {
   /// The rail's two cards.
   struct Cards: Equatable {
     /// The keys' card, line by line, two to a line, the last alone where the count is odd.
     var keys: [[RailCell]]
+    /// The keys' card's last line, which stays in view: More, then All Keys on the shortcut keys' page; empty without
+    /// More.
+    var pinned: [RailCell]
     /// The tools' card, across.
     var tools: [KeyRowKey]
   }
@@ -28,18 +32,23 @@ enum RailKeys {
     right: [KeyRowKey],
     side: StageStand.Side
   ) -> Cards {
-    let more: [KeyRowKey?] = right.filter { $0 == .more }
-    let room = left.count + max(middle.count, shortcuts.count)
+    let more = right.contains(.more)
+    let pinsAllKeys = more && shortcuts.last == .allKeys
+    let favorites = pinsAllKeys ? Array(shortcuts.dropLast()) : shortcuts
+    let room = left.count + max(middle.count, favorites.count)
     let filled = { (keys: [KeyRowKey]) -> [KeyRowKey?] in
-      keys + Array(repeating: nil, count: room - keys.count) + more
+      keys + Array(repeating: nil, count: room - keys.count)
     }
-    let keys = zip(filled(left + middle), filled(left + shortcuts))
+    let keys = zip(filled(left + middle), filled(left + favorites))
       .map { RailCell(mine: $0, shortcut: $1) }
+    let pinned =
+      (more ? [RailCell(mine: .more, shortcut: .more)] : [])
+      + (pinsAllKeys ? [RailCell(mine: nil, shortcut: .allKeys)] : [])
     let starts = stride(from: .zero, to: keys.count, by: RailLayout.columns)
     let lines = starts.map { start in
       Array(keys[start..<min(start + RailLayout.columns, keys.count)])
     }
     let tools = right.filter { $0 != .more }
-    return Cards(keys: lines, tools: side == .leading ? tools.reversed() : tools)
+    return Cards(keys: lines, pinned: pinned, tools: side == .leading ? tools.reversed() : tools)
   }
 }

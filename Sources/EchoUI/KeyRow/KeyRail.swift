@@ -4,11 +4,12 @@ import SwiftUI
 /// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; and at
 /// the rail's foot, under the thumb, the tools' card, the arrows' joystick and the on-screen keyboard's key. Every key
 /// takes one square cell and presses as on the row (``KeyRowKeyFace``). More swaps the middle's keys for the shortcut
-/// keys in their cells, and back, More and the tools staying where they stand; All Keys opens the list of every key
-/// from itself (``AllKeysAnchor``). The row's tip grows from beside the keys' card over the picture's near side, its
-/// foot on More's line; the panel of the Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its
-/// commands and ⌘'s finger told in the rail's own room. While a finger holds the joystick the other keys dim; while
-/// input doesn't go to the Mac its keys and tip are dimmed and take no touch.
+/// keys in their cells, and back, More and the tools staying where they stand; More's line ends the keys' card and
+/// stays in view as the lines above it scroll, All Keys beside More while the shortcut keys show, and opens the list of
+/// every key from itself (``AllKeysAnchor``). The row's tip grows from beside the keys' card over the picture's near
+/// side, its foot on More's line; the panel of the Mac's commands opens there instead while ⌘ is held
+/// (``CommandPanelView``), its commands and ⌘'s finger told in the rail's own room. While a finger holds the joystick
+/// the other keys dim; while input doesn't go to the Mac its keys and tip are dimmed and take no touch.
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture and the tools face the edge.
@@ -24,13 +25,21 @@ struct KeyRail: View {
   var body: some View {
     VStack(spacing: RailLayout.spacing) {
       ViewThatFits(in: .vertical) {
-        keysCard
-          .glassCard(radius: corner)
-        ScrollView(.vertical) {
-          keysCard
+        VStack(spacing: .zero) {
+          lines
+          line(cards.pinned)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(KeyRowLayout.padding)
+        .glassCard(radius: corner)
+        VStack(spacing: .zero) {
+          ScrollView(.vertical) {
+            lines
+          }
+          .scrollIndicators(.hidden)
+          .scrollBounceBehavior(.basedOnSize)
+          line(cards.pinned)
+        }
+        .padding(KeyRowLayout.padding)
         .glassCard(radius: corner)
       }
       .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) {
@@ -65,21 +74,25 @@ struct KeyRail: View {
     )
   }
 
-  // The keys' card's keys, line by line, inside its padding; its glass is the card's, still or scrolling. A cell whose
-  // key changes as More swaps the pages cross-fades in place.
-  private var keysCard: some View {
+  // The keys' card's lines above More's, which scroll where they don't all fit. A cell whose key changes as More
+  // swaps the pages cross-fades in place.
+  private var lines: some View {
     VStack(spacing: .zero) {
-      ForEach(cards.keys.indices, id: \.self) { line in
-        HStack(spacing: .zero) {
-          ForEach(cards.keys[line].indices, id: \.self) { index in
-            cell(cards.keys[line][index])
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+      ForEach(cards.keys.indices, id: \.self) { index in
+        line(cards.keys[index])
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(KeyRowLayout.padding)
+  }
+
+  // A line of the keys' card, one cell each.
+  private func line(_ cells: [RailCell]) -> some View {
+    HStack(spacing: .zero) {
+      ForEach(cells.indices, id: \.self) { index in
+        cell(cells[index])
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   // A cell of the keys' card: its key on each page, or nothing where the shorter page leaves it empty; a key the same
