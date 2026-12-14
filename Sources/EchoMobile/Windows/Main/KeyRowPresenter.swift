@@ -50,6 +50,10 @@ nonisolated enum KeyRowPresenter {
   ) -> KeyRowState {
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
     let actsOnTheMac = cards.left + cards.middle
+    // Whether ⌘ offers the commands follows the person's choice as it is now, which Settings may have changed since
+    // the row's last press.
+    var shown = shown
+    shown.offersCommands = !choice.panelCommands.isEmpty
     return KeyRowState(
       caps: (cards.left + cards.middle + cards.right + cards.shortcuts)
         .map { key in

@@ -251,8 +251,8 @@ enum KeyRowFit {
   }
 
   /// How tall the lines of the panel of the Mac's commands stand where they don't all fit in the room above the row,
-  /// as with many commands at a large text size: they scroll in what the room leaves under the panel's title, a line
-  /// at least.
+  /// as with many commands at a large text size: they scroll in what the room leaves under the panel's title. Less
+  /// than a line where the room can't hold the title and a line, when the title scrolls with them.
   ///
   /// - Parameters:
   ///   - lines: How many lines the panel has.
@@ -266,7 +266,7 @@ enum KeyRowFit {
     guard line * CGFloat(lines) > left else {
       return nil
     }
-    return max(left, line)
+    return max(left, .zero)
   }
 
   /// The panel of the Mac's commands, line by line, in the person's order: as few lines as its cells allow, the

@@ -31,7 +31,7 @@
       )
     }
 
-    /// The panel with every command on, as many as it can hold, with Undo under the finger.
+    /// The panel with every command on, Quit App last, with Undo under the finger.
     static var commandPanelAll: CommandPanelState {
       let more: [(MacCommand, String, String, String)] = [
         (.minimize, "Minimize", "⌘M", "Command M"), (.hideApp, "Hide App", "⌘H", "Command H"),
@@ -47,7 +47,9 @@
           symbol: KeyRowSymbols.command(command)
         )
       }
-      return CommandPanelState(title: "Commands", items: commandItems + extra, under: .undo, close: "Close")
+      let quit = commandItems.filter { $0.command == .quitApp }
+      let others = commandItems.filter { $0.command != .quitApp }
+      return CommandPanelState(title: "Commands", items: others + extra + quit, under: .undo, close: "Close")
     }
 
     /// The keys row with ⌘ held a moment, the panel of the Mac's commands open over the pad, Undo under the finger.

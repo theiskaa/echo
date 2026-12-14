@@ -22,6 +22,8 @@ struct KeyRow<Strip: View>: View {
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
   // Whether a finger holds the arrows' joystick, as it says.
   @State private var arrowsHeld = false
+  // The strip's height, as it last laid out.
+  @State private var stripHeight: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -38,6 +40,11 @@ struct KeyRow<Strip: View>: View {
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: strip == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
+  }
+
+  // What the strip takes of the room above the row while it shows, the gap over it included.
+  private var stripRoom: CGFloat {
+    strip == nil ? .zero : stripHeight + KeyRowLayout.lift
   }
 
   private func layout(_ width: CGFloat) -> KeyRowFit.Layout {
@@ -64,7 +71,8 @@ struct KeyRow<Strip: View>: View {
           .overlay(alignment: .bottom) {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
               Group {
-                if let tip = state.tip {
+                // The panel of the Mac's commands in the tip's place while it is open, as the rail has it.
+                if let tip = state.tip, state.panel == nil {
                   KeyRowTipView(tip: tip) { send(tip.action) }
                     .transition(AnyTransition(OpacityTransition()))
                 }
@@ -73,7 +81,7 @@ struct KeyRow<Strip: View>: View {
                     state: panel,
                     width: width,
                     key: scaled,
-                    room: above - KeyRowLayout.lift - KeyRowLayout.panelMargin,
+                    room: above - KeyRowLayout.lift - KeyRowLayout.panelMargin - stripRoom,
                     send: send
                   )
                   .frame(maxWidth: .infinity)
@@ -85,6 +93,11 @@ struct KeyRow<Strip: View>: View {
               if let strip {
                 // Across the row's cards, edge to edge, centred as they are where they fit.
                 strip
+                  .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                  } action: { height in
+                    stripHeight = height
+                  }
                   .frame(width: TypingRowLayout.width(over: layout, in: width))
                   .frame(maxWidth: .infinity)
                   .transition(panelMotion)
