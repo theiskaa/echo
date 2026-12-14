@@ -40,6 +40,12 @@ extension Visit {
         }
         self.session?.sendRepeat(key)
       },
+      endMoves: { [weak self] in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        self.session?.movesEnded()
+      },
       send: { [weak self] message in
         guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
           return

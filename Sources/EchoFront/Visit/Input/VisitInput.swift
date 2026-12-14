@@ -21,6 +21,7 @@ package final class VisitInput {
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let send: (InputMessage) -> Void
   private let sendRepeat: (Key) -> Void
+  private let endMoves: () -> Void
   private let held: () -> Modifiers
   private var waiting: [Held]?
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
@@ -41,18 +42,22 @@ package final class VisitInput {
   ///   - held: The modifiers the person holds now; none unless said.
   ///   - sendRepeat: Sends a held key's repeat, which a newer one or the key's up replaces while it waits; as any key
   ///     unless said.
+  ///   - endMoves: Sends the move waiting for the screen's next refresh now, as the pointer's motion ended; nothing
+  ///     unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
     pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
     held: @escaping () -> Modifiers = { [] },
     sendRepeat: ((Key) -> Void)? = nil,
+    endMoves: @escaping () -> Void = {},
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
     self.pasting = pasting
     self.held = held
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
+    self.endMoves = endMoves
     self.send = send
   }
 
@@ -82,6 +87,12 @@ package final class VisitInput {
       sentSinceLetGo = false
     }
     send(message)
+  }
+
+  /// The pointer's motion ended, as a finger lifted off the trackpad on the glass: the move waiting for the screen's
+  /// next refresh goes now, so the last true point lands at once.
+  package func movesEnded() {
+    endMoves()
   }
 
   /// Sends a held key's repeat. While a paste is being read it is dropped, never kept to go after it: a repeat that

@@ -60,7 +60,7 @@ extension StageInput {
   }
 
   /// The pad's finger lifted, or its touch was cancelled: a drag waits out its grace or the lock, a press lets go, and
-  /// a cancelled touch lets go of everything, unfelt.
+  /// a cancelled touch lets go of everything, unfelt. Once what it did shows, ``movesEnded()`` sends its last point.
   ///
   /// - Parameters:
   ///   - sample: Where and when.
@@ -167,6 +167,12 @@ extension StageInput {
     previewFrom = nil
     oneFinger = OneFinger()
     padDrag = PadDrag()
+  }
+
+  /// The pad's stroke ended and what it did shows: the move waiting for the screen's next refresh goes now, so the
+  /// last true point is never late, as nothing more of the stroke comes to send it.
+  func movesEnded() {
+    visit?.movesEnded()
   }
 
   /// The pad's gestures were cut short while control goes on: a button the pad held comes up where the pointer is,

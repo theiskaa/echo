@@ -62,6 +62,7 @@
       fingers.lead = nil
       fingers.leadPoint = sample.point
       show(input.padLifted(sample, cancelled: cancelled, in: padTravel))
+      input.movesEnded()
       wakePad()
     }
 
