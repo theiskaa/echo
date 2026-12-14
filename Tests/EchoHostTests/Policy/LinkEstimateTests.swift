@@ -440,4 +440,30 @@ struct LinkEstimateTests {
     #expect(link.forgotten == 1)
     #expect(link.delivered == 2_250_000)
   }
+
+  @Test(
+    "a link delivering under 200 KB/s for two seconds is sent at what it delivers, and at 200 KB/s once it delivers more"
+  )
+  func slowLinkFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    // 12 KB every 100 ms, on the path's own delay: 120 KB/s.
+    for step: UInt64 in 0..<15 {
+      link.add(Self.frame(12_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
+    }
+    #expect(link.delivered == 120_000)
+    #expect(link.bytesPerSecond == LinkEstimate.rates.lowerBound)
+    for step: UInt64 in 15..<30 {
+      link.add(Self.frame(12_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
+    }
+    #expect(link.bytesPerSecond < LinkEstimate.rates.lowerBound)
+    #expect(link.carried == 120_000)
+    // 40 KB every 100 ms: 400 KB/s.
+    for step: UInt64 in 30..<33 {
+      link.add(Self.frame(40_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
+    }
+    #expect(link.carried == 400_000)
+    #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
+  }
 }

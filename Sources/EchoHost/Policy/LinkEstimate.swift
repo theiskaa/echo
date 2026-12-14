@@ -22,8 +22,14 @@ struct LinkEstimate {
   // A frame the link took only after this long found its queue full: handing one over took 0–3 ms while the link kept
   // up, and 60–310 ms in the seconds its delay spiked, from a Mac on 2.4 GHz Wi-Fi.
   private static let blockedAfter: UInt64 = 20_000_000
-  // Never below what a typed letter at 30 Hz needs, never above a fast wired LAN.
+  // Never below what a typed letter at 30 Hz needs while the link carries that, never above a fast wired LAN.
   static let rates = 200_000...200_000_000
+  // A link that has delivered less than the least of `rates` for `lowFor` in a row is sent at what it delivers, down to
+  // this: sent faster, its queue only grows (on a modelled 100 KB/s link, pictures came 0.33 s after their capture at
+  // the median, against 0.09 s). Not at once, nor below what it delivers: a link whose rate fell for a few seconds and
+  // came back took longer to go sharp again from a rate cut lower than that.
+  static let slowest = 30_000
+  private static let lowFor: UInt64 = 2_000_000_000
   // Delivery is timed over at least this long: longer than a hold of a Mac on 2.4 GHz Wi-Fi (80–110 ms), so a clump it
   // lets go at once is counted with the wait before it.
   private static let span: UInt64 = 150_000_000
@@ -101,6 +107,9 @@ struct LinkEstimate {
   private var floor: (at: UInt64, bytesPerSecond: Int)?
   private var cap: Double?
   private var lastChange: UInt64 = 0
+  // Since when the link has delivered less than the least of `rates`, and whether for `lowFor` already.
+  private var lowSince: UInt64?
+  private var low = false
   // Frames the viewer acknowledged in the last two seconds, oldest first.
   private var acknowledged: [Acknowledged] = []
   // Side bytes that left in the last two seconds, by when, oldest first: they cross the link with the frames, so what
@@ -148,18 +157,27 @@ struct LinkEstimate {
 
   /// The rate to send at, in bytes a second.
   var bytesPerSecond: Int {
-    Self.bounded(cap.map { min(aimed, $0) } ?? aimed)
+    bounded(cap.map { min(aimed, $0) } ?? aimed)
   }
 
   /// The rate the link carries, in bytes a second: what it delivered, or less once a queue cut it, neither probing for
   /// more nor draining a queue.
   var carried: Int {
     let delivered = delivered.map(Double.init) ?? Double(Self.starting)
-    return Self.bounded(cap.map { min(delivered, $0) } ?? delivered)
+    return bounded(cap.map { min(delivered, $0) } ?? delivered)
   }
 
-  private static func bounded(_ rate: Double) -> Int {
-    min(max(Int(rate), rates.lowerBound), rates.upperBound)
+  // The least rate to send at: the least of `rates`, or what a link long slower than that delivers, which follows it
+  // up at once.
+  private var lowest: Int {
+    guard low, let delivered else {
+      return Self.rates.lowerBound
+    }
+    return min(max(delivered, Self.slowest), Self.rates.lowerBound)
+  }
+
+  private func bounded(_ rate: Double) -> Int {
+    min(max(Int(rate), lowest), Self.rates.upperBound)
   }
 
   // What was delivered, faster or slower by whether frames wait; the starting rate before anything was.
@@ -203,6 +221,9 @@ struct LinkEstimate {
     if let floor, floor.at + Self.memory < at, samples.contains(where: { $0.at > floor.at }) {
       self.floor = nil
     }
+    let slow = delivered.map { $0 < Self.rates.lowerBound } ?? false
+    lowSince = slow ? lowSince ?? at : nil
+    low = lowSince.map { at >= $0 + Self.lowFor } ?? false
     // The frame's one-way delay beyond its own bytes at the rate believed: what the path and any queue took.
     let wire = UInt64(Double(frame.bytes) / Double(bytesPerSecond) * 1_000_000_000)
     let path = frame.delay &- wire
@@ -393,7 +414,7 @@ struct LinkEstimate {
     let cut = Double(bytesPerSecond) * Self.cut
     let arriving = toArriving ? arriving(at: at) : nil
     // Never below the floor, so recovery starts from what the link is believed to give at least.
-    let capped = max(Double(Self.rates.lowerBound), min(cut, arriving ?? cut))
+    let capped = max(Double(lowest), min(cut, arriving ?? cut))
     cap = capped
     // Each further cut says the link carries less again: what it delivers at least goes down with it.
     if let floor {
