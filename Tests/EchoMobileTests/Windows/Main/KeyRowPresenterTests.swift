@@ -411,13 +411,15 @@ struct KeyRowPresenterTests {
     #expect(!line.middle.isEmpty)
   }
 
-  @Test("⌘ offers VoiceOver no Show Commands while every command is turned off")
+  @Test("⌘ offers VoiceOver no Show Commands and no hold hint while every command is turned off")
   func noShowCommandsWithoutCommands() throws {
     var shown = KeyRowPresses.Shown()
     let on = KeyRowPresenter.state(shown, isEnabled: true)
     shown.offersCommands = false
     let off = KeyRowPresenter.state(shown, isEnabled: true)
     #expect(try cap(.command, in: on).commands == KeyRowWords.showCommands)
+    #expect(try cap(.command, in: on).hint == KeyRowWords.hint(.command))
     #expect(try cap(.command, in: off).commands == nil)
+    #expect(try cap(.command, in: off).hint == nil)
   }
 }

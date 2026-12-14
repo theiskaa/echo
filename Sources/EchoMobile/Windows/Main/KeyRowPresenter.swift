@@ -303,8 +303,10 @@ nonisolated enum KeyRowPresenter {
       cap.latch = latch
       cap.value = value(latch)
     }
-    if key == .command, shown.offersCommands {
-      cap.commands = KeyRowWords.showCommands
+    // Holding ⌘ shows the Mac's commands only while any is on: with none, VoiceOver neither hints at it nor offers it.
+    if key == .command {
+      cap.commands = shown.offersCommands ? KeyRowWords.showCommands : nil
+      cap.hint = shown.offersCommands ? cap.hint : nil
     }
     if key == .keyboard, typing {
       cap.face = .symbol(KeyRowSymbols.hideKeyboard)

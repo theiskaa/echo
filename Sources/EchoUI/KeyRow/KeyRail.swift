@@ -21,6 +21,8 @@ struct KeyRail: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
   @State private var arrowsHeld = false
+  // How far down the rail's room the keys' card's foot stands, which the panel of the Mac's commands stands on.
+  @State private var cardFoot: CGFloat = .infinity
 
   var body: some View {
     VStack(spacing: RailLayout.spacing) {
@@ -41,6 +43,11 @@ struct KeyRail: View {
         }
         .padding(KeyRowLayout.padding)
         .glassCard(radius: corner)
+      }
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.frame(in: KeyRowLayout.room).maxY
+      } action: { foot in
+        cardFoot = foot
       }
       .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) {
         beside
@@ -136,9 +143,15 @@ struct KeyRail: View {
   @ViewBuilder private var beside: some View {
     Group {
       if let panel = state.panel {
-        CommandPanelView(state: panel, width: panelWidth, key: scaled, send: send)
-          .fixedSize()
-          .transition(panelMotion)
+        CommandPanelView(
+          state: panel,
+          width: panelWidth,
+          key: scaled,
+          room: cardFoot - KeyRowLayout.panelMargin,
+          send: send
+        )
+        .fixedSize()
+        .transition(panelMotion)
       } else if let tip = state.tip {
         KeyRowTipView(tip: tip) { send(tip.action) }
           .frame(width: panelWidth / 2)

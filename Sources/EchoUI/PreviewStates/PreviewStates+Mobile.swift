@@ -79,6 +79,7 @@
         PreviewSample(name: "keys-all", state: mobileKeys(keyRowAllKeys)),
         PreviewSample(name: "keys-commands", state: mobileKeys(keyRowCommands)),
         PreviewSample(name: "keys-commands-tap", state: mobileKeys(keyRowCommandsTap)),
+        PreviewSample(name: "keys-commands-all", state: mobileKeys(keyRowCommandsAll)),
         PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
         PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),

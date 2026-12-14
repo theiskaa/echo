@@ -25,7 +25,7 @@ struct KeyRow<Strip: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      row(layout(room.size.width), width: room.size.width)
+      row(layout(room.size.width), width: room.size.width, above: room.frame(in: KeyRowLayout.room).minY)
         .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: KeyRowFit.height(key: scaled))
@@ -51,9 +51,9 @@ struct KeyRow<Strip: View>: View {
     )
   }
 
-  // The row's cards; the tip, the panel of the Mac's commands and the strip above it while they show. Its mode is told
-  // as it changes.
-  private func row(_ layout: KeyRowFit.Layout, width: CGFloat) -> some View {
+  // The row's cards; the tip, the panel of the Mac's commands and the strip above it while they show, the panel no
+  // taller than the room `above` the row leaves it under the window's bar. Its mode is told as it changes.
+  private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
     cards(layout)
       .disabled(!state.isEnabled)
       .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
@@ -69,9 +69,15 @@ struct KeyRow<Strip: View>: View {
                     .transition(AnyTransition(OpacityTransition()))
                 }
                 if let panel = state.panel {
-                  CommandPanelView(state: panel, width: width, key: scaled, send: send)
-                    .frame(maxWidth: .infinity)
-                    .transition(panelMotion)
+                  CommandPanelView(
+                    state: panel,
+                    width: width,
+                    key: scaled,
+                    room: above - KeyRowLayout.lift - KeyRowLayout.panelMargin,
+                    send: send
+                  )
+                  .frame(maxWidth: .infinity)
+                  .transition(panelMotion)
                 }
               }
               .disabled(!state.isEnabled)

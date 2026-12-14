@@ -31,10 +31,36 @@
       )
     }
 
+    /// The panel with every command on, as many as it can hold, with Undo under the finger.
+    static var commandPanelAll: CommandPanelState {
+      let more: [(MacCommand, String, String, String)] = [
+        (.minimize, "Minimize", "⌘M", "Command M"), (.hideApp, "Hide App", "⌘H", "Command H"),
+        (.commandB, "Send ⌘B", "⌘B", "Command B"), (.screenshot, "Screenshot", "⇧⌘4", "Shift Command 4"),
+        (.screenshotToolbar, "Screenshot Toolbar", "⇧⌘5", "Shift Command 5"),
+      ]
+      let extra = more.map { command, name, keys, spoken in
+        CommandPanelState.Item(
+          command: command,
+          name: name,
+          keys: keys,
+          spoken: spoken,
+          symbol: KeyRowSymbols.command(command)
+        )
+      }
+      return CommandPanelState(title: "Commands", items: commandItems + extra, under: .undo, close: "Close")
+    }
+
     /// The keys row with ⌘ held a moment, the panel of the Mac's commands open over the pad, Undo under the finger.
     static var keyRowCommands: KeyRowState {
       var row = keyRow(latches: [.command: .held], swapped: false)
       row.panel = commandPanel
+      return row
+    }
+
+    /// The keys row with ⌘ held a moment and every command on, the panel holding all of them.
+    static var keyRowCommandsAll: KeyRowState {
+      var row = keyRow(latches: [.command: .held], swapped: false)
+      row.panel = commandPanelAll
       return row
     }
 

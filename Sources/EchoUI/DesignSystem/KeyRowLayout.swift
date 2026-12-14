@@ -80,6 +80,8 @@ public enum KeyRowLayout {
   public static let knobReach: CGFloat = 18
   /// The least room left between the dial and the top of the row's room.
   static let dialMargin = Spacing.s
+  /// The least room left between the panel of the Mac's commands and the top of the row's room.
+  static let panelMargin = Spacing.s
   /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A
   /// row in no such room keeps to the window.
   public static var room: NamedCoordinateSpace {

@@ -192,6 +192,17 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.panelCell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.panelCellMost)
   }
 
+  @Test("the panel's lines scroll in the room left under its title only where they don't all fit, a line at least")
+  func panelScroll() {
+    let line = KeyRowFit.panelLine(key: key)
+    let title: CGFloat = 40
+    let whole = line * 9 + title + KeyRowLayout.padding * 2
+    #expect(KeyRowFit.panelScroll(lines: 9, key: key, room: whole, title: title) == nil)
+    let short = KeyRowFit.panelScroll(lines: 9, key: key, room: whole - 1, title: title) ?? .zero
+    #expect(abs(short - (line * 9 - 1)) < 0.001)
+    #expect(KeyRowFit.panelScroll(lines: 9, key: key, room: title, title: title) == line)
+  }
+
   @Test("a phone's panel holds four cells across, a wide row's six at most, and one at least")
   func panelColumns() {
     #expect(KeyRowFit.panelColumns(width: 386, key: key) == 4)

@@ -250,6 +250,25 @@ enum KeyRowFit {
     Self.key(key) * KeyRowLayout.panelLine
   }
 
+  /// How tall the lines of the panel of the Mac's commands stand where they don't all fit in the room above the row,
+  /// as with many commands at a large text size: they scroll in what the room leaves under the panel's title, a line
+  /// at least.
+  ///
+  /// - Parameters:
+  ///   - lines: How many lines the panel has.
+  ///   - key: A key's height, as scaled.
+  ///   - room: The most the panel may stand tall.
+  ///   - title: The title's height.
+  /// - Returns: The lines' height while they scroll; nil where they all fit.
+  static func panelScroll(lines: Int, key: CGFloat, room: CGFloat, title: CGFloat) -> CGFloat? {
+    let line = panelLine(key: key)
+    let left = room - title - KeyRowLayout.padding * 2
+    guard line * CGFloat(lines) > left else {
+      return nil
+    }
+    return max(left, line)
+  }
+
   /// The panel of the Mac's commands, line by line, in the person's order: as few lines as its cells allow, the
   /// commands shared among them so two lines differ by one at most, the longer first. Where a line holds three cells
   /// or more, no command stands alone; at two, an odd count leaves one.
