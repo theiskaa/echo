@@ -337,7 +337,7 @@ final class MobileController {
       between: stage?.pane.between ?? false,
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
       settled: stage?.pane.input.settled,
-      lesson: stage?.pane.input.practising == true ? stage?.pane.input.lesson?.step : nil,
+      lesson: stage?.pane.input.practising == true ? stage?.pane.input.lessonStep : nil,
       padPresses: stage?.pane.padPresses ?? 0,
       padLocked: stage?.pane.input.padLocked ?? false,
       padPlaces: preferences.padPlaces,

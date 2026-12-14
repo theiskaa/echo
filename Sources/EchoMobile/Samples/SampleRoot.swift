@@ -46,7 +46,7 @@
         zoomMoves: pane?.zoomMoves ?? false,
         pad: pane.map { pane in
           let input = pane.input
-          let step = input.practising ? input.lesson?.step : nil
+          let step = input.practising ? input.lessonStep : nil
           let lesson = step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
           let note = input.padLocked && lesson == nil ? MobileWords.dragLocked : nil
           return (room: input.roomIsTrackpad, lesson: lesson, places: places, note: note)

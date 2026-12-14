@@ -24,8 +24,15 @@ final class StageInput {
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
   /// The trackpad's lesson while it runs; nil otherwise. Its steps pass only while the room is a trackpad, where it
-  /// shows.
-  private(set) var lesson: TrackpadLesson?
+  /// shows. Unobserved, as it counts a finger's travel on every move: views read ``lessonStep``.
+  @ObservationIgnored private(set) var lesson: TrackpadLesson? {
+    didSet {
+      lessonStep = lesson?.step
+    }
+  }
+  /// The step of the trackpad's lesson under way; nil while none runs. It changes only as a step passes, so a finger
+  /// on its way to passing one makes the window again on no frame.
+  private(set) var lessonStep: PadGesture?
   /// Whether the lesson ran to its end or was skipped since it last began, so it needn't show again.
   private(set) var lessonEnded = false
   // What of the fingers' input reaches the Mac while the lesson is practised.
@@ -681,7 +688,7 @@ final class StageInput {
 
   /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
   var practising: Bool {
-    lesson != nil && padIsLive
+    lessonStep != nil && padIsLive
   }
 
   // A scroll gesture began, or a wheel stepped: whether it is practice, which leaves the keys row as it is to its end,

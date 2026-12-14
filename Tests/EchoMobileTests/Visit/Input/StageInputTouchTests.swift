@@ -3,6 +3,8 @@ import EchoFront
 import EchoTestSupport
 import EchoUI
 import EchoWire
+import Observation
+import Synchronization
 import Testing
 
 @testable import EchoMobile
@@ -72,6 +74,29 @@ struct StageInputTouchTests {
     #expect(input.lesson?.step == .scroll)
     #expect(heard.played.filter { $0 == .success }.count == 2)
     #expect(sent.all.isEmpty)
+  }
+
+  @Test("a finger on its way to passing the lesson's step tells no view, and the step passing tells one")
+  func lessonTravelTellsNoView() {
+    let clock = ManualClock()
+    let (input, _) = StageInput.kept(clock: clock)
+    input.show(.controlling)
+    input.touchMode = .trackpad
+    input.startLesson()
+    clock.advance(by: TrackpadLesson.seen)
+    let told = Mutex(0)
+    withObservationTracking {
+      _ = input.lessonStep
+      _ = input.practising
+    } onChange: {
+      told.withLock { $0 += 1 }
+    }
+    let half = CGPoint(x: TrackpadLesson.moveTravel / 2, y: 0)
+    input.pointerMoved(finger(half, at: .seconds(1)), in: picture)
+    #expect(told.withLock { $0 } == 0)
+    input.pointerMoved(finger(half, at: .seconds(1)), in: picture)
+    #expect(input.lessonStep == .click)
+    #expect(told.withLock { $0 } == 1)
   }
 
   @Test("the lesson's end sends the Mac's pointer once to where practice moved the drawn one")
