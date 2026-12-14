@@ -286,12 +286,16 @@ struct MobileSampleTests {
     #expect(after.page.editor == nil)
   }
 
-  @Test("More swaps the shortcut keys in and shows on, and pressed again swaps them out")
+  @Test("More swaps the shortcut keys in, each once with All Keys last, and shows on; pressed again swaps them out")
   func swap() throws {
     var keys = try sample("keys")
     keys.answer(.keys(.press(.more)))
+    let shortcuts = try #require(keys.state.keys?.shortcuts)
+    #expect(Set(shortcuts).count == shortcuts.count)
+    #expect(shortcuts.last == .allKeys)
     #expect(keys.state.keys?.swapped == true)
     #expect(keys.state.keys?.caps([.more]).first?.isOn == true)
+    #expect(keys.state.keys?.caps([.more]).first?.value == "Shown")
     keys.answer(.keys(.press(.more)))
     #expect(keys.state.keys?.swapped == false)
     #expect(keys.state.keys?.caps([.more]).first?.isOn == false)

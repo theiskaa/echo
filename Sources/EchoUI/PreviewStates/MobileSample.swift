@@ -228,6 +228,7 @@
         row.swapped.toggle()
         if let more = row.caps.firstIndex(where: { $0.key == .more }) {
           row.caps[more].isOn = row.swapped
+          row.caps[more].value = row.swapped ? "Shown" : "Hidden"
         }
         state.keys = row
       case .press(.allKeys):

@@ -180,7 +180,7 @@
         left: [],
         middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
         right: [.more, .arrows, .keyboard],
-        shortcuts: favorites.map(\.key) + [.allKeys],
+        shortcuts: favorites.map(\.key),
         swapped: swapped
       )
     }

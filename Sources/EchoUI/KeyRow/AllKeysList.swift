@@ -15,6 +15,7 @@ struct AllKeysList: View {
           Section(section.title) {
             ForEach(section.keys, id: \.key) { cap in
               key(cap)
+                .listRowBackground(Palette.group)
             }
           }
         }
@@ -25,6 +26,7 @@ struct AllKeysList: View {
           } label: {
             Label(state.customize, systemImage: KeyRowSymbols.customize)
           }
+          .listRowBackground(Palette.group)
         }
       }
       .navigationTitle(state.title)
@@ -50,12 +52,12 @@ struct AllKeysList: View {
         KeyRowMark(cap: cap)
         Text(cap.name)
           .font(Typography.body)
-          .foregroundStyle(Color.primary)
+          .foregroundStyle(Palette.label)
         Spacer(minLength: Spacing.s)
         if let keys = cap.keys {
           Text(keys)
             .font(Typography.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.secondaryLabel)
             .accessibilityHidden(true)
         }
       }
