@@ -303,7 +303,7 @@ nonisolated enum KeyRowPresenter {
       cap.latch = latch
       cap.value = value(latch)
     }
-    if key == .command {
+    if key == .command, shown.offersCommands {
       cap.commands = KeyRowWords.showCommands
     }
     if key == .keyboard, typing {

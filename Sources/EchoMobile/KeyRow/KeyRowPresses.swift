@@ -41,6 +41,8 @@ nonisolated struct KeyRowPresses {
     var commands: [MacCommand]?
     /// The command under the finger on ⌘ that opened the panel.
     var under: MacCommand?
+    /// Whether ⌘ has a panel to open: not while the person turned every command off.
+    var offersCommands = true
   }
 
   /// The arrow going and how many have gone, which change as fast as a held arrow repeats.
@@ -106,6 +108,7 @@ nonisolated struct KeyRowPresses {
     var shown = Shown(latches: latches.mapValues(\.latch), swapped: swapped, allKeys: allKeys)
     shown.commands = panel?.commands
     shown.under = panel?.under
+    shown.offersCommands = !commands.isEmpty
     if isSwitching {
       shown.latches[.command] = .locked
     }
@@ -479,10 +482,11 @@ nonisolated struct KeyRowPresses {
   }
 
   /// When the panel of the Mac's commands opens if the finger on ⌘ stays as it is: ``CommandPanel/hold`` after it
-  /// landed, while it is still and alone, with no other input since, no switcher showing and no panel open; nil
-  /// otherwise.
+  /// landed, while it is still and alone, with no other input since, no switcher showing, no panel open and a command
+  /// to show; nil otherwise, so a hold of ⌘ with every command turned off stays a held ⌘.
   var panelDue: Duration? {
-    guard panel == nil, !commandShared, !isSwitching, let since = latches[.command]?.aloneSince else {
+    guard panel == nil, !commands.isEmpty, !commandShared, !isSwitching, let since = latches[.command]?.aloneSince
+    else {
       return nil
     }
     return since + CommandPanel.hold
@@ -538,6 +542,9 @@ nonisolated struct KeyRowPresses {
   /// ⌘'s action, from VoiceOver: the panel of the Mac's commands opens, for a command to be chosen on it. ⌘'s latch
   /// stays as it is.
   mutating func showPanel() {
+    guard !commands.isEmpty else {
+      return
+    }
     panel = CommandPanel(commands: commands, following: false)
   }
 
