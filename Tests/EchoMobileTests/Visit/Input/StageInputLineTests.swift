@@ -123,6 +123,41 @@ struct StageInputLineTests {
     #expect(try sent() == [text("ls ")])
   }
 
+  @Test("the row's Delete and Return after the line is empty stay with the line, and Return inserts nothing")
+  func rowKeysAfterTheLineEmpties() {
+    let (input, sent) = writing()
+    input.type("a")
+    for key in [KeyRowKey.delete, .delete, .returnKey, .escape, .tab] {
+      input.row(.press(key), at: .zero)
+      input.row(.lift(key), at: .zero)
+    }
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting.isEmpty)
+  }
+
+  @Test("⌘Delete, ⌘ with an arrow, Home and End on a hardware keyboard edit the line and never reach the Mac")
+  func commandEditsStay() {
+    let (input, sent) = writing()
+    input.type("ls -la")
+    for usage in [0x2A, 0x4C, 0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D] {
+      #expect(input.began(.test(usage, 0x10_0000)))
+      #expect(input.ended(.test(usage, 0x10_0000)))
+    }
+    #expect(sent().isEmpty)
+  }
+
+  @Test("the panel's Undo, Redo, Cut, Copy and Select All while writing a line never reach the Mac")
+  func panelEditsStay() {
+    let (input, sent) = writing()
+    input.type("ls")
+    for command in [MacCommand.undo, .redo, .cut, .copy, .selectAll] {
+      input.row(.showCommands, at: .zero)
+      input.row(.command(command), at: .zero)
+    }
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+  }
+
   @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
   func returnWaitsAfterAMove() throws {
     let (input, sent) = writing()
@@ -192,12 +227,14 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "l")
   }
 
-  @Test("an arrow the joystick held as a line began comes up on the Mac, and no other goes down")
+  @Test("an arrow the joystick held in Live comes up on the Mac as Line is chosen, and no other goes down")
   func joystickArrowUpAsTheLineBegins() throws {
     let (input, sent) = writing()
+    input.line = false
     input.row(.press(.arrows), at: .zero)
     input.row(.slide(CGSize(width: 80, height: 0)), at: .milliseconds(50))
     #expect(try sent() == [.key(KeyCode.right, true)])
+    input.line = true
     input.type("l")
     input.row(.slide(CGSize(width: 0, height: 80)), at: .milliseconds(100))
     #expect(try sent() == [.key(KeyCode.right, true), .key(KeyCode.right, false)])
@@ -213,6 +250,7 @@ struct StageInputLineTests {
     input.row(.activate(.delete), at: .zero)
     #expect(input.typed.waiting == "a")
     input.clearTyped()
+    input.line = false
     input.tapRow(.delete)
     #expect(try sent() == [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
   }

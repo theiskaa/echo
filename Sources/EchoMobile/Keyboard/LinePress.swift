@@ -1,12 +1,15 @@
 import EchoFront
 
 /// Which hardware keys stay with the line in Line rather than going to the Mac: every key that types or edits, alone or
-/// with Shift or Option; ⌘V, which pastes into the line; and ⌘A, ⌘C, ⌘X and ⌘Z, so a hand used to editing never
-/// changes the Mac's document while writing the line. A modifier key alone, and any other shortcut with ⌘ or ⌃, still
-/// go to the Mac. Pure.
+/// with Shift or Option; ⌘V, which pastes into the line; and ⌘A, ⌘C, ⌘X, ⌘Z, and ⌘ with Delete, Forward Delete, an
+/// arrow, Home, End, Page Up or Page Down, so a hand used to editing never changes the Mac's document while writing the
+/// line. A modifier key alone, and any other shortcut with ⌘ or ⌃, still go to the Mac. Pure.
 nonisolated enum LinePress {
-  // The HID usages of A, C, V, X and Z, which with ⌘ stay with the line.
-  private static let editing: Set<Int> = [0x04, 0x06, 0x19, 0x1B, 0x1D]
+  // The HID usages of A, C, V, X and Z, Delete, Forward Delete, the arrows, Home, End, Page Up and Page Down, which
+  // with ⌘ stay with the line.
+  private static let editing: Set<Int> = [
+    0x04, 0x06, 0x19, 0x1B, 0x1D, 0x2A, 0x4C, 0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D, 0x4B, 0x4E,
+  ]
   // UIKit's flags for ⌃ and ⌘.
   private static let control = 0x40000
   private static let command = 0x100000

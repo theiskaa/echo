@@ -24,8 +24,8 @@ extension StageInput {
     case .slide where lineRowKeys.contains(.arrows):
       // The joystick's press went into the line, so none of its arrows goes to the Mac.
       break
-    case .slide where typing && lineWaits:
-      // A line began under the joystick: an arrow it held comes up, and none goes down while the line waits.
+    case .slide where lineEdits:
+      // Line began under the joystick: an arrow it held comes up, and none goes down while Line owns the edits.
       toggles(keys.row { $0.slide(.zero, held: $1) })
     case .press(let key), .activate(let key):
       // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
@@ -145,11 +145,11 @@ extension StageInput {
     }
   }
 
-  // While a line waits in Line, the row's keys that type or edit write it, or do nothing, never reaching the Mac:
-  // Delete deletes in the line, Space types one, Return inserts it; Tab, the arrows and the other editing keys stay
-  // with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
+  // While Line owns the edits, an empty line too, the row's keys that type or edit write it, or do nothing, never
+  // reaching the Mac: Delete deletes in the line, Space types one, Return inserts it; Esc, Tab, the arrows and the
+  // other editing keys stay with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
   private func lines(_ key: KeyRowKey) -> Bool {
-    guard typing, lineWaits else {
+    guard lineEdits else {
       return false
     }
     switch key {

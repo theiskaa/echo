@@ -116,6 +116,12 @@ final class StageInput {
   var lineWaits: Bool {
     line && !secret && (!buffer.unsent.isEmpty || buffer.marked != nil)
   }
+  /// Whether Line owns the keys that edit text: from the keyboard coming up in Line until the person leaves Line or
+  /// puts the keyboard away, an empty line too, so a Delete past the line's start or a Return with nothing written
+  /// never edits the Mac's document. Never for a password field, of which nothing is kept here.
+  var lineEdits: Bool {
+    line && typing && !secret
+  }
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
   /// Whether the keyboard's last Delete took the last of the text waiting here, so a held Delete stops there and goes
@@ -286,7 +292,7 @@ final class StageInput {
     if !switching {
       note(.keyOrClick)
     }
-    if !switching, line, typing, !secret, LinePress.edits(press) {
+    if !switching, lineEdits, LinePress.edits(press) {
       lineKeys.insert(press.usage)
       return true
     }
@@ -472,7 +478,7 @@ final class StageInput {
   func paste() {
     // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
     // password field, where nothing waits.
-    if line, typing, !secret {
+    if lineEdits {
       pasteIntoLine()
       return
     }
@@ -501,7 +507,7 @@ final class StageInput {
     guard let visit, controlling else {
       return .watching
     }
-    if line, typing, !secret {
+    if lineEdits {
       return pasteIntoLine()
     }
     let copy: ClipboardText
@@ -619,11 +625,11 @@ final class StageInput {
   }
 
   /// One of the Mac's commands, from the panel over the pad or the menu (``StageKeys/run(_:)``), which may move the
-  /// Mac's focus from where waiting text was typed for.
+  /// Mac's focus from where waiting text was typed for. One that edits text does nothing while Line owns the edits.
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    guard controlling else {
+    guard controlling, !(lineEdits && MacCommandKeys.editsText(command)) else {
       return
     }
     forgetTail()

@@ -31,8 +31,9 @@ nonisolated enum KeyRowPresenter {
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached, when iPadOS shows no on-screen keyboard, so the
   ///     Keyboard key, which would do nothing, isn't in the row.
-  ///   - line: Whether Line is on with the keyboard up, when the left card's and the middle's keys, which act on the
-  ///     Mac and not on the line, go quiet; More, the arrows and the Keyboard key stay as they are.
+  ///   - line: Whether Line owns the edits, on with the keyboard up for a field that isn't a password field, when the
+  ///     left card's and the middle's keys, which write the line or do nothing rather than edit the Mac, go quiet;
+  ///     More, the arrows and the Keyboard key stay as they are.
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
