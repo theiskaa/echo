@@ -73,7 +73,7 @@ struct HearingPlaybackTests {
       speaker.play(chunks: 6)
         .allSatisfy { $0 == 0 }
     )
-    hearing.play(7)
+    #expect(hearing.play(7))
     // A packet arrives as each chunk plays, the twentieth lost, as a speaker and a sender on the same clock would.
     var heard: [Float] = []
     for (index, datagram) in datagrams.enumerated() {

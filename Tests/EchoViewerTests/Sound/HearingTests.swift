@@ -75,7 +75,7 @@ struct HearingTests {
     let hearing = Hearing(output: speaker.output) { .zero }
     let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
     #expect(await hearing.prepare(setup) {})
-    hearing.play(7)
+    #expect(hearing.play(7))
     hearing.silence(6)
     #expect(speaker.counts.withLock { $0.stopped } == 0)
     hearing.silence()
