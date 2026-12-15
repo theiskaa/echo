@@ -2,15 +2,15 @@ import SwiftUI
 
 /// The keys row's keys standing in the rail beside a sideways picture (``RailKeys``): the keys' card, two keys to a
 /// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; under
-/// it the tools' card, the arrows; and at the rail's foot, under the thumb, the on-screen keyboard's key in a round
-/// glass of its own, as on the row. Every key takes one square cell and presses as on the row (``KeyRowKeyFace``). More
-/// swaps the middle's keys for the shortcut keys in their cells, and back, More and the tools staying where they stand;
-/// More's line ends the keys' card and stays in view as the lines above it scroll, All Keys beside More while the
-/// shortcut keys show, and opens the list of every key from itself (``AllKeysAnchor``). The row's tip grows from beside
-/// the keys' card over the picture's near side, its foot on More's line; the panel of the Mac's commands opens there
-/// instead while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the rail's own room. While a
-/// finger holds the joystick the other keys dim; while input doesn't go to the Mac its keys and tip are dimmed and take
-/// no touch.
+/// it the tools' card, the arrows, a circle while they stand alone; and at the rail's foot, under the thumb, the
+/// on-screen keyboard's key in a round glass of its own, as on the row. Every key takes one square cell and presses as
+/// on the row (``KeyRowKeyFace``). More swaps the middle's keys for the shortcut keys in their cells, and back, More
+/// and the tools staying where they stand; More's line ends the keys' card and stays in view as the lines above it
+/// scroll, All Keys beside More while the shortcut keys show, and opens the list of every key from itself
+/// (``AllKeysAnchor``). The row's tip grows from beside the keys' card over the picture's near side, its foot on More's
+/// line; the panel of the Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its commands and
+/// ⌘'s finger told in the rail's own room. While a finger holds the joystick the other keys dim; while input doesn't go
+/// to the Mac its keys and tip are dimmed and take no touch.
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture and the tools face the edge.
@@ -133,15 +133,14 @@ struct KeyRail: View {
     .frame(width: square, height: square)
   }
 
-  // A line of keys, one cell each, from the leading column, in the columns' room centred on the card.
+  // The tools' card's keys, one cell each, the card as wide as they are: both columns for two, and for one alone a
+  // circle centred on the rail, as the keyboard's.
   private func card(_ keys: [KeyRowKey]) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
         key(each, width: square)
       }
     }
-    .frame(width: grid, alignment: .leading)
-    .frame(maxWidth: .infinity)
   }
 
   // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the keys' card,
