@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Synchronization
@@ -53,7 +54,7 @@ extension ViewerSessionTests {
   func keptAddressDialled() async throws {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let dialled = Recorder<String>()
     let session = try makeSession(
       clock: clock,
@@ -76,7 +77,7 @@ extension ViewerSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(
       clock: clock,
       store: store,
@@ -136,7 +137,7 @@ extension ViewerSessionTests {
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     try await store.keepRoutes([route], for: hostKey)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
     let session = try makeSession(
@@ -161,7 +162,7 @@ extension ViewerSessionTests {
   func scannedDialledAtBoth() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     let invite = Invite.sample(for: hostKey, route: route)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
     let session = try makeSession(
@@ -188,7 +189,7 @@ extension ViewerSessionTests {
     let invite = Invite.sample(for: hostKey, route: route)
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let reports = Recorder<ViewerState>()
     let compared = Recorder<PairingCode>()
     let session = try makeSession(

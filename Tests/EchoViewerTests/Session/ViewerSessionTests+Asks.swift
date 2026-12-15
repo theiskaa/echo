@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -72,7 +73,7 @@ extension ViewerSessionTests {
   func quietTime() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 2_000, key: true))
@@ -92,7 +93,7 @@ extension ViewerSessionTests {
   func smallChange() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 300, key: false))
@@ -156,7 +157,7 @@ extension ViewerSessionTests {
   }
 
   // A second on the session's clock, a quarter at a time, each once its three loops sleep (probes, stats, silence).
-  private func second(on clock: WatchedClock) async {
+  private func second(on clock: ManualClock) async {
     for _ in 0..<4 {
       await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))

@@ -42,9 +42,10 @@ let package = Package(
       dependencies: ["EchoWire", "EchoUI", "EchoLink", "EchoViewer", "EchoFront"],
       swiftSettings: mainActor
     ),
+    .target(name: "EchoTestClock", path: "Tests/EchoTestClock", swiftSettings: tests),
     .target(
       name: "EchoTestSupport",
-      dependencies: ["EchoWire", "EchoLink"],
+      dependencies: ["EchoWire", "EchoLink", "EchoTestClock"],
       path: "Tests/EchoTestSupport",
       swiftSettings: tests
     ),
@@ -54,44 +55,49 @@ let package = Package(
       resources: [.copy("Fixtures")],
       swiftSettings: tests
     ),
-    .testTarget(name: "EchoUITests", dependencies: ["EchoUI"], swiftSettings: tests),
+    .testTarget(name: "EchoTestClockTests", dependencies: ["EchoTestClock"], swiftSettings: tests),
+    .testTarget(name: "EchoUITests", dependencies: ["EchoUI", "EchoTestClock"], swiftSettings: tests),
     .testTarget(
       name: "EchoLinkTests",
-      dependencies: ["EchoLink", "EchoWire", "EchoTestSupport"],
+      dependencies: ["EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport"],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoHostTests",
-      dependencies: ["EchoHost", "EchoLink", "EchoWire", "EchoTestSupport"],
+      dependencies: ["EchoHost", "EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport"],
       resources: [.copy("Fixtures")],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoViewerTests",
-      dependencies: ["EchoViewer", "EchoLink", "EchoWire", "EchoTestSupport"],
+      dependencies: ["EchoViewer", "EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport"],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoFrontTests",
-      dependencies: ["EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestSupport"],
+      dependencies: ["EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestClock", "EchoTestSupport"],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoMobileTests",
-      dependencies: ["EchoMobile", "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestSupport"],
+      dependencies: [
+        "EchoMobile", "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestClock", "EchoTestSupport",
+      ],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoAppTests",
       dependencies: [
         "EchoApp", "EchoFront", "EchoLink", "EchoHost", "EchoViewer", "EchoWire", "EchoUI",
-        "EchoTestSupport",
+        "EchoTestClock", "EchoTestSupport",
       ],
       swiftSettings: tests
     ),
     .testTarget(
       name: "EchoSessionTests",
-      dependencies: ["EchoHost", "EchoViewer", "EchoFront", "EchoLink", "EchoWire", "EchoTestSupport"],
+      dependencies: [
+        "EchoHost", "EchoViewer", "EchoFront", "EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport",
+      ],
       swiftSettings: tests
     ),
   ],

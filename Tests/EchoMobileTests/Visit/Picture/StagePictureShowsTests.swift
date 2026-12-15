@@ -1,5 +1,6 @@
 import EchoFront
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer

@@ -1,3 +1,4 @@
+import EchoTestClock
 import Testing
 
 @testable import EchoUI

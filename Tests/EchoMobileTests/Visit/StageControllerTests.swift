@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer
@@ -246,9 +247,9 @@ struct StageControllerTests {
     try await open(stage, answeredBy: studioMac)
     // The visit's own waits beside the session's: the moment before Connecting would have shown, and the time
     // Connecting may take before it says what to check, as this Mac sends no picture. The minute inactive joins them.
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
+    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
     stage.enter(.inactive)
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 3 }
+    await clock.until(asleep: SceneRule.inactiveLimit)
     // The Mac answers as the minute passes, so the session hears no silence.
     await clock.pass(.seconds(59), answeredBy: studioMac)
     stage.enter(.active)
@@ -256,7 +257,7 @@ struct StageControllerTests {
     #expect(system.log.all.isEmpty)
     #expect(stage.visit.shown?.letIn == true)
     stage.enter(.inactive)
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.until(asleep: SceneRule.inactiveLimit)
     await clock.pass(.seconds(60), answeredBy: studioMac)
     await eventually { preferences.left != nil }
     #expect(system.log.all == ["begin"])
@@ -438,7 +439,7 @@ struct StageControllerTests {
     await eventually { stage.pane.lines.gestureTip }
     #expect(preferences.gestureTipShown)
     // The tip's own wait, before it goes.
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: Motion.noteHold)
     clock.advance(by: Motion.noteHold)
     await eventually { !stage.pane.lines.gestureTip }
     input.draw(.studio(.watching))
@@ -493,16 +494,16 @@ struct StageControllerTests {
     // Before it cools, the visit's own waits pass: the moment before Connecting would have shown, then the time
     // Connecting may take before it says what to check, as this Mac sends no picture. The Mac answers as the clock
     // moves, so the session hears no silence however far it goes.
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
+    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
     await clock.pass(Motion.stillConnecting, answeredBy: studioMac)
     script.say { $0.heat = .cool }
     // The wait for each step down joins the session's.
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.until(asleep: HeatSteps.stepDown)
     await clock.pass(HeatSteps.stepDown - .seconds(1), answeredBy: studioMac)
     #expect(studioMac.caps == [.fifteen])
     await clock.pass(.seconds(1), answeredBy: studioMac)
     await eventually { studioMac.caps == [.fifteen, .thirty] }
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.until(asleep: HeatSteps.stepDown)
     await clock.pass(HeatSteps.stepDown, answeredBy: studioMac)
     await eventually { studioMac.caps == [.fifteen, .thirty, .sixty] }
   }
@@ -584,9 +585,8 @@ struct StageControllerTests {
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
     await eventually { stage.visit.frameCap == .fifteen }
-    let sleeping = clock.sleeping
     script.say { $0.heat = .cool }
-    await eventually { clock.sleeping > sleeping }
+    await clock.until(asleep: HeatSteps.stepDown)
     stage.enter(.background)
     await eventually { !script.isFollowed }
     clock.advance(by: HeatSteps.stepDown + .seconds(30))

@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoTestSupport
 import Synchronization
 import Testing

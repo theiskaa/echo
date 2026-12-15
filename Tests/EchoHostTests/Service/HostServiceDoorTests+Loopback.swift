@@ -1,4 +1,5 @@
 #if DEBUG
+  import EchoTestClock
   import EchoTestSupport
   import Testing
 

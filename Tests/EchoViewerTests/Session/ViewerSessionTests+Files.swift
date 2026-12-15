@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -13,7 +14,7 @@ extension ViewerSessionTests {
     let tree = FileTree(["/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false)])
     let transfers = Transfers(source: tree.source, pause: { _ in }, report: { _ in })
     transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock, transfers: transfers) { _ in }
     let opened = Recorder<Int>()
     async let first = Self.firstMessage(of: host.fileStreams(), counting: opened)

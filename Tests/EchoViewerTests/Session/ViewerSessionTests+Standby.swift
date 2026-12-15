@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Synchronization
@@ -12,7 +13,7 @@ extension ViewerSessionTests {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in
       try await session.run(viewer, name: "work") { _ async throws(LinkError) in standby }
@@ -31,7 +32,7 @@ extension ViewerSessionTests {
   func standbyLetGo() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in
@@ -98,7 +99,7 @@ extension ViewerSessionTests {
     let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
     let dials = Mutex(0)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
     let session = try makeSession(
@@ -156,7 +157,7 @@ extension ViewerSessionTests {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 5]))
     try await store.keepRoutes([route], for: hostKey)
     let dialled = Recorder<String>()
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(
       clock: clock,
       store: store,
