@@ -40,14 +40,14 @@ struct FileTimes {
   /// - Parameter bytes: The credit.
   mutating func given(_ bytes: Int) {
     credited += bytes
-    var last: ContinuousClock.Instant?
-    while let first = out.first, first.total <= credited {
-      last = first.at
-      out.removeFirst()
+    // Every piece it covers is taken off at once, as taking them one at a time moved what was left each time.
+    let covered = out.prefix { $0.total <= credited }.count
+    guard covered > 0 else {
+      return
     }
-    if let last {
-      loops.append(.now - last)
-    }
+    let last = out[covered - 1].at
+    out.removeFirst(covered)
+    loops.append(.now - last)
   }
 
   /// The sender's line: what it waited on, and how long credit took to come back.
