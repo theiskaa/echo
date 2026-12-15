@@ -58,3 +58,30 @@ public struct MacCommandItems: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("Enabled, disabled under why, and with Tab held, light and dark") {
+    LightAndDark(alignment: .top, spacing: Spacing.xl) {
+      HStack(alignment: .top, spacing: Spacing.xl) {
+        ForEach(PreviewStates.macCommandItems, id: \.name) { sample in
+          VStack(alignment: .leading, spacing: Spacing.s) {
+            MacCommandItems(sample.state) { _ in }
+          }
+        }
+      }
+      .padding()
+      .background(Palette.page)
+    }
+  }
+
+  #Preview("Remapped: Switch Apps and Spotlight take ⌥Tab and ⌥Space") {
+    Menu("Studio") {
+      MacCommandItems(
+        PreviewStates.macItems(sends: true),
+        switchAppsKey: KeyboardShortcut(.tab, modifiers: .option),
+        spotlightKey: KeyboardShortcut(.space, modifiers: .option)
+      ) { _ in }
+    }
+    .padding()
+  }
+#endif
