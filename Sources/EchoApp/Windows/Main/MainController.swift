@@ -200,7 +200,7 @@ final class MainController {
       guard let mac = echo.directory.listed.first(where: { $0.id == id }) else {
         return
       }
-      session.editing = MacEdit(.other(id: mac.choiceID), place: place, own: mac.name, look: looks.look(of: mac))
+      session.editing = .renaming(mac, at: place, looks: looks)
     }
   }
 

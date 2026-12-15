@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 
 /// This Mac as both roles need it: its own name, its certificate, and the Macs it is paired with.
@@ -19,13 +20,14 @@ struct ThisMac {
   /// - Throws: ``LinkError/identityUnavailable`` when the Keychain can't give or keep the key.
   init(_ configuration: Configuration) throws(LinkError) {
     name = configuration.name
-    (identity, keyMoved) = try Identity.keychain(name: configuration.name)
-    store = PairedMacsStore(
-      keeping: .keychain(),
-      seal: identity.seal,
+    let device = try ThisDevice.keychain(
+      name: configuration.name,
       file: configuration.pairedMacsFile,
       lock: ListLock(configuration.pairedMacsLock)
     )
+    identity = device.identity
+    store = device.store
+    keyMoved = device.keyMoved
     localHost = configuration.localHost
   }
 
