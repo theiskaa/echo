@@ -120,7 +120,9 @@ struct MacDirectoryAskTests {
     #expect(Self.asks(directory, networkHeard: false) == ["free air.local", "spent work.ts.net"])
   }
 
-  @Test("whether an ask is free is told by every list kept, as each writes its addresses, heard in this look or not")
+  @Test(
+    "whether an ask is free goes by how every list kept writes its addresses, so a route written otherwise spends one"
+  )
   func freeByEveryListKept() throws {
     let directory = MacDirectory(
       paired: [try Self.routed("studio", at: "studio.local", route: "fd7a:115c:a1e0::4")],
