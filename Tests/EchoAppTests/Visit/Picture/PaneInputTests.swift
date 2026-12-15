@@ -685,4 +685,42 @@ struct PaneInputTests {
       )
     )
   }
+
+  @Test("each key that is the person typing is told, held or repeated, and a shortcut such as ⌘C never is")
+  func typingTold() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let clock = ManualClock()
+    let window = KeyWindow()
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: clock,
+      catchesKeys: { false }
+    )
+    var told = 0
+    routing.typed = { told += 1 }
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
+    routing.pace = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    let copy = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
+    routing.caught(copy, isPaste: false)
+    routing.caught(try #require(Key(code: KeyCode.c, down: false, modifiers: .command)), isPaste: false)
+    #expect(told == 0)
+    let letter = try #require(Key(code: KeyCode.c, down: true, modifiers: []))
+    routing.caught(letter, isPaste: false)
+    #expect(told == 1)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(225))
+    await eventually { told == 2 }
+    routing.caught(try #require(Key(code: KeyCode.c, down: false, modifiers: [])), isPaste: false)
+    let wordBack = try #require(Key(code: KeyCode.delete, down: true, modifiers: .option))
+    routing.caught(wordBack, isPaste: false)
+    #expect(told == 3)
+    routing.end()
+  }
 }

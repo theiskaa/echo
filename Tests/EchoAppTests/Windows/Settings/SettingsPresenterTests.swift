@@ -13,6 +13,7 @@ struct SettingsPresenterTests {
     showStats: false,
     saveEnergy: true,
     systemShortcuts: true,
+    zoomsToType: false,
     checksForUpdates: true,
     controlShortcut: .standard,
     asked: []
@@ -288,6 +289,27 @@ struct SettingsPresenterTests {
           action: RowAction(title: SettingsWords.showInFinder, event: .showInFinder)
         )
     )
+  }
+
+  @Test("Keyboard has Zoom to Type in a group of its own, off unless the person turned it on, found by its name")
+  func zoomToType() {
+    #expect(
+      keyboard().zoomToType
+        == SwitchRowState(
+          title: "Zoom to Type",
+          detail: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+          isOn: false,
+          symbol: SettingsRowSymbols.zoomToType
+        )
+    )
+    var on = preferences
+    on.zoomsToType = true
+    let page = SettingsPresenter.keyboardPage(on, recording: false, typed: nil, accessibility: true, macOS: macOS)
+    #expect(page.zoomToType?.isOn == true)
+    let sidebar = state(.keyboard, query: "zoom").sidebar
+    let found = sidebar.sections.joined()
+    #expect(found.map(\.section) == [.keyboard])
+    #expect(found.first?.found == ["Zoom to Type"])
   }
 
   @Test("the keyboard's footnote says whether Accessibility here lets system shortcuts go, in System Settings' name")

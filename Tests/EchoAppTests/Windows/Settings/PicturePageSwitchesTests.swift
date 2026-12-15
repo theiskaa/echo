@@ -53,7 +53,7 @@ struct PicturePageSwitchesTests {
     #expect(clicked.sent == [.showStats(true), .saveEnergy(false)])
   }
 
-  @Test("with Show Stats alone, as on a Mac, only Show Stats sends, once")
+  @Test("with Show Stats alone, only Show Stats sends, once")
   func statsOnly() {
     let clicked = clickEach(PicturePagePresenter.page(stats: ("While you watch", stats), saveEnergy: nil))
     #expect(clicked.switches == 1)
