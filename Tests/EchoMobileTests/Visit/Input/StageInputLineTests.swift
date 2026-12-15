@@ -431,6 +431,7 @@ struct StageInputLineTests {
     let told = Recorder<String>()
     let state = { "\(input.line) \(input.secret) \(input.typed.line) \(input.typed.secret)" }
     input.follow(for: told, StageFollower(keysChanged: { told.record(state()) }))
+    defer { input.unfollow(for: told) }
     input.line = true
     input.line = true
     input.secret = true
@@ -477,6 +478,7 @@ struct StageInputLineTests {
     let (input, _) = writing()
     let told = Recorder<String>()
     input.follow(for: told, StageFollower(keysChanged: { told.record("\(input.line) \(input.secret)") }))
+    defer { input.unfollow(for: told) }
     input.secret = true
     input.type("pw")
     input.secret = false
