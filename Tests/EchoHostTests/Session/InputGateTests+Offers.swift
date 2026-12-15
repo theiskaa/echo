@@ -5,9 +5,8 @@ import Testing
 // Whether what was offered since a count of stops still goes: only while nothing stopped input since, the viewer may
 // control and the screen is unlocked.
 extension InputGateTests {
-  // The rule a copy and a fetch check before each step.
   private static func goes(_ gate: InputGate, since stops: Int) -> Bool {
-    gate.stops == stops && OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+    gate.offerGoes(since: stops)
   }
 
   @Test(

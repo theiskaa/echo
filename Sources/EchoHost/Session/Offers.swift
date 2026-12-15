@@ -246,7 +246,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     guard case .landed = end else {
-      let stopped = gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+      let stopped = !gate.offerGoes(since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
@@ -274,7 +274,7 @@ actor Offers {
     let (pause, sideSent, gate) = (pause, sideSent, gate)
     var pace = pacing.begin(
       pause: wait,
-      cancelled: { gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) },
+      cancelled: { !gate.offerGoes(since: stops) },
       elapsed: elapsed,
       quiet: quiet
     )

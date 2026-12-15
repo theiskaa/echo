@@ -86,6 +86,15 @@ final class InputGate: Sendable {
     }
   }
 
+  /// Whether what was offered, or is being sent, since input had stopped `stops` times still goes, as
+  /// ``OfferGate/goes(since:stops:mayControl:locked:)`` says.
+  ///
+  /// - Parameter stops: ``stops`` as it was offered.
+  /// - Returns: Whether it goes.
+  func offerGoes(since stops: Int) -> Bool {
+    OfferGate.goes(since: stops, stops: self.stops, mayControl: isAllowed, locked: isLocked)
+  }
+
   /// Whether the session was ended from this Mac.
   var isWithdrawn: Bool {
     state.withLock { $0.withdrawn }
