@@ -18,19 +18,21 @@ struct MobileMenuPresenterTests {
   // A visit to Studio in `phase`, its Mac with two displays, the second shown.
   private func visit(_ phase: VisitPhase, ended: Bool = false) -> VisitShown {
     var chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
-      phase: phase,
-      mode: .watching,
-      scale: .actual,
-      showsStats: true,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "",
-      keysCapped: ""
+      ChromeFacts(
+        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+        phase: phase,
+        mode: .watching,
+        scale: .actual,
+        showsStats: true,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "",
+        keysCapped: ""
+      )
     )
     chrome.displays = ["Built-in Retina Display", "Studio Display"]
     chrome.shownDisplay = 1

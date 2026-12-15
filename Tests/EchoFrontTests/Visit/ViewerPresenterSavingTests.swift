@@ -9,17 +9,6 @@ import Testing
 
 @MainActor
 struct ViewerPresenterSavingTests {
-  private func chrome(
-    _ phase: VisitPhase,
-    here: Here = .mac,
-    named name: String = "work",
-    _ change: (inout ChromeFacts) -> Void = { _ in }
-  ) -> ViewerChromeState {
-    var facts = ChromeFacts.sample(phase, here: here, named: name)
-    change(&facts)
-    return ViewerPresenter.chrome(facts)
-  }
-
   // What an iPad shows of Studio's picture while it saves as `saving` says, the stats on.
   private func saved(
     _ saving: SavingShown,
@@ -62,7 +51,7 @@ struct ViewerPresenterSavingTests {
 
   @Test("a Mac's header carries no mark and its stats card is as it was")
   func noMarkOnAMac() {
-    let shown = chrome(.connected(.sample()))
+    let shown = ChromeFacts.chrome(.connected(.sample()))
     #expect(shown.saving == nil)
     #expect(shown.savingCard == nil)
     #expect(shown.note == nil)

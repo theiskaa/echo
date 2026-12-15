@@ -86,19 +86,21 @@ struct MainPresenterTests {
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
-      phase: phase,
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: ControlShortcut.standard.shown,
-      keysCapped: ControlShortcut.standard.capped
+      ChromeFacts(
+        macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: ControlShortcut.standard.shown,
+        keysCapped: ControlShortcut.standard.capped
+      )
     )
   }
 

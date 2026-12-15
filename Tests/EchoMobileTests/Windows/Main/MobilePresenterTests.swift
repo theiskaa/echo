@@ -146,20 +146,28 @@ struct MobilePresenterTests {
       case .ended: (false, true)
       }
     let chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
-      phase: phase,
-      mode: mode,
-      scale: scale,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: reconnectingShown,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: keys,
-      keysCapped: keys,
-      saving: saving
+      ChromeFacts(
+        macs: VisitMacs(
+          own: "Studio",
+          id: studio.choiceID,
+          thisDevice: MobileWords.iPad,
+          looks: MacLooks(),
+          here: .iPad
+        ),
+        phase: phase,
+        mode: mode,
+        scale: scale,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: reconnectingShown,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: keys,
+        keysCapped: keys,
+        saving: saving
+      )
     )
     return VisitShown(
       address: "studio",

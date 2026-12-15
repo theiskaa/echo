@@ -9,25 +9,14 @@ import Testing
 
 @MainActor
 struct ViewerPresenterPictureTests {
-  private func chrome(
-    _ phase: VisitPhase,
-    here: Here = .mac,
-    named name: String = "work",
-    _ change: (inout ChromeFacts) -> Void = { _ in }
-  ) -> ViewerChromeState {
-    var facts = ChromeFacts.sample(phase, here: here, named: name)
-    change(&facts)
-    return ViewerPresenter.chrome(facts)
-  }
-
   @Test("a picture opens watching; controlling turns the dot blue")
   func picture() {
-    let watched = chrome(.connected(.sample()))
+    let watched = ChromeFacts.chrome(.connected(.sample()))
     #expect(watched.hasPicture)
     #expect(watched.message == nil)
     #expect(watched.mode == .watching)
     #expect(watched.dot == .live)
-    let controlling = chrome(.connected(.sample())) { $0.mode = .controlling }
+    let controlling = ChromeFacts.chrome(.connected(.sample())) { $0.mode = .controlling }
     #expect(controlling.mode == .controlling)
     #expect(controlling.dot == .acting)
     #expect(controlling.status == ViewerWords.controlling)
@@ -35,43 +24,47 @@ struct ViewerPresenterPictureTests {
 
   @Test("without Accessibility there, the picture shows, Control is greyed out and a note says why")
   func watchOnly() {
-    let state = chrome(.connected(.sample(.accessibilityOff))) { $0.mode = .controlling }
+    let state = ChromeFacts.chrome(.connected(.sample(.accessibilityOff))) { $0.mode = .controlling }
     #expect(state.hasPicture)
     #expect(!state.canControl)
     #expect(state.mode == .watching)
     #expect(state.note == ViewerWords.needsAccessibility("work"))
-    #expect(chrome(.connected(.sample(.controlBack))).canControl)
+    #expect(ChromeFacts.chrome(.connected(.sample(.controlBack))).canControl)
   }
 
   @Test("Watch, Control and the control note name the shortcut chosen, Watch and Control only while it switches")
   func modeHelp() {
-    let controllable = chrome(.connected(.sample(.controlBack))) {
+    let controllable = ChromeFacts.chrome(.connected(.sample(.controlBack))) {
       $0.keys = "⌃⌥C"
       $0.keysCapped = "⌃⌥ C"
     }
     #expect(controllable.watchHelp == ViewerWords.modeHelp(ViewerWords.watch, keys: "⌃⌥C"))
     #expect(controllable.controlHelp == ViewerWords.modeHelp(ViewerWords.control, keys: "⌃⌥C"))
     #expect(controllable.controlNote.keys == "⌃⌥ C")
-    #expect(chrome(.connected(.sample(.watchOnly))).watchHelp == ViewerWords.watch)
+    #expect(ChromeFacts.chrome(.connected(.sample(.watchOnly))).watchHelp == ViewerWords.watch)
   }
 
   @Test("the one button for watch and control hints the mode it switches to with the shortcut, and greyed says why")
   func modeHint() {
-    let watched = chrome(.connected(.sample(.controlBack))) { $0.keys = "⌃⌥C" }
+    let watched = ChromeFacts.chrome(.connected(.sample(.controlBack))) { $0.keys = "⌃⌥C" }
     #expect(watched.modeHint == ViewerWords.modeHint(to: ViewerWords.control, keys: "⌃⌥C"))
-    let controlling = chrome(.connected(.sample(.controlBack))) {
+    let controlling = ChromeFacts.chrome(.connected(.sample(.controlBack))) {
       $0.mode = .controlling
       $0.keys = "⌃⌥C"
     }
     #expect(controlling.modeHint == ViewerWords.modeHint(to: ViewerWords.watch, keys: "⌃⌥C"))
-    #expect(chrome(.connected(.sample(.accessibilityOff))).modeHint == ViewerWords.needsAccessibility("work"))
+    #expect(
+      ChromeFacts.chrome(.connected(.sample(.accessibilityOff))).modeHint == ViewerWords.needsAccessibility("work")
+    )
   }
 
   @Test("greyed Control explains itself with the note's words")
   func greyedControlHelp() {
-    #expect(chrome(.connected(.sample(.watchOnly))).controlHelp == ViewerWords.watchOnly("work"))
-    #expect(chrome(.connected(.sample(.accessibilityOff))).controlHelp == ViewerWords.needsAccessibility("work"))
-    #expect(chrome(.reconnecting(.sample(.watchOnly))).controlHelp == ViewerWords.control)
+    #expect(ChromeFacts.chrome(.connected(.sample(.watchOnly))).controlHelp == ViewerWords.watchOnly("work"))
+    #expect(
+      ChromeFacts.chrome(.connected(.sample(.accessibilityOff))).controlHelp == ViewerWords.needsAccessibility("work")
+    )
+    #expect(ChromeFacts.chrome(.reconnecting(.sample(.watchOnly))).controlHelp == ViewerWords.control)
   }
 
   @Test("a lock over a watch-only Mac keeps it watch only once unlocked")
@@ -79,14 +72,14 @@ struct ViewerPresenterPictureTests {
     var watching = Watching.sample(.watchOnly)
     watching.note(.locked)
     watching.note(.unlocked)
-    let state = chrome(.connected(watching)) { $0.mode = .controlling }
+    let state = ChromeFacts.chrome(.connected(watching)) { $0.mode = .controlling }
     #expect(!state.canControl)
     #expect(state.mode == .watching)
   }
 
   @Test("a locked Mac is a wait in orange")
   func locked() {
-    let state = chrome(.connected(.sample(.locked)))
+    let state = ChromeFacts.chrome(.connected(.sample(.locked)))
     #expect(!state.hasPicture)
     #expect(state.dot == .waiting)
     #expect(state.trailing == ViewerWords.disconnect)
@@ -97,7 +90,7 @@ struct ViewerPresenterPictureTests {
 
   @Test("Screen Recording off there is a wait, in orange, with no button")
   func screenRecordingOff() {
-    let state = chrome(.connected(.sample(.screenRecordingOff)))
+    let state = ChromeFacts.chrome(.connected(.sample(.screenRecordingOff)))
     #expect(state.status == ViewerWords.waitingTitle("work"))
     #expect(state.dot == .waiting)
     #expect(state.trailing == ViewerWords.disconnect)
@@ -113,7 +106,7 @@ struct ViewerPresenterPictureTests {
   func reopening() {
     var quitting = Watching.sample(.screenRecordingOff, drawn: false)
     quitting.note(.ended)
-    let state = chrome(.reconnecting(quitting))
+    let state = ChromeFacts.chrome(.reconnecting(quitting))
     #expect(!state.hasPicture)
     #expect(state.reconnecting == nil)
     #expect(state.status == ViewerWords.reconnectingState)
@@ -122,19 +115,19 @@ struct ViewerPresenterPictureTests {
     #expect(state.message?.badge == ViewerBadge(symbol: ViewerFigure.reopening, tone: .waiting))
     #expect(state.message?.waiting == ViewerWords.reconnecting)
     let reopened = ViewerPresenter.shown(.connected(.sample(drawn: false)), paused: quitting)
-    #expect(chrome(reopened).message?.title == ViewerWords.reopening("work"))
+    #expect(ChromeFacts.chrome(reopened).message?.title == ViewerWords.reopening("work"))
   }
 
   @Test("a picture that stopped there offers Try Again with a help line; one this Mac couldn't show draws this Mac")
   func pictureStopped() {
-    let stopped = chrome(.connected(.sample(.pictureFailed))).message
+    let stopped = ChromeFacts.chrome(.connected(.sample(.pictureFailed))).message
     #expect(stopped?.title == ViewerWords.pictureStopped("work"))
     #expect(stopped?.device == ChromeFacts.there)
     #expect(stopped?.action == ViewerAction(title: ViewerWords.tryAgain, event: .retryPicture, isDefault: true))
     #expect(stopped?.help == ViewerWords.pictureStoppedHelp("work"))
     var failed = Watching.sample()
     failed.couldntDecode()
-    let undecoded = chrome(.connected(failed)).message
+    let undecoded = ChromeFacts.chrome(.connected(failed)).message
     #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .mac))
     #expect(undecoded?.device == ChromeFacts.here)
     #expect(undecoded?.action?.event == .retryPicture)
@@ -146,13 +139,16 @@ struct ViewerPresenterPictureTests {
     var failed = Watching.sample()
     failed.couldntDecode()
     failed.retry()
-    #expect(chrome(.connected(failed)) { $0.connectingShown = false }.message?.title == ViewerWords.connecting("work"))
-    #expect(!chrome(.connected(failed)).hasPicture)
+    #expect(
+      ChromeFacts.chrome(.connected(failed)) { $0.connectingShown = false }.message?.title
+        == ViewerWords.connecting("work")
+    )
+    #expect(!ChromeFacts.chrome(.connected(failed)).hasPicture)
   }
 
   @Test("reconnecting keeps the paused picture, watching only, with the chip")
   func reconnecting() {
-    let state = chrome(.reconnecting(.sample())) { $0.mode = .controlling }
+    let state = ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .controlling }
     #expect(state.hasPicture)
     #expect(state.mode == .watching)
     #expect(state.reconnecting == ViewerWords.reconnecting)
@@ -160,33 +156,33 @@ struct ViewerPresenterPictureTests {
 
   @Test("a pause leaves Watch · Control as it was while control comes back, and Control waits for the picture else")
   func pauseKeepsTheChoice() {
-    let live = chrome(.connected(.sample())) { $0.mode = .controlling }
-    let returning = chrome(.reconnecting(.sample())) { $0.mode = .controlling }
+    let live = ChromeFacts.chrome(.connected(.sample())) { $0.mode = .controlling }
+    let returning = ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .controlling }
     #expect(returning.canControl == live.canControl)
     #expect(returning.chosen == live.chosen)
     var silent = Watching.sample()
     silent.silent = true
-    let quiet = chrome(.connected(silent)) { $0.mode = .controlling }
+    let quiet = ChromeFacts.chrome(.connected(silent)) { $0.mode = .controlling }
     #expect(quiet.canControl == live.canControl)
     #expect(quiet.chosen == live.chosen)
-    #expect(!chrome(.reconnecting(.sample())) { $0.mode = .watching }.canControl)
-    #expect(!chrome(.reconnecting(.sample(.watchOnly))) { $0.mode = .controlling }.canControl)
+    #expect(!ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .watching }.canControl)
+    #expect(!ChromeFacts.chrome(.reconnecting(.sample(.watchOnly))) { $0.mode = .controlling }.canControl)
   }
 
   @Test("control comes back only to a picture that paused while controlling a Mac that allows it, and shows so")
   func controlReturns() {
-    let returning = chrome(.reconnecting(.sample())) { $0.mode = .controlling }
+    let returning = ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .controlling }
     #expect(returning.controlReturns)
     #expect(returning.chosen == .controlling)
     #expect(returning.mode == .watching)
-    #expect(!chrome(.reconnecting(.sample())) { $0.mode = .watching }.controlReturns)
-    #expect(!chrome(.reconnecting(.sample(.watchOnly))) { $0.mode = .controlling }.controlReturns)
-    #expect(!chrome(.reconnecting(.sample(drawn: false))) { $0.mode = .controlling }.controlReturns)
+    #expect(!ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .watching }.controlReturns)
+    #expect(!ChromeFacts.chrome(.reconnecting(.sample(.watchOnly))) { $0.mode = .controlling }.controlReturns)
+    #expect(!ChromeFacts.chrome(.reconnecting(.sample(drawn: false))) { $0.mode = .controlling }.controlReturns)
     var silent = Watching.sample()
     silent.silent = true
-    #expect(chrome(.connected(silent)) { $0.mode = .controlling }.controlReturns)
-    #expect(!chrome(.connected(silent)) { $0.mode = .watching }.controlReturns)
-    let live = chrome(.connected(.sample())) { $0.mode = .controlling }
+    #expect(ChromeFacts.chrome(.connected(silent)) { $0.mode = .controlling }.controlReturns)
+    #expect(!ChromeFacts.chrome(.connected(silent)) { $0.mode = .watching }.controlReturns)
+    let live = ChromeFacts.chrome(.connected(.sample())) { $0.mode = .controlling }
     #expect(!live.controlReturns)
     #expect(live.chosen == .controlling)
   }
@@ -197,7 +193,7 @@ struct ViewerPresenterPictureTests {
   func silent() {
     var silent = Watching.sample()
     silent.silent = true
-    let paused = chrome(.connected(silent)) {
+    let paused = ChromeFacts.chrome(.connected(silent)) {
       $0.mode = .controlling
       $0.reconnectingShown = false
     }
@@ -205,28 +201,31 @@ struct ViewerPresenterPictureTests {
     #expect(paused.status == ViewerWords.reconnectingState)
     #expect(paused.reconnecting == nil)
     #expect(paused.mode == .watching)
-    #expect(chrome(.reconnecting(.sample())) { $0.reconnectingShown = false }.reconnecting == nil)
-    #expect(chrome(.connected(silent)).reconnecting == ViewerWords.reconnecting)
-    #expect(!chrome(.connected(.sample())).dimmed)
+    #expect(ChromeFacts.chrome(.reconnecting(.sample())) { $0.reconnectingShown = false }.reconnecting == nil)
+    #expect(ChromeFacts.chrome(.connected(silent)).reconnecting == ViewerWords.reconnecting)
+    #expect(!ChromeFacts.chrome(.connected(.sample())).dimmed)
   }
 
   @Test("a reconnect and a silent Mac say the same, and more once they have lasted")
   func stillWaiting() {
-    #expect(chrome(.reconnecting(.sample())).reconnectingDetail == ViewerWords.reconnectingDetail)
-    let lasted = chrome(.reconnecting(.sample())) { $0.stillWaiting = true }
+    #expect(ChromeFacts.chrome(.reconnecting(.sample())).reconnectingDetail == ViewerWords.reconnectingDetail)
+    let lasted = ChromeFacts.chrome(.reconnecting(.sample())) { $0.stillWaiting = true }
     #expect(lasted.reconnectingDetail == ViewerWords.stillTrying("work"))
     var silent = Watching.sample()
     silent.silent = true
-    #expect(chrome(.connected(silent)).reconnectingDetail == ViewerWords.reconnectingDetail)
-    #expect(chrome(.connected(silent)) { $0.stillWaiting = true }.reconnectingDetail == ViewerWords.stillTrying("work"))
+    #expect(ChromeFacts.chrome(.connected(silent)).reconnectingDetail == ViewerWords.reconnectingDetail)
+    #expect(
+      ChromeFacts.chrome(.connected(silent)) { $0.stillWaiting = true }.reconnectingDetail
+        == ViewerWords.stillTrying("work")
+    )
   }
 
   @Test("an iPad's paused picture leaves out the line about typing, and says what to check once it has lasted")
   func pausedOnAnIPad() {
-    let paused = chrome(.reconnecting(.sample()), here: .iPad)
+    let paused = ChromeFacts.chrome(.reconnecting(.sample()), here: .iPad)
     #expect(paused.reconnecting == ViewerWords.reconnecting)
     #expect(paused.reconnectingDetail == nil)
-    let still = chrome(.reconnecting(.sample()), here: .iPad) { $0.stillWaiting = true }
+    let still = ChromeFacts.chrome(.reconnecting(.sample()), here: .iPad) { $0.stillWaiting = true }
     #expect(still.reconnectingDetail == ViewerWords.stillTrying("work"))
   }
 
