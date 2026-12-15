@@ -47,6 +47,26 @@ struct ViewerFilesTests {
     ViewerPresenter.files(chrome, FilesShown(dragging: true), control: control)
   }
 
+  @Test("a drop is taken in every picture state exactly where input reaches the Mac")
+  func dropsWhereInputReaches() {
+    let base = chrome(.controlling)
+    let message = ViewerMessage(title: "Stopped", body: "")
+    var cases: [ViewerChromeState] = []
+    for mode in [ViewerMode.watching, .controlling] {
+      for hasPicture in [false, true] {
+        for reconnecting in [nil, "Reconnecting"] {
+          for said in [nil, message] {
+            var shown = base
+            (shown.mode, shown.hasPicture, shown.reconnecting, shown.message) = (mode, hasPicture, reconnecting, said)
+            cases.append(shown)
+          }
+        }
+      }
+    }
+    #expect(cases.map(ViewerPresenter.takesDrops) == cases.map(InputRoute.reaches))
+    #expect(cases.filter(ViewerPresenter.takesDrops).count == 1)
+  }
+
   @Test("files dragged over a picture being controlled light its edge and say where they go")
   func dragOverControlling() {
     let shown = dragged(chrome(.controlling))
