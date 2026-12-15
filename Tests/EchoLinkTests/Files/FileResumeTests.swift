@@ -10,7 +10,13 @@ import Testing
 // A transfer cut short, then taken up on a new stream: the receiver says where it stands, the sender proves the bytes
 // held are its file's, and what lands is the file whole.
 struct FileResumeTests {
-  private static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  private static let pace = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   // The receiver here always ends its direction, so the wait for it never has to run out.
   private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
   private static let size = 1_000_000

@@ -5,8 +5,8 @@ import Foundation
 @testable import EchoViewer
 
 extension Transfers {
-  /// The visit's transfers, none yet, with only the waits at the pace given: the other Mac is never too quiet, and
-  /// each transfer is timed on the system's clock, so packing is judged as it would be.
+  /// The visit's transfers, none yet, with only the waits at the pace given: the other Mac is never too quiet, and no
+  /// time passes on the clock each transfer is timed by.
   ///
   /// - Parameters:
   ///   - source: Where dropped files are read.
@@ -21,7 +21,7 @@ extension Transfers {
       source: source,
       pause: pause,
       quiet: ManualClock.never,
-      elapsed: ContinuousClock.continuous.elapsed(),
+      elapsed: { .zero },
       report: report
     )
   }

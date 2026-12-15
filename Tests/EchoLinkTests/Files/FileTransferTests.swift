@@ -9,7 +9,13 @@ import Testing
 
 struct FileTransferTests {
   // Pieces of four bytes, with no wait: the rules, not the pace.
-  private static let pace = FileSending.Pace(piece: { 4 }, sent: { _ in 0 }, wait: { _ in })
+  private static let pace = FileSending.Pace(
+    piece: { 4 },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   // The receiver here always ends its direction, so the wait for it never has to run out.
   private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
@@ -99,7 +105,8 @@ struct FileTransferTests {
         waits.record(wait)
         clock.withLock { $0 += wait }
       },
-      now: { clock.withLock { $0 } }
+      now: { clock.withLock { $0 } },
+      quiet: ManualClock.never
     )
     let (sent, _) = try await Self.transfer(["/d/a"], from: source, into: FileTree(), pace: pace)
     #expect(sent == .landed(FileLanding(outcome: .saved, name: "a")))
@@ -209,7 +216,8 @@ struct FileTransferTests {
         throw CancellationError()
       },
       cancelled: { cancelled.withLock { $0 } },
-      now: { .zero }
+      now: { .zero },
+      quiet: ManualClock.never
     )
     async let sent = FileSending.send(
       walk,
@@ -277,7 +285,13 @@ struct FileTransferTests {
     let offer = try Self.offer(walk)
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let (cancels, cancel) = AsyncStream<@Sendable () -> Void>.makeStream()
-    let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+    let wide = FileSending.Pace(
+      piece: { FileData.longest },
+      sent: { _ in 0 },
+      wait: { _ in },
+      now: { .zero },
+      quiet: ManualClock.never
+    )
     async let sent = FileSending.send(
       walk,
       as: offer,
@@ -330,7 +344,9 @@ struct FileTransferTests {
         return 0
       },
       wait: { _ in },
-      unread: { limit }
+      unread: { limit },
+      now: { .zero },
+      quiet: ManualClock.never
     )
     async let sent = FileSending.send(
       walk,
@@ -400,7 +416,13 @@ struct FileTransferTests {
   }
 
   // Pieces of the largest size, with no wait.
-  private static let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  private static let wide = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
 
   // The pace, also counting the bytes it is told left: those on the wire.
   private static func counting(_ pace: FileSending.Pace, into wire: Recorder<Int>) -> FileSending.Pace {
@@ -505,7 +527,13 @@ struct FileTransferTests {
   )
   func pieceSizes(_ size: Int) async throws {
     let bytes = Data.logLines(size < 64 ? 40_000 : 300_000)
-    let pace = FileSending.Pace(piece: { size }, sent: { _ in 0 }, wait: { _ in })
+    let pace = FileSending.Pace(
+      piece: { size },
+      sent: { _ in 0 },
+      wait: { _ in },
+      now: { .zero },
+      quiet: ManualClock.never
+    )
     let trip = try await Self.roundTrip(bytes, pace: pace)
     #expect(trip.sent == .landed(FileLanding(outcome: .saved, name: "a")))
     #expect(trip.arrived == .file(bytes, runs: false))
@@ -567,7 +595,14 @@ struct FileTransferTests {
       Data.noise(880_000)
       + Data.logLines(120_000)
       .prefix(120_000)
-    let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in }, rate: { 20_000_000 })
+    let pace = FileSending.Pace(
+      piece: { FileData.longest },
+      sent: { _ in 0 },
+      wait: { _ in },
+      rate: { 20_000_000 },
+      now: { .zero },
+      quiet: ManualClock.never
+    )
     let trip = try await Self.roundTrip(bytes, pace: pace)
     #expect(trip.sent == .landed(FileLanding(outcome: .saved, name: "a")))
     #expect(trip.arrived == .file(bytes, runs: false))
@@ -625,7 +660,9 @@ struct FileTransferTests {
         return 0
       },
       wait: { _ in },
-      cancelled: { cancelled.withLock { $0 } }
+      cancelled: { cancelled.withLock { $0 } },
+      now: { .zero },
+      quiet: ManualClock.never
     )
     async let sent = FileSending.send(
       walk,
@@ -659,7 +696,13 @@ struct FileTransferTests {
   func progressInBlock() async throws {
     let bytes = Data.logLines(300_000)
     let seen = Mutex<[UInt64]>([])
-    let pace = FileSending.Pace(piece: { 1_000 }, sent: { _ in 0 }, wait: { _ in })
+    let pace = FileSending.Pace(
+      piece: { 1_000 },
+      sent: { _ in 0 },
+      wait: { _ in },
+      now: { .zero },
+      quiet: ManualClock.never
+    )
     let source = FileTree(["/d": .folder, "/d/a": .file(bytes, runs: false)])
     let (sent, _) = try await Self.transfer(
       ["/d/a"],

@@ -37,7 +37,7 @@ extension ViewerAndSharedMacTests {
       source: source.source,
       pause: { _ in },
       quiet: ManualClock.never,
-      elapsed: ContinuousClock.continuous.elapsed(),
+      elapsed: { .zero },
       report: { _ in }
     )
     transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))

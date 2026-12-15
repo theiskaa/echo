@@ -231,7 +231,7 @@ struct ViewerAndSharedMacTests {
       source: source.source,
       pause: { _ in },
       quiet: ManualClock.never,
-      elapsed: ContinuousClock.continuous.elapsed(),
+      elapsed: { .zero },
       report: { _ in }
     )
     let session = ViewerSession(
@@ -524,7 +524,7 @@ struct ViewerAndSharedMacTests {
       source: source.source,
       pause: { _ in },
       quiet: ManualClock.never,
-      elapsed: ContinuousClock.continuous.elapsed(),
+      elapsed: { .zero },
       report: { _ in }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
@@ -600,7 +600,7 @@ struct ViewerAndSharedMacTests {
       source: source.source,
       pause: { _ in },
       quiet: ManualClock.never,
-      elapsed: ContinuousClock.continuous.elapsed(),
+      elapsed: { .zero },
       report: { _ in }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()

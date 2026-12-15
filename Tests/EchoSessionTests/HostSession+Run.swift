@@ -10,8 +10,8 @@ import Foundation
 extension HostSession {
   /// Runs a session as a test gives it. Unless said: no files land, nothing is kept of transfers from the session
   /// before, files are read from the disk, the picture stops as the session ends, this Mac has no Tailscale, and the
-  /// waits at the side pace and for a drag return at once, the viewer is never too quiet, and a fetch is timed on
-  /// the system's clock.
+  /// waits at the side pace and for a drag return at once, the viewer is never too quiet, and no time passes on
+  /// the clock each transfer is timed by.
   static func run(
     _ link: Link,
     capturing: Capturing,
@@ -30,7 +30,7 @@ extension HostSession {
     files: FileSource = .disk,
     paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     quietWait: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
-    elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed(),
+    elapsed: @escaping @Sendable () -> Duration = { .zero },
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
     after: (@Sendable () async -> Void)? = nil,

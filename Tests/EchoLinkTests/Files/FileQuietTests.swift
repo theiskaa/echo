@@ -22,6 +22,7 @@ struct FileQuietTests {
       piece: { FileData.longest },
       sent: { _ in 0 },
       wait: { _ in },
+      now: { .zero },
       quiet: { try await clock.sleep(for: $0) }
     )
   }

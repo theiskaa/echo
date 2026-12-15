@@ -20,7 +20,13 @@ struct FetchesTests {
     "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false),
     "/d/movie.mov": .file(.noise(300_000), runs: false),
   ])
-  static let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  static let wide = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
   // What the shared Mac offered of these files: number 1.
