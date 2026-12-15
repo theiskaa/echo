@@ -53,8 +53,8 @@ struct FileTimes {
   /// The sender's line: what it waited on, and how long credit took to come back.
   var sending: String {
     let sorted = loops.sorted()
-    let middle = sorted.isEmpty ? Duration.zero : sorted[sorted.count / 2]
-    let high = sorted.isEmpty ? Duration.zero : sorted[sorted.count * 95 / 100]
+    let middle = UpperRank.value(in: sorted, percent: 50) ?? .zero
+    let high = UpperRank.value(in: sorted, percent: 95) ?? .zero
     return "in \(Self.ms(.now - began)) ms: credit \(Self.ms(waiting)) ms, pace \(Self.ms(pacing)) ms, "
       + "send \(Self.ms(handing)) ms, blocks \(Self.ms(making)) ms; "
       + "credit back p50 \(Self.ms(middle)) ms, p95 \(Self.ms(high)) ms, "

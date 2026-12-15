@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreVideo
 import EchoFront
+import EchoTestClock
 import EchoTestSupport
 import EchoViewer
 import EchoWire

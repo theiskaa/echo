@@ -1,5 +1,6 @@
 #if DEBUG
   import Darwin
+  import EchoTestClock
   import EchoTestSupport
   import EchoWire
   import Foundation

@@ -48,7 +48,7 @@
         }
         return Double(shown.presented - min(shown.presented, entry.capturedAt)) / Self.millisecond
       }
-      return (Self.percentile(values, 0.5), Self.percentile(values, 0.95), values.count)
+      return (Self.nearestRank(values, 0.5), Self.nearestRank(values, 0.95), values.count)
     }
 
     /// The longest time between two new pictures shown while the screen moved, past its first moments, in ms; and how
@@ -144,7 +144,16 @@
       (encoded.values.reduce(0) { $0 + $1.bytes } / 1_000, encoded.count, shown.count)
     }
 
-    static func percentile(_ values: [Double], _ share: Double) -> Double {
+    /// The value at a share of the way up, by nearest rank: the smallest value with at least that share of the
+    /// values at or below it, as the link log's reader takes them. Of 1...20 the median is 10 and the 95th percentile
+    /// 19, where the overlay's upper rank gives 11 and 20, so the bench's numbers compare only with the bench's and
+    /// the reader's.
+    ///
+    /// - Parameters:
+    ///   - values: The values, in any order.
+    ///   - share: The share, 0 to 1.
+    /// - Returns: The value, or NaN for no values.
+    static func nearestRank(_ values: [Double], _ share: Double) -> Double {
       let sorted = values.sorted()
       guard !sorted.isEmpty else {
         return .nan

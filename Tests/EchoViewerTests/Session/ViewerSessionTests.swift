@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -49,7 +50,7 @@ struct ViewerSessionTests {
   @Test("five seconds without a clock reply give the link up, so the visit connects again rather than waiting on QUIC")
   func deadLink() async throws {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in try await session.run(viewer, name: "work") }
     // Just past five seconds, a quarter second at a time; the session then ends by itself.
@@ -132,7 +133,7 @@ struct ViewerSessionTests {
   func silence() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
-    let clock = WatchedClock()
+    let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     let silent = { @Sendable () -> Bool? in
@@ -303,7 +304,7 @@ struct ViewerSessionTests {
   }
 
   // Waits until the session's three loops sleep: its clock probes, its stats tick and its silence check.
-  func loopsAsleep(on clock: WatchedClock, sourceLocation: SourceLocation = #_sourceLocation) async {
+  func loopsAsleep(on clock: ManualClock, sourceLocation: SourceLocation = #_sourceLocation) async {
     await clock.until(
       asleep: ViewerSession.probeInterval,
       ViewerSession.statsInterval,
@@ -313,7 +314,7 @@ struct ViewerSessionTests {
   }
 
   func makeSession(
-    clock: WatchedClock = WatchedClock(),
+    clock: ManualClock = ManualClock(),
     store: PairedMacsStore? = nil,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,

@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoViewer
 import EchoWire

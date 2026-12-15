@@ -1,5 +1,6 @@
 import Dispatch
 import EchoLink
+import EchoTestSupport
 import EchoViewer
 import Synchronization
 

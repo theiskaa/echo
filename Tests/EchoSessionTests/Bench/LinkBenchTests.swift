@@ -89,7 +89,7 @@
         arm, link, String(round), number(glass.p50), number(glass.p95), String(glass.count), number(gaps.longest),
         String(gaps.over100), sharp.map { $0.after.map(number) ?? "never" } ?? "-",
         sharp.map { String($0.finest) } ?? "-",
-        number(BenchOutcome.percentile(echoes, 0.5)), number(BenchOutcome.percentile(echoes, 0.95)),
+        number(BenchOutcome.nearestRank(echoes, 0.5)), number(BenchOutcome.nearestRank(echoes, 0.95)),
         number(echoes.max() ?? .nan), "\(echoes.count)/\(outcome.keysSent.count)", String(traffic.kilobytes),
         String(traffic.frames), String(traffic.shown), String(format: "%.2f", cpu), String(dropped),
         outcome.crops.map { "\($0.shown) \(number($0.first)) \(number($0.sharp))" } ?? "-",

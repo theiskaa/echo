@@ -34,6 +34,36 @@ struct SoundPacketTests {
     #expect(largest?.datagram().count == SoundPacket.longest)
   }
 
+  @Test("a quiet mark is the header alone, of kind 2, and reads back as quiet")
+  func quiet() throws {
+    let packet = try #require(SoundPacket(epoch: 5, run: 2, sequence: 9, firstSample: 0, opus: Data()))
+    #expect(packet.isQuiet)
+    var quiet = Self.header
+    quiet[0] = 2
+    #expect(packet.datagram() == quiet)
+    #expect(try SoundPacket(datagram: quiet) == packet)
+  }
+
+  @Test(
+    "epoch or run 0 read is refused as an unknown value for sound, and as 0 bytes left over for a quiet mark",
+    arguments: [1, 5]
+  )
+  func zeroRead(_ field: Int) {
+    var sound = Self.header + Data([7])
+    sound[field] = 0
+    #expect(throws: WireError.unknownValue) { try SoundPacket(datagram: sound) }
+    var quiet = Self.header
+    quiet[0] = 2
+    quiet[field] = 0
+    #expect(throws: WireError.leftover(0)) { try SoundPacket(datagram: quiet) }
+  }
+
+  @Test("the longest datagram is read, with the most Opus one carries")
+  func longestRead() throws {
+    let packet = try SoundPacket(datagram: Self.header + Data(count: SoundPacket.longestOpus))
+    #expect(packet.opus.count == SoundPacket.longestOpus)
+  }
+
   @Test("a profile chosen may cost less than the one asked for, never more")
   func cheaperProfiles() {
     #expect(SoundProfile.poorPath.costsNoMore(than: .tailnet))

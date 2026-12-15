@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoFront
+  import EchoTestClock
   import EchoTestSupport
   import EchoUI
   import EchoWire

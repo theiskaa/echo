@@ -3,7 +3,7 @@ import Testing
 
 /// What a test was told, in order, with a wait that ends as the telling it waits for comes, rather than by looking
 /// again and again. A class, as its `Mutex` can't be copied.
-final class Told<Value: Sendable>: Sendable {
+public final class Told<Value: Sendable>: Sendable {
   private struct Waiter {
     let holds: @Sendable () -> Bool
     let go: CheckedContinuation<Bool, Never>
@@ -17,18 +17,21 @@ final class Told<Value: Sendable>: Sendable {
 
   private let state = Mutex(State())
 
+  /// Nothing told yet.
+  public init() {}
+
   /// Everything told so far, in order.
-  var all: [Value] {
+  public var all: [Value] {
     state.withLock { $0.all }
   }
 
   /// The last thing told.
-  var last: Value? {
+  public var last: Value? {
     state.withLock { $0.all.last }
   }
 
   /// Takes one more telling, and lets go whoever waited for it.
-  func record(_ value: Value) {
+  public func record(_ value: Value) {
     let waiting = state.withLock { state in
       state.all.append(value)
       return state.waiting
@@ -45,7 +48,10 @@ final class Told<Value: Sendable>: Sendable {
   /// - Parameters:
   ///   - sourceLocation: Where the test waited.
   ///   - holds: The condition, asked again at each telling.
-  func until(sourceLocation: SourceLocation = #_sourceLocation, _ holds: @escaping @Sendable () -> Bool) async {
+  public func until(
+    sourceLocation: SourceLocation = #_sourceLocation,
+    _ holds: @escaping @Sendable () -> Bool
+  ) async {
     let held = await waited(for: holds)
     if !held, !holds() {
       Issue.record("what the test waited for was never told", sourceLocation: sourceLocation)

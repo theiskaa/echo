@@ -1,5 +1,6 @@
 import EchoFront
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer
@@ -172,9 +173,9 @@ struct MobileControllerTailnetTests {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: work.key)
     defer { close() }
     let asked = Recorder<String>()
-    let released = Recorder<Bool>()
+    let released = Release()
     // The held probes end however the test does, also if a step before their release throws.
-    defer { released.record(true) }
+    defer { released.open() }
     let controller = try await controller(
       paired: [work],
       ask: { [work] address, _, _ in
@@ -184,9 +185,7 @@ struct MobileControllerTailnetTests {
         }
         // Unstructured: a look stopped still waits, as a handshake under way would.
         await Task {
-          while released.all.isEmpty {
-            await Task.yield()
-          }
+          await released.wait()
         }
         .value
         return .noAnswer
@@ -211,7 +210,7 @@ struct MobileControllerTailnetTests {
       return stored.tailnets.macs(at: .now)
         .isEmpty
     }
-    released.record(true)
+    released.open()
     await eventually { asked.all.filter { $0 == "Work.local" }.count > 1 }
     await settle()
     #expect(asked.all.filter { $0.hasPrefix("100.64.0.") }.count == 4)

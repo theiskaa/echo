@@ -48,6 +48,37 @@ struct SoundMessageTests {
     #expect(throws: WireError.leftover(1)) { try ControlMessage.decode(kind: 33, body: Data([1, 0, 0, 0, 4, 9])) }
   }
 
+  @Test(
+    "an answer of off, denied, unavailable or listening is its request and its state's code, and reads back so",
+    arguments: [(SoundAnswer.off, UInt8(0)), (.denied, 1), (.unavailable, 2), (.listening, 4)]
+  )
+  func stateCodes(_ answer: SoundAnswer, code: UInt8) throws {
+    let message = ControlMessage.sound(try #require(SoundState(request: 0x0102_0304, answer: answer)))
+    let bytes = Data([4, 3, 2, 1, code])
+    #expect(Self.body(message) == bytes)
+    #expect(try ControlMessage.decode(kind: 33, body: bytes) == message)
+  }
+
+  @Test("the longest cookie makes an answer of 268 bytes past its header, and one byte more is refused")
+  func longestCookie() throws {
+    let longest = try #require(SoundSetup(epoch: 1, profile: .local, cookie: Data(count: SoundSetup.longestCookie)))
+    let message = ControlMessage.sound(try #require(SoundState(request: 1, answer: .configured(longest))))
+    let body = Self.body(message)
+    #expect(body.count == 268)
+    var over = body
+    over[over.startIndex + 10] = 1
+    over[over.startIndex + 11] = 1
+    #expect(throws: WireError.unknownValue) { try ControlMessage.decode(kind: 33, body: over + Data([0])) }
+  }
+
+  @Test("a setup read with epoch 0 is refused as an unknown value")
+  func setupEpochZero() throws {
+    let setup = try #require(SoundSetup(epoch: 1, profile: .local, cookie: Data([7])))
+    var body = Self.body(.sound(try #require(SoundState(request: 1, answer: .configured(setup)))))
+    body[body.startIndex + 5] = 0
+    #expect(throws: WireError.unknownValue) { try ControlMessage.decode(kind: 33, body: body) }
+  }
+
   @Test("only the viewer asks and says it is ready, and only the shared Mac answers")
   func senders() throws {
     #expect(ControlMessage.soundWanted(try #require(SoundWanted(request: 1, profile: nil))).sender == .viewer)

@@ -1,4 +1,5 @@
 import AppKit
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Testing

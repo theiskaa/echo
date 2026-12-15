@@ -112,6 +112,76 @@ struct FileMessageTests {
     }
   }
 
+  @Test(
+    "a resume is made around an offer of any purpose, a drag's too, and says the offer's own bytes",
+    arguments: [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged]
+  )
+  func resumeMade(_ purpose: FilePurpose) throws {
+    let offer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 7, name: "a"))
+    let resume = FileMessage.resume(FileResume(offer: offer))
+      .encoded()
+    let offered = FileMessage.offer(offer)
+      .encoded()
+    #expect(resume[resume.startIndex + 4] == 13)
+    #expect(resume.dropFirst(Framing.headerSize) == offered.dropFirst(Framing.headerSize))
+  }
+
+  @Test(
+    "an offer's bytes read as a resume for a drop, copied files or a picture, and a drag's are refused",
+    arguments: [(FilePurpose.dropped, true), (.pastedFiles, true), (.pastedPicture, true), (.dragged, false)]
+  )
+  func resumeRead(_ purpose: FilePurpose, read: Bool) throws {
+    let offer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 7, name: "a"))
+    let body = FileMessage.offer(offer)
+      .encoded()
+      .dropFirst(Framing.headerSize)
+    if read {
+      #expect(try FileMessage.decode(kind: 13, body: Data(body)) == .resume(FileResume(offer: offer)))
+    } else {
+      #expect(throws: WireError.unknownValue) {
+        try FileMessage.decode(kind: 13, body: Data(body))
+      }
+    }
+  }
+
+  @Test("only a resumed drop is the shared Mac's to receive, and only it may be refused for room")
+  func resumeAnswers() throws {
+    for purpose in [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged] {
+      let resume = FileResume(offer: try #require(FileOffer(purpose: purpose, items: 1, bytes: 0, name: "a")))
+      #expect(resume.sharedMacReceives == (purpose == .dropped))
+      #expect(resume.allows(.noRoom) == (purpose == .dropped))
+      #expect(resume.allows(.notAllowed) && resume.allows(.locked) && resume.allows(.gone))
+      #expect(!resume.allows(.cantUseFolder) && !resume.allows(.tooManyItems))
+    }
+  }
+
+  @Test("an offer of the most items is read, one more is refused, and a picture of two is refused when read")
+  func offerCountRead() throws {
+    let most = try #require(FileOffer(purpose: .dropped, items: FileOffer.mostItems, bytes: 0, name: "a"))
+    let body = FileMessage.offer(most)
+      .encoded()
+      .dropFirst(Framing.headerSize)
+    #expect(try FileMessage.decode(kind: FileOffer.kind, body: Data(body)) == .offer(most))
+    var over = Data(body)
+    over.replaceSubrange(over.startIndex + 5..<over.startIndex + 9, with: Self.u32(FileOffer.mostItems + 1))
+    #expect(throws: WireError.unknownValue) {
+      try FileMessage.decode(kind: FileOffer.kind, body: over)
+    }
+    let picture = try #require(FileOffer(purpose: .pastedPicture, items: 1, bytes: 0, name: "a"))
+    var two = FileMessage.offer(picture)
+      .encoded()
+      .dropFirst(Framing.headerSize)
+    two.replaceSubrange(two.startIndex + 5..<two.startIndex + 9, with: Self.u32(2))
+    #expect(throws: WireError.unknownValue) {
+      try FileMessage.decode(kind: FileOffer.kind, body: Data(two))
+    }
+  }
+
+  // A count as the wire writes it, least significant byte first.
+  private static func u32(_ value: UInt32) -> Data {
+    Data([UInt8(value & 0xFF), UInt8(value >> 8 & 0xFF), UInt8(value >> 16 & 0xFF), UInt8(value >> 24)])
+  }
+
   @Test("only dropped files say where they were dropped")
   func offerPoint() {
     #expect(FileOffer(purpose: .pastedFiles, x: 1, items: 1, bytes: 0, name: "a") == nil)

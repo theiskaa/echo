@@ -26,6 +26,14 @@ struct LinkDialerTests {
     #expect(!LinkDialer.findsTailscaleOff(at: "fd7a:115c:a1e0::1234", over: [.wifi, .other]))
   }
 
+  @Test("an IPv4 address written as IPv6 is judged as the IPv4 one, and the 4via6 range as the tailnet's own")
+  func mappedAddress() {
+    #expect(LinkDialer.findsTailscaleOff(at: "::ffff:100.101.102.103", over: []))
+    #expect(!LinkDialer.findsTailscaleOff(at: "::ffff:100.101.102.103", over: [.other]))
+    #expect(!LinkDialer.findsTailscaleOff(at: "::ffff:192.168.1.20", over: []))
+    #expect(LinkDialer.findsTailscaleOff(at: "fd7a:115c:a1e0:b1a::1", over: [.wifi]))
+  }
+
   @Test("an address on this network is never judged by the tunnel")
   func otherAddress() {
     let addresses: [NWEndpoint.Host] = [

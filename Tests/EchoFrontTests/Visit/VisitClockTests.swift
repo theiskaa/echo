@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer
@@ -30,7 +31,7 @@ struct VisitClockTests {
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
     // The moment before Connecting shows and the time it may take, then the session's own waits.
-    await eventually { clock.sleeping == 2 + ManualClock.sessionWaits }
+    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
     #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
     // No probe is answered: two seconds of the visit's clock are two of silence, more than a picture stays live for.
     clock.advance(by: .seconds(2))
@@ -87,7 +88,7 @@ struct VisitClockTests {
     async let step = transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
     // The Mac is offered the picture and says nothing; the paste and the offer's own limit wait beside the session.
     _ = try #require(await streams.next())
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
+    await clock.until(asleep: PasteHold.patience)
     await clock.pass(PasteHold.patience, answeredBy: studioMac)
     #expect(await step == .late)
     visit.disconnect()
@@ -134,7 +135,7 @@ struct VisitClockTests {
     let studioMac = AnsweringMac(mac)
     try await studioMac.showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.untilSession(asleepBeside: Motion.connectingDelay)
     clock.advance(by: Motion.connectingDelay)
     return (front, visit, studioMac)
   }
