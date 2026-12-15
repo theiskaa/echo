@@ -11,7 +11,8 @@ import EchoWire
 ///
 /// With Save Energy off, Low Power Mode and Low Data Mode change nothing and the screen keeps its usual time. Heat
 /// still caps, as the system slows a hot device anyway and the cap is what keeps it from getting hotter, and from
-/// warm the picture's note says why.
+/// warm the picture's note says why. A device whose screen Echo doesn't keep lit, as a Mac's, which the system keeps
+/// awake while the picture shows, gives no quiet times, and its screen never sleeps sooner.
 ///
 /// The caps and the hot screen's minute are unmeasured: what each saves, and what it costs a typed letter. At 30 the
 /// device decodes and draws half the frames of a moving screen.
@@ -26,9 +27,9 @@ package enum SavingRule {
   /// - Parameters:
   ///   - facts: What the device says of itself, and whether the person lets Echo save.
   ///   - heat: The heat step held (``HeatSteps``).
-  ///   - quiet: How long the device's screen stays lit for a still picture.
+  ///   - quiet: How long the device's screen stays lit for a still picture; nil where Echo doesn't keep it lit.
   /// - Returns: The steps to take.
-  package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet) -> Saving {
+  package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet?) -> Saving {
     let asked = facts.saveEnergy
     let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
     let cap: FrameCap =
@@ -37,12 +38,15 @@ package enum SavingRule {
       case .warm: .thirty
       case .fair, .cool: inMode ? modeCap : .sixty
       }
-    var lit = quiet.usual
-    if asked, facts.lowPowerMode {
-      lit = min(lit, quiet.lowPower)
-    }
-    if asked, heat == .hot {
-      lit = min(lit, hotQuietAfter)
+    let lit = quiet.map { quiet in
+      var lit = quiet.usual
+      if asked, facts.lowPowerMode {
+        lit = min(lit, quiet.lowPower)
+      }
+      if asked, heat == .hot {
+        lit = min(lit, hotQuietAfter)
+      }
+      return lit
     }
     let reason = strongestReason(facts, heat: heat)
     let note: SavingShown.Note? =
@@ -95,10 +99,12 @@ package enum SavingRule {
     _ facts: SavingFacts,
     heat: Heat,
     cap: FrameCap,
-    quiet: Duration,
+    quiet: Duration?,
     reason: SavingReason?
   ) -> String {
-    let steps = "at most \(cap.rawValue) pictures a second, the screen sleeps \(quiet.components.seconds) s after"
+    let screen =
+      quiet.map { "the screen sleeps \($0.components.seconds) s after" } ?? "the screen as the system keeps it"
+    let steps = "at most \(cap.rawValue) pictures a second, \(screen)"
     let why = reason.map { "for \($0)" } ?? "for nothing"
     let device = [
       "heat \(facts.heat) held at \(heat)",
