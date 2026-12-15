@@ -12,12 +12,15 @@ extension Visit {
 
   // What the visit shows now, its files drawn in. What its links carried is read only where the stats card shows it.
   var current: ViewerChromeState {
-    let chrome = ViewerPresenter.chrome(
-      state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
-        self?.carried ?? .zero
-      }
+    let facts = state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
+      self?.carried ?? .zero
+    }
+    return ViewerPresenter.files(
+      ViewerPresenter.chrome(facts),
+      files?.shown ?? FilesShown(),
+      control: state.watched?.control ?? .allowed,
+      here: facts.here
     )
-    return ViewerPresenter.files(chrome, files?.shown ?? FilesShown(), control: state.watched?.control ?? .allowed)
   }
 
   // Draws the visit as it is now, with the person's choices as they are now.

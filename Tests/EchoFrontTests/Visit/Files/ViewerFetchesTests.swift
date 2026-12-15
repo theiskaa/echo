@@ -19,8 +19,12 @@ struct ViewerFetchesTests {
     return FetchReport(offered, stage: stage)
   }
 
-  private static func card(_ report: FetchReport, control: ControlLeave = .allowed) -> CornerCardState {
-    ViewerPresenter.fetch(report, from: "work", control: control)
+  private static func card(
+    _ report: FetchReport,
+    here: Here = .mac,
+    control: ControlLeave = .allowed
+  ) -> CornerCardState {
+    ViewerPresenter.fetch(report, from: "work", here: here, control: control)
   }
 
   @Test("the card says getting, with a percent, then copied")
@@ -34,7 +38,7 @@ struct ViewerFetchesTests {
     #expect(picture.line == ViewerWords.gettingFrom("Picture.png", items: 1, picture: true, from: "work"))
     let landed = FileLanding(outcome: .onClipboard, name: "a.mov")
     let done = Self.card(try Self.report(.ended(.landed(landed))))
-    #expect(done.line == ViewerWords.copiedFrom("work"))
+    #expect(done.line == ViewerWords.copiedFrom("work", here: .mac))
     #expect(done.mark == .done)
   }
 
@@ -131,7 +135,8 @@ struct ViewerFetchesTests {
       ViewerPresenter.files(
         chrome,
         FilesShown(transfer: transfer, fetch: fetch, fetchFirst: fetchFirst),
-        control: .allowed
+        control: .allowed,
+        here: .mac
       )
       .transfer?
       .line
@@ -141,5 +146,38 @@ struct ViewerFetchesTests {
     // With no transfer shown, the fetch shows whichever began last; with no fetch, never.
     #expect(ViewerPresenter.showsFetch(FilesShown(fetch: fetch)))
     #expect(!ViewerPresenter.showsFetch(FilesShown(transfer: transfer, fetchFirst: true)))
+  }
+
+  @Test("a Mac's card speaks of this Mac, Finder and ⌘V, and an iPhone's or iPad's of the device itself and Files")
+  func eachDeviceItsOwn() throws {
+    let onClipboard = FileLanding(outcome: .onClipboard, name: "Picture.png")
+    let landed = try Self.report(.ended(.landed(onClipboard)), picture: true)
+    #expect(Self.card(landed, here: .mac).line == "Copied from work. Press ⌘V to paste.")
+    #expect(Self.card(landed, here: .iPhone).line == "Copied from work to this iPhone's clipboard.")
+    #expect(Self.card(landed, here: .iPad).line == "Copied from work to this iPad's clipboard.")
+    let shown = try Self.report(.ended(.landed(FileLanding(outcome: .shown, name: "a.mov"))))
+    #expect(Self.card(shown, here: .mac).line == "Shown in Finder")
+    #expect(Self.card(shown, here: .iPhone).line == "In Files")
+    let cancelled = try Self.report(.ended(.failed(.cancelled)))
+    #expect(Self.card(cancelled, here: .iPad).line == "Cancelled. Nothing was kept on this iPad.")
+    let noFolder = try Self.report(.ended(.refused(.cantUseFolder)))
+    #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn't save a.mov. Nothing was kept.")
+    let noRoom = try Self.report(.ended(.refused(.noRoom)))
+    #expect(Self.card(noRoom, here: .mac).line == "This Mac has no room for 1.2 GB. Nothing was brought.")
+  }
+
+  @Test("every way a fetch can end says the device it came to on an iPhone, never this Mac or Finder")
+  func noMacWordsOnAPhone() throws {
+    let ends: [FileEnd] = [
+      .landed(FileLanding(outcome: .onClipboard, name: "a.mov")),
+      .landed(FileLanding(outcome: .shown, name: "a.mov")),
+      .refused(.noRoom), .refused(.cantUseFolder), .failed(.cancelled), .failed(.couldntWrite),
+    ]
+    for end in ends {
+      let card = Self.card(try Self.report(.ended(end)), here: .iPhone)
+      let words = card.line + (card.detail ?? "")
+      #expect(!words.contains("this Mac") && !words.contains("This Mac") && !words.contains("Finder"), "\(end)")
+      #expect(!words.contains("⌘V"), "\(end)")
+    }
   }
 }

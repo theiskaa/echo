@@ -44,7 +44,7 @@ struct ViewerFilesTests {
   }
 
   private func dragged(_ chrome: ViewerChromeState, _ control: ControlLeave = .allowed) -> ViewerChromeState {
-    ViewerPresenter.files(chrome, FilesShown(dragging: true), control: control)
+    ViewerPresenter.files(chrome, FilesShown(dragging: true), control: control, here: .mac)
   }
 
   @Test("a drag over the picture is taken in every state exactly where input reaches the Mac")
@@ -63,7 +63,10 @@ struct ViewerFilesTests {
         }
       }
     }
-    let taken = cases.map { ViewerPresenter.files($0, FilesShown(dragging: true), control: .allowed).dropping }
+    let taken = cases.map {
+      ViewerPresenter.files($0, FilesShown(dragging: true), control: .allowed, here: .mac)
+        .dropping
+    }
     #expect(taken == cases.map(InputRoute.reaches))
     #expect(taken.filter { $0 }.count == 1)
   }
@@ -183,9 +186,10 @@ struct ViewerFilesTests {
   func onlyWithPicture() {
     var locked = chrome(.controlling, control: .locked)
     let report = TransferReport(name: "a", count: 1, stage: .reading)
-    locked = ViewerPresenter.files(locked, FilesShown(transfer: report), control: .allowed)
+    locked = ViewerPresenter.files(locked, FilesShown(transfer: report), control: .allowed, here: .mac)
     #expect(locked.transfer == nil)
-    let shown = ViewerPresenter.files(chrome(.controlling), FilesShown(getting: "IMG.heic"), control: .allowed)
+    let getting = FilesShown(getting: "IMG.heic")
+    let shown = ViewerPresenter.files(chrome(.controlling), getting, control: .allowed, here: .mac)
     #expect(shown.transfer?.line == ViewerWords.getting("IMG.heic"))
   }
 

@@ -14,8 +14,14 @@ extension ViewerPresenter {
   ///   - chrome: The chrome without them.
   ///   - files: What the visit's files show now.
   ///   - control: Whether the other Mac lets this one control it.
+  ///   - here: The device the visit is on.
   /// - Returns: The chrome.
-  static func files(_ chrome: ViewerChromeState, _ files: FilesShown, control: ControlLeave) -> ViewerChromeState {
+  static func files(
+    _ chrome: ViewerChromeState,
+    _ files: FilesShown,
+    control: ControlLeave,
+    here: Here
+  ) -> ViewerChromeState {
     var state = chrome
     if files.dragging, state.hasPicture, state.message == nil {
       // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act.
@@ -29,7 +35,7 @@ extension ViewerPresenter {
     if let getting = files.getting {
       state.transfer = CornerCardState(line: ViewerWords.getting(getting), mark: .going)
     } else if let fetch = files.fetch, showsFetch(files) {
-      state.transfer = Self.fetch(fetch, from: chrome.name, control: control)
+      state.transfer = Self.fetch(fetch, from: chrome.name, here: here, control: control)
     } else if let transfer = files.transfer, shows(transfer) {
       state.transfer = Self.transfer(transfer, to: chrome.name, control: control)
     }
