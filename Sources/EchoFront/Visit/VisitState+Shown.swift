@@ -70,7 +70,7 @@ extension VisitState {
   ///   - facts: This device's name and the person's choices, as they are now.
   ///   - canDownload: Whether a newer Echo can be got here.
   ///   - carried: Reads what the visit's links have carried, only where the stats card shows it.
-  /// - Returns: The facts.
+  /// - Returns: The facts, the visit's data among them only where the device saves, as a Mac shows none of it.
   func chromeFacts(
     _ facts: VisitFacts,
     canDownload: Bool,
@@ -95,7 +95,7 @@ extension VisitState {
       keysCapped: facts.shortcut.capped,
       canDownload: canDownload,
       saving: facts.saving,
-      carried: carried
+      carried: facts.saving == nil ? nil : carried
     )
   }
 

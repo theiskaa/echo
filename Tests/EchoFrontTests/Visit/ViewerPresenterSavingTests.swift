@@ -159,10 +159,11 @@ struct ViewerPresenterSavingTests {
     #expect(lines.last == StatsLine(label: "This visit", value: "38 MB"))
   }
 
-  @Test("what the visit carried is read only where the stats card shows it: once with the stats on where it saves")
+  @Test("what the visit carried is read only where the stats card shows it, once for each card drawn")
   func carriedReadOnlyWhenShown() {
     var reads = 0
     var facts = ChromeFacts.sample(.connected(.sample()), here: .iPad)
+    facts.saving = saving(.lowDataMode)
     facts.carried = {
       reads += 1
       return .zero
@@ -171,13 +172,43 @@ struct ViewerPresenterSavingTests {
     #expect(reads == 0)
     facts.showsStats = true
     _ = ViewerPresenter.chrome(facts)
-    #expect(reads == 0)
-    facts.saving = saving(.lowDataMode)
-    _ = ViewerPresenter.chrome(facts)
     #expect(reads == 1)
     facts.showsStats = false
     _ = ViewerPresenter.chrome(facts)
     #expect(reads == 1)
+  }
+
+  @Test("with no reader the card has no line for the visit's data, and a reader that measured none says so")
+  func unavailableIsNotZero() {
+    var facts = ChromeFacts.sample(.connected(.sample()), here: .iPad)
+    facts.saving = saving(.lowDataMode)
+    facts.showsStats = true
+    let unread = ViewerPresenter.chrome(facts)
+      .statsLines
+    let labels = unread.map(\.label)
+    #expect(!labels.contains(ViewerWords.thisVisit))
+    #expect(unread.last == StatsLine(label: "Saving", value: "Low Data Mode is on"))
+    facts.carried = { .zero }
+    let none = ViewerPresenter.chrome(facts)
+      .statsLines
+    #expect(none.count == unread.count + 1)
+    #expect(none.last == StatsLine(label: "This visit", value: "Zero KB"))
+  }
+
+  @Test("the visit's data shows where the device saves, and not on a Mac, which saves nothing")
+  func carriedWhereItSaves() {
+    let mac = VisitFacts(
+      name: "Home",
+      here: .mac,
+      looks: MacLooks(),
+      showsStats: true,
+      shortcut: ControlShortcut(keyCode: 53, character: "⎋", modifiers: .command)
+    )
+    var iPad = mac
+    (iPad.here, iPad.saving) = (.iPad, saving(.lowDataMode))
+    let state = VisitState()
+    #expect(state.chromeFacts(mac, canDownload: false) { .zero }.carried == nil)
+    #expect(state.chromeFacts(iPad, canDownload: false) { .zero }.carried != nil)
   }
 
   @Test("a hot iPad says so at the picture's foot, under a note already there")
