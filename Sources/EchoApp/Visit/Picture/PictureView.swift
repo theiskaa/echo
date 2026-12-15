@@ -5,7 +5,9 @@ import EchoWire
 import QuartzCore
 
 /// The view the shared Mac's picture is drawn in: backed by a `CAMetalLayer` whose drawable follows its pixels, and
-/// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key.
+/// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key. While input is
+/// taken, this Mac's pointer over the picture takes the shape of the other Mac's, which leaves its own out of the
+/// picture for a viewer that controls; otherwise it is the arrow.
 final class PictureView: NSView {
   let metalLayer = CAMetalLayer()
   /// Where the visit's input goes, while a visit shows.
@@ -21,7 +23,22 @@ final class PictureView: NSView {
         glide.stop()
         drag.interrupt()
       }
+      if isTakingInput != oldValue {
+        showPointer()
+      }
     }
+  }
+  /// The other Mac's pointer's shape, as it last said: the arrow until it says, and as a visit begins and ends.
+  var pointerShape = PointerShape.arrow {
+    didSet {
+      if pointerShape != oldValue {
+        showPointer()
+      }
+    }
+  }
+  /// The shape this Mac's pointer has over the picture: the other Mac's while input is taken, else the arrow.
+  var shownPointer: PointerShape {
+    isTakingInput ? pointerShape : .arrow
   }
   /// Whether the picture is at 100%, larger than its scroll view: near an edge while controlling, it moves.
   var isScrolling = false {
@@ -137,12 +154,19 @@ final class PictureView: NSView {
     for area in trackingAreas {
       removeTrackingArea(area)
     }
-    let options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect]
+    let options: NSTrackingArea.Options = [
+      .mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect,
+    ]
     addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
+  }
+
+  override func cursorUpdate(with event: NSEvent) {
+    shownPointer.cursor.set()
   }
 
   override func mouseMoved(with event: NSEvent) {
     move(event)
+    showPointer()
   }
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
@@ -181,6 +205,10 @@ final class PictureView: NSView {
 
   override func mouseExited(with event: NSEvent) {
     glide.stop()
+    // The other Mac's shape stays over its picture alone.
+    if shownPointer != .arrow {
+      NSCursor.arrow.set()
+    }
   }
 
   override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -323,6 +351,19 @@ final class PictureView: NSView {
       glide.follow(point, inWindow: event.locationInWindow)
     }
     sendPointer(at: point)
+  }
+
+  // This Mac's pointer takes the shape shown, while it is over the part of the picture that can be seen, in the key
+  // window: a shape that changes as the pointer rests, or control starting or stopping, shows without a move.
+  private func showPointer() {
+    guard let window = hostWindow(), window.isKeyWindow else {
+      return
+    }
+    let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    let seen = area.intersection(visibleRect)
+    if seen.contains(point) {
+      shownPointer.cursor.set()
+    }
   }
 
   private func sendPointer(at point: CGPoint) {

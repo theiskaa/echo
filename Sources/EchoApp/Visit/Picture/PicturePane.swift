@@ -51,6 +51,13 @@ final class PicturePane: NSView {
     input.controlling
   }
 
+  /// The other Mac's pointer's shape, as it last said, which this Mac's pointer takes over the picture while
+  /// controlling: the arrow between visits.
+  var pointerShape: PointerShape {
+    get { picture.pointerShape }
+    set { picture.pointerShape = newValue }
+  }
+
   /// How a held key repeats: the other Mac's own, as it said.
   var keyRepeat: KeyRepeatPace {
     get { input.pace }
@@ -133,6 +140,7 @@ final class PicturePane: NSView {
     covered = false
     scale = .fit
     picture.isScrolling = false
+    picture.pointerShape = .arrow
     drawn = nil
     note.newVisit()
     card.show(nil, primary: {}, cancel: {})
@@ -148,6 +156,7 @@ final class PicturePane: NSView {
   /// Metal layer whose contents were set by hand shows no drawable presented to it after.
   func end() {
     input.end()
+    picture.pointerShape = .arrow
     chrome = nil
     note.pictureGone()
     display = nil

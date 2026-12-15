@@ -30,8 +30,9 @@ package struct VisitSurface: Sendable {
   /// The other Mac offered what its drag carries: a drag of it begins here, which starts the fetch once a place takes
   /// the drop.
   package var dragOut: @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void
-  /// The other Mac's pointer's shape, for a front end that draws the pointer itself, as fingers on glass leave no
-  /// pointer of the device's own; nil where the device's pointer shows the other Mac's own.
+  /// The other Mac's pointer's shape, which it leaves out of the picture for a viewer that controls: for a front end
+  /// that draws the pointer itself, as fingers on glass leave no pointer of the device's own, or gives its own pointer
+  /// that shape, as a Mac does; nil for none.
   package var pointerShape: (@MainActor @Sendable (PointerShape) -> Void)?
   /// Where the other Mac's focus is, for a front end whose on-screen keyboard follows the other Mac's text fields; nil
   /// where the device's own keyboard types, as on a Mac.
@@ -62,7 +63,7 @@ package struct VisitSurface: Sendable {
   ///   - endDrag: Ends a drag out.
   ///   - dragOut: Begins a drag out.
   ///   - keyRepeat: Takes how the other Mac repeats a held key.
-  ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
+  ///   - pointerShape: Shows the other Mac's pointer's shape; nil for none.
   ///   - focus: Hears the other Mac's focus; nil, as on a Mac, for none.
   ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
   package init(
