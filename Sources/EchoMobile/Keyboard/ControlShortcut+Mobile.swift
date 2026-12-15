@@ -23,10 +23,4 @@ nonisolated extension ControlShortcut {
     let all = kept + screenshots
     return Set(all.map { KeyChord(keyCode: $0.code, modifiers: $0.modifiers) })
   }()
-
-  /// Why the shortcut can't take control on iOS, or nil when it can: also when it is one of the keys of the menu items
-  /// only iOS has.
-  var refusal: Refusal? {
-    refusal(kept: Self.iOSKept, ownKeys: MobileMenuKeys.chords)
-  }
 }

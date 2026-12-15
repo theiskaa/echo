@@ -124,7 +124,7 @@ struct PreferencesTests {
   }
 
   // The file macOS would keep the choices in, holding `values`, in a folder of the test's own.
-  private static func saved(_ values: [String: Any]) throws -> URL {
+  static func saved(_ values: [String: Any]) throws -> URL {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

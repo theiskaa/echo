@@ -17,12 +17,10 @@ import Observation
 /// said its tailnet has.
 @Observable
 final class MobilePreferences {
-  nonisolated private enum Key {
+  private enum Key {
     static let name = "name"
-    static let lastOpened = "lastOpened"
     static let choice = "choice"
     static let left = "left"
-    static let controlShortcut = "controlShortcut"
     static let remaps = "remaps"
     static let switchHints = "switchHints"
     static let showsKeys = "showsKeys"
@@ -34,13 +32,10 @@ final class MobilePreferences {
     static let pointingDefault = "pointingDefault"
     static let lines = "typingLines"
     static let gestureTip = "gestureTip"
-    static let saveEnergy = "saveEnergy"
-    static let macLooks = "macLooks"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
-    static let zoomsToType = "zoomsToType"
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
     static let trackpadLesson = "trackpadLessonDone"
@@ -55,6 +50,10 @@ final class MobilePreferences {
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let kind: DeviceKind
 
+  /// The choices the Mac keeps alike: when each Mac was last opened, the Macs' names and icons, Save Energy, Zoom to
+  /// Type and the control shortcut.
+  let shared: SharedPreferences
+
   /// This device's name as the person typed it; nil, or nothing but spaces, keeps its kind's own name.
   var name: String? {
     didSet { defaults.set(name, forKey: Key.name) }
@@ -62,7 +61,8 @@ final class MobilePreferences {
 
   /// When each Mac was last opened from this device, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
-    didSet { defaults.keep(moments: lastOpened, forKey: Key.lastOpened) }
+    get { shared.lastOpened }
+    set { shared.lastOpened = newValue }
   }
 
   /// The row chosen in the window and which column is in front, kept as they change: iOS may end Echo in the
@@ -79,7 +79,8 @@ final class MobilePreferences {
 
   /// The shortcut that takes control and gives it back: ⌘/ unless the person picked another.
   var controlShortcut: ControlShortcut {
-    didSet { defaults.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
+    get { shared.controlShortcut }
+    set { shared.controlShortcut = newValue }
   }
 
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling: on unless the person turned it off.
@@ -150,14 +151,15 @@ final class MobilePreferences {
   /// Whether Echo saves energy while Low Power Mode or Low Data Mode is on, as Settings' Save Energy says: on unless
   /// the person turned it off.
   var saveEnergy: Bool {
-    didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) }
+    get { shared.saveEnergy }
+    set { shared.saveEnergy = newValue }
   }
 
   /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this device's own is
   /// its name (``looks``).
   var macLooks: MacLooks {
-    // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
-    didSet { defaults.keep(macLooks, forKey: Key.macLooks) }
+    get { shared.macLooks }
+    set { shared.macLooks = newValue }
   }
 
   /// The keys row as the person arranged it and their own shortcuts, kept as one value; the standard row until they
@@ -187,7 +189,8 @@ final class MobilePreferences {
   /// Whether the picture zooms in as Echo's keyboard comes over text too small to type into and keeps the caret in
   /// sight, as Settings' Zoom to Type says: on unless the person turned it off.
   var zoomsToType: Bool {
-    didSet { defaults.set(zoomsToType, forKey: Key.zoomsToType) }
+    get { shared.zoomsToType }
+    set { shared.zoomsToType = newValue }
   }
 
   /// How fast Trackpad mode's pointer goes, as the person set it in Settings › Touch: the standard until they move it.
@@ -226,22 +229,16 @@ final class MobilePreferences {
     self.kind = kind
     defaults.register(
       defaults: [
-        Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true,
-        Key.typingZoom: Self.firstTypingZoom, Key.zoomsToType: true,
+        Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
         Key.trackingSpeed: TrackingSpeed.standard.rawValue,
       ]
     )
+    shared = SharedPreferences(.live(defaults), defaults: .mobile)
     name = defaults.string(forKey: Key.name)
-    let macs = Self.keptMacs(in: defaults)
-    lastOpened = macs.lastOpened
     let kept = defaults.string(forKey: Key.choice)
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
     left = defaults.string(forKey: Key.left)
       .flatMap(StageLeft.init(rawValue:))
-    // One that no longer reads, or that is refused now, is ⌘/.
-    controlShortcut =
-      defaults.kept(ControlShortcut.self, forKey: Key.controlShortcut)
-      .flatMap { $0.refusal == nil ? $0 : nil } ?? .standard
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
     // The switch it once was reads as its number, off as Automatically and on as Always.
@@ -258,11 +255,9 @@ final class MobilePreferences {
     lines = Set(defaults.stringArray(forKey: Key.lines) ?? [])
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     trackpadLessonDone = defaults.bool(forKey: Key.trackpadLesson)
-    saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     typingZoom = defaults.double(forKey: Key.typingZoom)
-    zoomsToType = defaults.bool(forKey: Key.zoomsToType)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     dragLock = defaults.bool(forKey: Key.dragLock)
     padPlaces = PadPlacesState(
@@ -271,19 +266,8 @@ final class MobilePreferences {
     )
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = defaults.kept(forKey: Key.zooms) ?? [:]
-    macLooks = macs.looks
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
-  }
-
-  /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:
-  /// nothing is registered or written. Looks from another version that no longer read are dropped: each Mac shows its
-  /// own name and icon again.
-  ///
-  /// - Parameter defaults: Where they are kept.
-  /// - Returns: The looks, and when each Mac was last opened, by its paired key or else its address.
-  nonisolated static func keptMacs(in defaults: UserDefaults) -> (looks: MacLooks, lastOpened: [String: Date]) {
-    (defaults.kept(forKey: Key.macLooks) ?? MacLooks(), defaults.keptMoments(forKey: Key.lastOpened))
   }
 
   /// The choices for the keys that go to the Mac.

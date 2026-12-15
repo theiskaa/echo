@@ -16,7 +16,7 @@ struct ControlShortcutMobileTests {
     ]
     for (code, character, modifiers) in kept {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
-      #expect(shortcut.refusal == ControlShortcut.Refusal.systemKeeps)
+      #expect(Self.refusal(shortcut) == ControlShortcut.Refusal.systemKeeps)
     }
   }
 
@@ -25,9 +25,9 @@ struct ControlShortcutMobileTests {
     let slash = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
     #expect(ControlShortcut.standard == slash)
     #expect(ControlShortcut.standard.shown == "⌘/")
-    #expect(ControlShortcut.standard.refusal == nil)
+    #expect(Self.refusal(.standard) == nil)
     let grave = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
-    #expect(grave.refusal == nil)
+    #expect(Self.refusal(grave) == nil)
   }
 
   @Test("⌘+, ⌘= and ⌘− zoom the picture, so they are Echo's own and refused as the control shortcut")
@@ -44,7 +44,7 @@ struct ControlShortcutMobileTests {
     ]
     for (code, character, modifiers) in own {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
-      #expect(shortcut.refusal == ControlShortcut.Refusal.echoUses)
+      #expect(Self.refusal(shortcut) == ControlShortcut.Refusal.echoUses)
       let typed = ShortcutTyped.of(
         keyCode: code,
         character: character,
@@ -54,5 +54,10 @@ struct ControlShortcutMobileTests {
       )
       #expect(typed == .refused(shortcut, .echoUses))
     }
+  }
+
+  // Why iOS refuses a shortcut as the control shortcut, as it reads the one kept.
+  private static func refusal(_ shortcut: ControlShortcut) -> ControlShortcut.Refusal? {
+    shortcut.refusal(kept: PreferenceDefaults.mobile.systemKeeps, ownKeys: PreferenceDefaults.mobile.ownKeys)
   }
 }

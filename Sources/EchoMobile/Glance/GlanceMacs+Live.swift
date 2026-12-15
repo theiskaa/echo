@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import EchoLink
   import Foundation
 
@@ -8,7 +9,7 @@
     /// nothing is signed or written, and nothing goes on the network. Before the device's first unlock since it
     /// started, when the Keychain says nothing, there are no Macs.
     static let live = GlanceMacs {
-      let kept = MobilePreferences.keptMacs(in: .standard)
+      let kept = SharedPreferences.keptMacs(in: .standard)
       return GlanceList.macs(paired: PairedMacsStore.kept(), looks: kept.looks, lastOpened: kept.lastOpened)
     }
   }

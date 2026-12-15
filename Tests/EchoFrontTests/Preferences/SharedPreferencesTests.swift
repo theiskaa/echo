@@ -1,0 +1,72 @@
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoFront
+
+@MainActor
+struct SharedPreferencesTests {
+  // First values unlike either front end's, so a value read can only have come from them.
+  private static let firsts = PreferenceDefaults(
+    saveEnergy: false,
+    zoomsToType: true,
+    controlShortcut: ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command]),
+    systemKeeps: [KeyChord(keyCode: KeyCode.c, modifiers: [.control, .option])],
+    ownKeys: [MenuChord("d", [.control, .option])]
+  )
+
+  @Test("each choice reads as the first values given until the person makes it, and reading writes nothing")
+  func firstValues() throws {
+    let suite = try TestDefaults()
+    let preferences = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
+    #expect(!preferences.saveEnergy)
+    #expect(preferences.zoomsToType)
+    #expect(preferences.controlShortcut == Self.firsts.controlShortcut)
+    #expect(preferences.macLooks == MacLooks())
+    #expect(preferences.lastOpened.isEmpty)
+    #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
+  }
+
+  @Test("choices made are read back over the first values")
+  func madeChoices() throws {
+    let suite = try TestDefaults()
+    let first = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
+    let chosen = ControlShortcut(keyCode: KeyCode.b, character: "b", modifiers: [.control, .option])
+    first.saveEnergy = true
+    first.zoomsToType = false
+    first.controlShortcut = chosen
+    let again = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
+    #expect(again.saveEnergy)
+    #expect(!again.zoomsToType)
+    #expect(again.controlShortcut == chosen)
+  }
+
+  @Test("a control shortcut kept that the system keeps, or one of Echo's menus answers, reads as the first one")
+  func refusedShortcut() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let first = SharedPreferences(store, defaults: Self.firsts)
+    first.controlShortcut = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    #expect(SharedPreferences(store, defaults: Self.firsts).controlShortcut == Self.firsts.controlShortcut)
+    first.controlShortcut = ControlShortcut(keyCode: KeyCode.d, character: "d", modifiers: [.control, .option])
+    #expect(SharedPreferences(store, defaults: Self.firsts).controlShortcut == Self.firsts.controlShortcut)
+  }
+
+  @Test("what is kept for the Macs reads the same with no window as the window keeps it, and nothing until then")
+  func keptMacs() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    #expect(SharedPreferences.keptMacs(in: store).looks == MacLooks())
+    #expect(SharedPreferences.keptMacs(in: store).lastOpened.isEmpty)
+    let preferences = SharedPreferences(store, defaults: Self.firsts)
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk", icon: .iMac), for: "key c3R1ZGlv")
+    preferences.macLooks = looks
+    let opened = Date(timeIntervalSinceReferenceDate: 786_000_000)
+    preferences.lastOpened["key c3R1ZGlv"] = opened
+    let kept = SharedPreferences.keptMacs(in: store)
+    #expect(kept.looks == looks)
+    #expect(kept.lastOpened == ["key c3R1ZGlv": opened])
+  }
+}

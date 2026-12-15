@@ -1,0 +1,83 @@
+import Foundation
+import Observation
+
+/// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
+/// launches and updates: when each Mac was last opened, the names and icons chosen for the Macs, Save Energy, Zoom to
+/// Type and the control shortcut. Each front end gives its own first values.
+@MainActor
+@Observable
+package final class SharedPreferences {
+  nonisolated private enum Key {
+    static let lastOpened = "lastOpened"
+    static let macLooks = "macLooks"
+    static let saveEnergy = "saveEnergy"
+    static let zoomsToType = "zoomsToType"
+    static let controlShortcut = "controlShortcut"
+  }
+
+  @ObservationIgnored private let store: PreferenceStore
+
+  /// When each Mac was last opened from this device, by its paired key or else its address, which its page says.
+  package var lastOpened: [String: Date] {
+    didSet { store.keep(moments: lastOpened, forKey: Key.lastOpened) }
+  }
+
+  /// The names and icons the person chose for this device and the Macs, by each Mac's ``ListedMac/choiceID``.
+  package var macLooks: MacLooks {
+    // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
+    didSet { store.keep(macLooks, forKey: Key.macLooks) }
+  }
+
+  /// Whether Echo saves energy while Low Power Mode or Low Data Mode is on, as Settings' Save Energy says.
+  package var saveEnergy: Bool {
+    didSet { store.set(saveEnergy, forKey: Key.saveEnergy) }
+  }
+
+  /// Whether typing into text too small to read zooms the picture in about where the person types, as Settings' Zoom
+  /// to Type says.
+  package var zoomsToType: Bool {
+    didSet { store.set(zoomsToType, forKey: Key.zoomsToType) }
+  }
+
+  /// The shortcut that takes control and gives it back.
+  package var controlShortcut: ControlShortcut {
+    // One that can't be written is the first one again at the next launch; the shortcut chosen works meanwhile.
+    didSet { store.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
+  }
+
+  /// Reads the choices, each as `defaults` says until the person makes it. Reading writes nothing.
+  ///
+  /// - Parameters:
+  ///   - store: Where they are kept.
+  ///   - defaults: The front end's first values, and the keys a kept control shortcut can't be.
+  package init(_ store: PreferenceStore, defaults: PreferenceDefaults) {
+    self.store = store
+    let macs = Self.keptMacs(in: store)
+    lastOpened = macs.lastOpened
+    macLooks = macs.looks
+    saveEnergy = Self.isOn(Key.saveEnergy, in: store, first: defaults.saveEnergy)
+    zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
+    // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
+    controlShortcut =
+      store.kept(ControlShortcut.self, forKey: Key.controlShortcut)
+      .flatMap { $0.refusal(kept: defaults.systemKeeps, ownKeys: defaults.ownKeys) == nil ? $0 : nil }
+      ?? defaults.controlShortcut
+  }
+
+  /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:
+  /// nothing is written. Looks from another version that no longer read are dropped: each Mac shows its own name and
+  /// icon again.
+  ///
+  /// - Parameter store: Where they are kept.
+  /// - Returns: The looks, and when each Mac was last opened, by its paired key or else its address.
+  nonisolated package static func keptMacs(in store: PreferenceStore) -> (
+    looks: MacLooks, lastOpened: [String: Date]
+  ) {
+    (store.kept(forKey: Key.macLooks) ?? MacLooks(), store.keptMoments(forKey: Key.lastOpened))
+  }
+
+  // The switch kept, or else registered, under a key; `first` when there is neither.
+  private static func isOn(_ key: String, in store: PreferenceStore, first: Bool) -> Bool {
+    store.object(forKey: key) == nil ? first : store.bool(forKey: key)
+  }
+}
