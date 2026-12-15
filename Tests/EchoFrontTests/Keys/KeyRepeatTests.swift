@@ -218,4 +218,14 @@ struct KeyRepeatTests {
     #expect(repeats.fire(at: .seconds(1)) == nil)
     #expect(repeats.next == .microseconds(1_083_331))
   }
+
+  @Test("on a Mac keyboard command right, home and delete repeat while held, and control D goes once")
+  func macKeyboardTable() throws {
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, .command)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.home)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.home, .command)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete)))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control)))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.forwardDelete, .control)))
+  }
 }

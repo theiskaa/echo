@@ -357,6 +357,35 @@ struct StageKeysTests {
     )
   }
 
+  @Test(
+    "on a hardware keyboard control D, home and delete repeat while held, and command right goes once",
+    arguments: [
+      (0x07, 1 << 18, "d", true), (0x4A, 0, "", true), (0x2A, 0, "", true), (0x4F, 1 << 20, "", false),
+      (0x4F, 1 << 17, "", true),
+    ]
+  )
+  func hardwareTable(usage: Int, flags: Int, characters: String, repeats: Bool) async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(.test(usage, flags, characters))
+    await settle(turns: 100)
+    #expect(clock.sleeping == (repeats ? 1 : 0))
+    _ = keys.ended(.test(usage, flags, characters))
+    await eventually { clock.sleeping == 0 }
+  }
+
+  @Test("a hardware option tab remapped to command tab goes once however long it is held")
+  func remappedGoesOnce() async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(.test(leftOption, option))
+    _ = keys.began(.test(tab, option, "\t"))
+    await settle(turns: 100)
+    #expect(clock.sleeping == 0)
+  }
+
   @Test("⌘ let go just before the scene resigned tells the switch line, once a leaving")
   func switchLineFromCommand() {
     let (keys, _) = stage()

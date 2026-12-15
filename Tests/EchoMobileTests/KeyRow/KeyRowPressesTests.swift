@@ -405,4 +405,28 @@ struct KeyRowPressesTests {
       ]
     )
   }
+
+  @Test("on the row command right, control D and home go once while held, and delete repeats")
+  func rowTable() throws {
+    #expect(!KeyRowPresses.repeats(try key(KeyCode.right, true, .command)))
+    #expect(!KeyRowPresses.repeats(try key(KeyCode.d, true, .control)))
+    #expect(!KeyRowPresses.repeats(try key(KeyCode.d, true)))
+    #expect(!KeyRowPresses.repeats(try key(KeyCode.home, true)))
+    #expect(KeyRowPresses.repeats(try key(KeyCode.delete, true)))
+    #expect(KeyRowPresses.repeats(try key(KeyCode.delete, true, [.control, .option, .shift])))
+    #expect(!KeyRowPresses.repeats(try key(KeyCode.delete, true, .command)))
+  }
+
+  @Test("the keys the row repeats are the keys its faces say repeat, each by its code")
+  func rowRepeatsMatchFaces() throws {
+    let keys: [KeyRowKey] = [
+      .escape, .tab, .space, .returnKey, .delete, .left, .right, .up, .down, .forwardDelete, .home, .end, .pageUp,
+      .pageDown,
+    ]
+    let numbers = 1...19
+    for rowKey in keys + numbers.map(KeyRowKey.function) {
+      let code = try #require(KeyRowPresses.code(rowKey))
+      #expect(KeyRowPresses.repeats(try key(code, true)) == rowKey.repeats)
+    }
+  }
 }

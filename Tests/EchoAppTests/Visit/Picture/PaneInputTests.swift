@@ -378,6 +378,23 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("on a Mac viewer command right held repeats, and control D held goes once")
+  func macTable() async throws {
+    let (routing, recorder, clock) = try controlling()
+    let endOfLine = try #require(Key(code: KeyCode.right, down: true, modifiers: .command))
+    routing.caught(endOfLine, isPaste: false)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(225))
+    await eventually { recorder.all.filter { $0 == .key(endOfLine) }.count == 2 }
+    let controlD = try #require(Key(code: KeyCode.d, down: true, modifiers: .control))
+    routing.caught(controlD, isPaste: false)
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: .seconds(1))
+    await settle(turns: 100)
+    #expect(recorder.all.filter { $0 == .key(controlD) }.count == 1)
+    routing.end()
+  }
+
   @Test("a key held as the visit ends never comes up on the Mac of the next visit")
   func heldAcrossVisits() throws {
     let (routing, _, _) = try controlling()
