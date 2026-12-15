@@ -205,6 +205,14 @@ extension Visit {
     }
   }
 
+  /// Hears the other Mac's sound, or mutes it, as a press of the speaker over the picture does now; nothing while no
+  /// speaker shows.
+  package func toggleSound() {
+    if let hears = current.sound?.pressHears {
+      send(.wantSound(hears))
+    }
+  }
+
   /// Shows or hides the stats over the picture.
   package func toggleStats() {
     state.toggleStats()

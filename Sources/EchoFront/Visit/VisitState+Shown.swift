@@ -122,7 +122,7 @@ extension VisitState {
   }
 
   /// What the View menu shows of the visit: as the window shows it, so watch-only is watching, and a paused picture is
-  /// controlling only while control comes back with it.
+  /// controlling only while control comes back with it. Its sound item does what the speaker over the picture does.
   ///
   /// - Parameter chrome: What the window shows, its files drawn in.
   /// - Returns: The menu's state.
@@ -135,7 +135,11 @@ extension VisitState {
       showsStats: showsStats,
       scale: scale,
       scales: chrome.hasPicture && live,
-      sends: live && InputRoute.reaches(chrome)
+      sends: live && InputRoute.reaches(chrome),
+      soundHears: chrome.sound?.pressHears,
+      soundTitle: chrome.sound.map { sound in
+        sound.pressHears ? ViewerWords.hearSound(chrome.name) : ViewerWords.muteSound(chrome.name)
+      }
     )
   }
 }

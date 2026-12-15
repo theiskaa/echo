@@ -52,6 +52,31 @@ struct VisitStateTests {
     #expect(!state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).sends)
   }
 
+  @Test("the View menu's sound item says and asks what the speaker over the picture does, and is gone without one")
+  func soundItemFollowsTheSpeaker() {
+    var state = VisitState()
+    var picture = Watching.sample()
+    state.phase = .connected(picture)
+    let menu = { (watching: Watching) in
+      state.menu(ViewerPresenter.chrome(ChromeFacts.sample(.connected(watching), named: "Studio")))
+    }
+    let muted = menu(picture)
+    #expect(muted.soundTitle == "Hear Studio")
+    #expect(muted.soundHears == true)
+    picture.sound = .on
+    let playing = menu(picture)
+    #expect(playing.soundTitle == "Mute Studio")
+    #expect(playing.soundHears == false)
+    picture.sound = .asking
+    #expect(menu(picture).soundTitle == "Mute Studio")
+    picture.sound = .denied
+    #expect(menu(picture).soundTitle == "Hear Studio")
+    state.phase = .reconnecting(picture)
+    let paused = state.menu(ViewerPresenter.chrome(.sample(.reconnecting(picture))))
+    #expect(paused.soundTitle == nil)
+    #expect(paused.soundHears == nil)
+  }
+
   private func watching(
     _ display: DisplayInfo? = nil,
     drawn: Bool = true,

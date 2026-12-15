@@ -12,6 +12,11 @@ package enum MenuBarWords {
     comment: "Main menu: View, shows the stats over the picture"
   )
   package static let hideStats = String(localized: "Hide Stats", comment: "Main menu: View, hides the stats")
+  package static let hearSound = String(
+    localized: "Hear Sound",
+    comment: "Main menu: View, plays the other Mac's sound here; greyed out while no Mac's sound can be heard"
+  )
+
   package static let takeControl = String(
     localized: "Take Control",
     comment: "Main menu: View, the control shortcut while watching"
