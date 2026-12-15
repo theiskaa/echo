@@ -320,6 +320,38 @@ struct MobilePresenterTests {
     #expect(caution.page.badge == nil)
   }
 
+  @Test("where facts conflict, the page's line takes its row's state and dot, how it is reached only while sharing")
+  func pageConflicts() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let reached = PageFacts(here: .iPad, routes: [paired.id: .tailnet])
+    var otherKeyOffline = paired
+    (otherKeyOffline.otherKey, otherKeyOffline.online, otherKeyOffline.sharing) = (true, false, nil)
+    var offlineNotSharing = paired
+    (offlineNotSharing.online, offlineNotSharing.sharing) = (false, false)
+    var notSharing = paired
+    notSharing.sharing = false
+    var unknown = paired
+    unknown.sharing = nil
+    let pages = try [paired, otherKeyOffline, offlineNotSharing, notSharing, unknown].map { mac in
+      try #require(page(state([mac], paired: [known], chosen: chosen, facts: reached))).page
+    }
+    #expect(
+      pages.map(\.line) == [
+        "Sharing · over Tailscale", "Not the Mac you paired", MacWords.offline, MacWords.notSharing, MacWords.looking,
+      ]
+    )
+    #expect(pages.map(\.dot) == [.live, .caution, nil, nil, nil])
+    #expect(pages.map(\.badge) == [nil, nil, nil, nil, nil])
+    #expect(
+      pages.map(\.open) == [
+        "Open Studio", MacWords.check, MacWords.offlineButton, MacWords.notSharingButton, "Open Studio",
+      ]
+    )
+    #expect(pages.map(\.canOpen) == [true, true, false, false, true])
+    #expect(pages.map(\.note) == [nil, nil, MacWords.wakeIt, MacWords.turnOnSharing("Studio"), nil])
+  }
+
   @Test("the page's facts say when it was last opened, its address and how fingers point")
   func pageFacts() throws {
     let (paired, known) = pairedStudio
