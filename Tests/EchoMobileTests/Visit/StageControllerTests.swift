@@ -723,6 +723,56 @@ struct StageControllerTests {
     #expect(stage.visit.frameCap == .sixty)
   }
 
+  @Test("coming to the front again and again while a visit is under way follows the device once")
+  func repeatedForeground() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let script = SignalScript()
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in link
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    stage.enter(.active)
+    stage.enter(.inactive)
+    stage.enter(.active)
+    stage.enter(.active)
+    await settle(turns: 100)
+    #expect(script.follows == 1)
+    #expect(script.stops == 0)
+  }
+
+  @Test("another Mac opened in place of the visit while the heat cools keeps the one follow and the step's wait")
+  func replacedWhileCooling() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { closeFirst() }
+    let script = SignalScript()
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
+      first
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    script.say { $0.heat = .hot }
+    await eventually { stage.visit.frameCap == .fifteen }
+    script.say { $0.heat = .cool }
+    await clock.until(asleep: HeatSteps.stepDown)
+    let serial = stage.visit.shown?.serial
+    // The new visit is under way from its first dial, which the test never answers.
+    stage.visit.connect(to: "Office.local", called: "Office", expecting: KeyHash.sample("Office"))
+    await eventually { stage.visit.shown.map { $0.serial != serial && !$0.ended } == true }
+    await settle(turns: 100)
+    #expect(script.follows == 1)
+    #expect(script.stops == 0)
+    #expect(stage.visit.frameCap == .fifteen)
+    clock.advance(by: HeatSteps.stepDown)
+    await eventually { stage.visit.frameCap == .thirty }
+    #expect(script.follows == 1)
+  }
+
   @Test("a Mac opened an hour after a hot visit, on an iPad long cool, is not capped")
   func coolsWhileNobodyWatches() async throws {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
