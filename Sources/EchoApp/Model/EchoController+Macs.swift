@@ -6,7 +6,7 @@ extension EchoController {
   ///
   /// - Parameter id: Its row.
   func forget(_ id: String) {
-    guard let thisMac, let mac = macs.first(where: { $0.rowID == id }) else {
+    guard let thisMac, let mac = macs.mac(row: id) else {
       return
     }
     let service = service
@@ -58,7 +58,7 @@ extension EchoController {
   ///
   /// - Parameter id: Its row.
   func forgetOpened(_ id: String) {
-    guard let thisMac, let mac = macs.first(where: { $0.rowID == id }) else {
+    guard let thisMac, let mac = macs.mac(row: id) else {
       return
     }
     // Unstructured: a click hands the store one short change.
@@ -78,7 +78,7 @@ extension EchoController {
     guard !macs.contains(where: { $0.key == mac.key }) else {
       return
     }
-    preferences.looks.forget(ListedMac.choiceID(key: mac.key), at: mac.address)
+    preferences.looks.forget(mac.choiceID, at: mac.address)
   }
 
   /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).

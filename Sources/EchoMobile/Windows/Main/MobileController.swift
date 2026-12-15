@@ -409,7 +409,7 @@ final class MobileController {
         for: kept.ask,
         age: kept.since(),
         sceneActive: isActive,
-        paired: pairedRead ? search.directory.paired.map { ListedMac.choiceID(key: $0.key) } : nil,
+        paired: pairedRead ? search.directory.paired.map(\.choiceID) : nil,
         lastOpened: preferences.lastOpened,
         visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
         left: preferences.left,
@@ -844,7 +844,7 @@ final class MobileController {
 
   // Starts changing a paired Mac's name and icon on its page in Settings.
   private func edit(_ id: String) {
-    guard let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id }) else {
+    guard let mac = search.directory.paired.mac(choiceID: id) else {
       keepLook(settings.answer(.save))
       return
     }
@@ -1054,7 +1054,7 @@ final class MobileController {
   // Forgets the Mac's key, its routes with it, and what was kept for it, then reads the paired list again.
   private func forget(_ id: String) {
     guard case .success(let device) = device,
-      let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id })
+      let mac = search.directory.paired.mac(choiceID: id)
     else {
       return
     }
@@ -1155,7 +1155,7 @@ final class MobileController {
   // would move the choice to that Mac once a look lists it, after the window showed the first Mac.
   private func letGoUnpaired(_ paired: [PairedMac]) {
     guard case .mac(let choiceID) = chosen,
-      !paired.contains(where: { ListedMac.choiceID(key: $0.key) == choiceID })
+      paired.mac(choiceID: choiceID) == nil
     else {
       return
     }
