@@ -693,6 +693,37 @@ struct StageControllerTests {
     await eventually { caps.all == [.thirty, .sixty, .thirty] }
   }
 
+  @Test("a metered network and Low Data Mode reach the sound's profile while the picture's steps stay as they were")
+  func soundNetwork() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let script = SignalScript()
+    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in link
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    #expect(stage.visit.soundNetwork == SoundNetwork())
+    script.say { $0.metered = true }
+    await eventually { stage.visit.soundNetwork == SoundNetwork(metered: true) }
+    #expect(stage.visit.frameCap == nil)
+    #expect(stage.visit.shown?.chrome.saving == nil)
+    script.say { $0.lowDataMode = true }
+    await eventually { stage.visit.soundNetwork == SoundNetwork(metered: true, lowData: true) }
+    await eventually { stage.visit.frameCap == .thirty }
+    preferences.saveEnergy = false
+    await eventually { stage.visit.soundNetwork == SoundNetwork(metered: true) }
+    await eventually { stage.visit.frameCap == .sixty }
+    // With Save Energy off the steps stay as they are while the network changes, and only the sound's profile follows.
+    script.say { $0.metered = false }
+    await eventually { stage.visit.soundNetwork == SoundNetwork() }
+    #expect(stage.visit.frameCap == .sixty)
+  }
+
   @Test("a Mac opened an hour after a hot visit, on an iPad long cool, is not capped")
   func coolsWhileNobodyWatches() async throws {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)

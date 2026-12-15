@@ -155,4 +155,74 @@ struct SavingRuleTests {
     }
     #expect(saved.quietAfter == kind.quietAfter)
   }
+
+  @Test(
+    "every mix of heat, Save Energy, Low Power Mode and Low Data Mode takes its steps, whatever the network and power"
+  )
+  func everyMix() {
+    // Heat, Save Energy, Low Power Mode, Low Data Mode; then the cap, the seconds a still screen stays lit, the
+    // reason and the note.
+    let rows: [(Heat, Bool, Bool, Bool, FrameCap, Int64, SavingReason?, SavingShown.Note?)] = [
+      (.cool, false, false, false, .sixty, 300, nil, nil),
+      (.cool, false, false, true, .sixty, 300, nil, nil),
+      (.cool, false, true, false, .sixty, 300, nil, nil),
+      (.cool, false, true, true, .sixty, 300, nil, nil),
+      (.cool, true, false, false, .sixty, 300, nil, nil),
+      (.cool, true, false, true, .thirty, 300, .lowDataMode, nil),
+      (.cool, true, true, false, .thirty, 30, .lowPowerMode, nil),
+      (.cool, true, true, true, .thirty, 30, .lowPowerMode, nil),
+      (.fair, false, false, false, .sixty, 300, nil, nil),
+      (.fair, false, false, true, .sixty, 300, nil, nil),
+      (.fair, false, true, false, .sixty, 300, nil, nil),
+      (.fair, false, true, true, .sixty, 300, nil, nil),
+      (.fair, true, false, false, .sixty, 300, nil, nil),
+      (.fair, true, false, true, .thirty, 300, .lowDataMode, nil),
+      (.fair, true, true, false, .thirty, 30, .lowPowerMode, nil),
+      (.fair, true, true, true, .thirty, 30, .lowPowerMode, nil),
+      (.warm, false, false, false, .thirty, 300, .warm, .warm),
+      (.warm, false, false, true, .thirty, 300, .warm, .warm),
+      (.warm, false, true, false, .thirty, 300, .warm, .warm),
+      (.warm, false, true, true, .thirty, 300, .warm, .warm),
+      (.warm, true, false, false, .thirty, 300, .warm, nil),
+      (.warm, true, false, true, .thirty, 300, .warm, nil),
+      (.warm, true, true, false, .thirty, 30, .warm, nil),
+      (.warm, true, true, true, .thirty, 30, .warm, nil),
+      (.hot, false, false, false, .fifteen, 300, .hot, .hot),
+      (.hot, false, false, true, .fifteen, 300, .hot, .hot),
+      (.hot, false, true, false, .fifteen, 300, .hot, .hot),
+      (.hot, false, true, true, .fifteen, 300, .hot, .hot),
+      (.hot, true, false, false, .fifteen, 60, .hot, .hot),
+      (.hot, true, false, true, .fifteen, 60, .hot, .hot),
+      (.hot, true, true, false, .fifteen, 30, .hot, .hot),
+      (.hot, true, true, true, .fifteen, 30, .hot, .hot),
+    ]
+    for (heat, save, lowPower, lowData, cap, quiet, reason, note) in rows {
+      for (metered, onPower) in [(false, false), (false, true), (true, false), (true, true)] {
+        let saved = saving(heat) {
+          $0.saveEnergy = save
+          $0.lowPowerMode = lowPower
+          $0.lowDataMode = lowData
+          $0.metered = metered
+          $0.onPower = onPower
+        }
+        #expect(saved.cap == cap)
+        #expect(saved.quietAfter == .seconds(quiet))
+        #expect(saved.reason == reason)
+        #expect(saved.note == note)
+      }
+    }
+  }
+
+  @Test("the log line says the steps, the reason, then every fact the device gave")
+  func logLine() {
+    let saved = saving(.warm) {
+      $0.lowPowerMode = true
+      $0.metered = true
+    }
+    #expect(
+      saved.logLine
+        == "at most 30 pictures a second, the screen sleeps 30 s after, for warm; heat warm held at warm, "
+        + "Low Power Mode on, on battery, metered, Low Data Mode off, Save Energy on"
+    )
+  }
 }
