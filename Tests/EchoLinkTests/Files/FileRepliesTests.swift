@@ -28,7 +28,14 @@ struct FileRepliesTests {
     }
   }
 
-  static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  // No quiet limit passes and no time goes by: no test here is about either.
+  static let pace = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
   static let small = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
   static let large = FileTree(["/d": .folder, "/d/a": .file(.noise(4 * FileCredit.window), runs: false)])
@@ -36,14 +43,16 @@ struct FileRepliesTests {
 
   // The receiver's end, played from `replies`, each read taking the next; the reads after the first `leading` wait
   // until `held` lets them, and every read past the last waits for good. What the sender sent is kept, so are the
-  // bytes on the lane it came to, and how many reads were under way as each began.
+  // bytes on the lane it came to, how many reads were under way as each began, and, each time the sender finished its
+  // direction, how many messages it had sent by then.
   static func receiver(
     _ replies: [Reply],
     leading: Int,
     held: AsyncStream<Void>,
     sent: Recorder<FileMessage>,
     bytes: Recorder<Int>,
-    reading: Recorder<Int> = Recorder()
+    reading: Recorder<Int> = Recorder(),
+    finishes: Recorder<Int> = Recorder()
   ) -> SideStream<FileMessage> {
     let waiting = Mutex(replies)
     let read = Mutex(0)
@@ -88,7 +97,7 @@ struct FileRepliesTests {
           return (0xEE, Data([1, 2, 3]))
         }
       },
-      finish: {},
+      finish: { finishes.record(sent.all.count) },
       end: {}
     )
   }
