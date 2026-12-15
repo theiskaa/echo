@@ -473,36 +473,61 @@ struct StageInputLineTests {
     #expect(sent().count == before)
   }
 
-  @Test("the visit ending leaves Live and no password field, with nothing waiting, and the stage is told")
+  @Test(
+    "the visit ending in a password field, a line waiting, leaves Live, no password field and nothing waiting, and tells the stage"
+  )
   func endingResetsLineAndSecret() {
     let (input, _) = writing()
-    let told = Recorder<String>()
-    input.follow(for: told, StageFollower(keysChanged: { told.record("\(input.line) \(input.secret)") }))
-    defer { input.unfollow(for: told) }
+    input.type("cat")
     input.secret = true
     input.type("pw")
-    input.secret = false
-    input.type("cat")
-    input.endTyping()
+    #expect(input.typed.waiting == "cat")
+    let told = Recorder<String>()
+    let state = { "\(input.typing) \(input.line) \(input.secret) \(input.typed.line) \(input.typed.secret)" }
+    input.follow(for: told, StageFollower(keysChanged: { told.record(state()) }))
+    defer { input.unfollow(for: told) }
+    input.end()
+    #expect(!input.typing)
     #expect(!input.line)
     #expect(!input.secret)
     #expect(!input.typed.line)
     #expect(!input.typed.secret)
     #expect(input.typed.waiting.isEmpty)
+    #expect(input.typed.composing.isEmpty)
     #expect(!input.lineWaits)
-    #expect(told.all == ["true true", "true false", "true false", "false false"])
+    // Control stopping puts the keyboard away and the stage stops taking the keys; then Line and the password field
+    // each end. The stage is told of each.
+    #expect(
+      told.all == [
+        "false true true true true", "false true true true true", "false false true false true",
+        "false false false false false",
+      ]
+    )
   }
 
-  @Test("set again after the visit ends, Line holds what is typed as it did at first")
-  func lineAgainAfterEnding() throws {
-    let (input, sent) = writing()
-    input.endTyping()
-    input.line = true
+  @Test(
+    "at the next visit after one ended in Line and a password field, the keyboard comes in Live with nothing waiting, and Line set then holds what is typed"
+  )
+  func nextVisitAfterEnding() throws {
+    let (input, _) = writing()
+    input.type("cat")
+    input.secret = true
+    input.end()
+    let sent = Recorder<InputMessage>()
+    input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
+    input.show(.controlling)
+    input.lineKept = { false }
     input.toggleKeyboard()
+    #expect(input.typing)
+    #expect(!input.line)
+    #expect(!input.secret)
+    #expect(input.typed.waiting.isEmpty)
+    input.type("hi")
+    #expect(try sent.all.contains(text("hi")))
+    input.line = true
+    #expect(input.typed.line)
     input.type("ok")
-    let ok = try text("ok")
-    let after = sent()
     #expect(input.typed.waiting == "ok")
-    #expect(!after.contains(ok))
+    #expect(try !sent.all.contains(text("ok")))
   }
 }
