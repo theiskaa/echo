@@ -88,15 +88,14 @@ struct TransfersTests {
     )
     var streams = host.fileStreams()
       .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = transfers.serve(viewer)
     transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
     let first = try #require(await streams.next())
     #expect(try await Self.land(first)?.name == "a.txt")
     let landed = TransferReport.Stage.ended(.landed(FileLanding(outcome: .saved, name: "a.txt")))
     await reports.until { reports.all.contains { $0.stage == landed } }
     close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a file that can't be read once offered is named by what was dropped that holds it, not by the first")
@@ -274,7 +273,8 @@ struct TransfersTests {
     )
     var streams = host.fileStreams()
       .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = transfers.serve(viewer)
     transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
     let stream = try #require(await streams.next())
     guard case .offer = try await stream.next() else {
@@ -282,7 +282,8 @@ struct TransfersTests {
       return
     }
     try await stream.send(.accept)
-    while try await stream.next() != .done {}
+    // Every read gives a message until done: a stream that ended before it fails the test at once.
+    while try #require(await stream.next()) != .done {}
     let landing = FileLanding(outcome: .saved, name: "b.txt")
     try await stream.send(.landed(landing))
     // The shared Mac answers but never ends its side.
@@ -294,7 +295,5 @@ struct TransfersTests {
     await reports.until { reports.all.contains { $0.stage == .ended(.landed(landing)) } }
     await stream.end()
     close()
-    serving.cancel()
-    await serving.value
   }
 }

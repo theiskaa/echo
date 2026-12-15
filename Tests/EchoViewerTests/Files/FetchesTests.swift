@@ -308,7 +308,8 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = fetches.serve(viewer, as: session)
     let offered = try Self.offered(["/d/movie.mov"])
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -335,8 +336,6 @@ struct FetchesTests {
     #expect(Self.ended(reports) == .failed(.cancelled))
     await stream.end()
     close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a cancel before a silent Mac answers tells it, ends this side, and gives up when the 5 s to answer are over")
@@ -350,7 +349,8 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = fetches.serve(viewer, as: session)
     let offered = try Self.offered(["/d/report.pdf"])
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -369,7 +369,5 @@ struct FetchesTests {
     #expect(Self.ended(reports) == .failed(.cancelled))
     await silent.end()
     close()
-    serving.cancel()
-    await serving.value
   }
 }
