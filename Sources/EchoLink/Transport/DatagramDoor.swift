@@ -1,9 +1,15 @@
 /// Opens a connection's datagram channel once, for every send and receive after, and keeps what came of the open, the
 /// channel or none. A caller cancelled while it waits stops waiting at once; the one open goes on for the others.
 actor DatagramDoor<Channel: Sendable> {
+  // Where the one open is: not started, under way, or done, with the channel it came to, if any.
+  private enum State {
+    case idle
+    case opening(Task<Channel?, Never>)
+    case finished(Channel?)
+  }
+
   private let open: @Sendable () async -> Channel?
-  private var opening: Task<Channel?, Never>?
-  private var opened: Channel??
+  private var state = State.idle
 
   /// A door that opens its channel with `open`.
   ///
@@ -16,10 +22,15 @@ actor DatagramDoor<Channel: Sendable> {
   ///
   /// - Returns: The channel, or nil when it couldn't be opened or the caller was cancelled.
   func channel() async -> Channel? {
-    if let opened {
-      return opened
+    let opening: Task<Channel?, Never>
+    switch state {
+    case .idle:
+      opening = start()
+    case .opening(let task):
+      opening = task
+    case .finished(let channel):
+      return channel
     }
-    let opening = opening ?? start()
     let race = Race<Channel?>()
     return await withTaskCancellationHandler {
       await withCheckedContinuation { waiting in
@@ -37,14 +48,14 @@ actor DatagramDoor<Channel: Sendable> {
     // Unstructured: the one open of the link's channel, kept once done.
     let opening = Task { () -> Channel? in
       let channel = await open()
-      self.keep(channel)
+      self.finish(channel)
       return channel
     }
-    self.opening = opening
+    state = .opening(opening)
     return opening
   }
 
-  private func keep(_ channel: Channel?) {
-    opened = .some(channel)
+  private func finish(_ channel: Channel?) {
+    state = .finished(channel)
   }
 }
