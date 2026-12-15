@@ -26,10 +26,6 @@ actor Offers {
     case dragged([URL])
   }
 
-  // How long the viewer is given to end its side once a transfer is over: what it may still have to read is at most
-  // the credit window, 256 KiB, which the slowest pace, 64 KB/s, sends in 4 s.
-  private static let lingering = Duration.seconds(10)
-
   private let viewer: KeyHash
   private let keeper: HeldTransfers<Offered>
   private let pacing: SidePacing
@@ -301,7 +297,7 @@ actor Offers {
       },
       {
         tally.withLock { $0.over = .now }
-        try? await pause(Self.lingering)
+        try? await pause(FileGrace.lingering)
       },
       { handed in tally.withLock { $0.handed = handed } }
     )

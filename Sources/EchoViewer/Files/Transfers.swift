@@ -8,9 +8,6 @@ import Synchronization
 /// on from where it stopped on the visit's next session, as ``CutRule`` says; a paste cut, waiting as a session ends,
 /// or made while none serves fails. What still waits when the visit is over fails then.
 public actor Transfers {
-  // How long the other Mac is given to end its side once a transfer is over: what it may still have to read is at
-  // most the credit window, 256 KiB, which the slowest pace, 64 KB/s, sends in 4 s.
-  static let lingering = Duration.seconds(10)
   // How long a link whose stream failed is given to show it ended: Network marks the connection failed as it fails
   // its streams, within milliseconds, so this only bounds the wait when the other Mac ended the stream alone.
   static let linkEnding = Duration.milliseconds(500)

@@ -97,7 +97,7 @@ extension Transfers {
     let cancelling: (@escaping @Sendable () -> Void) -> Void = { [weak self] cancel in self?.cancelling(cancel) }
     let lingering: @Sendable () async -> Void = { [weak self] in
       self?.over()
-      try? await pause(Self.lingering)
+      try? await pause(FileGrace.lingering)
     }
     let progress: @Sendable (UInt64) -> Void = { [weak self] sent in self?.sent(sent, of: total) }
     guard resuming else {
@@ -147,7 +147,7 @@ extension Transfers {
         while (try? await stream.next()) != nil {}
       }
       group.addTask {
-        try? await pause(Self.lingering)
+        try? await pause(FileGrace.lingering)
       }
       await group.next()
       group.cancelAll()

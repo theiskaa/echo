@@ -342,9 +342,9 @@ struct OffersTests {
       capturing: FakeScreen().capturing,
       posting: hands.posting,
       mayControl: true,
-      // Only the wait for the viewer to end its side once a fetch is over, ten seconds, returns: at once.
+      // Only the wait for the viewer to end its side once a fetch is over returns: at once.
       pause: { duration in
-        guard duration != .seconds(10) else {
+        guard duration != FileGrace.lingering else {
           return
         }
         try await ManualClock.never(duration)

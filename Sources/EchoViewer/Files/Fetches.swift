@@ -29,9 +29,6 @@ public actor Fetches {
   // How long the other Mac is given to answer a fetch, as it gives a new stream to say what it is: it answers at once,
   // or after looking at the offer again.
   static let answerWithin = Duration.seconds(5)
-  // How long the other Mac is given to end its side once the person cancelled: what it may still send is at most the
-  // credit window, 256 KiB, which the slowest pace, 64 KB/s, sends in 4 s.
-  static let lingering = Duration.seconds(10)
 
   let bringing: Bringing
   let report: @Sendable (FetchReport?) -> Void
