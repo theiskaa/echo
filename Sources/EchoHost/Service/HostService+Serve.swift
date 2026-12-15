@@ -256,7 +256,7 @@ extension HostService {
       posting: seat.posting,
       sounding: machine.sounding,
       mayControl: seat.control,
-      waits: HostSession.Waits(pause: pause, pace: pause, drag: pause),
+      waits: HostSession.Waits(pause: pause, pace: pause, quiet: pause, elapsed: elapsed, drag: pause),
       ties: ties(of: seat),
       files: HostSession.Files(landing: machine.landing(), drops: drops, fetches: fetches, source: .disk)
     )

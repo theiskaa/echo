@@ -67,7 +67,8 @@ extension ArrivalsTests {
           close()
         }
       },
-      now: { .zero }
+      now: { .zero },
+      quiet: ManualClock.never
     )
   }
 

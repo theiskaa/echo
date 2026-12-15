@@ -44,7 +44,8 @@ struct HostSession: Sendable {
       landing: files.landing,
       posting: posting,
       gate: wires.gate,
-      arrived: ties.arrived
+      arrived: ties.arrived,
+      elapsed: waits.elapsed
     )
     let offers = Offers(for: self, wires)
     // Taken before the session says anything: the viewer opens no stream until it does, and one that came before the

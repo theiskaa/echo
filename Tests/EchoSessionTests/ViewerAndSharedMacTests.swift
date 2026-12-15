@@ -57,7 +57,7 @@ struct ViewerAndSharedMacTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { _ in copies.withLock { $0.popLast() } },
+      copied: { copies.withLock { $0.popLast() } },
       again: {},
       copy: { _ in false },
       drags: .still,
@@ -135,7 +135,7 @@ struct ViewerAndSharedMacTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { _ in nil },
+      copied: { nil },
       again: {},
       copy: { _ in false },
       drags: .still,
@@ -227,7 +227,13 @@ struct ViewerAndSharedMacTests {
       adopt: { _ in nil }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
-    let transfers = Transfers(source: source.source, pause: { _ in }, report: { _ in })
+    let transfers = Transfers(
+      source: source.source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
+      report: { _ in }
+    )
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
@@ -246,7 +252,7 @@ struct ViewerAndSharedMacTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { _ in nil },
+      copied: { nil },
       again: {},
       copy: { _ in false },
       drags: .still,
@@ -361,7 +367,7 @@ struct ViewerAndSharedMacTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { files in files ? copies.withLock { $0.popLast() } : nil },
+      copied: { copies.withLock { $0.popLast() } },
       again: {},
       copy: { _ in false },
       drags: .still,
@@ -441,7 +447,7 @@ struct ViewerAndSharedMacTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { _ in nil },
+      copied: { nil },
       again: {},
       copy: { _ in false },
       drags: .still,
@@ -514,7 +520,13 @@ struct ViewerAndSharedMacTests {
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])
     let target = FileTree()
     let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
-    let transfers = Transfers(source: source.source, pause: { _ in }, report: { _ in })
+    let transfers = Transfers(
+      source: source.source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
+      report: { _ in }
+    )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
     let written = Mutex(0)
@@ -584,7 +596,13 @@ struct ViewerAndSharedMacTests {
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])
     let target = FileTree()
     let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
-    let transfers = Transfers(source: source.source, pause: { _ in }, report: { _ in })
+    let transfers = Transfers(
+      source: source.source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
+      report: { _ in }
+    )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
     let written = Mutex(0)

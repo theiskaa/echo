@@ -15,7 +15,7 @@ extension FileSending {
     var credit = SideCredit()
     var schedule = PaceSchedule()
     var handed: UInt64 = 0
-    var times = FileTimes()
+    var times: FileTimes
 
     init(
       stream: SideStream<FileMessage>,
@@ -31,6 +31,7 @@ extension FileSending {
       self.watch = watch
       self.placing = placing
       self.pace = pace
+      times = FileTimes(now: pace.now)
       self.progress = progress
       self.unreadable = unreadable
     }
@@ -132,10 +133,10 @@ extension FileSending {
           waiting = true
         }
         switch await heard.next(isolation: #isolation) {
-        case .message(.credit(let more)) where credit.given(more):
+        case .reply(.message(.credit(let more))) where credit.given(more):
           times.given(Int(more.bytes))
           continue
-        case .message(.failed(let failure)):
+        case .reply(.message(.failed(let failure))):
           return .failed(failure)
         case .cancelled:
           return await fail(.cancelled, on: stream)
@@ -143,9 +144,9 @@ extension FileSending {
           return .cut
         case .quiet:
           continue
-        case .ended, nil:
-          return .cut
-        case .message:
+        case .reply(.ended), .reply(.unreadable), nil:
+          return Reply.gone(taken: true)
+        case .reply(.message):
           return await fail(.badEntry, on: stream)
         }
       }
@@ -196,23 +197,23 @@ extension FileSending {
     private mutating func last() async -> FileEnd {
       watch.begin(lasting: placing)
       defer { watch.end() }
-      while let reply = await heard.next(isolation: #isolation) {
-        switch reply {
-        case .message(.landed(let landing)):
+      while let heard = await heard.next(isolation: #isolation) {
+        switch heard {
+        case .reply(.message(.landed(let landing))):
           return .landed(landing)
-        case .message(.failed(let failure)):
+        case .reply(.message(.failed(let failure))):
           return .failed(failure)
         case .quiet(let count) where watch.isQuiet(count):
           return .cut
-        case .message(.credit), .cancelled, .quiet:
+        case .reply(.message(.credit)), .cancelled, .quiet:
           continue
-        case .message:
+        case .reply(.message):
           return .failed(.badEntry)
-        case .ended:
-          return .cut
+        case .reply(.ended), .reply(.unreadable):
+          return Reply.gone(taken: true)
         }
       }
-      return .cut
+      return Reply.gone(taken: true)
     }
   }
 }

@@ -50,8 +50,9 @@ extension Fetches {
       held.partial,
       on: stream,
       cancelling: { [weak self] cancel in self?.cancelling(cancel) },
-      lingering: { try? await pause(Self.lingering) },
-      progress: { [weak self] taken in self?.took(taken, of: held.wanted) }
+      lingering: { try? await pause(FileGrace.lingering) },
+      progress: { [weak self] taken in self?.took(taken, of: held.wanted) },
+      elapsed: elapsed
     )
     return await arrived(arrival, held.wanted, held.offer, held.into, on: stream)
   }
@@ -124,16 +125,11 @@ extension Fetches {
         try? await stream.send(.failed(.cancelled))
         try? await stream.finish()
         group.addTask {
-          try? await pause(Self.lingering)
+          try? await pause(FileGrace.lingering)
           return .late
         }
-        // Whichever ends first of the read and the time given; what is left of the race is over.
-        while let next = await group.next() {
-          if case .cancelled = next {
-            continue
-          }
-          break
-        }
+        // Whichever ends first of the read, the time to answer and the time given; what is left of the race is over.
+        _ = await group.next()
       }
       group.cancelAll()
       return first
@@ -191,8 +187,9 @@ extension Fetches {
       on: stream,
       into: into.store,
       cancelling: { [weak self] cancel in self?.cancelling(cancel) },
-      lingering: { try? await pause(Self.lingering) },
-      progress: { [weak self] taken in self?.took(taken, of: wanted) }
+      lingering: { try? await pause(FileGrace.lingering) },
+      progress: { [weak self] taken in self?.took(taken, of: wanted) },
+      elapsed: elapsed
     )
     return await arrived(arrival, wanted, offer, into, on: stream)
   }

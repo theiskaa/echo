@@ -73,6 +73,31 @@ struct TransfersTests {
     await serving.value
   }
 
+  @Test("a drop lands at a pace that never waits with neither its own clock nor the quiet one moving")
+  func paceApartFromQuiet() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let quiet = ManualClock()
+    let paced = ManualClock()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { _ in },
+      quiet: { try await quiet.sleep(for: $0) },
+      elapsed: paced.elapsed(),
+      report: { reports.record($0) }
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = transfers.serve(viewer)
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    let first = try #require(await streams.next())
+    #expect(try await Self.land(first)?.name == "a.txt")
+    let landed = TransferReport.Stage.ended(.landed(FileLanding(outcome: .saved, name: "a.txt")))
+    await reports.until { reports.all.contains { $0.stage == landed } }
+    close()
+  }
+
   @Test("a file that can't be read once offered is named by what was dropped that holds it, not by the first")
   func unreadableNamed() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -232,5 +257,43 @@ struct TransfersTests {
         try await clock.sleep(for: duration)
       }
     }
+  }
+
+  @Test("a drop landed whose other Mac never ends its side is let go exactly ten seconds later, not a moment sooner")
+  func graceAfterLanding() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let clock = ManualClock()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { try await clock.sleep(for: $0) },
+      quiet: ManualClock.never,
+      elapsed: clock.elapsed(),
+      report: { reports.record($0) }
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = transfers.serve(viewer)
+    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
+    let stream = try #require(await streams.next())
+    guard case .offer = try await stream.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    try await stream.send(.accept)
+    // Every read gives a message until done: a stream that ended before it fails the test at once.
+    while try #require(await stream.next()) != .done {}
+    let landing = FileLanding(outcome: .saved, name: "b.txt")
+    try await stream.send(.landed(landing))
+    // The shared Mac answers but never ends its side.
+    await clock.until(asleep: .seconds(10))
+    clock.advance(by: .seconds(10) - .nanoseconds(1))
+    #expect(clock.sleeping == 1)
+    #expect(!reports.all.contains { $0.stage == .ended(.landed(landing)) })
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { reports.all.contains { $0.stage == .ended(.landed(landing)) } }
+    await stream.end()
+    close()
   }
 }

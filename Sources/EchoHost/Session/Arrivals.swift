@@ -29,6 +29,8 @@ struct Arrivals {
   let gate: InputGate
   /// Told the first item's name as it landed, and how many items were at the top, for the banner.
   let arrived: @Sendable (String, Int) async -> Void
+  /// Time on the session's clock, which each transfer is timed by.
+  let elapsed: @Sendable () -> Duration
 
   /// Takes each transfer the viewer offers or resumes until the session stops taking them.
   ///
@@ -83,7 +85,7 @@ struct Arrivals {
       return nil
     }
     Log.files.notice("A transfer began: \(offer.items, privacy: .public) items, \(offer.bytes, privacy: .public) bytes")
-    let received = await FileReceiving.receive(offer, on: stream, into: arrival.store)
+    let received = await FileReceiving.receive(offer, on: stream, into: arrival.store, elapsed: elapsed)
     return await land(received, in: arrival.folder, point: point, spot: spot, on: stream)
   }
 
@@ -131,7 +133,7 @@ struct Arrivals {
       }
       let (item, offset) = partial.held
       Log.files.notice("A transfer resumed at item \(item, privacy: .public), \(offset, privacy: .public) bytes in")
-      let received = await FileReceiving.resume(partial.moved(to: adopted.store), on: stream)
+      let received = await FileReceiving.resume(partial.moved(to: adopted.store), on: stream, elapsed: elapsed)
       return await land(received, in: adopted.folder, point: point, spot: spot, on: stream)
     }
   }
@@ -188,7 +190,7 @@ struct Arrivals {
       return
     }
     Log.files.notice("A paste began: \(offer.items, privacy: .public) items, \(offer.bytes, privacy: .public) bytes")
-    let received = await FileReceiving.receive(offer, on: stream, into: store)
+    let received = await FileReceiving.receive(offer, on: stream, into: store, elapsed: elapsed)
     guard case .arrived(let roots) = received, let first = roots.first else {
       if case .cut = received {
         store.discard()

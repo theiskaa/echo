@@ -5,7 +5,7 @@ import Synchronization
 /// The sender's side of one transfer: the offer, then on accept the steps ``FileMaking`` makes beside it, entries and
 /// file bytes as they are or packed blocks, within the receiver's credit and at the side pace, then done, then what the
 /// receiver says became of it. Credit and the pace count bytes on the wire; progress counts the files' own bytes. A
-/// transfer the link cut is taken up by ``resume(_:as:on:source:pace:cancelling:lingering:progress:)``.
+/// transfer the link cut is taken up by ``resume(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)``.
 public enum FileSending {
   /// The longest a sender waits on a receiver that says nothing: for its answer to the offer, for credit, and, with
   /// the time the files' bytes take at a slow disk's pace on top, for its answer to a resume or its last word. A
@@ -75,11 +75,10 @@ public enum FileSending {
     }
   }
 
-  // What the sender hears while it sends: a message from the receiver, the end of the receiver's direction, the
-  // person cancelling, or a wait on the receiver that heard nothing for the quiet limit, by the count it stood at.
+  // What the sender hears while it sends: the receiver's reply, the person cancelling, or a wait on the receiver that
+  // heard nothing for the quiet limit, by the count it stood at.
   enum Heard {
-    case message(FileMessage)
-    case ended
+    case reply(Reply)
     case cancelled
     case quiet(Int)
   }
@@ -126,43 +125,23 @@ public enum FileSending {
     progress: @escaping @Sendable (_ handed: UInt64) -> Void,
     unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
   ) async -> FileEnd {
-    let cancel = Cancel()
-    cancelling { cancel.cancel() }
-    do {
-      try await stream.send(.offer(offer))
-    } catch {
-      return .dropped
-    }
-    switch await answer(on: stream, cancel: cancel, within: quietLimit, quiet: pace.quiet) {
-    case .message(.accept):
-      break
-    // No longer offered answers only a fetch.
-    case .message(.refuse(let refusal)) where refusal != .gone:
-      return .refused(refusal)
-    case .message(.failed(let failure)):
-      return .failed(failure)
-    case .ended, .quiet:
-      return .dropped
-    case .cancelled:
-      return .failed(.cancelled)
-    case .message:
-      return await fail(.badEntry, on: stream)
-    }
-    let parts = Parts(
-      stream: stream,
+    await send(
+      walk,
+      opening: .offer(offer),
+      on: stream,
       source: source,
       pace: pace,
+      cancelling: cancelling,
       lingering: lingering,
       progress: progress,
       unreadable: unreadable
     )
-    return await run(walk, from: nil, with: parts, cancel: cancel)
   }
 
   /// Takes up a transfer the link cut, on a stream that resumes it: once the receiver says where it stands, the walk
-  /// goes on as ``send(_:as:on:source:pace:cancelling:lingering:progress:)`` sends one, after the bytes the receiver
-  /// holds when they prove to be the file's own, else from the start of that item. The viewer sent `resume` first: the
-  /// caller, when that is this Mac.
+  /// goes on as ``send(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` sends one, after the bytes
+  /// the receiver holds when they prove to be the file's own, else from the start of that item. The viewer sent
+  /// `resume` first: the caller, when that is this Mac.
   ///
   /// - Parameters:
   ///   - walk: The entries, as they were walked when the transfer began.
@@ -187,29 +166,47 @@ public enum FileSending {
     progress: @escaping @Sendable (_ handed: UInt64) -> Void,
     unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
   ) async -> FileEnd {
-    let cancel = Cancel()
-    cancelling { cancel.cancel() }
-    let start: FileMaking.Start
-    switch await answer(on: stream, cancel: cancel, within: quietLimit(for: resume.offer.bytes), quiet: pace.quiet) {
-    case .message(.held(let held)):
-      guard walk.items.count == resume.offer.items, let place = FileMaking.Start(held, in: walk) else {
-        return await fail(.badEntry, on: stream)
-      }
-      start = place
-    case .message(.landed(let landing)) where resume.sharedMacReceives:
-      return .landed(landing)
-    case .message(.refuse(let refusal)) where resume.sharedMacReceives && resume.allows(refusal):
-      return .refused(refusal)
-    case .message(.failed(let failure)):
-      return .failed(failure)
-    case .ended, .quiet:
-      return .dropped
-    case .cancelled:
-      return .failed(.cancelled)
-    case .message:
-      return await fail(.badEntry, on: stream)
-    }
+    await send(
+      walk,
+      opening: .resume(resume),
+      on: stream,
+      source: source,
+      pace: pace,
+      cancelling: cancelling,
+      lingering: lingering,
+      progress: progress,
+      unreadable: unreadable
+    )
+  }
+
+  /// Sends a walk as `opening` says: with its offer, as
+  /// ``send(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` does, or taken up, as
+  /// ``resume(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` does.
+  ///
+  /// - Parameters:
+  ///   - walk: The entries.
+  ///   - opening: How the send opens.
+  ///   - stream: The transfer's stream; the caller ends it after.
+  ///   - source: Where files are read.
+  ///   - pace: The side pace.
+  ///   - cancelling: Handed the call that cancels this transfer; a cancel after done changes nothing.
+  ///   - lingering: Waits as long as the receiver is given to end its direction once the transfer is over.
+  ///   - progress: Told the bytes of files handed to the link so far, those the receiver holds included.
+  ///   - unreadable: Told the name of what was dropped that holds a file that couldn't be read, as the transfer fails.
+  /// - Returns: How it ended.
+  public static func send(
+    _ walk: FileWalk,
+    opening: Opening,
+    on stream: SideStream<FileMessage>,
+    source: FileSource,
+    pace: Pace,
+    cancelling: (@escaping @Sendable () -> Void) -> Void,
+    lingering: @escaping @Sendable () async -> Void,
+    progress: @escaping @Sendable (_ handed: UInt64) -> Void,
+    unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
+  ) async -> FileEnd {
     let parts = Parts(
+      walk: walk,
       stream: stream,
       source: source,
       pace: pace,
@@ -217,7 +214,24 @@ public enum FileSending {
       progress: progress,
       unreadable: unreadable
     )
-    return await run(walk, from: start, with: parts, cancel: cancel)
+    let cancel = Cancel()
+    cancelling { cancel.cancel() }
+    if case .offer(let offer) = opening {
+      do {
+        try await stream.send(.offer(offer))
+      } catch {
+        return Reply.gone(taken: false)
+      }
+    }
+    let heard = await answer(on: stream, cancel: cancel, within: opening.limit, quiet: pace.quiet)
+    switch opening.answered(heard, in: walk) {
+    case .goes(let start):
+      return await run(from: start, with: parts, cancel: cancel)
+    case .ends(let end):
+      return end
+    case .fails(let failure):
+      return await fail(failure, on: stream)
+    }
   }
 
   // The receiver's answer to the offer, the person's cancel, or `limit` passing with no answer, whichever comes first:
@@ -233,8 +247,7 @@ public enum FileSending {
     cancel.listen { cancelled.yield() }
     return await withTaskGroup(of: Heard?.self) { group in
       group.addTask {
-        let answered = try? await stream.next()
-        return answered.map(Heard.message) ?? .ended
+        .reply(await Reply.next(on: stream))
       }
       group.addTask {
         for await _ in cancels {
@@ -257,7 +270,7 @@ public enum FileSending {
         try? await stream.finish()
       }
       group.cancelAll()
-      return first ?? .ended
+      return first ?? .reply(.ended)
     }
   }
 
@@ -287,6 +300,7 @@ public enum FileSending {
 
   // What one transfer is sent with, whether it starts or is taken up.
   private struct Parts: Sendable {
+    let walk: FileWalk
     let stream: SideStream<FileMessage>
     let source: FileSource
     let pace: Pace
@@ -298,7 +312,6 @@ public enum FileSending {
   // One transfer's sending, once the receiver took it: the maker and the sender side by side, and the one reader of
   // the stream.
   private static func run(
-    _ walk: FileWalk,
     from start: FileMaking.Start?,
     with parts: Parts,
     cancel: Cancel
@@ -311,11 +324,13 @@ public enum FileSending {
       // transfer runs, as a cancelled receive ends the stream: it ends as the receiver ends its direction, which it
       // does after its last word, or once it reads a failure.
       group.addTask {
-        while let message = try? await parts.stream.next() {
+        var reply = await Reply.next(on: parts.stream)
+        while case .message = reply {
           watch.heard()
-          hear.yield(.message(message))
+          hear.yield(.reply(reply))
+          reply = await Reply.next(on: parts.stream)
         }
-        hear.yield(.ended)
+        hear.yield(.reply(reply))
         return .read
       }
       group.addTask {
@@ -327,7 +342,13 @@ public enum FileSending {
       let ahead = FileAhead()
       group.addTask(priority: .utility) {
         var maker = ahead.maker()
-        var making = FileMaking(walk, source: parts.source, rate: parts.pace.rate, now: parts.pace.now, from: start)
+        var making = FileMaking(
+          parts.walk,
+          source: parts.source,
+          rate: parts.pace.rate,
+          now: parts.pace.now,
+          from: start
+        )
         let tally = await making.make(into: &maker)
         Log.files.notice("Files packed: \(tally.line, privacy: .public)")
         return .made
@@ -337,7 +358,7 @@ public enum FileSending {
           stream: parts.stream,
           heard: heard.makeAsyncIterator(),
           watch: watch,
-          placing: quietLimit(for: walk.bytes),
+          placing: quietLimit(for: parts.walk.bytes),
           pace: parts.pace,
           progress: parts.progress,
           unreadable: parts.unreadable

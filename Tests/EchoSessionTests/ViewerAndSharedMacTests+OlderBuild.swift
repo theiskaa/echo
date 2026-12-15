@@ -33,7 +33,13 @@ extension ViewerAndSharedMacTests {
       hold: { _ in nil },
       adopt: { _ in nil }
     )
-    let transfers = Transfers(source: source.source, pause: { _ in }, report: { _ in })
+    let transfers = Transfers(
+      source: source.source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
+      report: { _ in }
+    )
     transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
     let session = ViewerSession(
       identity: Identity.sample("Home"),

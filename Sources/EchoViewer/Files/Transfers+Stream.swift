@@ -73,7 +73,7 @@ extension Transfers {
     if let root = unreadableRoot.withLock({ $0 }) {
       shown.name = root
     }
-    let (handed, over) = queue.withLock { $0.sending(now: .now) }
+    let (handed, over) = queue.withLock { $0.sending(now: elapsed()) }
     await stream.end()
     pacing.ended(end, handed: handed, of: total, over: over)
     return end
@@ -88,35 +88,33 @@ extension Transfers {
   ) async -> FileEnd {
     let total = job.walk.bytes
     let pause = pause
-    let pace = pacing.begin(pause: pause, cancelled: { [weak self] in self?.isCancelled ?? true }, quiet: quiet)
+    let pace = pacing.begin(
+      pause: pause,
+      cancelled: { [weak self] in self?.isCancelled ?? true },
+      elapsed: elapsed,
+      quiet: quiet
+    )
     let cancelling: (@escaping @Sendable () -> Void) -> Void = { [weak self] cancel in self?.cancelling(cancel) }
     let lingering: @Sendable () async -> Void = { [weak self] in
       self?.over()
-      try? await pause(Self.lingering)
+      try? await pause(FileGrace.lingering)
     }
     let progress: @Sendable (UInt64) -> Void = { [weak self] sent in self?.sent(sent, of: total) }
-    guard resuming else {
-      return await FileSending.send(
-        job.walk,
-        as: job.offer,
-        on: stream,
-        source: job.source,
-        pace: pace,
-        cancelling: cancelling,
-        lingering: lingering,
-        progress: progress,
-        unreadable: unreadable
-      )
+    let opening: FileSending.Opening
+    if resuming {
+      let message = FileResume(offer: job.offer)
+      do {
+        try await stream.send(.resume(message))
+      } catch {
+        return .dropped
+      }
+      opening = .resume(message)
+    } else {
+      opening = .offer(job.offer)
     }
-    let message = FileResume(offer: job.offer)
-    do {
-      try await stream.send(.resume(message))
-    } catch {
-      return .dropped
-    }
-    return await FileSending.resume(
+    return await FileSending.send(
       job.walk,
-      as: message,
+      opening: opening,
       on: stream,
       source: job.source,
       pace: pace,
@@ -142,7 +140,7 @@ extension Transfers {
         while (try? await stream.next()) != nil {}
       }
       group.addTask {
-        try? await pause(Self.lingering)
+        try? await pause(FileGrace.lingering)
       }
       await group.next()
       group.cancelAll()
@@ -162,10 +160,10 @@ extension Transfers {
     }
   }
 
-  // The transfer's sending is over, and the other Mac is given time to end its side. The time is the continuous
-  // clock's, not the one given, as the side pace times a transfer on it for the log.
+  // The transfer's sending is over, and the other Mac is given time to end its side, on the clock the side pace times
+  // the transfer by.
   private nonisolated func over() {
-    queue.withLock { $0.sendingOver(at: .now) }
+    queue.withLock { $0.sendingOver(at: elapsed()) }
   }
 
   private nonisolated var isCancelled: Bool {

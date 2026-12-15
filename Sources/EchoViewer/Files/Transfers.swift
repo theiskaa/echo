@@ -8,9 +8,6 @@ import Synchronization
 /// on from where it stopped on the visit's next session, as ``CutRule`` says; a paste cut, waiting as a session ends,
 /// or made while none serves fails. What still waits when the visit is over fails then.
 public actor Transfers {
-  // How long the other Mac is given to end its side once a transfer is over: what it may still have to read is at
-  // most the credit window, 256 KiB, which the slowest pace, 64 KB/s, sends in 4 s.
-  static let lingering = Duration.seconds(10)
   // How long a link whose stream failed is given to show it ended: Network marks the connection failed as it fails
   // its streams, within milliseconds, so this only bounds the wait when the other Mac ended the stream alone.
   static let linkEnding = Duration.milliseconds(500)
@@ -24,6 +21,8 @@ public actor Transfers {
   let pause: @Sendable (Duration) async throws -> Void
   // Waits out how long the other Mac may say nothing about a transfer.
   let quiet: @Sendable (Duration) async throws -> Void
+  // Time on the clock the pace sleeps on, which each transfer is timed by.
+  let elapsed: @Sendable () -> Duration
   let pacing = SidePacing()
   let queue = Mutex(TransferQueue())
 
@@ -31,35 +30,42 @@ public actor Transfers {
   ///
   /// - Parameters:
   ///   - source: Where dropped files are read.
-  ///   - clock: What the waits between pieces, at the pace, sleep on.
+  ///   - clock: What the waits between pieces, at the pace, and for the other Mac's answer sleep on, each on its own,
+  ///     and what each transfer is timed by.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   public init(
     source: FileSource = .disk,
     clock: any Clock<Duration> = ContinuousClock(),
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
-    let sleep: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
-    self.init(source: source, pause: sleep, quiet: sleep, report: report)
+    self.init(
+      source: source,
+      pause: { try await clock.sleep(for: $0) },
+      quiet: { try await clock.sleep(for: $0) },
+      elapsed: clock.elapsed(),
+      report: report
+    )
   }
 
-  /// Creates the visit's transfers, none yet, with the wait given on its own.
+  /// Creates the visit's transfers, none yet, with each use of the clock given on its own.
   ///
   /// - Parameters:
   ///   - source: Where dropped files are read.
   ///   - pause: Waits between pieces at the pace.
-  ///   - quiet: Waits out how long the other Mac may say nothing; on the system's clock unless said.
+  ///   - quiet: Waits out how long the other Mac may say nothing.
+  ///   - elapsed: Time on the clock `pause` sleeps on, which each transfer is timed by.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   init(
     source: FileSource,
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    quiet: @escaping @Sendable (Duration) async throws -> Void = { duration in
-      try await ContinuousClock.continuous.sleep(for: duration)
-    },
+    quiet: @escaping @Sendable (Duration) async throws -> Void,
+    elapsed: @escaping @Sendable () -> Duration,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
     self.source = source
     self.pause = pause
     self.quiet = quiet
+    self.elapsed = elapsed
     self.report = report
   }
 

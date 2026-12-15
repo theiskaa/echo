@@ -7,7 +7,7 @@ import Foundation
 /// the pace. A transfer taken up starts at the item the receiver held, in new blocks.
 struct FileMaking {
   /// Where a transfer taken up starts: the receiver's place, and the digest of the bytes it holds there.
-  struct Start: Sendable {
+  struct Start: Sendable, Equatable {
     /// The item the receiver held, by its place in the walk.
     let item: Int
     /// The bytes of it the receiver holds.
@@ -75,10 +75,8 @@ struct FileMaking {
   private let start: Start?
   private var choice = PackChoice()
   private var tally = Tally()
-  // The block being filled: its messages, the same as parts to go as they are, their bytes on the lane, and the bytes
-  // of files among them.
+  // The block being filled: its messages, their bytes on the lane, and the bytes of files among them.
   private var messages: [FileMessage] = []
-  private var parts: [FileStep.Part] = []
   private var filled = 0
   private var files = 0
 
@@ -125,7 +123,7 @@ struct FileMaking {
       }
     }
     for item in walk.items[(start?.item ?? 0)...] {
-      guard await add(.entry(item.entry), as: .entry(item.entry), into: &maker) else {
+      guard await add(.entry(item.entry), into: &maker) else {
         return tally
       }
       guard case .file(let size, _) = item.entry.item, size > 0 else {
@@ -150,7 +148,7 @@ struct FileMaking {
         }
         left -= UInt64(count)
         files += count
-        guard await add(.data(data), as: .bytes(piece), into: &maker) else {
+        guard await add(.data(data), into: &maker) else {
           return tally
         }
       }
@@ -223,19 +221,13 @@ struct FileMaking {
     return piece
   }
 
-  // Adds a message to the block, and the part it is when the block goes as it is, handing the block on first when it
-  // wouldn't fit.
-  private mutating func add(
-    _ message: FileMessage,
-    as part: FileStep.Part,
-    into maker: inout FileAhead.Maker
-  ) async -> Bool {
+  // Adds a message to the block, handing the block on first when it wouldn't fit.
+  private mutating func add(_ message: FileMessage, into maker: inout FileAhead.Maker) async -> Bool {
     let cost = SideCredit.cost(of: message)
     if filled + cost > FileBlock.longest, !(await flush(into: &maker)) {
       return false
     }
     messages.append(message)
-    FileStep.add(part, to: &parts)
     filled += cost
     return true
   }
@@ -250,7 +242,6 @@ struct FileMaking {
     }
     let step = pack()
     messages = []
-    parts = []
     filled = 0
     files = 0
     return await maker.hand(step)
@@ -284,6 +275,7 @@ struct FileMaking {
     }
     tally.plain += 1
     tally.sent += filled
-    return .plain(parts, size: filled)
+    // Only entries and data are added, so the block always has parts.
+    return .plain(FileStep.parts(of: messages) ?? [], size: filled)
   }
 }

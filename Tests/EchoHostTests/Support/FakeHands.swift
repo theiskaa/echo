@@ -96,7 +96,7 @@ final class FakeHands: Sendable {
         self.drops.withLock { $0.append(files) }
         return self.takesDrops.withLock { $0 }
       },
-      copied: { files in
+      copied: {
         self.looks.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           let goes = self.readsHeld.withLock { held in
@@ -110,15 +110,7 @@ final class FakeHands: Sendable {
             continuation.resume()
           }
         }
-        return self.copies.withLock { copies in
-          guard let first = copies.first else {
-            return nil
-          }
-          switch first {
-          case .files?, .picture?: return files ? copies.removeFirst() : nil
-          default: return copies.removeFirst()
-          }
-        }
+        return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       again: { self.handedBack.withLock { $0 += 1 } },
       copy: { pasted in

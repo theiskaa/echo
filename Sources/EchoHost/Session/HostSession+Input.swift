@@ -102,7 +102,9 @@ extension HostSession {
           continue
         }
         press.offered()
-        guard let message = await offers.stand(drag: files), gate.isAllowed, !gate.isLocked, posting.mayControl()
+        guard let message = await offers.stand(drag: files),
+          OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked),
+          posting.mayControl()
         else {
           await offers.withdraw()
           continue
@@ -128,8 +130,8 @@ extension HostSession {
     var saidUnreadable = false
     for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
-      let goes = { gate.stops == stops && OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) }
-      guard goes(), let copy = await posting.copied(true), goes() else {
+      let goes = { gate.offerGoes(since: stops) }
+      guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
       // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.

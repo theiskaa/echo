@@ -52,7 +52,7 @@ struct HeldKeyTests {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { _ in nil },
+      copied: { nil },
       again: {},
       copy: { _ in false },
       drags: .still,

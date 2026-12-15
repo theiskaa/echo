@@ -7,27 +7,29 @@ extension FileReceiving {
     // What a read came to: the stream's next message, nil at its end, or the transfer over.
     private enum Read {
       case message(FileMessage?)
-      case over(FileArrival)
+      case over(Ending)
     }
 
     // What taking a message came to: written, with what went wrong if anything did, or the transfer over.
     private enum Step {
       case written(FileFailure?)
-      case over(FileArrival)
+      case over(Ending)
     }
 
     let stream: SideStream<FileMessage>
     let ask: AsyncStream<Void>.Continuation
     var heard: AsyncStream<Heard>.Iterator
     let progress: @Sendable (UInt64) -> Void
+    // The time on the transfer's clock, which its times are read on.
+    let elapsed: @Sendable () -> Duration
     // Whether a read was asked for that hasn't come back.
     var asking = false
     // What was taken so far, and where it is written.
     var kept: PartialArrival
-    // The resume this Mac said where it stands in, until the sender says where it goes on from.
-    var resumed: FileResume?
+    // Which message may come next.
+    var order: FileOrder
     var credit = SideCredit()
-    var times = FileTimes()
+    var times: FileTimes
     var writing: FileWrite?
     // The block arriving, from its header until its last slice is taken.
     var block: FileUnpacking?
@@ -38,52 +40,84 @@ extension FileReceiving {
       stream: SideStream<FileMessage>,
       ask: AsyncStream<Void>.Continuation,
       heard: AsyncStream<Heard>.Iterator,
-      progress: @escaping @Sendable (UInt64) -> Void
+      progress: @escaping @Sendable (UInt64) -> Void,
+      elapsed: @escaping @Sendable () -> Duration
     ) {
       self.kept = kept
-      self.resumed = resumed
+      order = FileOrder(resumed: resumed)
       self.stream = stream
       self.ask = ask
       self.heard = heard
       self.progress = progress
+      self.elapsed = elapsed
+      times = FileTimes(now: elapsed)
     }
 
-    mutating func run() async -> FileArrival {
+    /// Receives until the transfer ends, then does what its end says: closes the file open, tells the sender, and
+    /// finishes this end's direction.
+    ///
+    /// - Returns: How it ended.
+    mutating func run() async -> Ending {
+      let ending = await receive()
+      if ending.closesFile {
+        _ = writing?.close()
+        writing = nil
+      }
+      if let told = ending.told {
+        try? await stream.send(told)
+      }
+      if ending.finishes {
+        try? await stream.finish()
+      }
+      return ending
+    }
+
+    private mutating func receive() async -> Ending {
       while true {
-        let waited = ContinuousClock.now
-        let message: FileMessage?
+        let waited = elapsed()
+        let message: FileMessage
         switch await read() {
         case .message(let read):
+          // A stream that ended before done waited for its end too.
+          times.waiting += elapsed() - waited
+          guard let read else {
+            return .cut
+          }
           message = read
-        case .over(let arrival):
-          return arrival
+        case .over(let ending):
+          return ending
         }
-        times.waiting += .now - waited
-        let handing = ContinuousClock.now
-        // Credit counts what came on the lane, so what a block holds costs nothing more.
-        guard credit.add(SideCredit.cost(of: message ?? .done)) else {
-          return await fail(.badEntry)
+        let handing = elapsed()
+        // Credit counts what came on the lane, once, so what a block holds costs nothing more.
+        let cost = SideCredit.cost(of: message)
+        guard credit.add(cost) else {
+          return .failed(.badEntry)
         }
-        if let arrival = await outOfTurn(message) {
-          return arrival
+        switch order.verdict(on: message) {
+        case .takes:
+          order.took(message)
+        case .refused(let refusal):
+          return .refused(refusal)
+        case .outOfTurn:
+          return .failed(.badEntry)
         }
         let failure: FileFailure?
         switch await take(message) {
         case .written(let wrong):
           failure = wrong
-        case .over(let arrival):
-          return arrival
+        case .over(let ending):
+          return ending
         }
-        times.handing += .now - handing
+        times.handing += elapsed() - handing
         if let failure {
-          return await fail(failure)
+          return .failed(failure)
         }
-        if let more = credit.wrote(SideCredit.cost(of: message ?? .done)) {
+        if let more = credit.wrote(cost) {
           times.credits += 1
           do {
             try await stream.send(.credit(more))
           } catch {
-            return cut()
+            return .cut
           }
         }
       }
@@ -101,43 +135,16 @@ extension FileReceiving {
       case .read(.success(let read)):
         return .message(read)
       case .read(.failure(.garbled)):
-        return .over(await fail(.badEntry))
+        return .over(.failed(.badEntry))
       case .cancelled:
-        let failed = await fail(.cancelled)
-        try? await stream.finish()
-        return .over(failed)
+        return .over(.cancelled)
       // The stream closed, or the session ended under the transfer; overdue is heard only once the receiver decided.
       case .read(.failure), .overdue, nil:
-        return .over(cut())
+        return .over(.cut)
       }
     }
 
-    // How the transfer ends when `message` may not come now, or nil when it may: until the sender says where it goes
-    // on from, only that, its refusal or its end may come; while a block is arriving, nothing but its slices, or the
-    // end of the transfer.
-    private func outOfTurn(_ message: FileMessage?) async -> FileArrival? {
-      if let resumed {
-        switch message {
-        case .from, .failed, nil:
-          return nil
-        case .refuse(let refusal) where !resumed.sharedMacReceives && resumed.allows(refusal):
-          return .refused(refusal)
-        default:
-          return await fail(.badEntry)
-        }
-      }
-      guard block != nil else {
-        return nil
-      }
-      switch message {
-      case .packed, .failed, nil:
-        return nil
-      default:
-        return await fail(.badEntry)
-      }
-    }
-
-    private mutating func take(_ message: FileMessage?) async -> Step {
+    private mutating func take(_ message: FileMessage) async -> Step {
       switch message {
       case .entry(let entry):
         return .written(take(entry))
@@ -147,17 +154,16 @@ extension FileReceiving {
         block = FileUnpacking(header)
         return .written(nil)
       case .done:
-        return .over(await land())
+        return .over(land())
       case .packed(let packed):
         return .written(take(packed))
-      case .from(let from) where resumed != nil:
+      case .from(let from):
         return .written(take(from))
       case .failed(let failure):
-        return .over(.failed(failure))
-      case nil:
-        return .over(cut())
-      case .offer, .fetch, .accept, .refuse, .landed, .credit, .resume, .held, .from:
-        return .over(await fail(.badEntry))
+        return .over(.failedThere(failure))
+      // Never taken: ``FileOrder`` says they may not come.
+      case .offer, .fetch, .accept, .refuse, .landed, .credit, .resume, .held:
+        return .over(.failed(.badEntry))
       }
     }
 
@@ -171,7 +177,6 @@ extension FileReceiving {
     // The sender goes on from the place held, or from the start of its item: what was written of that item is cut back
     // to there, and the file opened again to go on.
     private mutating func take(_ from: FileFrom) -> FileFailure? {
-      resumed = nil
       if let failure = kept.resume(from: from.offset) {
         return failure
       }
@@ -244,9 +249,10 @@ extension FileReceiving {
         return nil
       }
       block = nil
-      let unpacked = ContinuousClock.now
+      order.blockWhole()
+      let unpacked = elapsed()
       let messages = unpacking.messages()
-      times.unpacking += .now - unpacked
+      times.unpacking += elapsed() - unpacked
       // A run of data is written at once: a block of tiny data messages would otherwise be a write for each.
       guard let messages, let parts = FileStep.parts(of: messages) else {
         return .badEntry
@@ -274,35 +280,17 @@ extension FileReceiving {
     }
 
     // Done: every link now, and each folder as it came, the deepest first, as writing in it changes its date.
-    private mutating func land() async -> FileArrival {
-      // A block left open was cut short: done is refused while one is, as anything else is.
-      guard block == nil else {
-        return await fail(.badEntry)
-      }
+    private mutating func land() -> Ending {
       if let failure = kept.intake.done() {
-        return await fail(failure)
+        return .failed(failure)
       }
       for link in kept.intake.links where !kept.store.link(link.path, link.target) {
-        return await fail(.couldntWrite)
+        return .failed(.couldntWrite)
       }
       for folder in kept.folders.reversed() where !kept.store.settle(folder.path, .folder, folder.changed) {
-        return await fail(.couldntWrite)
+        return .failed(.couldntWrite)
       }
-      return .arrived(kept.intake.roots)
-    }
-
-    // The stream ended before done: what was written stays, the file open closed and a block half there dropped.
-    private mutating func cut() -> FileArrival {
-      _ = writing?.close()
-      writing = nil
-      block = nil
-      return .cut(kept)
-    }
-
-    private func fail(_ failure: FileFailure) async -> FileArrival {
-      _ = writing?.close()
-      try? await stream.send(.failed(failure))
-      return .failed(failure)
+      return .landed(kept.intake.roots)
     }
   }
 }

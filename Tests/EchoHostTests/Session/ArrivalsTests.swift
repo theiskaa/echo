@@ -14,7 +14,13 @@ struct ArrivalsTests {
     viewer: KeyHash.sample("viewer"),
     host: KeyHash.sample("host")
   )
-  static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  static let pace = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   // The receiver here always ends its direction, so the wait for it never has to run out.
   static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
@@ -97,7 +103,9 @@ struct ArrivalsTests {
         if first {
           try await during(viewer)
         }
-      }
+      },
+      now: { .zero },
+      quiet: ManualClock.never
     )
   }
 

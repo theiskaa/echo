@@ -20,7 +20,13 @@ struct FetchesTests {
     "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false),
     "/d/movie.mov": .file(.noise(300_000), runs: false),
   ])
-  static let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  static let wide = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
   // What the shared Mac offered of these files: number 1.
@@ -283,5 +289,85 @@ struct FetchesTests {
     close()
     serving.cancel()
     await serving.value
+  }
+
+  @Test(
+    "a fetch cancelled while it comes gives a sender that never ends its side exactly ten seconds, not a moment less"
+  )
+  func graceAfterCancel() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let clock = ManualClock()
+    let fetches = Fetches(
+      bringing: fake.bringing,
+      pause: { try await clock.sleep(for: $0) },
+      elapsed: { .zero },
+      report: reports.record
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = fetches.serve(viewer, as: session)
+    let offered = try Self.offered(["/d/movie.mov"])
+    fetches.letGo(since: 0)
+    fetches.offer(offered, from: session, writes: true)
+    let stream = try #require(await streams.next())
+    _ = try await stream.next()
+    let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: offered.bytes, name: offered.name))
+    try await stream.send(.offer(offer))
+    #expect(try await stream.next() == .accept)
+    let place = try #require(WirePath(["movie.mov"]))
+    let entry = try #require(FileEntry(path: place, changed: 0, item: .file(size: offered.bytes, runs: false)))
+    try await stream.send(.entry(entry))
+    try await stream.send(.data(try #require(FileData(Data(count: 3_000)))))
+    // Taken, so the fetch's read waits on a sender that sends nothing more.
+    await reports.until { reports.last??.stage == .getting(taken: 3_000, of: offered.bytes) }
+    fetches.cancel()
+    #expect(try await stream.next() == .failed(.cancelled))
+    // Told, the shared Mac never ends its side: the fetch waits for it, then gives it up.
+    await clock.until(asleep: .seconds(10))
+    clock.advance(by: .seconds(10) - .nanoseconds(1))
+    #expect(clock.sleeping == 1)
+    #expect(Self.ended(reports) == nil)
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    await stream.end()
+    close()
+  }
+
+  @Test("a cancel before a silent Mac answers tells it, ends this side, and gives up when the 5 s to answer are over")
+  func cancelSilent() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let clock = ManualClock()
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    let fetches = Fetches(bringing: fake.bringing, pause: pause, elapsed: { .zero }, report: reports.record)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    // Cancelled and waited for as the test ends, however it ends.
+    async let _: Void = fetches.serve(viewer, as: session)
+    let offered = try Self.offered(["/d/report.pdf"])
+    fetches.letGo(since: 0)
+    fetches.offer(offered, from: session, writes: true)
+    let silent = try #require(await streams.next())
+    _ = try await silent.next()
+    await eventually { clock.sleeping == 1 }
+    fetches.cancel()
+    #expect(try await silent.next() == .failed(.cancelled))
+    #expect(try await silent.next() == nil)
+    // The time to answer and the time given to end its side both run; the first over ends the wait.
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .seconds(5) - .nanoseconds(1))
+    #expect(Self.ended(reports) == nil)
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    await silent.end()
+    close()
   }
 }

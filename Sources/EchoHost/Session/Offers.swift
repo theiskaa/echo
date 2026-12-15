@@ -26,10 +26,6 @@ actor Offers {
     case dragged([URL])
   }
 
-  // How long the viewer is given to end its side once a transfer is over: what it may still have to read is at most
-  // the credit window, 256 KiB, which the slowest pace, 64 KB/s, sends in 4 s.
-  private static let lingering = Duration.seconds(10)
-
   private let viewer: KeyHash
   private let keeper: HeldTransfers<Offered>
   private let pacing: SidePacing
@@ -39,6 +35,9 @@ actor Offers {
   // Waits between pieces at the pace, and for the viewer to end its side once a transfer is over.
   private let wait: @Sendable (Duration) async throws -> Void
   private let pause: @Sendable (Duration) async throws -> Void
+  // Waits out how long the viewer may say nothing, and the time each fetch is timed by.
+  private let quiet: @Sendable (Duration) async throws -> Void
+  private let elapsed: @Sendable () -> Duration
   // Hands the copy last offered back to the clipboard, to be offered again at the next look.
   private let again: @Sendable () async -> Void
   private let files: FileSource
@@ -60,6 +59,8 @@ actor Offers {
     sideSent = session.capturing.sideSent
     wait = session.waits.pace
     pause = session.waits.pause
+    quiet = session.waits.quiet
+    elapsed = session.waits.elapsed
     again = session.posting.again
     files = session.files.source
   }
@@ -245,7 +246,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     guard case .landed = end else {
-      let stopped = gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+      let stopped = !gate.offerGoes(since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
@@ -270,17 +271,20 @@ actor Offers {
       _ progress: @escaping @Sendable (UInt64) -> Void
     ) async -> FileEnd
   ) async -> FileEnd {
-    let (pause, sideSent, gate) = (pause, sideSent, gate)
-    var pace = pacing.begin(pause: wait) {
-      gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
-    }
+    let (pause, sideSent, gate, elapsed) = (pause, sideSent, gate, elapsed)
+    var pace = pacing.begin(
+      pause: wait,
+      cancelled: { !gate.offerGoes(since: stops) },
+      elapsed: elapsed,
+      quiet: quiet
+    )
     let paced = pace.sent
     pace.sent = { bytes in
       sideSent(bytes, HostTime.now())
       return paced(bytes)
     }
     // The bytes of files handed to the link, and when sending was over, for the log line.
-    let tally = Mutex((handed: UInt64(0), over: ContinuousClock.Instant?.none))
+    let tally = Mutex((handed: UInt64(0), over: Duration?.none))
     let token = Mutex<Int?>(nil)
     let end = await sending(
       pace,
@@ -292,15 +296,15 @@ actor Offers {
         }
       },
       {
-        tally.withLock { $0.over = .now }
-        try? await pause(Self.lingering)
+        tally.withLock { $0.over = elapsed() }
+        try? await pause(FileGrace.lingering)
       },
       { handed in tally.withLock { $0.handed = handed } }
     )
     if let token = token.withLock({ $0 }) {
       gate.forget(token)
     }
-    let (handed, over) = tally.withLock { ($0.handed, $0.over ?? .now) }
+    let (handed, over) = tally.withLock { ($0.handed, $0.over ?? elapsed()) }
     pacing.ended(end, handed: handed, of: offered.walk.bytes, over: over)
     return end
   }

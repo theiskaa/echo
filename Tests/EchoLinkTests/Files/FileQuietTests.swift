@@ -22,6 +22,7 @@ struct FileQuietTests {
       piece: { FileData.longest },
       sent: { _ in 0 },
       wait: { _ in },
+      now: { .zero },
       quiet: { try await clock.sleep(for: $0) }
     )
   }
@@ -37,7 +38,7 @@ struct FileQuietTests {
     }
   }
 
-  @Test("an offer the receiver never answers ends as dropped once the quiet limit passes")
+  @Test("an offer the receiver never answers still waits a moment before the quiet limit, and is dropped exactly at it")
   func offerNeverAnswered() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
@@ -58,8 +59,10 @@ struct FileQuietTests {
       Issue.record("no offer came")
       return
     }
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: FileSending.quietLimit)
+    await clock.until(asleep: FileSending.quietLimit)
+    clock.advance(by: FileSending.quietLimit - .nanoseconds(1))
+    #expect(clock.sleeping == 1)
+    clock.advance(by: .nanoseconds(1))
     #expect(await sent == .dropped)
     await host.end()
     await viewer.end()

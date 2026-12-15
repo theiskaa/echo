@@ -13,7 +13,7 @@ extension Posting {
     mayControl: @escaping @Sendable () -> Bool,
     point: @escaping @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?,
     drop: @escaping @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool,
-    copied: @escaping @Sendable (_ files: Bool) async -> ClipboardCopy?,
+    copied: @escaping @Sendable () async -> ClipboardCopy?,
     again: @escaping @Sendable () async -> Void,
     copy: @escaping @Sendable (ClipboardFiles) async -> Bool,
     drags: DragLook,
