@@ -111,6 +111,16 @@ struct SettingsPresenterTests {
     #expect(picture.showStats != nil)
     #expect(picture.saveEnergy == nil)
     #expect(picture.saveEnergyNote == nil)
+    #expect(picture.title == SettingsWords.whileWatching)
+    #expect(
+      picture.showStats
+        == SwitchRowState(
+          title: SettingsWords.showStats,
+          detail: SettingsWords.showStatsDetail,
+          isOn: false,
+          symbol: "waveform.path.ecg"
+        )
+    )
   }
 
   @Test("the sidebar lists Sharing with Macs, Picture with Keyboard, and About alone")

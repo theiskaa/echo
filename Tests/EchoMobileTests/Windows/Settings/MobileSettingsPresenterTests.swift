@@ -384,6 +384,8 @@ struct MobileSettingsPresenterTests {
   func picture() {
     let on = settings().picture
     #expect(on.showStats == nil)
+    #expect(on.title == nil)
+    #expect(on.saveEnergy?.symbol == SettingsRowSymbols.saveEnergy)
     #expect(on.saveEnergy?.title == "Save Energy")
     #expect(on.saveEnergy?.detail == "Automatically")
     #expect(on.saveEnergy?.isOn == true)
