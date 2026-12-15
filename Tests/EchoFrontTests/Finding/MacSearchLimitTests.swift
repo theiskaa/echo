@@ -158,4 +158,31 @@ struct MacSearchLimitTests {
     await eventually { !search.isLooking }
     #expect(search.directory.onTailnet.map(\.address) == ["100.64.0.3"])
   }
+
+  @Test("the paired Macs a look asks never spend the asks its lists' Macs get, before this network's browse or after")
+  func pairedSpendNothing() async throws {
+    let (network, letNetworkGo) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<String>()
+    let listed = (0..<MacDirectory.othersAsked).map { FoundMac(name: "t\($0)", address: "t\($0)", online: true) }
+    let search = MacSearch(
+      nearby: Nearby {
+        for await _ in network {}
+        return []
+      },
+      tailnet: Tailnet { listed },
+      ask: { address, _, _ in
+        asked.record(address)
+        return .noAnswer
+      }
+    )
+    search.paired(paired(["a", "b", "c"]))
+    search.look(as: Identity.sample("home"))
+    await eventually { asked.all.count == 3 + MacDirectory.othersAsked / 2 }
+    await settle()
+    #expect(asked.all.count == 3 + MacDirectory.othersAsked / 2)
+    #expect(Set(["a", "b", "c"]).isSubset(of: asked.all))
+    letNetworkGo.finish()
+    await eventually { !search.isLooking }
+    #expect(asked.all.count == 3 + MacDirectory.othersAsked)
+  }
 }
