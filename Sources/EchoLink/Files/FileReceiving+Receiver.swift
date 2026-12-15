@@ -72,15 +72,16 @@ extension FileReceiving {
         let waited = ContinuousClock.now
         let message: FileMessage
         switch await read() {
-        case .message(let read?):
+        case .message(let read):
+          // A stream that ended before done waited for its end too.
+          times.waiting += .now - waited
+          guard let read else {
+            return .cut
+          }
           message = read
-        // The stream ended before done.
-        case .message(nil):
-          return .cut
         case .over(let ending):
           return ending
         }
-        times.waiting += .now - waited
         let handing = ContinuousClock.now
         // Credit counts what came on the lane, once, so what a block holds costs nothing more.
         let cost = SideCredit.cost(of: message)
