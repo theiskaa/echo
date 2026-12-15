@@ -106,6 +106,18 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .once)
   }
 
+  @Test("a capital Q typed with only command on isn't sent, as with shift it would log out of the Mac")
+  func refusesCapitalQ() {
+    let (input, sent) = StageInput.controlling()
+    let cut = Recorder<TextSending.CutOff>()
+    input.events.cutOff = { what, _ in cut.record(what) }
+    input.tapRow(.command)
+    let before = sent.all.count
+    input.type("Q")
+    #expect(sent.all.count == before)
+    #expect(cut.all == [.logsOut])
+  }
+
   @Test("a character refused, or taken as a shortcut, leaves nothing for a fix to delete on the Mac")
   func shortcutForgetsTail() throws {
     let delete = try InputMessage.key(KeyCode.delete, true)

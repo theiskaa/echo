@@ -257,4 +257,23 @@ struct InputEventsTests {
     #expect(InputEvents.typed("q", held: [.control, .command], table: french, source: source).isEmpty)
     #expect(InputEvents.typed("a", held: [.shift, .command], table: french, source: source).count == 2)
   }
+
+  @Test("on a US layout q builds nothing for exactly the three chords that cut off, with caps lock or without")
+  func typedEveryChord() throws {
+    let source = try source()
+    let us = try LayoutFixture.table("US")
+    let cutOffs: Set<UInt8> = [
+      Modifiers([.control, .command]).rawValue, Modifiers([.shift, .command]).rawValue,
+      Modifiers([.option, .shift, .command]).rawValue,
+    ]
+    for bits in 1..<16 {
+      let chord = Modifiers(rawValue: UInt8(bits))
+      for extra in [[], .capsLock] as [Modifiers] {
+        let events = InputEvents.typed("q", held: chord.union(extra), table: us, source: source)
+        #expect(events.isEmpty == cutOffs.contains(chord.rawValue))
+      }
+    }
+    #expect(InputEvents.typed("Q", held: [.option, .command], table: us, source: source).isEmpty)
+    #expect(InputEvents.typed("Q", held: [.control, .command], table: us, source: source).count == 2)
+  }
 }
