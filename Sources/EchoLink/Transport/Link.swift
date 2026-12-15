@@ -195,21 +195,11 @@ public struct Link: Sendable {
     /// - Returns: The link.
     package func held(by fault: LinkFault) -> Link {
       let number = fault.number()
-      return Link(
-        local: local,
-        peer: peer,
+      return copy(
         control: control.held(by: fault, as: number),
         input: input.held(by: fault, as: number),
         video: video.held(by: fault, as: number),
         datagrams: datagrams.held(by: fault, as: number),
-        ending: ending,
-        opening: opening,
-        arrivals: arrivals,
-        kept: kept,
-        cleared: cleared,
-        quiet: quiet,
-        health: readHealth,
-        tally: tally,
         interface: interface
       )
     }
@@ -220,6 +210,18 @@ public struct Link: Sendable {
     /// - Parameter interface: The interface it reports.
     /// - Returns: The link.
     package func reporting(_ interface: LinkInterface?) -> Link {
+      copy(control: control, input: input, video: video, datagrams: datagrams, interface: interface)
+    }
+
+    // The same connection with these lanes, datagrams and interface, every other part its own. Where it was dialled
+    // isn't carried over, as it is set apart from the parts a link is made of.
+    private func copy(
+      control: LaneStream<ControlMessage>,
+      input: LaneStream<InputMessage>,
+      video: LaneStream<Frame>,
+      datagrams: Datagrams,
+      interface: LinkInterface?
+    ) -> Link {
       Link(
         local: local,
         peer: peer,
