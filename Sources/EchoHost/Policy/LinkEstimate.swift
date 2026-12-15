@@ -244,12 +244,8 @@ struct LinkEstimate {
       }
     }
     forgetFloor(at: at)
-    let alone = timedAlone(frame).flatMap { alone in
-      guard let delivered else {
-        return alone < Self.rates.lowerBound ? alone : nil
-      }
-      return delivered < Self.rates.lowerBound && (low || alone <= delivered) ? alone : nil
-    }
+    let alone = timedAlone(frame)
+      .flatMap(counted)
     if let alone {
       samples.append((at, alone))
       forgetFloor(at: at)
@@ -348,8 +344,8 @@ struct LinkEstimate {
   // Bytes the viewer received since the latest earlier frame that arrived at least `span` before this one, over that
   // time or the time they took to leave, whichever is longer: frames a radio held and let go together arrive in a
   // moment, but left over the whole hold. Nil until a span has passed, and for a span sent too slowly to say more than
-  // that the link carries what little was sent. Whether they arrived at most `behind` of the rate they left at, the link
-  // behind rather than carrying what was sent.
+  // that the link carries what little was sent. Whether they arrived at most `behind` of the rate they left at: the
+  // link behind, rather than carrying what was sent.
   private func deliverySample() -> (rate: Int, behind: Bool)? {
     guard let latest = acknowledged.last else {
       return nil
@@ -383,9 +379,9 @@ struct LinkEstimate {
   }
 
   // Whether the link is sent at what it delivers: once a sample `lowFor` after the first under the least of `rates`
-  // leaves the samples still under it, whatever floor a cut left, and the link pushed back no more than `lowFor` before that first; no longer once it delivers
-  // that much.
-  // A cut rate never stays below the least rate to send at, so recovery starts there.
+  // leaves the samples still under it, whatever floor a cut left, and the link pushed back no more than `lowFor` before
+  // that first; no longer once it delivers that much. A cut rate never stays below the least rate to send at, so
+  // recovery starts there.
   private mutating func lowered(timed: Bool, at: UInt64) {
     if let sampled, sampled < Self.rates.lowerBound {
       if timed, !low {
@@ -404,6 +400,15 @@ struct LinkEstimate {
     if let cap, cap < Double(lowest) {
       self.cap = Double(lowest)
     }
+  }
+
+  // A large frame's own timing, when it counts: the first of a link untimed so far that is under the least of `rates`,
+  // and one more of a link that delivers less, which raises what it delivers only once it is sent at that.
+  private func counted(_ alone: Int) -> Int? {
+    guard let delivered else {
+      return alone < Self.rates.lowerBound ? alone : nil
+    }
+    return delivered < Self.rates.lowerBound && (low || alone <= delivered) ? alone : nil
   }
 
   // A large frame's bytes over its delay beyond the path's least, nil for a small one or before the path is known.
