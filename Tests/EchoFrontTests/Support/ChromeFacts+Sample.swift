@@ -36,4 +36,23 @@ extension ChromeFacts {
       canDownload: here == .mac
     )
   }
+
+  /// The chrome drawn from the sample's facts, changed first as the test needs.
+  ///
+  /// - Parameters:
+  ///   - phase: Where the visit has got to.
+  ///   - here: The device it is read on.
+  ///   - name: The name chosen here for the Mac visited.
+  ///   - change: What the test changes in the facts before they are drawn.
+  /// - Returns: What the window draws around and over the picture.
+  static func chrome(
+    _ phase: VisitPhase,
+    here: Here = .mac,
+    named name: String = "work",
+    _ change: (inout ChromeFacts) -> Void = { _ in }
+  ) -> ViewerChromeState {
+    var facts = sample(phase, here: here, named: name)
+    change(&facts)
+    return ViewerPresenter.chrome(facts)
+  }
 }

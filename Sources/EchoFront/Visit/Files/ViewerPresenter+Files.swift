@@ -8,15 +8,6 @@ import Foundation
 /// for a moment after; for a paste, only once its ⌘V stopped waiting for it, and not at all when it was pasted in time.
 /// The one card shows whichever of a transfer and a fetch began last.
 extension ViewerPresenter {
-  /// Whether files dragged over the picture would go: only while controlling a picture the other Mac shows, as a
-  /// click would, whether or not the window is in front, as a drag is the person's own act.
-  ///
-  /// - Parameter chrome: What the window shows.
-  /// - Returns: Whether a drop is taken.
-  static func takesDrops(_ chrome: ViewerChromeState) -> Bool {
-    chrome.mode == .controlling && chrome.hasPicture && chrome.reconnecting == nil && chrome.message == nil
-  }
-
   /// The chrome with the visit's files drawn in.
   ///
   /// - Parameters:
@@ -27,7 +18,8 @@ extension ViewerPresenter {
   static func files(_ chrome: ViewerChromeState, _ files: FilesShown, control: ControlLeave) -> ViewerChromeState {
     var state = chrome
     if files.dragging, state.hasPicture, state.message == nil {
-      let takes = takesDrops(chrome)
+      // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act.
+      let takes = InputRoute.reaches(chrome)
       state.dropping = takes
       state.note = takes ? ViewerWords.dropHere(chrome.name) : refusal(chrome.name, control)
     }
@@ -182,8 +174,12 @@ extension ViewerPresenter {
     }
   }
 
-  // A problem's line is shown whole: what went wrong and what to do is cut short nowhere.
-  private static func problem(_ line: String) -> CornerCardState {
+  /// The card for a transfer or fetch that went wrong: its line shown whole, as what went wrong and what to do is cut
+  /// short nowhere.
+  ///
+  /// - Parameter line: What went wrong and what to do.
+  /// - Returns: The card.
+  static func problem(_ line: String) -> CornerCardState {
     CornerCardState(line: line, lineLimit: nil, mark: .problem)
   }
 

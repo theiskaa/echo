@@ -20,19 +20,21 @@ extension VisitShown {
       case .ended: (false, true)
       }
     let chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: choiceID, thisDevice: "iPad", looks: MacLooks(), here: .iPad),
-      phase: phase,
-      mode: .watching,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "",
-      keysCapped: ""
+      ChromeFacts(
+        macs: VisitMacs(own: "Studio", id: choiceID, thisDevice: "iPad", looks: MacLooks(), here: .iPad),
+        phase: phase,
+        mode: .watching,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "",
+        keysCapped: ""
+      )
     )
     return VisitShown(
       address: address,

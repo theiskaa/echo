@@ -35,17 +35,28 @@ package struct PageFacts {
   /// - Parameters:
   ///   - here: The device the pages are read on.
   ///   - directory: The Macs found and paired.
+  ///   - listed: The Macs the directory lists, as the draw already read them.
   ///   - lastOpened: When each Mac was last opened, by its ``ListedMac/choiceID``.
-  package init(here: Here, directory: MacDirectory, lastOpened: [String: Date]) {
-    let routes = directory.listed.compactMap { mac in
+  package init(here: Here, directory: MacDirectory, listed: [ListedMac], lastOpened: [String: Date]) {
+    let routes = listed.compactMap { mac in
       mac.address.flatMap { directory.route(to: $0) }
         .map { (mac.id, $0) }
     }
+    let unpaired = directory.unpaired(in: listed)
     self.init(
       here: here,
-      unpaired: Set(directory.unpaired.map(\.id)),
+      unpaired: Set(unpaired.map(\.id)),
       routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
       lastOpened: lastOpened
     )
+  }
+
+  /// When a Mac was last opened from this device, if it was: by its ``ListedMac/choiceID``, else, as for a Mac opened
+  /// before it was paired, by its address.
+  ///
+  /// - Parameter mac: The Mac, as found.
+  /// - Returns: When it was last opened.
+  package func opened(_ mac: ListedMac) -> Date? {
+    lastOpened[mac.choiceID] ?? lastOpened[mac.id]
   }
 }

@@ -9,17 +9,6 @@ import Testing
 
 @MainActor
 struct ViewerPresenterEndingsTests {
-  private func chrome(
-    _ phase: VisitPhase,
-    here: Here = .mac,
-    named name: String = "work",
-    _ change: (inout ChromeFacts) -> Void = { _ in }
-  ) -> ViewerChromeState {
-    var facts = ChromeFacts.sample(phase, here: here, named: name)
-    change(&facts)
-    return ViewerPresenter.chrome(facts)
-  }
-
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
     .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
@@ -28,10 +17,10 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a code that ran out says to show a new one, and one another device used says to click Don't Allow there")
   func inviteSpent() {
-    let ranOut = chrome(.ended(.inviteSpent(used: false)), named: "Desk").message
+    let ranOut = ChromeFacts.chrome(.ended(.inviteSpent(used: false)), named: "Desk").message
     #expect(ranOut?.title == ViewerWords.codeRanOut)
     #expect(ranOut?.body == ViewerWords.codeRanOutBody("Desk"))
-    let used = chrome(.ended(.inviteSpent(used: true)), named: "Desk").message
+    let used = ChromeFacts.chrome(.ended(.inviteSpent(used: true)), named: "Desk").message
     #expect(used?.title == ViewerWords.codeUsed)
     #expect(used?.body == ViewerWords.codeUsedBody("Desk"))
     // The code is good no more, so neither offers to ask again with it.
@@ -45,14 +34,16 @@ struct ViewerPresenterEndingsTests {
   func scannedCantReach() {
     let good = ScannedCode(isNew: true, isGood: true)
     let over = ScannedCode(isNew: true, isGood: false)
-    let message = chrome(.ended(.cantReach(afterDrop: false)), here: .iPhone, named: "Desk") { $0.code = good }.message
+    let message = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false)), here: .iPhone, named: "Desk") {
+      $0.code = good
+    }.message
     #expect(message?.body == ViewerWords.scannedCantReach("Desk", here: .iPhone))
     #expect(message?.action?.event == .again)
     for ending in [ViewerEnding.cantReach(afterDrop: false), .tailscaleOff] {
-      #expect(chrome(.ended(ending)) { $0.code = good }.message?.action?.event == .again)
-      #expect(chrome(.ended(ending)) { $0.code = over }.message?.action?.event == .scanAgain)
+      #expect(ChromeFacts.chrome(.ended(ending)) { $0.code = good }.message?.action?.event == .again)
+      #expect(ChromeFacts.chrome(.ended(ending)) { $0.code = over }.message?.action?.event == .scanAgain)
       // A paired Mac opens without its code, so it is always tried again.
-      let paired = chrome(.ended(ending)) { $0.code = ScannedCode(isNew: false, isGood: false) }
+      let paired = ChromeFacts.chrome(.ended(ending)) { $0.code = ScannedCode(isNew: false, isGood: false) }
       #expect(paired.message?.action?.event == .again)
     }
   }
@@ -60,17 +51,19 @@ struct ViewerPresenterEndingsTests {
   @Test("a Mac asked with a code that didn't allow is scanned again, as asking again would bring a used code")
   func scannedNotAllowed() {
     let code = ScannedCode(isNew: true, isGood: true)
-    let scanned = chrome(.ended(.notApproved), named: "Desk") { $0.code = code }.message
+    let scanned = ChromeFacts.chrome(.ended(.notApproved), named: "Desk") { $0.code = code }.message
     #expect(scanned?.action?.event == .scanAgain)
     #expect(scanned?.body == ViewerWords.scannedNotAllowedBody("Desk"))
-    let asked = chrome(.ended(.notApproved), named: "Desk").message
+    let asked = ChromeFacts.chrome(.ended(.notApproved), named: "Desk").message
     #expect(asked?.action?.event == .again)
     #expect(asked?.body == ViewerWords.notAllowedBody("Desk"))
   }
 
   @Test("a code for a different Mac than the one paired there says to forget that Mac first, and offers Close alone")
   func otherMacPaired() {
-    let shown = chrome(.ended(.otherMacPaired), named: "Desk") { $0.code = ScannedCode(isNew: false, isGood: false) }
+    let shown = ChromeFacts.chrome(.ended(.otherMacPaired), named: "Desk") {
+      $0.code = ScannedCode(isNew: false, isGood: false)
+    }
     let message = shown.message
     #expect(message?.title == ViewerWords.codeForAnotherMac)
     #expect(message?.body == ViewerWords.codeForAnotherMacBody("Desk"))
@@ -95,12 +88,13 @@ struct ViewerPresenterEndingsTests {
 
   @Test("another Mac answering where a new Mac's code said is scanned again, and only a paired Mac is paired again")
   func scannedOtherKey() {
-    let new = chrome(.ended(.otherKey), named: "Desk") { $0.code = ScannedCode(isNew: true, isGood: true) }.message
+    let new = ChromeFacts.chrome(.ended(.otherKey), named: "Desk") { $0.code = ScannedCode(isNew: true, isGood: true) }
+      .message
     #expect(new?.title == ViewerWords.anotherMacAnswered)
     #expect(new?.body == ViewerWords.anotherMacBody("Desk"))
     #expect(new?.action?.event == .scanAgain)
     #expect(new?.secondary?.event == .close)
-    let paired = chrome(.ended(.otherKey)) { $0.code = ScannedCode(isNew: false, isGood: true) }.message
+    let paired = ChromeFacts.chrome(.ended(.otherKey)) { $0.code = ScannedCode(isNew: false, isGood: true) }.message
     #expect(paired?.secondary?.event == .pairAgain)
     #expect(paired?.action?.event == .close)
   }
@@ -108,27 +102,30 @@ struct ViewerPresenterEndingsTests {
   @Test("an ended visit has no toolbar button, and Esc closes it")
   func endedHasNoButton() {
     for ending in endings {
-      let state = chrome(.ended(ending))
+      let state = ChromeFacts.chrome(.ended(ending))
       #expect(state.trailing == nil)
       #expect(state.message?.escape == .close)
       #expect(state.message?.waiting == nil)
     }
-    #expect(chrome(.connecting).message?.escape == nil)
-    #expect(chrome(.waiting(SampleCode.code, matched: false)).message?.escape == nil)
+    #expect(ChromeFacts.chrome(.connecting).message?.escape == nil)
+    #expect(ChromeFacts.chrome(.waiting(SampleCode.code, matched: false)).message?.escape == nil)
   }
 
   @Test("every ending has a next step, drawn in the accent and pressed by Return, also where it has one button")
   func endingHasNextStep() {
     for here in [Here.mac, .iPad] {
       for ending in endings {
-        #expect(chrome(.ended(ending), here: here).message?.action?.isDefault == true, "\(ending) on \(here)")
+        #expect(
+          ChromeFacts.chrome(.ended(ending), here: here).message?.action?.isDefault == true,
+          "\(ending) on \(here)"
+        )
       }
     }
   }
 
   @Test("the other Mac ending the visit offers Open Again, with Close")
   func stopped() {
-    let state = chrome(.ended(.stopped))
+    let state = ChromeFacts.chrome(.ended(.stopped))
     #expect(state.status == ViewerWords.stoppedState)
     #expect(state.dot == .resting)
     let message = state.message
@@ -141,12 +138,12 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a Mac never reached offers Try Again; one lost after two minutes of tries says the connection was lost")
   func cantReach() {
-    let never = chrome(.ended(.cantReach(afterDrop: false)))
+    let never = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false)))
     #expect(never.status == ViewerWords.cantReachState)
     #expect(never.message?.title == ViewerWords.cantReach("work"))
     #expect(never.message?.badge == ViewerBadge(symbol: ViewerFigure.noSignal, tone: .ended))
     #expect(never.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
-    let lost = chrome(.ended(.cantReach(afterDrop: true)))
+    let lost = ChromeFacts.chrome(.ended(.cantReach(afterDrop: true)))
     #expect(lost.status == ViewerWords.lostState)
     #expect(lost.message?.title == ViewerWords.lost("work"))
     #expect(lost.message?.body == ViewerWords.lostBody("work"))
@@ -155,19 +152,19 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a dial that found nobody names Tailscale when the Mac has a route")
   func cantReachRouted() {
-    let never = chrome(.ended(.cantReach(afterDrop: false)))
+    let never = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false)))
     #expect(never.message?.body == ViewerWords.cantReachBody("work"))
-    let routed = chrome(.ended(.cantReach(afterDrop: false))) { $0.routed = true }
+    let routed = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false))) { $0.routed = true }
     #expect(routed.message?.title == never.message?.title)
     #expect(routed.message?.body == ViewerWords.cantReachRoutedBody("work"))
-    let lost = chrome(.ended(.cantReach(afterDrop: true))) { $0.routed = true }
+    let lost = ChromeFacts.chrome(.ended(.cantReach(afterDrop: true))) { $0.routed = true }
     #expect(lost.message?.body == ViewerWords.lostBody("work"))
   }
 
   @Test("Tailscale off here says so, and when turning it on helps")
   func tailscaleOff() {
-    let never = chrome(.ended(.cantReach(afterDrop: false))) { $0.routed = true }
-    let off = chrome(.ended(.tailscaleOff)) { $0.routed = true }
+    let never = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false))) { $0.routed = true }
+    let off = ChromeFacts.chrome(.ended(.tailscaleOff)) { $0.routed = true }
     #expect(off.status == never.status)
     #expect(off.message?.title == never.message?.title)
     #expect(off.message?.badge == never.message?.badge)
@@ -177,7 +174,7 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a Mac that didn't allow this one offers Ask Again as the default")
   func notAllowed() {
-    let state = chrome(.ended(.notApproved))
+    let state = ChromeFacts.chrome(.ended(.notApproved))
     #expect(state.status == ViewerWords.notAllowedState)
     #expect(state.message?.title == ViewerWords.notAllowed("work", here: .mac))
     #expect(state.message?.action == ViewerAction(title: ViewerWords.askAgain, event: .again, isDefault: true))
@@ -186,7 +183,7 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a lost pairing names this Mac to forget there, with the path as a help line")
   func lostPairing() {
-    let message = chrome(.ended(.lostPairing)).message
+    let message = ChromeFacts.chrome(.ended(.lostPairing)).message
     #expect(message?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .mac))
     #expect(message?.help == ViewerWords.onMac("work"))
     #expect(message?.helpPath == ViewerWords.forgetPath("home iMac"))
@@ -195,27 +192,27 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a Mac with another key cautions in orange, and Close, not Pair Again…, is the default")
   func otherKey() {
-    let state = chrome(.ended(.otherKey))
+    let state = ChromeFacts.chrome(.ended(.otherKey))
     #expect(state.dot == .waiting)
     let message = state.message
     #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting))
     #expect(message?.secondary == ViewerAction(title: ViewerWords.pairAgain, event: .pairAgain))
     #expect(message?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
     #expect(message?.help == nil)
-    let failed = chrome(.ended(.otherKey)) { $0.pairAgainFailed = LinkError.pairedMacsUnsaved.description }
+    let failed = ChromeFacts.chrome(.ended(.otherKey)) { $0.pairAgainFailed = LinkError.pairedMacsUnsaved.description }
     #expect(failed.message?.help == LinkError.pairedMacsUnsaved.description)
   }
 
   @Test("a newer Echo there draws this Mac and offers the download; an older one draws that Mac and offers Try Again")
   func otherVersion() {
-    let newer = chrome(.ended(.otherVersion(newer: true)))
+    let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)))
     #expect(newer.status == ViewerWords.needsUpdateState)
     #expect(newer.message?.title == ViewerWords.newerThere("work"))
     #expect(newer.message?.device == ChromeFacts.here)
     #expect(
       newer.message?.action == ViewerAction(title: ViewerWords.downloadUpdate, event: .download, isDefault: true)
     )
-    let older = chrome(.ended(.otherVersion(newer: false)))
+    let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)))
     #expect(older.status == ViewerWords.otherVersionState)
     #expect(older.message?.title == ViewerWords.olderThere("work"))
     #expect(older.message?.device == ChromeFacts.there)
@@ -224,23 +221,29 @@ struct ViewerPresenterEndingsTests {
 
   @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers Close alone")
   func onAnIPad() {
-    let code = chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
+    let code = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
     #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
     #expect(code?.body == ViewerWords.checkCodeBody("work", here: .iPad))
-    #expect(chrome(.ended(.notApproved), here: .iPad).message?.title == ViewerWords.notAllowed("work", here: .iPad))
-    let lost = chrome(.ended(.lostPairing), here: .iPad).message
+    #expect(
+      ChromeFacts.chrome(.ended(.notApproved), here: .iPad).message?.title
+        == ViewerWords.notAllowed("work", here: .iPad)
+    )
+    let lost = ChromeFacts.chrome(.ended(.lostPairing), here: .iPad).message
     #expect(lost?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .iPad))
-    let newer = chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
+    let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
     #expect(newer?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
     #expect(newer?.secondary == nil)
-    let older = chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
+    let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
-    #expect(chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))
-    #expect(chrome(.ended(.codesDiffer), here: .iPad).message?.body == ViewerWords.codesDifferBody("work", here: .iPad))
+    #expect(ChromeFacts.chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))
+    #expect(
+      ChromeFacts.chrome(.ended(.codesDiffer), here: .iPad).message?.body
+        == ViewerWords.codesDifferBody("work", here: .iPad)
+    )
     var failed = Watching.sample()
     failed.couldntDecode()
-    let undecoded = chrome(.connected(failed), here: .iPad).message
+    let undecoded = ChromeFacts.chrome(.connected(failed), here: .iPad).message
     #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .iPad))
     #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.iPad))
     let differs = { (words: (Here) -> String) in words(.mac) != words(.iPad) }
@@ -258,7 +261,7 @@ struct ViewerPresenterEndingsTests {
 
   @Test("a Mac this one can't draw offers Close only")
   func cantDraw() {
-    let message = chrome(.ended(.cantDraw)).message
+    let message = ChromeFacts.chrome(.ended(.cantDraw)).message
     #expect(message?.title == ViewerWords.cantDrawTitle(.mac))
     #expect(message?.device == ChromeFacts.here)
     #expect(message?.secondary == nil)
@@ -267,7 +270,7 @@ struct ViewerPresenterEndingsTests {
 
   @Test("codes that didn't match say nothing was shared, with Close as the default")
   func codesDiffer() {
-    let state = chrome(.ended(.codesDiffer))
+    let state = ChromeFacts.chrome(.ended(.codesDiffer))
     #expect(state.status == ViewerWords.codesDifferState)
     #expect(state.message?.title == ViewerWords.nothingShared)
     #expect(state.message?.badge == ViewerBadge(symbol: ViewerFigure.differ, tone: .ended))

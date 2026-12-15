@@ -64,10 +64,12 @@ final class MainController {
   var state: MainState {
     // While a name or icon is being changed, everything here shows the draft.
     let looks = session.editing?.shown(over: echo.looks) ?? echo.looks
+    // One listing for the whole draw: the panel's rows, the Macs and their pages all come from it.
+    let listed = echo.directory.listed
     let facts = MainFacts(
-      panel: echo.panel(looks: looks),
-      macs: echo.directory.listed,
-      pages: PageFacts(here: .mac, directory: echo.directory, lastOpened: preferences.lastOpened),
+      panel: echo.panel(looks: looks, macs: listed),
+      macs: listed,
+      pages: PageFacts(here: .mac, directory: echo.directory, listed: listed, lastOpened: preferences.lastOpened),
       name: looks.thisDevice.shownName(own: echo.ownName),
       icon: looks.thisDevice.shownIcon(own: echo.ownName),
       looks: looks,

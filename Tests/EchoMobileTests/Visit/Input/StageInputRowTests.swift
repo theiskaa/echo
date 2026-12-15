@@ -150,19 +150,58 @@ struct StageInputRowTests {
     #expect(try sent.all == [.clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
   }
 
-  @Test("two ⌘Vs in a row each send the copy their own paste read, never the other's")
+  @Test("two hardware ⌘Vs in a row each send the copy their own paste read, never the other's")
   func hardwarePastesKeepTheirCopy() async throws {
     let (input, sent, board) = controlling(copied: "A")
+    _ = input.began(.test(leftCommand, commandFlag))
+    let before = sent.all.count
+    #expect(input.began(.test(usageV, commandFlag, "v")))
     input.paste()
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
     board.copy("B")
+    #expect(input.began(.test(usageV, commandFlag, "v")))
     input.paste()
-    await eventually { sent.all.count == 6 }
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
+    await eventually { sent.all.count == before + 6 }
     let a = try #require(ClipboardText("A"))
     let b = try #require(ClipboardText("B"))
     #expect(
-      try sent.all == [
-        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
-        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+      try Array(sent.all.dropFirst(before)) == [
+        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+      ]
+    )
+  }
+
+  @Test("a held ⌘V that pasted reads nothing as it repeats, whatever is copied meanwhile, and its V still comes up")
+  func hardwarePasteRepeatsAfterCopies() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    var missed: [PasteMiss] = []
+    input.pasteMissed = { missed.append($0) }
+    _ = input.began(.test(leftCommand, commandFlag))
+    let before = sent.all.count
+    #expect(input.began(.test(usageV, commandFlag, "v")))
+    input.paste()
+    #expect(board.reads == 1)
+    board.copy("secret")
+    board.isPrivate = true
+    input.paste()
+    board.isPrivate = false
+    board.copy("B")
+    input.paste()
+    #expect(board.reads == 1)
+    #expect(missed.isEmpty)
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
+    #expect(input.began(.test(usageV, commandFlag, "v")))
+    input.paste()
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
+    await eventually { sent.all.count == before + 6 }
+    let a = try #require(ClipboardText("A"))
+    let b = try #require(ClipboardText("B"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
       ]
     )
   }

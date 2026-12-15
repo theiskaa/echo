@@ -10,10 +10,12 @@ extension Visit {
     state.carried(with: session?.tally?.carried)
   }
 
-  // What the visit shows now, its files drawn in.
+  // What the visit shows now, its files drawn in. What its links carried is read only where the stats card shows it.
   var current: ViewerChromeState {
     let chrome = ViewerPresenter.chrome(
-      state.chromeFacts(front.facts(), canDownload: front.download != nil, carried: carried)
+      state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
+        self?.carried ?? .zero
+      }
     )
     return ViewerPresenter.files(chrome, files?.shown ?? FilesShown(), control: state.watched?.control ?? .allowed)
   }

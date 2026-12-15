@@ -129,19 +129,15 @@ enum MobileSettingsPresenter {
   ///   - here: The device, which Forget's question asks to be forgotten on the Mac too.
   /// - Returns: The Mac, with Forget's question and what Forget sends.
   static func remembered(_ mac: PairedMac, looks: MacLooks, here: Here) -> RememberedMac {
-    let look = looks.look(of: mac)
-    let shown = look.shownName(own: mac.name)
-    let id = ListedMac.choiceID(key: mac.key)
-    return RememberedMac(
-      id: id,
-      name: shown,
+    RememberedMacPresenter.opened(
+      mac,
+      id: mac.choiceID,
+      forgets: mac.choiceID,
       detail: mac.address ?? "",
-      symbol: look.shownIcon(own: mac.name)
-        .symbol,
-      forgetQuestion: MacWords.forgetQuestion(shown.inSentence),
-      forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence, here: here),
-      forgetEvent: .forgetOpened(id)
-    )
+      looks: looks
+    ) { shown in
+      (MacWords.forgetQuestion(shown.inSentence), MobileSettingsWords.forgetDetail(shown.inSentence, here: here))
+    }
   }
 
   // A section's row on the first page, with where the section stands: how many Macs are paired, whether Echo saves

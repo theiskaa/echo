@@ -1,5 +1,6 @@
 import EchoLink
 import EchoUI
+import Foundation
 import Testing
 
 @testable import EchoFront
@@ -96,5 +97,85 @@ struct MacPagePresenterTests {
     #expect(unpaired.note == MacWords.asksToAllow("isswork", here: .iPad))
     #expect(page(listed("isswork"), facts: PageFacts(here: .iPad)).note == MacWords.notOpened(.iPad))
     #expect(MacWords.notOpened(.iPad) != MacWords.notOpened(.mac))
+  }
+
+  @Test("where facts conflict, the page takes its badge, line, button and note in the order its row does")
+  func conflicts() {
+    let key = KeyHash(bytes: Data("work".utf8))
+    var otherKeyOffline = listed("work", online: false, sharing: nil, otherKey: true)
+    otherKeyOffline.pairedKey = key
+    var outOfReach = listed("work", online: nil, sharing: false)
+    outOfReach.pairedKey = key
+    var offlineNotSharing = listed("work", online: false, sharing: false)
+    offlineNotSharing.pairedKey = key
+    let unknown = listed("work", online: nil, sharing: nil)
+    let unpairedNotAnswering = listed("work", online: nil, sharing: false)
+    let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    let byKey = now.addingTimeInterval(-3_600)
+    let byAddress = now.addingTimeInterval(-200_000)
+    var facts = PageFacts(
+      here: .mac,
+      routes: ["work": .tailnet],
+      lastOpened: [ListedMac.choiceID(key: key): byKey, "work": byAddress]
+    )
+    facts.now = now
+    facts.calendar = Calendar(identifier: .gregorian)
+    let cases: [(ListedMac, String?, String?)] = [
+      (otherKeyOffline, nil, nil),
+      (outOfReach, nil, nil),
+      (offlineNotSharing, nil, nil),
+      (unknown, nil, nil),
+      (unpairedNotAnswering, nil, nil),
+      (otherKeyOffline, "work", nil),
+      (otherKeyOffline, nil, "work"),
+      (offlineNotSharing, "work", "work"),
+    ]
+    let shown = cases.map { mac, opening, visiting in
+      MacPagePresenter.page(
+        mac,
+        row: MacRowPresenter.row(mac, look: MacLook(), opening: opening, visiting: visiting),
+        facts: facts,
+        opening: opening,
+        visiting: visiting,
+        edit: nil
+      )
+    }
+    let opened = LastOpenedWords.note(byKey, here: .mac, now: now, calendar: facts.calendar)
+    let openedThere = LastOpenedWords.note(byAddress, here: .mac, now: now, calendar: facts.calendar)
+    #expect(opened != openedThere)
+    #expect(shown.map(\.badge?.tone) == [.waiting, .ended, .ended, nil, .ended, .ready, .ready, .ready])
+    #expect(
+      shown.map(\.line) == [
+        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.notSharing,
+        MacWords.reachedOverTailscale, MacWords.reachedOverTailscale, MacWords.reachedOverTailscale,
+      ]
+    )
+    #expect(
+      shown.map(\.open) == [
+        MacWords.check, MacWords.open("work"), MacWords.offlineButton, MacWords.open("work"),
+        MacWords.notSharingButton, MacWords.open("work"), MacWords.show("work"), MacWords.switchTo,
+      ]
+    )
+    #expect(shown.map(\.canOpen) == [true, true, false, true, false, false, true, false])
+    #expect(
+      shown.map(\.note) == [
+        nil, opened, MacWords.wakeIt, openedThere, MacWords.turnOnSharing("work"), opened, opened, opened,
+      ]
+    )
+    #expect(shown.map(\.dot) == Array(repeating: nil, count: cases.count))
+  }
+
+  @Test("a paired Mac opened before it was paired says when it was opened at its address")
+  func openedAtAddress() {
+    var mac = listed("work")
+    mac.pairedKey = KeyHash(bytes: Data("work".utf8))
+    let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    var facts = PageFacts(here: .mac, lastOpened: ["work": now.addingTimeInterval(-3_600)])
+    facts.now = now
+    facts.calendar = Calendar(identifier: .gregorian)
+    let note = LastOpenedWords.note(now.addingTimeInterval(-3_600), here: .mac, now: now, calendar: facts.calendar)
+    #expect(page(mac, facts: facts).note == note)
+    facts.lastOpened = [:]
+    #expect(page(mac, facts: facts).note == MacWords.notOpened(.mac))
   }
 }

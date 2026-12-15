@@ -183,7 +183,7 @@
         state.savingCard = savingCard
       case .closeSaving:
         state.savingCard = nil
-      case .saveEnergy(let on):
+      case .saveEnergy(let on), .settings(.picture(.saveEnergy(let on))):
         state.savingCard?.saveEnergy.isOn = on
         state.settings?.picture.saveEnergy?.isOn = on
       default:

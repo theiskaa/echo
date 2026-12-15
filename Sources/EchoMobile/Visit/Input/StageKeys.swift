@@ -35,6 +35,9 @@ final class StageKeys {
   var rowBeat: (KeyRowPresses.Beat) -> Void = { _ in }
   /// Receives each key as it goes to the Mac.
   var sent: (InputMessage) -> Void = { _ in }
+  /// Receives which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, each time that changes,
+  /// as either of those commands would press its key again (``sendCommand(_:)``).
+  var commandKeysShown: (Set<UInt16>) -> Void = { _ in }
   private let repeater: KeyRepeater
   private let clock: any Clock<Duration>
   private let elapsed: () -> Duration
@@ -64,7 +67,16 @@ final class StageKeys {
   // The keys a menu item took and sent itself, whose own ups, if they come, are swallowed.
   private var taken: Set<UInt16> = []
   // The keys down on the Mac, the modifiers aside, each with what holds it.
-  private var held = HeldKeys()
+  private var held = HeldKeys() {
+    didSet {
+      let down = commandKeysDown
+      if down != Self.commandKeys.filter({ oldValue.isDown($0) }) {
+        commandKeysShown(down)
+      }
+    }
+  }
+  // The keys a command of the menu presses, which it can't while they are down.
+  private static let commandKeys: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
   // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
@@ -112,6 +124,11 @@ final class StageKeys {
   /// The modifiers the keys row holds down on the Mac.
   var rowModifiers: Modifiers {
     row.modifiers
+  }
+
+  /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here.
+  var commandKeysDown: Set<UInt16> {
+    Self.commandKeys.filter { held.isDown($0) }
   }
 
   /// How a held key repeats: the Mac's own, as it said.
@@ -435,9 +452,14 @@ final class StageKeys {
     refusedPaste = passedPaste?.code
   }
 
-  /// Whether the paste UIKit makes is a repeat of a held ⌘V that pasted nothing, which pastes nothing either.
+  /// Whether the paste UIKit makes is a repeat of a held ⌘V, which pastes nothing: not when that ⌘V pasted nothing,
+  /// nor when it pasted already, its V down on the Mac until its own up. Told before anything here is read, so a copy
+  /// made while it is held never stops that V's up, nor counts as pasted without going.
   var refusesPaste: Bool {
-    refusedPaste != nil && refusedPaste == passedPaste?.code
+    guard let passedPaste else {
+      return false
+    }
+    return refusedPaste == passedPaste.code || held.holds(passedPaste.code, from: .keyboard)
   }
 
   /// Whether a key of the keys row is one of the person's shortcuts of ⌘V, which pastes as the row's Paste does.

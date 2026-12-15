@@ -22,29 +22,11 @@ struct ViewMenuItems: View {
     }
     if let mac = state.mac {
       Menu {
-        if let reason = mac.reason {
-          Section(reason) {
-            macItems(mac)
-          }
-        } else {
-          macItems(mac)
-        }
+        MacCommandItems(mac, send: send)
       } label: {
         Label(mac.name, systemImage: mac.symbol)
       }
     }
-  }
-
-  // The Mac's items, greyed out while they don't apply.
-  private func macItems(_ mac: MacItemsState) -> some View {
-    Group {
-      Button(mac.switchApps) { send(.switchApps) }
-      Button(mac.spotlight) { send(.spotlight) }
-      ForEach(mac.commands, id: \.command) { item in
-        Button(item.title) { send(.macCommand(item.command)) }
-      }
-    }
-    .disabled(!mac.sends)
   }
 }
 

@@ -21,14 +21,16 @@
         }
       return HomeMacState(
         id: id,
-        name: name,
-        symbol: symbol,
-        status: line.components(separatedBy: " · ")[0],
-        line: line,
-        dot: dot,
-        isDimmed: isDimmed,
+        summary: HomeMacSummary(
+          name: name,
+          symbol: symbol,
+          status: line.components(separatedBy: " · ")[0],
+          line: line,
+          dot: dot,
+          isDimmed: isDimmed,
+          spoken: "\(name). \(spoken(line))."
+        ),
         action: action,
-        spoken: "\(name). \(spoken(line)).",
         hint: hint,
         info: "Details of \(name)"
       )
@@ -38,11 +40,11 @@
     static func homeMac(_ mac: HomeMacState, line: String? = nil, action: HomeRowAction) -> HomeMacState {
       homeMac(
         mac.id,
-        mac.name,
-        mac.symbol,
-        line: line ?? mac.line,
-        dot: line == nil ? mac.dot : nil,
-        isDimmed: line == nil && mac.isDimmed,
+        mac.summary.name,
+        mac.summary.symbol,
+        line: line ?? mac.summary.line,
+        dot: line == nil ? mac.summary.dot : nil,
+        isDimmed: line == nil && mac.summary.isDimmed,
         action: action
       )
     }
@@ -106,18 +108,12 @@
       LastMacState(
         heading: heading,
         id: mac.id,
-        name: mac.name,
-        symbol: mac.symbol,
-        status: mac.status,
-        line: mac.line,
-        dot: mac.dot,
-        isDimmed: mac.isDimmed,
-        button: trouble == nil ? "Watch \(mac.name)" : "Try Again",
+        summary: mac.summary,
+        button: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
         buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
         action: mac.action == .busy ? .busy : .open,
         trouble: trouble,
-        more: "More",
-        spoken: mac.spoken
+        more: "More"
       )
     }
 
@@ -164,8 +160,9 @@
     /// All of `home`'s paired Macs as rows, the card's first.
     static func allMacs(_ home: HomeState) -> [HomeMacState] {
       let card = home.last.map { last in
-        var row = homeMac(last.id, last.name, last.symbol, line: last.line, dot: last.dot, isDimmed: last.isDimmed)
-        row.status = last.status
+        let shown = last.summary
+        var row = homeMac(last.id, shown.name, shown.symbol, line: shown.line, dot: shown.dot, isDimmed: shown.isDimmed)
+        row.summary.status = shown.status
         return row
       }
       return (card.map { [$0] } ?? []) + home.macs
@@ -221,7 +218,7 @@
       let macs = allMacs(home)
         .map { mac in
           var mac = mac
-          mac.hint = mac.action == .open ? "Switches to \(mac.name)." : mac.hint
+          mac.hint = mac.action == .open ? "Switches to \(mac.summary.name)." : mac.hint
           return mac
         }
       var home = home

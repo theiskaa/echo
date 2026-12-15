@@ -276,11 +276,19 @@ final class MobileController {
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
+    // The Macs are listed once for the whole draw, which everything below that needs them reads.
+    let listed = search.directory.listed
+    let covered = pictureCovered(in: listed)
     let looks = preferences.looks(showing: settings.editing)
     return MobilePresenter.state(
-      macs: search.directory.listed,
+      macs: listed,
       paired: paired,
-      facts: facts,
+      facts: PageFacts(
+        here: kind.here,
+        directory: search.directory,
+        listed: listed,
+        lastOpened: preferences.lastOpened
+      ),
       looks: looks,
       editing: settings.editing,
       chosen: chosen,
@@ -326,9 +334,9 @@ final class MobileController {
           menuBar: kind.menuBar
         ) : nil,
       lines: stage?.pane.lines ?? StageLines(),
-      keys: keyRow,
-      strip: strip,
-      windowItems: windowItems,
+      keys: keyRow(covered: covered),
+      strip: strip(covered: covered),
+      windowItems: windowItems(covered: covered),
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
@@ -360,14 +368,20 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
+    menu(covered: pictureCovered)
+  }
+
+  // What the menu bar shows, with the picture covered or not.
+  private func menu(covered: Bool) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: visit?.menu,
       visit: visit?.shown,
       keys: keysChoice,
-      keyboard: keyboardItem,
+      keyboard: keyboardItem(covered: covered),
       between: stage?.pane.between ?? false,
       pointing: stage?.pane.input.touchMode,
-      covered: inputCovered
+      covered: covered || savingOpen,
+      keysDown: stage?.pane.input.commandKeysDown ?? []
     )
   }
 
@@ -403,7 +417,7 @@ final class MobileController {
         for: kept.ask,
         age: kept.since(),
         sceneActive: isActive,
-        paired: pairedRead ? search.directory.paired.map { ListedMac.choiceID(key: $0.key) } : nil,
+        paired: pairedRead ? search.directory.paired.map(\.choiceID) : nil,
         lastOpened: preferences.lastOpened,
         visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
         left: preferences.left,
@@ -532,6 +546,8 @@ final class MobileController {
       recorder.toggle()
     case .settings(.resetShortcut):
       recorder.reset()
+    case .settings(.picture(.saveEnergy(let on))):
+      preferences.saveEnergy = on
     case .settings:
       break
     case .remaps(let on):
@@ -838,7 +854,7 @@ final class MobileController {
 
   // Starts changing a paired Mac's name and icon on its page in Settings.
   private func edit(_ id: String) {
-    guard let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id }) else {
+    guard let mac = search.directory.paired.mac(choiceID: id) else {
       keepLook(settings.answer(.save))
       return
     }
@@ -1048,7 +1064,7 @@ final class MobileController {
   // Forgets the Mac's key, its routes with it, and what was kept for it, then reads the paired list again.
   private func forget(_ id: String) {
     guard case .success(let device) = device,
-      let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id })
+      let mac = search.directory.paired.mac(choiceID: id)
     else {
       return
     }
@@ -1149,7 +1165,7 @@ final class MobileController {
   // would move the choice to that Mac once a look lists it, after the window showed the first Mac.
   private func letGoUnpaired(_ paired: [PairedMac]) {
     guard case .mac(let choiceID) = chosen,
-      !paired.contains(where: { ListedMac.choiceID(key: $0.key) == choiceID })
+      paired.mac(choiceID: choiceID) == nil
     else {
       return
     }
@@ -1169,19 +1185,34 @@ final class MobileController {
 
   // Whether the list of Macs shows over the picture of a visit that has the window.
   private var listCoversPicture: Bool {
-    let onStage = onStage
+    listCoversPicture(steppedAside: steppedAside(in: search.directory.listed))
+  }
+
+  // Whether the list of Macs shows over the picture of a visit that has the window, the person having stepped aside
+  // from it or not.
+  private func listCoversPicture(steppedAside: Bool) -> Bool {
+    let onStage = onStage(steppedAside: steppedAside)
     return onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
   // The serial of the visit whose picture has the window now; nil while none has it, or the person stepped aside from
   // it to another page.
   private var onStage: Int? {
+    onStage(steppedAside: steppedAside(in: search.directory.listed))
+  }
+
+  private func onStage(steppedAside: Bool) -> Int? {
     MobileColumnsChoice.onStage(visit?.shown, steppedAside: steppedAside)
   }
 
   // Whether the person stepped aside from the visit under way to another page, which shows in its place.
-  private var steppedAside: Bool {
-    visit?.shown?.isSteppedAside(aside, chosen: chosen, in: search.directory.listed) == true
+  //
+  // - Parameter listed: The Macs listed, as the draw read them.
+  private func steppedAside(in listed: [ListedMac]) -> Bool {
+    guard let shown = visit?.shown else {
+      return false
+    }
+    return shown.isSteppedAside(aside, chosen: chosen, visited: shown.listed(in: listed), in: listed)
   }
 
   // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
@@ -1205,17 +1236,18 @@ final class MobileController {
 
   // Whether the keys row shows over the visit's picture now.
   private var rowShown: KeyRowShown {
-    rowShown(preferences.showKeys)
+    rowShown(preferences.showKeys, covered: pictureCovered)
   }
 
-  // Whether the keys row would show over the visit's picture now, were `keys` the person's choice.
-  private func rowShown(_ keys: ShowKeys) -> KeyRowShown {
+  // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
+  // covered or not.
+  private func rowShown(_ keys: ShowKeys, covered: Bool) -> KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden
     }
     return KeyRowShown.of(
       SettledChrome.room(visit?.shown?.chrome, settled: input.settled),
-      covered: pictureCovered,
+      covered: covered,
       keys: keys,
       helps: rowHelps,
       sending: input.controlling,
@@ -1223,12 +1255,13 @@ final class MobileController {
     )
   }
 
-  // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none.
-  private var windowItems: WindowItemsState {
-    let menu = menu
+  // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none, with
+  // the picture covered or not.
+  private func windowItems(covered: Bool) -> WindowItemsState {
+    let menu = menu(covered: covered)
     return WindowItems.state(
       keys: menu.keysTitle,
-      keyboard: keyboardItem,
+      keyboard: keyboardItem(covered: covered),
       keyboardUp: stage?.pane.input.typing == true,
       pointing: menu.pointing,
       mac: menu.mac,
@@ -1236,14 +1269,15 @@ final class MobileController {
     )
   }
 
-  // Show Keyboard or Hide Keyboard, while nothing on the stage brings Echo's keyboard up or puts it away.
-  private var keyboardItem: String? {
+  // Show Keyboard or Hide Keyboard, while nothing on the stage brings Echo's keyboard up or puts it away, with the
+  // picture covered or not.
+  private func keyboardItem(covered: Bool) -> String? {
     guard let input = stage?.pane.input else {
       return nil
     }
     return WindowItems.keyboard(
       controls: visit?.shown?.chrome.chosen == .controlling,
-      covered: pictureCovered,
+      covered: covered,
       rowShows: preferences.showKeys.shows(helping: rowHelps),
       hardwareKeyboard: input.hardwareKeyboard,
       up: input.typing
@@ -1262,9 +1296,9 @@ final class MobileController {
     )
   }
 
-  // The keys row as it shows, while it does.
-  private var keyRow: KeyRowState? {
-    let shown = rowShown
+  // The keys row as it shows, while it does, with the picture covered or not.
+  private func keyRow(covered: Bool) -> KeyRowState? {
+    let shown = rowShown(preferences.showKeys, covered: covered)
     guard shown != .hidden, let pane = stage?.pane else {
       return nil
     }
@@ -1284,7 +1318,11 @@ final class MobileController {
   // The strip of typed text over the keys row, while it shows: wherever the row would show with Always, so text that
   // waits stays in sight with Never too.
   private var strip: TypingStripState? {
-    guard let input = stage?.pane.input, rowShown(.always) != .hidden else {
+    strip(covered: pictureCovered)
+  }
+
+  private func strip(covered: Bool) -> TypingStripState? {
+    guard let input = stage?.pane.input, rowShown(.always, covered: covered) != .hidden else {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
@@ -1297,7 +1335,14 @@ final class MobileController {
   // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is
   // the one in front in a window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
-    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen || scanSheet.isUp
+    pictureCovered(in: search.directory.listed)
+  }
+
+  // ``pictureCovered``, from the Macs listed as the draw read them.
+  private func pictureCovered(in listed: [ListedMac]) -> Bool {
+    let aside = steppedAside(in: listed)
+    return listCoversPicture(steppedAside: aside) || front == .list || aside || settings.isOpen || gesturesOpen
+      || scanSheet.isUp
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
@@ -1321,10 +1366,5 @@ final class MobileController {
   // The visit on the stage, while there is one.
   private var visit: Visit? {
     stage?.visit
-  }
-
-  // What the Macs' pages say beyond their rows.
-  private var facts: PageFacts {
-    PageFacts(here: kind.here, directory: search.directory, lastOpened: preferences.lastOpened)
   }
 }

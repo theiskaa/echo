@@ -39,19 +39,21 @@ extension ViewerChromeState {
     )
     watching.pictureShown = pictureShown
     return ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "iPad", looks: MacLooks(), here: .iPad),
-      phase: phase(watching),
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: waitShown,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘/",
-      keysCapped: "⌘ /"
+      ChromeFacts(
+        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "iPad", looks: MacLooks(), here: .iPad),
+        phase: phase(watching),
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: waitShown,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘/",
+        keysCapped: "⌘ /"
+      )
     )
   }
 }

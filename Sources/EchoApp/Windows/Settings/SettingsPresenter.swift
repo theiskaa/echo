@@ -155,7 +155,7 @@ enum SettingsPresenter {
         let look = looks.look(of: mac)
         let shown = look.shownName(own: mac.name)
         return RememberedMac(
-          id: "allowed " + mac.rowID,
+          id: mac.allowedRowID,
           name: shown,
           detail: mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch,
           symbol: look.shownIcon(own: mac.name)
@@ -173,18 +173,15 @@ enum SettingsPresenter {
       }
     let opened = macs.compactMap { mac in
       mac.address.map { address in
-        let look = looks.look(of: mac)
-        let shown = look.shownName(own: mac.name)
-        return RememberedMac(
-          id: "opened " + mac.rowID,
-          name: shown,
+        RememberedMacPresenter.opened(
+          mac,
+          id: mac.openedRowID,
+          forgets: mac.rowID,
           detail: address,
-          symbol: look.shownIcon(own: mac.name)
-            .symbol,
-          forgetQuestion: MacWords.forgetQuestion(shown),
-          forgetDetail: SettingsWords.forgetOpenedDetail,
-          forgetEvent: .forgetOpened(mac.rowID)
-        )
+          looks: looks
+        ) { shown in
+          (MacWords.forgetQuestion(shown), SettingsWords.forgetOpenedDetail)
+        }
       }
     }
     let found = others.map { mac in
@@ -216,14 +213,17 @@ enum SettingsPresenter {
   }
 
   private static func picturePage(_ preferences: PreferenceValues) -> PicturePageState {
-    PicturePageState(
-      title: SettingsWords.whileWatching,
-      showStats: SwitchRowState(
-        title: SettingsWords.showStats,
-        detail: SettingsWords.showStatsDetail,
-        isOn: preferences.showStats,
-        symbol: "waveform.path.ecg"
-      )
+    PicturePagePresenter.page(
+      stats: (
+        SettingsWords.whileWatching,
+        SwitchRowState(
+          title: SettingsWords.showStats,
+          detail: SettingsWords.showStatsDetail,
+          isOn: preferences.showStats,
+          symbol: "waveform.path.ecg"
+        )
+      ),
+      saveEnergy: nil
     )
   }
 

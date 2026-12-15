@@ -297,12 +297,33 @@ struct VisitTests {
     visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
     try await mac.letIn()
     await eventually { visit.shown?.letIn == true }
-    #expect(visit.macItems(reaches: false, holding: false)?.reason != MacMenuWords.covered)
+    #expect(visit.macAvailability(reaches: false, holding: false)?.reason != MacMenuWords.covered)
     visit.cover(true)
-    #expect(visit.macItems(reaches: false, holding: false)?.reason == MacMenuWords.covered)
-    #expect(visit.macItems(reaches: false, holding: true)?.sends == false)
+    #expect(visit.macAvailability(reaches: false, holding: false)?.reason == MacMenuWords.covered)
+    #expect(visit.macAvailability(reaches: false, holding: true)?.sends == false)
     visit.cover(false)
-    #expect(visit.macItems(reaches: false, holding: false)?.reason != MacMenuWords.covered)
+    #expect(visit.macAvailability(reaches: false, holding: false)?.reason != MacMenuWords.covered)
+  }
+
+  @Test("checking the Mac's items and the way out builds no chrome and no files, as the window shows them already")
+  func macItemsBuildNothing() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let read = front.factsRead
+    let paused = visit.macAvailability(reaches: true, holding: false)
+    let title = visit.leaveTitle
+    visit.cover(true)
+    let covered = visit.macAvailability(reaches: true, holding: false)
+    let held = visit.macAvailability(reaches: true, holding: true)
+    visit.cover(false)
+    let away = visit.macAvailability(reaches: false, holding: false)
+    #expect(front.factsRead == read)
+    #expect(paused?.reason == MacMenuWords.paused)
+    #expect(title == ViewerWords.disconnect)
+    #expect(covered?.reason == MacMenuWords.covered)
+    #expect(held?.reason == MacMenuWords.covered)
+    #expect(away?.reason == MacMenuWords.paused)
   }
 
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")

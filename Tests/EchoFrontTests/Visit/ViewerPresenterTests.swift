@@ -9,38 +9,27 @@ import Testing
 
 @MainActor
 struct ViewerPresenterTests {
-  private func chrome(
-    _ phase: VisitPhase,
-    here: Here = .mac,
-    named name: String = "work",
-    _ change: (inout ChromeFacts) -> Void = { _ in }
-  ) -> ViewerChromeState {
-    var facts = ChromeFacts.sample(phase, here: here, named: name)
-    change(&facts)
-    return ViewerPresenter.chrome(facts)
-  }
-
   @Test("the picture is named for VoiceOver by its Mac, and the menu the controls fold into as the menu bar's is")
   func names() {
-    let shown = chrome(.connected(.sample()))
+    let shown = ChromeFacts.chrome(.connected(.sample()))
     #expect(shown.screenLabel == ViewerWords.screen(of: shown.name))
     #expect(shown.controlsMenu == MenuBarWords.view)
   }
 
   @Test("connecting is orange, offers Cancel under its words, and after its patience says it is still connecting")
   func connecting() {
-    #expect(chrome(.connecting) { $0.connectingShown = false }.message == nil)
-    let shown = chrome(.connecting)
+    #expect(ChromeFacts.chrome(.connecting) { $0.connectingShown = false }.message == nil)
+    let shown = ChromeFacts.chrome(.connecting)
     #expect(shown.message?.title == ViewerWords.connecting("work"))
     #expect(shown.message?.isBusy == true)
     #expect(shown.message?.secondary == ViewerAction(title: ViewerWords.cancel, event: .leave))
     #expect(shown.dot == .waiting)
     #expect(shown.trailing == nil)
     #expect(!shown.hasPicture)
-    let still = chrome(.connecting) { $0.stillWaiting = true }.message
+    let still = ChromeFacts.chrome(.connecting) { $0.stillWaiting = true }.message
     #expect(still?.title == ViewerWords.stillConnecting("work"))
     #expect(still?.body == ViewerWords.awakeAndOnline("work"))
-    let firstFrame = chrome(.connected(.sample(drawn: false))) { $0.stillWaiting = true }
+    let firstFrame = ChromeFacts.chrome(.connected(.sample(drawn: false))) { $0.stillWaiting = true }
     #expect(firstFrame.message?.title == ViewerWords.stillConnecting("work"))
     #expect(firstFrame.dot == .waiting)
   }
@@ -49,7 +38,7 @@ struct ViewerPresenterTests {
   func disconnectWhileInWithoutPicture() {
     let paused = ViewerPresenter.shown(.connected(.sample(display: false)), paused: Watching.sample(display: false))
     for phase in [.connected(.sample(display: false)), paused] {
-      let state = chrome(phase)
+      let state = ChromeFacts.chrome(phase)
       #expect(!state.hasPicture)
       #expect(state.trailing == ViewerWords.disconnect)
       #expect(state.message?.isBusy == true)
@@ -59,7 +48,7 @@ struct ViewerPresenterTests {
 
   @Test("the code check shows the code grouped, under This Mac shows, with They Don't Match beside They Match")
   func compare() {
-    let state = chrome(.waiting(SampleCode.code, matched: false))
+    let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false))
     let message = state.message
     #expect(message?.device == nil)
     #expect(message?.code == "599 397")
@@ -72,14 +61,14 @@ struct ViewerPresenterTests {
 
   @Test("pairing names the other Mac as it names itself, while the header keeps the name chosen here")
   func pairingNamesTheMacsOwn() {
-    let state = chrome(.waiting(SampleCode.code, matched: false), named: "Desk")
+    let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), named: "Desk")
     #expect(state.name == "Desk")
     #expect(state.message?.title == ViewerWords.checkCode("work"))
   }
 
   @Test("once the codes match the window waits for Allow with the code on its waiting line")
   func matched() {
-    let message = chrome(.waiting(SampleCode.code, matched: true)).message
+    let message = ChromeFacts.chrome(.waiting(SampleCode.code, matched: true)).message
     #expect(message?.title == ViewerWords.waitingTitle("work"))
     #expect(message?.device == ChromeFacts.there)
     #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.matched, tone: .waiting))
@@ -90,7 +79,7 @@ struct ViewerPresenterTests {
 
   @Test("after a scan the window waits for Allow with no code to name, and nothing to compare")
   func scanned() {
-    let message = chrome(.waiting(nil, matched: true)).message
+    let message = ChromeFacts.chrome(.waiting(nil, matched: true)).message
     #expect(message?.title == ViewerWords.waitingTitle("work"))
     #expect(message?.body == ViewerWords.clickAllowThere("work"))
     #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.matched, tone: .waiting))
@@ -102,13 +91,13 @@ struct ViewerPresenterTests {
 
   @Test("until the first frame is drawn the page stays, or Connecting shows once connecting has taken a moment")
   func heldUntilDrawn() {
-    let quick = chrome(.connected(.sample(drawn: false))) { $0.connectingShown = false }
+    let quick = ChromeFacts.chrome(.connected(.sample(drawn: false))) { $0.connectingShown = false }
     #expect(!quick.hasPicture)
     #expect(quick.message == nil)
-    let slow = chrome(.connected(.sample(drawn: false))) { $0.connectingShown = true }
+    let slow = ChromeFacts.chrome(.connected(.sample(drawn: false))) { $0.connectingShown = true }
     #expect(!slow.hasPicture)
     #expect(slow.message?.title == ViewerWords.connecting("work"))
-    #expect(chrome(.connected(.sample())).hasPicture)
+    #expect(ChromeFacts.chrome(.connected(.sample())).hasPicture)
   }
 
   @Test("until a reconnect draws, its paused picture shows under Reconnecting, unless its own can't come or is locked")
@@ -132,7 +121,7 @@ struct ViewerPresenterTests {
   func displayMenu() throws {
     var one = Watching.sample()
     one.displays = [.builtIn]
-    #expect(chrome(.connected(one)).displays.isEmpty)
+    #expect(ChromeFacts.chrome(.connected(one)).displays.isEmpty)
     let studio = DisplayInfo(
       id: 2,
       name: "Studio",
@@ -144,11 +133,11 @@ struct ViewerPresenterTests {
     var two = Watching.sample()
     two.displays = [.builtIn, studio]
     two.display = studio
-    let state = chrome(.connected(two))
+    let state = ChromeFacts.chrome(.connected(two))
     #expect(state.displays == ["Built-in Retina Display", "Studio"])
     #expect(state.shownDisplayName == "Studio")
     var unnamed = two
     unnamed.displays[1].name = ""
-    #expect(chrome(.connected(unnamed)).displays == ["Built-in Retina Display", ViewerWords.display(2)])
+    #expect(ChromeFacts.chrome(.connected(unnamed)).displays == ["Built-in Retina Display", ViewerWords.display(2)])
   }
 }

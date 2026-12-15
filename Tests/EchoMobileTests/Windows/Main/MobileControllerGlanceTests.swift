@@ -276,7 +276,9 @@ struct MobileControllerGlanceTests {
   @Test("an ask for a Mac the last look called out of reach still dials it, as that look is stale by then")
   func dialsWhateverTheLookSaid() async throws {
     let (controller, _) = try await window()
-    await eventually { controller.state.home.looking == nil && controller.state.home.everyMac.allSatisfy(\.isDimmed) }
+    await eventually {
+      controller.state.home.looking == nil && controller.state.home.everyMac.allSatisfy(\.summary.isDimmed)
+    }
     #expect(controller.state.home.everyMac.count == 2)
     controller.glance(.mac(choiceID: id(studio)))
     await dialled(["Studio.local"])

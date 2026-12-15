@@ -46,16 +46,15 @@ extension ViewerPresenter {
     #endif
   }
 
-  /// The device's own lines, where it saves: why it saves, and the data the visit has used both ways.
+  /// The device's own lines: why it saves, where it saves, and the data the visit has used both ways, where there is a
+  /// reader of it, read only now.
   static func deviceLines(_ facts: ChromeFacts) -> [StatsLine] {
-    guard let saving = facts.saving else {
-      return []
+    let saving = facts.saving.map { savingLine($0, here: facts.here) }
+    let traffic = facts.carried.map { read in
+      let carried = read()
+      return StatsLine(label: ViewerWords.thisVisit, value: size(carried.sentBytes + carried.receivedBytes))
     }
-    let carried = facts.carried
-    return [
-      savingLine(saving, here: facts.here),
-      StatsLine(label: ViewerWords.thisVisit, value: size(carried.sentBytes + carried.receivedBytes)),
-    ]
+    return [saving, traffic].compactMap { $0 }
   }
 
   private static func delay(_ summary: StatsSummary?) -> String {

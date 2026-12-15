@@ -17,6 +17,8 @@ package enum MacPagePresenter {
   ///   - editor: The editor, if a Mac is being changed; the page carries it while this Mac is changed from its page.
   ///   - saysOpened: Whether the note under Open says when a paired Mac was last opened; a front end that says it
   ///     elsewhere on the page leaves it out.
+  ///   - status: How the page says where the Mac stands: with a badge, or with the row's dot before a line of the
+  ///     front end's own.
   /// - Returns: The page.
   package static func page(
     _ mac: ListedMac,
@@ -26,11 +28,12 @@ package enum MacPagePresenter {
     visiting: String?,
     edit: String?,
     editor: MacEditorState? = nil,
-    saysOpened: Bool = true
+    saysOpened: Bool = true,
+    status: MacPageStatus = .badged
   ) -> MacPageState {
-    let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
     let lastOpened =
-      saysOpened ? LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar) : nil
+      saysOpened
+      ? LastOpenedWords.note(facts.opened(mac), here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let route = facts.routes[mac.id].map(Self.route)
     let note = Self.note(mac, row: row, facts: facts, lastOpened: lastOpened)
     var page = MacPageState(
@@ -47,27 +50,47 @@ package enum MacPagePresenter {
       edit: edit,
       editor: editor?.shows(.mac(mac.id), at: .onPage) == true ? editor : nil
     )
-    let ready = ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
-    let away = ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
-    let caution = ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
-    if opening == mac.id {
-      (page.badge, page.line, page.canOpen) = (ready, route, false)
-    } else if visiting == mac.id {
-      (page.badge, page.line, page.open) = (ready, route, MacWords.show(row.name.inSentence))
-    } else if mac.otherKey {
-      (page.badge, page.line, page.open, page.note) = (caution, row.detail, row.open, nil)
-    } else if mac.online == false {
-      (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.offlineButton, MacWords.wakeIt)
-    } else if mac.isOutOfReach {
-      (page.badge, page.line) = (away, row.detail)
-    } else if mac.sharing == false {
-      (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.notSharingButton, row.hint)
-    } else if mac.sharing == true {
-      (page.badge, page.line) = (ready, route)
-    } else {
-      page.line = row.detail
+    let availability = MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id)
+    switch availability {
+    case .opening:
+      page.canOpen = false
+    case .visiting:
+      page.open = MacWords.show(row.name.inSentence)
+    case .otherKey:
+      (page.open, page.note) = (row.open, nil)
+    case .offline:
+      (page.open, page.note) = (MacWords.offlineButton, MacWords.wakeIt)
+    case .notSharing:
+      (page.open, page.note) = (MacWords.notSharingButton, row.hint)
+    case .outOfReach, .sharing, .unknown:
+      break
+    }
+    switch status {
+    case .badged:
+      (page.badge, page.line) = (badge(availability), line(availability, row: row, route: route))
+    case .line(let line):
+      (page.dot, page.line) = (row.dot, line)
     }
     return page
+  }
+
+  // The badge on the icon's corner: ready while it can be opened, a caution while it answers with another key, away
+  // while it can't be reached; none while nothing is known.
+  private static func badge(_ availability: MacAvailability) -> ViewerBadge? {
+    switch availability {
+    case .opening, .visiting, .sharing: ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
+    case .otherKey: ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
+    case .offline, .outOfReach, .notSharing: ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
+    case .unknown: nil
+    }
+  }
+
+  // The line under the name: how the Mac is reached while it can be opened, else what its row says.
+  private static func line(_ availability: MacAvailability, row: PanelMac, route: String?) -> String? {
+    switch availability {
+    case .opening, .visiting, .sharing: route
+    case .otherKey, .offline, .outOfReach, .notSharing, .unknown: row.detail
+    }
   }
 
   private static func route(_ route: MacRoute) -> String {

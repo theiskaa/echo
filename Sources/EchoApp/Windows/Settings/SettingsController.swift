@@ -205,7 +205,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       // Read first, while AppKit is still handling the click or key that ran the switch, if one did.
       let origin = PressOrigin.now(in: window)
       let echo = handler.echo
-      guard let mac = echo.macs.first(where: { $0.rowID == row }) else {
+      guard let mac = echo.macs.mac(row: row) else {
         return
       }
       let name = echo.looks.look(of: mac)

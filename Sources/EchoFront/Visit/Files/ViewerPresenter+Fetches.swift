@@ -79,11 +79,6 @@ extension ViewerPresenter {
     }
   }
 
-  // A problem's line is shown whole: what went wrong and what to do is cut short nowhere.
-  private static func problem(_ line: String) -> CornerCardState {
-    CornerCardState(line: line, lineLimit: nil, mark: .problem)
-  }
-
   private static func refused(
     _ refusal: FileRefusal,
     _ report: FetchReport,

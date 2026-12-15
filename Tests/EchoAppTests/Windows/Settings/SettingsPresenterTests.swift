@@ -111,6 +111,16 @@ struct SettingsPresenterTests {
     #expect(picture.showStats != nil)
     #expect(picture.saveEnergy == nil)
     #expect(picture.saveEnergyNote == nil)
+    #expect(picture.title == SettingsWords.whileWatching)
+    #expect(
+      picture.showStats
+        == SwitchRowState(
+          title: SettingsWords.showStats,
+          detail: SettingsWords.showStatsDetail,
+          isOn: false,
+          symbol: "waveform.path.ecg"
+        )
+    )
   }
 
   @Test("the sidebar lists Sharing with Macs, Picture with Keyboard, and About alone")
@@ -335,6 +345,38 @@ struct SettingsPresenterTests {
     #expect(page.allowed.macs.first?.id != page.opened.macs.first?.id)
     #expect(page.allowed.macs.first?.forgetEvent == .forget(mac.rowID))
     #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(mac.rowID))
+  }
+
+  @Test("Settings keeps a Mac paired both ways by its key alone, written apart in each list, and by its chosen name")
+  func rowIdentities() {
+    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
+    let bare = key.bytes.base64EncodedString()
+    let mac = PairedMac(name: "Home", address: "home.ts.net", key: key, mayConnectHere: true, mayControl: true)
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk", icon: .iMac), for: "key " + bare)
+    let page = SettingsPresenter.macsPage(macs: [mac], others: [], looks: looks)
+    #expect(page.allowed.macs.map(\.id) == ["allowed " + bare])
+    #expect(page.allowed.macs.first?.forgetEvent == .forget(bare))
+    #expect(page.allowed.macs.first?.sound?.row == bare)
+    #expect(page.allowed.macs.first?.detail == SettingsWords.canControl)
+    #expect(
+      page.opened.macs == [
+        RememberedMac(
+          id: "opened " + bare,
+          name: "Desk",
+          detail: "home.ts.net",
+          symbol: MacIcon.iMac.symbol,
+          forgetQuestion: MacWords.forgetQuestion("Desk"),
+          forgetDetail: SettingsWords.forgetOpenedDetail,
+          forgetEvent: .forgetOpened(bare)
+        )
+      ]
+    )
+    let moved = PairedMac(name: "Home", address: "home.local", key: key, mayConnectHere: false)
+    let after = SettingsPresenter.macsPage(macs: [moved], others: [], looks: looks)
+    #expect(after.allowed.macs.isEmpty)
+    #expect(after.opened.macs.map(\.id) == ["opened " + bare])
+    #expect(after.opened.macs.map(\.detail) == ["home.local"])
   }
 
   @Test("Other Macs lists the Macs found that are shared, in Settings' own words, with nothing to forget")

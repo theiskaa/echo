@@ -195,6 +195,9 @@ final class StageInput {
   }
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
+  /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
+  /// that would press its key again.
+  private(set) var commandKeysDown: Set<UInt16> = []
   /// This device's clipboard, read inside a paste.
   @ObservationIgnored let clipboard: MobileClipboard
   /// The visit's input, while there is a visit.
@@ -291,6 +294,9 @@ final class StageInput {
     }
     keys.sent = { [weak self] in
       self?.noted($0)
+    }
+    keys.commandKeysShown = { [weak self] in
+      self?.commandKeysDown = $0
     }
   }
 
@@ -540,12 +546,8 @@ final class StageInput {
     guard let pasted = keys.paste() else {
       return
     }
-    forgetTail()
-    visit.paste(copy, with: pasted.down)
-    noted(.key(pasted.down))
-    if let up = pasted.up {
-      visit.input(.key(up))
-      noted(.key(up))
+    send(copy, to: visit, down: pasted.down, up: pasted.up)
+    if pasted.up != nil {
       keys.row { $0.use(held: $1) }
     }
   }
@@ -573,11 +575,7 @@ final class StageInput {
     guard let pasted = keys.rowPaste() else {
       return .watching
     }
-    forgetTail()
-    visit.paste(copy, with: pasted.down)
-    noted(.key(pasted.down))
-    visit.input(.key(pasted.up))
-    noted(.key(pasted.up))
+    send(copy, to: visit, down: pasted.down, up: pasted.up)
     return .pasted
   }
 
@@ -601,11 +599,19 @@ final class StageInput {
     guard let visit, controlling, let pasted = keys.rowPaste() else {
       return
     }
+    send(nil, to: visit, down: pasted.down, up: pasted.up)
+  }
+
+  // A paste's keys go to the Mac and are noted: what was copied here, if anything, ahead of V's down, then V's up when
+  // it goes now. What was typed before can no longer be fixed on the Mac.
+  private func send(_ copy: ClipboardText?, to visit: VisitInput, down: Key, up: Key?) {
     forgetTail()
-    visit.paste(nil, with: pasted.down)
-    noted(.key(pasted.down))
-    visit.input(.key(pasted.up))
-    noted(.key(pasted.up))
+    visit.paste(copy, with: down)
+    noted(.key(down))
+    if let up {
+      visit.input(.key(up))
+      noted(.key(up))
+    }
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is

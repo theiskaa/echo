@@ -77,18 +77,18 @@ struct LastMacCard<Actions: View>: View {
   private var top: some View {
     layout {
       Tile(
-        symbol: card.symbol,
+        symbol: card.summary.symbol,
         side: HomeLayout.cardTile * tileScale,
         iconSize: HomeLayout.cardTileIcon * tileScale,
         shape: .square,
         corner: HomeLayout.cardTileCorner,
-        foreground: card.isDimmed ? Palette.resting : .primary
+        foreground: card.summary.isDimmed ? Palette.resting : .primary
       )
       VStack(alignment: .leading, spacing: Typography.lineGap) {
-        Text(card.name)
+        Text(card.summary.name)
           .font(Typography.cardName)
           .lineLimit(2)
-        HomeLine(line: card.line, status: card.status, dot: card.dot?.color)
+        HomeLine(line: card.summary.line, status: card.summary.status, dot: card.summary.dot?.color)
           .font(Typography.small)
           .foregroundStyle(.secondary)
           .contentTransition(.opacity)
@@ -96,7 +96,7 @@ struct LastMacCard<Actions: View>: View {
       .multilineTextAlignment(.leading)
     }
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(card.spoken)
+    .accessibilityLabel(card.summary.spoken)
   }
 
   // Why the Mac may not have answered, then what to check on it, a line each, with a thin line between them.

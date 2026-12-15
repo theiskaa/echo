@@ -86,19 +86,21 @@ struct MainPresenterTests {
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
-      phase: phase,
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: ControlShortcut.standard.shown,
-      keysCapped: ControlShortcut.standard.capped
+      ChromeFacts(
+        macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: ControlShortcut.standard.shown,
+        keysCapped: ControlShortcut.standard.capped
+      )
     )
   }
 
@@ -371,6 +373,61 @@ struct MainPresenterTests {
     #expect(shown.sidebar.selected == .mac("isswork.local"))
     #expect(shown.sidebar.macs.last?.dot == .open)
     #expect(shown.stage == .picture)
+    let rows = shown.sidebar.macs
+    #expect(rows.map(\.detail) == [MacWords.sharing, before.chrome.status])
+    #expect(rows.map(\.open) == [MacWords.switchTo, MacWords.switchTo])
+    #expect(rows.map(\.hint) == [nil, nil])
+    #expect(rows.map(\.isDimmed) == [false, false])
+    #expect(rows.map(\.reach) == [.open, .open])
+  }
+
+  // The sidebar's rows as the visit to isswork at `address`, known by `choiceID`, marks them, with the Mac chosen.
+  private func marked(
+    _ macs: [ListedMac],
+    phase: VisitPhase? = nil,
+    address: String = "isswork.ts.net",
+    choiceID: String,
+    looks: MacLooks = MacLooks()
+  ) -> (selected: SidebarItem?, rows: [PanelMac]) {
+    let before = shown(phase, onStage: true)
+    let visit = VisitShown(
+      address: address,
+      choiceID: choiceID,
+      serial: before.serial,
+      chrome: before.chrome,
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    let shown = state(macs: macs, visiting: address, visit: visit, looks: looks)
+    return (shown.sidebar.selected, shown.sidebar.macs)
+  }
+
+  @Test("a visit marks its Mac's row when the Mac is newly paired, reconnecting, gone from the list or renamed")
+  func visitMarksItsRow() throws {
+    let key = KeyHash(bytes: Data(repeating: 7, count: 32))
+    let paired = listed("isswork", at: "isswork.ts.net", key: key)
+    let newly = marked([listed("Studio"), paired], choiceID: "isswork.ts.net")
+    #expect(newly.selected == .mac("isswork.ts.net"))
+    #expect(newly.rows.map(\.dot) == [.live, .open])
+    #expect(newly.rows.map(\.open) == [MacWords.switchTo, MacWords.show])
+    let moved = listed("isswork", at: "isswork.local", key: key)
+    let reconnecting = marked([moved], phase: .reconnecting(picture()), choiceID: moved.choiceID)
+    #expect(reconnecting.selected == .mac("isswork.local"))
+    #expect(reconnecting.rows.map(\.detail) == [chrome(.reconnecting(picture())).status])
+    #expect(reconnecting.rows.map(\.dot) == [.caution])
+    #expect(reconnecting.rows.map(\.open) == [MacWords.switchTo])
+    let gone = marked([listed("Studio")], choiceID: moved.choiceID)
+    #expect(gone.selected == .mac("isswork.ts.net"))
+    #expect(gone.rows.map(\.id) == ["Studio"])
+    #expect(gone.rows.map(\.dot) == [.live])
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk"), for: moved.choiceID)
+    let renamed = marked([moved], choiceID: moved.choiceID, looks: looks)
+    #expect(renamed.rows.map(\.name) == ["Desk"])
+    #expect(renamed.rows.map(\.dot) == [.open])
+    #expect(renamed.rows.map(\.hint) == [nil])
   }
 
   @Test("the control shortcut is hinted while the picture has the card of a Mac that lets this one control it")

@@ -109,4 +109,64 @@ struct MacRowPresenterTests {
     #expect(row.symbol == MacIcon.iMac.symbol)
     #expect(row.hint == MacWords.turnOnSharing("Desk"))
   }
+
+  @Test("where facts conflict, the row takes being opened, open here, another key, offline, out of reach, then sharing")
+  func conflicts() {
+    let key = KeyHash(bytes: Data("work".utf8))
+    var otherKeyOffline = listed("work", at: "work", online: false, sharing: nil, otherKey: true)
+    otherKeyOffline.pairedKey = key
+    var outOfReach = listed("work", at: "work", online: nil, sharing: false)
+    outOfReach.pairedKey = key
+    var offlineNotSharing = listed("work", at: "work", online: false, sharing: false)
+    offlineNotSharing.pairedKey = key
+    let unknown = listed("work", at: "work", online: nil, sharing: nil)
+    let unpairedNotAnswering = listed("work", at: "work", online: nil, sharing: false)
+    let cases: [(ListedMac, String?, String?)] = [
+      (otherKeyOffline, nil, nil),
+      (outOfReach, nil, nil),
+      (offlineNotSharing, nil, nil),
+      (unknown, nil, nil),
+      (unpairedNotAnswering, nil, nil),
+      (otherKeyOffline, "work", nil),
+      (otherKeyOffline, nil, "work"),
+      (offlineNotSharing, "work", "work"),
+    ]
+    let shown = cases.map { mac, opening, visiting in
+      MacRowPresenter.row(mac, look: MacLook(), opening: opening, visiting: visiting)
+    }
+    #expect(
+      shown.map(\.detail) == [
+        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.notSharing,
+        MacWords.connecting, MacWords.openHere, MacWords.connecting,
+      ]
+    )
+    #expect(shown.map(\.dot) == [.caution, nil, nil, nil, nil, nil, .open, nil])
+    #expect(
+      shown.map(\.hint) == [nil, nil, MacWords.offlineHint, nil, MacWords.turnOnSharing("work"), nil, nil, nil]
+    )
+    #expect(shown.map(\.reach) == [.open, .open, .closed, .open, .closed, .opening, .open, .opening])
+    #expect(
+      shown.map(\.open) == [
+        MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.show,
+        MacWords.switchTo,
+      ]
+    )
+    #expect(shown.map(\.isDimmed) == [true, false, true, false, false, true, true, true])
+  }
+
+  @Test("the rows keep each Mac with its own row, in the order listed")
+  func rowsKeepTheirMacs() {
+    let macs = [listed("Studio", at: "studio", sharing: false), listed("mini", at: "mini")]
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk"), for: "mini")
+    let shown = MacRowPresenter.rows(macs, looks: looks, opening: nil, visiting: "mini")
+    #expect(shown.map(\.mac) == macs)
+    #expect(
+      shown.map(\.row)
+        == macs.map {
+          MacRowPresenter.row($0, look: looks.look(of: $0), opening: nil, visiting: "mini")
+        }
+    )
+    #expect(shown.map(\.row.name) == ["Studio", "Desk"])
+  }
 }

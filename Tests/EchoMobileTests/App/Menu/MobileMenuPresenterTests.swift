@@ -18,19 +18,21 @@ struct MobileMenuPresenterTests {
   // A visit to Studio in `phase`, its Mac with two displays, the second shown.
   private func visit(_ phase: VisitPhase, ended: Bool = false) -> VisitShown {
     var chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
-      phase: phase,
-      mode: .watching,
-      scale: .actual,
-      showsStats: true,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "",
-      keysCapped: ""
+      ChromeFacts(
+        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+        phase: phase,
+        mode: .watching,
+        scale: .actual,
+        showsStats: true,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "",
+        keysCapped: ""
+      )
     )
     chrome.displays = ["Built-in Retina Display", "Studio Display"]
     chrome.shownDisplay = 1
@@ -54,7 +56,8 @@ struct MobileMenuPresenterTests {
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
     pointing: TouchMode? = nil,
-    covered: Bool = false
+    covered: Bool = false,
+    keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: viewer,
@@ -63,7 +66,8 @@ struct MobileMenuPresenterTests {
       keyboard: keyboard,
       between: false,
       pointing: pointing,
-      covered: covered
+      covered: covered,
+      keysDown: keysDown
     )
   }
 
@@ -165,6 +169,25 @@ struct MobileMenuPresenterTests {
     let recording = MobileKeysChoice(recording: true)
     let recorded = try #require(menu(viewer: controlling, visit: visit(.connected(watching)), keys: recording).mac)
     #expect(!recorded.items.sends)
+  }
+
+  @Test("while Tab is held on the Mac Switch Apps is greyed out, and Spotlight while Space is, the rest still on")
+  func macMenuKeysHeld() throws {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    controlling.sends = true
+    let shown = visit(.connected(watching))
+    let tab = try #require(menu(viewer: controlling, visit: shown, keysDown: [KeyCode.tab]).mac)
+    #expect(!tab.items.switchAppsSends)
+    #expect(tab.items.spotlightSends)
+    #expect(tab.items.sends)
+    let space = try #require(menu(viewer: controlling, visit: shown, keysDown: [KeyCode.space]).mac)
+    #expect(space.items.switchAppsSends)
+    #expect(!space.items.spotlightSends)
+    #expect(space.items.sends)
   }
 
   @Test("while a paused picture holds control, the Mac's menu is greyed out and says it waits for the picture")

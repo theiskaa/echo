@@ -204,7 +204,7 @@ final class EchoController {
       letHear(key, allows)
     case .forget(let id):
       failure = nil
-      if let mac = macs.first(where: { $0.rowID == id }) {
+      if let mac = macs.mac(row: id) {
         hearAnswers[mac.key, default: 0] += 1
       }
       forget(id)

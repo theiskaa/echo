@@ -140,10 +140,12 @@
       state.selected = .mac(id)
       if let row = state.home.macs.firstIndex(where: { $0.id == id }) {
         let mac = state.home.macs[row]
-        state.home.macs[row] = homeMac(mac.id, mac.name, mac.symbol, line: line, action: action)
+        state.home.macs[row] = homeMac(mac.id, mac.summary.name, mac.summary.symbol, line: line, action: action)
       }
       if let last = state.home.last, last.id == id {
-        state.home.last = self.last(homeMac(last.id, last.name, last.symbol, line: line, action: action))
+        state.home.last = self.last(
+          homeMac(last.id, last.summary.name, last.summary.symbol, line: line, action: action)
+        )
       }
       return state
     }
@@ -239,8 +241,8 @@
     /// The window with isswork drawn as Desk, a Mac mini, as every place shows it while its editor has that draft.
     static var mobileRenaming: MobileMainState {
       var state = mobileHome
-      state.home.macs[0].name = "Desk"
-      state.home.macs[0].symbol = MacIcon.macMini.symbol
+      state.home.macs[0].summary.name = "Desk"
+      state.home.macs[0].summary.symbol = MacIcon.macMini.symbol
       if case .mac(var shown) = state.stage {
         shown.page.name = "Desk"
         shown.page.symbol = MacIcon.macMini.symbol

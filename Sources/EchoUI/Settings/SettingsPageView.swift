@@ -30,7 +30,7 @@ struct SettingsPageView: View {
     case .macs(let macs):
       MacsPage(state: macs, send: send)
     case .picture(let picture):
-      PicturePage(state: picture, send: send)
+      PicturePage(state: picture) { send(.picture($0)) }
     case .keyboard(let keyboard):
       KeyboardPage(state: keyboard, send: send)
     case .about(let about):

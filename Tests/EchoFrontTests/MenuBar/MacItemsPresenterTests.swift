@@ -61,6 +61,115 @@ struct MacItemsPresenterTests {
     #expect(MacItemsPresenter.reason(watching, recording: false, holding: true) == MacMenuWords.watching)
   }
 
+  @Test("Switch Apps is off while Tab is held on the Mac and Spotlight while Space is, the other items still on")
+  func commandKeysHeld() {
+    let tab = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.tab]
+    )
+    #expect(!tab.switchAppsSends)
+    #expect(tab.spotlightSends)
+    #expect(tab.sends)
+    #expect(tab.reason == nil)
+    let space = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.space]
+    )
+    #expect(space.switchAppsSends)
+    #expect(!space.spotlightSends)
+    #expect(space.sends)
+    let both = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.tab, KeyCode.space, KeyCode.escape]
+    )
+    #expect(!both.switchAppsSends)
+    #expect(!both.spotlightSends)
+    #expect(both.sends)
+    let free = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false)
+    #expect(free.switchAppsSends)
+    #expect(free.spotlightSends)
+    var watching = live
+    (watching.controlling, watching.sends) = (false, false)
+    let watched = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: watching, recording: false)
+    #expect(!watched.switchAppsSends)
+    #expect(!watched.spotlightSends)
+  }
+
+  // One state the menu is checked in, and the reason a person should read then; nil while the items apply.
+  struct Case {
+    var viewer: ViewerMenuState?
+    var recording = false
+    var covered = false
+    var reaches = true
+    var holding = false
+    var reason: String?
+  }
+
+  @Test("the reason the items say is the one each state calls for, asked alone or with the whole items")
+  func reasonInEveryState() {
+    var watching = live
+    (watching.controlling, watching.sends) = (false, false)
+    var paused = live
+    paused.sends = false
+    var waiting = paused
+    (waiting.connected, waiting.controlling) = (false, false)
+    var watchOnly = watching
+    watchOnly.canControl = false
+    let cases = [
+      Case(viewer: live),
+      Case(viewer: live, recording: true, reason: MacMenuWords.recording),
+      Case(viewer: live, recording: true, covered: true, holding: true, reason: MacMenuWords.recording),
+      Case(viewer: live, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: live, reaches: false, reason: MacMenuWords.covered),
+      Case(viewer: live, holding: true, reason: MacMenuWords.holding),
+      Case(viewer: live, covered: true, holding: true, reason: MacMenuWords.covered),
+      Case(viewer: watching, reason: MacMenuWords.watching),
+      Case(viewer: watching, reaches: false, reason: MacMenuWords.watching),
+      Case(viewer: watching, holding: true, reason: MacMenuWords.watching),
+      Case(viewer: watching, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: paused, reason: MacMenuWords.paused),
+      Case(viewer: paused, reaches: false, holding: true, reason: MacMenuWords.paused),
+      Case(viewer: waiting, reason: MacMenuWords.paused),
+      Case(viewer: watchOnly, reason: MacMenuWords.watchOnly),
+      Case(viewer: watchOnly, recording: true, reason: MacMenuWords.recording),
+      Case(viewer: nil, reason: MacMenuWords.watching),
+      Case(viewer: nil, reaches: false, holding: true, reason: MacMenuWords.watching),
+      Case(viewer: nil, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: nil, recording: true, reason: MacMenuWords.recording),
+    ]
+    for state in cases {
+      let alone = MacItemsPresenter.availability(
+        viewer: state.viewer,
+        recording: state.recording,
+        covered: state.covered,
+        reaches: state.reaches,
+        holding: state.holding
+      )
+      let items = MacItemsPresenter.state(
+        name: "Studio",
+        symbol: "",
+        viewer: state.viewer,
+        recording: state.recording,
+        covered: state.covered,
+        reaches: state.reaches,
+        holding: state.holding
+      )
+      #expect(alone.reason == state.reason)
+      #expect(alone.sends == (state.reason == nil))
+      #expect(items.reason == state.reason)
+      #expect(items.sends == (state.reason == nil))
+    }
+  }
+
   @Test("the menu offers what this device keeps or may keep: Find, ⌘B, Close, Minimize, Hide, Quit and ⇧⌘5")
   func commands() {
     let written = MacItemsPresenter.commands.map(MacCommandKeys.written)

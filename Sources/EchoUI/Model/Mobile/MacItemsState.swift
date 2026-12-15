@@ -27,10 +27,14 @@ public struct MacItemsState: Equatable, Sendable {
   public var commands: [Command]
   /// Whether they apply: only while the person controls the Mac on a live picture.
   public var sends: Bool
+  /// Whether Switch Apps applies: as the others do, but not while its Tab is held down on the Mac from here.
+  public var switchAppsSends: Bool
+  /// Whether Spotlight applies: as the others do, but not while its Space is held down on the Mac from here.
+  public var spotlightSends: Bool
   /// Why they don't apply, over them while they don't: "Take control to use these"; nil while they do.
   public var reason: String?
 
-  /// Creates the state.
+  /// Creates the state, Switch Apps and Spotlight applying as the others do unless said.
   public init(
     name: String,
     symbol: String,
@@ -38,6 +42,8 @@ public struct MacItemsState: Equatable, Sendable {
     spotlight: String,
     commands: [Command],
     sends: Bool,
+    switchAppsSends: Bool? = nil,
+    spotlightSends: Bool? = nil,
     reason: String?
   ) {
     self.name = name
@@ -46,6 +52,8 @@ public struct MacItemsState: Equatable, Sendable {
     self.spotlight = spotlight
     self.commands = commands
     self.sends = sends
+    self.switchAppsSends = switchAppsSends ?? sends
+    self.spotlightSends = spotlightSends ?? sends
     self.reason = reason
   }
 }

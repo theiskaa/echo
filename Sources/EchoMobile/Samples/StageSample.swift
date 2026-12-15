@@ -208,25 +208,27 @@
       watching.display = display
       watching.pictureShown = true
       return ViewerPresenter.chrome(
-        macs: VisitMacs(
-          own: mac,
-          id: "studio",
-          thisDevice: device.defaultName,
-          looks: MacLooks(),
-          here: device.here
-        ),
-        phase: .connected(watching),
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: ControlShortcut.standard.capped,
-        keysCapped: ControlShortcut.standard.capped
+        ChromeFacts(
+          macs: VisitMacs(
+            own: mac,
+            id: "studio",
+            thisDevice: device.defaultName,
+            looks: MacLooks(),
+            here: device.here
+          ),
+          phase: .connected(watching),
+          mode: mode,
+          scale: .fit,
+          showsStats: false,
+          connectingShown: true,
+          reconnectingShown: false,
+          stillWaiting: false,
+          passingNote: nil,
+          pairAgainFailed: nil,
+          routed: false,
+          keys: ControlShortcut.standard.capped,
+          keysCapped: ControlShortcut.standard.capped
+        )
       )
     }
 

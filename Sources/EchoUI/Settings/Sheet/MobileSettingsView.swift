@@ -36,7 +36,7 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileMacsPage(state: state.macs, title: state.title(of: .macs), send: send)
     case .section(.picture):
       SheetPage(title: state.title(of: .picture)) {
-        PicturePage(state: state.picture, look: .sheet, send: { send(.settings($0)) }) { send(.saveEnergy($0)) }
+        PicturePage(state: state.picture, look: .sheet) { send(.settings(.picture($0))) }
       }
     case .section(.keyboard):
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send) {

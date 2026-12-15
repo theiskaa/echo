@@ -11,21 +11,34 @@ extension MacDirectory {
   /// The Macs found and sharing that are neither opened as paired nor allowed to open this one: Settings lists the
   /// paired ones on their own. Every Mac here answered as sharing, so its key says whether it is allowed.
   public var unpaired: [ListedMac] {
+    unpaired(in: listed)
+  }
+
+  /// ``unpaired``, from the Macs already listed (``listed``), so a draw that lists them once lists them no more.
+  ///
+  /// - Parameter listed: The Macs this directory lists.
+  /// - Returns: Those not paired, and not allowed to open this one, in the order listed.
+  public func unpaired(in listed: [ListedMac]) -> [ListedMac] {
     let allowedHere = paired.filter(\.mayConnectHere)
     let allowed = Set(allowedHere.map(\.key))
-    return others(besides: openedMacs)
-      .filter { mac in
-        guard let key = mac.address.flatMap({ key(at: $0) }) else {
-          return true
-        }
-        return !allowed.contains(key)
+    return listed.filter { mac in
+      guard mac.pairedKey == nil else {
+        return false
       }
+      guard let key = mac.address.flatMap({ key(at: $0) }) else {
+        return true
+      }
+      return !allowed.contains(key)
+    }
   }
 
   // Each paired Mac at the address it answers at. One whose address another paired Mac now answers at, or that would
   // share a row with one listed before it, isn't there: its row says so, under an identity of its own, and can't be
   // opened, so no click on one Mac's row dials another.
   private var openedMacs: [ListedMac] {
+    #if DEBUG
+      MacListings.counting?.add()
+    #endif
     let pairedKeys = Set(paired.map(\.key))
     let found = found
     var listed: Set<String> = []

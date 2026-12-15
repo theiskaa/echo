@@ -9,10 +9,11 @@ nonisolated extension VisitShown {
   /// - Parameters:
   ///   - aside: The serial of the visit the person last stepped aside from, if any.
   ///   - chosen: The row the person chose.
+  ///   - visited: This visit's Mac as listed (``listed(in:)``); nil while no row lists it.
   ///   - macs: The Macs listed.
   /// - Returns: Whether this visit gives the window to the page chosen.
-  func isSteppedAside(_ aside: Int?, chosen: Chosen?, in macs: [ListedMac]) -> Bool {
-    guard aside == serial, !ended, let mac = macs.first(where: visits) else {
+  func isSteppedAside(_ aside: Int?, chosen: Chosen?, visited: ListedMac?, in macs: [ListedMac]) -> Bool {
+    guard aside == serial, !ended, let mac = visited else {
       return false
     }
     return Chosen.row(chosen, in: macs) != .mac(mac.id)

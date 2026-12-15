@@ -94,7 +94,7 @@ struct MobileControllerTailnetTests {
     await eventually { asked.all.contains("Work.local") }
     await settle()
     #expect(asked.all == ["Work.local"])
-    #expect(!controller.state.home.everyMac.contains { $0.name == "isswork" })
+    #expect(!controller.state.home.everyMac.contains { $0.summary.name == "isswork" })
   }
 
   @Test("a kept tailnet Mac that answers is listed nearby, not paired, with Pair")
@@ -108,8 +108,8 @@ struct MobileControllerTailnetTests {
     )
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 2 }
-    let row = try #require(controller.state.home.everyMac.first { $0.name == "isswork" })
-    #expect(row.line == "Not paired")
+    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "isswork" })
+    #expect(row.summary.line == "Not paired")
   }
 
   @Test("a paired Mac at an address only kept on a list that doesn't answer reads Can't reach, never Not sharing")
@@ -120,7 +120,9 @@ struct MobileControllerTailnetTests {
     let controller = try await controller(paired: [work, atRoute])
     controller.enter(.active)
     // Each row reads what its own look found, and the two looks end in either order.
-    await eventually { controller.state.home.everyMac.map(\.status) == [MacWords.cantReach, MacWords.cantReach] }
+    await eventually {
+      controller.state.home.everyMac.map(\.summary.status) == [MacWords.cantReach, MacWords.cantReach]
+    }
   }
 
   @Test("a Mac paired just now hands over its tailnet's Macs, kept and listed with Pair while the visit goes on")
@@ -155,9 +157,9 @@ struct MobileControllerTailnetTests {
     }
     try await host.control.send(.routes(Routes(firstOf: [try mac("studio", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("isswork", 2)])))
-    await eventually { controller.state.home.everyMac.contains { $0.name == "isswork" } }
-    let row = try #require(controller.state.home.everyMac.first { $0.name == "isswork" })
-    #expect(row.line == "Not paired")
+    await eventually { controller.state.home.everyMac.contains { $0.summary.name == "isswork" } }
+    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "isswork" })
+    #expect(row.summary.line == "Not paired")
     #expect(row.action == .pair(MobileWords.pair, opens: true))
     #expect(controller.stage?.visit.shown?.ended == false)
     let stored = MobilePreferences(suite.defaults, kind: .iPhone)
@@ -235,7 +237,7 @@ struct MobileControllerTailnetTests {
     await settle()
     let asked = asks.all.count
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: studio.key))))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Work"] }
+    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work"] }
     #expect(asks.all.count == asked)
   }
 }
