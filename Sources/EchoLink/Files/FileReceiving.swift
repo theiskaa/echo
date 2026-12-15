@@ -96,7 +96,7 @@ public enum FileReceiving {
     let (asks, ask) = AsyncStream<Void>.makeStream()
     let (heard, hear) = AsyncStream<Heard>.makeStream()
     cancelling { hear.yield(.cancelled) }
-    let arrival = await withTaskGroup(of: Void.self) { group in
+    let (ending, kept) = await withTaskGroup(of: Void.self) { group in
       // The one reader of the stream: a message each time the receiver asks, so at most one waits unread here, and a
       // read is under way only while the receiver waits for it. So ending the reader once the receiver has decided
       // cuts short no read, but one a cancel overtook that didn't come back in time.
@@ -117,7 +117,7 @@ public enum FileReceiving {
         heard: heard.makeAsyncIterator(),
         progress: progress
       )
-      let arrival = await receiver.run()
+      let ending = await receiver.run()
       Log.files.notice("Files timed, receiving \(receiver.times.receiving, privacy: .public)")
       ask.finish()
       if receiver.asking {
@@ -129,14 +129,11 @@ public enum FileReceiving {
       }
       hear.finish()
       group.cancelAll()
-      return arrival
+      return (ending, receiver.kept)
     }
-    switch arrival {
-    case .failed, .refused:
+    if !ending.keeps {
       partial.store.discard()
-    case .arrived, .cut:
-      break
     }
-    return arrival
+    return ending.arrival(kept)
   }
 }
