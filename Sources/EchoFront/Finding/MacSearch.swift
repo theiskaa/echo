@@ -159,7 +159,8 @@ package final class MacSearch {
       }
       var waitingForSlot = false
       while true {
-        while let address = nextAsk(besides: asked, othersLeft: othersLimit - othersAsked, tailnetHeard, networkHeard) {
+        while let ask = nextAsk(besides: asked, othersLeft: othersLimit - othersAsked, tailnetHeard, networkHeard) {
+          let address = ask.address
           // Reached only through Tailscale's tunnel, which is down: not asked, and said so.
           let unreachable = !up && TailnetRoute.address(address) != nil
           if !unreachable, probing >= Self.probesAtOnce {
@@ -173,7 +174,7 @@ package final class MacSearch {
             break
           }
           asked.insert(address)
-          if !directory.asksPaired(address) {
+          if ask.spends {
             othersAsked += 1
           }
           if unreachable {
@@ -230,9 +231,8 @@ package final class MacSearch {
     othersLeft: Int,
     _ tailnetHeard: Bool,
     _ networkHeard: Bool
-  ) -> String? {
-    directory.toAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard, networkHeard: networkHeard)
-      .first
+  ) -> MacAsk? {
+    directory.nextAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard, networkHeard: networkHeard)
   }
 
   // Starts a probe of `address`, with the key it is to answer with read now, as it is chosen.

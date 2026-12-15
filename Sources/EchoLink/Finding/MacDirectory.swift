@@ -1,5 +1,4 @@
 import EchoWire
-import Network
 
 /// The Macs one look knows of, and which of them are one Mac: the paired Macs, the Macs found on the tailnet and on
 /// the local network, and what each address answered when asked whether it is sharing. Once an address has answered,
@@ -114,6 +113,40 @@ public struct MacDirectory: Equatable, Sendable {
     tailnetHeard: Bool = true,
     networkHeard: Bool = true
   ) -> [String] {
+    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
+    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
+    return mine.filter(fresh) + others.filter(fresh).prefix(max(othersLeft, 0))
+  }
+
+  /// The address to ask next, the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives, and
+  /// whether asking it spends an ask, as ``asksPaired(_:)`` says.
+  ///
+  /// - Parameters:
+  ///   - asked: Addresses already asked.
+  ///   - othersLeft: How many more Macs that aren't paired may be asked.
+  ///   - tailnetHeard: Whether the tailnet's list may be asked.
+  ///   - networkHeard: Whether this network's browse may be asked.
+  /// - Returns: The ask, or nil when nothing is left to ask.
+  public func nextAsk(
+    besides asked: Set<String> = [],
+    othersLeft: Int = othersAsked,
+    tailnetHeard: Bool = true,
+    networkHeard: Bool = true
+  ) -> MacAsk? {
+    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
+    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
+    let other = othersLeft > 0 ? others.first(where: fresh) : nil
+    guard let address = mine.first(where: fresh) ?? other else {
+      return nil
+    }
+    // With every list heard, the paired Macs' addresses to ask are those every list kept gives.
+    let isPaired = tailnetHeard && networkHeard ? mine.contains(address) : asksPaired(address)
+    return MacAsk(address: address, spends: !isPaired)
+  }
+
+  // What a look may ask, each once, in order: the paired Macs' addresses, then the other Macs found and not offline,
+  // those known to be online before those only kept from a list.
+  private func candidates(tailnetHeard: Bool, networkHeard: Bool) -> (paired: [String], others: [String]) {
     let network = networkHeard ? onNetwork : []
     let everyFound = (tailnetHeard ? onTailnet : []) + network
     let mine = pairedAsks(in: everyFound, network: network)
@@ -123,19 +156,16 @@ public struct MacDirectory: Equatable, Sendable {
     for mac in others where !Self.has(asking, mac.address) {
       asking.append(mac.address)
     }
-    let fresh = asking.filter { address in !asked.contains { TailnetRoute.isSame($0, address) } }
-    let pairedFresh = fresh.filter(mine.contains)
-    let othersFresh = fresh.filter { !mine.contains($0) }
-      .prefix(max(othersLeft, 0))
-    return pairedFresh + othersFresh
+    return (mine, Array(asking.dropFirst(mine.count)))
   }
 
   /// Whether asking `address` asks a paired Mac: one found on this network by its name, or at one of its routes, where
-  /// it was opened, or its route. Those aren't counted against the Macs that aren't paired.
+  /// it was opened, or its route, as every list kept writes them, heard in the look under way or not. Those aren't
+  /// counted against the Macs that aren't paired.
   ///
   /// - Parameter address: An address to ask.
   /// - Returns: Whether it is a paired Mac's.
-  public func asksPaired(_ address: String) -> Bool {
+  func asksPaired(_ address: String) -> Bool {
     let asks = pairedAsks(in: onTailnet + onNetwork, network: onNetwork)
     return asks.contains(address)
   }
@@ -240,7 +270,7 @@ public struct MacDirectory: Equatable, Sendable {
   // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work". An address, as
   // "100.64.0.1" or "fd7a:115c:a1e0::1", is whole, so no two addresses are taken for one Mac by their first part.
   static func host(_ address: String) -> String {
-    if IPv4Address(address) != nil || IPv6Address(address) != nil {
+    if TailnetRoute.bytes(of: address) != nil {
       return address.lowercased()
     }
     let labels = address.split(separator: ".")
