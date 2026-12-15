@@ -5,9 +5,13 @@ import Foundation
 extension SideStream {
   /// Two ends of one side stream in memory: the opener's, then the other Mac's.
   ///
+  /// - Parameter sent: Told each message the opener's end sends, as it goes onto the stream, so a test sees what
+  ///   crossed and in which order without counting the sender's waits.
   /// - Returns: The ends, each receiving what the other sends, and a function that breaks the stream for both, as a
   ///   dropped connection would.
-  public static func memoryPair() -> (SideStream, SideStream, close: @Sendable () -> Void) {
+  public static func memoryPair(
+    sent: @escaping @Sendable (Message) -> Void = { _ in }
+  ) -> (SideStream, SideStream, close: @Sendable () -> Void) {
     let forward = MemoryPipe()
     let backward = MemoryPipe()
     let close: @Sendable () -> Void = {
@@ -15,17 +19,24 @@ extension SideStream {
       backward.close()
     }
     return (
-      end(sending: forward, receiving: backward),
-      end(sending: backward, receiving: forward),
+      end(sending: forward, receiving: backward, sent: sent),
+      end(sending: backward, receiving: forward, sent: { _ in }),
       close
     )
   }
 
   // Ending lets the stream go: the other end can no longer send into it, as a QUIC stream let go is reset.
-  private static func end(sending: MemoryPipe, receiving: MemoryPipe) -> SideStream {
+  private static func end(
+    sending: MemoryPipe,
+    receiving: MemoryPipe,
+    sent: @escaping @Sendable (Message) -> Void
+  ) -> SideStream {
     SideStream(
       send: { (message: Data) async throws(LinkError) in
         try sending.put(message)
+        if let decoded = try? decode(message) {
+          sent(decoded)
+        }
       },
       receive: { (longest: Int) async throws(LinkError) -> (kind: UInt8, body: Data)? in
         let next = try await receiving.next {
@@ -49,5 +60,12 @@ extension SideStream {
         receiving.close()
       }
     )
+  }
+
+  // One framed message as the lane reads it.
+  private static func decode(_ framed: Data) throws -> Message {
+    let header = framed.prefix(Framing.headerSize)
+    let (_, kind) = try LaneStream<Message>.unframe(header, longest: Message.lane.longest)
+    return try Message.decode(kind: kind, body: framed.dropFirst(Framing.headerSize))
   }
 }

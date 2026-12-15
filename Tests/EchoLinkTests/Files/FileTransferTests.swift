@@ -154,21 +154,53 @@ struct FileTransferTests {
     #expect(!target.events.contains("discard /in"))
   }
 
-  @Test("cancelling tells the other Mac, and nothing is kept there")
-  func cancelled() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(Data(count: 64), runs: false)])
+  // The kind of a message, as the stream carried it.
+  private static func kind(of message: FileMessage) -> String {
+    switch message {
+    case .offer: "offer"
+    case .fetch: "fetch"
+    case .accept: "accept"
+    case .refuse: "refuse"
+    case .entry: "entry"
+    case .data: "data"
+    case .block: "block"
+    case .packed: "packed"
+    case .done: "done"
+    case .landed: "landed"
+    case .failed(let failure): "failed \(failure)"
+    case .credit: "credit"
+    case .resume: "resume"
+    case .held: "held"
+    case .from: "from"
+    }
+  }
+
+  // Sends one file of `contents` in pieces of `piece` bytes, and the person cancels once the sender has put the
+  // `count`th message of `kind` on the stream: its wait after that message holds until the cancel. The clock the pace
+  // counts on never moves, so every message is followed by a wait. How each side ended, the kind of every message the
+  // sender put on the stream, in order, and what the receiver's store did.
+  private static func cancel(
+    _ contents: Data,
+    piece: Int,
+    after count: Int,
+    _ kind: String
+  ) async throws -> (sent: FileEnd, received: FileArrival, kinds: [String], events: [String]) {
+    let source = FileTree(["/d": .folder, "/d/a": .file(contents, runs: false)])
     let target = FileTree()
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
     let offer = try Self.offer(walk)
-    let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
+    let kinds = Recorder<String>()
+    let (viewer, host, _) = SideStream<FileMessage>.memoryPair { kinds.record(Self.kind(of: $0)) }
     let (stalls, stall) = AsyncStream<Void>.makeStream()
     let (cancels, cancel) = AsyncStream<Void>.makeStream()
-    // The sender waits after its first piece until the person cancels, as one paced to a slow link would.
     let cancelled = Mutex(false)
     let pace = FileSending.Pace(
-      piece: { 4 },
+      piece: { piece },
       sent: { _ in 3_000_000 },
       wait: { _ in
+        guard kinds.all.filter({ $0 == kind }).count == count else {
+          return
+        }
         stall.yield()
         for await _ in cancels {
           break
@@ -176,7 +208,8 @@ struct FileTransferTests {
         cancelled.withLock { $0 = true }
         throw CancellationError()
       },
-      cancelled: { cancelled.withLock { $0 } }
+      cancelled: { cancelled.withLock { $0 } },
+      now: { .zero }
     )
     async let sent = FileSending.send(
       walk,
@@ -194,11 +227,23 @@ struct FileTransferTests {
     var waiting = stalls.makeAsyncIterator()
     _ = await waiting.next()
     cancel.yield()
-    #expect(await received == .failed(.cancelled))
-    #expect(target.events.last == "discard /in")
+    let arrival = await received
     await host.end()
-    #expect(await sent == .failed(.cancelled))
+    let end = await sent
     await viewer.end()
+    return (end, arrival, kinds.all, target.events)
+  }
+
+  @Test(
+    "cancelling after a piece of a file tells the other Mac, nothing more goes, and nothing is kept there",
+    .timeLimit(.minutes(1))
+  )
+  func cancelled() async throws {
+    let cut = try await Self.cancel(.noise(64), piece: 4, after: 1, "data")
+    #expect(cut.sent == .failed(.cancelled))
+    #expect(cut.received == .failed(.cancelled))
+    #expect(cut.kinds == ["offer", "entry", "data", "failed cancelled"])
+    #expect(cut.events == ["file /in/a", "discard /in"])
   }
 
   @Test("a refusal of what is no longer offered, in answer to an offer, fails the transfer as a bad entry")
@@ -530,60 +575,17 @@ struct FileTransferTests {
     #expect(trip.wire < trip.handed)
   }
 
-  @Test("a cancel in the middle of a block tells the other Mac, and nothing is kept there")
+  @Test(
+    "a cancel in the middle of a block tells the other Mac, nothing more goes, and nothing is kept there",
+    .timeLimit(.minutes(1))
+  )
   func cancelledInBlock() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(.logLines(300_000), runs: false)])
-    let target = FileTree()
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
-    let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
-    let (stalls, stall) = AsyncStream<Void>.makeStream()
-    let (cancels, cancel) = AsyncStream<Void>.makeStream()
-    let waits = Mutex(0)
-    let cancelled = Mutex(false)
-    // The block's header and two of its slices go; the sender then waits until the person cancels.
-    let pace = FileSending.Pace(
-      piece: { 1_000 },
-      sent: { _ in 3_000_000 },
-      wait: { _ in
-        guard
-          waits.withLock({
-            $0 += 1
-            return $0
-          }) == 3
-        else {
-          return
-        }
-        stall.yield()
-        for await _ in cancels {
-          break
-        }
-        cancelled.withLock { $0 = true }
-        throw CancellationError()
-      },
-      cancelled: { cancelled.withLock { $0 } }
-    )
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
-    _ = try await host.next()
-    try await host.send(.accept)
-    async let received = FileReceiving.receive(offer, on: host, into: target.store(at: "/in"))
-    var waiting = stalls.makeAsyncIterator()
-    _ = await waiting.next()
-    cancel.yield()
-    #expect(await received == .failed(.cancelled))
-    #expect(target.events == ["discard /in"])
-    await host.end()
-    #expect(await sent == .failed(.cancelled))
-    await viewer.end()
+    // The block's header and two of its slices go before the person cancels.
+    let cut = try await Self.cancel(.logLines(300_000), piece: 1_000, after: 2, "packed")
+    #expect(cut.sent == .failed(.cancelled))
+    #expect(cut.received == .failed(.cancelled))
+    #expect(cut.kinds == ["offer", "block", "packed", "packed", "failed cancelled"])
+    #expect(cut.events == ["discard /in"])
   }
 
   @Test("a sender waiting for a block acts on a cancel when the block comes")
