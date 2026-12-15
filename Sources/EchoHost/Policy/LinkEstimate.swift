@@ -41,10 +41,11 @@ struct LinkEstimate {
   // ahead, only makes that slower than the link, so it is what the link carries at least. A screen kept still sends no
   // run of frames to time: on a modelled 50 KB/s link nothing was timed through two seconds of typing, the rate stayed
   // at the starting 800 KB/s, and the pictures after came 2.8 s after their capture at the median, against 0.16 s. Such
-  // a sample counts under the least of `rates`, and above it only to raise what a link under it delivers, so the floor
-  // such a link is sent at comes back up as soon as one frame shows it faster. On a fast link it would only raise a
-  // rate already learned: a letter typed there went finer and larger, 16 ms slower to show at the 95th percentile over
-  // a modelled link with jitter.
+  // a sample says what a link untimed so far carries, when that is under the least of `rates`; it raises what a link
+  // under that delivers only once the link is sent at what it delivers, so that rate comes back up as soon as one frame
+  // shows it faster; else it only adds to the samples. Raising a rate already learned, it made a letter typed over a
+  // modelled link with jitter go finer and larger, 16 ms slower to show at the 95th percentile, and one over a
+  // modelled 200 KB/s link finer by a step or two, 10 ms slower.
   private static let timedAlone = 50_000
   // Samples from the last two seconds, so a link that slows is followed quickly.
   private static let memory: UInt64 = 2_000_000_000
@@ -244,8 +245,10 @@ struct LinkEstimate {
     }
     forgetFloor(at: at)
     let alone = timedAlone(frame).flatMap { alone in
-      alone < Self.rates.lowerBound || delivered.map { $0 < Self.rates.lowerBound && alone > $0 } == true
-        ? alone : nil
+      guard let delivered else {
+        return alone < Self.rates.lowerBound ? alone : nil
+      }
+      return delivered < Self.rates.lowerBound && (low || alone <= delivered) ? alone : nil
     }
     if let alone {
       samples.append((at, alone))

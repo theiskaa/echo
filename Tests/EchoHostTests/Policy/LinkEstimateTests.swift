@@ -476,13 +476,13 @@ struct LinkEstimateTests {
     #expect(link.bytesPerSecond < LinkEstimate.rates.lowerBound)
     link.blocked(at: start + 2_500 * ms)
     #expect(link.bytesPerSecond == 120_000)
-    // 40 KB every 100 ms: 400 KB/s.
+    // 40 KB every 100 ms: 400 KB/s, from 200 KB/s up, not from the cut rate.
     Self.paced(&link, 40_000, every: 100 * ms, from: start + 2_600 * ms, until: start + 3_000 * ms)
     #expect(link.delivered == 400_000)
     #expect(link.bytesPerSecond > LinkEstimate.rates.lowerBound)
   }
 
-  @Test("a link sent at what it delivers goes no lower than 30 KB/s")
+  @Test("a link sent at what it delivers goes no lower than 30 KB/s, and a large frame timed alone lifts it at once")
   func slowestRate() {
     var link = LinkEstimate()
     let ms = Self.millisecond
@@ -495,6 +495,10 @@ struct LinkEstimateTests {
     link.add(Self.frame(50_000, delay: Self.path + 5_000 * ms, trip: 2 * Self.path + 5_000 * ms), at: later)
     #expect(link.delivered == 10_000)
     #expect(link.bytesPerSecond == LinkEstimate.slowest)
+    // A 100 KB frame, 250 ms beyond: 400 KB/s, which the link sent at what it delivers takes at once.
+    link.add(Self.frame(100_000, delay: Self.path + 250 * ms, trip: 2 * Self.path + 250 * ms), at: later + 2_300 * ms)
+    #expect(link.delivered == 400_000)
+    #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
   }
 
   @Test("a link that never pushed back is never sent under 200 KB/s, though what was sent shrank to little")
@@ -536,9 +540,9 @@ struct LinkEstimateTests {
     // 100 KB, 2 s beyond the path's least: 50 KB/s, with nothing before it to time a span against.
     slow.add(Self.frame(100_000, delay: Self.path + 2_000 * ms, trip: 2 * Self.path + 2_000 * ms), at: 2_100 * ms)
     #expect(slow.delivered == 50_000)
-    // A second one, 400 ms beyond: the link came back to 250 KB/s.
+    // A second one, 400 ms beyond, 250 KB/s: not while the link isn't yet sent at what it delivers.
     slow.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 5_000 * ms)
-    #expect(slow.delivered == 250_000)
+    #expect(slow.delivered == 50_000)
     var fast = LinkEstimate()
     fast.probed(oneWay: Self.path, at: 0)
     Self.steady(&fast, from: 200 * ms, until: 400 * ms)
