@@ -1,3 +1,5 @@
+import EchoLink
+
 /// What the keys row's Paste did.
 nonisolated enum RowPaste: Equatable {
   /// What was copied here went, then its ⌘V.

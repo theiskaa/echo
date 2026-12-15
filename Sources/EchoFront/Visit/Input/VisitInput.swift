@@ -7,7 +7,7 @@ import EchoWire
 /// paste is read a moment later, since the system may ask the person first and what caught the key must return at once;
 /// input that comes meanwhile waits behind it, in order. Copied files or a picture are sent as a transfer, and the ⌘V
 /// waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on their way waits for
-/// them as ``LatePaste`` says.
+/// them as ``LatePaste`` says. A new copy that can't go pastes nothing, and says why.
 @MainActor
 package final class VisitInput {
   // What waits behind a ⌘V being read: input, or another ⌘V, which goes only if the first did, or once a late paste
@@ -19,6 +19,7 @@ package final class VisitInput {
 
   private let clipboard: ClipboardSeam
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
+  private let missed: (PasteMiss) -> Void
   private let send: (InputMessage) -> Void
   private let sendRepeat: (Key) -> Void
   private let endMoves: () -> Void
@@ -41,6 +42,7 @@ package final class VisitInput {
   /// - Parameters:
   ///   - clipboard: This device's clipboard.
   ///   - pasting: Sends copied files or a picture, and returns how the ⌘V's wait for them ended.
+  ///   - missed: Told why a ⌘V pasted nothing, as a new copy here couldn't go; nobody unless said.
   ///   - held: The modifiers the person holds now; none unless said.
   ///   - sendRepeat: Sends a held key's repeat, which a newer one or the key's up replaces while it waits; as any key
   ///     unless said.
@@ -50,6 +52,7 @@ package final class VisitInput {
   package init(
     clipboard: ClipboardSeam,
     pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
+    missed: @escaping (PasteMiss) -> Void = { _ in },
     held: @escaping () -> Modifiers = { [] },
     sendRepeat: ((Key) -> Void)? = nil,
     endMoves: @escaping () -> Void = {},
@@ -57,6 +60,7 @@ package final class VisitInput {
   ) {
     self.clipboard = clipboard
     self.pasting = pasting
+    self.missed = missed
     self.held = held
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.endMoves = endMoves
@@ -215,7 +219,8 @@ package final class VisitInput {
       return .paste
     case .notAllowed:
       return .paste
-    case .unusable:
+    case .unusable(let miss):
+      missed(miss)
       return .missed
     case .files, .picture:
       let step = await pasting(copy)

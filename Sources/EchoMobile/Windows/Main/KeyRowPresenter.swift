@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 import EchoUI
 import EchoWire
 
@@ -174,7 +175,7 @@ nonisolated enum KeyRowPresenter {
   ///   - mac: The Mac's name.
   /// - Returns: The tip.
   static func pasteMissedTip(_ miss: PasteMiss, here: Here, mac: String) -> KeyRowTip {
-    let words = KeyRowWords.pasteMissed(miss, here: here)
+    let words = ViewerWords.pasteMissed(miss, here: here, mac: mac)
     guard miss != .unreadable else {
       return KeyRowTip(words: words, open: KeyRowWords.openSettings)
     }

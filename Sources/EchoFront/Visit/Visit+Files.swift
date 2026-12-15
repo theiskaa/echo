@@ -33,6 +33,13 @@ extension Visit {
     return VisitInput(
       clipboard: front.clipboard(),
       pasting: { await VisitFiles.paste($0, on: transfers) },
+      missed: { [weak self] miss in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        let macs = self.state.macs(self.front.facts())
+        self.say(ViewerWords.pasteMissed(miss, here: macs.here, mac: macs.name))
+      },
       held: front.surface.held,
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {

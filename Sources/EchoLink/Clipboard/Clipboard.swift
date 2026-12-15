@@ -33,8 +33,9 @@
     private var seen: Int?
     // The last copy of files or a picture handed out, which ``again()`` may send once more.
     private var handed: Int?
-    // A copy a look that wasn't a paste found couldn't go, which stops the first paste made of it.
-    private var refused: Int?
+    // A copy a look that wasn't a paste found couldn't go, by its change count, and why, which stops the first paste
+    // made of it.
+    private var refused: (count: Int, miss: PasteMiss)?
 
     /// The general clipboard.
     ///
@@ -99,15 +100,15 @@
     ///   - files: Whether files and pictures are taken, as on a paste; when not, such a copy waits for a look that
     ///     takes them.
     /// - Returns: The copy, ``ClipboardCopy/notAllowed`` when reading would ask and may not,
-    ///   ``ClipboardCopy/unusable`` when the person pastes a new copy that can't go, or nil.
+    ///   ``ClipboardCopy/unusable(_:)`` with why when the person pastes a new copy that can't go, or nil.
     public func copied(asking: Bool, files: Bool = false) -> ClipboardCopy? {
       guard pasteboard.changeCount != seen else {
         // A copy an earlier look found couldn't go stops the first paste made of it.
-        guard asking, refused == seen else {
+        guard asking, let refused, refused.count == seen else {
           return nil
         }
-        refused = nil
-        return .unusable
+        self.refused = nil
+        return .unusable(refused.miss)
       }
       switch access() {
       case .alwaysAllow:
@@ -126,14 +127,22 @@
       guard asking || !types.contains(Self.remote) else {
         return nil
       }
-      let kind = types.contains(where: Self.privateTypes.contains) ? nil : Self.kind(of: types)
+      let marked = types.contains(where: Self.privateTypes.contains)
+      let kind = marked ? nil : Self.kind(of: types)
       guard files || kind == .text || kind == nil else {
         return nil
       }
-      let copy = kind.flatMap { read($0, types) }
+      let copy: ClipboardCopy? =
+        if let kind {
+          read(kind, types)
+        } else if types.isEmpty {
+          nil
+        } else {
+          .unusable(marked ? .marked : .notText)
+        }
       // A copy made while reading is read again next time; the paste it was read for pastes nothing.
       guard pasteboard.changeCount == count else {
-        return asking ? .unusable : nil
+        return asking ? .unusable(.changed) : nil
       }
       seen = count
       switch copy {
@@ -142,35 +151,33 @@
       }
       // A new copy that can't go stops the paste it was read for, or the first paste after a look that wasn't one; the
       // next paste is the other Mac's own.
-      guard copy == nil, !types.isEmpty else {
+      guard case .unusable(let miss) = copy, !asking else {
         return copy
       }
-      guard asking else {
-        refused = count
-        return nil
-      }
-      return .unusable
+      refused = (count, miss)
+      return nil
     }
 
-    private func read(_ kind: Kind, _ types: [NSPasteboard.PasteboardType]) -> ClipboardCopy? {
+    // The copy of a kind that goes, or why it can't.
+    private func read(_ kind: Kind, _ types: [NSPasteboard.PasteboardType]) -> ClipboardCopy {
       switch kind {
       case .files:
         let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
         let files = pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
-        return files.isEmpty ? nil : .files(files)
+        return files.isEmpty ? .unusable(.unreadable) : .files(files)
       case .text:
         guard let string = pasteboard.string(forType: .string) else {
-          return nil
+          return .unusable(.unreadable)
         }
         guard let text = ClipboardText(string) else {
           Log.clipboard.info("A copy too long to send stays on this Mac")
-          return nil
+          return .unusable(.tooLong)
         }
         return .text(text)
       case .picture:
         guard let png = picture(types) else {
           Log.clipboard.info("A picture that couldn't be read stays on this Mac")
-          return nil
+          return .unusable(.unreadable)
         }
         return .picture(png)
       }

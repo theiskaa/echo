@@ -32,7 +32,7 @@ struct VisitInputTests {
     let recorder = Recorder<InputMessage>()
     let clipboard = FakeClipboard(asks: true)
     let input = VisitInput(clipboard: clipboard.seam) { recorder.record($0) }
-    clipboard.copy(.unusable)
+    clipboard.copy(.unusable(.marked))
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
     let up = try #require(Key(code: 9, down: false, modifiers: .command))
     input.paste(paste)
@@ -45,6 +45,26 @@ struct VisitInputTests {
     await settle()
     input.input(.key(up))
     #expect(recorder.all == [.key(other), .key(paste), .key(up)])
+  }
+
+  @Test("a paste of a new copy that can't go says why, once, and a paste that goes says nothing")
+  func unusablePasteSaysWhy() async throws {
+    let recorder = Recorder<InputMessage>()
+    let missed = Recorder<PasteMiss>()
+    let clipboard = FakeClipboard(asks: true)
+    let input = VisitInput(
+      clipboard: clipboard.seam,
+      missed: { missed.record($0) },
+      send: { recorder.record($0) }
+    )
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    clipboard.copy(.unusable(.tooLong))
+    input.paste(paste)
+    await eventually { missed.all.count == 1 }
+    input.paste(paste)
+    await eventually { recorder.all.count == 1 }
+    #expect(missed.all == [.tooLong])
+    #expect(recorder.all == [.key(paste)])
   }
 
   @Test("the other Mac's copy is written here only after a let go, and only if nothing was copied here since")

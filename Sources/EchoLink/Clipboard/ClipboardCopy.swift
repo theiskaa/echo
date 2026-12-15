@@ -11,7 +11,8 @@ public enum ClipboardCopy: Equatable, Sendable {
   case picture(Data)
   /// Something was copied, but macOS would ask the person before Echo reads it.
   case notAllowed
-  /// Something new was copied that can't go as the person pastes it: its app marked it private, it is too long, or it
-  /// couldn't be read. Its ⌘V pastes nothing, so the other Mac's older copy never goes in its place.
-  case unusable
+  /// Something new was copied that can't go as the person pastes it, and why: its app marked it private, it is too
+  /// long, it couldn't be read, or it changed as it was read. Its ⌘V pastes nothing, so the other Mac's older copy
+  /// never goes in its place.
+  case unusable(PasteMiss)
 }
