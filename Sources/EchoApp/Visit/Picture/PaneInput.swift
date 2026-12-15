@@ -259,6 +259,7 @@ final class PaneInput {
       let window = window()
       window?.makeFirstResponder(picture)
       picture.isTakingInput = true
+      input.hold(true)
       input.arrive()
       // The control shortcut taking control, its key still down, keeps its own modifiers here, so the way in sends
       // nothing of it, until a key they modify goes.
@@ -283,7 +284,7 @@ final class PaneInput {
       }
     } else {
       stopInput()
-      letGo()
+      stopHolding()
     }
     controlChanged()
     routed()
@@ -319,13 +320,24 @@ final class PaneInput {
     keyUps = nil
   }
 
-  // Lets go of anything held on the other Mac, and nothing repeats any more: as control stops, or as the tap comes
-  // back on after macOS turned it off, as the ups of keys held may have gone to this Mac meanwhile.
+  // Lets go of anything held on the other Mac, and nothing repeats any more, as the tap comes back on after macOS
+  // turned it off, as the ups of keys held may have gone to this Mac meanwhile: the let go goes at once, control going
+  // on.
   private func letGo() {
+    forgetHeld()
+    input?.input(.letGo(LetGo()))
+  }
+
+  // Control stopped: nothing repeats, and the visit's input lets go of the other Mac as this Mac stops holding it.
+  private func stopHolding() {
+    forgetHeld()
+    input?.hold(false)
+  }
+
+  private func forgetHeld() {
     repeater.stop()
     sentDown = []
     withheld = []
-    input?.input(.letGo(LetGo()))
   }
 
   // A key going down with a modifier the control shortcut held back: that modifier's key goes down first, so it comes

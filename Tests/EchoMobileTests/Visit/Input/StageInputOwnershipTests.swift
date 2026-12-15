@@ -144,7 +144,7 @@ struct StageInputOwnershipTests {
     _ = input.began(.test(leftShift, shift))
     input.tapRow(.shift)
     _ = input.began(.test(hardwareCapsLock, shift | capsLock))
-    input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    input.leaveFront(in: CGSize(width: 400, height: 300))
     _ = input.ended(.test(leftShift))
     #expect(presses(of: KeyCode.leftShift, in: sent) == [true, false])
     #expect(presses(of: KeyCode.capsLock, in: sent) == [true, false])
@@ -190,7 +190,7 @@ struct StageInputOwnershipTests {
     input.toggleKeyboard()
     input.type("a")
     input.row(.press(.delete), at: .zero)
-    input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    input.leaveFront(in: CGSize(width: 400, height: 300))
     input.line = false
     input.row(.press(.delete), at: .seconds(1))
     input.row(.lift(.delete), at: .seconds(1) + .milliseconds(100))

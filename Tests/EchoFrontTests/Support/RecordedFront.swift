@@ -1,7 +1,9 @@
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
+import Foundation
 import Observation
 import QuartzCore
 
@@ -68,6 +70,10 @@ final class RecordedFront {
   @ObservationIgnored private(set) var tailnets: [TailnetHeard] = []
   /// This device's clipboard, which every input of every visit reads and writes.
   @ObservationIgnored let clipboard = FakeClipboard()
+  /// Where what the other Mac sends arrives, in memory under `/in`, kept where it is, while ``arrives`` says so.
+  @ObservationIgnored let arrived = FileTree()
+  /// Whether what the other Mac sends may arrive, set before the front is given: refused unless a test says.
+  @ObservationIgnored var arrives = false
   /// How many times a visit read ``facts``, as it does for each chrome it builds, the files drawn over it among them.
   @ObservationIgnored private(set) var factsRead = 0
   /// This device's name and the person's choices, as the visit reads them now.
@@ -148,7 +154,7 @@ final class RecordedFront {
       rule: ReconnectRule(),
       awake: awake,
       clipboard: { [clipboard] in clipboard.seam },
-      arriving: { .refusing },
+      arriving: { [self] in arrives ? arrivalFolder : .refusing },
       bringAlone: .anything,
       surface: VisitSurface(
         renderer: { [self] in
@@ -208,5 +214,17 @@ final class RecordedFront {
       }
     }
     return nil
+  }
+
+  // A folder in ``arrived``, under `/in`, keeping what came where it is.
+  private var arrivalFolder: ArrivalFolder {
+    let tree = arrived
+    return ArrivalFolder(
+      room: { .max },
+      arrival: { (tree.store(at: "/in"), URL(filePath: "/in")) },
+      keep: { $0 },
+      reveal: { _ in },
+      clear: {}
+    )
   }
 }

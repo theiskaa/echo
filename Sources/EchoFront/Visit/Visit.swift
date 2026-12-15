@@ -78,6 +78,9 @@ package final class Visit {
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
   @ObservationIgnored package internal(set) var files: VisitFiles?
+  /// The fetches of visits left, while their last copy may still come, so another visit taking the clipboard stops
+  /// them.
+  @ObservationIgnored var lettingGo: [ObjectIdentifier: Fetches] = [:]
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -235,7 +238,7 @@ package final class Visit {
       sessions?.cancel()
     }
     front.surface.endDrag()
-    input?.input(.letGo(LetGo()))
+    input?.release()
     session?.wantSound(false)
     question.answer(false)
     let drained = drain(files, sessions: sessions, left: leaving.left)

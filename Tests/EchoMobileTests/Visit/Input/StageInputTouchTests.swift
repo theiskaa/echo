@@ -624,7 +624,7 @@ struct StageInputTouchTests {
   func windowLossReleasesButtons() throws {
     let (input, sent) = StageInput.controlling()
     input.holdPressed(Click.primary, at: landed, in: picture, time: .zero)
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     input.holdLifted(Click.primary, in: picture)
     let ups = sent.all.filter {
       if case .click(let click) = $0 { !click.down } else { false }

@@ -20,6 +20,9 @@ package struct ClipboardSeam: Sendable {
   package var writeFiles: @MainActor @Sendable (ClipboardFiles) -> Bool
   /// The clipboard's change count, which tells a copy made here since.
   package var count: @MainActor @Sendable () -> Int
+  /// Whether the clipboard can be written now: not while the device keeps it from this app, as in the background or
+  /// locked.
+  package var writable: @MainActor @Sendable () -> Bool
 
   /// Creates the clipboard from its parts.
   ///
@@ -30,13 +33,15 @@ package struct ClipboardSeam: Sendable {
   ///   - writeText: Puts text from the other Mac here.
   ///   - writeFiles: Puts files or a picture from the other Mac here.
   ///   - count: The change count.
+  ///   - writable: Whether it can be written now; always, unless said.
   package init(
     copiedForPaste: @escaping @MainActor @Sendable () -> ClipboardCopy?,
     copiedText: @escaping @MainActor @Sendable () -> ClipboardText?,
     again: @escaping @MainActor @Sendable () -> Void,
     writeText: @escaping @MainActor @Sendable (ClipboardText) -> Void,
     writeFiles: @escaping @MainActor @Sendable (ClipboardFiles) -> Bool,
-    count: @escaping @MainActor @Sendable () -> Int
+    count: @escaping @MainActor @Sendable () -> Int,
+    writable: @escaping @MainActor @Sendable () -> Bool = { true }
   ) {
     self.copiedForPaste = copiedForPaste
     self.copiedText = copiedText
@@ -44,5 +49,6 @@ package struct ClipboardSeam: Sendable {
     self.writeText = writeText
     self.writeFiles = writeFiles
     self.count = count
+    self.writable = writable
   }
 }

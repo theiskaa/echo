@@ -165,7 +165,7 @@ struct TrackpadDragTests {
   func letGoes() {
     let ways: [(StageInput) -> Void] = [
       { $0.letGo() },
-      { $0.windowResignedKey(in: CGSize(width: 1000, height: 500)) },
+      { $0.leaveFront(in: CGSize(width: 1000, height: 500)) },
       { $0.displaySwitched() },
       { $0.viewMoved(in: CGSize(width: 1000, height: 500)) },
     ]
@@ -252,7 +252,7 @@ struct TrackpadDragTests {
     _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
     land(input, at: .milliseconds(600))
     _ = input.padMoved([sample(CGPoint(x: 3, y: 0), at: .milliseconds(616))], in: travel)
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     let up = ups(sent).last
     #expect(up?.x == Pointer.position(input.pointerPoint(in: picture).x / picture.width))
   }

@@ -164,6 +164,11 @@
       registerForTraitChanges([UITraitDisplayScale.self]) { (view: StageView, _) in
         view.setNeedsLayout()
       }
+      // Another app beside Echo, as in Stage Manager or a window on a display, may become the one in front while the
+      // stage's scene stays active and its window key: the scene's frontmost look says so, and is read again.
+      registerForTraitChanges([UITraitActiveAppearance.self]) { (view: StageView, _) in
+        view.keyChanged()
+      }
       coaster.tick = { [weak self] in
         self?.coast($0)
       }
@@ -360,18 +365,12 @@
           center.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
         }
       }
-      // The stage's own window losing the key, this app's keyboard going and the scene going each let everything held
-      // come up on the Mac.
+      // This app's keyboard going and the scene going each let everything held come up on the Mac; the stage's own
+      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:for:)``).
       for name in [UIResponder.keyboardWillHideNotification, UIScene.didDisconnectNotification] {
         center.removeObserver(self, name: name, object: nil)
       }
       if let window {
-        center.addObserver(
-          self,
-          selector: #selector(windowResignedKey),
-          name: UIWindow.didResignKeyNotification,
-          object: window
-        )
         center.addObserver(
           self,
           selector: #selector(keyboardWillHide),
@@ -725,11 +724,6 @@
       }
     }
 
-    // The stage's own window stopped being key, as a menu's or a sheet's window of its own scene took the key.
-    @objc private func windowResignedKey() {
-      pane?.input.windowResignedKey(in: canvas.bounds.size)
-    }
-
     // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,
     // whose text input it belongs to.
     @objc private func keyboardWillHide(_ notification: Notification) {
@@ -746,7 +740,7 @@
       pane?.input.sceneDisconnected()
     }
 
-    @objc private func keyChanged() {
+    @objc func keyChanged() {
       let scene = window?.windowScene
       let role = (scene?.session.role ?? .windowApplication).rawValue
       // Only the app's own scenes count: a scene of the system's in the app, as the keyboard's, has a role of its own.
@@ -759,7 +753,9 @@
       let windowIsKey = window?.isKeyWindow == true
       // A stage out of its window says nothing, so one leaving never takes the keys from one that came in its place.
       let hasKeys = window.map { _ in StageFocus.has(windowIsKey: windowIsKey, role: role, others: others) }
-      pane?.input.keyChanged(hasKeys, for: self)
+      let frontmost = traitCollection.activeAppearance != .inactive
+      let inFront = StageFocus.inFront(windowIsKey: windowIsKey, frontmost: frontmost)
+      pane?.input.keyChanged(hasKeys, inFront: hasKeys.map { _ in inFront }, in: canvas.bounds.size, for: self)
       askForKeys()
     }
   }

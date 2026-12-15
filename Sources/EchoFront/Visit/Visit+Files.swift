@@ -11,8 +11,10 @@ extension Visit {
     guard let serial = state.opened?.serial else {
       return
     }
-    let bringing = Bringing(folder: front.arriving(), alone: front.bringAlone) { [weak self] files, since in
-      await self?.place(files, since: since, from: serial) ?? false
+    // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
+    let owner = InputOwner()
+    let bringing = Bringing(folder: front.arriving(), alone: front.bringAlone) { [weak self] files, since, claim in
+      await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
@@ -25,6 +27,7 @@ extension Visit {
     files.isKey = isKey
     self.files = files
     input = files.input
+    owner.input = files.input
   }
 
   // The visit's input, which sends only while it is the newest made.
@@ -57,9 +60,9 @@ extension Visit {
         guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
           return
         }
-        // The count of the let go the input keeps, so a copy made here between two let goes is still newer.
+        // The clipboard's count as each let go goes, which tells a copy made here after it, or between two.
         if case .letGo = message, let input = self.input {
-          fetches.letGo(since: input.released ?? input.count)
+          fetches.letGo(since: input.count)
         }
         self.session?.send(message)
       }
@@ -89,7 +92,12 @@ extension Visit {
   @discardableResult
   func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
     let (fetches, folder) = (files?.fetches, files?.folder)
+    let held = fetches.map(ObjectIdentifier.init)
     fetches?.leave()
+    if let held, let fetches {
+      lettingGo[held] = fetches
+    }
+    let leftInput = files?.input
     drainingVisits += 1
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
@@ -104,17 +112,33 @@ extension Visit {
       sessions?.cancel()
       await sessions?.value
       folder?.clear()
+      if let held {
+        self?.lettingGo[held] = nil
+      }
+      // Its last copy has had its time: the input it was written through is let go, with what it holds, unless a
+      // visit since took it up.
+      if let self, let leftInput, self.input === leftInput, self.files == nil {
+        self.input = nil
+      }
       self?.drainingVisits -= 1
       self?.state.drained(left: left)
     }
   }
 
-  // What came from the other Mac goes on this device's clipboard only from the visit it came in, or the one just left,
-  // while that visit may write there, and only when nothing was copied here since the clipboard read `since`.
-  private func place(_ files: ClipboardFiles, since: Int, from serial: Int) -> Bool {
+  // What came from the other Mac goes on this device's clipboard only through the input of the visit it came in, from
+  // that visit, or the one just left until the person takes control in the next, and only when nothing was copied here
+  // since the clipboard read `since`, the clipboard can be written, and the fetch still claims its place. Decided at
+  // once, at the moment of writing.
+  private func place(
+    _ files: ClipboardFiles,
+    since: Int,
+    from serial: Int,
+    through input: VisitInput?,
+    claim: () -> Bool
+  ) -> ClipboardPlacing {
     guard state.writesCopy(from: serial), let input else {
-      return false
+      return .withdrawn
     }
-    return input.write(files, since: since)
+    return input.write(files, since: since, claim: claim)
   }
 }

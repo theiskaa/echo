@@ -13,4 +13,12 @@ extension InputMessage {
   static func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> InputMessage {
     .key(try #require(Key(code: code, down: down, modifiers: modifiers)))
   }
+
+  /// Whether it is a let go.
+  var isLetGo: Bool {
+    if case .letGo = self {
+      return true
+    }
+    return false
+  }
 }

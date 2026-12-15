@@ -31,6 +31,8 @@ extension ViewerPresenter {
       return problem(ViewerWords.pictureTooBigToBring)
     case .leftOffClipboard:
       return problem(ViewerWords.copiedHereMeanwhile(report.name))
+    case .clipboardAway:
+      return problem(ViewerWords.clipboardAway(from: name, here: here))
     case .getting(let taken, let total):
       let line = ViewerWords.gettingFrom(report.name, items: report.items, picture: picture, from: name)
       // A drag's bytes are told only as its transfer begins: until then the ring turns, as no share can be said.

@@ -99,7 +99,7 @@ struct FetchesTests {
     fetches.offer(offered, from: session, writes: true)
     let end = try await Self.send(offered, on: try #require(await streams.next()))
     #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "report.pdf")))
-    #expect(fake.events.all == ["keep", "copy"])
+    #expect(fake.events.all == ["keep", "copy", "placed"])
     #expect(fake.copied.last?.files == .files([URL(filePath: "/kept/report.pdf")]))
     #expect(fake.copied.last?.since == 7)
     #expect(fake.tree.node("/in/report.pdf") == .file(Data("%PDF".utf8), runs: false))
@@ -156,7 +156,7 @@ struct FetchesTests {
     )
     #expect(refused == .failed(.badEntry))
     #expect(fake.copied.all.count == 1)
-    #expect(fake.events.all == ["copy"])
+    #expect(fake.events.all == ["copy", "placed"])
     close()
     serving.cancel()
     await serving.value

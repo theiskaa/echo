@@ -13,6 +13,8 @@ final class FakeClipboard {
   private var handed: ClipboardCopy?
   /// The text written on it so far, as copies made on the other Mac land here.
   private(set) var written: [ClipboardText] = []
+  /// The files and pictures written on it so far.
+  private(set) var placed: [ClipboardFiles] = []
   /// Its change count, which each copy and each write moves on.
   private(set) var count = 0
 
@@ -46,7 +48,11 @@ final class FakeClipboard {
         written.append($0)
         count += 1
       },
-      writeFiles: { _ in true },
+      writeFiles: { [self] in
+        placed.append($0)
+        count += 1
+        return true
+      },
       count: { [self] in count }
     )
   }

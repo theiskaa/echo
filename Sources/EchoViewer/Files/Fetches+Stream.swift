@@ -233,7 +233,7 @@ extension Fetches {
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
     let kept = bringing.folder.keep(files)
-    let onClipboard = await bringing.copy(.files(kept), since)
+    let onClipboard = await bringing.copy(.files(kept), since, claim) == .placed
     if !onClipboard {
       await bringing.folder.reveal(kept)
     }
@@ -266,8 +266,9 @@ extension Fetches {
     return .placed(placement)
   }
 
-  // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, when it has
-  // nowhere else to go; never kept.
+  // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, the clipboard
+  // can't be written now, or it is no longer wanted there, when it has nowhere else to go; never kept. The other Mac is
+  // told it was cancelled, so it offers the copy again at the next let go.
   private func land(
     picture: Data,
     named first: String,
@@ -278,13 +279,27 @@ extension Fetches {
       try? await stream.send(.failed(.badEntry))
       return .ended(.failed(.badEntry))
     }
-    guard await bringing.copy(.picture(picture), since) else {
-      try? await stream.send(.failed(.cancelled))
-      return .leftOffClipboard
+    let left: FetchReport.Stage
+    switch await bringing.copy(.picture(picture), since, claim) {
+    case .placed:
+      let landing = FileLanding(outcome: .onClipboard, name: first)
+      try? await stream.send(.landed(landing))
+      return .ended(.landed(landing))
+    case .newerHere:
+      left = .leftOffClipboard
+    case .unavailable:
+      left = .clipboardAway
+    case .withdrawn:
+      left = .ended(.failed(.cancelled))
     }
-    let landing = FileLanding(outcome: .onClipboard, name: first)
-    try? await stream.send(.landed(landing))
-    return .ended(.landed(landing))
+    try? await stream.send(.failed(.cancelled))
+    return left
+  }
+
+  // Takes the clipboard for the fetch under way, just before it is written: false once the person cancelled it or a
+  // newer copy took its place, and from then on a cancel comes too late.
+  private nonisolated var claim: @Sendable () -> Bool {
+    { [weak self] in self?.queue.withLock { $0.claim() } ?? false }
   }
 
   private nonisolated var isCancelled: Bool {

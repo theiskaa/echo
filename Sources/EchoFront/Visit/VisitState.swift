@@ -79,7 +79,7 @@ struct VisitState {
   private(set) var runs = false
   /// The serial of the visit just left or paused, for the moment its last copy may still arrive, if control was taken
   /// in it.
-  private(set) var leaving: Int?
+  var leaving: Int?
   // Counts each visit, and each time one goes on cut off from its session.
   private var serials = 0
   // Counts each input made, which a visit's input belongs to, as a visit keeps its input when paired again.

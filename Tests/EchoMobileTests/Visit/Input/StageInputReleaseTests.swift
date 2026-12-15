@@ -56,14 +56,14 @@ struct StageInputReleaseTests {
     #expect(try sent.all == [.key(KeyCode.delete, true)])
   }
 
-  // The let go the window stopping being key sends after the ups while control goes on; none for the others.
+  // The let go the window leaving the front sends after the ups while control goes on; none for the others.
   private static func letGo(after loss: Loss) -> [InputMessage] {
     loss == .windowResignedKey ? [.letGo(LetGo())] : []
   }
 
   private func lose(_ input: StageInput, _ loss: Loss) {
     switch loss {
-    case .windowResignedKey: input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    case .windowResignedKey: input.leaveFront(in: CGSize(width: 400, height: 300))
     case .keyboardWillHide:
       input.typing = true
       input.keyboardWillHide()

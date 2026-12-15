@@ -1,9 +1,9 @@
-import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
 import Testing
 
+@testable import EchoLink
 @testable import EchoViewer
 
 struct FetchQueueTests {
@@ -124,7 +124,7 @@ struct FetchQueueTests {
     )
     #expect(queue.took(2, of: counted)?.stage == .getting(taken: 2, of: 200))
     _ = queue.finished(.ended(.dropped), resumed: false, sessionEnding: false)
-    queue.letGo(at: .zero, since: 0)
+    queue.letGo(at: .zero, since: 3)
     _ = queue.offer(try Self.copy(bytes: 0), from: session, writes: true, at: .zero)
     guard case .fetch(let empty) = queue.next() else {
       Issue.record("no copy to fetch")
@@ -198,5 +198,135 @@ struct FetchQueueTests {
     }
     #expect(gone.all == [true])
     #expect(queue.settled().isEmpty)
+  }
+
+  private static func picture(_ id: UInt32) throws -> FilesOffered {
+    try #require(FilesOffered(id: id, purpose: .pastedPicture, items: 1, bytes: 400, name: "Picture.png"))
+  }
+
+  @Test("an offer after two let goes with a copy made here between them waits for Bring, as either may be its own")
+  func copyBetweenLetGosAsks() throws {
+    var (queue, session) = Self.serving(alone: .picture)
+    queue.letGo(at: .seconds(1), since: 4)
+    #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: .seconds(2)).choice == .ask)
+  }
+
+  @Test("an offer after two let goes with nothing copied here between them comes by itself, with the first count")
+  func sameCountComes() throws {
+    var (queue, session) = Self.serving(alone: .picture)
+    queue.letGo(at: .seconds(1), since: 3)
+    #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: .seconds(2)).choice == .bring)
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("nothing to fetch")
+      return
+    }
+    #expect(wanted.since == 3)
+  }
+
+  @Test("a let go too long before the last no longer counts, so an offer after the last comes by itself with its count")
+  func oldLetGoForgotten() throws {
+    var (queue, session) = Self.serving(alone: .picture)
+    let later = BringRule.within + .seconds(1)
+    queue.letGo(at: later, since: 4)
+    #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: later).choice == .bring)
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("nothing to fetch")
+      return
+    }
+    #expect(wanted.since == 4)
+  }
+
+  @Test("a newer picture that comes by itself stops the older one under way, which then can't take the clipboard")
+  func newerPictureSupersedes() throws {
+    var (queue, session) = Self.serving(alone: .picture)
+    _ = queue.offer(try Self.picture(1), from: session, writes: true, at: .zero)
+    _ = queue.next()
+    let told = Recorder<Bool>()
+    #expect(!queue.cancelling { told.record(true) })
+    queue.letGo(at: .seconds(1), since: 3)
+    let newer = queue.offer(try Self.picture(2), from: session, writes: true, at: .seconds(1))
+    #expect(newer.choice == .bring)
+    newer.stop?()
+    #expect(told.all.count == 1)
+    let claimed = queue.claim()
+    #expect(!claimed)
+    let finished = queue.finished(.ended(.failed(.cancelled)), resumed: false, sessionEnding: false)
+    #expect(finished.superseded)
+    guard case .fetch(let next) = queue.next() else {
+      Issue.record("the newer picture isn't fetched")
+      return
+    }
+    #expect(next.id == 2 && next.since == 3)
+    let newerClaims = queue.claim()
+    #expect(newerClaims)
+  }
+
+  @Test("a picture the person asked for is never stopped by a newer one that comes by itself")
+  func askedNotSuperseded() throws {
+    var (queue, session) = Self.serving(alone: .picture)
+    _ = queue.offer(try Self.copy(bytes: BringRule.most + 1), from: session, writes: true, at: .zero)
+    _ = queue.bring(since: 3)
+    _ = queue.next()
+    queue.letGo(at: .seconds(1), since: 3)
+    let newer = queue.offer(try Self.picture(2), from: session, writes: true, at: .seconds(1))
+    #expect(newer.stop == nil)
+    let askedClaims = queue.claim()
+    #expect(askedClaims)
+  }
+
+  @Test("a cancel after Bring and before the loop takes it removes what waits, and nothing is fetched")
+  func cancelBeforeNext() throws {
+    var (queue, session) = Self.serving()
+    _ = queue.offer(try Self.copy(bytes: BringRule.most + 1), from: session, writes: true, at: .zero)
+    _ = queue.bring(since: 3)
+    guard case .queued(let removed) = queue.cancelled() else {
+      Issue.record("what waits wasn't removed")
+      return
+    }
+    #expect(removed.id == 1)
+    #expect(queue.next() == nil)
+  }
+
+  @Test("a cancel and the clipboard's claim are one ordered decision: whichever comes first wins")
+  func cancelOrClaim() throws {
+    var (cancelFirst, session) = Self.serving()
+    _ = cancelFirst.offer(try Self.copy(), from: session, writes: true, at: .zero)
+    _ = cancelFirst.next()
+    _ = cancelFirst.cancelled()
+    let cancelledClaims = cancelFirst.claim()
+    #expect(!cancelledClaims)
+    var (claimFirst, other) = Self.serving()
+    _ = claimFirst.offer(try Self.copy(), from: other, writes: true, at: .zero)
+    _ = claimFirst.next()
+    let claims = claimFirst.claim()
+    #expect(claims)
+    guard case .nothing = claimFirst.cancelled() else {
+      Issue.record("a cancel after the claim still cancelled")
+      return
+    }
+  }
+
+  @Test("once closed, a fetch cut after it is never kept for the connection")
+  func cutAfterClose() throws {
+    var (queue, session) = Self.serving()
+    _ = queue.offer(try Self.copy(), from: session, writes: true, at: .zero)
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("nothing to fetch")
+      return
+    }
+    let closed = queue.closed()
+    #expect(closed == nil)
+    let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))
+    let tree = FileTree()
+    let held = FetchHeld(
+      wanted: wanted,
+      offer: offer,
+      into: .folder(tree.store(at: "/in"), URL(filePath: "/in")),
+      partial: PartialArrival(offer, store: tree.store(at: "/in"))
+    )
+    let kept = queue.keep(held)
+    #expect(!kept)
+    _ = queue.finished(.paused(taken: 0, of: 400), resumed: false, sessionEnding: true)
+    #expect(queue.next() == nil)
   }
 }

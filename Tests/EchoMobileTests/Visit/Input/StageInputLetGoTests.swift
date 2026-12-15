@@ -6,8 +6,9 @@ import Testing
 
 @testable import EchoMobile
 
-/// The stage lets go of the Mac as the Mac's own window does: as control stops, and as the stage's window stops being
-/// key, once each, so the Mac answers with what was copied there; never while the person only watches.
+/// The stage lets go of the Mac as the Mac's own window does: once as it stops holding the Mac, whether control stopped
+/// or the stage's window left the front, so the Mac answers with what was copied there; never while the person only
+/// watches.
 @MainActor
 struct StageInputLetGoTests {
   private let picture = CGSize(width: 400, height: 300)
@@ -20,55 +21,66 @@ struct StageInputLetGoTests {
     #expect(sent.all == [letGo])
   }
 
-  @Test("the window stopping being key while controlling sends exactly one let go, and control goes on")
+  @Test("the window leaving the front while controlling sends exactly one let go, and control goes on")
   func windowResigns() {
     let (input, sent) = StageInput.controlling()
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     #expect(sent.all == [letGo])
     #expect(input.controlling)
   }
 
-  @Test("the window stopping being key while watching sends nothing")
+  @Test("the window leaving the front while watching sends nothing")
   func watchingSendsNothing() {
     let (input, sent) = StageInput.kept()
     input.show(.watching)
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     #expect(sent.all.isEmpty)
   }
 
-  @Test("the window stopping being key and control stopping together send one let go, in either order")
+  @Test("the window leaving the front and control stopping together send one let go, in either order")
   func togetherOnce() {
     let (first, firstSent) = StageInput.controlling()
-    first.windowResignedKey(in: picture)
+    first.leaveFront(in: picture)
     first.keyChanged(false, for: first)
     #expect(!first.controlling)
     #expect(firstSent.all == [letGo])
     let (second, secondSent) = StageInput.controlling()
     second.keyChanged(false, for: second)
-    second.windowResignedKey(in: picture)
+    second.leaveFront(in: picture)
     #expect(secondSent.all == [letGo])
   }
 
-  @Test("the window stopping being key again sends another let go only once something went to the Mac since")
-  func againAfterInput() throws {
+  @Test("the window leaving the front again lets go only once it came back to the front between")
+  func againAfterComingBack() {
     let (input, sent) = StageInput.controlling()
-    input.windowResignedKey(in: picture)
-    input.windowResignedKey(in: picture)
-    #expect(sent.all == [letGo])
+    input.leaveFront(in: picture)
+    input.leaveFront(in: picture)
     input.systemAction(.missionControl)
-    input.windowResignedKey(in: picture)
+    #expect(sent.all.filter { $0 == letGo }.count == 1)
+    input.comeToFront()
+    input.leaveFront(in: picture)
     #expect(sent.all.filter { $0 == letGo }.count == 2)
     #expect(sent.all.last == letGo)
+  }
+
+  @Test("the scene going inactive while the window is out of front lets go only the once")
+  func outOfFrontThenInactive() {
+    let (input, sent) = StageInput.controlling()
+    input.leaveFront(in: picture)
+    input.activeChanged(false)
+    input.activeChanged(true)
+    #expect(sent.all == [letGo])
   }
 
   @Test("a new visit's first let go goes, whatever the visit before sent last")
   func newVisitLetsGo() {
     let (input, sent) = StageInput.controlling()
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     let next = Recorder<InputMessage>()
     input.begin(VisitInput(clipboard: input.clipboard.reader(), send: { next.record($0) }))
+    input.comeToFront()
     input.show(.controlling)
-    input.windowResignedKey(in: picture)
+    input.leaveFront(in: picture)
     #expect(sent.all == [letGo])
     #expect(next.all == [letGo])
   }

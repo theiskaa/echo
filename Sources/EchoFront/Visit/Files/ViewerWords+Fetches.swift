@@ -105,6 +105,13 @@ extension ViewerWords {
     }
   }
 
+  static func clipboardAway(from name: String, here: Here) -> String {
+    String(
+      localized: "The picture from \(name) wasn't put on \(here.named)'s clipboard while Echo was away.",
+      comment: "Viewer: a picture from the other Mac came while this device's clipboard couldn't be written"
+    )
+  }
+
   static func copiedHereMeanwhile(_ file: String) -> String {
     String(
       localized: "You copied something else here, so \(file) isn't on the clipboard.",

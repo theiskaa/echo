@@ -245,6 +245,13 @@ extension Visit {
       return
     }
     state.choose(next)
+    if next == .controlling {
+      input?.tookControl()
+      // This visit has the clipboard now: what the visits left behind still bring by themselves stops.
+      for fetches in lettingGo.values {
+        fetches.withdraw()
+      }
+    }
     redraw()
   }
 

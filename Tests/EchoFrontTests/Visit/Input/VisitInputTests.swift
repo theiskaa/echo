@@ -103,7 +103,7 @@ struct VisitInputTests {
     clipboard.copy(.text(try #require(ClipboardText("newer here"))))
     input.input(.letGo(LetGo()))
     #expect(input.released == first)
-    #expect(!input.write(.files([URL(filePath: "/tmp/a.pdf")]), since: first))
+    #expect(input.write(.files([URL(filePath: "/tmp/a.pdf")]), since: first) { true } == .newerHere)
   }
 
   @Test("each paste of text read here sends that text, then its own ⌘V, whatever comes after")

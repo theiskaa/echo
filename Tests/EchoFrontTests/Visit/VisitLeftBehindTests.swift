@@ -87,6 +87,49 @@ struct VisitLeftBehindTests {
   }
 
   @Test(
+    "a picture still coming from a Mac switched from lands here once it comes, while the next Mac is only watched",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func switchedFromPictureLands() async throws {
+    let (front, visit, studioMac, workMac, closing) = try await switchingWithPicture()
+    defer { closing() }
+    var streams = studioMac.fileStreams()
+      .makeAsyncIterator()
+    let offered = try SideStream<FileMessage>.offered(1, picture: .png)
+    try await studioMac.control.send(.filesOffered(offered))
+    let stream = try #require(await streams.next())
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.letInWithPicture()
+    await eventually { visit.shown?.address == "Work.local" && visit.shown?.chrome.hasPicture == true }
+    let end = try await stream.sendPicture(.png, as: offered)
+    #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
+    #expect(front.clipboard.placed.count == 1)
+  }
+
+  @Test(
+    "a picture still coming from a Mac switched from never lands once the next Mac is controlled",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func switchedFromPictureStops() async throws {
+    let (front, visit, studioMac, workMac, closing) = try await switchingWithPicture()
+    defer { closing() }
+    var streams = studioMac.fileStreams()
+      .makeAsyncIterator()
+    let offered = try SideStream<FileMessage>.offered(1, picture: .png)
+    try await studioMac.control.send(.filesOffered(offered))
+    let stream = try #require(await streams.next())
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.letInWithPicture()
+    await eventually { visit.shown?.address == "Work.local" && visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    #expect(visit.menu.controlling)
+    let end = try await stream.sendPicture(.png, as: offered)
+    #expect(end != .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
+    await settle()
+    #expect(front.clipboard.placed.isEmpty)
+  }
+
+  @Test(
     "a copy made on a Mac only watched never lands here, during the visit or as it is left",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -282,5 +325,27 @@ struct VisitLeftBehindTests {
   private func drained(_ visit: Visit) async {
     await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await eventually { visit.drainingVisits == 0 }
+  }
+
+  // Studio shown and controlled, then let go of as its window stops being key, so what it offers next comes here by
+  // itself; Work ready to be switched to. Closes both links at the end.
+  private func switchingWithPicture() async throws -> (RecordedFront, Visit, Link, Link, () -> Void) {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    let front = try await RecordedFront.home(paired: [studio, work], dials: [.success(first), .success(second)])
+    front.arrives = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await studioMac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    visit.input?.input(.letGo(LetGo()))
+    return (
+      front, visit, studioMac, workMac,
+      {
+        closeFirst()
+        closeSecond()
+      }
+    )
   }
 }

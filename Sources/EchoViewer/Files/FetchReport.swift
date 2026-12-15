@@ -17,6 +17,9 @@ public struct FetchReport: Equatable, Sendable {
     /// A picture came whole, but something was copied here meanwhile, so it was left off the clipboard, as a picture
     /// has nowhere else to go.
     case leftOffClipboard
+    /// A picture came whole while this device's clipboard couldn't be written, as with Echo in the background or the
+    /// device locked: nothing was written, and the other Mac offers it again at the next let go.
+    case clipboardAway
     /// Dragged out of the picture, and put where the drop asked, all of it or some.
     case placed(DragPlacement)
     /// Over.
@@ -38,6 +41,7 @@ public struct FetchReport: Equatable, Sendable {
       case .getting: "getting"
       case .paused: "paused"
       case .leftOffClipboard: "left off the clipboard"
+      case .clipboardAway: "clipboard away"
       case .placed: "placed"
       case .ended(.landed(let landing)): "landed, \(landing.outcome)"
       case .ended(.refused(let refusal)): "refused, \(refusal)"
@@ -92,7 +96,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isOver: Bool {
     switch stage {
     case .asking, .getting, .paused: false
-    case .tooBig, .leftOffClipboard, .placed, .ended: true
+    case .tooBig, .leftOffClipboard, .clipboardAway, .placed, .ended: true
     }
   }
 
@@ -100,7 +104,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isCancellable: Bool {
     switch stage {
     case .getting, .paused: true
-    case .asking, .tooBig, .leftOffClipboard, .placed, .ended: false
+    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .placed, .ended: false
     }
   }
 }

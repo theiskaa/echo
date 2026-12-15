@@ -56,12 +56,12 @@ struct StageInputDeleteTests {
     #expect(try sent.all == [down, up])
   }
 
-  @Test("a let go ends a held Delete, and no up of it comes after")
+  @Test("control stopping ends a held Delete by its let go, and no up of it comes after")
   func letGoEndsDelete() async throws {
     let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.typeDelete()
-    input.letGo()
+    input.draw(.studio(.watching))
     await eventually { clock.sleeping == 0 }
     clock.advance(by: DeleteRun.firstWait)
     #expect(try sent.all == [down, .letGo(LetGo())])
@@ -152,7 +152,7 @@ struct StageInputDeleteTests {
   func windowResignedKeyLetsUp() throws {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(4))
-    input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    input.leaveFront(in: CGSize(width: 400, height: 300))
     #expect(try sent.all == [.key(0x00, true), .key(0x00, false), .letGo(LetGo())])
   }
 
@@ -234,7 +234,7 @@ struct StageInputDeleteTests {
     input.typeDelete()
     input.row(.press(.delete), at: .zero)
     input.typeDelete()
-    input.letGo()
+    input.draw(.studio(.watching))
     #expect(repeats.all.isEmpty)
     #expect(try sent.all == [down, up, down, up, down, up, down, up, down, .letGo(LetGo())])
   }
