@@ -180,6 +180,33 @@ struct KeyCaptureTests {
     #expect(!press.isHeld)
   }
 
+  // The key held stays the shortcut's until its own up, whatever is pressed meanwhile and whatever the shortcut became:
+  // its down never went to the other Mac, so neither does its up, in Echo or in another app's panel.
+  @Test(
+    "⌘Esc held as the shortcut becomes ⌃⌥C stays this Mac's through a plain C, so its up lifts here, in Echo or not",
+    arguments: [false, true]
+  )
+  func heldThroughShortcutChange(liftedElsewhere: Bool) throws {
+    var press = ShortcutPress()
+    let escape = try key(53, flags: .maskCommand)
+    #expect(KeyCapture.decide(.keyDown, escape, everything: true, shortcut: .standard, press: &press) == .toggle)
+    let plainC = try key(8, flags: [])
+    let sent = try #require(Key(code: 8, down: true, modifiers: []))
+    #expect(
+      KeyCapture.decide(.keyDown, plainC, everything: true, shortcut: controlC, press: &press)
+        == .send(sent, isPaste: false)
+    )
+    #expect(press.isHeld)
+    let lifted = try key(53, flags: [])
+    lifted.type = .keyUp
+    if liftedElsewhere {
+      lifted.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    }
+    let decision = KeyCapture.decide(.keyUp, lifted, everything: true, shortcut: controlC, press: &press)
+    #expect(decision == (liftedElsewhere ? .passLift(53) : .lift(53)))
+    #expect(!press.isHeld)
+  }
+
   @Test("held down after its modifiers are let go, the shortcut's key repeats here, never to the other Mac")
   func repeatAfterModifiers() throws {
     var press = ShortcutPress()
