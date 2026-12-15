@@ -94,6 +94,35 @@ struct MainMenuTests {
     #expect(ran == [.quitApp])
   }
 
+  @Test("the way out keeps one item through a visit and the next, greyed out without one, its last title kept")
+  func leaveItemThroughVisits() throws {
+    let visit = Visited()
+    var items: MacItemsState?
+    var title: String?
+    let menu = MainMenu.make(actions(macName: { visit.name }, macItems: { items }, leaveTitle: { title }))
+    let mac = try #require(menu.items.first { $0.submenu?.delegate is MacMenu }?.submenu)
+    let leave = try #require(mac.items.last)
+    let validation = try #require(leave.target as? NSMenuItemValidation)
+    let shown = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: nil, recording: false)
+    // Connecting, waiting for approval, connected, reconnecting, the visit gone, then the next one connecting.
+    let steps: [(MacItemsState?, String?)] = [
+      (shown, nil), (shown, ViewerWords.cancel), (shown, ViewerWords.disconnect), (shown, ViewerWords.disconnect),
+      (nil, nil), (shown, nil),
+    ]
+    var seen: [(Bool, String)] = []
+    for (now, named) in steps {
+      (items, title) = (now, named)
+      seen.append((validation.validateMenuItem(leave), leave.title))
+    }
+    #expect(seen.map(\.0) == [true, true, true, true, false, true])
+    #expect(
+      seen.map(\.1) == [
+        ViewerWords.disconnect, ViewerWords.cancel, ViewerWords.disconnect, ViewerWords.disconnect,
+        ViewerWords.disconnect, ViewerWords.disconnect,
+      ]
+    )
+  }
+
   @Test("the menu named for the Mac goes with the main menu, keeping nothing that keeps it")
   func macMenuGoesWithTheMainMenu() throws {
     weak var mac: MacMenu?
@@ -116,7 +145,8 @@ struct MainMenuTests {
     macName: @escaping @MainActor () -> String? = { nil },
     macItems: @escaping () -> MacItemsState? = { nil },
     run: @escaping (MacCommand) -> Void = { _ in },
-    sound: @escaping () -> Void = {}
+    sound: @escaping () -> Void = {},
+    leaveTitle: @escaping () -> String? = { nil }
   ) -> MainMenuActions {
     MainMenuActions(
       settings: {},
@@ -134,7 +164,7 @@ struct MainMenuTests {
       macItems: macItems,
       run: run,
       spotlight: {},
-      leaveTitle: { nil },
+      leaveTitle: leaveTitle,
       leave: {}
     )
   }
