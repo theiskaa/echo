@@ -847,11 +847,11 @@ final class StageKeys {
   // keys go with `chord` alone, then each goes back as it was. So a ⌃ or ⇧ held never turns Quit App into locking the
   // Mac or Undo into Redo, and every hold is held there again after it, as the keys held still say.
   private func isolated(_ chord: Modifiers, _ command: (Modifiers) -> Void) {
-    let before = held.down.filter { ModifierKeys.sides[$0] != nil }
-    let lifted = before.filter { !chord.isSuperset(of: ModifierKeys.sides[$0] ?? []) }
-    let pressed = Self.leftModifiers.filter { chord.contains($0.modifier) }
+    let before = held.down.filter { ModifierSides.modifier($0) != nil }
+    let lifted = before.filter { !chord.isSuperset(of: ModifierSides.modifier($0) ?? []) }
+    let pressed = ModifierSides.lefts.filter { chord.contains($0.modifier) }
+      .filter { left in !before.contains { ModifierSides.modifier($0) == left.modifier } }
       .map(\.code)
-      .filter { code in !before.contains { ModifierKeys.sides[$0] == ModifierKeys.sides[code] } }
     var down = Set(before)
     let flip = { (code: UInt16, isDown: Bool) in
       if isDown {
@@ -859,7 +859,7 @@ final class StageKeys {
       } else {
         down.remove(code)
       }
-      let modifiers = down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) }
+      let modifiers = ModifierSides.modifiers(of: down)
       if let key = Key(code: code, down: isDown, modifiers: modifiers) {
         self.go(key)
       }
@@ -885,12 +885,6 @@ final class StageKeys {
     }
   }
 
-  // The left key of each modifier, which a command presses when nothing holds it.
-  private static let leftModifiers: [(code: UInt16, modifier: Modifiers)] = [
-    (KeyCode.leftControl, .control), (KeyCode.leftOption, .option), (KeyCode.leftShift, .shift),
-    (KeyCode.leftCommand, .command),
-  ]
-
   // Each of `codes`, down on the Mac until now, comes up there and stops repeating: the other keys first, with every
   // modifier still down, then the modifier keys, each with those left after it.
   private func lift(_ codes: [UInt16]) {
@@ -898,7 +892,7 @@ final class StageKeys {
       return
     }
     var down = Set(held.down + codes)
-    let modifiers = { down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) } }
+    let modifiers = { ModifierSides.modifiers(of: down) }
     let modifierKeys = codes.filter(KeyCode.isModifier)
     for code in codes.filter({ !KeyCode.isModifier($0) }) + modifierKeys {
       down.remove(code)

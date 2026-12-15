@@ -8,17 +8,11 @@ nonisolated enum InputMapping {
   /// The Fn key's code: the only key that carries Fn. AppKit also sets Fn on arrows and function keys, and posted
   /// there it sticks.
   static let functionKey: UInt16 = 63
-  // Each modifier key by code, with the device-dependent bit that tells its own side held: with both Shifts down,
-  // letting go of one is an up, though Shift stays held.
-  private static let sides: [UInt16: (modifier: Modifiers, bit: UInt)] = [
-    KeyCode.leftShift: (.shift, 0x02), KeyCode.rightShift: (.shift, 0x04), KeyCode.leftControl: (.control, 0x01),
-    KeyCode.rightControl: (.control, 0x2000), KeyCode.leftOption: (.option, 0x20), KeyCode.rightOption: (.option, 0x40),
-    KeyCode.leftCommand: (.command, 0x08), KeyCode.rightCommand: (.command, 0x10),
-  ]
-  // The left key of each pair, for a modifier held with neither side's bit.
-  private static let lefts: [Modifiers: UInt16] = [
-    .shift: KeyCode.leftShift, .control: KeyCode.leftControl, .option: KeyCode.leftOption,
-    .command: KeyCode.leftCommand,
+  // Each modifier key of a pair by code, with the device-dependent bit that tells its own side held: with both Shifts
+  // down, letting go of one is an up, though Shift stays held.
+  private static let sideBits: [UInt16: UInt] = [
+    KeyCode.leftShift: 0x02, KeyCode.rightShift: 0x04, KeyCode.leftControl: 0x01, KeyCode.rightControl: 0x2000,
+    KeyCode.leftOption: 0x20, KeyCode.rightOption: 0x40, KeyCode.leftCommand: 0x08, KeyCode.rightCommand: 0x10,
   ]
   private static let toggles: [UInt16: Modifiers] = [KeyCode.capsLock: .capsLock, functionKey: .function]
   // `pressedMouseButtons`' bits for the primary and secondary buttons; any other bit is another button.
@@ -122,8 +116,8 @@ nonisolated enum InputMapping {
   /// - Returns: The key event, or nil for a code that isn't a modifier key.
   static func modifierKey(code: UInt16, flags: NSEvent.ModifierFlags) -> Key? {
     let down: Bool
-    if let side = sides[code] {
-      down = flags.rawValue & side.bit != 0
+    if let bit = sideBits[code] {
+      down = flags.rawValue & bit != 0
     } else if let toggle = toggles[code] {
       let held = modifiers(flags)
       down = held.contains(toggle)
@@ -141,12 +135,11 @@ nonisolated enum InputMapping {
   /// - Returns: A key down for each, by code.
   static func held(_ flags: NSEvent.ModifierFlags) -> [Key] {
     let held = modifiers(flags)
-    let sided = sides.filter { flags.rawValue & $0.value.bit != 0 }
-    let unsided = lefts.filter { modifier, _ in
-      held.contains(modifier) && !sided.values.contains { $0.modifier == modifier }
-    }
-    let codes = Set(sided.keys)
-      .union(unsided.values)
+    let sided = Set(sideBits.keys.filter { flags.rawValue & sideBits[$0, default: 0] != 0 })
+    let bySide = ModifierSides.modifiers(of: sided)
+    // A modifier held with neither side's bit goes down as its left key.
+    let unsided = ModifierSides.lefts.filter { held.contains($0.modifier) && !bySide.contains($0.modifier) }
+    let codes = sided.union(unsided.map(\.code))
     return codes.sorted()
       .compactMap { key(code: $0, down: true, flags: flags) }
   }
@@ -156,7 +149,7 @@ nonisolated enum InputMapping {
   /// - Parameter codes: The keys down.
   /// - Returns: The modifiers they hold.
   static func modifiers(of codes: Set<UInt16>) -> Modifiers {
-    Modifiers(codes.compactMap { sides[$0]?.modifier })
+    ModifierSides.modifiers(of: codes)
   }
 
   /// The pointer buttons held.

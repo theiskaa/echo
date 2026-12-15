@@ -10,9 +10,6 @@ nonisolated enum LinePress {
   private static let editing: Set<Int> = [
     0x04, 0x06, 0x19, 0x1B, 0x1D, 0x2A, 0x4C, 0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D, 0x4B, 0x4E,
   ]
-  // UIKit's flags for ⌃ and ⌘.
-  private static let control = 0x40000
-  private static let command = 0x100000
   // The HID usages of Return and the keypad's Enter.
   private static let returns: Set<Int> = [0x28, 0x58]
 
@@ -24,15 +21,15 @@ nonisolated enum LinePress {
   ///   - shortcut: The control shortcut.
   /// - Returns: Whether it does.
   static func edits(_ press: KeyPress, shortcut: ControlShortcut) -> Bool {
-    guard let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code),
-      !shortcut.matches(code, ModifierKeys.modifiers(press.flags))
+    let modifiers = ModifierKeys.modifiers(press.flags)
+    guard let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code), !shortcut.matches(code, modifiers)
     else {
       return false
     }
-    guard press.flags & control == 0 else {
+    guard !modifiers.contains(.control) else {
       return false
     }
-    return press.flags & command == 0 || editing.contains(press.usage)
+    return !modifiers.contains(.command) || editing.contains(press.usage)
   }
 
   /// Whether `press` is ⌘Return, which inserts a waiting line and a Return after it, as the strip's Insert and Return
