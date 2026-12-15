@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 
 /// The zoom under way on the stage: none; one that fingers or a trackpad move, which the picture follows; or one let
 /// go, or asked for, which settles onto where it comes to rest. Pure.

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct StagePinchTests {
   @Test("the anchor stays under the fingers at any scale of a picture larger than what shows")

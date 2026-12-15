@@ -8,16 +8,16 @@ import Foundation
 /// every zoom. Fit and 100% are stops a zoom that comes to rest near settles on; the most is an end, not a stop; past
 /// either end a pinch gives a little at a falling rate; a pinch carries on after its lift by its speed, and a quick one
 /// in lands on Fit. Pure.
-nonisolated enum StageZoom: Equatable {
+package enum StageZoom: Equatable {
   /// As large as fits the room.
   case fit
   /// This many screen points for each of the Mac's points.
   case zoomed(CGFloat)
 
   /// The most the picture zooms to: twice the Mac's own size, past which its pixels would only be enlarged further.
-  static let most: CGFloat = 2
+  package static let most: CGFloat = 2
   /// The steps of Zoom In and Zoom Out, those above the room's Fit.
-  static let steps: [CGFloat] = [0.5, 0.75, 1, 1.5, 2]
+  package static let steps: [CGFloat] = [0.5, 0.75, 1, 1.5, 2]
   // How far past an end a pinch can ever show, in log zoom: a fifth.
   private static let give: CGFloat = log(1.2)
   // The rubber band's constant, as iOS's scroll views have it.
@@ -38,7 +38,7 @@ nonisolated enum StageZoom: Equatable {
   /// - Parameters:
   ///   - value: The size, in screen points for each of the Mac's points.
   ///   - fit: The room's Fit, as a size.
-  init(_ value: CGFloat, fit: CGFloat) {
+  package init(_ value: CGFloat, fit: CGFloat) {
     self = value <= fit ? .fit : .zoomed(min(value, Self.top(fit: fit)))
   }
 
@@ -46,7 +46,7 @@ nonisolated enum StageZoom: Equatable {
   ///
   /// - Parameter fit: The room's Fit, as a size.
   /// - Returns: The size, in screen points for each of the Mac's points.
-  func value(fit: CGFloat) -> CGFloat {
+  package func value(fit: CGFloat) -> CGFloat {
     switch self {
     case .fit: fit
     case .zoomed(let value): min(max(value, fit), Self.top(fit: fit))
@@ -54,7 +54,7 @@ nonisolated enum StageZoom: Equatable {
   }
 
   /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
-  var scale: ViewerScale {
+  package var scale: ViewerScale {
     self == .fit ? .fit : .actual
   }
 
@@ -66,7 +66,7 @@ nonisolated enum StageZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   ///   - gives: Whether it gives past the ends; with Reduce Motion it stops at them.
   /// - Returns: The size shown.
-  static func shown(_ asked: CGFloat, fit: CGFloat, gives: Bool = true) -> CGFloat {
+  package static func shown(_ asked: CGFloat, fit: CGFloat, gives: Bool = true) -> CGFloat {
     let limit = min(max(asked, fit), top(fit: fit))
     guard gives, asked != limit, asked > 0, limit > 0 else {
       return limit
@@ -84,7 +84,7 @@ nonisolated enum StageZoom: Equatable {
   ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
   ///   - fit: The room's Fit, as a size.
   /// - Returns: The zoom it comes to rest at.
-  static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> StageZoom {
+  package static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> StageZoom {
     guard speed > quickIn, value > 0 else {
       return .fit
     }
@@ -94,7 +94,7 @@ nonisolated enum StageZoom: Equatable {
   }
 
   /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
-  static let scrollStep: CGFloat = 100
+  package static let scrollStep: CGFloat = 100
   // A quarter, in log zoom.
   private static let quarter: CGFloat = log(1.25)
 
@@ -102,7 +102,7 @@ nonisolated enum StageZoom: Equatable {
   ///
   /// - Parameter scrolled: How far it scrolled down, in points.
   /// - Returns: The factor.
-  static func scrolled(_ scrolled: CGFloat) -> CGFloat {
+  package static func scrolled(_ scrolled: CGFloat) -> CGFloat {
     exp(-scrolled / scrollStep * quarter)
   }
 
@@ -113,7 +113,7 @@ nonisolated enum StageZoom: Equatable {
   ///   - zoom: The zoom now.
   ///   - fit: The room's Fit, as a size.
   /// - Returns: The zoom.
-  static func doubleTap(from zoom: StageZoom, fit: CGFloat) -> StageZoom {
+  package static func doubleTap(from zoom: StageZoom, fit: CGFloat) -> StageZoom {
     zoom == .fit ? StageZoom(fit < 1 ? 1 : top(fit: fit), fit: fit) : .fit
   }
 
@@ -125,7 +125,7 @@ nonisolated enum StageZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   ///   - zoomingIn: Whether in, else out.
   /// - Returns: The zoom.
-  static func step(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
+  package static func step(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
     let steps = Self.steps.filter { $0 > fit }
     let next = zoomingIn ? steps.first { $0 > value * (1 + nudge) } : steps.last { $0 < value * (1 - nudge) }
     return StageZoom(next ?? (zoomingIn ? top(fit: fit) : fit), fit: fit)
@@ -151,7 +151,7 @@ nonisolated enum StageZoom: Equatable {
   ///
   /// - Parameter fit: The room's Fit, as a size.
   /// - Returns: The most size.
-  static func top(fit: CGFloat) -> CGFloat {
+  package static func top(fit: CGFloat) -> CGFloat {
     max(fit, most)
   }
 }

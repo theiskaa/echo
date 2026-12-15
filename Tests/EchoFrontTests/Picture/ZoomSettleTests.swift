@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ZoomSettleTests {
   private func settle(speed: CGFloat = 0) -> ZoomSettle {

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import Testing
 
 @testable import EchoMobile

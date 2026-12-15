@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct StageZoomTests {
   // An upright phone's Fit for a 14-inch MacBook Pro, and an iPad Air's sideways.

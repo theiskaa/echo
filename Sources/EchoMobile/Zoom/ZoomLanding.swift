@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 
 /// Where a zoom let go, or asked for, comes to rest on the stage, in the room the picture has at that zoom: the scale
 /// of the picture's view as laid out now that shows it there, where the scroll view stands on the stage and is

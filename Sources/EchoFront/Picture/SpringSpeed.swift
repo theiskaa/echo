@@ -4,7 +4,7 @@ import Foundation
 /// The speed handed to a spring with no bounce, so it never overshoots its target nor first moves away from it: the
 /// speed toward the target, held between none and the spring's own pace, `ω` times the distance, with `ω` two pi over
 /// its response. Pure.
-nonisolated enum SpringSpeed {
+package enum SpringSpeed {
   /// The speed to start a spring at.
   ///
   /// - Parameters:
@@ -13,7 +13,7 @@ nonisolated enum SpringSpeed {
   ///   - to: Its target.
   ///   - response: Its response, in seconds.
   /// - Returns: The speed toward the target, held as above; in the same sign as the way to the target.
-  static func start(_ speed: CGFloat, from: CGFloat, to: CGFloat, response: CGFloat) -> CGFloat {
+  package static func start(_ speed: CGFloat, from: CGFloat, to: CGFloat, response: CGFloat) -> CGFloat {
     let distance = to - from
     guard distance != 0, response > 0 else {
       return .zero

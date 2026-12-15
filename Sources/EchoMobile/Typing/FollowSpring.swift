@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import Foundation
 
 /// A move of the view no finger drives, as keeping the caret in sight: a spring with no bounce

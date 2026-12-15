@@ -6,19 +6,44 @@ import Foundation
 /// them as a transform of what is already drawn. It starts at the speed it is handed, the scale's growth as a share
 /// of itself a second, as a pinch or a settle sent on tells it, held as a spring with no bounce takes it
 /// (``SpringSpeed``), so it never passes its target nor first moves away from it. Pure.
-nonisolated struct ZoomSettle {
+package struct ZoomSettle {
   /// The scale it starts at.
-  let fromScale: CGFloat
+  package let fromScale: CGFloat
   /// The scale it rests at.
-  let toScale: CGFloat
+  package let toScale: CGFloat
   /// Where it seems scrolled to as it starts.
-  let fromOffset: CGPoint
+  package let fromOffset: CGPoint
   /// Where it rests scrolled to.
-  let toOffset: CGPoint
+  package let toOffset: CGPoint
   /// How fast the scale grows as it starts, as a share of itself a second; less than zero as it shrinks.
-  let speed: CGFloat
+  package let speed: CGFloat
   /// The spring's response, in seconds.
-  let response: CGFloat
+  package let response: CGFloat
+
+  /// Creates the settle.
+  ///
+  /// - Parameters:
+  ///   - fromScale: The scale it starts at.
+  ///   - toScale: The scale it rests at.
+  ///   - fromOffset: Where it seems scrolled to as it starts.
+  ///   - toOffset: Where it rests scrolled to.
+  ///   - speed: How fast the scale grows as it starts, as a share of itself a second; less than zero as it shrinks.
+  ///   - response: The spring's response, in seconds.
+  package init(
+    fromScale: CGFloat,
+    toScale: CGFloat,
+    fromOffset: CGPoint,
+    toOffset: CGPoint,
+    speed: CGFloat,
+    response: CGFloat
+  ) {
+    self.fromScale = fromScale
+    self.toScale = toScale
+    self.fromOffset = fromOffset
+    self.toOffset = toOffset
+    self.speed = speed
+    self.response = response
+  }
 
   // What is left of the way once it counts as at rest.
   private static let rest: CGFloat = 0.001
@@ -27,7 +52,7 @@ nonisolated struct ZoomSettle {
   ///
   /// - Parameter elapsed: The time since it began, in seconds.
   /// - Returns: The scale, the offset, and whether it is at rest.
-  func step(at elapsed: CGFloat) -> (scale: CGFloat, offset: CGPoint, rests: Bool) {
+  package func step(at elapsed: CGFloat) -> (scale: CGFloat, offset: CGPoint, rests: Bool) {
     let left = left(at: elapsed).share
     let rests = left < Self.rest
     let done = rests ? 1 : 1 - left
@@ -46,7 +71,7 @@ nonisolated struct ZoomSettle {
   ///
   /// - Parameter elapsed: The time since it began, in seconds.
   /// - Returns: The speed; less than zero while the scale shrinks.
-  func speed(at elapsed: CGFloat) -> CGFloat {
+  package func speed(at elapsed: CGFloat) -> CGFloat {
     let scale = step(at: elapsed).scale
     return scale > 0 ? (fromScale - toScale) * left(at: elapsed).speed / scale : .zero
   }

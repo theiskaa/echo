@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct SpringSpeedTests {
   private let response: CGFloat = 0.4

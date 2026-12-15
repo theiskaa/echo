@@ -3,17 +3,39 @@ import CoreGraphics
 /// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the picture held
 /// under the anchor, the size it began at, the size the picture's view is laid out at, which a transform of what it
 /// holds scales from while it moves, and the size shown and where the anchor stands now. Pure.
-nonisolated struct StagePinch {
+package struct StagePinch {
   /// The share of the picture held under the anchor.
-  let anchor: CGPoint
+  package let anchor: CGPoint
   /// The size it began at.
-  let from: CGFloat
+  package let from: CGFloat
   /// The size the picture's view is laid out at.
-  let laidOut: CGFloat
+  package let laidOut: CGFloat
   /// The size shown now.
-  var shown: CGFloat
+  package var shown: CGFloat
   /// Where the anchor stands on the stage now.
-  var at: CGPoint
+  package var at: CGPoint
+
+  /// Creates the pinch.
+  ///
+  /// - Parameters:
+  ///   - anchor: The share of the picture held under the anchor.
+  ///   - from: The size it began at.
+  ///   - laidOut: The size the picture's view is laid out at.
+  ///   - shown: The size shown now.
+  ///   - at: Where the anchor stands on the stage now.
+  package init(
+    anchor: CGPoint,
+    from: CGFloat,
+    laidOut: CGFloat,
+    shown: CGFloat,
+    at: CGPoint
+  ) {
+    self.anchor = anchor
+    self.from = from
+    self.laidOut = laidOut
+    self.shown = shown
+    self.at = at
+  }
 
   /// The size the fingers ask for as they have spread this far: the size it began at, grown as they spread since they
   /// landed. A pinch the stage lets through only once the fingers have spread a little counts from their landing all
@@ -21,7 +43,7 @@ nonisolated struct StagePinch {
   ///
   /// - Parameter spread: How far they have spread since they landed, as the gesture measures it.
   /// - Returns: The size.
-  func asked(at spread: CGFloat) -> CGFloat {
+  package func asked(at spread: CGFloat) -> CGFloat {
     from * spread
   }
 
@@ -36,7 +58,7 @@ nonisolated struct StagePinch {
   ///   - room: What shows of the stage, uncovered, in points.
   ///   - at: Where the anchor stands, from the top left of what shows.
   /// - Returns: The top left of what shows, in the scaled picture's points.
-  func offset(scale: CGFloat, picture: CGSize, room: CGSize, at: CGPoint) -> CGPoint {
+  package func offset(scale: CGFloat, picture: CGSize, room: CGSize, at: CGPoint) -> CGPoint {
     let size = CGSize(width: picture.width * scale, height: picture.height * scale)
     return CGPoint(
       x: size.width < room.width
@@ -55,7 +77,7 @@ nonisolated struct StagePinch {
   ///   - shown: How much of it shows uncovered, in points.
   ///   - coverTop: How much of its top is covered.
   /// - Returns: Where it scrolls to, in the scaled picture's points.
-  func offset(scale: CGFloat, picture: CGSize, in frame: CGRect, shown: CGSize, coverTop: CGFloat) -> CGPoint {
+  package func offset(scale: CGFloat, picture: CGSize, in frame: CGRect, shown: CGSize, coverTop: CGFloat) -> CGPoint {
     let at = CGPoint(x: at.x - frame.minX, y: at.y - frame.minY - coverTop)
     let offset = offset(scale: scale, picture: picture, room: shown, at: at)
     return CGPoint(x: offset.x, y: offset.y - coverTop)
@@ -70,7 +92,7 @@ nonisolated struct StagePinch {
   ///
   /// - Parameter value: The size to show.
   /// - Returns: The scale.
-  func scale(for value: CGFloat) -> CGFloat {
+  package func scale(for value: CGFloat) -> CGFloat {
     laidOut > 0 ? value / laidOut : 1
   }
 }

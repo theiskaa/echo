@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 /// One run of the zoom's rules through a fixed sequence of fits, steps, pinches and settles, each value rounded to a
 /// thousandth, so a move of the rules that changes any decision shows.

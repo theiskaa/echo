@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 
 /// The zoom to type: as Echo's keyboard comes over the Mac's picture while its text is too small to read, under 8
 /// points, which is under ``textLine`` screen points for each of the Mac's points, the picture zooms in, to 100% the
