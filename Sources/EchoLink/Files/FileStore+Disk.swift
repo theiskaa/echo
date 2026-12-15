@@ -96,16 +96,7 @@
       guard let handle = opened(url, .readOnly) else {
         return nil
       }
-      return FileRead(
-        read: { count in
-          do {
-            return try handle.read(upToCount: count) ?? Data()
-          } catch {
-            return nil
-          }
-        },
-        close: { try? handle.close() }
-      )
+      return FileRead(handle)
     }
 
     private static func link(at url: URL, to target: String) -> Bool {

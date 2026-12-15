@@ -3,9 +3,9 @@ import Foundation
 
 /// The receiver's rules for one transfer, decided before anything is written: more items or bytes than offered, a path
 /// whose folder hasn't come, a second entry at one place, anything under a link, data past a file's size, and a link
-/// to something that didn't come with it are each a bad entry. Two names are one place when the file system would
-/// take them as one: alike but for case, or for how an accent is composed. A transfer the link cut goes on under the
-/// same rules: where it stands is ``held``, the sender's choice is taken by ``resume(from:)``, and a file held must
+/// pointing outside every name that came at the top are each a bad entry. Two names are one place when the file system
+/// would take them as one: alike but for case, or for how an accent is composed. A transfer the link cut goes on under
+/// the same rules: where it stands is ``held``, the sender's choice is taken by ``resume(from:)``, and a file held must
 /// come again as it was.
 public struct FileIntake: Sendable {
   /// A link to make once every file is written, by the path it holds.
@@ -14,8 +14,8 @@ public struct FileIntake: Sendable {
     public let path: [String]
     /// What it holds: `..` for each folder up, then the path down.
     public let target: String
-    // Where it points, inside the transfer.
-    let reaches: [String]
+    // The name at the top of the transfer it points under; nil when it points above the transfer.
+    let root: String?
   }
 
   /// The file whose data is arriving: its path, what is still to come, and how it is to be left.
@@ -126,7 +126,7 @@ public struct FileIntake: Sendable {
     case .link(let up, let target):
       let reaches = Array(folder.dropLast(Int(up))) + target.parts
       let written = Array(repeating: "..", count: Int(up)) + target.parts
-      links.append(Link(path: path, target: written.joined(separator: "/"), reaches: reaches))
+      links.append(Link(path: path, target: written.joined(separator: "/"), root: reaches.first))
     }
     items += 1
     taken.insert(place)
@@ -160,13 +160,14 @@ public struct FileIntake: Sendable {
     return nil
   }
 
-  /// Done came: everything offered must have come, and every link must point at something that came with it.
+  /// Done came: everything offered must have come, and every link must point under a name that came at the top of the
+  /// transfer. What it points at under that name need not have come.
   ///
   /// - Returns: Why the transfer fails, or nil to make the links and land it.
   public func done() -> FileFailure? {
     let tops = Set(roots.map(Self.key))
     guard open == nil, items == offer.items, bytes == offer.bytes,
-      links.allSatisfy({ $0.reaches.first.map { tops.contains(Self.key($0)) } ?? false })
+      links.allSatisfy({ $0.root.map { tops.contains(Self.key($0)) } ?? false })
     else {
       return .badEntry
     }
