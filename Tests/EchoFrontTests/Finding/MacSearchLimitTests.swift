@@ -163,7 +163,8 @@ struct MacSearchLimitTests {
   func pairedSpendNothing() async throws {
     let (network, letNetworkGo) = AsyncStream<Void>.makeStream()
     let asked = Recorder<String>()
-    let listed = (0..<MacDirectory.othersAsked).map { FoundMac(name: "t\($0)", address: "t\($0)", online: true) }
+    let numbers = 0..<MacDirectory.othersAsked
+    let listed = numbers.map { FoundMac(name: "t\($0)", address: "t\($0)", online: true) }
     let search = MacSearch(
       nearby: Nearby {
         for await _ in network {}
@@ -180,7 +181,8 @@ struct MacSearchLimitTests {
     await eventually { asked.all.count == 3 + MacDirectory.othersAsked / 2 }
     await settle()
     #expect(asked.all.count == 3 + MacDirectory.othersAsked / 2)
-    #expect(Set(["a", "b", "c"]).isSubset(of: asked.all))
+    let pairedAsked: Set = ["a", "b", "c"]
+    #expect(pairedAsked.isSubset(of: asked.all))
     letNetworkGo.finish()
     await eventually { !search.isLooking }
     #expect(asked.all.count == 3 + MacDirectory.othersAsked)

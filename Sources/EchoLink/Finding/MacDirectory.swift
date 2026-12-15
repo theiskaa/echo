@@ -115,7 +115,8 @@ public struct MacDirectory: Equatable, Sendable {
   ) -> [String] {
     let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
     let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
-    return mine.filter(fresh) + others.filter(fresh).prefix(max(othersLeft, 0))
+    let othersFresh = others.filter(fresh)
+    return mine.filter(fresh) + othersFresh.prefix(max(othersLeft, 0))
   }
 
   /// The address to ask next, the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives, and

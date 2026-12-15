@@ -7,7 +7,8 @@ import Testing
 /// What one look may ask next, as its lists come and its asks are spent.
 struct LookProgressTests {
   private static func found(_ prefix: String, _ count: Int) -> [FoundMac] {
-    (0..<count).map { FoundMac(name: "\(prefix)\($0)", address: "\(prefix)\($0)", online: true) }
+    let numbers = 0..<count
+    return numbers.map { FoundMac(name: "\(prefix)\($0)", address: "\(prefix)\($0)", online: true) }
   }
 
   // Every address the look asks from `directory` now, noting each as it goes.

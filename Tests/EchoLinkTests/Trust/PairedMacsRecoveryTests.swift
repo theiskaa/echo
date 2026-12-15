@@ -32,7 +32,15 @@ struct PairedMacsRecoveryTests {
     _ kept: @escaping @Sendable () -> Data?,
     save: @escaping @Sendable (Data) throws(LinkError) -> Void
   ) -> ListKeeping {
-    ListKeeping(read: { kept().map { .found($0) } ?? .absent }, write: save)
+    ListKeeping(
+      read: {
+        guard let data = kept() else {
+          return .absent
+        }
+        return .found(data)
+      },
+      write: save
+    )
   }
 
   @Test("copies another key signed in both places lose the list as damaged, and both stay as they were")
