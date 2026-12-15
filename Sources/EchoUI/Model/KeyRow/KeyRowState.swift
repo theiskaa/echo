@@ -9,8 +9,7 @@ public struct KeyRowState: Equatable, Sendable {
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
   /// The right side's keys, in order, which stay in view: More, which stands at the keys' card's end, the tools' card's
-  /// keys, the arrows' joystick unless hidden, and the on-screen keyboard's key, in a circle of its own at the row's
-  /// end (``KeyRowSide``).
+  /// keys, the arrows' joystick unless hidden and the on-screen keyboard's key (``KeyRowSide``).
   public var right: [KeyRowKey]
   /// The shortcut keys: the person's favorites, in their order, then All Keys.
   public var shortcuts: [KeyRowKey]

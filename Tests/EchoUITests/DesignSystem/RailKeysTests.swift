@@ -62,32 +62,19 @@ struct RailKeysTests {
     #expect(alone.pinned.isEmpty)
   }
 
-  @Test("the tools' card holds the arrows, and the keyboard's key stands in its circle at the rail's foot")
-  func toolsAndCircle() {
-    let cards = RailKeys.cards(left: left, middle: middle, right: right, side: .leading)
-    #expect(cards.tools == [.arrows])
-    #expect(cards.circle == .keyboard)
-  }
-
-  @Test("with the rail on the left the arrows stand at the screen's edge and a key beside them toward the picture")
+  @Test("with the rail on the left the keyboard's key stands at the screen's edge and the arrows toward the picture")
   func toolsLeft() {
-    let tools: [KeyRowKey] = [.more, .spotlight, .arrows, .keyboard]
-    #expect(RailKeys.cards(left: left, middle: middle, right: tools, side: .leading).tools == [.arrows, .spotlight])
+    #expect(RailKeys.cards(left: left, middle: middle, right: right, side: .leading).tools == [.keyboard, .arrows])
   }
 
-  @Test("with the rail on the right the tools swap columns, the arrows again at the edge")
+  @Test("with the rail on the right the tools swap columns, the keyboard's key again at the edge")
   func toolsRight() {
-    let tools: [KeyRowKey] = [.more, .spotlight, .arrows, .keyboard]
-    #expect(RailKeys.cards(left: left, middle: middle, right: tools, side: .trailing).tools == [.spotlight, .arrows])
+    #expect(RailKeys.cards(left: left, middle: middle, right: right, side: .trailing).tools == [.arrows, .keyboard])
   }
 
-  @Test("with the joystick hidden there is no tools' card, and with a hardware keyboard no circle")
-  func noJoystick() {
-    let hidden = RailKeys.cards(left: [], middle: middle, right: [.more, .keyboard], side: .leading)
-    #expect(hidden.tools.isEmpty)
-    #expect(hidden.circle == .keyboard)
-    let hardware = RailKeys.cards(left: [], middle: middle, right: [.more, .arrows], side: .leading)
-    #expect(hardware.tools == [.arrows])
-    #expect(hardware.circle == nil)
+  @Test("with a hardware keyboard the arrows stand alone, and with the arrows hidden the keyboard's key")
+  func loneTool() {
+    #expect(RailKeys.cards(left: [], middle: middle, right: [.more, .arrows], side: .leading).tools == [.arrows])
+    #expect(RailKeys.cards(left: [], middle: middle, right: [.more, .keyboard], side: .leading).tools == [.keyboard])
   }
 }

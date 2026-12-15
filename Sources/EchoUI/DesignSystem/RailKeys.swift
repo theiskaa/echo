@@ -2,11 +2,10 @@
 /// row's left card and middle, each cell with the shortcut key More swaps into its place (``RailCell``), in the row's
 /// order, two to a line, room left for the longer of the two pages; then its last line, which stays in view where the
 /// lines above it scroll, More and, beside it, All Keys while the shortcut keys show, so a swap never moves More and
-/// All Keys never scrolls away; under it the tools' card, the arrows on the screen's edge side and any key placed
-/// beside them toward the picture; and at the foot the on-screen keyboard's key in a circle of its own, as the row
-/// places them (``KeyRowSide``). Pure.
+/// All Keys never scrolls away; and under it the tools' card, the keyboard's key on the screen's edge side and the
+/// arrows toward the picture, a circle where one stands alone, as the row places them (``KeyRowSide``). Pure.
 enum RailKeys {
-  /// The rail's cards and its circle.
+  /// The rail's cards.
   struct Cards: Equatable {
     /// The keys' card, line by line, two to a line, the last alone where the count is odd.
     var keys: [[RailCell]]
@@ -15,8 +14,6 @@ enum RailKeys {
     var pinned: [RailCell]
     /// The tools' card, across.
     var tools: [KeyRowKey]
-    /// The key in a circle of its own at the rail's foot, the on-screen keyboard's; nil without it.
-    var circle: KeyRowKey?
   }
 
   /// The cards for a row's keys.
@@ -55,8 +52,7 @@ enum RailKeys {
     return Cards(
       keys: lines,
       pinned: pinned,
-      tools: stand == .leading ? side.tools.reversed() : side.tools,
-      circle: side.circle
+      tools: stand == .leading ? side.tools.reversed() : side.tools
     )
   }
 }

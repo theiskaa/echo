@@ -2,19 +2,18 @@ import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
 /// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys' with More
-/// fixed at its end, and the tools', then the on-screen keyboard's key in a round glass of its own, as tall as the
-/// cards and on their centre line. Every key takes one cell, its face in one box, with room round its circle. Where
-/// every card fits they stand together, centred, the keys from their card's start; where they don't, the side cards
-/// stand at the ends and the middle's keys between them scroll under a fade before More, never squeezed
+/// fixed at its end, and the tools', the arrows and the on-screen keyboard's key, a circle as tall as the row where one
+/// stands alone, all on one centre line. Every key takes one cell, its face in one box, with room round its circle.
+/// Where every card fits they stand together, centred, the keys from their card's start; where they don't, the side
+/// cards stand at the ends and the middle's keys between them scroll under a fade before More, never squeezed
 /// (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle taking room
 /// for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
 /// (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's
 /// commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own
 /// room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other
 /// keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading as input stops
-/// going and comes back; the strip stays as it is. In Line the keys
-/// that act on the Mac and not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one
-/// at their width.
+/// going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the line are drawn
+/// quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -117,12 +116,12 @@ struct KeyRow<Strip: View>: View {
       }
   }
 
-  // The cards and the circle: together and centred where they fit, else across the width with the middle's keys
+  // The cards: together and centred where they fit, else across the width with the middle's keys
   // scrolling. The middle's card is as wide as its longer page, the person's keys or the shortcut keys, and More.
   private func cards(_ layout: KeyRowFit.Layout) -> some View {
     HStack(spacing: KeyRowLayout.cardGap) {
       if !layout.left.isEmpty {
-        card(layout.left, layout: layout, id: .left)
+        card(layout.left, cell: layout.cell, id: .left)
       }
       if layout.scrolls {
         // Its cells share the room the side cards leave, so the cards take the width exactly.
@@ -141,22 +140,16 @@ struct KeyRow<Strip: View>: View {
         middle(layout)
       }
       if !layout.right.isEmpty {
-        card(layout.right, layout: layout, id: .right)
-      }
-      if let circle = layout.circle {
-        key(circle, width: side)
-          .padding(KeyRowLayout.padding)
-          .glassCard(radius: corner)
-          .modifier(KeyRowGlassMark(id: .circle))
+        card(layout.right, cell: layout.toolCell, id: .right)
       }
     }
     .frame(maxWidth: .infinity)
   }
 
-  private func card(_ keys: [KeyRowKey], layout: KeyRowFit.Layout, id: KeyRowGlassID) -> some View {
+  private func card(_ keys: [KeyRowKey], cell: CGFloat, id: KeyRowGlassID) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: layout.cell)
+        key(each, width: cell)
       }
     }
     .padding(KeyRowLayout.padding)
