@@ -10,6 +10,8 @@ actor DatagramDoor<Channel: Sendable> {
 
   private let open: @Sendable () async -> Channel?
   private var state = State.idle
+  /// How many callers wait for the open now, as tests count them.
+  private(set) var waiting = 0
 
   /// A door that opens its channel with `open`.
   ///
@@ -31,6 +33,8 @@ actor DatagramDoor<Channel: Sendable> {
     case .finished(let channel):
       return channel
     }
+    waiting += 1
+    defer { waiting -= 1 }
     let race = Race<Channel?>()
     return await withTaskCancellationHandler {
       await withCheckedContinuation { waiting in

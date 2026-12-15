@@ -5,7 +5,7 @@ import Testing
 
 /// How a link's datagram channel is opened once and shared, as callers come, wait, leave and come back.
 struct DatagramDoorTests {
-  @Test("callers at once share one open, and every caller after gets the channel it opened")
+  @Test("callers waiting at once share one open, and every caller after gets the channel it opened")
   func oneOpenShared() async {
     let opens = Told<Int>()
     let (held, release) = AsyncStream<Void>.makeStream()
@@ -16,7 +16,8 @@ struct DatagramDoorTests {
     }
     async let first = door.channel()
     async let second = door.channel()
-    await opens.until { !opens.all.isEmpty }
+    await eventually { await door.waiting == 2 }
+    #expect(opens.all.count == 1)
     release.finish()
     #expect(await first == 7)
     #expect(await second == 7)
@@ -36,20 +37,28 @@ struct DatagramDoorTests {
     #expect(opens.all.count == 1)
   }
 
-  @Test("a caller cancelled while it waits gets nothing at once, and the open goes on for the callers after")
+  @Test("a caller cancelled while another waits gets nothing at once, and the open goes on, uncancelled, for the other")
   func cancelledWhileWaiting() async {
     let opens = Told<Int>()
+    let cancelled = Told<Bool>()
     let (held, release) = AsyncStream<Void>.makeStream()
     let door = DatagramDoor<Int> {
       opens.record(1)
       for await _ in held {}
+      cancelled.record(Task.isCancelled)
       return 7
     }
-    let waiting = Task { await door.channel() }
-    await opens.until { !opens.all.isEmpty }
-    waiting.cancel()
-    #expect(await waiting.value == nil)
+    // Unstructured: a caller of its own, so it alone is cancelled while the other waits on.
+    let leaving = Task { await door.channel() }
+    // Unstructured: a caller of its own, whose wait the cancelled one must not end.
+    let staying = Task { await door.channel() }
+    await eventually { await door.waiting == 2 }
+    leaving.cancel()
+    #expect(await leaving.value == nil)
+    await eventually { await door.waiting == 1 }
     release.finish()
+    #expect(await staying.value == 7)
+    #expect(cancelled.all == [false])
     #expect(await door.channel() == 7)
     #expect(opens.all.count == 1)
   }
