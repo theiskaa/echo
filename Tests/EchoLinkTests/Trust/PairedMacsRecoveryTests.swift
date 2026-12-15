@@ -131,7 +131,8 @@ struct PairedMacsRecoveryTests {
     #expect(latest > read)
     let healed = ListReading.trusted(PairedMacs([work, home]), serial: latest)
     #expect(ListReading(sealed: try #require(kept.withLock { $0 }), seal: seal, latest: latest) == healed)
-    #expect(ListFile(file).read(seal: seal, latest: latest) == healed)
+    let copy = ListFile(file)
+    #expect(copy.read(seal: seal, latest: latest) == healed)
   }
 
   @Test("a list found behind as it is read again lets its Macs in before the copy behind is saved again, or refused")

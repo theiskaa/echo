@@ -189,7 +189,7 @@ struct MacSearchLimitTests {
     #expect(asked.all.count == 3 + MacDirectory.othersAsked)
   }
 
-  @Test("an address waiting for a place to be asked from builds the paired Macs' addresses once, however long the lists")
+  @Test("an address waiting for a place to be asked from builds the paired Macs' addresses once, however many are kept")
   func waitingBuildsOnce() async throws {
     let (tailnetHeld, letTailnetGo) = AsyncStream<Void>.makeStream()
     let (networkHeld, letNetworkGo) = AsyncStream<Void>.makeStream()
