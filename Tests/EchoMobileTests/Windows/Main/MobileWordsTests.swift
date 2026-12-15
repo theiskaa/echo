@@ -33,6 +33,32 @@ struct MobileWordsTests {
     }
   }
 
+  @Test("each sentence says the iPad's words exactly, and on a Mac, which never shows them, says the same")
+  func iPadWords() {
+    let iPad = [
+      "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
+      "Your Mac will see this iPad as Maya's.",
+      "Studio will see this iPad as",
+      "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
+      "The camera is off on this iPad.",
+      "This iPad",
+      "iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in "
+        + "iPadOS.",
+      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode "
+        + "this iPad's screen sleeps sooner. A warm iPad slows the picture either way.",
+      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second. A warm iPad slows the "
+        + "picture either way.",
+      "To open it again, pair again while you're near it. On Studio, forget this iPad too.",
+    ]
+    #expect(sentences.map { $0(.iPad) } == iPad)
+    #expect(sentences.map { $0(.mac) } == iPad)
+    #expect(MobileWords.scanAim(.iPad) == MobileWords.scanAim(.mac))
+    #expect(
+      MobileWords.scanAim(.iPad)
+        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
+    )
+  }
+
   @Test("the scan sheet says to point the device in hand at the code")
   func scanAim() {
     let (iPad, iPhone) = (MobileWords.scanAim(.iPad), MobileWords.scanAim(.iPhone))

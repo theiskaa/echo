@@ -229,4 +229,31 @@ struct ViewerPresenterSavingTests {
     #expect(saved(warm).note == "This iPad is warm. Studio's picture is slower until it cools.")
     #expect(saved(warm).saving?.symbol == "thermometer.medium")
   }
+
+  @Test("every saving sentence names the device that saves, as a sentence begins with it or holds it")
+  func savingWords() {
+    for (here, first, kind) in [(Here.iPad, "This iPad", "iPad"), (.iPhone, "This iPhone", "iPhone")] {
+      #expect(ViewerWords.savingReason(.warm, here: here) == "\(first) is warm")
+      #expect(ViewerWords.savingReason(.hot, here: here) == "\(first) is hot")
+      #expect(ViewerWords.savingReason(.lowPowerMode, here: here) == "Low Power Mode is on")
+      #expect(ViewerWords.savingReason(.lowDataMode, here: here) == "Low Data Mode is on")
+      #expect(
+        ViewerWords.savingScreen("Studio", here: here)
+          == "\(first)'s screen may sleep sooner while Studio's screen is still."
+      )
+      #expect(
+        ViewerWords.savingHeatFootnote(here)
+          == "A warm \(kind) slows the picture even with Save Energy off, to protect it."
+      )
+      #expect(
+        ViewerWords.savingNote(.hot, name: "Studio", here: here)
+          == "\(first) is hot. Studio's picture is slower until it cools."
+      )
+      #expect(
+        ViewerWords.savingNote(.warm, name: "Studio", here: here)
+          == "\(first) is warm. Studio's picture is slower until it cools."
+      )
+    }
+    #expect(ViewerWords.savingCap("Studio", cap: .thirty) == "Studio's picture shows up to 30 frames a second.")
+  }
 }
