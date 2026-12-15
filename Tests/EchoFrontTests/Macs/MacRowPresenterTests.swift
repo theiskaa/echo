@@ -153,4 +153,20 @@ struct MacRowPresenterTests {
     )
     #expect(shown.map(\.isDimmed) == [true, false, true, false, false, true, true, true])
   }
+
+  @Test("the rows keep each Mac with its own row, in the order listed")
+  func rowsKeepTheirMacs() {
+    let macs = [listed("Studio", at: "studio", sharing: false), listed("mini", at: "mini")]
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk"), for: "mini")
+    let shown = MacRowPresenter.rows(macs, looks: looks, opening: nil, visiting: "mini")
+    #expect(shown.map(\.mac) == macs)
+    #expect(
+      shown.map(\.row)
+        == macs.map {
+          MacRowPresenter.row($0, look: looks.look(of: $0), opening: nil, visiting: "mini")
+        }
+    )
+    #expect(shown.map(\.row.name) == ["Studio", "Desk"])
+  }
 }

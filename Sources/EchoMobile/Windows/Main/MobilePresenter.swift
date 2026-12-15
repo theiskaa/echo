@@ -124,7 +124,7 @@ enum MobilePresenter {
     let visitRow = visit?.row(in: macs)
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
-    let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
+    let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac to choose nothing is chosen and the page is bare, as a Mac is added in its sheet.
@@ -149,7 +149,8 @@ enum MobilePresenter {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = between
     }
-    let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
+    let unpaired = rows.filter { $0.mac.pairedKey == nil }
+      .map(\.row)
     let seenAs = naming.map { typed in
       let name = MacName.chosen(typed, own: ownName) ?? ownName
       return SeenAsState(
@@ -174,9 +175,8 @@ enum MobilePresenter {
       stage = .ground
     } else if let visitStage {
       stage = visitStage
-    } else if case .mac(let id) = selected, let mac = macs.first(where: { $0.id == id }),
-      let row = rows.first(where: { $0.id == id })
-    {
+    } else if case .mac(let id) = selected, let listed = rows.first(where: { $0.mac.id == id }) {
+      let (mac, row) = (listed.mac, listed.row)
       let field = naming.map {
         nameField(MobileWords.seesAs(row.name, here: facts.here), text: $0, placeholder: ownName)
       }
@@ -217,8 +217,7 @@ enum MobilePresenter {
     }
     return MobileMainState(
       home: HomePresenter.state(
-        macs: macs,
-        rows: rows,
+        macs: rows,
         visit: visit,
         facts: facts,
         hasPaired: !paired.isEmpty,

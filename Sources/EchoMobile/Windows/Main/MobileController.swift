@@ -276,11 +276,17 @@ final class MobileController {
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
+    let listed = search.directory.listed
     let looks = preferences.looks(showing: settings.editing)
     return MobilePresenter.state(
-      macs: search.directory.listed,
+      macs: listed,
       paired: paired,
-      facts: facts,
+      facts: PageFacts(
+        here: kind.here,
+        directory: search.directory,
+        listed: listed,
+        lastOpened: preferences.lastOpened
+      ),
       looks: looks,
       editing: settings.editing,
       chosen: chosen,
@@ -1321,10 +1327,5 @@ final class MobileController {
   // The visit on the stage, while there is one.
   private var visit: Visit? {
     stage?.visit
-  }
-
-  // What the Macs' pages say beyond their rows.
-  private var facts: PageFacts {
-    PageFacts(here: kind.here, directory: search.directory, lastOpened: preferences.lastOpened)
   }
 }

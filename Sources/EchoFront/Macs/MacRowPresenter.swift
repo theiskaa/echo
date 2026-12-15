@@ -45,4 +45,18 @@ package enum MacRowPresenter {
     }
     return row
   }
+
+  /// The rows of the Macs listed, each kept with its Mac, in the order listed.
+  ///
+  /// - Parameters:
+  ///   - macs: The Macs, as found.
+  ///   - looks: The names and icons the person chose.
+  ///   - opening: The address of the Mac being opened, if any.
+  ///   - visiting: The address of the Mac open here, if any.
+  /// - Returns: Each Mac with its row.
+  package static func rows(_ macs: [ListedMac], looks: MacLooks, opening: String?, visiting: String?) -> [ListedRow] {
+    macs.map { mac in
+      ListedRow(mac: mac, row: row(mac, look: looks.look(of: mac), opening: opening, visiting: visiting))
+    }
+  }
 }

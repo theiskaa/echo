@@ -35,20 +35,22 @@ extension EchoController {
 
   /// What the menu bar panel draws.
   var panel: PanelState {
-    panel(looks: preferences.looks)
+    panel(looks: preferences.looks, macs: directory.listed)
   }
 
   /// What the menu bar panel draws, with the names and icons given, as while the main window shows a name being typed.
   ///
-  /// - Parameter looks: The names and icons to show.
+  /// - Parameters:
+  ///   - looks: The names and icons to show.
+  ///   - macs: The Macs to list, from ``MacDirectory/listed`` as the draw already read them.
   /// - Returns: The panel.
-  func panel(looks: MacLooks) -> PanelState {
+  func panel(looks: MacLooks, macs: [ListedMac]) -> PanelState {
     PanelPresenter.state(
       PanelFacts(
         sharing: sharing,
         host: host,
         since: personSince,
-        macs: directory.listed,
+        macs: macs,
         connection: viewer?.visit.connection ?? .idle,
         problem: problem,
         looking: isLooking,

@@ -54,8 +54,7 @@ struct HomePresenterTests {
     var facts = PageFacts(here: .iPhone, routes: routes, lastOpened: lastOpened)
     (facts.now, facts.calendar) = (now, calendar)
     return HomePresenter.state(
-      macs: macs,
-      rows: macs.map { MacRowPresenter.row($0, look: MacLook(), opening: opening, visiting: visiting) },
+      macs: MacRowPresenter.rows(macs, looks: MacLooks(), opening: opening, visiting: visiting),
       visit: visit,
       facts: facts,
       hasPaired: hasPaired,

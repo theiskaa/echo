@@ -35,9 +35,10 @@ package struct PageFacts {
   /// - Parameters:
   ///   - here: The device the pages are read on.
   ///   - directory: The Macs found and paired.
+  ///   - listed: The Macs the directory lists, as the draw already read them.
   ///   - lastOpened: When each Mac was last opened, by its ``ListedMac/choiceID``.
-  package init(here: Here, directory: MacDirectory, lastOpened: [String: Date]) {
-    let routes = directory.listed.compactMap { mac in
+  package init(here: Here, directory: MacDirectory, listed: [ListedMac], lastOpened: [String: Date]) {
+    let routes = listed.compactMap { mac in
       mac.address.flatMap { directory.route(to: $0) }
         .map { (mac.id, $0) }
     }
