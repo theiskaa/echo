@@ -85,13 +85,11 @@ struct MobileCommands: Commands {
           .labelsHidden()
           Divider()
         }
-        if let reason = mac.items.reason {
-          Section(reason) {
-            sendItems(mac)
-          }
-        } else {
-          sendItems(mac)
-        }
+        MacCommandItems(
+          mac.items,
+          switchAppsKey: mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil,
+          spotlightKey: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil
+        ) { menu?.send($0) }
         Divider()
         Button(mac.leave) { menu?.send(.main(.viewer(.leave))) }
       }
@@ -120,20 +118,5 @@ struct MobileCommands: Commands {
     Button(title) { menu?.send(.zoom(in: zoomingIn)) }
       .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(key) : nil)
       .disabled(menu?.state.scaleOn != true)
-  }
-
-  // The items that send the Mac keys iPadOS keeps or may keep: Switch Apps and Spotlight, with their own keys while
-  // those are remapped, and the Mac's commands, with none; on only while they reach the Mac.
-  private func sendItems(_ mac: MobileMacMenu) -> some View {
-    Group {
-      Button(mac.items.switchApps) { menu?.send(.switchApps) }
-        .keyboardShortcut(mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil)
-      Button(mac.items.spotlight) { menu?.send(.spotlight) }
-        .keyboardShortcut(mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil)
-      ForEach(mac.items.commands, id: \.command) { item in
-        Button(item.title) { menu?.send(.macCommand(item.command)) }
-      }
-    }
-    .disabled(!mac.items.sends)
   }
 }

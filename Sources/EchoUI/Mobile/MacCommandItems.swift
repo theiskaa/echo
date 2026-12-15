@@ -1,0 +1,57 @@
+import SwiftUI
+
+/// The items of the menu named for the visited Mac, as each SwiftUI menu holds them, the bar's View menu and the menu
+/// bar alike: Switch Apps, Spotlight and the Mac's commands, in order, greyed out under why they don't apply while
+/// they don't. Switch Apps and Spotlight take the keys given, where the menu gives any.
+public struct MacCommandItems: View {
+  let items: MacItemsState
+  /// The key Switch Apps takes, if any.
+  var switchAppsKey: KeyboardShortcut?
+  /// The key Spotlight takes, if any.
+  var spotlightKey: KeyboardShortcut?
+  let send: (MobileEvent) -> Void
+
+  /// Creates the items.
+  ///
+  /// - Parameters:
+  ///   - items: The Mac's items as they stand.
+  ///   - switchAppsKey: The key Switch Apps takes, if any.
+  ///   - spotlightKey: The key Spotlight takes, if any.
+  ///   - send: Receives what each item sends.
+  public init(
+    _ items: MacItemsState,
+    switchAppsKey: KeyboardShortcut? = nil,
+    spotlightKey: KeyboardShortcut? = nil,
+    send: @escaping (MobileEvent) -> Void
+  ) {
+    self.items = items
+    self.switchAppsKey = switchAppsKey
+    self.spotlightKey = spotlightKey
+    self.send = send
+  }
+
+  /// The view's content.
+  public var body: some View {
+    if let reason = items.reason {
+      Section(reason) {
+        commands
+      }
+    } else {
+      commands
+    }
+  }
+
+  // The items, greyed out while they don't apply.
+  private var commands: some View {
+    Group {
+      Button(items.switchApps) { send(.switchApps) }
+        .keyboardShortcut(switchAppsKey)
+      Button(items.spotlight) { send(.spotlight) }
+        .keyboardShortcut(spotlightKey)
+      ForEach(items.commands, id: \.command) { item in
+        Button(item.title) { send(.macCommand(item.command)) }
+      }
+    }
+    .disabled(!items.sends)
+  }
+}
