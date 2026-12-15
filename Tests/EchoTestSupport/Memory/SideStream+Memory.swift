@@ -6,11 +6,11 @@ extension SideStream {
   /// Two ends of one side stream in memory: the opener's, then the other Mac's.
   ///
   /// - Parameter sent: Told each message the opener's end sends, as it goes onto the stream, so a test sees what
-  ///   crossed and in which order without counting the sender's waits.
+  ///   crossed and in which order without counting the sender's waits; with none, nothing sent is read back.
   /// - Returns: The ends, each receiving what the other sends, and a function that breaks the stream for both, as a
   ///   dropped connection would.
   public static func memoryPair(
-    sent: @escaping @Sendable (Message) -> Void = { _ in }
+    sent: (@Sendable (Message) -> Void)? = nil
   ) -> (SideStream, SideStream, close: @Sendable () -> Void) {
     let forward = MemoryPipe()
     let backward = MemoryPipe()
@@ -20,7 +20,7 @@ extension SideStream {
     }
     return (
       end(sending: forward, receiving: backward, sent: sent),
-      end(sending: backward, receiving: forward, sent: { _ in }),
+      end(sending: backward, receiving: forward, sent: nil),
       close
     )
   }
@@ -29,12 +29,12 @@ extension SideStream {
   private static func end(
     sending: MemoryPipe,
     receiving: MemoryPipe,
-    sent: @escaping @Sendable (Message) -> Void
+    sent: (@Sendable (Message) -> Void)?
   ) -> SideStream {
     SideStream(
       send: { (message: Data) async throws(LinkError) in
         try sending.put(message)
-        if let decoded = try? decode(message) {
+        if let sent, let decoded = try? decode(message) {
           sent(decoded)
         }
       },
