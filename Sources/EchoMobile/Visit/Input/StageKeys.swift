@@ -623,13 +623,6 @@ final class StageKeys {
     sendRow(row.use(held: reader.held))
   }
 
-  /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
-  ///
-  /// - Returns: Whether it was.
-  func takePanelPaste() -> Bool {
-    row.takePanelPaste()
-  }
-
   /// Whether Switch Apps from the keys row holds ⌘ while the Mac's switcher shows.
   var isSwitching: Bool {
     row.isSwitching

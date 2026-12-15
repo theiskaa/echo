@@ -69,9 +69,8 @@ nonisolated struct KeyRowPresses {
   // touched, as only a still hold of ⌘ alone opens the panel.
   private var commandLanding: CGPoint?
   private var commandShared = false
-  // The command chosen on the panel and not yet run (``takeCommand()``); Paste is the row's (``takePanelPaste()``).
+  // The command chosen on the panel and not yet run (``takeCommand()``), Paste among them.
   private var chosen: MacCommand?
-  private var panelPasted = false
   /// Switch Apps held, while a finger slides on the pad to step the Mac's switcher.
   private(set) var switcher: SwitcherSlide?
   /// How many steps a slide on the pad has made in the Mac's switcher, each one felt.
@@ -554,14 +553,6 @@ nonisolated struct KeyRowPresses {
     panel = nil
   }
 
-  /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
-  ///
-  /// - Returns: Whether it was.
-  mutating func takePanelPaste() -> Bool {
-    defer { panelPasted = false }
-    return panelPasted
-  }
-
   /// A finger landed on the pad or the picture: a touch held on one of the row's modifiers is a hold, so ⌘ held there
   /// goes with a ⌘-click and never opens the panel, and an open panel closes. With Switch Apps held, its finger steps
   /// the switcher instead, and nothing changes here.
@@ -641,13 +632,9 @@ nonisolated struct KeyRowPresses {
     }
   }
 
-  // A command chosen on the panel: Paste as the row's, any other to go next.
+  // A command chosen on the panel, to go next.
   private mutating func pick(_ command: MacCommand) {
-    if command == .paste {
-      panelPasted = true
-    } else {
-      chosen = command
-    }
+    chosen = command
   }
 
   // The row's modifiers going from `before` to `after` on the Mac: the ups first, then the downs, each with the
@@ -676,7 +663,6 @@ nonisolated struct KeyRowPresses {
     commandLanding = nil
     commandShared = false
     chosen = nil
-    panelPasted = false
     switcher = nil
   }
 

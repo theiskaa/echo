@@ -135,16 +135,15 @@ struct KeyRowCommandsTests {
     #expect(row.shown.latches[.command] == .off)
   }
 
-  @Test("the panel's Paste asks for the row's Paste once, and is no command to run")
+  @Test("the panel's Paste is chosen once, as any command is, and taken once")
   func paste() {
     var (row, _) = opened()
     _ = row.lift(.command, at: .seconds(1), held: [])
     row.choose(.paste)
-    let first = row.takePanelPaste()
-    let second = row.takePanelPaste()
-    #expect(first)
-    #expect(!second)
-    #expect(row.takeCommand() == nil)
+    let first = row.takeCommand()
+    let second = row.takeCommand()
+    #expect(first == .paste)
+    #expect(second == nil)
   }
 
   @Test("VoiceOver's action shows the person's commands with ⌘ as it was, and a command closes it")

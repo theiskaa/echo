@@ -407,4 +407,16 @@ struct StageInputCommandsTests {
     #expect(sent.all.contains(try .key(KeyCode.space, true, .option)))
     #expect(!sent.all.contains(try .key(KeyCode.leftCommand, true, .command)))
   }
+
+  @Test("the panel's Paste chosen asks its caller to paste once, sends nothing itself, and a closed panel asks nothing")
+  func panelPasteAsksOnce() {
+    let (input, sent) = StageInput.controlling()
+    #expect(!input.row(.showCommands, at: .zero))
+    #expect(input.row(.command(.paste), at: .zero))
+    #expect(!input.row(.press(.escape), at: .zero))
+    #expect(!input.row(.lift(.escape), at: .zero))
+    #expect(!input.row(.showCommands, at: .zero))
+    #expect(!input.row(.closeCommands, at: .zero))
+    #expect(sent.all.count == 2)
+  }
 }
