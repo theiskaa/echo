@@ -68,6 +68,8 @@ struct ViewerFetchesTests {
     let offered = try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 3, bytes: 300, name: "a.mov"))
     let card = Self.card(FetchReport(offered, stage: .ended(.failed(.couldntRead))))
     #expect(card.line == ViewerWords.couldntReadOneThere("work"))
+    #expect(card.lineLimit == nil)
+    #expect(card.mark == .problem)
   }
 
   @Test("an offer over the limit shows its size and Bring, with Cancel to put it away")

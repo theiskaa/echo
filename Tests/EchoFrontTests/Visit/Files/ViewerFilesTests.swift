@@ -170,6 +170,13 @@ struct ViewerFilesTests {
     #expect(ended(.dropped) == ViewerWords.linkDropped("report.pdf"))
     #expect(ended(.failed(.couldntRead)) == ViewerWords.couldntRead("report.pdf"))
     #expect(ended(.refused(.tooManyItems)) == ViewerWords.tooMany)
+    let refused = ViewerPresenter.transfer(
+      TransferReport(name: "a", count: 1, stage: .ended(.dropped)),
+      to: "work",
+      control: .allowed
+    )
+    #expect(refused.lineLimit == nil)
+    #expect(refused.mark == .problem)
   }
 
   @Test("a transfer's chip shows only with the picture, never over a message")
