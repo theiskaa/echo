@@ -5,12 +5,12 @@ public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
   /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
-  /// and narrow enough that the standard row's ten keys fit whole on an upright iPhone, 377 pt across inside its
-  /// insets on the narrowest. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
-  /// own, round its ``highlight``.
+  /// and narrow enough that with a hardware keyboard the standard row's keys fit whole on an upright iPhone, 377 pt
+  /// across inside its insets on the narrowest. Cells touch, so the whole cell takes the finger; the room between keys
+  /// is the cell's own, round its ``highlight``.
   static let cell: CGFloat = 36
-  /// The round highlight under a key's face, pressed, held once, locked or held, and the joystick's well, across: a
-  /// true circle inside its cell, 6 pt clear of its neighbour's.
+  /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
+  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's.
   static let highlight: CGFloat = 30
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
@@ -95,7 +95,7 @@ public enum KeyRowLayout {
   static let pageBar = CGSize(width: 0.42, height: 0.077)
   /// Where the two bars cross the up arrow's shaft, down its symbol's frame: below the arrowhead, which ends at 0.45.
   static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
-  /// Between the row's three cards: the left key's, the keys', and the tools'.
+  /// Between the row's three cards, the left key's, the keys', and the tools', and before the keyboard's circle.
   static let cardGap: CGFloat = 6
   /// How near the row's glass comes to another pane in its container before the two flow together: under the gap
   /// between its cards, so at rest each card stands alone, while the watching bar's glass parting into the cards flows

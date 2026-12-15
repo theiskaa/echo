@@ -107,14 +107,7 @@ struct KeyRowMiddlePage: View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
         KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, send: send)
-          .overlay(alignment: .topTrailing) {
-            if dotted, cap.key == keys.last {
-              Circle()
-                .fill(Color.accentColor)
-                .frame(width: KeyRowLayout.moreDot, height: KeyRowLayout.moreDot)
-                .padding(KeyRowLayout.moreDotInset)
-            }
-          }
+          .modifier(KeyRowDot(shows: dotted && cap.key == keys.last))
           // The key reads once, where it stands in the middle.
           .accessibilityHidden(true)
       }

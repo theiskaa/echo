@@ -18,7 +18,7 @@ struct TypingRowLayoutTests {
   }
 
   @Test(
-    "over the keys row the row stands across the cards, edge to edge, centred with them",
+    "over the keys row the row stands across the cards and the circle, edge to edge, centred with them",
     arguments: [377, 728, 804, 1164] as [CGFloat]
   )
   func acrossTheCards(width: CGFloat) {
@@ -31,9 +31,12 @@ struct TypingRowLayoutTests {
       right: row.right
     )
     let across = TypingRowLayout.width(over: layout, in: width)
-    let cards = [row.left, row.middle, row.right]
+    let side = KeyRowSide(row.right)
+    let cards =
+      [row.left, row.middle + side.fixed, side.tools]
       .filter { !$0.isEmpty }
       .map { KeyRowFit.card($0.count, cell: layout.cell) }
+      + (side.circle == nil ? [] : [KeyRowFit.height(key: layout.key)])
     let span = cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
     // Both centred in the row's width, so equal widths are equal edges.
     #expect(across == (layout.scrolls ? width : span))

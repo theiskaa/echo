@@ -7,4 +7,6 @@ enum KeyRowGlassID: Hashable {
   case middle
   /// The right card.
   case right
+  /// The on-screen keyboard's circle at the row's far end.
+  case circle
 }

@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// How the keys row stands at a width, the width deciding, never the device: three cards a gap apart, the left key's,
-/// the keys' and the tools', every key one cell wide; together and centred where they fit, else across the whole
-/// width with the middle scrolling, never squeezed. The middle takes room for the longer of its two pages, the
-/// person's keys and the shortcut keys More swaps in, so a swap moves nothing round it. Pure.
+/// the keys' with More fixed at its end, and the tools', then the on-screen keyboard's key in a circle of its own as
+/// wide as the row is tall (``KeyRowSide``), every key one cell wide; together and centred where they fit, else across
+/// the whole width with the middle scrolling, never squeezed. The middle takes room for the longer of its two pages,
+/// the person's keys and the shortcut keys More swaps in, so a swap moves nothing round it. Pure.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
@@ -11,7 +12,7 @@ enum KeyRowFit {
     var left: [KeyRowKey]
     /// The middle's keys, in order: the left card's joined to its start where they join it, then the person's.
     var middle: [KeyRowKey]
-    /// The right card's keys across, the arrows as their joystick.
+    /// The right card's keys across: the arrows, and any key placed beside them.
     var right: [KeyRowKey]
     /// A key's height.
     var key: CGFloat
@@ -19,6 +20,10 @@ enum KeyRowFit {
     var cell: CGFloat
     /// The shortcut keys, which More swaps into the middle in place of the person's keys.
     var shortcuts: [KeyRowKey] = []
+    /// The keys fixed at the middle card's trailing end on either page, in view however its keys scroll: More.
+    var fixed: [KeyRowKey] = []
+    /// The key standing in a round glass of its own after the right card, the on-screen keyboard's; nil without it.
+    var circle: KeyRowKey?
     /// The left card's keys joined to the middle's start, where the middle would show too few whole: they stay first
     /// on either page.
     var joined: [KeyRowKey] = []
@@ -101,9 +106,17 @@ enum KeyRowFit {
     }
 
     /// The card the watching bar's glass turns into as the person takes control: the middle, where the row has one,
-    /// else the right card (``KeyRowGlassID``).
+    /// else the right card, else the keyboard's circle (``KeyRowGlassID``).
     var widest: KeyRowGlassID {
-      slots == .zero ? .right : .middle
+      guard middleCells == .zero else {
+        return .middle
+      }
+      return right.isEmpty && circle != nil ? .circle : .right
+    }
+
+    /// How many cells the middle card holds: its longer page and the keys fixed at its end.
+    var middleCells: Int {
+      slots + fixed.count
     }
 
     /// How wide the row's cards stand together, from the first's leading edge to the last's trailing edge, in a row
@@ -116,17 +129,23 @@ enum KeyRowFit {
       guard !scrolls else {
         return width
       }
-      let cards = [left.count, slots, right.count]
+      let cards =
+        [left.count, middleCells, right.count]
         .filter { $0 > .zero }
+        .map { KeyRowFit.card($0, cell: cell) }
+        + (circle == nil ? [] : [KeyRowFit.height(key: key)])
       let gaps = CGFloat(max(cards.count - 1, .zero)) * KeyRowLayout.cardGap
-      return
-        cards.map { KeyRowFit.card($0, cell: cell) }
-        .reduce(gaps, +)
+      return cards.reduce(gaps, +)
+    }
+
+    // The keyboard's circle and the gap before it, where it stands: as wide as the row is tall.
+    fileprivate var circleRoom: CGFloat {
+      circle == nil ? .zero : KeyRowLayout.cardGap + KeyRowFit.height(key: key)
     }
 
     // How many cells the row takes across, the middle at its longer page.
     fileprivate var cells: Int {
-      left.count + slots + right.count
+      left.count + middleCells + right.count
     }
   }
 
@@ -184,7 +203,8 @@ enum KeyRowFit {
   ///   - scaled: A key's height, as scaled.
   ///   - left: The left card's keys.
   ///   - middle: The middle's keys, in order.
-  ///   - right: The right card's keys, the arrows as their joystick (``KeyRowKey/arrows``).
+  ///   - right: The right side's keys, More, the tools and the on-screen keyboard's key, each placed as
+  ///     ``KeyRowSide`` says.
   ///   - shortcuts: The shortcut keys More swaps into the middle, which it takes room for too.
   /// - Returns: The layout.
   static func layout(
@@ -195,8 +215,11 @@ enum KeyRowFit {
     right: [KeyRowKey],
     shortcuts: [KeyRowKey] = []
   ) -> Layout {
-    var row = Layout(left: left, middle: middle, right: right, key: key(scaled), cell: cell(scaled))
+    let side = KeyRowSide(right)
+    var row = Layout(left: left, middle: middle, right: side.tools, key: key(scaled), cell: cell(scaled))
     row.shortcuts = shortcuts
+    row.fixed = side.fixed
+    row.circle = side.circle
     let needed = row.span(in: .infinity)
     if needed <= width {
       return spread(row, spare: width - needed)
@@ -319,30 +342,35 @@ enum KeyRowFit {
     return row
   }
 
-  // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the
-  // next cut by three fifths to three quarters of itself. Where keys stand at their largest, as at the accessibility
-  // text sizes, so few show that a key cut at the edge reads as one cut off: the middle shows whole keys only, and
-  // every cell takes its share of the room left, as where the cards fit.
+  // The row across its whole width, the middle taking what the side cards, More and the circle leave it: as many keys
+  // whole as leave the next cut by three fifths to three quarters of itself, the room the cut leaves going to every
+  // cell alike, so the cards stand one gap apart. Where keys stand at their largest, as at the accessibility text
+  // sizes, so few show that a key cut at the edge reads as one cut off: the middle shows whole keys only, and every
+  // cell takes its share of the room left, as where the cards fit.
   private static func scrolling(_ row: Layout, width: CGFloat) -> Layout {
     var row = row
     let sides = [row.left, row.right]
       .filter { !$0.isEmpty }
     let framing =
       sides.map { card($0.count, cell: .zero) + KeyRowLayout.cardGap }
-      .reduce(KeyRowLayout.padding * 2, +)
-    let sideCells = sides.map(\.count)
-      .reduce(.zero, +)
-    let shown = max(width - framing - CGFloat(sideCells) * row.cell, .zero) / row.cell
+      .reduce(KeyRowLayout.padding * 2 + row.circleRoom, +)
+    let still = sides.map(\.count)
+      .reduce(row.fixed.count, +)
+    let shown = max(width - framing - CGFloat(still) * row.cell, .zero) / row.cell
     row.scrolls = true
     if row.key >= KeyRowLayout.keyMost {
       row.whole = min(max(Int(shown.rounded(.down)), 1), row.slots)
-      row.cell = max(width - framing, .zero) / CGFloat(sideCells + row.whole)
+      row.cell = max(width - framing, .zero) / CGFloat(still + row.whole)
       return row
     }
     let room = shown - KeyRowLayout.cutLeast
     let whole = max(Int(room.rounded(.down)), .zero)
     row.whole = min(whole, row.slots)
     row.cut = row.whole < row.slots ? min(max(shown - CGFloat(row.whole), .zero), KeyRowLayout.cutMost) : .zero
+    let across = CGFloat(row.whole) + row.cut + CGFloat(still)
+    if across > .zero {
+      row.cell = max(width - framing, .zero) / across
+    }
     return row
   }
 }
