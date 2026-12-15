@@ -170,7 +170,7 @@
       ),
       saveEnergyNote: """
         In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
-        Mode its sound takes less data. A warm Mac slows the picture either way.
+        Mode its sound takes less data. If this Mac gets warm, Echo slows the picture even with Save Energy off.
         """
     )
 

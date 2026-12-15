@@ -222,6 +222,7 @@ struct MainMenuTests {
       preferences: preferences,
       pane: .bare(preferences),
       dial: { _, name, _, _, _ async throws(LinkError) in try dials.next(name) },
+      signals: .cool,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }

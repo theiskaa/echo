@@ -5,8 +5,9 @@ package struct SavingFacts: Equatable, Sendable {
   package var heat = Heat.cool
   /// Whether Low Power Mode is on.
   package var lowPowerMode = false
-  /// Whether the device is on power: charging, or full on its charger.
-  package var onPower = false
+  /// Whether the device is on power: charging, or full on its charger; nil where it doesn't say, as a Mac, whose
+  /// battery Echo doesn't read.
+  package var onPower: Bool? = false
   /// Whether its network is metered, as cellular or a personal hotspot.
   package var metered = false
   /// Whether Low Data Mode is on for its network.

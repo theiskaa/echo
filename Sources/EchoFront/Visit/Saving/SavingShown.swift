@@ -1,7 +1,7 @@
 import EchoWire
 
 /// What a device saves while it shows a Mac, as the visit shows it: why, each step that holds, and whether the person
-/// lets it save. A front end whose device saves gives one with its facts; the Mac gives none.
+/// lets it save. Each front end gives one with its facts; a Mac's has no note on the picture.
 package struct SavingShown: Equatable, Sendable {
   /// The note at the picture's foot, where the picture is slower for the device's sake.
   package enum Note: Equatable, Sendable {

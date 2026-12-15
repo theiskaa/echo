@@ -196,7 +196,7 @@ struct ViewerPresenterSavingTests {
     #expect(none.last == StatsLine(label: "This visit", value: "Zero KB"))
   }
 
-  @Test("the visit's data shows where the device saves, and not on a Mac, which saves nothing")
+  @Test("the visit's data shows where the device gives what it saves, and not where it gives nothing")
   func carriedWhereItSaves() {
     let mac = VisitFacts(
       name: "Home",

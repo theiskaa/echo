@@ -39,7 +39,7 @@ package struct ChromeFacts {
   package var keysCapped: String
   /// Whether the newer Echo a Mac asks for can be got here, so its message offers the download.
   package var canDownload: Bool
-  /// What the device saves while it shows the Mac, where it saves; a Mac gives none, and shows nothing of it.
+  /// What the device saves while it shows the Mac, and why; nil where the front end shows nothing of it.
   package var saving: SavingShown?
   /// Reads what the visit's links have carried, which the stats card shows while there is one: read only then, as
   /// adding up each session's count takes a lock on each. Nil where the visit's data isn't shown, which is not the

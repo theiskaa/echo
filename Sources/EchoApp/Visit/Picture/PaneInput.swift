@@ -53,8 +53,10 @@ final class PaneInput {
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
   /// Told as a key that is the person typing goes to the other Mac, held or repeated: a character, or a key that moves
-  /// through text or edits it, never a shortcut (``CaretFollow/isTyping(_:held:)``).
+  /// through text or edits it, never a shortcut, nor a key or chord a Mac keeps for itself (``MacTyping``).
   var typed: () -> Void = {}
+  /// Told as input starts or stops reaching the other Mac, after the window is.
+  var routed: () -> Void = {}
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
   /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on
@@ -208,6 +210,7 @@ final class PaneInput {
     spaces.start()
     if wasControlling {
       controlChanged()
+      routed()
     }
   }
 
@@ -228,6 +231,7 @@ final class PaneInput {
     picture.input = nil
     if wasControlling {
       controlChanged()
+      routed()
     }
   }
 
@@ -282,6 +286,7 @@ final class PaneInput {
       letGo()
     }
     controlChanged()
+    routed()
   }
 
   // Changing what the tap catches keeps the tap; it goes only when nothing is caught, or the visit ends.
@@ -363,7 +368,7 @@ final class PaneInput {
 
   // A key that went is told where it is the person typing.
   private func tellTyping(_ key: Key) {
-    if CaretFollow.isTyping(.key(key), held: key.modifiers) {
+    if MacTyping.isTyping(key) {
       typed()
     }
   }

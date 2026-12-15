@@ -106,14 +106,16 @@ package enum SavingRule {
       quiet.map { "the screen sleeps \($0.components.seconds) s after" } ?? "the screen as the system keeps it"
     let steps = "at most \(cap.rawValue) pictures a second, \(screen)"
     let why = reason.map { "for \($0)" } ?? "for nothing"
+    // A device that doesn't say whether it is on power, as a Mac, is said to be on neither.
     let device = [
       "heat \(facts.heat) held at \(heat)",
       "Low Power Mode \(facts.lowPowerMode ? "on" : "off")",
-      facts.onPower ? "on power" : "on battery",
+      facts.onPower.map { $0 ? "on power" : "on battery" },
       facts.metered ? "metered" : "unmetered",
       "Low Data Mode \(facts.lowDataMode ? "on" : "off")",
       "Save Energy \(facts.saveEnergy ? "on" : "off")",
     ]
+    .compactMap(\.self)
     return "\(steps), \(why); \(device.joined(separator: ", "))"
   }
 }

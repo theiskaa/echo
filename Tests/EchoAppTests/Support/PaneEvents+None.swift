@@ -5,6 +5,7 @@ extension PaneEvents {
   static let none = PaneEvents(
     resized: { _ in },
     event: { _ in },
+    keepScale: { _ in },
     dragging: { _ in false },
     dragEnded: {},
     dropped: { _, _, _ in },

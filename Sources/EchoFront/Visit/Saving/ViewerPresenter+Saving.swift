@@ -2,7 +2,7 @@ import EchoUI
 
 /// What a visit shows of what the device saves: the mark beside its state, a leaf for the person's own modes and a
 /// thermometer for heat, the card the mark opens, with a line for each step that holds and Save Energy's switch, the
-/// note at the picture's foot, and the stats card's line. A Mac gives nothing to show, and shows none of them.
+/// note at the picture's foot, and the stats card's line. A Mac shows the stats card's line alone.
 extension ViewerPresenter {
   // A leaf reads as saving without naming a battery, which Low Data Mode has nothing to do with, and iOS shows Low
   // Power Mode's own battery in its status bar. A thermometer says the picture is slower for the device's sake.

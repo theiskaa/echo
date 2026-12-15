@@ -87,7 +87,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var transfer: CornerCardState?
   /// Whether files dragged over the picture would go there if let go: the picture's edge lights.
   public var dropping = false
-  /// The mark beside the state while the device saves; nil while it saves nothing, and on a Mac, which never does.
+  /// The mark beside the state while the device saves; nil while it saves nothing. A Mac's header draws none.
   public var saving: SavingMarkState?
   /// The card that mark opens; nil with no mark.
   public var savingCard: SavingCardState?

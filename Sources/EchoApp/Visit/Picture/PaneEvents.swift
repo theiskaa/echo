@@ -9,6 +9,9 @@ struct PaneEvents {
   var resized: (Viewport) -> Void
   /// What the person does on the pane: the control shortcut, and the card's Cancel.
   var event: (ViewerEvent) -> Void
+  /// Fit or 100% for the visit's next picture, as a zoom to type ends with the display or the picture it was of: kept,
+  /// never drawn now.
+  var keepScale: (ViewerScale) -> Void
   /// Files dragged over the picture, with whether they are over it; answers whether they would go there.
   var dragging: (Bool) -> Bool
   /// The drag left or ended.

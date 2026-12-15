@@ -69,9 +69,18 @@ package final class VisitSaving {
     // stream and so stops what watches the device.
     following = Task { [weak self] in
       for await reading in readings {
-        self?.read(reading)
+        guard let self else {
+          return
+        }
+        read(reading)
       }
     }
+  }
+
+  // Nothing watches the device once its owner goes.
+  isolated deinit {
+    following?.cancel()
+    cooling?.cancel()
   }
 
   /// Nothing watches the device from here, and no step down is waited for; the heat step held stays until the next

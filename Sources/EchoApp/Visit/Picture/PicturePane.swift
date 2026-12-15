@@ -55,14 +55,31 @@ final class PicturePane: NSView {
   /// Whether input that lands at a place goes to the other Mac now: false while another display is on its way, whose
   /// caret may still be of the one before; set once a visit runs here.
   var placesInput: () -> Bool = { true }
+  /// Whether the other Mac started the picture of the display asked for, drawn or not, so the focus it tells from now
+  /// is of that display; set once a visit runs here.
+  var startedAsked: () -> Bool = { true }
+  /// The newest focus heard while another display was on its way, once the other Mac started it: heard as its first
+  /// picture draws.
+  var heldFocus: Focus?
+  /// Whether a zoom to type given back waits to come back to Fit, as the visit refused it while it reconnects.
+  var fitWaits = false
+  /// Counts each choice of Fit or 100%, each display and each visit, so a change of scale asked for on a later turn
+  /// never lands after one of them.
+  var scaleTurn = 0
+  /// The return to Fit asked for on the next turn, while it waits.
+  var fitting: Task<Void, Never>?
+  // The size of what shows of the picture and of the picture itself, as last laid out: a change moves what follows
+  // the caret afresh.
+  private var laidOut: (shown: CGSize, picture: CGSize)?
   /// Whether Zoom to Type is on, as Settings says: turned off, a zoom to type that holds comes back to Fit.
   var zoomsToType = false {
     didSet {
       guard zoomsToType != oldValue else {
         return
       }
-      if !zoomsToType {
-        act(typing.zoomToTypeOff())
+      if !zoomsToType, typing.zoomToTypeOff() == .fit {
+        fitWaits = true
+        comeBackToFit()
       }
       tellFocus()
     }
@@ -109,6 +126,8 @@ final class PicturePane: NSView {
   ///   - noteHold: Waits out the time the control note holds.
   ///   - clock: What typing is timed on; the real clock unless a test says otherwise.
   ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
+  ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on,
+  ///     unless a test says otherwise.
   init(
     preferences: Preferences,
     leftOut: HiddenWindows,
@@ -116,7 +135,8 @@ final class PicturePane: NSView {
     window: PaneWindow,
     noteHold: Hold = Hold(),
     clock: any Clock<Duration> = ContinuousClock(),
-    reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
+    catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() }
   ) {
     self.leftOut = LeftOutWindow(leftOut)
     self.events = events
@@ -131,7 +151,8 @@ final class PicturePane: NSView {
       preferences: preferences,
       window: window.window,
       onToggle: { events.event(.toggleControl) },
-      controlChanged: window.controlChanged
+      controlChanged: window.controlChanged,
+      catchesKeys: catchesKeys
     )
     super.init(frame: .zero)
     scroller.contentView = CenteringClipView()
@@ -195,6 +216,9 @@ final class PicturePane: NSView {
   func end() {
     input.end()
     picture.pointerShape = .arrow
+    if typingDisplayChanged() {
+      scale = .fit
+    }
     chrome = nil
     typingStartsOver()
     note.pictureGone()
@@ -256,9 +280,9 @@ final class PicturePane: NSView {
 
   /// Takes the display shown: the picture's shape, for input, Fit and the viewport, which is reported if it changed.
   func show(display: DisplayInfo) {
-    if let shown = self.display, shown.id != display.id {
-      typing.displayChanged()
-      caretScroll.stop()
+    if let shown = self.display, shown.id != display.id, typingDisplayChanged() {
+      scale = .fit
+      picture.isScrolling = false
     }
     let reshaped = self.display?.pixelWidth != display.pixelWidth || self.display?.pixelHeight != display.pixelHeight
     self.display = display
@@ -275,7 +299,9 @@ final class PicturePane: NSView {
   /// where its menu bar is; the viewport is reported if it changed.
   func show(scale: ViewerScale) {
     if scale != self.scale, !choosingScale {
-      typing.chose(scale, in: typingRoom)
+      typing.chose(scale, sizes: typingSizes)
+      fitWaits = false
+      scaleTurn &+= 1
     }
     caretScroll.stop()
     self.scale = scale
@@ -338,11 +364,14 @@ final class PicturePane: NSView {
   ///
   /// - Parameter chrome: What to draw.
   func apply(_ chrome: ViewerChromeState) {
-    let wasControlling = self.chrome?.mode == .controlling
+    let wasChosen = self.chrome?.chosen == .controlling
     self.chrome = chrome
-    controlMoved(from: wasControlling)
+    controlMoved(from: wasChosen)
     let note = note.shows(over: chrome, hasScreen: takesScreen)
     input.route(chrome, covered: covered)
+    tellFocus()
+    comeBackToFit()
+    fenceMayHaveOpened()
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner {
       return
     }
@@ -376,6 +405,13 @@ final class PicturePane: NSView {
     roundCorners()
     if !inLiveResize {
       reportViewport()
+    }
+    let room = (shown: scroller.contentSize, picture: picture.frame.size)
+    if let laidOut, laidOut != room {
+      self.laidOut = room
+      roomChanged()
+    } else {
+      laidOut = room
     }
   }
 
@@ -432,6 +468,8 @@ final class PicturePane: NSView {
       let middle = CGPoint(x: shown.midX / max(before.width, 1), y: shown.midY / max(before.height, 1))
       picture.frame = NSRect(origin: .zero, size: size)
       picture.scroll(NSPoint(x: middle.x * size.width - shown.width / 2, y: middle.y * size.height - shown.height / 2))
+      laidOut = (scroller.contentSize, size)
+      roomChanged()
     }
     reportViewport()
   }

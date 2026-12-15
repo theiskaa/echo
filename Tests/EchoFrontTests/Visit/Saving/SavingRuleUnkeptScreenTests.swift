@@ -24,14 +24,15 @@ struct SavingRuleUnkeptScreenTests {
     }
   }
 
-  @Test("its log line says the system keeps its screen")
+  @Test("its log line says the system keeps its screen, and nothing of power where the device doesn't say")
   func logLine() {
     var facts = SavingFacts()
     facts.heat = .hot
+    facts.onPower = nil
     #expect(
       SavingRule.saving(facts, heat: .hot, quiet: nil).logLine
         == "at most 15 pictures a second, the screen as the system keeps it, for hot; heat hot held at hot, "
-        + "Low Power Mode off, on battery, unmetered, Low Data Mode off, Save Energy on"
+        + "Low Power Mode off, unmetered, Low Data Mode off, Save Energy on"
     )
   }
 }

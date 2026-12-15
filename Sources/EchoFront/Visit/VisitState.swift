@@ -259,6 +259,17 @@ struct VisitState {
     return drawn == (requested ?? watching.display?.id)
   }
 
+  /// Whether the Mac started the picture of the display asked for, drawn or not: a place it names from now is of that
+  /// display.
+  var startedAsked: Bool {
+    guard case .connected(let watching) = phase, let started = watching.stream?.display,
+      switchStarts.map({ watching.starts > $0 }) ?? true
+    else {
+      return false
+    }
+    return started == (requested ?? watching.display?.id)
+  }
+
   /// The Mac is paired from here on, so the code scanned is let go and a reconnect goes by its key. A visit opened
   /// with no key to expect is from here on the paired Mac's whose key let this device in, under the name that Mac
   /// gives itself.
