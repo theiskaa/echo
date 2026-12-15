@@ -1,9 +1,10 @@
-import EchoLink
 import Foundation
 import Testing
 
+@testable import EchoLink
+
 // Files read from the disk, as a source opens what is sent and a store what arrived: bytes up to the count asked, none
-// at the end.
+// at the end, nil when a read fails.
 struct FileReadDiskTests {
   // A folder of its own on the disk for one test, holding a file of these bytes and a folder; the caller removes it.
   private static func folder(_ bytes: Data) throws -> URL {
@@ -54,6 +55,15 @@ struct FileReadDiskTests {
     let store = FileStore.disk(at: root)
     let again = try #require(store.read(["a"]))
     #expect(Self.pieces(again) == [Data()])
+  }
+
+  @Test("a file open on the disk whose read fails gives nil, never the empty read of its end")
+  func readFails() throws {
+    let root = try Self.folder(Data("123456".utf8))
+    defer { try? FileManager.default.removeItem(at: root) }
+    // Open for writing alone, so every read of it fails.
+    let read = FileRead(try FileHandle(forWritingTo: root.appending(path: "a")))
+    #expect(Self.pieces(read) == [nil])
   }
 
   @Test("a file that arrived is read again up to the count asked, fewer at its end, and nothing past it")
