@@ -131,7 +131,7 @@ extension HostSession {
     for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
       let goes = { gate.offerGoes(since: stops) }
-      guard goes(), let copy = await posting.copied(true), goes() else {
+      guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
       // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.

@@ -127,13 +127,8 @@ extension Fetches {
           try? await pause(FileGrace.lingering)
           return .late
         }
-        // Whichever ends first of the read and the time given; what is left of the race is over.
-        while let next = await group.next() {
-          if case .cancelled = next {
-            continue
-          }
-          break
-        }
+        // Whichever ends first of the read, the time to answer and the time given; what is left of the race is over.
+        _ = await group.next()
       }
       group.cancelAll()
       return first
