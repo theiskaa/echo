@@ -103,6 +103,11 @@ final class PaneInput {
     }
   }
 
+  /// Whether a held key repeats now, on the clock its repeats are timed on.
+  var repeats: Bool {
+    repeater.repeats
+  }
+
   /// How a held key repeats: the other Mac's own, as it said.
   var pace: KeyRepeatPace {
     get { repeater.pace }

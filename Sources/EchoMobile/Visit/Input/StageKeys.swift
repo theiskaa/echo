@@ -131,6 +131,11 @@ final class StageKeys {
     Self.commandKeys.filter { held.isDown($0) }
   }
 
+  /// Whether a held key repeats now, on the keys' clock.
+  var repeats: Bool {
+    repeater.repeats
+  }
+
   /// How a held key repeats: the Mac's own, as it said.
   var pace: KeyRepeatPace {
     get { repeater.pace }
