@@ -321,6 +321,21 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("Caps Lock switched on is no key held, so a command from the menu named for the Mac goes and leaves it on")
+  func capsLockIsNoKeyHeld() throws {
+    let (routing, recorder, _) = try controlling()
+    routing.caught(try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock)), isPaste: false)
+    #expect(!routing.holdsKeys)
+    let sent = recorder.all.count
+    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    let undo = ChordMessages.messages(letter: "z", code: KeyCode.tab, modifiers: .command)
+    #expect(Array(recorder.all.dropFirst(sent)) == undo)
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: [.shift, .capsLock]))
+    routing.caught(shift, isPaste: false)
+    #expect(routing.holdsKeys)
+    routing.end()
+  }
+
   @Test("⌘W held on a Mac viewer goes once, never repeating to close one window after another, while ⇧→ repeats")
   func commandHeldGoesOnce() async throws {
     let (routing, recorder, clock) = try controlling()
