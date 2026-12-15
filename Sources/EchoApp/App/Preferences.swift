@@ -9,23 +9,22 @@ final class Preferences {
     static let shareThisMac = "shareThisMac"
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
-    static let saveEnergy = "saveEnergy"
     static let systemShortcuts = "systemShortcuts"
-    static let zoomsToType = "zoomsToType"
-    static let controlShortcut = "controlShortcut"
     static let setupDone = "setupDone"
     static let pairAgain = "pairAgain"
     static let listLost = "listLost"
     static let asked = "askedFor."
     static let guideMark = "guideMark"
     static let sidebarHidden = "sidebarHidden"
-    static let lastOpened = "lastOpened"
     static let updateCheck = "lastUpdateCheck"
     static let checksForUpdates = "checksForUpdates"
-    static let looks = "macLooks"
   }
 
   @ObservationIgnored private let defaults: PreferenceStore
+
+  /// The choices iOS keeps alike: when each Mac was last opened, the Macs' names and icons, Save Energy, Zoom to Type
+  /// and the control shortcut.
+  let shared: SharedPreferences
 
   /// Whether the saved choices couldn't be read as kept at launch, so some may read as a first launch's.
   let choicesUnread: Bool
@@ -59,7 +58,8 @@ final class Preferences {
   /// Whether Echo saves while this Mac is in Low Power Mode or its network in Low Data Mode: on unless the person
   /// turned it off.
   var saveEnergy: Bool {
-    didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) }
+    get { shared.saveEnergy }
+    set { shared.saveEnergy = newValue }
   }
 
   /// Whether ⌘Space, ⌘Tab and the like go to the other Mac while its window is key.
@@ -70,13 +70,14 @@ final class Preferences {
   /// Whether typing at Fit into text too small to read shows the other Mac at 100% about where the person types: off
   /// unless the person turned it on, as a Mac's window is often large enough at Fit.
   var zoomsToType: Bool {
-    didSet { defaults.set(zoomsToType, forKey: Key.zoomsToType) }
+    get { shared.zoomsToType }
+    set { shared.zoomsToType = newValue }
   }
 
   /// The shortcut that takes control and gives it back.
   var controlShortcut: ControlShortcut {
-    // One that can't be written is ⌘Esc again at the next launch; the shortcut chosen works meanwhile.
-    didSet { defaults.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
+    get { shared.controlShortcut }
+    set { shared.controlShortcut = newValue }
   }
 
   /// The permissions the person asked to allow, so a row still off says so in one line.
@@ -105,13 +106,14 @@ final class Preferences {
 
   /// When each Mac was last opened from this one, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
-    didSet { defaults.keep(moments: lastOpened, forKey: Key.lastOpened) }
+    get { shared.lastOpened }
+    set { shared.lastOpened = newValue }
   }
 
   /// The names and icons the person chose for this Mac and the others.
   var looks: MacLooks {
-    // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
-    didSet { defaults.keep(looks, forKey: Key.looks) }
+    get { shared.macLooks }
+    set { shared.macLooks = newValue }
   }
 
   /// Where the permission guide was, so it is picked up after Echo reopens; nil when no guide runs.
@@ -132,9 +134,7 @@ final class Preferences {
   init(_ defaults: PreferenceStore = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
     self.defaults = defaults
     let read = Self.read(defaults, saved: saved)
-    defaults.register([
-      Key.newMacsControl: true, Key.saveEnergy: true, Key.systemShortcuts: true, Key.checksForUpdates: true,
-    ])
+    defaults.register([Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
     switch read {
     case .read:
       choicesUnread = false
@@ -146,26 +146,16 @@ final class Preferences {
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
       choicesUnread = true
     }
+    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
-    saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
-    zoomsToType = defaults.bool(forKey: Key.zoomsToType)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
-    // One that no longer reads, or that is refused now, as one macOS or Echo's menus took since, is ⌘Esc.
-    let kept = macOSKeeps.union(ControlShortcut.macOSFallback)
-    controlShortcut =
-      defaults.kept(ControlShortcut.self, forKey: Key.controlShortcut)
-      .flatMap { $0.refusal(kept: kept, ownKeys: MenuKeys.chords) == nil ? $0 : nil }
-      ?? .standard
     setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
-    lastOpened = defaults.keptMoments(forKey: Key.lastOpened)
-    // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
-    looks = defaults.kept(forKey: Key.looks) ?? MacLooks()
     asked = Set(Permission.allCases.filter { defaults.bool(forKey: Key.asked + $0.rawValue) })
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)

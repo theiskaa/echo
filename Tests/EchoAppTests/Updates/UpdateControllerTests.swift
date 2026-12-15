@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoTestSupport
 import Foundation

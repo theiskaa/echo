@@ -31,6 +31,21 @@ extension PreferencesTests {
     #expect(SavedPreferences.differences(in: suite, saveEnergy: false, zoomsToType: true) == [])
   }
 
+  @Test("the choices both front ends keep are read from their file when the user defaults give back nothing")
+  func savedChoicesFromFile() throws {
+    let saved = try Self.saved([
+      "saveEnergy": false, "zoomsToType": true, "controlShortcut": SavedPreferences.controlShortcut,
+      "macLooks": SavedPreferences.macLooks, "lastOpened": SavedPreferences.lastOpened,
+    ])
+    defer { try? FileManager.default.removeItem(at: saved.deletingLastPathComponent()) }
+    let preferences = Preferences(PreferenceStore.inMemory(), saved: saved)
+    #expect(!preferences.saveEnergy)
+    #expect(preferences.zoomsToType)
+    #expect(preferences.controlShortcut == Self.savedShortcut)
+    #expect(preferences.looks == Self.savedLooks)
+    #expect(preferences.lastOpened == Self.savedOpened)
+  }
+
   @Test("a Mac with no choices kept starts with Save Energy on, Zoom to Type off and ⌘Esc, and reading writes nothing")
   func firstChoices() throws {
     let suite = try TestDefaults()

@@ -17,7 +17,7 @@ extension MobilePreferencesTests {
     #expect(preferences.controlShortcut == Self.savedShortcut)
     #expect(preferences.macLooks == Self.savedLooks)
     #expect(preferences.lastOpened == Self.savedOpened)
-    let kept = MobilePreferences.keptMacs(in: suite.defaults)
+    let kept = SharedPreferences.keptMacs(in: .live(suite.defaults))
     #expect(kept.looks == Self.savedLooks)
     #expect(kept.lastOpened == Self.savedOpened)
   }

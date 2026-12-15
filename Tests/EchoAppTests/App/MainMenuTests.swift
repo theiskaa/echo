@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoLink
 import EchoTestSupport
 import EchoUI
