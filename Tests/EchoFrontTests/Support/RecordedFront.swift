@@ -68,6 +68,8 @@ final class RecordedFront {
   @ObservationIgnored private(set) var tailnets: [TailnetHeard] = []
   /// This device's clipboard, which every input of every visit reads and writes.
   @ObservationIgnored let clipboard = FakeClipboard()
+  /// How many times a visit read ``facts``, as it does for each chrome it builds, the files drawn over it among them.
+  @ObservationIgnored private(set) var factsRead = 0
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -137,7 +139,10 @@ final class RecordedFront {
     return VisitFront(
       identity: identity,
       store: store,
-      facts: { [self] in facts },
+      facts: { [self] in
+        factsRead += 1
+        return facts
+      },
       opened: { [self] in record(.opened($0)) },
       dial: dialling ?? inTurn,
       rule: ReconnectRule(),

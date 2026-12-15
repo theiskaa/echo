@@ -10,6 +10,9 @@ package enum MacItemsPresenter {
     .find, .commandB, .closeWindow, .minimize, .hideApp, .quitApp, .screenshotToolbar,
   ]
 
+  // The commands as the menu names them, made once.
+  private static let commandItems = commands.map { MacItemsState.Command(command: $0, title: MacMenuWords.command($0)) }
+
   /// The menu's items.
   ///
   /// - Parameters:
@@ -48,7 +51,7 @@ package enum MacItemsPresenter {
       symbol: symbol,
       switchApps: MacMenuWords.switchApps,
       spotlight: MacMenuWords.spotlight,
-      commands: commands.map { MacItemsState.Command(command: $0, title: MacMenuWords.command($0)) },
+      commands: commandItems,
       sends: reason == nil,
       switchAppsSends: reason == nil && !keysDown.contains(KeyCode.tab),
       spotlightSends: reason == nil && !keysDown.contains(KeyCode.space),

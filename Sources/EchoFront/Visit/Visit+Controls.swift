@@ -20,25 +20,26 @@ extension Visit {
   }
 
   /// The way out, as the toolbar's button names it: "Disconnect", or "Cancel" before the Mac let this one in; nil once
-  /// the visit has ended.
+  /// the visit has ended. Read from what the window shows, so a menu checking it builds nothing.
   package var leaveTitle: String? {
-    current.trailing
+    shown?.chrome.trailing
   }
 
   /// Whether the items of the menu named for this visit's Mac reach it now, as a Mac's menu bar checks them, while the
   /// visit is under way: not while something covers the picture or input doesn't reach it otherwise, as with Settings
-  /// the key window, nor while a key that went to the Mac is still held.
+  /// the key window, nor while a key that went to the Mac is still held. Read from what the window shows, so a menu
+  /// checking its items builds nothing, with what covers the picture, the focus and the keys as they are now.
   ///
   /// - Parameters:
   ///   - reaches: Whether the person's input goes to the other Mac now, as the picture says.
   ///   - holding: Whether a key that went to the Mac is still held.
   /// - Returns: Whether they apply, and why not; nil without a visit under way.
   package func macAvailability(reaches: Bool, holding: Bool) -> MacItemsAvailability? {
-    guard macMenuName != nil else {
+    guard let shown, !shown.ended else {
       return nil
     }
     return MacItemsPresenter.availability(
-      viewer: state.menu(current),
+      viewer: state.menu(shown.chrome),
       recording: false,
       covered: covered,
       reaches: reaches,

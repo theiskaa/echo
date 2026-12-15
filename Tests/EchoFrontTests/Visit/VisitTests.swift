@@ -305,6 +305,27 @@ struct VisitTests {
     #expect(visit.macAvailability(reaches: false, holding: false)?.reason != MacMenuWords.covered)
   }
 
+  @Test("checking the Mac's items and the way out builds no chrome and no files, as the window shows them already")
+  func macItemsBuildNothing() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let read = front.factsRead
+    let paused = visit.macAvailability(reaches: true, holding: false)
+    let title = visit.leaveTitle
+    visit.cover(true)
+    let covered = visit.macAvailability(reaches: true, holding: false)
+    let held = visit.macAvailability(reaches: true, holding: true)
+    visit.cover(false)
+    let away = visit.macAvailability(reaches: false, holding: false)
+    #expect(front.factsRead == read)
+    #expect(paused?.reason == MacMenuWords.paused)
+    #expect(title == ViewerWords.disconnect)
+    #expect(covered?.reason == MacMenuWords.covered)
+    #expect(held?.reason == MacMenuWords.covered)
+    #expect(away?.reason == MacMenuWords.paused)
+  }
+
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")
   func scanned() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
