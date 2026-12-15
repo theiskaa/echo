@@ -17,8 +17,8 @@ public struct ViewerOverlay: View {
   let headInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
-  /// How far above the picture's foot a note over the corner card stands, where the card is measured.
-  let overCard: CGFloat
+  /// How far above the picture's foot the corner card's top stands, where the card is measured.
+  let cardTop: CGFloat?
 
   /// Creates the overlay.
   ///
@@ -46,7 +46,7 @@ public struct ViewerOverlay: View {
     self.footInset = footInset
     self.headInset = headInset
     self.drawsRing = drawsRing
-    overCard = CornerCardLayout.overCard(top: cardTop)
+    self.cardTop = cardTop
   }
 
   // The ring coming in at once with control, never holding it back, as control starts at once; going out quicker.
@@ -146,13 +146,13 @@ public struct ViewerOverlay: View {
       .opacity(showsControlNote ? 1 : 0)
       .accessibilityHidden(!showsControlNote)
       .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-      .padding(.bottom, state.controlNoteFoot(overCard: overCard))
+      .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
       if let note = state.note {
         chip(height: ControlLayout.noteChip) {
           Text(note)
             .font(Typography.small)
         }
-        .padding(.bottom, state.noteRaised ? overCard : Spacing.m)
+        .padding(.bottom, state.noteRaised ? CornerCardLayout.overCard(top: cardTop) : Spacing.m)
         .transition(.opacity)
       }
     }

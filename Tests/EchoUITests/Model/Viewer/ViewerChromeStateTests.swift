@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import EchoUI
@@ -42,19 +43,27 @@ struct ViewerChromeStateTests {
     #expect(!chrome.showsRing(drawn: true))
   }
 
-  @Test("the note of control keeps the picture's foot under it while alone, and rises over the corner card or a note")
+  @Test("the note of control keeps the picture's foot under it while alone, and rises over a measured card or a note")
   func controlNoteFoot() {
-    let overCard = ViewerLayout.noteOverCard
+    let cardTop: CGFloat = 90
     var chrome = PreviewStates.controlling
     chrome.note = nil
     chrome.transfer = nil
-    #expect(chrome.controlNoteFoot(overCard: overCard) == MainLayout.hintBottom)
+    #expect(chrome.controlNoteFoot(cardTop: cardTop) == MainLayout.hintBottom)
     chrome.transfer = PreviewStates.sendingOne
-    #expect(chrome.controlNoteFoot(overCard: overCard) == overCard)
+    #expect(chrome.controlNoteFoot(cardTop: cardTop) == cardTop + Spacing.s)
     chrome.note = "Copied"
-    #expect(chrome.controlNoteFoot(overCard: overCard) == Spacing.s)
+    #expect(chrome.controlNoteFoot(cardTop: cardTop) == Spacing.s)
     chrome.transfer = nil
-    #expect(chrome.controlNoteFoot(overCard: overCard) == Spacing.s)
+    #expect(chrome.controlNoteFoot(cardTop: cardTop) == Spacing.s)
     #expect(MainLayout.hintBottom != Spacing.s)
+  }
+
+  @Test("on a Mac, whose card isn't measured, the note of control stands where it always has over the card")
+  func controlNoteFootOnAMac() {
+    var chrome = PreviewStates.controlling
+    chrome.note = nil
+    chrome.transfer = PreviewStates.sendingOne
+    #expect(chrome.controlNoteFoot(cardTop: nil) == Spacing.s)
   }
 }

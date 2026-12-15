@@ -96,9 +96,7 @@ public struct CornerCard: View {
         .foregroundStyle(Palette.acting)
     case .going:
       if let progress = state.progress {
-        ProgressView(value: progress)
-          .progressViewStyle(.circular)
-          .controlSize(.mini)
+        ProgressRing(value: progress)
       } else {
         ProgressView()
           .controlSize(.mini)
