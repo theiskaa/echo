@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 import EchoUI
 import EchoWire
 import Foundation
@@ -110,11 +111,11 @@ nonisolated enum RowShortcutRules {
   }
 
   // What a shortcut of a character does that cuts the person off from the Mac, as the Mac's layout types it.
-  private static func cutOff(_ shortcut: RowShortcut) -> TextSending.CutOff? {
+  private static func cutOff(_ shortcut: RowShortcut) -> CutOff? {
     guard case .character(let character) = shortcut.key else {
       return nil
     }
-    return TextSending.cutsOff(typing: String(character), with: shortcut.modifiers)
+    return CommittedText.cutsOff(typing: String(character), with: shortcut.modifiers)
   }
 
   // F5, which VoiceOver turns on and off with ⌘.

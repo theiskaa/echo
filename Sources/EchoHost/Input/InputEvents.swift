@@ -13,8 +13,6 @@ enum InputEvents {
   static let textPiece = 20
   // The four arrow keys, as macOS numbers them.
   private static let arrows = Set([kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow].map { UInt16($0) })
-  // The modifiers that lock this Mac with Q, or log out of it.
-  private static let cutOffs: [Modifiers] = [[.control, .command], [.shift, .command], [.option, .shift, .command]]
   // What a keyboard's arrow carries as it is pressed, beside the modifiers held.
   private static let arrowFlags: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
 
@@ -54,7 +52,7 @@ enum InputEvents {
     guard text.count == 1, let character = text.first, let found = table.key(for: character, held: held) else {
       return Self.text(text, source: source)
     }
-    guard !(cutOffs.contains(found.modifiers.intersection(.chord)) && table.isQ(found.code)) else {
+    guard !(CutOff.withQ(found.modifiers) != nil && table.isQ(found.code)) else {
       return []
     }
     return [true, false].compactMap { down in

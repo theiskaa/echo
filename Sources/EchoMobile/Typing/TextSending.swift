@@ -2,19 +2,9 @@ import EchoFront
 import EchoUI
 import EchoWire
 
-/// Committed text as it goes to the Mac: a line break as Return between two texts, a carriage return with or without a
-/// line feed as one Return, a tab as Tab, other controls dropped, as text can't carry them, and text longer than one
-/// message carries in several, cut between characters; and the one character that never goes, as with the modifiers
-/// down it would lock the Mac or log out of it. Pure.
+/// The typing strip's text as it goes to the Mac: what keeps a draft from going as the text it shows, and text that
+/// goes with nothing held there (``CommittedText`` cuts it into its parts). Pure.
 nonisolated enum TextSending {
-  /// One part of the text.
-  enum Part: Equatable {
-    /// Text, as one message.
-    case text(TypedText)
-    /// A key pressed, Return or Tab.
-    case key(UInt16)
-  }
-
   /// What keeps a draft from going as text alone: a key it would press that the person didn't choose, or a character
   /// that would be lost on the way.
   enum Problem: Equatable {
@@ -28,38 +18,6 @@ nonisolated enum TextSending {
     case unsendable
   }
 
-  /// What a chord does that cuts the person off from the Mac.
-  enum CutOff: Equatable, Sendable {
-    /// ⌃⌘Q: the Mac's screen locks, and Echo can't unlock it from here.
-    case locks
-    /// ⇧⌘Q or ⌥⇧⌘Q: the Mac logs out, which ends Echo there.
-    case logsOut
-  }
-
-  // The chords that lock the Mac or log out of it, with Q.
-  private static let cutOffs: [(modifiers: Modifiers, cut: CutOff)] = [
-    ([.control, .command], .locks), ([.shift, .command], .logsOut), ([.option, .shift, .command], .logsOut),
-  ]
-
-  /// What one character typed with `held` would do if it cut the person off: the shared Mac types one character with
-  /// a modifier held as the key that types it there, with ⇧ for a capital, so "q" in either case is Q on any layout. A
-  /// character outside ASCII may be Q only on a Mac whose layout has no Latin letters, which only the shared Mac knows,
-  /// and it posts nothing for one that is.
-  ///
-  /// - Parameters:
-  ///   - text: The text typed.
-  ///   - held: The modifiers down on the Mac: the row's latches and a hardware keyboard's.
-  /// - Returns: What it would do; nil for a chord that cuts nothing off, or text that isn't "q".
-  static func cutsOff(typing text: String, with held: Modifiers) -> CutOff? {
-    let chord: Modifiers
-    switch text {
-    case "q": chord = held
-    case "Q": chord = held.union(.shift)
-    default: return nil
-    }
-    return cutOffs.first { $0.modifiers == chord.intersection(.chord) }?.cut
-  }
-
   /// What keeps a draft from going as the text it shows, the first found; nil for text that goes whole, with no key
   /// pressed partway and nothing lost.
   ///
@@ -67,7 +25,7 @@ nonisolated enum TextSending {
   /// - Returns: The problem, if any.
   static func problem(_ draft: String) -> Problem? {
     for character in draft {
-      switch key(character) {
+      switch CommittedText.key(character) {
       case KeyCode.returnKey: return .lineBreak
       case KeyCode.tab: return .tab
       default: break
@@ -84,41 +42,6 @@ nonisolated enum TextSending {
 
   // What text holds in place of a picture or another object inside it.
   private static let objectReplacement: Character = "\u{FFFC}"
-
-  /// The parts, in order.
-  ///
-  /// - Parameter text: Committed text.
-  /// - Returns: Its parts.
-  static func parts(_ text: String) -> [Part] {
-    var parts: [Part] = []
-    var run = ""
-    var bytes = 0
-    func flush() {
-      if let typed = TypedText(run) {
-        parts.append(.text(typed))
-      }
-      run = ""
-      bytes = 0
-    }
-    for character in text {
-      if let key = key(character) {
-        flush()
-        parts.append(.key(key))
-        continue
-      }
-      guard TypedText(String(character)) != nil else {
-        continue
-      }
-      let size = character.utf8.count
-      if bytes + size > TypedText.longest {
-        flush()
-      }
-      run.append(character)
-      bytes += size
-    }
-    flush()
-    return parts
-  }
 
   /// Text that goes with nothing held on the Mac, a fix of what was sent or longer text, as the messages that type it:
   /// the modifiers held there come up first, each with those left after it, then each Delete and each part with none,
@@ -151,7 +74,7 @@ nonisolated enum TextSending {
       left.insert(key.modifier)
       downs += press(key.code, down: true, left)
     }
-    let typed = (Array(repeating: Part.key(KeyCode.delete), count: deletes) + parts(text))
+    let typed = (Array(repeating: CommittedText.Part.key(KeyCode.delete), count: deletes) + CommittedText.parts(text))
       .flatMap { part -> [InputMessage] in
         switch part {
         case .key(let code):
@@ -162,15 +85,6 @@ nonisolated enum TextSending {
         }
       }
     return ups + typed + downs
-  }
-
-  /// The key a character is pressed as, if it is one: Return or Tab.
-  static func key(_ character: Character) -> UInt16? {
-    switch character {
-    case "\n", "\r", "\r\n": KeyCode.returnKey
-    case "\t": KeyCode.tab
-    default: nil
-    }
   }
 
   // A modifier key going down or up, with the modifiers down after it.

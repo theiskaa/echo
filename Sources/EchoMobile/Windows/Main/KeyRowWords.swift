@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 import EchoUI
 import Foundation
 
@@ -147,7 +148,7 @@ nonisolated enum KeyRowWords {
   ///   - keys: The modifiers on, as macOS writes them: "⌃⌘".
   ///   - mac: The Mac's name.
   /// - Returns: The tip's words.
-  static func cutOff(_ cut: TextSending.CutOff, keys: String, mac: String) -> String {
+  static func cutOff(_ cut: CutOff, keys: String, mac: String) -> String {
     switch cut {
     case .locks:
       String(

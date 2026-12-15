@@ -33,7 +33,7 @@ extension StageInput {
     }
     // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
     if hold.line, !buffer.secret, text.count == 1, let character = text.first,
-      TextSending.key(character) == KeyCode.returnKey
+      CommittedText.key(character) == KeyCode.returnKey
     {
       if buffer.marked == nil, hold.note == nil {
         sendTyped(returning: false)
@@ -239,7 +239,7 @@ extension StageInput {
     for item in sent {
       switch item {
       case .typed(let character):
-        if let code = TextSending.key(character) {
+        if let code = CommittedText.key(character) {
           keys.typeKey(code)
         } else if let text = TypedText(String(character)) {
           go(text)
@@ -264,7 +264,7 @@ extension StageInput {
   // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
   private func plainly(deletes: Int, _ text: String) {
     keys.row { $0.interrupt(held: $1) }
-    let pressed = text.compactMap(TextSending.key)
+    let pressed = text.compactMap(CommittedText.key)
     keys.textGoes(pressing: Set(deletes > 0 ? pressed + [KeyCode.delete] : pressed))
     for message in TextSending.plainly(deletes: deletes, text, holding: macModifiers, keys: keys.heldCodes) {
       send(message)
@@ -276,7 +276,7 @@ extension StageInput {
   private func go(_ text: TypedText) {
     keys.row { $0.interrupt(held: $1) }
     let down = pressing()
-    if let cut = TextSending.cutsOff(typing: text.text, with: down) {
+    if let cut = CommittedText.cutsOff(typing: text.text, with: down) {
       events.cutOff(cut, down)
       return
     }

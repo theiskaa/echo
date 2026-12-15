@@ -1,3 +1,4 @@
+import EchoLink
 import EchoUI
 import EchoWire
 
@@ -16,7 +17,7 @@ struct StageEvents {
   /// A press on the picture while something covers it, so the list of Macs over it can go.
   var uncover: () -> Void
   /// A character typed that wasn't sent, as with the modifiers down it would lock the Mac or log out of it.
-  var cutOff: (TextSending.CutOff, Modifiers) -> Void
+  var cutOff: (CutOff, Modifiers) -> Void
   /// Whether the Mac's focus is wanted, as the stage starts or stops wanting it.
   var focusWanted: (Bool) -> Void = { _ in }
   /// No picture drew though the Mac was asked for it again, a few times, so the visit says it can't show it.

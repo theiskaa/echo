@@ -1,3 +1,5 @@
+import EchoFront
+
 /// The text the on-screen keyboard reads and writes through the stage's text input, counted in UTF-16 units as UIKit
 /// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
 /// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
@@ -327,7 +329,7 @@ nonisolated struct TypingBuffer: Equatable {
     }
     if secret {
       tail = ""
-    } else if let last = string.lastIndex(where: { TextSending.key($0) != nil }) {
+    } else if let last = string.lastIndex(where: { CommittedText.key($0) != nil }) {
       changedItself = true
       tail = String(string[string.index(after: last)...])
     } else {
