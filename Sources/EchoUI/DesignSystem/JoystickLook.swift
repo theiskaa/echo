@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// How the keys row draws its arrows' joystick (``ArrowJoystick``), as shares of the round well's width, so it draws
-/// alike at every text size: on the key, and on the dial that stands above the thumb while one holds it. Each arrowhead
-/// is a solid triangle pointing out, its tip short of the well's edge; the dot sits at the middle and leans toward the
-/// arrow going; an arc on the edge beside that arrow, between its tip and the edge, marks it.
+/// How the keys row draws its arrows' joystick on the dial that stands above the thumb while one holds the key
+/// (``ArrowJoystick``), as shares of the dial's round well's width, so it draws alike at every text size. Each
+/// arrowhead is a solid triangle pointing out, its tip short of the well's edge; the dot sits at the middle and leans
+/// toward the arrow going; an arc on the edge beside that arrow, between its tip and the edge, marks it.
 struct JoystickLook: Equatable {
   /// From the well's edge in to an arrowhead's tip.
   let headTip: CGFloat
@@ -27,26 +27,6 @@ struct JoystickLook: Equatable {
   let arc: CGFloat
   /// The arc's thickness.
   let arcWidth: CGFloat
-  /// Whether it draws its own well, the key's glass; the dial's glass is the dial's well.
-  let well: Bool
-
-  /// On the key, a well 30 pt across at the default text size, the size of a key's highlight: arrowheads 5.4 by 3.6 pt,
-  /// as small as reads as solid beside the row's 17 pt symbols, 3.6 pt in from the edge; a dot 7.8 pt across, which
-  /// leans 1.5 pt toward the arrow going, and follows a finger 3.6 pt at most, stopping short of the arrowhead.
-  static let key = JoystickLook(
-    headTip: 0.12,
-    headWidth: 0.18,
-    headDepth: 0.12,
-    headInk: 0.85,
-    dot: 0.26,
-    lean: 0.05,
-    travel: 0.12,
-    dotRing: 0.03,
-    dotShadow: 0.03,
-    arc: 0.44,
-    arcWidth: 0.04,
-    well: true
-  )
 
   /// On the dial, 132 pt across at the default text size: arrowheads 20 by 12 pt, the size of a glyph on the row, so
   /// the arrow going reads at a glance; those not going quieter than the key's, so the lit one leads; a dot 36 pt
@@ -62,17 +42,12 @@ struct JoystickLook: Equatable {
     dotRing: 0.02,
     dotShadow: 0.03,
     arc: 0.44,
-    arcWidth: 0.035,
-    well: false
+    arcWidth: 0.035
   )
 
   /// How far round from its arrow's way the arc reaches either side: just short of an eighth of a turn, so it holds its
   /// arrow's whole side of the well and stops short of the diagonals.
   static let arcSpread = Angle.degrees(44)
-  /// Where the well's fill is lightest, a little above its middle, as light falls on glass from above.
-  static let wellLight = UnitPoint(x: 0.5, y: 0.4)
-  /// The well's edge, a hairline as the row's glass has.
-  static let rim: CGFloat = 1
   /// An arrowhead's ink under Increase Contrast, whatever the look: the label colour at full strength.
   static let contrastHeadInk = 1.0
   /// The ring round the dot, of the accent.
@@ -117,8 +92,7 @@ struct JoystickLook: Equatable {
       dotRing: dotRing,
       dotShadow: dotShadow,
       arc: arc,
-      arcWidth: arcWidth,
-      well: well
+      arcWidth: arcWidth
     )
   }
 

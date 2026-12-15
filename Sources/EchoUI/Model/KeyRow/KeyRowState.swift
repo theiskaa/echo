@@ -1,5 +1,5 @@
 /// The keys row as it shows over the bottom of the Mac's picture while the person controls it: the person's keys in a
-/// left card and a middle, the shortcut keys More swaps into the middle in their place, the right card's keys, which
+/// left card and a middle, the shortcut keys More swaps into the middle in their place, the right side's keys, which
 /// the row lays out at its width (``KeyRowFit``), and whether its keys send.
 public struct KeyRowState: Equatable, Sendable {
   /// Every key it can show, each as it shows, looked up by its key.
@@ -8,8 +8,9 @@ public struct KeyRowState: Equatable, Sendable {
   public var left: [KeyRowKey]
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
-  /// The right card's keys, which stay at the row's trailing end: More, the arrows as their joystick unless hidden, and
-  /// the on-screen keyboard's key.
+  /// The right side's keys, in order, which stay in view: More, which stands at the keys' card's end, the tools' card's
+  /// keys, the arrows' joystick unless hidden, and the on-screen keyboard's key, in a circle of its own at the row's
+  /// end (``KeyRowSide``).
   public var right: [KeyRowKey]
   /// The shortcut keys: the person's favorites, in their order, then All Keys.
   public var shortcuts: [KeyRowKey]

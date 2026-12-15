@@ -5,25 +5,23 @@ import Testing
 @testable import EchoUI
 
 struct JoystickLookTests {
-  @Test("an arrowhead stands inside the well and clear of the dot however far the dot leans, on the key and the dial")
+  @Test("an arrowhead stands inside the well and clear of the dot however far the dot leans, on the dial")
   func headsClear() {
-    for look in [JoystickLook.key, .dial] {
-      let well = CGRect(x: 0, y: 0, width: 100, height: 100)
-      let head = look.head(toward: .zero, in: well)
-        .boundingRect
-      let dotEdge = 50 + look.dot * 100 / 2 + max(look.lean, look.travel) * 100
-      #expect(head.maxX < well.maxX)
-      #expect(head.minX > dotEdge)
-    }
+    let look = JoystickLook.dial
+    let well = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let head = look.head(toward: .zero, in: well)
+      .boundingRect
+    let dotEdge = 50 + look.dot * 100 / 2 + max(look.lean, look.travel) * 100
+    #expect(head.maxX < well.maxX)
+    #expect(head.minX > dotEdge)
   }
 
-  @Test("the arc beside the arrow going runs between its arrowhead's tip and the well's edge, on the key and the dial")
+  @Test("the arc beside the arrow going runs between its arrowhead's tip and the well's edge, on the dial")
   func arcBetween() {
-    for look in [JoystickLook.key, .dial] {
-      let tip = 1.0 / 2 - look.headTip
-      #expect(look.arc - look.arcWidth / 2 >= tip)
-      #expect(look.arc + look.arcWidth / 2 <= 1.0 / 2)
-    }
+    let look = JoystickLook.dial
+    let tip = 1.0 / 2 - look.headTip
+    #expect(look.arc - look.arcWidth / 2 >= tip)
+    #expect(look.arc + look.arcWidth / 2 <= 1.0 / 2)
   }
 
   @Test("the knob follows the finger the way it went, as far as it went, and stops at the rim")
@@ -50,7 +48,7 @@ struct JoystickLookTests {
 
   @Test("the dot follows the knob along its travel, and stays at the middle under Reduce Motion")
   func following() {
-    let look = JoystickLook.key
+    let look = JoystickLook.dial
     let right = look.following(CGSize(width: 1, height: 0), side: 100)
     #expect(abs(right.width - look.travel * 100) < 0.001)
     #expect(look.following(CGSize(width: 1, height: 0), side: 100, moves: false) == .zero)
@@ -72,11 +70,9 @@ struct JoystickLookTests {
     #expect(JoystickLook.dial.leaning(toward: .zero, side: 100, moves: false) == .zero)
   }
 
-  @Test("under Increase Contrast every arrowhead is drawn at full strength, on the key and the dial")
+  @Test("under Increase Contrast every arrowhead is drawn at full strength on the dial")
   func contrasted() {
-    for look in [JoystickLook.key, .dial] {
-      #expect(look.headInk < 1)
-      #expect(look.contrasted.headInk == 1)
-    }
+    #expect(JoystickLook.dial.headInk < 1)
+    #expect(JoystickLook.dial.contrasted.headInk == 1)
   }
 }

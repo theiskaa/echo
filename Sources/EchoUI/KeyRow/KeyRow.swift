@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
-/// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys', and the
-/// tools'. Every key takes one cell, its face in one box, with room round its circle. Where every card fits they stand
-/// together, centred; where they don't, the side cards stand at the ends and the middle between them scrolls, never
-/// squeezed (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle
-/// taking room for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
+/// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys' with More
+/// fixed at its end, and the tools', then the on-screen keyboard's key in a round glass of its own, as tall as the
+/// cards and on their centre line. Every key takes one cell, its face in one box, with room round its circle. Where
+/// every card fits they stand together, centred, the keys from their card's start; where they don't, the side cards
+/// stand at the ends and the middle's keys between them scroll under a fade before More, never squeezed
+/// (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle taking room
+/// for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
 /// (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's
 /// commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own
 /// room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other
@@ -115,32 +117,46 @@ struct KeyRow<Strip: View>: View {
       }
   }
 
-  // The three cards: together and centred where they fit, else across the width with the middle scrolling. The
-  // middle's card is as wide as its longer page, the person's keys or the shortcut keys.
+  // The cards and the circle: together and centred where they fit, else across the width with the middle's keys
+  // scrolling. The middle's card is as wide as its longer page, the person's keys or the shortcut keys, and More.
   private func cards(_ layout: KeyRowFit.Layout) -> some View {
-    let marked = state.marksMore
-    return HStack(spacing: KeyRowLayout.cardGap) {
+    HStack(spacing: KeyRowLayout.cardGap) {
       if !layout.left.isEmpty {
-        card(layout.left, layout: layout, marked: marked, id: .left)
+        card(layout.left, layout: layout, id: .left)
       }
       if layout.scrolls {
-        // What the middle leaves stands after it, with no second gap, so the cards take the width exactly.
-        KeyRowMiddle(layout: layout, state: state, corner: corner, send: send)
-          .id(layout.middle)
-          .opacity(arrowsHeld ? KeyRowLayout.dimmedWhileHeld : 1)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      } else if layout.slots > .zero {
-        middle(layout, marked: marked)
+        // Its cells share the room the side cards leave, so the cards take the width exactly.
+        KeyRowMiddle(
+          layout: layout,
+          state: state,
+          corner: corner,
+          dimmed: arrowsHeld,
+          send: send
+        ) {
+          fixed(layout)
+        }
+        .id(layout.middle)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else if layout.middleCells > .zero {
+        middle(layout)
       }
-      card(layout.right, layout: layout, marked: marked, id: .right)
+      if !layout.right.isEmpty {
+        card(layout.right, layout: layout, id: .right)
+      }
+      if let circle = layout.circle {
+        key(circle, width: side)
+          .padding(KeyRowLayout.padding)
+          .glassCard(radius: corner)
+          .modifier(KeyRowGlassMark(id: .circle))
+      }
     }
     .frame(maxWidth: .infinity)
   }
 
-  private func card(_ keys: [KeyRowKey], layout: KeyRowFit.Layout, marked: Bool, id: KeyRowGlassID) -> some View {
+  private func card(_ keys: [KeyRowKey], layout: KeyRowFit.Layout, id: KeyRowGlassID) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: layout.cell, marked: marked)
+        key(each, width: layout.cell)
       }
     }
     .padding(KeyRowLayout.padding)
@@ -148,46 +164,50 @@ struct KeyRow<Strip: View>: View {
     .modifier(KeyRowGlassMark(id: id))
   }
 
-  // The middle's card where every key fits: the page showing, centred in room for the longer, swapping in place.
-  private func middle(_ layout: KeyRowFit.Layout, marked: Bool) -> some View {
-    ZStack {
-      page(layout.page(swapped: false), cell: layout.cell, marked: marked)
-        .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
-      page(layout.page(swapped: true), cell: layout.cell, marked: marked)
-        .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
+  // The middle's card where every key fits: the page showing in room for the longer, swapping in place, from the
+  // card's start where More stands at its end, else centred; then More.
+  private func middle(_ layout: KeyRowFit.Layout) -> some View {
+    let alignment: Alignment = layout.fixed.isEmpty ? .center : .leading
+    return HStack(spacing: .zero) {
+      ZStack(alignment: alignment) {
+        page(layout.page(swapped: false), cell: layout.cell)
+          .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
+        page(layout.page(swapped: true), cell: layout.cell)
+          .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
+      }
+      .frame(width: CGFloat(layout.slots) * layout.cell, alignment: alignment)
+      fixed(layout)
     }
-    .frame(width: CGFloat(layout.slots) * layout.cell)
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
     .modifier(KeyRowGlassMark(id: .middle))
   }
 
-  // A page of the middle's keys, centred where it is the shorter.
-  private func page(_ keys: [KeyRowKey], cell: CGFloat, marked: Bool) -> some View {
+  // The keys fixed at the middle card's end: More.
+  private func fixed(_ layout: KeyRowFit.Layout) -> some View {
+    ForEach(layout.fixed, id: \.self) { each in
+      key(each, width: layout.cell)
+    }
+  }
+
+  // A page of the middle's keys.
+  private func page(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: cell, marked: marked)
+        key(each, width: cell)
       }
     }
   }
 
   // A key on a card; All Keys opens the list of every key from itself.
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, marked: Bool) -> some View {
+  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
     if let cap = state.caps([key])
       .first
     {
       face(cap, width: width)
         .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
-        .overlay(alignment: .topTrailing) {
-          if key == .more, marked {
-            Circle()
-              .fill(Color.accentColor)
-              .frame(width: KeyRowLayout.moreDot, height: KeyRowLayout.moreDot)
-              .padding(KeyRowLayout.moreDotInset)
-              .accessibilityHidden(true)
-          }
-        }
+        .modifier(KeyRowDot(shows: key == .more && state.marksMore))
     }
   }
 
@@ -239,6 +259,20 @@ extension KeyRow where Strip == EmptyView {
       ForEach([1357, 728, 377], id: \.self) { width in
         KeyRow(state: PreviewStates.keyRow) { _ in }
           .frame(width: CGFloat(width))
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+
+  #Preview("At a phone's width without and with a hardware keyboard, at the default and the largest text") {
+    VStack(spacing: Spacing.l) {
+      ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
+        ForEach([PreviewStates.keyRow, PreviewStates.keyRowHardware], id: \.right) { row in
+          KeyRow(state: row) { _ in }
+            .frame(width: 386)
+        }
+        .dynamicTypeSize(size)
       }
     }
     .padding(Spacing.l)

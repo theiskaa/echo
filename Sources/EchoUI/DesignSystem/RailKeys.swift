@@ -2,10 +2,11 @@
 /// row's left card and middle, each cell with the shortcut key More swaps into its place (``RailCell``), in the row's
 /// order, two to a line, room left for the longer of the two pages; then its last line, which stays in view where the
 /// lines above it scroll, More and, beside it, All Keys while the shortcut keys show, so a swap never moves More and
-/// All Keys never scrolls away; and under it the tools' card, the arrows' joystick and the on-screen keyboard's key,
-/// the keyboard's on the screen's edge side, the joystick toward the picture. Pure.
+/// All Keys never scrolls away; under it the tools' card, the arrows on the screen's edge side and any key placed
+/// beside them toward the picture; and at the foot the on-screen keyboard's key in a circle of its own, as the row
+/// places them (``KeyRowSide``). Pure.
 enum RailKeys {
-  /// The rail's two cards.
+  /// The rail's cards and its circle.
   struct Cards: Equatable {
     /// The keys' card, line by line, two to a line, the last alone where the count is odd.
     var keys: [[RailCell]]
@@ -14,6 +15,8 @@ enum RailKeys {
     var pinned: [RailCell]
     /// The tools' card, across.
     var tools: [KeyRowKey]
+    /// The key in a circle of its own at the rail's foot, the on-screen keyboard's; nil without it.
+    var circle: KeyRowKey?
   }
 
   /// The cards for a row's keys.
@@ -22,17 +25,18 @@ enum RailKeys {
   ///   - left: The row's left card's keys.
   ///   - middle: The row's middle's keys.
   ///   - shortcuts: The shortcut keys More swaps into the middle's place.
-  ///   - right: The row's right card's keys.
-  ///   - side: Which side of the page the rail stands on.
+  ///   - right: The row's right side's keys.
+  ///   - stand: Which side of the page the rail stands on.
   /// - Returns: The cards.
   static func cards(
     left: [KeyRowKey],
     middle: [KeyRowKey],
     shortcuts: [KeyRowKey] = [],
     right: [KeyRowKey],
-    side: StageStand.Side
+    side stand: StageStand.Side
   ) -> Cards {
-    let more = right.contains(.more)
+    let side = KeyRowSide(right)
+    let more = !side.fixed.isEmpty
     let pinsAllKeys = more && shortcuts.last == .allKeys
     let favorites = pinsAllKeys ? Array(shortcuts.dropLast()) : shortcuts
     let room = left.count + max(middle.count, favorites.count)
@@ -48,7 +52,11 @@ enum RailKeys {
     let lines = starts.map { start in
       Array(keys[start..<min(start + RailLayout.columns, keys.count)])
     }
-    let tools = right.filter { $0 != .more }
-    return Cards(keys: lines, pinned: pinned, tools: side == .leading ? tools.reversed() : tools)
+    return Cards(
+      keys: lines,
+      pinned: pinned,
+      tools: stand == .leading ? side.tools.reversed() : side.tools,
+      circle: side.circle
+    )
   }
 }

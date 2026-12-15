@@ -131,7 +131,7 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var parts: [Part]
   /// "Right".
   public var rightTitle: String
-  /// More, which stays in the right card.
+  /// More, which stays in view at the keys' end.
   public var more: Row
   /// The switch that shows or hides the arrows.
   public var arrows: SwitchRowState

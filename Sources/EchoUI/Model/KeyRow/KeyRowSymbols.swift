@@ -37,8 +37,8 @@ public enum KeyRowSymbols {
   static let solid = "square.fill"
   /// More, which swaps the middle's keys for the shortcut keys: four squares, as a grid of more keys.
   static let more = "square.grid.2x2"
-  /// The arrows' joystick in the Large Content Viewer, which shows a symbol: a ring, a dot at its middle and an
-  /// arrowhead toward each edge. The key itself is drawn (``ArrowJoystick``).
+  /// The arrows' joystick, on its key and in the Large Content Viewer: a ring, a dot at its middle and an arrowhead
+  /// toward each edge.
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
   /// Paste: a clipboard drawn in outline, as light as the row's other symbols.
   public static let paste = "clipboard"

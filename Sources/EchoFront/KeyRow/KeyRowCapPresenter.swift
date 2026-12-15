@@ -2,10 +2,11 @@ import EchoUI
 
 /// The keys row's keys as they show, on the row, in the list of every key, on the panel of the Mac's commands and in
 /// Customize Keys: the person's keys card by card, each key's face, its VoiceOver words and, for a modifier, its latch;
-/// More, the arrows and the Keyboard key in the right card, and the shortcut keys More swaps into the middle. Pure.
+/// More, the arrows and the Keyboard key on the right side, and the shortcut keys More swaps into the middle. Pure.
 package enum KeyRowCapPresenter {
   /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
-  /// swaps into the middle, and More, the arrows unless hidden, and the Keyboard key in the right card.
+  /// swaps into the middle, and on the right side More, which stands at the keys' end, the tools' card's keys, the
+  /// arrows unless hidden, and the Keyboard key, which stands in a circle of its own.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
@@ -13,7 +14,8 @@ package enum KeyRowCapPresenter {
   /// - Returns: The cards.
   package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
     let row = choice.row
-    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    let tools: [KeyRowKey] = row.arrows ? [.arrows] : []
+    let right: [KeyRowKey] = [.more] + tools + (hardwareKeyboard ? [] : [.keyboard])
     return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
   }
 

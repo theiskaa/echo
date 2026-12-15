@@ -42,7 +42,14 @@
       return row
     }
 
-    /// The row with Echo's keyboard up: the Keyboard key at the right card's end puts it away.
+    /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key in its circle.
+    static var keyRowHardware: KeyRowState {
+      var row = keyRow
+      row.right = [.more, .arrows]
+      return row
+    }
+
+    /// The row with Echo's keyboard up: the Keyboard key in its circle at the row's end puts it away.
     static func keyRowTyping(_ row: KeyRowState) -> KeyRowState {
       var row = row
       if let keyboard = row.caps.firstIndex(where: { $0.key == .keyboard }) {
@@ -118,6 +125,7 @@
       PreviewSample(name: "the person's keys", state: keyRow),
       PreviewSample(name: "⌘ once, ⇧ locked", state: keyRowLatched),
       PreviewSample(name: "the shortcut keys", state: keyRowSwapped),
+      PreviewSample(name: "a hardware keyboard", state: keyRowHardware),
       PreviewSample(name: "⌃ pinned", state: keyRowPinned),
       PreviewSample(name: "paused", state: keyRowPaused),
     ]

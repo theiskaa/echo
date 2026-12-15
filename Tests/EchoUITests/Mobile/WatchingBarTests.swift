@@ -21,8 +21,8 @@ struct WatchingBarTests {
     #expect(!layout.scrolls)
     let cell = KeyRowLayout.cell
     let together =
-      KeyRowFit.card(1, cell: cell) + KeyRowFit.card(6, cell: cell) + KeyRowFit.card(3, cell: cell)
-      + KeyRowLayout.cardGap * 2
+      KeyRowFit.card(1, cell: cell) + KeyRowFit.card(6 + 1, cell: cell) + KeyRowFit.card(1, cell: cell)
+      + KeyRowFit.height(key: KeyRowLayout.key) + KeyRowLayout.cardGap * 3
     #expect(layout.span(in: pad) == together)
   }
 
@@ -33,11 +33,15 @@ struct WatchingBarTests {
     #expect(narrow.span(in: 280) == 280)
   }
 
-  @Test("the bar's glass turns into the middle, or into the right card where the row has no middle")
+  @Test("the bar's glass turns into the middle, More's alone too, else the right card, else the keyboard's circle")
   func glassTurnsIntoWidestCard() {
     #expect(KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: cards).widest == .middle)
-    let alone = KeyRowCards(left: [], middle: [], right: [.more, .keyboard])
-    #expect(KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: alone).widest == .right)
+    let more = KeyRowCards(left: [], middle: [], right: [.more, .keyboard])
+    #expect(KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: more).widest == .middle)
+    let tools = KeyRowCards(left: [], middle: [], right: [.arrows, .keyboard])
+    #expect(KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: tools).widest == .right)
+    let circle = KeyRowCards(left: [], middle: [], right: [.keyboard])
+    #expect(KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: circle).widest == .circle)
   }
 
   @Test("the bar is exactly as tall as the keys row at a phone's width and an iPad's, so the picture never moves")
