@@ -50,7 +50,7 @@ final class StageController {
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
   @ObservationIgnored private let kind: DeviceKind
   // What the stage saves, as every visit's facts read it, and what follows the device for it.
-  @ObservationIgnored private let saving: StageSaving
+  @ObservationIgnored private let saving: VisitSaving
   // Whether the screen was last kept lit, so only a change is logged.
   @ObservationIgnored private var screenLit = false
 
@@ -93,7 +93,7 @@ final class StageController {
     haptics = Haptics(now: elapsed, player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in playsHaptics }
     self.kind = kind
     // Made before the visit, whose facts read it.
-    let saving = StageSaving(
+    let saving = VisitSaving(
       signals: seams.signals,
       quiet: kind.quiet,
       heatAhead: kind.heatAhead,

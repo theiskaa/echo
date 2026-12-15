@@ -12,7 +12,7 @@ extension SettingsContent {
       case .picture(let picture):
         [picture.title, picture.showStats?.title, picture.saveEnergy?.title]
       case .keyboard(let keyboard):
-        [keyboard.shortcut.title, keyboard.title, keyboard.systemShortcuts.title]
+        [keyboard.shortcut.title, keyboard.title, keyboard.systemShortcuts.title, keyboard.zoomToType?.title]
       case .about(let about):
         [about.checksForUpdates?.title]
       }

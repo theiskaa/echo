@@ -9,7 +9,9 @@ final class Preferences {
     static let shareThisMac = "shareThisMac"
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
+    static let saveEnergy = "saveEnergy"
     static let systemShortcuts = "systemShortcuts"
+    static let zoomsToType = "zoomsToType"
     static let controlShortcut = "controlShortcut"
     static let setupDone = "setupDone"
     static let pairAgain = "pairAgain"
@@ -54,9 +56,21 @@ final class Preferences {
     didSet { defaults.set(showStats, forKey: Key.showStats) }
   }
 
+  /// Whether Echo saves while this Mac is in Low Power Mode or its network in Low Data Mode: on unless the person
+  /// turned it off.
+  var saveEnergy: Bool {
+    didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) }
+  }
+
   /// Whether ⌘Space, ⌘Tab and the like go to the other Mac while its window is key.
   var systemShortcuts: Bool {
     didSet { defaults.set(systemShortcuts, forKey: Key.systemShortcuts) }
+  }
+
+  /// Whether typing at Fit into text too small to read shows the other Mac at 100% about where the person types: off
+  /// unless the person turned it on, as a Mac's window is often large enough at Fit.
+  var zoomsToType: Bool {
+    didSet { defaults.set(zoomsToType, forKey: Key.zoomsToType) }
   }
 
   /// The shortcut that takes control and gives it back.
@@ -107,7 +121,8 @@ final class Preferences {
     didSet { defaults.keepOrClear(guideMark, forKey: Key.guideMark) }
   }
 
-  /// Reads the choices; the first time, control, system shortcuts and checks for updates are on and the stats off.
+  /// Reads the choices; the first time, control, Save Energy, system shortcuts and checks for updates are on, and the
+  /// stats and Zoom to Type off.
   ///
   /// - Parameters:
   ///   - defaults: Where they are kept.
@@ -117,7 +132,9 @@ final class Preferences {
   init(_ defaults: PreferenceStore = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
     self.defaults = defaults
     let read = Self.read(defaults, saved: saved)
-    defaults.register([Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
+    defaults.register([
+      Key.newMacsControl: true, Key.saveEnergy: true, Key.systemShortcuts: true, Key.checksForUpdates: true,
+    ])
     switch read {
     case .read:
       choicesUnread = false
@@ -132,7 +149,9 @@ final class Preferences {
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
+    saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
+    zoomsToType = defaults.bool(forKey: Key.zoomsToType)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
     // One that no longer reads, or that is refused now, as one macOS or Echo's menus took since, is ⌘Esc.
     let kept = macOSKeeps.union(ControlShortcut.macOSFallback)
@@ -183,7 +202,9 @@ final class Preferences {
     PreferenceValues(
       newMacsControl: newMacsControl,
       showStats: showStats,
+      saveEnergy: saveEnergy,
       systemShortcuts: systemShortcuts,
+      zoomsToType: zoomsToType,
       checksForUpdates: checksForUpdates,
       controlShortcut: controlShortcut,
       asked: asked

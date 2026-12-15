@@ -11,22 +11,23 @@ import SwiftUI
 /// transfer card over it. One pane lives as long as the app and serves each visit in turn; between visits it is hidden,
 /// and while one shows, the window it is in is left out of the picture this Mac shares.
 final class PicturePane: NSView {
-  private let picture: PictureView
-  private let scroller = NSScrollView()
+  let picture: PictureView
+  let scroller = NSScrollView()
   // Made with the first visit's chrome, as it has nothing to draw before.
   private var overlay: PassThroughHostingView<ViewerOverlay>?
   private let card = CornerCardView()
   private let speaker = SoundButtonView()
   private let leftOut: LeftOutWindow
-  private let input: PaneInput
-  private let events: PaneEvents
+  let input: PaneInput
+  let events: PaneEvents
   private let host: PaneWindow
   private var report = ViewportReport()
-  private var chrome: ViewerChromeState?
+  private(set) var chrome: ViewerChromeState?
   private var covered = false
   // Whether the stage takes the screen: the picture on black, its corners square.
   private var takesScreen = false
-  private var scale = ViewerScale.fit
+  /// Fit, or one of the other Mac's pixels per pixel.
+  private(set) var scale = ViewerScale.fit
   // What was drawn last, so an update that changes nothing draws nothing.
   private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat)?
   // The control note, which holds a moment and fades: the pane then draws again without it.
@@ -37,6 +38,35 @@ final class PicturePane: NSView {
     apply(chrome)
   }
   private let noteHold: Hold
+  /// Typing into the other Mac: the caret kept in sight at 100%, and Zoom to Type.
+  var typing = PaneTyping()
+  /// What moves the picture at 100% to keep the caret in sight.
+  private(set) lazy var caretScroll = CaretScroll(scroller, reduceMotion: reduceMotion)
+  // Whether the person asked for less motion, so the picture moves at once.
+  private let reduceMotion: () -> Bool
+  /// Whether the pane wants the other Mac's focus, as the visit was last told.
+  var focusTold = false
+  /// Whether the pane itself is changing Fit or 100%, as a zoom to type comes or goes, so it isn't the person's choice.
+  var choosingScale = false
+  /// Time on the pane's clock, which typing is timed by.
+  let elapsed: () -> Duration
+  /// Tells the visit whether the other Mac's focus is wanted, set once a visit runs here.
+  var focusWanted: (Bool) -> Void = { _ in }
+  /// Whether input that lands at a place goes to the other Mac now: false while another display is on its way, whose
+  /// caret may still be of the one before; set once a visit runs here.
+  var placesInput: () -> Bool = { true }
+  /// Whether Zoom to Type is on, as Settings says: turned off, a zoom to type that holds comes back to Fit.
+  var zoomsToType = false {
+    didSet {
+      guard zoomsToType != oldValue else {
+        return
+      }
+      if !zoomsToType {
+        act(typing.zoomToTypeOff())
+      }
+      tellFocus()
+    }
+  }
 
   /// The display shown, once known, until the visit ends.
   private(set) var display: DisplayInfo?
@@ -77,17 +107,23 @@ final class PicturePane: NSView {
   ///   - events: Whoever runs the visits shown here.
   ///   - window: The window the pane is in, once it is made.
   ///   - noteHold: Waits out the time the control note holds.
+  ///   - clock: What typing is timed on; the real clock unless a test says otherwise.
+  ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
   init(
     preferences: Preferences,
     leftOut: HiddenWindows,
     events: PaneEvents,
     window: PaneWindow,
-    noteHold: Hold = Hold()
+    noteHold: Hold = Hold(),
+    clock: any Clock<Duration> = ContinuousClock(),
+    reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   ) {
     self.leftOut = LeftOutWindow(leftOut)
     self.events = events
     host = window
     self.noteHold = noteHold
+    elapsed = clock.elapsed()
+    self.reduceMotion = reduceMotion
     let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: window.window)
     self.picture = picture
     input = PaneInput(
@@ -110,6 +146,7 @@ final class PicturePane: NSView {
     addSubview(card)
     addSubview(speaker)
     isHidden = true
+    followTyping()
   }
 
   @available(*, unavailable)
@@ -145,6 +182,7 @@ final class PicturePane: NSView {
     note.newVisit()
     card.show(nil, primary: {}, cancel: {})
     speaker.show(nil) { _ in }
+    typingStartsOver()
     self.input.begin(input)
     isHidden = false
     needsLayout = true
@@ -158,6 +196,7 @@ final class PicturePane: NSView {
     input.end()
     picture.pointerShape = .arrow
     chrome = nil
+    typingStartsOver()
     note.pictureGone()
     display = nil
     isHidden = true
@@ -217,6 +256,10 @@ final class PicturePane: NSView {
 
   /// Takes the display shown: the picture's shape, for input, Fit and the viewport, which is reported if it changed.
   func show(display: DisplayInfo) {
+    if let shown = self.display, shown.id != display.id {
+      typing.displayChanged()
+      caretScroll.stop()
+    }
     let reshaped = self.display?.pixelWidth != display.pixelWidth || self.display?.pixelHeight != display.pixelHeight
     self.display = display
     picture.shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
@@ -231,12 +274,17 @@ final class PicturePane: NSView {
   /// Fit, or one of the other Mac's pixels per pixel here, with the picture scrolling and opening at its top left,
   /// where its menu bar is; the viewport is reported if it changed.
   func show(scale: ViewerScale) {
+    if scale != self.scale, !choosingScale {
+      typing.chose(scale, in: typingRoom)
+    }
+    caretScroll.stop()
     self.scale = scale
     picture.isScrolling = scale == .actual
     if scale == .actual {
       sizeActual()
     }
     relayOut()
+    tellFocus()
   }
 
   /// Whether a key that went to the other Mac is still down there, so the menu named for it sends no command.
@@ -290,7 +338,9 @@ final class PicturePane: NSView {
   ///
   /// - Parameter chrome: What to draw.
   func apply(_ chrome: ViewerChromeState) {
+    let wasControlling = self.chrome?.mode == .controlling
     self.chrome = chrome
+    controlMoved(from: wasControlling)
     let note = note.shows(over: chrome, hasScreen: takesScreen)
     input.route(chrome, covered: covered)
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner {
@@ -406,7 +456,7 @@ final class PicturePane: NSView {
   }
 
   // The picture's size at 100%: one of the other Mac's pixels per pixel here.
-  private var actualSize: NSSize? {
+  var actualSize: NSSize? {
     guard let display else {
       return nil
     }

@@ -53,7 +53,7 @@ struct PicturePageSwitchesTests {
     #expect(clicked.sent == [.showStats(true), .saveEnergy(false)])
   }
 
-  @Test("with Show Stats alone, as on a Mac, only Show Stats sends, once")
+  @Test("with Show Stats alone, only Show Stats sends, once")
   func statsOnly() {
     let clicked = clickEach(PicturePagePresenter.page(stats: ("While you watch", stats), saveEnergy: nil))
     #expect(clicked.switches == 1)
@@ -74,23 +74,22 @@ struct PicturePageSwitchesTests {
     #expect(clicked.sent.isEmpty)
   }
 
-  @Test("the Mac's own page turns Show Stats on, then off, in the person's choices, one click each")
-  func macShowStats() throws {
+  @Test("the Mac's own page turns Show Stats and Save Energy on, then off, in the person's choices, one click each")
+  func macSwitches() throws {
     let preferences = Preferences(PreferenceStore.inMemory())
     #expect(!preferences.showStats)
+    #expect(preferences.saveEnergy)
     for expected in [true, false] {
       let page = try #require(macPage(preferences))
-      #expect(page.saveEnergy == nil)
       let clicked = clickEach(page)
-      #expect(clicked.switches == 1)
-      #expect(clicked.sent == [.showStats(expected)])
+      #expect(clicked.switches == 2)
+      #expect(clicked.sent == [.showStats(expected), .saveEnergy(!expected)])
       for event in clicked.sent {
         preferences.apply(event)
       }
       #expect(preferences.showStats == expected)
+      #expect(preferences.saveEnergy == !expected)
     }
-    preferences.apply(.saveEnergy(true))
-    #expect(!preferences.showStats)
   }
 
   // The Mac's Picture page, as its Settings draws it from the person's choices.

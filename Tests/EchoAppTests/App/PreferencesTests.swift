@@ -33,6 +33,28 @@ struct PreferencesTests {
     #expect(!again.checksForUpdates)
   }
 
+  @Test("Save Energy is on at the first launch, and turned off it stays off")
+  func saveEnergyKept() {
+    let defaults = PreferenceStore.inMemory()
+    let first = Preferences(defaults)
+    #expect(first.saveEnergy)
+    #expect(first.values.saveEnergy)
+    first.saveEnergy = false
+    #expect(!Preferences(defaults).saveEnergy)
+    first.apply(.saveEnergy(true))
+    #expect(Preferences(defaults).saveEnergy)
+  }
+
+  @Test("Zoom to Type is off at the first launch, and turned on it stays on")
+  func zoomToTypeKept() {
+    let defaults = PreferenceStore.inMemory()
+    let first = Preferences(defaults)
+    #expect(!first.zoomsToType)
+    #expect(!first.values.zoomsToType)
+    first.zoomsToType = true
+    #expect(Preferences(defaults).zoomsToType)
+  }
+
   @Test("the guide's mark is kept across launches until cleared")
   func guideMarkKept() throws {
     let defaults = PreferenceStore.inMemory()

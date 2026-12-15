@@ -52,6 +52,8 @@ struct SettingsHandler {
       preferences.checksForUpdates = on
     case .systemShortcuts(let on):
       preferences.systemShortcuts = on
+    case .zoomToType(let on):
+      preferences.zoomsToType = on
     case .recordShortcut:
       shortcut.toggle()
     case .resetShortcut:

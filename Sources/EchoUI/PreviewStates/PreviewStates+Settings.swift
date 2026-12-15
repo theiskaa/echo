@@ -161,7 +161,17 @@
         detail: "Delay, frames, size and data over the picture.",
         isOn: false,
         symbol: "waveform.path.ecg"
-      )
+      ),
+      saveEnergy: SwitchRowState(
+        title: "Save Energy",
+        detail: "Fewer frames in Low Power Mode or Low Data Mode.",
+        isOn: true,
+        symbol: SettingsRowSymbols.saveEnergy
+      ),
+      saveEnergyNote: """
+        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
+        Mode its sound takes less data. A warm Mac slows the picture either way.
+        """
     )
 
     static let settingsKeyboard = KeyboardPageState(
@@ -181,7 +191,13 @@
         isOn: true,
         symbol: "keyboard"
       ),
-      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on."
+      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on.",
+      zoomToType: SwitchRowState(
+        title: "Zoom to Type",
+        detail: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+        isOn: false,
+        symbol: SettingsRowSymbols.zoomToType
+      )
     )
 
     /// Recording another control shortcut, after one macOS keeps was typed.

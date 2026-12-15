@@ -11,7 +11,9 @@ struct SettingsPresenterTests {
   private let preferences = PreferenceValues(
     newMacsControl: true,
     showStats: false,
+    saveEnergy: true,
     systemShortcuts: true,
+    zoomsToType: false,
     checksForUpdates: true,
     controlShortcut: .standard,
     asked: []
@@ -101,7 +103,7 @@ struct SettingsPresenterTests {
     #expect(macs.pages.first { $0.section == .about }?.lead == nil)
   }
 
-  @Test("the Mac's Picture page has its stats switch and no Save Energy")
+  @Test("the Mac's Picture page has its stats switch, then Save Energy with what it does under it")
   func picturePage() {
     let pages = state(.picture).pages
     guard case .picture(let picture) = pages.first(where: { $0.section == .picture })?.content else {
@@ -109,8 +111,22 @@ struct SettingsPresenterTests {
       return
     }
     #expect(picture.showStats != nil)
-    #expect(picture.saveEnergy == nil)
-    #expect(picture.saveEnergyNote == nil)
+    #expect(
+      picture.saveEnergy
+        == SwitchRowState(
+          title: "Save Energy",
+          detail: "Fewer frames in Low Power Mode or Low Data Mode.",
+          isOn: true,
+          symbol: SettingsRowSymbols.saveEnergy
+        )
+    )
+    #expect(
+      picture.saveEnergyNote
+        == """
+        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
+        Mode its sound takes less data. A warm Mac slows the picture either way.
+        """
+    )
     #expect(picture.title == SettingsWords.whileWatching)
     #expect(
       picture.showStats
@@ -273,6 +289,27 @@ struct SettingsPresenterTests {
           action: RowAction(title: SettingsWords.showInFinder, event: .showInFinder)
         )
     )
+  }
+
+  @Test("Keyboard has Zoom to Type in a group of its own, off unless the person turned it on, found by its name")
+  func zoomToType() {
+    #expect(
+      keyboard().zoomToType
+        == SwitchRowState(
+          title: "Zoom to Type",
+          detail: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+          isOn: false,
+          symbol: SettingsRowSymbols.zoomToType
+        )
+    )
+    var on = preferences
+    on.zoomsToType = true
+    let page = SettingsPresenter.keyboardPage(on, recording: false, typed: nil, accessibility: true, macOS: macOS)
+    #expect(page.zoomToType?.isOn == true)
+    let sidebar = state(.keyboard, query: "zoom").sidebar
+    let found = sidebar.sections.joined()
+    #expect(found.map(\.section) == [.keyboard])
+    #expect(found.first?.found == ["Zoom to Type"])
   }
 
   @Test("the keyboard's footnote says whether Accessibility here lets system shortcuts go, in System Settings' name")

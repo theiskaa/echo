@@ -16,6 +16,11 @@ final class PictureView: NSView {
   var onKey: (Key, _ isPaste: Bool) -> Void = { _, _ in }
   /// Receives the code of each key up the view drops as its down never went, as the control shortcut's.
   var onLift: (UInt16) -> Void = { _ in }
+  /// Receives where the person pressed the primary button on the picture, as shares of the display, once the press
+  /// went to the other Mac.
+  var onClick: (CGPoint) -> Void = { _ in }
+  /// Told as the person moves what shows themselves, as the picture glides with the pointer at its edge.
+  var onHandMove: () -> Void = {}
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -70,6 +75,7 @@ final class PictureView: NSView {
     guard let self else { return false }
     return isScrolling && isTakingInput
   } moved: { [weak self] in
+    self?.onHandMove()
     self?.sendPointer(at: $0)
   }
   // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
@@ -123,6 +129,21 @@ final class PictureView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     nil
+  }
+
+  /// Where this Mac's pointer is over the part of the picture that can be seen, as shares of the display; nil where it
+  /// is elsewhere.
+  var pointerPlace: CGPoint? {
+    guard let window = hostWindow() else {
+      return nil
+    }
+    let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    let seen = area.intersection(visibleRect)
+    guard seen.contains(point) else {
+      return nil
+    }
+    let (x, y) = InputMapping.position(point, in: area)
+    return CGPoint(x: Pointer.share(x), y: Pointer.share(y))
   }
 
   /// The view's size in pixels.
@@ -382,6 +403,9 @@ final class PictureView: NSView {
     let count = UInt8(clamping: max(1, event.clickCount))
     if let click = Click(button: InputMapping.button(event.buttonNumber), down: down, count: count, x: x, y: y) {
       send(.click(click))
+      if down, event.buttonNumber == 0, isTakingInput {
+        onClick(CGPoint(x: Pointer.share(x), y: Pointer.share(y)))
+      }
     }
   }
 

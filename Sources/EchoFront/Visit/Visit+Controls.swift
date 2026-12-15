@@ -150,6 +150,12 @@ extension Visit {
     session?.soundNetwork(network)
   }
 
+  /// Whether input that lands at a place goes to the Mac now: only once a picture of the display asked for has drawn,
+  /// so a place the Mac names, as its caret, may be of the display before until then.
+  package var placesInput: Bool {
+    state.placesInput
+  }
+
   /// Asks the Mac visited for where its focus is, or stops asking: the session under way is told at once, and each
   /// later one of the visit before its first viewport.
   ///
