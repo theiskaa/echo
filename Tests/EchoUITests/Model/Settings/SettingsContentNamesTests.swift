@@ -14,15 +14,17 @@ struct SettingsContentNamesTests {
     )
   }
 
-  @Test("Macs' names are each list's title followed by its Macs")
+  @Test("Macs' names are each list's title followed by its Macs, then Sound once where a Mac has it")
   func macs() {
     let names = SettingsContent.macs(PreviewStates.settingsMacs).names
     #expect(
       names == [
         "Allowed to open this Mac", "isswork", "Studio", "Opened from this Mac", "isswork", "Other Macs",
-        "Work MacBook",
+        "Work MacBook", "Sound",
       ]
     )
+    let none = SettingsContent.macs(PreviewStates.settingsNoMacs).names
+    #expect(!none.contains("Sound"))
   }
 
   @Test("a row a page leaves out has no name to find")
