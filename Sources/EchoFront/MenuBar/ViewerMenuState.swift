@@ -16,4 +16,10 @@ package struct ViewerMenuState: Equatable {
   package var scales = false
   /// Whether the Mac's own commands reach it now: while controlling a live picture (``InputRoute/reaches(_:)``).
   package var sends = false
+  /// What the speaker over the picture does when pressed, which the sound item does too: hears the other Mac (true) or
+  /// mutes it (false); nil while no speaker shows.
+  package var soundHears: Bool?
+  /// The sound item's title, in the other Mac's name: "Hear Studio", or "Mute Studio" once asked; nil while no speaker
+  /// shows.
+  package var soundTitle: String?
 }

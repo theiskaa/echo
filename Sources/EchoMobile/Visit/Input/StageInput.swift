@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoFront
+import EchoLink
 import EchoUI
 import EchoWire
 import Observation

@@ -1,9 +1,10 @@
-/// Why the keys row's Paste sent nothing: the copy on this device couldn't go as it is, so the Mac's own clipboard is
-/// never pasted in its place.
-nonisolated enum PasteMiss: Error, Equatable {
+/// Why a paste sent nothing: the copy on this device couldn't go as it is, so the Mac's own clipboard is never pasted
+/// in its place.
+public enum PasteMiss: Error, Equatable, Sendable {
   /// Nothing is copied here, or its text is empty.
   case nothing
-  /// What is copied here has no text, as a picture.
+  /// What is copied here is of a kind that doesn't go: anything but text on an iPhone or iPad, and anything but text,
+  /// files or a picture on a Mac.
   case notText
   /// Its app marked the copy private, concealed or transient, so it is never read.
   case marked

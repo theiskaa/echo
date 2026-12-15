@@ -317,7 +317,7 @@ struct StageControllerTests {
   func pasteMissedWhereSeen() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     _ = controlling(stage)
-    let why = KeyRowWords.pasteMissed(.marked, here: .iPad)
+    let why = ViewerWords.pasteMissed(.marked, here: .iPad, mac: "")
     stage.row(shows: true)
     stage.pane.input.pasteMissed(.marked)
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))

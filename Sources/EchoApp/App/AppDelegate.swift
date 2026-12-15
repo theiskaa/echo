@@ -174,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controlShortcut: { container.preferences.controlShortcut },
         control: { echo.viewer?.visit.toggleControl() },
         stats: { echo.viewer?.visit.toggleStats() },
+        sound: { echo.viewer?.visit.toggleSound() },
         scale: { echo.viewer?.visit.show(scale: $0) },
         // For Settings or the main window, whichever is key.
         sidebarShown: { [weak self] in

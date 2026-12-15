@@ -11,8 +11,9 @@ extension ClipboardSeam {
     ClipboardSeam(
       copiedForPaste: {
         let copy = clipboard.copied(asking: true, files: true)
-        // The paste pastes nothing, which the person hears, as for any paste that can't be made.
-        if copy == .unusable {
+        // The paste pastes nothing, which the person hears, as for any paste that can't be made; the note over the
+        // picture says why.
+        if case .unusable = copy {
           NSSound.beep()
         }
         return copy

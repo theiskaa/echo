@@ -434,7 +434,7 @@ final class StageController {
       if pane.rowTip?.action == .pasteMacCopy {
         pane.hideRowTip()
       }
-      let why = KeyRowWords.pasteMissed(miss, here: kind.here)
+      let why = ViewerWords.pasteMissed(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
       visit.say(why)
       // Read as it shows, once, as nothing else would draw VoiceOver to the note.
       AccessibilityNotification.Announcement(why)

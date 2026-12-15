@@ -3,10 +3,9 @@ import EchoFront
 import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, a visit's
-/// control, stats and scale, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window
-/// with the main window in it. Each View item says
-/// whether it applies and is on as its menu opens. While controlling, the picture takes every shortcut but the control
-/// shortcut before the menus see it, ⌃⌘S too.
+/// control, stats, sound and scale, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and
+/// Window with the main window in it. Each View item says whether it applies and is on as its menu opens. While
+/// controlling, the picture takes every shortcut but the control shortcut before the menus see it, ⌃⌘S too.
 enum MainMenu {
   /// Builds the menus, and makes Window the menu AppKit lists the windows in.
   ///
@@ -93,8 +92,8 @@ enum MainMenu {
     )
   }
 
-  // A visit's own items: control, stats and the picture's scale, each saying whether it applies as the menu opens:
-  // enabled only while choosing it acts.
+  // A visit's own items: control, stats, sound and the picture's scale, each saying whether it applies as the menu
+  // opens: enabled only while choosing it acts. Sound has no key, as keys go to the other Mac while controlling.
   private static func fillVisit(_ view: NSMenu, _ actions: MainMenuActions) {
     let controlItem = MenuAction.item(
       MenuBarWords.takeControl,
@@ -124,6 +123,17 @@ enum MainMenu {
           return MenuAction.Look(enabled: now?.connected == true, title: now?.statsTitle ?? MenuBarWords.stats)
         },
         action: actions.stats
+      )
+    )
+    view.addItem(
+      MenuAction.item(
+        MenuBarWords.hearSound,
+        chord: nil,
+        look: {
+          let now = actions.viewer()
+          return MenuAction.Look(enabled: now?.soundHears != nil, title: now?.soundTitle ?? MenuBarWords.hearSound)
+        },
+        action: actions.sound
       )
     )
     view.addItem(.separator())

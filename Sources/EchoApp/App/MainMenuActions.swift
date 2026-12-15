@@ -15,6 +15,8 @@ struct MainMenuActions {
   var control: () -> Void
   /// Shows or hides the visit's stats.
   var stats: () -> Void
+  /// Hears the visited Mac's sound, or mutes it, as the speaker over the picture does.
+  var sound: () -> Void
   /// Shows the picture at a scale.
   var scale: (ViewerScale) -> Void
   /// Whether the sidebar shows, in Settings or the main window, whichever is key; nil when neither is.

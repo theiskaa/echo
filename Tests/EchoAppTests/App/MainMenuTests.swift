@@ -34,6 +34,24 @@ struct MainMenuTests {
     #expect(enabled() == [true, true])
   }
 
+  @Test("View's sound item says and does what the speaker over the picture does, greyed out while none shows")
+  func soundItemMirrorsTheSpeaker() throws {
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
+    var pressed = 0
+    let menu = MainMenu.make(actions(viewer: { viewer }, sound: { pressed += 1 }))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let item = try #require(view.items.first { $0.title == MenuBarWords.hearSound })
+    let validation = try #require(item.target as? NSMenuItemValidation)
+    #expect(item.keyEquivalent.isEmpty)
+    #expect(!validation.validateMenuItem(item))
+    viewer.soundHears = false
+    viewer.soundTitle = "Mute Studio"
+    #expect(validation.validateMenuItem(item))
+    #expect(item.title == "Mute Studio")
+    view.performActionForItem(at: try #require(view.items.firstIndex(of: item)))
+    #expect(pressed == 1)
+  }
+
   @Test("every key of Echo's menus is one MenuKeys holds, so the control shortcut is refused each one")
   func keysAreMenuKeys() {
     let menu = MainMenu.make(actions())
@@ -97,7 +115,8 @@ struct MainMenuTests {
     viewer: @escaping () -> ViewerMenuState? = { nil },
     macName: @escaping @MainActor () -> String? = { nil },
     macItems: @escaping () -> MacItemsState? = { nil },
-    run: @escaping (MacCommand) -> Void = { _ in }
+    run: @escaping (MacCommand) -> Void = { _ in },
+    sound: @escaping () -> Void = {}
   ) -> MainMenuActions {
     MainMenuActions(
       settings: {},
@@ -106,6 +125,7 @@ struct MainMenuTests {
       controlShortcut: { .standard },
       control: {},
       stats: {},
+      sound: sound,
       scale: { _ in },
       sidebarShown: { nil },
       toggleSidebar: {},

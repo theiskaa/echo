@@ -2,13 +2,18 @@ import AVFAudio
 import EchoWire
 import Synchronization
 
+#if os(macOS)
+  import CoreAudio
+#endif
+
 /// This device's speaker through AVAudioEngine, for one setup: a source the engine asks for each buffer it plays, on
 /// its own thread, which the feed fills from the playout's chunks, so the sound waiting is timed by the speaker's own
 /// clock and nothing scheduled ahead can run out between two wakes. On iOS it plays as media does, alongside other
 /// apps' sound and through the Silent switch; one speaker at a time holds the audio session, and stopping lets other
 /// apps have it back, unless a newer speaker holds it by then. It ends itself, once, when the output changes under it,
 /// as when headphones are taken out, another app interrupts or the media services restart: it watches for that before
-/// it starts.
+/// it starts. On a Mac only the device it played on going away ends it; a new output carries the sound on, as
+/// ``OutputChange`` says.
 actor SoundSpeaker {
   #if os(iOS)
     // The speaker holding the audio session, so a late stop of an earlier one leaves a newer one playing. Each speaker
@@ -24,6 +29,17 @@ actor SoundSpeaker {
   private var endedSaid = false
   private var stopped = false
   private var watches: [any NSObjectProtocol] = []
+  #if os(macOS)
+    // How long a change of output settles before what it did is looked at: a device leaving and the default output
+    // moving to another may come as two changes, a moment apart. Not measured: a guess.
+    private static let settle = Duration.milliseconds(250)
+    // The device the engine plays on, as it last started; nil when it couldn't be told.
+    private var device: AudioObjectID?
+    // When the engine last started again on a new output.
+    private var restarted: Duration?
+    // Whether a change of output is being looked at: changes meanwhile are part of it.
+    private var settling = false
+  #endif
 
   /// A speaker for sound of this many channels, not yet started; nil when there is no such format.
   ///
@@ -94,6 +110,9 @@ actor SoundSpeaker {
       #endif
       engine.prepare()
       try engine.start()
+      #if os(macOS)
+        device = engine.outputNode.auAudioUnit.deviceID
+      #endif
       return true
     } catch {
       Log.sound.error("The speaker didn't start: \(error, privacy: .public)")
@@ -138,18 +157,26 @@ actor SoundSpeaker {
     ended()
   }
 
-  // The output changing under the engine ends it; so do, on iOS, the device it played on going away, an interruption
-  // and the media services restarting.
+  // On a Mac, the output changing under the engine is looked at once it settles. On iOS it ends the speaker, as do the
+  // device it played on going away, an interruption and the media services restarting.
   private func watch() {
-    let end: @Sendable () -> Void = { [weak self] in
-      // Unstructured: notices come on any thread; the speaker says it ended once, from its actor.
-      Task { await self?.end() }
-    }
     let center = NotificationCenter.default
-    watches.append(
-      center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in end() }
-    )
-    #if os(iOS)
+    #if os(macOS)
+      let changed: @Sendable () -> Void = { [weak self] in
+        // Unstructured: notices come on any thread; the speaker looks at what changed from its actor.
+        Task { await self?.outputChanged() }
+      }
+      watches.append(
+        center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in changed() }
+      )
+    #else
+      let end: @Sendable () -> Void = { [weak self] in
+        // Unstructured: notices come on any thread; the speaker says it ended once, from its actor.
+        Task { await self?.end() }
+      }
+      watches.append(
+        center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in end() }
+      )
       watches.append(
         center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
           let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
@@ -173,4 +200,55 @@ actor SoundSpeaker {
       )
     #endif
   }
+
+  #if os(macOS)
+    // The output changed under the engine, which stopped: once it settles, the device it played on gone ends the
+    // speaker, and otherwise it starts again on the output there is now, with what waits to play.
+    private func outputChanged() async {
+      guard !settling, !stopped, !endedSaid else {
+        return
+      }
+      settling = true
+      try? await Task.sleep(for: Self.settle)
+      settling = false
+      guard !stopped, !endedSaid else {
+        return
+      }
+      // A device that can't be told counts as gone: muting is the safe way.
+      let gone = device.map { !Self.isAlive($0) } ?? true
+      switch OutputChange.after(deviceGone: gone, restarted: restarted, now: Hearing.uptime()) {
+      case .end:
+        end()
+      case .restart:
+        restart()
+      }
+    }
+
+    // Starts the engine again on the output there is now, the mixer going to it in its format, as the engine first
+    // connected them; with no output to go to, or a start that fails, the speaker ends.
+    private func restart() {
+      restarted = Hearing.uptime()
+      let output = engine.outputNode.outputFormat(forBus: 0)
+      guard output.channelCount > 0, output.sampleRate > 0 else {
+        end()
+        return
+      }
+      engine.connect(engine.mainMixerNode, to: engine.outputNode, format: output)
+      engine.prepare()
+      do {
+        try engine.start()
+        device = engine.outputNode.auAudioUnit.deviceID
+        Log.sound.info("The speaker went on to a new output")
+      } catch {
+        Log.sound.error("The speaker didn't start again: \(error, privacy: .public)")
+        end()
+      }
+    }
+
+    // Whether a device is still on this Mac and alive.
+    private static func isAlive(_ id: AudioObjectID) -> Bool {
+      let devices = (try? AudioHardwareSystem.shared.devices) ?? []
+      return devices.contains { $0.id == id } && (try? AudioHardwareDevice(id: id).isAlive) == true
+    }
+  #endif
 }

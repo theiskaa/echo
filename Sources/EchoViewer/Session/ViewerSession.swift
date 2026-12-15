@@ -120,8 +120,9 @@ public actor ViewerSession {
   ///     session's turn at fetching, on no particular thread.
   ///   - dragged: Called with the files a drag on the shared Mac carries, offered as the pointer left the picture with
   ///     the press that began it, and the session's turn at fetching, on no particular thread.
-  ///   - pointerShape: Called with the shared Mac's pointer's shape, on no particular thread, for a viewer that draws
-  ///     the pointer itself; none is told unless given, as a Mac's own pointer shows over its picture.
+  ///   - pointerShape: Called with the shared Mac's pointer's shape, on no particular thread, for a viewer that shows
+  ///     it, as the shared Mac leaves its pointer out of the picture for a viewer that controls; none is told unless
+  ///     given.
   ///   - focus: Called with where the shared Mac's focus is, on no particular thread, for a viewer that asks for it
   ///     with ``wantFocus(_:)``; none is told unless given.
   ///   - keyRepeat: Called with how the shared Mac repeats a held key, on no particular thread, once it is asked and as
