@@ -81,18 +81,12 @@ enum MobileWords {
   )
 
   static func cameraRestricted(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "The camera is off on this iPad.",
-        comment: "Add a Mac on iPad: in Scan's place where the iPad doesn't let its camera be used"
-      )
-    case .iPhone:
-      String(
-        localized: "The camera is off on this iPhone.",
-        comment: "Add a Mac on iPhone: in Scan's place where the iPhone doesn't let its camera be used"
-      )
-    }
+    String(
+      localized: "The camera is off on \(here.inHand.named).",
+      comment: """
+        Add a Mac: in Scan's place where the device doesn't let its camera be used; it is named as "this iPad"
+        """
+    )
   }
 
   /// Why Echo can't use the camera, said in Scan Code's place.
@@ -113,18 +107,10 @@ enum MobileWords {
   static let cancel = String(localized: "Cancel", comment: "The scan sheet: puts it away with nothing scanned")
 
   static func scanAim(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code.",
-        comment: "The scan sheet on iPad: under the camera, how to scan"
-      )
-    case .iPhone:
-      String(
-        localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPhone at the code.",
-        comment: "The scan sheet on iPhone: under the camera, how to scan"
-      )
-    }
+    String(
+      localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point \(here.inHand.named) at the code.",
+      comment: "The scan sheet: under the camera, how to scan; the device is named as \"this iPad\""
+    )
   }
 
   static let notEchoCode = String(
@@ -167,18 +153,10 @@ enum MobileWords {
   }
 
   static func sheetAsks(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
-        comment: "The scan sheet on iPad after a read: under Click Allow"
-      )
-    case .iPhone:
-      String(
-        localized: "The sheet that showed the code now asks to allow this iPhone. No numbers to compare.",
-        comment: "The scan sheet on iPhone after a read: under Click Allow"
-      )
-    }
+    String(
+      localized: "The sheet that showed the code now asks to allow \(here.inHand.named). No numbers to compare.",
+      comment: "The scan sheet after a read: under Click Allow; the device is named as \"this iPad\""
+    )
   }
 
   static let typedPlaceholder = String(
@@ -192,18 +170,11 @@ enum MobileWords {
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
 
   static func keyUnreadable(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
-        comment: "iPad: what to do when its key can't be read"
-      )
-    case .iPhone:
-      String(
-        localized: "Echo couldn't read or make this iPhone's key. Restart this iPhone, then open Echo again.",
-        comment: "iPhone: what to do when its key can't be read"
-      )
-    }
+    let device = here.inHand.named
+    return String(
+      localized: "Echo couldn't read or make \(device)'s key. Restart \(device), then open Echo again.",
+      comment: "What to do when this device's key can't be read; it is named as \"this iPad\""
+    )
   }
 
   static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
@@ -282,19 +253,13 @@ enum MobileWords {
   }
 
   static func yourMacSees(_ name: String, here: Here) -> String {
-    let name = name.inSentence
-    return switch here {
-    case .mac, .iPad:
-      String(
-        localized: "Your Mac will see this iPad as \(name).",
-        comment: "iPad: under Scan Code on the page for adding a Mac, until it first pairs; the name is the iPad's"
-      )
-    case .iPhone:
-      String(
-        localized: "Your Mac will see this iPhone as \(name).",
-        comment: "iPhone: under Scan Code on Add a Mac, until it first pairs; the name is the iPhone's"
-      )
-    }
+    String(
+      localized: "Your Mac will see \(here.inHand.named) as \(name.inSentence).",
+      comment: """
+        Under Scan Code on the page for adding a Mac, until this device first pairs; it is named as "this iPad", and \
+        the second name is its own
+        """
+    )
   }
 
   static let showMap = String(
@@ -458,20 +423,12 @@ enum MobileWords {
   )
 
   static func seesAs(_ name: String, here: Here) -> String {
-    let name = name.inSentence
-    return switch here {
-    case .mac, .iPad:
-      String(
-        localized: "\(name) will see this iPad as",
-        comment:
-          "iPad: over the field for this iPad's name on a Mac's page, until it first pairs; the name is the Mac's"
-      )
-    case .iPhone:
-      String(
-        localized: "\(name) will see this iPhone as",
-        comment:
-          "iPhone: over the field for this iPhone's name on a Mac's page, until it first pairs; the name is the Mac's"
-      )
-    }
+    String(
+      localized: "\(name.inSentence) will see \(here.inHand.named) as",
+      comment: """
+        Over the field for this device's name on a Mac's page, until it first pairs; the name is the Mac's, and the \
+        device is named as "this iPad"
+        """
+    )
   }
 }
