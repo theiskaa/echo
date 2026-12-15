@@ -34,6 +34,11 @@ package final class KeyRepeater {
     }
   }
 
+  /// Whether a held key repeats now: its next repeat is due on the clock.
+  package var repeats: Bool {
+    repeating.next != nil
+  }
+
   /// A key went to the Mac: a key going down repeats from now, unless it goes once, and its up stops it.
   ///
   /// - Parameters:

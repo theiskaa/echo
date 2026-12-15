@@ -2,14 +2,14 @@ import EchoUI
 import Foundation
 
 /// What each change in Customize Keys does to the person's row. Pure.
-nonisolated enum KeyRowEditing {
+package enum KeyRowEditing {
   /// The choice after a change.
   ///
   /// - Parameters:
   ///   - event: What the person did.
   ///   - choice: The choice now.
   /// - Returns: The choice after it.
-  static func apply(_ event: KeyRowEditorEvent, to choice: KeyRowChoice) -> KeyRowChoice {
+  package static func apply(_ event: KeyRowEditorEvent, to choice: KeyRowChoice) -> KeyRowChoice {
     var row = choice.row
     switch event {
     case .place(let key, let part):
@@ -42,9 +42,9 @@ nonisolated enum KeyRowEditing {
       } else {
         shown.remove(command)
       }
-      let commands = CommandPanel.catalog.filter(shown.contains)
+      let commands = KeyRowCommands.catalog.filter(shown.contains)
       var choice = choice
-      choice.commands = commands == CommandPanel.standard ? nil : commands
+      choice.commands = commands == KeyRowCommands.standard ? nil : commands
       return choice
     case .newShortcut, .editShortcut:
       return choice
@@ -55,7 +55,7 @@ nonisolated enum KeyRowEditing {
   /// Whether a part takes one more key: the left card takes two at most.
   ///
   /// - Returns: Whether it does.
-  static func canTake(_ part: KeyRowPart, in row: KeyRowArrangement) -> Bool {
+  package static func canTake(_ part: KeyRowPart, in row: KeyRowArrangement) -> Bool {
     part != .left || row.left.count < KeyRowCatalog.leftMost
   }
 
@@ -65,7 +65,7 @@ nonisolated enum KeyRowEditing {
   ///   - shortcut: The shortcut.
   ///   - choice: The choice now.
   /// - Returns: The choice after it.
-  static func save(_ shortcut: RowShortcut, in choice: KeyRowChoice) -> KeyRowChoice {
+  package static func save(_ shortcut: RowShortcut, in choice: KeyRowChoice) -> KeyRowChoice {
     var choice = choice
     if let index = choice.shortcuts.firstIndex(where: { $0.id == shortcut.id }) {
       choice.shortcuts[index] = shortcut
@@ -83,7 +83,7 @@ nonisolated enum KeyRowEditing {
   ///   - id: The shortcut's id.
   ///   - choice: The choice now.
   /// - Returns: The choice after it.
-  static func delete(_ id: String, in choice: KeyRowChoice) -> KeyRowChoice {
+  package static func delete(_ id: String, in choice: KeyRowChoice) -> KeyRowChoice {
     var choice = choice
     choice.shortcuts.removeAll { $0.id == id }
     var row = choice.row

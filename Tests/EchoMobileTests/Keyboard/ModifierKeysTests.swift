@@ -62,4 +62,25 @@ struct ModifierKeysTests {
     #expect(downs.map(\.code) == [KeyCode.leftShift, KeyCode.rightOption])
     #expect(downs.allSatisfy { $0.down && $0.modifiers == [.option, .shift] })
   }
+
+  @Test("each side of every pair holds its own modifier, and Caps Lock and Fn hold none")
+  func everySide() {
+    let sides: [(code: UInt16, modifier: Modifiers)] = [
+      (KeyCode.leftShift, .shift), (KeyCode.rightShift, .shift), (KeyCode.leftControl, .control),
+      (KeyCode.rightControl, .control), (KeyCode.leftOption, .option), (KeyCode.rightOption, .option),
+      (KeyCode.leftCommand, .command), (KeyCode.rightCommand, .command),
+    ]
+    for side in sides {
+      var keys = ModifierKeys()
+      #expect(keys.note(side.code, down: true, flags: []) == side.modifier)
+      #expect(keys.modifiers == side.modifier)
+      #expect(keys.downs.map(\.code) == [side.code])
+      #expect(keys.note(side.code, down: false, flags: side.modifier) == [])
+    }
+    var keys = ModifierKeys()
+    #expect(keys.note(KeyCode.capsLock, down: true, flags: []) == [])
+    #expect(keys.note(KeyCode.function, down: true, flags: .function) == .function)
+    #expect(keys.modifiers == [])
+    #expect(keys.downs.isEmpty)
+  }
 }

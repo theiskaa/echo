@@ -19,7 +19,7 @@ package enum ChordMessages {
     modifiers: Modifiers,
     staying: Modifiers = []
   ) -> [InputMessage] {
-    let pressed = order.filter { modifiers.contains($0.modifier) }
+    let pressed = ModifierSides.lefts.filter { modifiers.contains($0.modifier) }
     var held = Modifiers()
     var messages: [InputMessage] = []
     let press = { (code: UInt16, down: Bool) in
@@ -46,10 +46,4 @@ package enum ChordMessages {
     }
     return messages
   }
-
-  // The left key of each modifier, in Apple's order.
-  private static let order: [(code: UInt16, modifier: Modifiers)] = [
-    (KeyCode.leftControl, .control), (KeyCode.leftOption, .option), (KeyCode.leftShift, .shift),
-    (KeyCode.leftCommand, .command),
-  ]
 }

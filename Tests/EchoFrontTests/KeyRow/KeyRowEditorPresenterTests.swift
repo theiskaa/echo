@@ -2,7 +2,7 @@ import EchoUI
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowEditorPresenterTests {
   private func state(_ choice: KeyRowChoice = KeyRowChoice()) -> KeyRowEditorState {
@@ -69,5 +69,26 @@ struct KeyRowEditorPresenterTests {
     #expect(!state(hidden).arrows.isOn)
     #expect(state().arrows.isOn)
     #expect(state().more.key == .more)
+  }
+
+  @Test("the preview draws the person's row at rest: every modifier off, every key sending, no panel, list or tip")
+  func previewAtRest() throws {
+    let trash = RowShortcut(id: "a", name: "Trash", modifiers: [.option, .shift, .command], key: .delete)
+    let row = KeyRowArrangement(left: [.tab], middle: [.shortcut("a"), .shift, .command], more: [.home], arrows: true)
+    let preview = state(KeyRowChoice(arrangement: row, shortcuts: [trash])).preview
+    #expect(preview.isEnabled)
+    #expect(preview.left == [.tab])
+    #expect(preview.middle == [.shortcut("a"), .shift, .command])
+    #expect(preview.right == [.more, .arrows, .keyboard])
+    #expect(preview.shortcuts == [.home, .allKeys])
+    #expect(!preview.swapped)
+    #expect(preview.allKeys == nil)
+    #expect(preview.panel == nil)
+    #expect(preview.tip == nil)
+    let caps = preview.caps([.shift, .command, .shortcut("a")])
+    #expect(caps.map(\.latch) == [.off, .off, nil])
+    #expect(caps.map(\.value) == ["Off", "Off", "Option Shift Command Delete"])
+    #expect(caps.map(\.name) == ["Shift", "Command", "Trash"])
+    #expect(caps.allSatisfy { !$0.quiet })
   }
 }

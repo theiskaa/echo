@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// What the window adds after a visit's controls in the bar's View menu. Show Keys or Hide Keys and Customize Keys are
@@ -59,6 +60,6 @@ nonisolated enum WindowItems {
     guard controls, !covered, !rowShows, !hardwareKeyboard else {
       return nil
     }
-    return up ? KeyRowWords.hideKeyboard : KeyRowWords.showKeyboard
+    return up ? KeyRowKeyWords.hideKeyboard : KeyRowKeyWords.showKeyboard
   }
 }

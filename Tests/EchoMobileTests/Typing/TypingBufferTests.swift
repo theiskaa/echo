@@ -345,6 +345,25 @@ struct TypingBufferTests {
     #expect(buffer.waiting == "draft")
   }
 
+  @Test(
+    "a composition begun in a password field is never kept: what commits goes to the Mac, and a line waiting never takes it"
+  )
+  func secretCompositionDropped() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("draft")
+    buffer.holds = false
+    buffer.secret = true
+    buffer.mark("pw", selected: 2..<2)
+    #expect(buffer.marked == nil)
+    #expect(buffer.unsent == "draft")
+    #expect(buffer.unmark().isEmpty)
+    buffer.mark("pw", selected: 2..<2)
+    #expect(buffer.insert("pw") == [.text("pw")])
+    #expect(buffer.waiting == "draft")
+    #expect(buffer.text == "draft")
+  }
+
   @Test("typing over a selection in what waits replaces it, as does a composition begun there")
   func typingReplacesSelection() {
     var buffer = TypingBuffer()

@@ -2,7 +2,7 @@ import EchoUI
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ShortcutEditorPresenterTests {
   @Test("a new shortcut has no key and no Save until one is picked, and no Delete")

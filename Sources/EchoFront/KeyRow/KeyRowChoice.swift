@@ -4,38 +4,38 @@ import Foundation
 
 /// The keys row as the person arranged it, their own shortcuts and the Mac's commands they show while ⌘ is held, kept
 /// as one JSON value whose fields each read on their own; the standard row until the person changes it. Pure.
-nonisolated struct KeyRowChoice: Equatable, Sendable {
+package struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
-  static let version = 1
+  package static let version = 1
 
   /// The row as the person arranged it; nil while they never changed it.
-  var arrangement: KeyRowArrangement?
+  package var arrangement: KeyRowArrangement?
   /// The person's own shortcuts, in the order they made them.
-  var shortcuts: [RowShortcut] = []
+  package var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel shows while ⌘ is held, as the person chose them; nil while they never changed them.
-  var commands: [MacCommand]?
+  package var commands: [MacCommand]?
 
   /// The Mac's commands the panel shows: theirs, or the standard ones.
-  var panelCommands: [MacCommand] {
-    commands ?? CommandPanel.standard
+  package var panelCommands: [MacCommand] {
+    commands ?? KeyRowCommands.standard
   }
 
   /// The row as it stands: theirs, or the standard one.
-  var row: KeyRowArrangement {
+  package var row: KeyRowArrangement {
     arrangement ?? KeyRowCatalog.standard
   }
 
   /// A shortcut by its id.
   ///
   /// - Returns: The shortcut; nil for none kept by it.
-  func shortcut(_ id: String) -> RowShortcut? {
+  package func shortcut(_ id: String) -> RowShortcut? {
     shortcuts.first { $0.id == id }
   }
 
   /// The choice as kept, or the standard row with no shortcut where nothing is kept or it doesn't read.
   ///
   /// - Parameter data: The kept value.
-  init(data: Data?) {
+  package init(data: Data?) {
     guard let data, let kept = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
       return
     }
@@ -47,7 +47,7 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     commands = (kept[Field.commands] as? [Any])
       .map { listed in
         let names = Set(listed.compactMap { $0 as? String })
-        return CommandPanel.catalog.filter { names.contains($0.rawValue) }
+        return KeyRowCommands.catalog.filter { names.contains($0.rawValue) }
       }
     // A list with no names in it is another shape, which reads as no list.
     let names = { (field: String) -> [String]? in
@@ -78,14 +78,14 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
   ///   - arrangement: The row as the person arranged it; nil for the standard row.
   ///   - shortcuts: Their own shortcuts.
   ///   - commands: The Mac's commands the panel shows; nil for the standard ones.
-  init(arrangement: KeyRowArrangement? = nil, shortcuts: [RowShortcut] = [], commands: [MacCommand]? = nil) {
+  package init(arrangement: KeyRowArrangement? = nil, shortcuts: [RowShortcut] = [], commands: [MacCommand]? = nil) {
     self.arrangement = arrangement
     self.shortcuts = shortcuts
     self.commands = commands
   }
 
   /// The value kept: the version, the row's fields where the person changed it, and the shortcuts where there are any.
-  var data: Data? {
+  package var data: Data? {
     var kept: [String: Any] = [Field.version: Self.version]
     if let arrangement {
       kept[Field.left] = arrangement.left.compactMap(KeyRowCatalog.name)
@@ -106,7 +106,7 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// person's shortcuts only while kept, and keys this Echo no longer places dropped.
   ///
   /// - Returns: The row.
-  func mended(_ row: KeyRowArrangement) -> KeyRowArrangement {
+  package func mended(_ row: KeyRowArrangement) -> KeyRowArrangement {
     var seen: Set<KeyRowKey> = []
     let ids = Set(shortcuts.map(\.id))
     let keep = { (key: KeyRowKey) -> Bool in

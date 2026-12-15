@@ -3,7 +3,7 @@ import EchoWire
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowEditingTests {
   private let standard = KeyRowChoice()
@@ -86,7 +86,7 @@ struct KeyRowEditingTests {
   @Test("a command switched on joins the panel in its order, and switched off leaves it")
   func commands() {
     let quit = KeyRowEditing.apply(.command(.quitApp, true), to: standard)
-    #expect(quit.panelCommands == CommandPanel.standard + [.quitApp])
+    #expect(quit.panelCommands == KeyRowCommands.standard + [.quitApp])
     let noUndo = KeyRowEditing.apply(.command(.undo, false), to: quit)
     #expect(noUndo.panelCommands.first == .redo)
     let noQuit = KeyRowEditing.apply(.command(.quitApp, false), to: noUndo)
@@ -97,6 +97,6 @@ struct KeyRowEditingTests {
   @Test("Reset to Default puts the standard commands back")
   func resetCommands() {
     let quit = KeyRowEditing.apply(.command(.quitApp, true), to: standard)
-    #expect(KeyRowEditing.apply(.reset, to: quit).panelCommands == CommandPanel.standard)
+    #expect(KeyRowEditing.apply(.reset, to: quit).panelCommands == KeyRowCommands.standard)
   }
 }

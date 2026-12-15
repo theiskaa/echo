@@ -30,7 +30,7 @@ final class StageKeys {
 
   private let choice: () -> KeyboardChoice
   /// Receives what the keys row draws from, each time it changes.
-  var rowShown: (KeyRowPresses.Shown) -> Void = { _ in }
+  var rowShown: (KeyRowDisplay) -> Void = { _ in }
   /// Receives the arrow going and how many have gone, each time it changes.
   var rowBeat: (KeyRowPresses.Beat) -> Void = { _ in }
   /// Receives each key as it goes to the Mac.
@@ -129,6 +129,11 @@ final class StageKeys {
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here.
   var commandKeysDown: Set<UInt16> {
     Self.commandKeys.filter { held.isDown($0) }
+  }
+
+  /// Whether a held key repeats now, on the keys' clock.
+  var repeats: Bool {
+    repeater.repeats
   }
 
   /// How a held key repeats: the Mac's own, as it said.
@@ -259,8 +264,10 @@ final class StageKeys {
     }
     // A key with ⌘ is a command, which goes once however long it is held, as ⌘W must never close window after window
     // and a ⌘V made with the row's ⌘ pastes once; typing and moving through text, ⇧→ and ⌥Delete among them, repeat.
-    let down = Key(code: read.code, down: true, modifiers: modifiers)
-    send(down, from: .keyboard, repeats: !modifiers.contains(.command))
+    guard let down = Key(code: read.code, down: true, modifiers: modifiers) else {
+      return .handled
+    }
+    send(down, from: .keyboard, repeats: KeyRepeat.repeats(down, from: .deviceKeyboard))
     return .handled
   }
 
@@ -621,13 +628,6 @@ final class StageKeys {
     sendRow(row.use(held: reader.held))
   }
 
-  /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
-  ///
-  /// - Returns: Whether it was.
-  func takePanelPaste() -> Bool {
-    row.takePanelPaste()
-  }
-
   /// Whether Switch Apps from the keys row holds ⌘ while the Mac's switcher shows.
   var isSwitching: Bool {
     row.isSwitching
@@ -717,7 +717,7 @@ final class StageKeys {
           continue
         }
       }
-      send(key, from: .row, repeats: KeyRowPresses.repeats(key))
+      send(key, from: .row, repeats: KeyRepeat.repeats(key, from: .keyRow))
     }
     return outcome
   }
@@ -847,11 +847,11 @@ final class StageKeys {
   // keys go with `chord` alone, then each goes back as it was. So a ⌃ or ⇧ held never turns Quit App into locking the
   // Mac or Undo into Redo, and every hold is held there again after it, as the keys held still say.
   private func isolated(_ chord: Modifiers, _ command: (Modifiers) -> Void) {
-    let before = held.down.filter { ModifierKeys.sides[$0] != nil }
-    let lifted = before.filter { !chord.isSuperset(of: ModifierKeys.sides[$0] ?? []) }
-    let pressed = Self.leftModifiers.filter { chord.contains($0.modifier) }
+    let before = held.down.filter { ModifierSides.modifier($0) != nil }
+    let lifted = before.filter { !chord.isSuperset(of: ModifierSides.modifier($0) ?? []) }
+    let pressed = ModifierSides.lefts.filter { chord.contains($0.modifier) }
+      .filter { left in !before.contains { ModifierSides.modifier($0) == left.modifier } }
       .map(\.code)
-      .filter { code in !before.contains { ModifierKeys.sides[$0] == ModifierKeys.sides[code] } }
     var down = Set(before)
     let flip = { (code: UInt16, isDown: Bool) in
       if isDown {
@@ -859,7 +859,7 @@ final class StageKeys {
       } else {
         down.remove(code)
       }
-      let modifiers = down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) }
+      let modifiers = ModifierSides.modifiers(of: down)
       if let key = Key(code: code, down: isDown, modifiers: modifiers) {
         self.go(key)
       }
@@ -885,12 +885,6 @@ final class StageKeys {
     }
   }
 
-  // The left key of each modifier, which a command presses when nothing holds it.
-  private static let leftModifiers: [(code: UInt16, modifier: Modifiers)] = [
-    (KeyCode.leftControl, .control), (KeyCode.leftOption, .option), (KeyCode.leftShift, .shift),
-    (KeyCode.leftCommand, .command),
-  ]
-
   // Each of `codes`, down on the Mac until now, comes up there and stops repeating: the other keys first, with every
   // modifier still down, then the modifier keys, each with those left after it.
   private func lift(_ codes: [UInt16]) {
@@ -898,7 +892,7 @@ final class StageKeys {
       return
     }
     var down = Set(held.down + codes)
-    let modifiers = { down.reduce(into: Modifiers()) { $0.formUnion(ModifierKeys.sides[$1] ?? []) } }
+    let modifiers = { ModifierSides.modifiers(of: down) }
     let modifierKeys = codes.filter(KeyCode.isModifier)
     for code in codes.filter({ !KeyCode.isModifier($0) }) + modifierKeys {
       down.remove(code)

@@ -246,8 +246,8 @@ struct PaneInputTests {
     await eventually { clock.sleeping == 1 }
     routing.foreign(try #require(Key(code: KeyCode.c, down: true, modifiers: [])))
     await eventually { clock.sleeping == 0 }
+    #expect(!routing.repeats)
     clock.advance(by: .seconds(1))
-    await settle(turns: 100)
     #expect(recorder.all.filter { $0 == .key(held) }.count == 1)
     routing.end()
   }
@@ -260,8 +260,8 @@ struct PaneInputTests {
     await eventually { clock.sleeping == 1 }
     routing.foreign(try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift)))
     await eventually { clock.sleeping == 0 }
+    #expect(!routing.repeats)
     clock.advance(by: .seconds(1))
-    await settle(turns: 100)
     #expect(recorder.all.filter { $0 == .key(held) }.count == 1)
     routing.end()
   }
@@ -366,15 +366,43 @@ struct PaneInputTests {
     let (routing, recorder, clock) = try controlling()
     let close = try #require(Key(code: 13, down: true, modifiers: .command))
     routing.caught(close, isPaste: false)
-    await settle(turns: 100)
+    #expect(!routing.repeats)
     clock.advance(by: .seconds(1))
-    await settle(turns: 100)
     #expect(recorder.all.filter { $0 == .key(close) }.count == 1)
     let select = try #require(Key(code: KeyCode.right, down: true, modifiers: .shift))
     routing.caught(select, isPaste: false)
-    await eventually { clock.sleeping == 1 }
+    #expect(routing.repeats)
+    await clock.until(asleep: .milliseconds(225))
     clock.advance(by: .milliseconds(225))
-    await eventually { recorder.all.filter { $0 == .key(select) }.count == 2 }
+    await clock.until(asleep: .milliseconds(30))
+    #expect(recorder.all.filter { $0 == .key(select) }.count == 2)
+    routing.end()
+  }
+
+  @Test("on a Mac viewer command right held repeats, and control D held goes once")
+  func macTable() async throws {
+    let (routing, recorder, clock) = try controlling()
+    let before = recorder.all.count
+    let endOfLine = try #require(Key(code: KeyCode.right, down: true, modifiers: .command))
+    routing.caught(endOfLine, isPaste: false)
+    #expect(routing.repeats)
+    await clock.until(asleep: .milliseconds(225))
+    clock.advance(by: .milliseconds(225))
+    await clock.until(asleep: .milliseconds(30))
+    routing.caught(try #require(Key(code: KeyCode.right, down: false, modifiers: .command)), isPaste: false)
+    let controlD = try #require(Key(code: KeyCode.d, down: true, modifiers: .control))
+    routing.caught(controlD, isPaste: false)
+    #expect(!routing.repeats)
+    clock.advance(by: .seconds(1))
+    routing.caught(try #require(Key(code: KeyCode.d, down: false, modifiers: .control)), isPaste: false)
+    // The ups carry the modifiers held there, and no ⌘ or ⌃ went down there by itself.
+    let endOfLineUp = try #require(Key(code: KeyCode.right, down: false, modifiers: []))
+    let controlDUp = try #require(Key(code: KeyCode.d, down: false, modifiers: []))
+    #expect(
+      Array(recorder.all.dropFirst(before)) == [
+        .key(endOfLine), .key(endOfLine), .key(endOfLineUp), .key(controlD), .key(controlDUp),
+      ]
+    )
     routing.end()
   }
 

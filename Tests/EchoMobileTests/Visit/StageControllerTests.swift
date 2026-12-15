@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -287,6 +288,75 @@ struct StageControllerTests {
     stage.keys(.lift(.macCommand(.paste)))
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: ""))
     #expect(sent.all.isEmpty)
+  }
+
+  @Test("the panel's Paste chosen reads what was copied here once and pastes it once, and later keys read nothing")
+  func panelPasteOnce() async throws {
+    let (board, pasteboard) = copied("hello")
+    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage, reading: true)
+    stage.keys(.showCommands)
+    stage.keys(.command(.paste))
+    let text = try #require(ClipboardText("hello"))
+    await eventually { sent.all.count == 3 }
+    #expect(try sent.all == [.clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+    #expect(board.reads == 1)
+    stage.keys(.press(.escape))
+    stage.keys(.lift(.escape))
+    await settle(turns: 100)
+    #expect(board.reads == 1)
+    #expect(sent.all.filter { $0 == .clipboard(text) }.count == 1)
+  }
+
+  @Test(
+    "⌘ held and slid onto the panel's Paste pastes once as it lifts, and reads and sends nothing if the system took its touch first",
+    arguments: [false, true]
+  )
+  func panelPasteSlidOnto(taken: Bool) async throws {
+    let (board, pasteboard) = copied("hello")
+    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage, reading: true)
+    stage.keys(.press(.command))
+    stage.keys(.moved(.command, CGPoint(x: 10, y: 10)))
+    await clock.until(asleep: CommandPanel.hold)
+    clock.advance(by: CommandPanel.hold)
+    await eventually { stage.pane.input.row.commands != nil }
+    stage.keys(.commandsLaidOut([.paste: CGRect(x: 0, y: -100, width: 90, height: 70)]))
+    stage.keys(.moved(.command, CGPoint(x: 40, y: -60)))
+    #expect(stage.pane.input.row.under == .paste)
+    let ends: [KeyRowEvent] = taken ? [.cancel(.command), .lift(.command)] : [.lift(.command), .cancel(.command)]
+    for end in ends {
+      stage.keys(end)
+    }
+    let held: [InputMessage] = try [.key(KeyCode.leftCommand, true, .command), .key(KeyCode.leftCommand, false)]
+    if taken {
+      #expect(board.reads == 0)
+      #expect(sent.all == held)
+      #expect(stage.pane.input.row.commands != nil)
+      #expect(stage.pane.input.row.under == nil)
+    } else {
+      let text = try #require(ClipboardText("hello"))
+      #expect(board.reads == 1)
+      #expect(try sent.all == held + [.clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+      #expect(stage.pane.input.row.commands == nil)
+    }
+  }
+
+  @Test("the panel closed with nothing chosen reads nothing and sends nothing, and its Undo goes once with no read")
+  func panelClosedOrUndo() async throws {
+    let (board, pasteboard) = copied("hello")
+    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage, reading: true)
+    stage.keys(.showCommands)
+    stage.keys(.closeCommands)
+    #expect(sent.all.isEmpty)
+    stage.keys(.showCommands)
+    stage.keys(.command(.undo))
+    await settle(turns: 100)
+    #expect(board.reads == 0)
+    let undo = try #require(TypedText("z"))
+    #expect(sent.all.filter { $0 == .text(undo) }.count == 1)
+    #expect(stage.pane.input.row.commands == nil)
   }
 
   @Test("a shortcut of the person's own that is ⌘V pastes what was copied here, as the row's Paste does")
@@ -676,11 +746,40 @@ struct StageControllerTests {
     await eventually { stage.visit.shown?.letIn == true }
   }
 
-  // The stage's input controlling Studio, with no visit to run it: what it would send the Mac is kept.
-  private func controlling(_ stage: StageController) -> Recorder<InputMessage> {
+  // What was copied on this device, `text`, and the reads of it so far.
+  private final class Board {
+    let text: String
+    var reads = 0
+
+    init(_ text: String) {
+      self.text = text
+    }
+  }
+
+  // A pasteboard holding `text`, which counts its reads.
+  private func copied(_ text: String) -> (Board, Pasteboard) {
+    let board = Board(text)
+    let pasteboard = Pasteboard(
+      changeCount: { 1 },
+      isPrivate: { false },
+      hasText: { true },
+      items: { 1 },
+      text: {
+        board.reads += 1
+        return board.text
+      },
+      put: { _ in }
+    )
+    return (board, pasteboard)
+  }
+
+  // The stage's input controlling Studio, with no visit to run it: what it would send the Mac is kept. Reading, its
+  // pastes read this device's clipboard, as a visit's input does.
+  private func controlling(_ stage: StageController, reading: Bool = false) -> Recorder<InputMessage> {
     let sent = Recorder<InputMessage>()
     let input = stage.pane.input
-    input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
+    let clipboard = reading ? input.clipboard.reader() : .empty
+    input.begin(VisitInput(clipboard: clipboard, send: { sent.record($0) }))
     input.show(.controlling)
     return sent
   }
@@ -693,6 +792,7 @@ struct StageControllerTests {
     signals: DeviceSignals = .cool,
     kind: DeviceKind = .iPad,
     heard: HapticsHeard? = nil,
+    pasteboard: Pasteboard = .empty,
     dial: @escaping ViewerSession.Dial
   ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
@@ -711,7 +811,8 @@ struct StageControllerTests {
         dial: dial,
         signals: signals,
         playsHaptics: heard != nil,
-        haptics: heard?.player ?? .none
+        haptics: heard?.player ?? .none,
+        pasteboard: pasteboard
       ),
       uncover: {},
       onChange: {}

@@ -3,7 +3,7 @@ import EchoWire
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowChoiceTests {
   private func data(_ object: [String: Any]) throws -> Data {
@@ -137,7 +137,45 @@ struct KeyRowChoiceTests {
 
   @Test("commands never chosen are the standard ones, Quit App left off")
   func commandsStandard() {
-    #expect(KeyRowChoice().panelCommands == CommandPanel.standard)
+    #expect(KeyRowChoice().panelCommands == KeyRowCommands.standard)
     #expect(KeyRowChoice(data: KeyRowChoice().data).commands == nil)
+  }
+
+  @Test("a choice is kept as exactly this sorted value, and that value reads back as the same choice")
+  func exactValue() throws {
+    let trash = RowShortcut(id: "a", name: "Trash", modifiers: [.command, .option, .shift], key: .delete)
+    let slash = RowShortcut(id: "b", name: "", modifiers: .control, key: .character("/"))
+    let row = KeyRowArrangement(
+      left: [.tab],
+      middle: [.shortcut("a"), .function(15), .macCommand(.undo)],
+      more: [.home, .shortcut("b")],
+      arrows: false
+    )
+    let choice = KeyRowChoice(arrangement: row, shortcuts: [trash, slash], commands: [.undo, .quitApp])
+    let kept =
+      #"{"arrows":false,"commands":["undo","quitApp"],"left":["tab"],"#
+      + #""middle":["shortcut.a","f15","command.undo"],"more":["home","shortcut.b"],"#
+      + #""shortcuts":[{"id":"a","key":{"named":"delete"},"modifiers":["option","shift","command"],"name":"Trash"},"#
+      + #"{"id":"b","key":{"named":"character.\/"},"modifiers":["control"],"name":""}],"version":1}"#
+    let data = try #require(choice.data)
+    #expect(String(decoding: data, as: UTF8.self) == kept)
+    #expect(KeyRowChoice(data: Data(kept.utf8)) == choice)
+  }
+
+  @Test("a row never changed is kept as its version alone, and commands turned all off as an empty list, not none")
+  func absentAndEmpty() throws {
+    let standard = try #require(KeyRowChoice().data)
+    #expect(String(decoding: standard, as: UTF8.self) == #"{"version":1}"#)
+    let none = try #require(KeyRowChoice(commands: []).data)
+    #expect(String(decoding: none, as: UTF8.self) == #"{"commands":[],"version":1}"#)
+    #expect(KeyRowChoice(data: none).commands == [])
+    #expect(KeyRowChoice(data: none).panelCommands.isEmpty)
+    #expect(KeyRowChoice(data: standard).commands == nil)
+  }
+
+  @Test("commands kept out of order or unknown read back in the panel's order, the unknown dropped")
+  func commandsReadInOrder() {
+    let kept = #"{"commands":["quitApp","launchRockets","undo",7],"version":1}"#
+    #expect(KeyRowChoice(data: Data(kept.utf8)).commands == [.undo, .quitApp])
   }
 }

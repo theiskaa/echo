@@ -422,4 +422,128 @@ struct StageInputLineTests {
     #expect(sent().count == before)
     #expect(input.typed.waiting == "ls")
   }
+
+  @Test(
+    "Line and a password field each tell the stage once as they change, never when set again, and the strip follows"
+  )
+  func lineAndSecretTold() {
+    let (input, _) = StageInput.controlling()
+    let told = Recorder<String>()
+    let state = { "\(input.line) \(input.secret) \(input.typed.line) \(input.typed.secret)" }
+    input.follow(for: told, StageFollower(keysChanged: { told.record(state()) }))
+    defer { input.unfollow(for: told) }
+    input.line = true
+    input.line = true
+    input.secret = true
+    input.secret = true
+    input.line = false
+    input.secret = false
+    #expect(
+      told.all == [
+        "true false true false", "true true true true", "false true false true", "false false false false",
+      ]
+    )
+  }
+
+  @Test("a word being chosen in Line as the field becomes a password waits chosen no more, and no line waits")
+  func composingBecomesSecret() throws {
+    let (input, sent) = writing()
+    input.compose("cat", selected: 3..<3)
+    #expect(input.typed.composing == "cat")
+    #expect(input.lineWaits)
+    input.secret = true
+    #expect(input.typed.composing.isEmpty)
+    #expect(input.typed.secret)
+    #expect(!input.lineWaits)
+    #expect(!input.lineEdits)
+    #expect(sent().isEmpty)
+  }
+
+  @Test(
+    "in Line, a word chosen after the field became a password field never joins the line waiting, and goes to the Mac"
+  )
+  func composingInSecret() throws {
+    let (input, sent) = writing()
+    input.type("cat")
+    input.secret = true
+    input.compose("pw", selected: 2..<2)
+    #expect(input.typed.composing.isEmpty)
+    input.commitComposing()
+    input.compose("pw", selected: 2..<2)
+    input.type("pw")
+    #expect(input.typed.waiting == "cat")
+    #expect(try sent() == [text("pw")])
+  }
+
+  @Test("in Line a Delete with nothing waiting goes to the Mac only while the field is a password field")
+  func deleteInLineOnlyForSecret() throws {
+    let (input, sent) = writing()
+    input.typeDelete()
+    #expect(sent().isEmpty)
+    input.secret = true
+    input.typeDelete()
+    #expect(try sent().first == .key(KeyCode.delete, true))
+    input.secret = false
+    let before = sent().count
+    input.typeDelete()
+    #expect(sent().count == before)
+  }
+
+  @Test(
+    "the visit ending in a password field, a line waiting, leaves Live, no password field and nothing waiting, and tells the stage"
+  )
+  func endingResetsLineAndSecret() {
+    let (input, _) = writing()
+    input.type("cat")
+    input.secret = true
+    input.type("pw")
+    #expect(input.typed.waiting == "cat")
+    let told = Recorder<String>()
+    let state = { "\(input.typing) \(input.line) \(input.secret) \(input.typed.line) \(input.typed.secret)" }
+    input.follow(for: told, StageFollower(keysChanged: { told.record(state()) }))
+    defer { input.unfollow(for: told) }
+    input.end()
+    #expect(!input.typing)
+    #expect(!input.line)
+    #expect(!input.secret)
+    #expect(!input.typed.line)
+    #expect(!input.typed.secret)
+    #expect(input.typed.waiting.isEmpty)
+    #expect(input.typed.composing.isEmpty)
+    #expect(!input.lineWaits)
+    // Control stopping puts the keyboard away and the stage stops taking the keys; then Line and the password field
+    // each end. The stage is told of each.
+    #expect(
+      told.all == [
+        "false true true true true", "false true true true true", "false false true false true",
+        "false false false false false",
+      ]
+    )
+  }
+
+  @Test(
+    "at the next visit after one ended in Line and a password field, the keyboard comes in Live with nothing waiting, and Line set then holds what is typed"
+  )
+  func nextVisitAfterEnding() throws {
+    let (input, _) = writing()
+    input.type("cat")
+    input.secret = true
+    input.end()
+    let sent = Recorder<InputMessage>()
+    input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
+    input.show(.controlling)
+    input.lineKept = { false }
+    input.toggleKeyboard()
+    #expect(input.typing)
+    #expect(!input.line)
+    #expect(!input.secret)
+    #expect(input.typed.waiting.isEmpty)
+    input.type("hi")
+    #expect(try sent.all.contains(text("hi")))
+    input.line = true
+    #expect(input.typed.line)
+    input.type("ok")
+    #expect(input.typed.waiting == "ok")
+    #expect(try !sent.all.contains(text("ok")))
+  }
 }

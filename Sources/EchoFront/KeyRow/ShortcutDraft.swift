@@ -2,22 +2,22 @@ import EchoUI
 import EchoWire
 
 /// One of the person's own shortcuts while its form is open: the shortcut it edits, or a new one, as it stands. Pure.
-nonisolated struct ShortcutDraft: Equatable, Sendable {
+package struct ShortcutDraft: Equatable, Sendable {
   /// The id it is kept by: the edited shortcut's, or a new one's.
-  var id: String
+  package var id: String
   /// Whether it is a new shortcut, not yet kept.
-  var isNew: Bool
+  package var isNew: Bool
   /// Its name as typed.
-  var name = ""
+  package var name = ""
   /// Its modifiers.
-  var modifiers: Modifiers = []
+  package var modifiers: Modifiers = []
   /// Its key; nil until one is picked.
-  var key: KeyRowKey?
+  package var key: KeyRowKey?
 
   /// A draft of a shortcut already kept.
   ///
   /// - Parameter shortcut: The shortcut.
-  init(editing shortcut: RowShortcut) {
+  package init(editing shortcut: RowShortcut) {
     id = shortcut.id
     isNew = false
     name = shortcut.name
@@ -28,18 +28,18 @@ nonisolated struct ShortcutDraft: Equatable, Sendable {
   /// A draft of a new shortcut.
   ///
   /// - Parameter id: The id it will be kept by.
-  init(new id: String) {
+  package init(new id: String) {
     self.id = id
     isNew = true
   }
 
   /// The shortcut as written, which may be one that can't be kept; nil until it has a key.
-  var written: RowShortcut? {
+  package var written: RowShortcut? {
     key.map { RowShortcut(id: id, name: name, modifiers: modifiers, key: $0) }
   }
 
   /// The shortcut it makes; nil until it has a key one can hold, with modifiers that can be kept.
-  var shortcut: RowShortcut? {
+  package var shortcut: RowShortcut? {
     written.flatMap { RowShortcutRules.isValid($0) ? $0 : nil }
   }
 }

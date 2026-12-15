@@ -2,7 +2,7 @@ import EchoUI
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct RowShortcutRulesTests {
   @Test("a shortcut's keys read as macOS writes them, the modifiers in its order")
@@ -59,5 +59,18 @@ struct RowShortcutRulesTests {
     let voiceOver = RowShortcut(id: "b", name: "", modifiers: .command, key: .function(5))
     #expect(RowShortcutRules.warning(voiceOver) == .voiceOver)
     #expect(RowShortcutRules.warning(RowShortcut(id: "c", name: "", modifiers: .command, key: .delete)) == nil)
+  }
+
+  @Test("of every chord of the four modifiers with q, only the three that lock or log out can't be kept")
+  func everyChordWithQ() {
+    let refused: [Modifiers: RowShortcutRules.Warning] = [
+      [.control, .command]: .locks, [.shift, .command]: .logsOut, [.option, .shift, .command]: .logsOut,
+    ]
+    for bits in 0..<16 {
+      let chord = Modifiers(rawValue: UInt8(bits))
+      let shortcut = RowShortcut(id: "q", name: "", modifiers: chord, key: .character("q"))
+      #expect(RowShortcutRules.isValid(shortcut) == (refused[chord] == nil))
+      #expect(RowShortcutRules.warning(shortcut) == refused[chord])
+    }
   }
 }

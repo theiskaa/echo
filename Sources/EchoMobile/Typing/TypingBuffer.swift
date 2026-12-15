@@ -1,3 +1,5 @@
+import EchoFront
+
 /// The text the on-screen keyboard reads and writes through the stage's text input, counted in UTF-16 units as UIKit
 /// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
 /// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
@@ -198,13 +200,17 @@ nonisolated struct TypingBuffer: Equatable {
   }
 
   /// An input method's composition: it replaces the marked text, or goes in at the caret, and stays here, marked, with
-  /// its own selection inside it. Empty, it ends with nothing written.
+  /// its own selection inside it. Empty, it ends with nothing written. In a password field, of which nothing is kept
+  /// here, it is dropped, so it never joins a line waiting; what the keyboard commits after it goes as typed.
   ///
   /// - Parameters:
   ///   - string: The composition.
   ///   - selected: The selection inside it.
   mutating func mark(_ string: String, selected: Range<Int>) {
     changedItself = false
+    guard !secret else {
+      return
+    }
     let start: Int
     if let marked {
       start = marked.lowerBound
@@ -327,7 +333,7 @@ nonisolated struct TypingBuffer: Equatable {
     }
     if secret {
       tail = ""
-    } else if let last = string.lastIndex(where: { TextSending.key($0) != nil }) {
+    } else if let last = string.lastIndex(where: { CommittedText.key($0) != nil }) {
       changedItself = true
       tail = String(string[string.index(after: last)...])
     } else {

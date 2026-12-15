@@ -97,4 +97,31 @@ struct InputMappingTests {
     let wheel = InputMapping.scroll(dx: 0, dy: -1, precise: false, phase: [], momentum: [])
     #expect(wheel == Scroll(dx: 0, dy: -100, lines: true, phase: .none, momentum: .none))
   }
+
+  @Test("each side's own bit tells its key down, and either side's key holds its modifier")
+  func everySide() throws {
+    let sides: [(code: UInt16, bit: UInt, modifier: Modifiers)] = [
+      (56, 0x02, .shift), (60, 0x04, .shift), (59, 0x01, .control), (62, 0x2000, .control), (58, 0x20, .option),
+      (61, 0x40, .option), (55, 0x08, .command), (54, 0x10, .command),
+    ]
+    for side in sides {
+      let flags = NSEvent.ModifierFlags(rawValue: side.modifier.eventFlags.rawValue | side.bit)
+      let down = try #require(InputMapping.modifierKey(code: side.code, flags: flags))
+      #expect(down.down)
+      #expect(down.modifiers == side.modifier)
+      let up = try #require(InputMapping.modifierKey(code: side.code, flags: []))
+      #expect(!up.down)
+      #expect(InputMapping.modifiers(of: [side.code]) == side.modifier)
+      let held = InputMapping.held(flags)
+      #expect(held.map(\.code) == [side.code])
+    }
+    #expect(InputMapping.modifiers(of: [54, 61, 57, 63, 0]) == [.command, .option])
+    let every = NSEvent.ModifierFlags(
+      rawValue: NSEvent.ModifierFlags([.shift, .control, .option, .command]).rawValue | 0x207F
+    )
+    let sided = InputMapping.held(every)
+    #expect(sided.map(\.code) == [54, 55, 56, 58, 59, 60, 61, 62])
+    let unsided = InputMapping.held([.shift, .control, .option, .command])
+    #expect(unsided.map(\.code) == [55, 56, 58, 59])
+  }
 }

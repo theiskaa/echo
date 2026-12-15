@@ -65,7 +65,7 @@ struct MobilePresenterTests {
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
-    rowCards: KeyRowCards = KeyRowPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+    rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -781,7 +781,7 @@ struct MobilePresenterTests {
 
   @Test("the keys row shows only over the picture, which rises as the stage says")
   func keysOverThePicture() {
-    let row = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, lift: 24)
     #expect(shown.keys == row)
     #expect(shown.picture?.lift == 24)
@@ -1071,9 +1071,9 @@ struct MobilePresenterTests {
   func watchingBarCards() throws {
     var choice = KeyRowChoice()
     choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
-    let typed = KeyRowPresenter.cards(choice, hardwareKeyboard: true)
+    let typed = KeyRowCapPresenter.cards(choice, hardwareKeyboard: true)
     #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
-    let row = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true, hardwareKeyboard: true)
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)
     #expect(
       KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed
     )

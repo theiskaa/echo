@@ -8,7 +8,7 @@ import EchoWire
 /// are on, and the key ups AppKit holds back while ⌘ is down. The modifier keys held as control starts go first, as
 /// the other Mac never saw them go down, but for the control shortcut's own while its key is down, and anything held
 /// is let go when it stops. A held key repeats at the other Mac's pace, not this Mac's, unless it is a command
-/// (``KeyRepeat/repeats(_:)``): this Mac's own repeats never go.
+/// (``KeyRepeat/repeats(_:from:)``): this Mac's own repeats never go.
 final class PaneInput {
   private let picture: PictureView
   private let preferences: Preferences
@@ -103,6 +103,11 @@ final class PaneInput {
     }
   }
 
+  /// Whether a held key repeats now, on the clock its repeats are timed on.
+  var repeats: Bool {
+    repeater.repeats
+  }
+
   /// How a held key repeats: the other Mac's own, as it said.
   var pace: KeyRepeatPace {
     get { repeater.pace }
@@ -139,7 +144,7 @@ final class PaneInput {
       input.paste(key)
     } else {
       input.input(.key(key))
-      repeater.note(key, repeats: KeyRepeat.repeats(key))
+      repeater.note(key, repeats: KeyRepeat.repeats(key, from: .macKeyboard))
     }
   }
 

@@ -279,21 +279,6 @@ struct KeyRowPressesTests {
     #expect(row.beat.lit == nil)
   }
 
-  @Test("only the arrows, ⌦, Page Up and Page Down repeat, never with ⌘; Esc, Tab, the F-keys, Home and End go once")
-  func repeating() throws {
-    for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
-      let code = try #require(KeyRowPresses.code(key))
-      #expect(KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .shift))))
-      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .command))))
-      #expect(key.repeats)
-    }
-    for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
-      let code = try #require(KeyRowPresses.code(key))
-      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: []))))
-      #expect(!key.repeats)
-    }
-  }
-
   @Test("a touch on a modifier that ends with no lift lets it up and counts as no tap")
   func cancelledModifier() throws {
     var row = KeyRowPresses()
@@ -382,5 +367,27 @@ struct KeyRowPressesTests {
     #expect(row.modifiers.isEmpty)
     #expect(row.shown.latches.values.allSatisfy { $0 == .off })
     #expect(!row.isSwitching)
+  }
+
+  @Test("the row's modifiers go down and come up in the order control, option, command, shift, by their left keys")
+  func rowModifierOrder() throws {
+    var row = KeyRowPresses()
+    for modifier in [KeyRowKey.shift, .command, .option, .control] {
+      row.landed(modifier, at: .zero)
+    }
+    let all: Modifiers = [.control, .option, .command, .shift]
+    #expect(
+      try row.press(.escape, at: .seconds(1), held: []) == [
+        key(KeyCode.leftControl, true, all), key(KeyCode.leftOption, true, all), key(KeyCode.leftCommand, true, all),
+        key(KeyCode.leftShift, true, all), key(KeyCode.escape, true, all),
+      ]
+    )
+    #expect(
+      try row.release(held: []) == [
+        key(KeyCode.escape, false, all), key(KeyCode.leftControl, false, [.option, .command, .shift]),
+        key(KeyCode.leftOption, false, [.command, .shift]), key(KeyCode.leftCommand, false, .shift),
+        key(KeyCode.leftShift, false),
+      ]
+    )
   }
 }

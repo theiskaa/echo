@@ -2,9 +2,9 @@ import EchoUI
 
 /// Every key the person can place on the keys row, in its groups, each with the name it is kept by, and the row as it
 /// stands until the person changes it. Pure.
-nonisolated enum KeyRowCatalog {
+package enum KeyRowCatalog {
   /// A group of keys, as Add Keys lists them.
-  enum Group: CaseIterable {
+  package enum Group: CaseIterable {
     /// Esc, Tab, Space, Return, Delete and Paste.
     case keys
     /// ⌃, ⌥, ⌘ and ⇧.
@@ -22,7 +22,7 @@ nonisolated enum KeyRowCatalog {
   }
 
   /// The keys of each group but the person's shortcuts, in their order.
-  static let groups: [(group: Group, keys: [KeyRowKey])] = [
+  package static let groups: [(group: Group, keys: [KeyRowKey])] = [
     (.keys, [.escape, .tab, .space, .returnKey, .delete, .paste]),
     (.modifiers, [.control, .option, .command, .shift]),
     (.moving, [.forwardDelete, .home, .end, .pageUp, .pageDown]),
@@ -40,7 +40,7 @@ nonisolated enum KeyRowCatalog {
   /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
   /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways; and the favorites More swaps in,
   /// the commands people reach for most.
-  static let standard = KeyRowArrangement(
+  package static let standard = KeyRowArrangement(
     left: [],
     middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
     more: [
@@ -51,15 +51,15 @@ nonisolated enum KeyRowCatalog {
   )
 
   /// F1 to F19, the F-keys a Mac posts.
-  static let functionKeys = (1...19)
+  package static let functionKeys = (1...19)
     .map(KeyRowKey.function)
 
   /// The Mac's commands as keys, in the panel's order.
-  static let commands = CommandPanel.catalog
+  package static let commands = KeyRowCommands.catalog
     .map(KeyRowKey.macCommand)
 
   /// The most keys the left card holds.
-  static let leftMost = 2
+  package static let leftMost = 2
 
   // Each catalog key but the person's shortcuts by the name it is kept by.
   private static let names: [KeyRowKey: String] = {
@@ -86,7 +86,7 @@ nonisolated enum KeyRowCatalog {
   /// arrows' own keys and the characters have names too, as a shortcut's key, though they are no catalog keys.
   ///
   /// - Returns: Its name; nil for a key that is kept by none, as More.
-  static func name(_ key: KeyRowKey) -> String? {
+  package static func name(_ key: KeyRowKey) -> String? {
     if case .shortcut(let id) = key {
       return shortcutPrefix + id
     }
@@ -102,7 +102,7 @@ nonisolated enum KeyRowCatalog {
   /// The key a name keeps.
   ///
   /// - Returns: The key; nil for a name this Echo doesn't know.
-  static func key(named name: String) -> KeyRowKey? {
+  package static func key(named name: String) -> KeyRowKey? {
     if name.hasPrefix(shortcutPrefix) {
       let id = String(name.dropFirst(shortcutPrefix.count))
       return id.isEmpty ? nil : .shortcut(id)
@@ -121,7 +121,7 @@ nonisolated enum KeyRowCatalog {
   /// Whether a key can stand in the left card, the middle or the favorites: a catalog key, or one of the person's own.
   ///
   /// - Returns: Whether it can.
-  static func isPlaceable(_ key: KeyRowKey) -> Bool {
+  package static func isPlaceable(_ key: KeyRowKey) -> Bool {
     if case .shortcut = key {
       return true
     }

@@ -1,11 +1,10 @@
-import EchoFront
 import EchoUI
 import EchoWire
 
 /// The form for a shortcut of the person's own as it shows: new or edited, its name, the four modifiers in macOS's
 /// order, its key from the keys a shortcut holds, how it will show on its key, what it does on the Mac without asking,
 /// and Save while it has a key; editing, Delete, which asks first while the shortcut stands on the row. Pure.
-nonisolated enum ShortcutEditorPresenter {
+package enum ShortcutEditorPresenter {
   /// The form's state.
   ///
   /// - Parameters:
@@ -13,7 +12,7 @@ nonisolated enum ShortcutEditorPresenter {
   ///   - choice: The person's row, to tell whether the shortcut stands on it.
   ///   - mac: The visited Mac's name, which a warning names; nil with no visit.
   /// - Returns: What it draws.
-  static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
+  package static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
     let shortcut = draft.written
     let onRow = choice.row.part(of: .shortcut(draft.id)) != nil
     return ShortcutEditorState(
@@ -32,7 +31,7 @@ nonisolated enum ShortcutEditorPresenter {
           .map { $0 + 1 } ?? .zero
       ),
       shown: shortcut.map(RowShortcutRules.caps) ?? [],
-      spoken: shortcut.map(KeyRowPresenter.spoken) ?? "",
+      spoken: shortcut.map(KeyRowCapPresenter.spoken) ?? "",
       warning: shortcut.flatMap(RowShortcutRules.warning)
         .map { warning($0, mac: mac ?? KeyRowEditorWords.theMac) },
       save: KeyRowEditorWords.save,
@@ -57,7 +56,7 @@ nonisolated enum ShortcutEditorPresenter {
   ///   - event: What they did.
   ///   - draft: The draft now.
   /// - Returns: The draft after it.
-  static func answer(_ event: ShortcutEditorEvent, to draft: ShortcutDraft) -> ShortcutDraft {
+  package static func answer(_ event: ShortcutEditorEvent, to draft: ShortcutDraft) -> ShortcutDraft {
     var draft = draft
     switch event {
     case .name(let name):
@@ -83,7 +82,7 @@ nonisolated enum ShortcutEditorPresenter {
 
   // A key as its menu lists it: its name, as the row reads it.
   private static func name(_ key: KeyRowKey) -> String {
-    KeyRowPresenter.cap(key, shortcuts: [])
+    KeyRowCapPresenter.cap(key, shortcuts: [])
       .name
   }
 

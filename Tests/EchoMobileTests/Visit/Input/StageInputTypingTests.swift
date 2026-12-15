@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 import EchoTestSupport
 import EchoUI
 import EchoWire
@@ -95,7 +96,7 @@ struct StageInputTypingTests {
   @Test("q typed with ⌃⌘ on isn't sent, says it would lock the Mac, and the modifiers stay on")
   func refusesLock() throws {
     let (input, sent) = StageInput.controlling()
-    let cut = Recorder<TextSending.CutOff>()
+    let cut = Recorder<CutOff>()
     input.events.cutOff = { what, _ in cut.record(what) }
     input.tapRow(.control)
     input.tapRow(.command)
@@ -104,6 +105,18 @@ struct StageInputTypingTests {
     #expect(sent.all.count == before)
     #expect(cut.all == [.locks])
     #expect(input.row.latches[.command] == .once)
+  }
+
+  @Test("a capital Q typed with only command on isn't sent, as with shift it would log out of the Mac")
+  func refusesCapitalQ() {
+    let (input, sent) = StageInput.controlling()
+    let cut = Recorder<CutOff>()
+    input.events.cutOff = { what, _ in cut.record(what) }
+    input.tapRow(.command)
+    let before = sent.all.count
+    input.type("Q")
+    #expect(sent.all.count == before)
+    #expect(cut.all == [.logsOut])
   }
 
   @Test("a character refused, or taken as a shortcut, leaves nothing for a fix to delete on the Mac")
@@ -134,7 +147,7 @@ struct StageInputTypingTests {
   @Test("q typed while ⌥⇧Tab holds ⇧⌘ on the Mac in ⌥⇧'s place isn't sent, as it would log out of the Mac")
   func refusesThroughSwitcherRemap() {
     let (input, sent) = StageInput.controlling()
-    let cut = Recorder<TextSending.CutOff>()
+    let cut = Recorder<CutOff>()
     input.events.cutOff = { what, _ in cut.record(what) }
     let shift = 1 << 17
     let option = 1 << 19

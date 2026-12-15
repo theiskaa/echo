@@ -13,7 +13,10 @@ extension StageInput {
   /// - Parameters:
   ///   - event: What happened.
   ///   - time: When, on the stage's clock.
-  func row(_ event: KeyRowEvent, at time: Duration) {
+  /// - Returns: Whether the panel's Paste was chosen, which pastes what was copied here, as the row's Paste does: the
+  ///   caller's to read and send.
+  @discardableResult
+  func row(_ event: KeyRowEvent, at time: Duration) -> Bool {
     switch event {
     case .press(.more), .activate(.more):
       toggleShortcuts()
@@ -107,11 +110,13 @@ extension StageInput {
       // The window's own: nothing goes to the Mac.
       break
     }
-    // A command chosen on the panel, tapped or lifted on, goes.
-    if let command = keys.takeCommand() {
-      run(command)
+    // A command chosen on the panel, tapped or lifted on, goes; its Paste is the caller's.
+    let chosen = keys.takeCommand()
+    if let chosen, chosen != .paste {
+      run(chosen)
     }
     keys.armPanel(now: time)
+    return chosen == .paste
   }
 
   /// A finger on the pad slid while the keys row's Switch Apps is held: the Mac's switcher steps, an app for each

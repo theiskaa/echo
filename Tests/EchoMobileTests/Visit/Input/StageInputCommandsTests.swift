@@ -42,7 +42,7 @@ struct StageInputCommandsTests {
     #expect(input.row.commands == nil)
     clock.advance(by: .milliseconds(1))
     await eventually { input.row.commands != nil }
-    #expect(input.row.commands == CommandPanel.standard)
+    #expect(input.row.commands == KeyRowCommands.standard)
     #expect(try sent.all.last == .key(KeyCode.leftCommand, false))
     #expect(played.haptics.contains(.light))
   }
@@ -406,5 +406,17 @@ struct StageInputCommandsTests {
     input.tapRow(.space, at: .milliseconds(200))
     #expect(sent.all.contains(try .key(KeyCode.space, true, .option)))
     #expect(!sent.all.contains(try .key(KeyCode.leftCommand, true, .command)))
+  }
+
+  @Test("the panel's Paste chosen asks its caller to paste once, sends nothing itself, and a closed panel asks nothing")
+  func panelPasteAsksOnce() {
+    let (input, sent) = StageInput.controlling()
+    #expect(!input.row(.showCommands, at: .zero))
+    #expect(input.row(.command(.paste), at: .zero))
+    #expect(!input.row(.press(.escape), at: .zero))
+    #expect(!input.row(.lift(.escape), at: .zero))
+    #expect(!input.row(.showCommands, at: .zero))
+    #expect(!input.row(.closeCommands, at: .zero))
+    #expect(sent.all.count == 2)
   }
 }

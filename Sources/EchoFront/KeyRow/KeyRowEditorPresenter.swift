@@ -5,20 +5,20 @@ import EchoUI
 /// parts it can move to, the left card's only while it has room; More, which stays, and the arrows' switch; and the
 /// keys in no part, in the catalog's groups, the person's shortcuts last with New Shortcut; and the Mac's commands,
 /// each on the panel shown while ⌘ is held or not. Pointing has no Remove. Pure.
-nonisolated enum KeyRowEditorPresenter {
+package enum KeyRowEditorPresenter {
   /// Customize Keys' state.
   ///
   /// - Parameters:
   ///   - choice: The person's row and shortcuts.
   ///   - width: The width the row last laid out at; nil before it showed.
   /// - Returns: What it draws.
-  static func state(_ choice: KeyRowChoice, width: CGFloat?) -> KeyRowEditorState {
+  package static func state(_ choice: KeyRowChoice, width: CGFloat?) -> KeyRowEditorState {
     let row = choice.row
-    let more = KeyRowPresenter.cap(.more, shortcuts: [])
+    let more = KeyRowCapPresenter.cap(.more, shortcuts: [])
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
-      preview: KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true),
+      preview: KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true),
       previewWidth: width,
       scrolls: KeyRowEditorWords.scrolls,
       fits: KeyRowEditorWords.fits,
@@ -57,9 +57,9 @@ nonisolated enum KeyRowEditorPresenter {
         cancel: KeyRowEditorWords.cancel
       ),
       commandsTitle: KeyRowEditorWords.commands,
-      commands: CommandPanel.catalog.map { command in
+      commands: KeyRowCommands.catalog.map { command in
         KeyRowEditorState.Command(
-          item: KeyRowPresenter.commandItem(command),
+          item: KeyRowCapPresenter.commandItem(command),
           isOn: choice.panelCommands.contains(command)
         )
       },
@@ -70,7 +70,7 @@ nonisolated enum KeyRowEditorPresenter {
   // A key as its row shows it: in its part, with the parts it moves to; in none, with the parts it is added to.
   private static func row(_ key: KeyRowKey, in choice: KeyRowChoice) -> KeyRowEditorState.Row {
     let row = choice.row
-    let cap = KeyRowPresenter.cap(key, shortcuts: choice.shortcuts)
+    let cap = KeyRowCapPresenter.cap(key, shortcuts: choice.shortcuts)
     let part = row.part(of: key)
     let words = part == nil ? KeyRowEditorWords.addTo : KeyRowEditorWords.moveTo
     let edit: String? = if case .shortcut = key { KeyRowEditorWords.editShortcut } else { nil }

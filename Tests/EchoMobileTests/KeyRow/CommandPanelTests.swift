@@ -82,14 +82,6 @@ struct CommandPanelTests {
     #expect(panel.under == .undo)
   }
 
-  @Test("the panel shows every command but Screenshot and Quit App until the person changes them")
-  func standard() {
-    #expect(CommandPanel.standard.count == 11)
-    #expect(!CommandPanel.standard.contains(.quitApp))
-    #expect(!CommandPanel.standard.contains(.screenshot))
-    #expect(Set(CommandPanel.catalog) == Set(MacCommand.allCases))
-  }
-
   @Test("each command's keys are written as a Mac's menu writes them")
   func written() {
     #expect(MacCommandKeys.written(.undo) == "⌘Z")
