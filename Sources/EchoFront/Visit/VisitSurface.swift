@@ -34,8 +34,8 @@ package struct VisitSurface: Sendable {
   /// that draws the pointer itself, as fingers on glass leave no pointer of the device's own, or gives its own pointer
   /// that shape, as a Mac does; nil for none.
   package var pointerShape: (@MainActor @Sendable (PointerShape) -> Void)?
-  /// Where the other Mac's focus is, for a front end whose on-screen keyboard follows the other Mac's text fields; nil
-  /// where the device's own keyboard types, as on a Mac.
+  /// Where the other Mac's focus is, for a front end that keeps the caret in sight or zooms to type, or whose on-screen
+  /// keyboard follows the other Mac's text fields; nil for none.
   package var focus: (@MainActor @Sendable (Focus) -> Void)?
   /// How the other Mac repeats a held key, which every front end's held keys repeat at: as each session starts there,
   /// and as it changes; macOS's own as a visit opens, until the other Mac says.
@@ -64,7 +64,7 @@ package struct VisitSurface: Sendable {
   ///   - dragOut: Begins a drag out.
   ///   - keyRepeat: Takes how the other Mac repeats a held key.
   ///   - pointerShape: Shows the other Mac's pointer's shape; nil for none.
-  ///   - focus: Hears the other Mac's focus; nil, as on a Mac, for none.
+  ///   - focus: Hears the other Mac's focus; nil for none.
   ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,

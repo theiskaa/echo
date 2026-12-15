@@ -104,6 +104,15 @@ final class ViewerController {
     } apply: { [weak self] underWay in
       self?.visitMoved(underWay: underWay)
     }
+    // The pane asks for the other Mac's focus through the visit, and takes a caret only once the display asked for
+    // has drawn; Zoom to Type, turned on or off in Settings, acts at once.
+    pane.focusWanted = { [weak visit] in visit?.wantFocus($0) }
+    pane.placesInput = { [weak visit] in visit?.placesInput ?? false }
+    follow {
+      preferences.zoomsToType
+    } apply: { [weak pane] on in
+      pane?.zoomsToType = on
+    }
     // Save Energy, turned on or off in Settings, acts at once.
     follow {
       preferences.saveEnergy

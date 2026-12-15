@@ -236,7 +236,7 @@ enum SettingsPresenter {
   }
 
   /// Keyboard: the control shortcut as keys, or while it records, what to type and why the last key typed did
-  /// nothing; and the switch for system shortcuts, with whether Accessibility here lets them go.
+  /// nothing; the switch for system shortcuts, with whether Accessibility here lets them go; and Zoom to Type.
   static func keyboardPage(
     _ preferences: PreferenceValues,
     recording: Bool,
@@ -260,7 +260,13 @@ enum SettingsPresenter {
         isOn: preferences.systemShortcuts,
         symbol: "keyboard"
       ),
-      footnote: accessibility ? SettingsWords.shortcutsOn(permission) : SettingsWords.shortcutsOff(permission)
+      footnote: accessibility ? SettingsWords.shortcutsOn(permission) : SettingsWords.shortcutsOff(permission),
+      zoomToType: SwitchRowState(
+        title: SettingsWords.zoomToType,
+        detail: SettingsWords.zoomToTypeDetail,
+        isOn: preferences.zoomsToType,
+        symbol: SettingsRowSymbols.zoomToType
+      )
     )
   }
 }

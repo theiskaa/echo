@@ -52,6 +52,9 @@ final class PaneInput {
 
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
+  /// Told as a key that is the person typing goes to the other Mac, held or repeated: a character, or a key that moves
+  /// through text or edits it, never a shortcut (``CaretFollow/isTyping(_:held:)``).
+  var typed: () -> Void = {}
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
   /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on
@@ -145,6 +148,7 @@ final class PaneInput {
     } else {
       input.input(.key(key))
       repeater.note(key, repeats: KeyRepeat.repeats(key, from: .macKeyboard))
+      tellTyping(key)
     }
   }
 
@@ -354,5 +358,13 @@ final class PaneInput {
       return
     }
     input?.repeated(key)
+    tellTyping(key)
+  }
+
+  // A key that went is told where it is the person typing.
+  private func tellTyping(_ key: Key) {
+    if CaretFollow.isTyping(.key(key), held: key.modifiers) {
+      typed()
+    }
   }
 }

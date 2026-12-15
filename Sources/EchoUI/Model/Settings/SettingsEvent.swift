@@ -32,6 +32,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case checksForUpdates(Bool)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.
   case systemShortcuts(Bool)
+  /// Whether typing at Fit into text too small to read shows the other Mac at 100% about where the person types.
+  case zoomToType(Bool)
   /// Starts recording the control shortcut, or stops.
   case recordShortcut
   /// Gives the control shortcut back to ⌘Esc.

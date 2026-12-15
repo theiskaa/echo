@@ -200,6 +200,14 @@ enum SettingsWords {
     localized: "⌘Space, ⌘Tab and Mission Control go to the other Mac.",
     comment: "Settings: under Send system shortcuts"
   )
+  static let zoomToType = String(
+    localized: "Zoom to Type",
+    comment: "Settings switch, in Keyboard: shows the other Mac at 100% as you type into text too small to read"
+  )
+  static let zoomToTypeDetail = String(
+    localized: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+    comment: "Settings: under Zoom to Type"
+  )
   static func shortcutsOn(_ permission: String) -> String {
     String(
       localized: "Sending system shortcuts needs \(permission) on this Mac. It is on.",

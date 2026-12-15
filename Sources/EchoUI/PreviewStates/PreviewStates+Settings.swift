@@ -191,7 +191,13 @@
         isOn: true,
         symbol: "keyboard"
       ),
-      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on."
+      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on.",
+      zoomToType: SwitchRowState(
+        title: "Zoom to Type",
+        detail: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+        isOn: false,
+        symbol: SettingsRowSymbols.zoomToType
+      )
     )
 
     /// Recording another control shortcut, after one macOS keeps was typed.

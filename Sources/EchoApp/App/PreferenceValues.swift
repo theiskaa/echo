@@ -6,6 +6,7 @@ struct PreferenceValues: Equatable {
   var showStats: Bool
   var saveEnergy: Bool
   var systemShortcuts: Bool
+  var zoomsToType: Bool
   var checksForUpdates: Bool
   var controlShortcut: ControlShortcut
   var asked: Set<Permission>
