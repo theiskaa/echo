@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct CaretMoveTests {
   private let picture = CGSize(width: 1512, height: 982)

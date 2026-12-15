@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ClickAimTests {
   // Studio's display, 1,440 by 900 points, on which the box is a ninth of the width and 32 points tall.

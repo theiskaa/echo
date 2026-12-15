@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoUI
 
 /// How far the picture's card rises at Fit to stay clear of what the picture's room can't make way for
 /// (``PictureRoom``): Echo's own keyboard, with the keys row on it, and the strip of typed text over the row. A picture
@@ -13,7 +14,7 @@ import CoreGraphics
 nonisolated enum KeyboardLift {
   /// How far above what covers the room, or below the bar, the place the person works at shows once the card moves it
   /// clear.
-  static let margin: CGFloat = 16
+  static let margin = CaretRoom.margin
 
   /// How far the card rises now.
   ///

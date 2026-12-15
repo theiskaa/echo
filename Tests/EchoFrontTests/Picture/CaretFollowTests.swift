@@ -2,7 +2,7 @@ import EchoFront
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct CaretFollowTests {
   @Test("the person's pan pauses the caret until the next key")

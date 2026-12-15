@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoUI
 
 /// How the view moves to keep the caret in sight while the person types: inside a comfort zone of what shows, clear of
 /// the keyboard, the row and the strip, nothing moves, so typing along a line moves the view only every few words;
@@ -6,9 +7,9 @@ import CoreGraphics
 /// wrapping back, the caret comes a third of the way across and to the middle down, so the line ahead shows. A keyboard
 /// floating over what shows covers only its own part: a caret under it moves the view the least that brings it
 /// ``clearance`` clear above, below or beside, and one anywhere else moves nothing for it. Kept on the display. Pure.
-nonisolated enum CaretMove {
+package enum CaretMove {
   /// How far clear of a floating keyboard the caret comes to show.
-  static let clearance: CGFloat = 16
+  package static let clearance = CaretRoom.clearance
   // The comfort zone's margins, as shares of what shows: a sixth from each side, a quarter from the top and a fifth
   // from the bottom. Starting values.
   private static let side: CGFloat = 1.0 / 6
@@ -26,7 +27,7 @@ nonisolated enum CaretMove {
   ///   - picture: The picture's size, in points.
   ///   - floating: Where Echo's keyboard floats over what shows, from its top left, in the same points; nil for none.
   /// - Returns: The new top left of what shows; nil where nothing moves.
-  static func shown(keeping caret: CGRect, in shown: CGRect, picture: CGSize, clearOf floating: CGRect? = nil)
+  package static func shown(keeping caret: CGRect, in shown: CGRect, picture: CGSize, clearOf floating: CGRect? = nil)
     -> CGPoint?
   {
     let zone = CGRect(

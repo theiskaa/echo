@@ -4,25 +4,28 @@ import CoreGraphics
 /// person last clicked, and a box a short field's size about it, once typing starts soon after that click, as the
 /// keyboard comes or a key goes, and for as long as they type there, until they click again, focus moves on from
 /// where they typed, or they put the keyboard away. A caret the Mac names always comes first, and forgets it. Pure.
-nonisolated struct ClickAim {
+package struct ClickAim {
   /// How long after a click typing may start and still be taken as typing where it clicked: time to bring the keyboard
   /// and begin. A starting value, not measured.
-  static let within = Duration.seconds(10)
+  package static let within = Duration.seconds(10)
   /// The box's size, in the Mac's points: a short one-line field's, so the zoom shows some of the field each side of
   /// the place clicked, and all of it on a phone at twice the Mac's size.
-  static let field = CGSize(width: 160, height: 32)
+  package static let field = CGSize(width: 160, height: 32)
 
   // The place last clicked, as shares of the display, and when.
   private var click: (place: CGPoint, at: Duration)?
   // Whether typing started soon enough after it.
   private var aimed = false
 
+  /// Creates the aim before anything was clicked.
+  package init() {}
+
   /// The person clicked `place` at `now`: typing is taken as being there only once it starts.
   ///
   /// - Parameters:
   ///   - place: Where, as shares of the display.
   ///   - now: When, on the clock ``typed(at:)`` is told by.
-  mutating func clicked(_ place: CGPoint, at now: Duration) {
+  package mutating func clicked(_ place: CGPoint, at now: Duration) {
     click = (place, now)
     aimed = false
   }
@@ -30,7 +33,7 @@ nonisolated struct ClickAim {
   /// Typing started or goes on at `now`: as the keyboard came or a key went.
   ///
   /// - Parameter now: When, on the clock ``clicked(_:at:)`` was told by.
-  mutating func typed(at now: Duration) {
+  package mutating func typed(at now: Duration) {
     guard let click, !aimed else {
       return
     }
@@ -39,21 +42,21 @@ nonisolated struct ClickAim {
 
   /// The place clicked is forgotten, as the display or the visit changed, the Mac named a caret, or the person put
   /// the keyboard away.
-  mutating func forget() {
+  package mutating func forget() {
     click = nil
     aimed = false
   }
 
   /// Focus was newly placed on the Mac: typed at, the place clicked is forgotten, as focus moved on from it, as by
   /// Tab; not yet typed at, it stays, as the click itself newly places focus.
-  mutating func focusMoved() {
+  package mutating func focusMoved() {
     if aimed {
       forget()
     }
   }
 
   /// The place clicked, as shares of the display, once typing started soon after it; nil otherwise.
-  var place: CGPoint? {
+  package var place: CGPoint? {
     aimed ? click?.place : nil
   }
 
@@ -62,7 +65,7 @@ nonisolated struct ClickAim {
   ///
   /// - Parameter display: The display's size in the Mac's points; nil while unknown.
   /// - Returns: The box.
-  func box(on display: CGSize?) -> CGRect? {
+  package func box(on display: CGSize?) -> CGRect? {
     guard let place, let display, display.width > 0, display.height > 0 else {
       return nil
     }

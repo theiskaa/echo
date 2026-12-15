@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct FollowSpringTests {
   private let frame: CGFloat = 1.0 / 120

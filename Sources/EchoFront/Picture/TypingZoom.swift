@@ -1,5 +1,4 @@
 import CoreGraphics
-import EchoFront
 
 /// The zoom to type: as Echo's keyboard comes over the Mac's picture while its text is too small to read, under 8
 /// points, which is under ``textLine`` screen points for each of the Mac's points, the picture zooms in, to 100% the
@@ -7,25 +6,25 @@ import EchoFront
 /// focus moves between fields and buttons, which takes the keyboard away and brings it back, and ends as the person
 /// pinches back to Fit, hides the keyboard, takes Watch or leaves; hidden or given back, the zoom and the middle from
 /// before come back, unless the person zoomed or panned meanwhile. Pure.
-nonisolated struct TypingZoom: Equatable {
+package struct TypingZoom: Equatable {
   /// The zoom under which the Mac's text is too small to type into: its 13-point text under 8 points.
-  static let textLine: CGFloat = 0.6
+  package static let textLine: CGFloat = 0.6
 
   /// The zoom it zooms to, in screen points for each of the Mac's points.
-  private(set) var zoom: CGFloat
+  package private(set) var zoom: CGFloat
   /// The zoom and the middle of what showed before it zoomed, while it holds; nil while none does.
-  private(set) var before: (zoom: StageZoom, middle: CGPoint?)?
+  package private(set) var before: (zoom: StageZoom, middle: CGPoint?)?
   /// Whether the person zoomed or panned since it zoomed, so nothing comes back as it ends.
-  private(set) var moved = false
+  package private(set) var moved = false
 
   /// The zoom to type, zooming to `zoom`.
   ///
   /// - Parameter zoom: The zoom it zooms to; 100% unless said.
-  init(zoom: CGFloat = 1) {
+  package init(zoom: CGFloat = 1) {
     self.zoom = zoom
   }
 
-  static func == (lhs: Self, rhs: Self) -> Bool {
+  package static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.zoom == rhs.zoom && lhs.before?.zoom == rhs.before?.zoom && lhs.before?.middle == rhs.before?.middle
       && lhs.moved == rhs.moved
   }
@@ -37,7 +36,7 @@ nonisolated struct TypingZoom: Equatable {
   ///   - middle: The middle of what shows, as shares of the display; nil for the picture's top left.
   ///   - fit: The room's Fit.
   /// - Returns: The zoom; nil for none.
-  mutating func keyboardCame(over shown: StageZoom, middle: CGPoint?, fit: CGFloat) -> StageZoom? {
+  package mutating func keyboardCame(over shown: StageZoom, middle: CGPoint?, fit: CGFloat) -> StageZoom? {
     guard before == nil, shown.value(fit: fit) < Self.textLine else {
       return nil
     }
@@ -57,7 +56,7 @@ nonisolated struct TypingZoom: Equatable {
   ///   - shown: The zoom they came to; nil for a pan.
   ///   - fit: The room's Fit.
   ///   - typing: Whether Echo's keyboard is up.
-  mutating func personMoved(to shown: CGFloat?, fit: CGFloat, typing: Bool) {
+  package mutating func personMoved(to shown: CGFloat?, fit: CGFloat, typing: Bool) {
     guard before != nil else {
       return
     }
@@ -79,7 +78,7 @@ nonisolated struct TypingZoom: Equatable {
   ///
   /// - Parameter byPerson: Whether the person put it away.
   /// - Returns: The zoom and middle to come back to; nil for none.
-  mutating func keyboardWent(byPerson: Bool) -> (zoom: StageZoom, middle: CGPoint?)? {
+  package mutating func keyboardWent(byPerson: Bool) -> (zoom: StageZoom, middle: CGPoint?)? {
     guard byPerson, let before else {
       return nil
     }
@@ -90,7 +89,7 @@ nonisolated struct TypingZoom: Equatable {
   /// How long the zoom to type waits into its settle, at most, for the room Echo's keyboard takes before it asks the
   /// Mac for what will show, in seconds: the keyboard tells its room a refresh or two after it is asked for, and one
   /// that never does, as with a hardware keyboard, still has its picture asked for long before the settle rests.
-  static let roomWait: Double = 0.15
+  package static let roomWait: Double = 0.15
 
   /// Whether the room Echo's keyboard takes at the foot of the picture's room is still to change: coming up with none
   /// of the room taken yet and not floating, or gone with room still taken. A zoom to type asks the Mac for what will
@@ -101,7 +100,7 @@ nonisolated struct TypingZoom: Equatable {
   ///   - keyboard: How far up the room's foot Echo's keyboard reaches, as the window last measured it.
   ///   - floating: Whether Echo's keyboard floats over the window, which takes none of the room.
   /// - Returns: Whether it is.
-  static func roomComing(keyboardUp: Bool, keyboard: CGFloat, floating: Bool) -> Bool {
+  package static func roomComing(keyboardUp: Bool, keyboard: CGFloat, floating: Bool) -> Bool {
     let taken = keyboard > .zero || floating
     return keyboardUp != taken
   }
@@ -114,7 +113,7 @@ nonisolated struct TypingZoom: Equatable {
   ///   - click: Where the person last clicked.
   ///   - pointer: Where the Mac's pointer is.
   /// - Returns: The point.
-  static func anchor(caret: CGRect?, click: CGPoint?, pointer: CGPoint) -> CGPoint {
+  package static func anchor(caret: CGRect?, click: CGPoint?, pointer: CGPoint) -> CGPoint {
     caret.map { CGPoint(x: $0.midX, y: $0.midY) } ?? click ?? pointer
   }
 }

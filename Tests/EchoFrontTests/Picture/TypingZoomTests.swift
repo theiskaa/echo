@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct TypingZoomTests {
   private let middle = CGPoint(x: 0.3, y: 0.4)

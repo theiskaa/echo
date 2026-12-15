@@ -1,17 +1,16 @@
 import CoreGraphics
-import EchoFront
 import Foundation
 
 /// A move of the view no finger drives, as keeping the caret in sight: a spring with no bounce
 /// (``CriticalSpring``), ``Motion/follow`` long, carrying what shows to its target; a new target while it moves
 /// redirects it from its own speed, so typing fast never stutters. Pure.
-nonisolated struct FollowSpring: Equatable {
+package struct FollowSpring: Equatable {
   /// Where it is.
-  private(set) var position: CGPoint
+  package private(set) var position: CGPoint
   /// How fast it moves, in points a second.
-  private(set) var velocity = CGPoint.zero
+  package private(set) var velocity = CGPoint.zero
   /// Where it goes.
-  private(set) var target: CGPoint
+  package private(set) var target: CGPoint
   // Its pace, 2π over its response, a second.
   private let pace: CGFloat
 
@@ -25,7 +24,7 @@ nonisolated struct FollowSpring: Equatable {
   ///   - position: Where it starts.
   ///   - target: Where it goes.
   ///   - response: How long it takes, in seconds.
-  init(from position: CGPoint, to target: CGPoint, response: CGFloat) {
+  package init(from position: CGPoint, to target: CGPoint, response: CGFloat) {
     self.position = position
     self.target = target
     pace = CriticalSpring.pace(response: response)
@@ -34,7 +33,7 @@ nonisolated struct FollowSpring: Equatable {
   /// Sends it to a new target from where it is, at the speed it has.
   ///
   /// - Parameter target: The target.
-  mutating func aim(at target: CGPoint) {
+  package mutating func aim(at target: CGPoint) {
     self.target = target
   }
 
@@ -42,7 +41,7 @@ nonisolated struct FollowSpring: Equatable {
   ///
   /// - Parameter elapsed: The time, in seconds.
   /// - Returns: Whether it came to rest at its target.
-  mutating func step(by elapsed: CGFloat) -> Bool {
+  package mutating func step(by elapsed: CGFloat) -> Bool {
     guard pace.isFinite else {
       position = target
       velocity = .zero

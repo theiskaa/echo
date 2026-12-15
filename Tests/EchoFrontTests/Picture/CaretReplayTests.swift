@@ -1,8 +1,7 @@
 import CoreGraphics
-import EchoFront
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 /// One run of the rules that keep the caret in sight and zoom to type, through fixed carets, clicks, keyboards and
 /// springs, each value rounded to a thousandth, so a move of the rules that changes any decision shows.
@@ -19,10 +18,9 @@ struct CaretReplayTests {
     }
   }
 
-  @Test("the caret's clearance and the lifted card's margin are 16 points each")
-  func clearances() {
+  @Test("the caret comes 16 points clear of a floating keyboard")
+  func clearance() {
     #expect(CaretMove.clearance == 16)
-    #expect(KeyboardLift.margin == 16)
   }
 
   @Test("a caret kept in sight moves what shows to the same places")
