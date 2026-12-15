@@ -435,9 +435,14 @@ final class StageKeys {
     refusedPaste = passedPaste?.code
   }
 
-  /// Whether the paste UIKit makes is a repeat of a held ⌘V that pasted nothing, which pastes nothing either.
+  /// Whether the paste UIKit makes is a repeat of a held ⌘V, which pastes nothing: not when that ⌘V pasted nothing,
+  /// nor when it pasted already, its V down on the Mac until its own up. Told before anything here is read, so a copy
+  /// made while it is held never stops that V's up, nor counts as pasted without going.
   var refusesPaste: Bool {
-    refusedPaste != nil && refusedPaste == passedPaste?.code
+    guard let passedPaste else {
+      return false
+    }
+    return refusedPaste == passedPaste.code || held.holds(passedPaste.code, from: .keyboard)
   }
 
   /// Whether a key of the keys row is one of the person's shortcuts of ⌘V, which pastes as the row's Paste does.
