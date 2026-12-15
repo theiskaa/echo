@@ -26,6 +26,34 @@ extension EchoController {
     }
   }
 
+  /// Keeps the person's answer to whether a paired Mac may hear this one, telling its session if it is connected.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  func letHear(_ key: KeyHash, _ allows: Bool) {
+    guard let thisMac else {
+      return
+    }
+    let service = service
+    let before = hearSaves
+    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the answers
+    // given before it, so a later answer is always the one kept.
+    hearSaves = Task {
+      await before?.value
+      do throws(LinkError) {
+        if let service {
+          try await service.letHear(key, allows)
+        } else {
+          try await thisMac.store.letHear(key, allows)
+        }
+      } catch {
+        linkFailed(error)
+      }
+      await refreshMacs()
+    }
+  }
+
   /// Stops opening a paired Mac, and forgets it once it is paired neither way.
   ///
   /// - Parameter id: Its row.

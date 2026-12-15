@@ -13,6 +13,16 @@ enum BannerWords {
     comment: "Banner: a Mac allowed to control this one only watches, as Accessibility is off for Echo here"
   )
 
+  static func asksToHear(_ name: String) -> String {
+    String(
+      localized: """
+        \(name) asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls too. \
+        Your answer is kept for next time; Sound in Settings changes it.
+        """,
+      comment: "Banner: the Mac connected asks to hear what this Mac plays, before the person allows it"
+    )
+  }
+
   static func connected(_ name: String) -> String {
     String(localized: "\(name) is connected", comment: "Banner: a Mac is connected to this one")
   }

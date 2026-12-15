@@ -89,6 +89,11 @@ final class EchoController {
   @ObservationIgnored private var shareAgainTries = 0
   @ObservationIgnored private var shareAgain: Task<Void, Never>?
   @ObservationIgnored private(set) var viewer: ViewerController?
+  /// How many times the person answered, or forgot, each paired Mac's leave to hear this one, so an answer waiting on
+  /// macOS's confirmation goes nowhere once a later one came.
+  @ObservationIgnored private(set) var hearAnswers: [KeyHash: Int] = [:]
+  // The answers on sound being saved, one after another in the order given.
+  @ObservationIgnored var hearSaves: Task<Void, Never>?
 
   /// Creates the model, and starts sharing when the person left it on.
   ///
@@ -188,8 +193,20 @@ final class EchoController {
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
       tell { await $0.stopSession() }
+    case .stopSound:
+      // The Mac shown as hearing now, so a click that lands after another came in stops nothing.
+      if let key = host.viewerKey {
+        tell { await $0.stopSound(key) }
+      }
+    case .letHear(let key, let allows):
+      failure = nil
+      hearAnswers[key, default: 0] += 1
+      letHear(key, allows)
     case .forget(let id):
       failure = nil
+      if let mac = macs.first(where: { $0.rowID == id }) {
+        hearAnswers[mac.key, default: 0] += 1
+      }
       forget(id)
     case .forgetOpened(let id):
       failure = nil

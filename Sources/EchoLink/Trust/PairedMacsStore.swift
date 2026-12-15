@@ -174,6 +174,16 @@ public actor PairedMacsStore {
     try await change { $0.stopAllowing(key) }
   }
 
+  /// The person here answered whether the Mac with this key may hear this Mac; saves the list.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func letHear(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
+    try await change { $0.letHear(key, allows) }
+  }
+
   /// This Mac no longer opens the Mac with this key as paired; saves the list.
   ///
   /// - Parameter key: Its key's hash.

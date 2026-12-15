@@ -8,6 +8,7 @@ extension SettingsContent {
           + [sharing.permissionsTitle] + sharing.permissions.map(\.title)
       case .macs(let macs):
         [macs.allowed, macs.opened, macs.others].flatMap { [$0.title] + $0.macs.map(\.name) }
+          + [macs.allowed.macs.lazy.compactMap(\.sound).first?.title]
       case .picture(let picture):
         [picture.title, picture.showStats?.title, picture.saveEnergy?.title]
       case .keyboard(let keyboard):

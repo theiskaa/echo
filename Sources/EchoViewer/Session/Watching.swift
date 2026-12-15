@@ -55,6 +55,8 @@ public struct Watching: Equatable, Sendable {
   public var stats: StatsSummary?
   /// Whether the person hears the Mac: off in every new session until they ask.
   public var sound = SoundStanding.off
+  /// The profile the Mac set sound up in, while it is set up or plays; nil otherwise.
+  public var soundProfile: SoundProfile?
   /// What the sound playing here has done so far, while the stats show and sound plays.
   public var soundCounts: SoundCounts?
   /// Whether the screen here should stay lit, as the session's ``AwakeRule`` says: always false under the activities,

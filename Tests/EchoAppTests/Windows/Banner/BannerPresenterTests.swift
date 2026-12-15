@@ -24,6 +24,20 @@ struct BannerPresenterTests {
     #expect(BannerPresenter.banner(host, since: since)?.detail == BannerWords.watching(since: time))
   }
 
+  @Test("while the Mac connected asks to hear this one, the banner asks, saying all this Mac plays would be heard")
+  func asksToHear() {
+    var host = HostState()
+    host.viewer = "work"
+    #expect(BannerPresenter.banner(host, since: .now)?.ask == nil)
+    host.askingToHear = 3
+    let ask = BannerPresenter.banner(host, since: .now)?.ask
+    #expect(ask?.id == 3)
+    #expect(ask?.line.hasPrefix("work asks to hear this Mac. It would hear everything this Mac plays") == true)
+    #expect(ask?.line.hasSuffix("calls too. Your answer is kept for next time; Sound in Settings changes it.") == true)
+    #expect(ask?.allow == ApprovalWords.allow)
+    #expect(ask?.deny == ApprovalWords.deny)
+  }
+
   @Test("the banner names the Mac as chosen for its key")
   func chosenName() {
     let key = KeyHash(bytes: Data("work".utf8))

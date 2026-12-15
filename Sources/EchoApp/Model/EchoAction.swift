@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 
 /// What the menu bar, Setup, Settings, the main window, the prompt and the banner ask of the app.
 enum EchoAction: Equatable {
@@ -14,6 +15,10 @@ enum EchoAction: Equatable {
   case decline(id: String)
   /// Ends the session of the Mac using this one.
   case endSession
+  /// Stops the sound the Mac using this one hears, until it asks again.
+  case stopSound
+  /// The person here answered whether the paired Mac with this key may hear this one.
+  case letHear(KeyHash, Bool)
   /// Forgets a paired Mac, by its row's id.
   case forget(id: String)
   /// This Mac no longer opens a Mac as paired, by its row's id.

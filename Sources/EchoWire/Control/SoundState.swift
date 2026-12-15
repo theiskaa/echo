@@ -40,6 +40,7 @@ public struct SoundState: WireMessage {
     case 3: answer = .configured(try SoundSetup(from: &reader))
     case 4: answer = .listening
     case 5: answer = .stopped
+    case 6: answer = .asking
     default: throw .unknownValue
     }
   }
@@ -55,6 +56,7 @@ public struct SoundState: WireMessage {
       setup.write(to: &writer)
     case .listening: writer.u8(4)
     case .stopped: writer.u8(5)
+    case .asking: writer.u8(6)
     }
   }
 }

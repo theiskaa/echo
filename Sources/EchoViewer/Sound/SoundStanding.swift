@@ -4,6 +4,8 @@ public enum SoundStanding: Sendable, Equatable {
   case off
   /// Asked, and not yet playing.
   case starting
+  /// Asked, while the person at the Mac is asked whether this device may hear it: waited for without a bound.
+  case asking
   /// Playing what the Mac plays.
   case on
   /// The Mac can't send sound, as an older Echo there, or no way here to play it.

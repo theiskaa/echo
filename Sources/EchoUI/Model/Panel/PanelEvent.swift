@@ -4,6 +4,8 @@ public enum PanelEvent: Equatable, Sendable {
   case share(Bool)
   /// Ends the session of the Mac using this one.
   case stop
+  /// Stops the sound the Mac using this one hears, until it asks again.
+  case stopSound
   /// Opens a Mac on the main window's card, brings the window forward, or switches to it from the Mac open now.
   case open(id: String)
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.

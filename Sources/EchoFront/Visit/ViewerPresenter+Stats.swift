@@ -28,15 +28,21 @@ extension ViewerPresenter {
     return lines + soundLines(watching) + device
   }
 
-  // A debug build's line for the sound playing: how much waits of what it aims at, and what it did to keep going.
+  // The sound playing's line: about the data an hour of it takes; and a debug build's, how much waits of what it aims
+  // at and what it did to keep going.
   private static func soundLines(_ watching: Watching) -> [StatsLine] {
+    guard watching.sound == .on, let profile = watching.soundProfile else {
+      return []
+    }
+    let hour = ViewerWords.soundPerHour(size(SoundRoute.bytesPerHour(profile)))
+    let data = StatsLine(label: ViewerWords.sound, value: hour)
     #if DEBUG
       guard let counts = watching.soundCounts else {
-        return []
+        return [data]
       }
-      return [StatsLine(label: ViewerWords.sound, value: ViewerWords.soundCounts(counts))]
+      return [data, StatsLine(label: ViewerWords.soundQueue, value: ViewerWords.soundCounts(counts))]
     #else
-      return []
+      return [data]
     #endif
   }
 

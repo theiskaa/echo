@@ -14,7 +14,7 @@ extension HostSession {
     capturing: Capturing,
     posting: Posting,
     sounding: Sounding = .none,
-    soundGrant: SoundGrant = SoundGrant(allows: true),
+    soundGrant: SoundGrant = SoundGrant(leave: true),
     mayControl: Bool,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     ended: AsyncStream<Closing>,

@@ -9,7 +9,8 @@ enum BannerPresenter {
   static let placeholder = BannerState(title: "", detail: "", stop: "")
 
   /// The banner, while a Mac is connected: what it does here, or what this Mac can't give it, with the step that
-  /// fixes it, or what it last dropped here.
+  /// fixes it, or what it last dropped here; and while it asks to hear this Mac, the question, with Don't Allow and
+  /// Allow.
   ///
   /// - Parameters:
   ///   - host: The shared Mac's state.
@@ -32,8 +33,7 @@ enum BannerPresenter {
     }
     let look = host.viewerKey.map(looks.look(ofKey:)) ?? MacLook()
     let viewer = look.shownName(own: own)
-    let time = since.formatted(date: .omitted, time: .shortened)
-    func fix(_ permission: Permission, line: String) -> BannerState.Fix {
+    var banner = session(host, viewer: viewer, since: since) { permission, line in
       let status = SettingsPresenter.status(
         permission,
         on: permissions[permission] ?? false,
@@ -47,12 +47,31 @@ enum BannerPresenter {
         isPrimary: permission == .screenRecording
       )
     }
+    if let asking = host.askingToHear {
+      banner.ask = BannerState.Ask(
+        id: asking,
+        line: BannerWords.asksToHear(ApprovalPresenter.shown(viewer)),
+        deny: ApprovalWords.deny,
+        allow: ApprovalWords.allow
+      )
+    }
+    return banner
+  }
+
+  // What the session does here, or what this Mac can't give it with the step that fixes it, or what it last dropped.
+  private static func session(
+    _ host: HostState,
+    viewer: String,
+    since: Date,
+    fix: (Permission, String) -> BannerState.Fix
+  ) -> BannerState {
+    let time = since.formatted(date: .omitted, time: .shortened)
     if host.pictureBlocked {
       return BannerState(
         title: BannerWords.cantSeeScreen(viewer),
         detail: BannerWords.connected(since: time),
         stop: BannerWords.stop,
-        fix: fix(.screenRecording, line: BannerWords.needsScreenRecording)
+        fix: fix(.screenRecording, BannerWords.needsScreenRecording)
       )
     }
     if host.controlBlocked, host.viewerMayControl {
@@ -60,7 +79,7 @@ enum BannerPresenter {
         title: BannerWords.connected(viewer),
         detail: BannerWords.watchingOnly(since: time),
         stop: BannerWords.stop,
-        fix: fix(.accessibility, line: BannerWords.needsAccessibility)
+        fix: fix(.accessibility, BannerWords.needsAccessibility)
       )
     }
     if let transferred = host.transferred {

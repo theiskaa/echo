@@ -65,7 +65,8 @@ extension EchoController {
       sharing: sharing,
       wanted: shareWanted && !isClosed,
       host: host,
-      connection: viewer?.visit.connection ?? .idle
+      connection: viewer?.visit.connection ?? .idle,
+      looks: looks
     )
   }
 }

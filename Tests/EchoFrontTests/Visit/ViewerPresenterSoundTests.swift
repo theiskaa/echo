@@ -32,6 +32,27 @@ struct ViewerPresenterSoundTests {
     #expect(chrome(.denied).sound?.pressHears == true)
   }
 
+  @Test("while the person at the Mac is asked the speaker waits, a press mutes, and a no says not allowed")
+  func asked() {
+    let waiting = chrome(.asking).sound
+    #expect(waiting == SoundButtonState(look: .starting, label: "Waiting for Studio to allow sound", value: "Waiting"))
+    #expect(waiting?.pressHears == false)
+    #expect(chrome(.denied).sound?.value == "Not allowed")
+  }
+
+  @Test("sound playing shows in the stats what an hour of it costs in data; none while it doesn't play")
+  func hourInStats() {
+    var watching = Watching.sample()
+    watching.sound = .on
+    watching.soundProfile = .cellular
+    let line = ViewerPresenter.stats(watching)
+      .first { $0.label == "Sound" }
+    #expect(line?.value == "About 36 MB an hour")
+    watching.sound = .asking
+    let asking = ViewerPresenter.stats(watching)
+    #expect(!asking.contains { $0.label == "Sound" })
+  }
+
   @Test("a paused picture has no speaker, so a press can't reach the link that follows")
   func pausedHasNone() {
     var watching = Watching.sample()

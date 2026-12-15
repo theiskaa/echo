@@ -13,6 +13,9 @@ public struct PairedMac: Equatable, Sendable, Codable {
   public var mayConnectHere: Bool
   /// Whether, connected here, it may control this Mac as well as watch it.
   public var mayControl: Bool
+  /// Whether, connected here, it may hear what this Mac plays, as the person here answered; nil until they did, which
+  /// counts as no.
+  public var mayHear: Bool?
   /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`.
   public var routes: [TailnetRoute] = []
 
@@ -32,8 +35,9 @@ public struct PairedMac: Equatable, Sendable, Codable {
     self.mayControl = mayControl
   }
 
-  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, and one saved
-  /// before routes, or with routes that can't be read, holds none, which the Mac's next session says again.
+  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, one saved
+  /// before sound leaves the person here to answer, and one saved before routes, or with routes that can't be read,
+  /// holds none, which the Mac's next session says again.
   ///
   /// - Throws: When the saved Mac isn't readable.
   public init(from decoder: any Decoder) throws {
@@ -43,6 +47,7 @@ public struct PairedMac: Equatable, Sendable, Codable {
     key = try values.decode(KeyHash.self, forKey: .key)
     mayConnectHere = try values.decode(Bool.self, forKey: .mayConnectHere)
     mayControl = try values.decodeIfPresent(Bool.self, forKey: .mayControl) ?? true
+    mayHear = try values.decodeIfPresent(Bool.self, forKey: .mayHear)
     routes = (try? values.decodeIfPresent([TailnetRoute].self, forKey: .routes)) ?? []
   }
 }

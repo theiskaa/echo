@@ -53,10 +53,21 @@ enum PanelPresenter {
   ///   - wanted: Whether the person chose to share it, while Echo is open to sessions.
   ///   - host: What the service says.
   ///   - connection: What this Mac opens.
+  ///   - looks: The names the person chose, which name the Mac using this one by its key over its own.
   /// - Returns: What the glyph says.
-  static func glyph(sharing: Bool, wanted: Bool = false, host: HostState, connection: Connection) -> GlyphState {
-    if host.viewer != nil {
-      return .inUse
+  static func glyph(
+    sharing: Bool,
+    wanted: Bool = false,
+    host: HostState,
+    connection: Connection,
+    looks: MacLooks = MacLooks()
+  ) -> GlyphState {
+    if let own = host.viewer {
+      guard host.viewerHears else {
+        return .inUse
+      }
+      let look = host.viewerKey.map(looks.look(ofKey:)) ?? MacLook()
+      return .hearing(look.shownName(own: own))
     }
     if host.request != nil || connection.opening != nil {
       return .connecting
@@ -87,7 +98,9 @@ enum PanelPresenter {
       symbol: look.shownIcon(own: own).symbol,
       detail: detail,
       stop: MenuWords.stop,
-      fix: fix
+      fix: fix,
+      hearing: host.viewerHears ? MenuWords.hearsSound : nil,
+      stopSound: MenuWords.stopSound
     )
   }
 

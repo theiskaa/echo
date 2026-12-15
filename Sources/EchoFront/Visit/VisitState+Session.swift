@@ -20,6 +20,10 @@ extension VisitState {
     var cameOnStage: String?
     /// Whether the visit learned which paired Mac it is, so the paired Macs are read again.
     var learned = false
+    /// Whether to say the person at the Mac is asked about sound, as they just began to be.
+    var soundAsked = false
+    /// Whether to say the person at the Mac didn't allow sound, as they just answered no.
+    var soundRefused = false
   }
 
   /// A session reported where it has got to.
@@ -40,6 +44,9 @@ extension VisitState {
     case .asking:
       phase = .waiting(nil, matched: true)
     case .connected(let watching):
+      let soundBefore = watched?.sound
+      heard.soundAsked = watching.sound == .asking && soundBefore != .asking
+      heard.soundRefused = watching.sound == .denied && soundBefore == .asking
       heard.learned = letIn(watching)
       heard.firstPicture = pass(watching)
       let wasOnStage = onStage

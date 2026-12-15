@@ -10,7 +10,7 @@ struct MacsPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      MacList(list: state.allowed, forget: state.forget) { forgetting = $0 }
+      MacList(list: state.allowed, forget: state.forget, hear: { send(.letHear($0, $1)) }) { forgetting = $0 }
       MacList(list: state.opened, forget: state.forget) { forgetting = $0 }
       MacList(list: state.others, forget: state.forget) { forgetting = $0 }
     }

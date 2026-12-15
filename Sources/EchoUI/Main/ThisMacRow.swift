@@ -35,7 +35,7 @@ struct ThisMacRow: View {
       }
       .macEditor(editor, for: .thisMac, at: .onRow, arrowEdge: .trailing) { send(.editor($0)) }
       if let person = thisMac.person {
-        PanelPersonRow(person: person) { send(.panel(.stop)) }
+        PanelPersonRow(person: person) { send(.panel($0)) }
       }
       if let callout = thisMac.callout {
         PanelCalloutView(callout: callout) { send(.panel($0)) }

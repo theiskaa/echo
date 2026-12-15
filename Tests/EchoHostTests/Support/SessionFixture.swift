@@ -27,7 +27,7 @@ enum SessionFixture {
     screen: FakeScreen = FakeScreen(),
     hands: FakeHands = FakeHands(),
     sounding: Sounding = .none,
-    soundGrant: SoundGrant = SoundGrant(allows: true),
+    soundGrant: SoundGrant = SoundGrant(leave: true),
     mayControl: Bool = true,
     on clock: ManualClock = ManualClock(),
     ended: AsyncStream<Closing> = AsyncStream { _ in }

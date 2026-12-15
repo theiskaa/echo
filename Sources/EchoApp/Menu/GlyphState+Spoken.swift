@@ -10,6 +10,8 @@ extension GlyphState {
       MacWords.sharing
     case .inUse:
       MenuWords.inUse
+    case .hearing(let name):
+      MenuWords.hearing(name)
     case .connecting:
       MacWords.connecting
     case .notShared:

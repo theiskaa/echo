@@ -40,7 +40,7 @@ struct HostSessionSoundTests {
       let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
       let (hands, sound) = (FakeHands(), FakeSound())
       hands.lock(locked)
-      let grant = SoundGrant(allows: mayHear)
+      let grant = SoundGrant(leave: mayHear)
       async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
       try await SoundViewer.want(1, .tailnet, on: viewer)
       #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))

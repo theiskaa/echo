@@ -24,7 +24,7 @@ struct SoundMessageTests {
   @Test("a profile or state past those defined is refused, and an ask for none reads as off")
   func unknownValues() throws {
     #expect(throws: WireError.unknownValue) { try ControlMessage.decode(kind: 31, body: Data([1, 0, 0, 0, 6])) }
-    #expect(throws: WireError.unknownValue) { try ControlMessage.decode(kind: 33, body: Data([1, 0, 0, 0, 6])) }
+    #expect(throws: WireError.unknownValue) { try ControlMessage.decode(kind: 33, body: Data([1, 0, 0, 0, 7])) }
     let off = try ControlMessage.decode(kind: 31, body: Data([1, 0, 0, 0, 0]))
     #expect(off == .soundWanted(try #require(SoundWanted(request: 1, profile: nil))))
   }

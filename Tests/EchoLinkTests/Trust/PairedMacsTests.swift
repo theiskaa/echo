@@ -83,6 +83,36 @@ struct PairedMacsTests {
     #expect(read.mayControl)
   }
 
+  @Test("a list saved before sound reads as not yet answered, which no device hears by")
+  func olderListSound() throws {
+    var saved = PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true)
+    saved.mayHear = true
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    let encoded = try encoder.encode(saved)
+    #expect(try decoder.decode(PairedMac.self, from: encoded).mayHear == true)
+    var fields = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    fields["mayHear"] = nil
+    let older = try JSONSerialization.data(withJSONObject: fields)
+    #expect(try decoder.decode(PairedMac.self, from: older).mayHear == nil)
+  }
+
+  @Test("the answer on sound is kept when the Mac pairs again or is opened, and Forget takes it with leave to connect")
+  func soundKept() {
+    let both = PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: true)
+    var macs = PairedMacs([both])
+    macs.letHear(work.key, true)
+    macs.remember(PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false))
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true))
+    #expect(macs.macs.first?.mayHear == true)
+    macs.letHear(work.key, false)
+    #expect(macs.macs.first?.mayHear == false)
+    macs.stopAllowing(work.key)
+    #expect(macs.macs.first?.mayHear == nil)
+    macs.letHear(work.key, true)
+    #expect(macs.macs.first?.mayHear == nil)
+  }
+
   @Test("a Mac remembered again keeps the routes it said, and the routes it says next take their place")
   func routes() throws {
     let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))

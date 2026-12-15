@@ -6,6 +6,8 @@ enum GlyphState: Equatable {
   case sharing
   /// Someone is watching or controlling this Mac: the one coloured state.
   case inUse
+  /// The Mac using this one hears its sound too, by its name: drawn as in use, and said so.
+  case hearing(String)
   /// Opening another Mac, or a Mac is asking: the ring breathes.
   case connecting
   /// The person chose to share this Mac but it isn't shared, as sharing couldn't start: the sharing mark, dim.

@@ -162,7 +162,13 @@ enum SettingsPresenter {
             .symbol,
           forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetDetail,
-          forgetEvent: .forget(mac.rowID)
+          forgetEvent: .forget(mac.rowID),
+          sound: RememberedMac.Sound(
+            title: SettingsWords.sound,
+            label: SettingsWords.letHear(shown),
+            isOn: mac.mayHear == true,
+            row: mac.rowID
+          )
         )
       }
     let opened = macs.compactMap { mac in

@@ -154,6 +154,7 @@ struct HostServiceTests {
   func make(
     hands: FakeHands = FakeHands(),
     screen: FakeScreen? = nil,
+    sounding: Sounding = .none,
     tailnet: Tailnet? = nil,
     full: Ending = Ending(),
     keeping: ListKeeping = .unsaved(),
@@ -184,7 +185,8 @@ struct HostServiceTests {
           return hands.posting
         },
         landing: { .refusing },
-        locks: { AsyncStream { $0.finish() } }
+        locks: { AsyncStream { $0.finish() } },
+        sounding: sounding
       ),
       listen: listen,
       full: full,

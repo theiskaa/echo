@@ -26,8 +26,24 @@ extension ViewerWords {
 
   static func soundDenied(_ name: String) -> String {
     String(
-      localized: "\(name) isn't sharing its sound now. Try again",
-      comment: "Viewer: the speaker over the picture when the other Mac won't send its sound, as while it is locked"
+      localized: "\(name) doesn't allow sound now. Try again",
+      comment:
+        "Viewer: the speaker over the picture when the other Mac won't send its sound: the person there said no, or it is locked"
+    )
+  }
+
+  static func soundAsking(_ name: String) -> String {
+    String(
+      localized: "Waiting for \(name) to allow sound",
+      comment:
+        "Viewer: the speaker over the picture, and a note, while the person at the other Mac is asked about sound"
+    )
+  }
+
+  static func soundRefused(_ name: String) -> String {
+    String(
+      localized: "\(name) didn't allow sound",
+      comment: "Viewer: a note once the person at the other Mac said no to sound"
     )
   }
 
@@ -53,8 +69,13 @@ extension ViewerWords {
     comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac's sound plays"
   )
 
-  static let soundNotShared = String(
-    localized: "Not shared now",
+  static let soundWaiting = String(
+    localized: "Waiting",
+    comment: "Viewer: what VoiceOver says the speaker stands at while the person at the other Mac is asked about sound"
+  )
+
+  static let soundNotAllowed = String(
+    localized: "Not allowed",
     comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac won't send its sound"
   )
 
@@ -63,7 +84,19 @@ extension ViewerWords {
     comment: "Viewer: what VoiceOver says the speaker stands at when the other Mac's sound can't come"
   )
 
-  static let sound = String(localized: "Sound", comment: "Stats, debug builds: the other Mac's sound as it plays")
+  static let sound = String(localized: "Sound", comment: "Stats: the data the other Mac's sound takes as it plays")
+
+  static func soundPerHour(_ size: String) -> String {
+    String(
+      localized: "About \(size) an hour",
+      comment: "Stats: the data the other Mac's sound takes in an hour while something plays, as 36 MB"
+    )
+  }
+
+  static let soundQueue = String(
+    localized: "Sound queue",
+    comment: "Stats, debug builds: what waits to play of the other Mac's sound"
+  )
 
   static func soundCounts(_ counts: SoundCounts) -> String {
     let (waiting, target, dry) = (counts.waiting, counts.target, counts.underruns)

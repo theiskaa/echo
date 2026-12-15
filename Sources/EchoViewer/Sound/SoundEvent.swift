@@ -21,4 +21,6 @@ enum SoundEvent: Sendable {
   case noAnswer(UInt32)
   /// The link's datagrams ended, so nothing more is heard on it.
   case unheard
+  /// The profile to ask for may have changed, as the network did: what is asked or heard is asked again in it.
+  case rerouted
 }

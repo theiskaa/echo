@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The banner on the shared Mac while another Mac is connected, with Stop; and, when this Mac can't give what was
-/// asked, a row saying so with the step that fixes it.
+/// The banner on the shared Mac while another Mac is connected, with Stop; when this Mac can't give what was asked, a
+/// row saying so with the step that fixes it; and while the Mac connected asks to hear this one, a row asking the
+/// person, with Don't Allow and Allow.
 public struct BannerView: View {
   let state: BannerState
   let send: (BannerEvent) -> Void
@@ -34,6 +35,10 @@ public struct BannerView: View {
         fixRow(fix)
           .transition(.opacity)
       }
+      if let ask = state.ask {
+        askRow(ask)
+          .transition(.opacity)
+      }
     }
     .padding(Spacing.m)
     .frame(width: ApprovalLayout.bannerWidth)
@@ -42,6 +47,35 @@ public struct BannerView: View {
     // as the banner's height follows.
     .animation(Motion.strong(Motion.crossFade), value: state)
     .topOfWindow()
+  }
+
+  private func askRow(_ ask: BannerState.Ask) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.s) {
+      HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+        Image(systemName: "speaker.wave.2.fill")
+          .font(.system(size: ControlLayout.warningSymbol))
+          .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
+        Text(ask.line)
+          .font(Typography.help)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      HStack(spacing: Spacing.s) {
+        Spacer(minLength: 0)
+        Button(ask.deny) { send(.hear(false, ask: ask.id)) }
+          .buttonStyle(.capsule(.plain, .small))
+        Button(ask.allow) { send(.hear(true, ask: ask.id)) }
+          .buttonStyle(.capsule(.primary, .small))
+      }
+    }
+    .padding(ApprovalLayout.fixPadding)
+    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
+    .overlay {
+      RoundedRectangle(cornerRadius: Radius.group)
+        .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+    }
+    .accessibilityElement(children: .contain)
   }
 
   private func fixRow(_ fix: BannerState.Fix) -> some View {
@@ -81,6 +115,17 @@ public struct BannerView: View {
   #Preview("A Mac connected") {
     BannerView(state: PreviewStates.banner) { _ in }
       .padding()
+  }
+
+  #Preview("Asking to hear this Mac") {
+    BannerView(state: PreviewStates.bannerAskingToHear) { _ in }
+      .padding()
+  }
+
+  #Preview("Asking to hear this Mac, dark") {
+    BannerView(state: PreviewStates.bannerAskingToHear) { _ in }
+      .padding()
+      .preferredColorScheme(.dark)
   }
 
   #Preview("No picture, and watching only") {

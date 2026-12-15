@@ -180,6 +180,7 @@ extension Visit {
     if let screenQuiet {
       session.sleepScreen(after: screenQuiet)
     }
+    session.soundNetwork(soundNetwork)
   }
 
   private nonisolated static func run(
@@ -308,6 +309,12 @@ extension Visit {
     }
     if heard.filesUnread {
       showNote(ViewerWords.filesUnreadable(name))
+    }
+    if heard.soundAsked {
+      showNote(ViewerWords.soundAsking(name))
+    }
+    if heard.soundRefused {
+      showNote(ViewerWords.soundRefused(name))
     }
     redraw()
     if heard.learned {

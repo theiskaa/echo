@@ -33,7 +33,8 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   }
 
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
-  /// none, leave to connect here, and its routes, which only the Mac itself changes. An address belongs to one Mac:
+  /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, and
+  /// its routes, which only the Mac itself changes. An address belongs to one Mac:
   /// another Mac stored there loses it, and goes if nothing is left.
   public mutating func remember(_ mac: PairedMac) {
     if let address = mac.address {
@@ -49,17 +50,35 @@ public struct PairedMacs: Equatable, Sendable, Codable {
       macs[index].routes = known.routes
       // Leave to control is the person here's to give: a Mac that only connected there keeps what it had here.
       macs[index].mayControl = mac.mayConnectHere ? mac.mayControl : known.mayControl
+      macs[index].mayHear = mac.mayHear ?? known.mayHear
     } else {
       macs.append(mac)
     }
   }
 
-  /// The Mac with this key may no longer open this one without asking. This Mac's own pairing with it, to open it,
-  /// stays; a Mac with nothing left is removed.
+  /// The Mac with this key may no longer open this one without asking, nor hear it; paired again, it is asked again.
+  /// This Mac's own pairing with it, to open it, stays; a Mac with nothing left is removed.
   ///
   /// - Parameter key: Its key's hash.
   public mutating func stopAllowing(_ key: KeyHash) {
-    change(key) { $0.mayConnectHere = false }
+    change(key) { mac in
+      mac.mayConnectHere = false
+      mac.mayHear = nil
+    }
+  }
+
+  /// The person here answered whether the Mac with this key may hear this Mac, connected here; nothing changes for a
+  /// key that may not connect here.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  public mutating func letHear(_ key: KeyHash, _ allows: Bool) {
+    change(key) { mac in
+      if mac.mayConnectHere {
+        mac.mayHear = allows
+      }
+    }
   }
 
   /// This Mac no longer opens the Mac with this key at its address, as for a Mac whose Echo was installed again:

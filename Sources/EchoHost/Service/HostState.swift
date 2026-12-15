@@ -11,6 +11,11 @@ public struct HostState: Equatable, Sendable {
   public var viewerKey: KeyHash?
   /// Whether the Mac connected now may control this one, or only watch.
   public var viewerMayControl = false
+  /// The session whose Mac asks to hear this one, waiting for the person here to answer; nil while none does. A
+  /// question is answered only for the session that asked it.
+  public var askingToHear: Int?
+  /// Whether the Mac connected now hears this one.
+  public var viewerHears = false
   /// Whether Screen Recording is off for Echo here, so the Mac connected sees no picture. It holds for the session:
   /// Echo sees Screen Recording turned on only once it reopens, which ends it.
   public var pictureBlocked = false

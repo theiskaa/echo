@@ -99,6 +99,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
       return ControlMessage.sound(try #require(SoundState(request: 3, answer: .configured(setup))))
     },
     Sample("control-sound-stopped") { ControlMessage.sound(try #require(SoundState(request: 3, answer: .stopped))) },
+    Sample("control-sound-asking") { ControlMessage.sound(try #require(SoundState(request: 3, answer: .asking))) },
     Sample("control-sound-ready") { ControlMessage.soundReady(try #require(SoundReady(request: 3, epoch: 5))) },
     Sample(datagram: "datagram-sound-packet") {
       try #require(

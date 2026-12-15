@@ -649,6 +649,10 @@ final class StageController {
     var facts = said
     facts.saveEnergy = preferences.saveEnergy
     let next = SavingRule.saving(facts, heat: heat.held, kind: kind)
+    let network = SoundNetwork(metered: facts.metered, lowData: facts.saveEnergy && facts.lowDataMode)
+    if network != visit.soundNetwork {
+      visit.soundNetwork(network)
+    }
     if next != saved {
       Log.saving.notice("Saving: \(next.logLine, privacy: .public)")
       if next.cap != saved.cap {

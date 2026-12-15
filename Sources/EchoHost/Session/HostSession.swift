@@ -37,7 +37,7 @@ struct HostSession: Sendable {
   func run() async throws(LinkError) {
     // Whether input is posted now: set once a second by `followAccessibility`, read for every event.
     let wires = Wires(gate: InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil))
-    ties.soundGrant.whenWithdrawn { wires.soundGuard.withdraw() }
+    ties.soundGrant.tell(wires.soundGuard)
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: files.drops,

@@ -71,6 +71,21 @@ enum MenuWords {
   static let inUse = String(localized: "In use by another Mac", comment: "Menu bar item, spoken: someone uses this Mac")
   static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
+  static let stopSound = String(
+    localized: "Stop Sound",
+    comment: "Panel: stops the sound the Mac using this one hears, until it asks again"
+  )
+  static let hearsSound = String(
+    localized: "Hears this Mac's sound",
+    comment: "Panel: under the Mac using this one, while it hears what this Mac plays"
+  )
+
+  static func hearing(_ name: String) -> String {
+    String(
+      localized: "In use by \(name), which hears this Mac's sound",
+      comment: "Menu bar item, spoken: another Mac uses this one and hears what it plays"
+    )
+  }
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
   static let needsScreenRecording = String(
