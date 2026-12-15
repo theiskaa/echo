@@ -53,7 +53,7 @@ final class PaneInput {
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
   /// Told as a key that is the person typing goes to the other Mac, held or repeated: a character, or a key that moves
-  /// through text or edits it, never a shortcut (``CaretFollow/isTyping(_:held:)``).
+  /// through text or edits it, never a shortcut, nor a key or chord a Mac keeps for itself (``MacTyping``).
   var typed: () -> Void = {}
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
@@ -363,7 +363,7 @@ final class PaneInput {
 
   // A key that went is told where it is the person typing.
   private func tellTyping(_ key: Key) {
-    if CaretFollow.isTyping(.key(key), held: key.modifiers) {
+    if MacTyping.isTyping(key) {
       typed()
     }
   }
