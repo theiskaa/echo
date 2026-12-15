@@ -8,7 +8,8 @@ import SwiftUI
 /// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
 /// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
 /// the lift as its action. On ⌘ the finger is told as it moves, so a hold that opened the Mac's commands can slide to
-/// one, and its action shows them.
+/// one, and its action shows them: in a middle that scrolls by a slide beside its button, which goes on past the
+/// button's edge and tells the lift wherever the finger lifts.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -84,6 +85,7 @@ struct KeyRowKeyFace: View {
         }
         waiting.stay(cap.key)
       }
+      .modifier(KeyRowSlides(cap: cap, hold: hold.length, waiting: waiting))
     } else {
       filled
         .gesture(press)

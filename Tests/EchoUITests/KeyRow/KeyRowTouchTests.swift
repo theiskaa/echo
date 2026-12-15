@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import EchoUI
@@ -112,5 +113,72 @@ struct KeyRowTouchTests {
     let (events, reveal) = touch.lift(.paste, moving: false, cut: true)
     #expect(events.isEmpty)
     #expect(reveal == .paste)
+  }
+
+  @Test("a hold of ⌘ that opened the commands slides to one past its button's edge, and the slide tells the lift")
+  func holdSlidesToACommand() {
+    var touch = KeyRowTouch()
+    let near = CGPoint(x: 200, y: 10)
+    let over = CGPoint(x: 200, y: -110)
+    #expect(touch.land(.command, moving: false, cut: false) == [.landed(.command)])
+    #expect(touch.stayed(.command) == [.press(.command)])
+    #expect(touch.slide(.command, to: near, panel: true) == [.moved(.command, near)])
+    #expect(touch.end(.command).isEmpty)
+    #expect(touch.slide(.command, to: over, panel: true) == [.moved(.command, over)])
+    #expect(touch.slid(.command, lifted: true) == [.lift(.command)])
+    #expect(touch.phases.isEmpty)
+  }
+
+  @Test("a slide that lifts on ⌘'s button tells its lift once, whichever of the two tells first")
+  func slideLiftsOnce() {
+    var buttonFirst = KeyRowTouch()
+    _ = buttonFirst.land(.command, moving: false, cut: false)
+    _ = buttonFirst.stayed(.command)
+    _ = buttonFirst.slide(.command, to: .zero, panel: true)
+    #expect(buttonFirst.lift(.command, moving: false, cut: false).events.isEmpty)
+    #expect(buttonFirst.end(.command).isEmpty)
+    #expect(buttonFirst.slid(.command, lifted: true) == [.lift(.command)])
+    var slideFirst = KeyRowTouch()
+    _ = slideFirst.land(.command, moving: false, cut: false)
+    _ = slideFirst.stayed(.command)
+    _ = slideFirst.slide(.command, to: .zero, panel: true)
+    #expect(slideFirst.slid(.command, lifted: true) == [.lift(.command)])
+    #expect(slideFirst.lift(.command, moving: false, cut: false).events.isEmpty)
+    #expect(slideFirst.end(.command).isEmpty)
+    #expect(slideFirst.phases.isEmpty)
+  }
+
+  @Test("the middle stands still under a finger holding ⌘ while the commands are open, and not once it lifts")
+  func holdKeepsTheMiddleStill() {
+    var touch = KeyRowTouch()
+    _ = touch.land(.command, moving: false, cut: false)
+    #expect(!touch.holds)
+    _ = touch.stayed(.command)
+    #expect(touch.holds)
+    _ = touch.slide(.command, to: .zero, panel: true)
+    #expect(touch.holds)
+    _ = touch.slid(.command, lifted: true)
+    #expect(!touch.holds)
+  }
+
+  @Test("a slide to a command the system takes picks none")
+  func slideTaken() {
+    var touch = KeyRowTouch()
+    _ = touch.land(.command, moving: false, cut: false)
+    _ = touch.stayed(.command)
+    _ = touch.slide(.command, to: .zero, panel: true)
+    #expect(touch.slid(.command, lifted: false) == [.cancel(.command)])
+    #expect(touch.end(.command).isEmpty)
+  }
+
+  @Test("before the commands open, a finger moving on a held ⌘ tells where it is, and the scroll can still take it")
+  func slideBeforeThePanel() {
+    var touch = KeyRowTouch()
+    _ = touch.land(.command, moving: false, cut: false)
+    #expect(touch.slide(.command, to: .zero, panel: false).isEmpty)
+    _ = touch.stayed(.command)
+    #expect(touch.slide(.command, to: .zero, panel: false) == [.moved(.command, .zero)])
+    #expect(touch.end(.command) == [.cancel(.command)])
+    #expect(touch.slid(.command, lifted: true).isEmpty)
   }
 }
