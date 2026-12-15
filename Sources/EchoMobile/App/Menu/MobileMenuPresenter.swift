@@ -13,6 +13,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
+  ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
@@ -23,7 +24,8 @@ nonisolated enum MobileMenuPresenter {
     keyboard: String? = nil,
     between: Bool,
     pointing: TouchMode?,
-    covered: Bool = false
+    covered: Bool = false,
+    keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
@@ -58,7 +60,8 @@ nonisolated enum MobileMenuPresenter {
         symbol: visit.icon.symbol,
         viewer: viewer,
         recording: keys.recording,
-        covered: covered
+        covered: covered,
+        keysDown: keysDown
       ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,

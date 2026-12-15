@@ -56,7 +56,8 @@ struct MobileMenuPresenterTests {
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
     pointing: TouchMode? = nil,
-    covered: Bool = false
+    covered: Bool = false,
+    keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: viewer,
@@ -65,7 +66,8 @@ struct MobileMenuPresenterTests {
       keyboard: keyboard,
       between: false,
       pointing: pointing,
-      covered: covered
+      covered: covered,
+      keysDown: keysDown
     )
   }
 
@@ -167,6 +169,25 @@ struct MobileMenuPresenterTests {
     let recording = MobileKeysChoice(recording: true)
     let recorded = try #require(menu(viewer: controlling, visit: visit(.connected(watching)), keys: recording).mac)
     #expect(!recorded.items.sends)
+  }
+
+  @Test("while Tab is held on the Mac Switch Apps is greyed out, and Spotlight while Space is, the rest still on")
+  func macMenuKeysHeld() throws {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    controlling.sends = true
+    let shown = visit(.connected(watching))
+    let tab = try #require(menu(viewer: controlling, visit: shown, keysDown: [KeyCode.tab]).mac)
+    #expect(!tab.items.switchAppsSends)
+    #expect(tab.items.spotlightSends)
+    #expect(tab.items.sends)
+    let space = try #require(menu(viewer: controlling, visit: shown, keysDown: [KeyCode.space]).mac)
+    #expect(space.items.switchAppsSends)
+    #expect(!space.items.spotlightSends)
+    #expect(space.items.sends)
   }
 
   @Test("while a paused picture holds control, the Mac's menu is greyed out and says it waits for the picture")

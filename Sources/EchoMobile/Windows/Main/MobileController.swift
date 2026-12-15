@@ -373,7 +373,8 @@ final class MobileController {
       keyboard: keyboardItem,
       between: stage?.pane.between ?? false,
       pointing: stage?.pane.input.touchMode,
-      covered: inputCovered
+      covered: inputCovered,
+      keysDown: stage?.pane.input.commandKeysDown ?? []
     )
   }
 

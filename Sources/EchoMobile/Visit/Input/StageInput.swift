@@ -195,6 +195,9 @@ final class StageInput {
   }
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
+  /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
+  /// that would press its key again.
+  private(set) var commandKeysDown: Set<UInt16> = []
   /// This device's clipboard, read inside a paste.
   @ObservationIgnored let clipboard: MobileClipboard
   /// The visit's input, while there is a visit.
@@ -291,6 +294,9 @@ final class StageInput {
     }
     keys.sent = { [weak self] in
       self?.noted($0)
+    }
+    keys.commandKeysShown = { [weak self] in
+      self?.commandKeysDown = $0
     }
   }
 

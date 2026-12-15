@@ -61,6 +61,49 @@ struct MacItemsPresenterTests {
     #expect(MacItemsPresenter.reason(watching, recording: false, holding: true) == MacMenuWords.watching)
   }
 
+  @Test("Switch Apps is off while Tab is held on the Mac and Spotlight while Space is, the other items still on")
+  func commandKeysHeld() {
+    let tab = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.tab]
+    )
+    #expect(!tab.switchAppsSends)
+    #expect(tab.spotlightSends)
+    #expect(tab.sends)
+    #expect(tab.reason == nil)
+    let space = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.space]
+    )
+    #expect(space.switchAppsSends)
+    #expect(!space.spotlightSends)
+    #expect(space.sends)
+    let both = MacItemsPresenter.state(
+      name: "Studio",
+      symbol: "",
+      viewer: live,
+      recording: false,
+      keysDown: [KeyCode.tab, KeyCode.space, KeyCode.escape]
+    )
+    #expect(!both.switchAppsSends)
+    #expect(!both.spotlightSends)
+    #expect(both.sends)
+    let free = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: live, recording: false)
+    #expect(free.switchAppsSends)
+    #expect(free.spotlightSends)
+    var watching = live
+    (watching.controlling, watching.sends) = (false, false)
+    let watched = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: watching, recording: false)
+    #expect(!watched.switchAppsSends)
+    #expect(!watched.spotlightSends)
+  }
+
   @Test("whether the items apply, asked alone, is what the whole items say, in every state a visit can be in")
   func availabilityAsTheItems() {
     var watching = live

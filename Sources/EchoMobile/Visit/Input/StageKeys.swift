@@ -35,6 +35,9 @@ final class StageKeys {
   var rowBeat: (KeyRowPresses.Beat) -> Void = { _ in }
   /// Receives each key as it goes to the Mac.
   var sent: (InputMessage) -> Void = { _ in }
+  /// Receives which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, each time that changes,
+  /// as either of those commands would press its key again (``sendCommand(_:)``).
+  var commandKeysShown: (Set<UInt16>) -> Void = { _ in }
   private let repeater: KeyRepeater
   private let clock: any Clock<Duration>
   private let elapsed: () -> Duration
@@ -64,7 +67,16 @@ final class StageKeys {
   // The keys a menu item took and sent itself, whose own ups, if they come, are swallowed.
   private var taken: Set<UInt16> = []
   // The keys down on the Mac, the modifiers aside, each with what holds it.
-  private var held = HeldKeys()
+  private var held = HeldKeys() {
+    didSet {
+      let down = commandKeysDown
+      if down != Self.commandKeys.filter({ oldValue.isDown($0) }) {
+        commandKeysShown(down)
+      }
+    }
+  }
+  // The keys a command of the menu presses, which it can't while they are down.
+  private static let commandKeys: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
   // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
@@ -112,6 +124,11 @@ final class StageKeys {
   /// The modifiers the keys row holds down on the Mac.
   var rowModifiers: Modifiers {
     row.modifiers
+  }
+
+  /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here.
+  var commandKeysDown: Set<UInt16> {
+    Self.commandKeys.filter { held.isDown($0) }
   }
 
   /// How a held key repeats: the Mac's own, as it said.

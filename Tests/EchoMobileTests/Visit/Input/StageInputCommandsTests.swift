@@ -278,6 +278,30 @@ struct StageInputCommandsTests {
     #expect(tabs == [true, false])
   }
 
+  @Test("a Tab or Space held from a keyboard or the keys row greys out Switch Apps or Spotlight until it comes up")
+  func commandKeysHeld() {
+    let (input, sent) = StageInput.controlling()
+    #expect(input.commandKeysDown.isEmpty)
+    _ = input.began(.test(0x2B))
+    #expect(input.commandKeysDown == [KeyCode.tab])
+    let before = sent.all.count
+    input.sendCommand(KeyCode.tab)
+    #expect(sent.all.count == before)
+    _ = input.began(.test(0x2C))
+    #expect(input.commandKeysDown == [KeyCode.tab, KeyCode.space])
+    _ = input.ended(.test(0x2B))
+    #expect(input.commandKeysDown == [KeyCode.space])
+    _ = input.ended(.test(0x2C))
+    #expect(input.commandKeysDown.isEmpty)
+    input.row(.press(.space), at: .zero)
+    #expect(input.commandKeysDown == [KeyCode.space])
+    input.row(.lift(.space), at: .milliseconds(100))
+    #expect(input.commandKeysDown.isEmpty)
+    _ = input.began(.test(0x2B))
+    input.show(.watching)
+    #expect(input.commandKeysDown.isEmpty)
+  }
+
   @Test("Quit App with ⌥ and ⇧ held goes as ⌘Q alone, never logging out, and both are held again after")
   func quitWithOptionShiftHeld() {
     let (input, sent) = StageInput.controlling()

@@ -21,7 +21,10 @@ package enum MacItemsPresenter {
   ///   - reaches: Whether the picture takes input now where the visit would send it: not while another window, as
   ///     Settings on a Mac, is key.
   ///   - holding: Whether a key that went to the Mac is still held, which would change a command's keys there.
-  /// - Returns: The items, which apply only while they reach the Mac.
+  ///   - keysDown: The keys held down on the Mac from here, among them Switch Apps' Tab or Spotlight's Space, which
+  ///     would go down twice.
+  /// - Returns: The items, which apply only while they reach the Mac, and Switch Apps and Spotlight only while their
+  ///   own key isn't held.
   package static func state(
     name: String,
     symbol: String,
@@ -29,7 +32,8 @@ package enum MacItemsPresenter {
     recording: Bool,
     covered: Bool = false,
     reaches: Bool = true,
-    holding: Bool = false
+    holding: Bool = false,
+    keysDown: Set<UInt16> = []
   ) -> MacItemsState {
     let reason = availability(
       viewer: viewer,
@@ -46,6 +50,8 @@ package enum MacItemsPresenter {
       spotlight: MacMenuWords.spotlight,
       commands: commands.map { MacItemsState.Command(command: $0, title: MacMenuWords.command($0)) },
       sends: reason == nil,
+      switchAppsSends: reason == nil && !keysDown.contains(KeyCode.tab),
+      spotlightSends: reason == nil && !keysDown.contains(KeyCode.space),
       reason: reason
     )
   }

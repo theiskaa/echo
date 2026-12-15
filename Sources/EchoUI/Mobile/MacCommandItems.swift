@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The items of the menu named for the visited Mac, as each SwiftUI menu holds them, the bar's View menu and the menu
 /// bar alike: Switch Apps, Spotlight and the Mac's commands, in order, greyed out under why they don't apply while
-/// they don't. Switch Apps and Spotlight take the keys given, where the menu gives any.
+/// they don't; Switch Apps and Spotlight also while their own key is held down on the Mac. Those two take the keys
+/// given, where the menu gives any.
 public struct MacCommandItems: View {
   let items: MacItemsState
   /// The key Switch Apps takes, if any.
@@ -41,17 +42,19 @@ public struct MacCommandItems: View {
     }
   }
 
-  // The items, greyed out while they don't apply.
+  // The items, each greyed out while it doesn't apply.
   private var commands: some View {
     Group {
       Button(items.switchApps) { send(.switchApps) }
         .keyboardShortcut(switchAppsKey)
+        .disabled(!items.switchAppsSends)
       Button(items.spotlight) { send(.spotlight) }
         .keyboardShortcut(spotlightKey)
+        .disabled(!items.spotlightSends)
       ForEach(items.commands, id: \.command) { item in
         Button(item.title) { send(.macCommand(item.command)) }
       }
+      .disabled(!items.sends)
     }
-    .disabled(!items.sends)
   }
 }
