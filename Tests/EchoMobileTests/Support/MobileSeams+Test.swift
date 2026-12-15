@@ -20,6 +20,7 @@ extension MobileSeams {
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - keyboardChanges: A keyboard being attached or going, as the test says.
   ///   - camera: The camera that scans a Mac's code.
+  ///   - pasteboard: What was copied on this device; nothing unless the test copies something.
   /// - Returns: The seams.
   static func test(
     system: StageSystem = .inert,
@@ -31,11 +32,12 @@ extension MobileSeams {
     openSettings: @escaping @MainActor @Sendable () -> Void = {},
     hardwareKeyboard: Bool = true,
     keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
-    camera: ScanCamera = .none
+    camera: ScanCamera = .none,
+    pasteboard: Pasteboard = .empty
   ) -> MobileSeams {
     MobileSeams(
       system: system,
-      pasteboard: .empty,
+      pasteboard: pasteboard,
       clock: clock,
       uptime: { .zero },
       dial: dial,
