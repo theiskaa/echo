@@ -150,7 +150,7 @@ struct StageControllerTests {
   }
 
   @Test(
-    "leaving a visit with a hardware Delete held lets it go once, by the let go, with no up of it after",
+    "leaving a visit with a hardware Delete held lets it go by one let go, with no up of it after",
     .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
@@ -168,9 +168,9 @@ struct StageControllerTests {
     await eventually { input.controlling }
     _ = input.began(.test(0x2A))
     stage.visit.disconnect()
-    // The keys the Mac heard, by code and whether each went down, and the let goes, until the second.
+    // The keys the Mac heard, by code and whether each went down, and the let goes, until the first.
     var heard: [String] = []
-    while heard.filter({ $0 == "let go" }).count < 2 {
+    while !heard.contains("let go") {
       switch try await host.input.receive() {
       case .key(let key):
         heard.append("\(key.code) \(key.down ? "down" : "up")")
@@ -180,7 +180,79 @@ struct StageControllerTests {
         break
       }
     }
-    #expect(heard == ["\(KeyCode.delete) down", "let go", "let go"])
+    let rest = Self.listen(host)
+    #expect(await letGos(rest, untilDrained: stage) == 0)
+    #expect(heard == ["\(KeyCode.delete) down", "let go"])
+  }
+
+  @Test(
+    "going inactive and then to the background while controlling lets go of the Mac once",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func inactiveThenBackgroundLetsGoOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    let heard = try await controlling(stage, at: host)
+    stage.enter(.inactive)
+    stage.enter(.background)
+    #expect(await letGos(heard, untilDrained: stage) == 1)
+  }
+
+  @Test(
+    "leaving a visit while controlling and then going inactive lets go of the Mac once",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func leaveThenInactiveLetsGoOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    let heard = try await controlling(stage, at: host)
+    stage.visit.disconnect()
+    stage.enter(.inactive)
+    #expect(await letGos(heard, untilDrained: stage) == 1)
+  }
+
+  @Test(
+    "giving control back, taking it and giving it back again with nothing sent between lets go each time",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func eachGivingBackLetsGo() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    let heard = try await controlling(stage, at: host)
+    let input = stage.pane.input
+    stage.visit.toggleControl()
+    await eventually { !input.controlling }
+    stage.visit.toggleControl()
+    await eventually { input.controlling }
+    stage.visit.toggleControl()
+    await eventually { heard.all.filter(\.isLetGo).count == 2 }
+    stage.visit.disconnect()
+    #expect(await letGos(heard, untilDrained: stage) == 2)
+  }
+
+  @Test(
+    "a visit only watched lets go of nothing as it is left",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func watchedLetsGoOfNothing() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    stage.pane.input.keyChanged(true, for: stage)
+    let heard = Self.listen(host)
+    stage.visit.disconnect()
+    #expect(await letGos(heard, untilDrained: stage) == 0)
   }
 
   @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
@@ -826,6 +898,43 @@ struct StageControllerTests {
     await eventually { stage.visit.shown?.letIn == true }
   }
 
+  // Studio's picture on the stage, controlled, with its window key; what Studio hears on its input from then on is
+  // kept.
+  private func controlling(_ stage: StageController, at host: Link) async throws -> Recorder<InputMessage> {
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    stage.pane.input.keyChanged(true, for: stage)
+    let heard = Self.listen(host)
+    stage.visit.send(.control)
+    await eventually { stage.pane.input.controlling }
+    return heard
+  }
+
+  // What Studio hears on its input, kept as it comes.
+  private static func listen(_ host: Link) -> Recorder<InputMessage> {
+    let heard = Recorder<InputMessage>()
+    // Unstructured: reads until the link closes or the test ends.
+    Task {
+      while let message = try? await host.input.receive() {
+        heard.record(message)
+      }
+    }
+    return heard
+  }
+
+  // The let goes Studio heard once every visit left has drained, its last session ended, the stage's clock moved on
+  // until they have.
+  private func letGos(_ heard: Recorder<InputMessage>, untilDrained stage: StageController) async -> Int {
+    await eventually {
+      clock.advance(by: .seconds(1))
+      return stage.visit.drainingVisits == 0
+    }
+    await settle()
+    return heard.all.filter(\.isLetGo).count
+  }
+
   // What was copied on this device, `text`, and the reads of it so far.
   private final class Board {
     let text: String
@@ -848,7 +957,9 @@ struct StageControllerTests {
         board.reads += 1
         return board.text
       },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in false }
     )
     return (board, pasteboard)
   }

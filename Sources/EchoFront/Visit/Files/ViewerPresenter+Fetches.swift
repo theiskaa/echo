@@ -12,12 +12,15 @@ extension ViewerPresenter {
   /// - Parameters:
   ///   - report: Where it has got to.
   ///   - name: The other Mac's name.
+  ///   - here: The device they come to.
   ///   - control: Whether the other Mac lets this one control it, which says why it refused.
   /// - Returns: The card.
-  static func fetch(_ report: FetchReport, from name: String, control: ControlLeave) -> CornerCardState {
+  static func fetch(_ report: FetchReport, from name: String, here: Here, control: ControlLeave) -> CornerCardState {
     let picture = report.purpose == .pastedPicture
     let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: report.bytes), countStyle: .file)
     switch report.stage {
+    case .asking where !picture && !here.keepsFiles:
+      return CornerCardState(line: ViewerWords.filesNotKept(here: here), cancel: ViewerWords.putAway, mark: .offered)
     case .asking:
       return CornerCardState(
         line: ViewerWords.bringHere(report.name, items: report.items),
@@ -30,6 +33,8 @@ extension ViewerPresenter {
       return problem(ViewerWords.pictureTooBigToBring)
     case .leftOffClipboard:
       return problem(ViewerWords.copiedHereMeanwhile(report.name))
+    case .clipboardAway:
+      return problem(ViewerWords.clipboardAway(from: name, here: here))
     case .getting(let taken, let total):
       let line = ViewerWords.gettingFrom(report.name, items: report.items, picture: picture, from: name)
       // A drag's bytes are told only as its transfer begins: until then the ring turns, as no share can be said.
@@ -46,7 +51,7 @@ extension ViewerPresenter {
       let line = ViewerWords.placedSome(placement.placed, of: placement.asked, in: placement.folder)
       return CornerCardState(line: line, mark: .problem)
     case .ended(let end):
-      return ended(end, report, from: name, size: size, control: control)
+      return ended(end, report, from: name, here: here, size: size, control: control)
     }
   }
 
@@ -54,6 +59,7 @@ extension ViewerPresenter {
     _ end: FileEnd,
     _ report: FetchReport,
     from name: String,
+    here: Here,
     size: String,
     control: ControlLeave
   ) -> CornerCardState {
@@ -61,17 +67,17 @@ extension ViewerPresenter {
     switch end {
     case .landed(let landing) where landing.outcome == .shown:
       return CornerCardState(
-        line: ViewerWords.shownInFinder,
+        line: ViewerWords.shown(here: here),
         lineLimit: nil,
         detail: ViewerWords.copiedHereMeanwhile(file),
         mark: .problem
       )
     case .landed:
-      return CornerCardState(line: ViewerWords.copiedFrom(name), mark: .done)
+      return CornerCardState(line: ViewerWords.copiedFrom(name, here: here), mark: .done)
     case .refused(let refusal):
-      return problem(refused(refusal, report, from: name, size: size, control: control))
+      return problem(refused(refusal, report, from: name, here: here, size: size, control: control))
     case .failed(let failure):
-      return problem(failed(failure, file: file, of: report.items, from: name))
+      return problem(failed(failure, file: file, of: report.items, from: name, here: here))
     case .cut, .dropped:
       return problem(ViewerWords.droppedNotBrought(file))
     case .notOpened:
@@ -83,6 +89,7 @@ extension ViewerPresenter {
     _ refusal: FileRefusal,
     _ report: FetchReport,
     from name: String,
+    here: Here,
     size: String,
     control: ControlLeave
   ) -> String {
@@ -91,18 +98,24 @@ extension ViewerPresenter {
     case .notAllowed: ViewerWords.watchOnly(name)
     case .locked: ViewerWords.lockedThereCopy(name)
     case .gone: ViewerWords.copyReplaced(name)
-    case .noRoom: ViewerWords.noRoomHere(for: size)
-    case .cantUseFolder, .tooManyItems: ViewerWords.couldntSave(report.name)
+    case .noRoom: ViewerWords.noRoomHere(for: size, here: here)
+    case .cantUseFolder, .tooManyItems: ViewerWords.couldntSave(report.name, here: here)
     }
   }
 
   // The other Mac says only that a read failed, not which item: one of many is named as one of them.
-  private static func failed(_ failure: FileFailure, file: String, of items: UInt32, from name: String) -> String {
+  private static func failed(
+    _ failure: FileFailure,
+    file: String,
+    of items: UInt32,
+    from name: String,
+    here: Here
+  ) -> String {
     switch failure {
-    case .cancelled: ViewerWords.fetchCancelled
+    case .cancelled: ViewerWords.fetchCancelled(here: here)
     case .couldntRead where items > 1: ViewerWords.couldntReadOneThere(name)
     case .couldntRead: ViewerWords.couldntReadThere(name, file)
-    case .couldntWrite, .noRoom: ViewerWords.couldntSave(file)
+    case .couldntWrite, .noRoom: ViewerWords.couldntSave(file, here: here)
     case .badEntry: ViewerWords.notBrought(file, name)
     }
   }

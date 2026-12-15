@@ -79,6 +79,11 @@ final class StageInput {
   @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
   @ObservationIgnored var lineKept: () -> Bool = { false }
+  /// Told as the stage comes in front in an active scene or leaves it, watching or controlling: whether the person can
+  /// read what is over the picture now.
+  @ObservationIgnored var frontChanged: (Bool) -> Void = { _ in }
+  // Whether the stage was last told in front.
+  @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
@@ -219,6 +224,8 @@ final class StageInput {
   @ObservationIgnored var fence = DisplayFence()
   @ObservationIgnored private var keyHolders = StageKeyHolders()
   @ObservationIgnored private var isActive = false
+  // Whether the visit's input was last told this device holds the Mac: controlling, with the stage in front.
+  @ObservationIgnored private var holding = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored var picking: Set<UInt8> = []
   // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
@@ -374,6 +381,7 @@ final class StageInput {
   func begin(_ input: VisitInput) {
     visit = input
     chrome = nil
+    holding = false
     route()
   }
 
@@ -409,28 +417,34 @@ final class StageInput {
     route()
   }
 
-  /// Whether a stage showing the pane has the keys (``StageFocus``), as it says while in a window.
+  /// Whether a stage showing the pane has the keys (``StageFocus``), and whether it is in front, as it says while in a
+  /// window. A stage keeps the keys while a menu's or a sheet's window of its own scene has the key window, but is not
+  /// in front then, nor while another app beside it is the one in front. As no stage is in front any more, though
+  /// control may go on, the hardware keys' ups and the pointer's releases go elsewhere: every button held comes up on
+  /// the Mac where the pointer is, a coast ends, the stage's gestures under way are cut short, everything held on the
+  /// keys comes up, and then the Mac is let go of, as the Mac's own window lets go as it stops being key, so what was
+  /// copied there comes here.
   ///
   /// - Parameters:
   ///   - isKey: Whether it has them; nil once it has left its window.
+  ///   - inFront: Whether its window is the key window in a scene that looks frontmost; as it has the keys unless said.
+  ///   - picture: The picture's size, where a button held comes up.
   ///   - stage: The stage.
-  func keyChanged(_ isKey: Bool?, for stage: AnyObject) {
-    keyHolders.report(ObjectIdentifier(stage), hasKeys: isKey)
-    route()
-  }
-
-  /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
-  /// its own scene took the key: the hardware keys' ups and the pointer's releases go to that window now, so every
-  /// button held comes up on the Mac where the pointer is, a coast ends, the stage's gestures under way are cut short,
-  /// and everything held on the keys comes up.
-  ///
-  /// - Parameter picture: The picture's size.
-  func windowResignedKey(in picture: CGSize) {
-    letGoOfPointer(in: picture)
-    guard takesKeys else {
-      return
+  func keyChanged(
+    _ isKey: Bool?,
+    inFront: Bool? = nil,
+    in picture: CGSize = CGSize(width: 1, height: 1),
+    for stage: AnyObject
+  ) {
+    let wasInFront = keyHolders.inFront
+    keyHolders.report(ObjectIdentifier(stage), hasKeys: isKey, inFront: inFront)
+    if wasInFront, !keyHolders.inFront {
+      letGoOfPointer(in: picture)
+      if takesKeys {
+        releaseHeld()
+      }
     }
-    releaseHeld()
+    route()
   }
 
   /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag, the tap that
@@ -486,9 +500,10 @@ final class StageInput {
     route()
   }
 
-  /// Everything held on the Mac goes up, and everything under way here stops: keys, repeats, remaps, buttons, a coast,
-  /// and whatever those following the input have under way, as the views' gestures and glides. The on-screen keyboard
-  /// goes too, but for a pause control comes back from, through which what is typed waits.
+  /// Everything under way here stops, as control stopped: keys, repeats, remaps, buttons, a coast, and whatever those
+  /// following the input have under way, as the views' gestures and glides. The on-screen keyboard goes too, but for a
+  /// pause control comes back from, through which what is typed waits. The let go that frees what is held on the Mac
+  /// follows at once, as the device stops holding it (``tellHold()``).
   func letGo() {
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
@@ -512,8 +527,25 @@ final class StageInput {
       follower.letGo()
     }
     fence.letGo()
-    noted(.letGo(LetGo()))
-    visit?.input(.letGo(LetGo()))
+  }
+
+  // Tells whether the stage is in front in an active scene, as it changes, and the visit's input whether this device
+  // holds the Mac: controlling, with the stage in front. As it stops, the input lets go of the Mac once, however many
+  // of control, focus and the scene changed together (``LetGoRule``), and the let go is noted as one sent.
+  private func tellHold() {
+    let inFront = keyHolders.inFront && isActive
+    if inFront != wasInFront {
+      wasInFront = inFront
+      frontChanged(inFront)
+    }
+    let holds = controlling && inFront
+    guard holds != holding else {
+      return
+    }
+    holding = holds
+    if visit?.hold(holds) == true {
+      noted(.letGo(LetGo()))
+    }
   }
 
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
@@ -634,6 +666,7 @@ final class StageInput {
       }
       trackpadRoomChanged()
     }
+    tellHold()
     // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.
     if !taking, wasTaking {
       releaseHeld()

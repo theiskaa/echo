@@ -59,7 +59,9 @@ struct StageInputRowTests {
         board.reads += 1
         return board.refused ? nil : board.text
       },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in false }
     )
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard), clock: clock)
     input.show(.controlling)

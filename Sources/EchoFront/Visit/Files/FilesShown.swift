@@ -13,4 +13,8 @@ struct FilesShown: Equatable {
   var fetch: FetchReport?
   /// Whether the fetch began after the transfer.
   var fetchFirst = false
+  /// Which transfer it is, counted as each begins, so two that end in the same words are told apart.
+  var transferNumber = 0
+  /// Which offer or fetch it is, counted as each begins.
+  var fetchNumber = 0
 }

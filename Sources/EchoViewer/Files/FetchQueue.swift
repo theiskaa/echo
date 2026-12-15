@@ -1,9 +1,15 @@
 import EchoLink
 import EchoWire
 
-/// Where a visit's fetches stand: the session whose offers count, the offer waiting for Bring, what waits its turn,
-/// the fetch under way and the one a link cut. Every change is a step here that says what is left to do outside it,
-/// so the rules are kept in one place and ``Fetches`` only carries them out.
+/// Where a visit's fetches stand: the session whose offers count, the let goes an offer may answer, the offer waiting
+/// for Bring, what waits its turn, the fetch under way and the one a link cut. Every change is a step here that says
+/// what is left to do outside it, so the rules are kept in one place and ``Fetches`` only carries them out.
+///
+/// An offer can't say which let go it answers. It is judged by the first of the let goes it may answer, those within
+/// ``BringRule/within`` since the last offer taken; where a copy was made here between them, which of them it answers
+/// is unknown, so it waits for Bring rather than come by itself. A newer copy that comes by itself takes the place of
+/// an older one still coming by itself, which then never reaches the clipboard. Cancelling and taking the clipboard
+/// are one decision here, whichever comes first. Once closed, nothing cut is kept.
 struct FetchQueue {
   /// Something to call once the step is taken: the loop's wake-up, the receiver's cancel, or a waiter going on.
   typealias Hook = @Sendable () -> Void
@@ -16,6 +22,8 @@ struct FetchQueue {
     case underWay(Hook?)
     /// The offer waiting for Bring is put away.
     case putAway
+    /// What waited its turn is removed, never fetched.
+    case queued(FetchWanted)
     /// Nothing changes.
     case nothing
   }
@@ -31,12 +39,16 @@ struct FetchQueue {
   // Progress is reported each whole percent, not each piece.
   private static let percent: UInt64 = 100
 
+  // What this device takes by itself.
+  private let alone: BringAlone
+
   // The session fetching now, counted up, and whether it still is.
   private var session = Fetches.Session.none
   private var serving = false
-  // When this Mac last let go, the clipboard's change count then, and whether an offer was taken since.
+  // When this Mac last let go, the let goes an offer may answer, each with the clipboard's change count then, and
+  // whether an offer was taken since.
   private var letGo: Duration?
-  private var since = 0
+  private var answering: [(at: Duration, since: Int)] = []
   private var taken = false
   private var asking: FilesOffered?
   private var waiting: FetchWanted?
@@ -46,6 +58,12 @@ struct FetchQueue {
   private var current: FetchWanted?
   private var held: FetchHeld?
   private var cancel: Hook?
+  // Whether the fetch under way took the clipboard, after which a cancel comes too late, and whether a newer copy took
+  // its place.
+  private var claimed = false
+  private var superseded = false
+  // Whether the visit is over, after which nothing cut is kept.
+  private var isClosed = false
   // The share of the fetch under way last reported, in whole percent.
   private var shown: UInt64 = 0
   private var wake: Hook?
@@ -55,6 +73,13 @@ struct FetchQueue {
 
   /// Whether the person cancelled the fetch under way.
   private(set) var isCancelled = false
+
+  /// Creates the queue, with nothing offered or fetched yet.
+  ///
+  /// - Parameter alone: What this device takes by itself (``BringAlone``).
+  init(alone: BringAlone) {
+    self.alone = alone
+  }
 
   /// Whether no fetch is under way or waiting; one kept for the connection counts only while a session serves, which
   /// may take it up, as one kept with none serving can't move.
@@ -77,8 +102,11 @@ struct FetchQueue {
   ///   - now: When, on a clock that only goes forward.
   ///   - since: This Mac's clipboard's change count now.
   mutating func letGo(at now: Duration, since: Int) {
+    if taken {
+      answering = []
+    }
+    answering = answering.filter { now - $0.at <= BringRule.within } + [(now, since)]
     letGo = now
-    self.since = since
     taken = false
   }
 
@@ -96,23 +124,52 @@ struct FetchQueue {
     from session: Fetches.Session,
     writes: Bool,
     at now: Duration
-  ) -> (choice: BringRule.Choice, wake: Hook?) {
+  ) -> (choice: BringRule.Choice, wake: Hook?, stop: Hook?, dropped: PartialArrival?) {
     guard serving, self.session == session else {
-      return (.leave, nil)
+      return (.leave, nil, nil, nil)
     }
-    var choice = BringRule.choice(for: offered, writes: writes, sinceLetGo: letGo.map { now - $0 }, taken: taken)
+    var choice = BringRule.choice(
+      for: offered,
+      alone: alone,
+      writes: writes,
+      sinceLetGo: letGo.map { now - $0 },
+      taken: taken
+    )
+    let counts = answering.filter { now - $0.at <= BringRule.within }
+    if choice == .bring, Set(counts.map(\.since)).count > 1 {
+      choice = .ask
+    }
     if choice == .ask, current != nil {
       choice = .leave
     }
     guard choice != .leave else {
-      return (choice, nil)
+      return (choice, nil, nil, nil)
     }
+    let since = counts.first?.since ?? answering.last?.since ?? 0
     taken = true
     asking = choice == .ask ? offered : nil
-    if choice == .bring {
-      waiting = FetchWanted(taken: .copied(offered), since: since, asked: false)
+    guard choice == .bring else {
+      return (choice, nil, nil, nil)
     }
-    return (choice, choice == .bring ? wake : nil)
+    waiting = FetchWanted(taken: .copied(offered), since: since, asked: false)
+    let (stop, dropped) = supersede()
+    return (choice, wake, stop, dropped)
+  }
+
+  // A newer copy comes by itself: an older one that came by itself, under way or kept for the connection, is no longer
+  // wanted. One the person asked for, or that took the clipboard already, goes on.
+  private mutating func supersede() -> (stop: Hook?, dropped: PartialArrival?) {
+    var dropped: PartialArrival?
+    if let held, !held.wanted.asked, case .copied = held.wanted.taken {
+      self.held = nil
+      dropped = held.partial
+    }
+    guard let current, !current.asked, case .copied = current.taken, !claimed, !isCancelled else {
+      return (nil, dropped)
+    }
+    superseded = true
+    isCancelled = true
+    return (cancel, dropped)
   }
 
   /// The person pressed Bring: the offer waiting for it is fetched.
@@ -145,11 +202,12 @@ struct FetchQueue {
       return (false, nil, nil)
     }
     let replaced = dragging
-    dragging = FetchWanted(taken: .dragged(drag, delivery), since: since, asked: true)
+    dragging = FetchWanted(taken: .dragged(drag, delivery), since: answering.last?.since ?? 0, asked: true)
     return (true, replaced, wake)
   }
 
-  /// The person pressed the card's ✕.
+  /// The person pressed the card's ✕: the fetch under way, else the one kept for the connection, else the copy waiting
+  /// its turn, else the offer waiting for Bring. One that took the clipboard already is past cancelling.
   ///
   /// - Returns: What that does.
   mutating func cancelled() -> Cancel {
@@ -158,13 +216,17 @@ struct FetchQueue {
         self.held = nil
         return .waiting(held)
       }
+      if let waiting {
+        self.waiting = nil
+        return .queued(waiting)
+      }
       guard asking != nil else {
         return .nothing
       }
       asking = nil
       return .putAway
     }
-    guard !isCancelled else {
+    guard !isCancelled, !claimed else {
       return .nothing
     }
     isCancelled = true
@@ -189,10 +251,27 @@ struct FetchQueue {
     return (dragging, cancel)
   }
 
+  /// Another visit took the clipboard.
+  ///
+  /// - Returns: The receiver's cancel of the fetch under way, and what came of one kept for the connection, to throw
+  ///   away.
+  mutating func withdrawn() -> (cancel: Hook?, dropped: PartialArrival?) {
+    asking = nil
+    waiting = nil
+    let dropped = held?.partial
+    held = nil
+    guard current != nil, !claimed, !isCancelled else {
+      return (nil, dropped)
+    }
+    isCancelled = true
+    return (cancel, dropped)
+  }
+
   /// The visit is over.
   ///
   /// - Returns: The fetch kept for the connection, which ends.
   mutating func closed() -> FetchHeld? {
+    isClosed = true
     defer { held = nil }
     return held
   }
@@ -302,17 +381,28 @@ struct FetchQueue {
     return isCancelled
   }
 
+  /// Takes the clipboard for the fetch under way, just before it is written there: from now a cancel comes too late.
+  ///
+  /// - Returns: Whether it may still write there: not once the person cancelled it or a newer copy took its place.
+  mutating func claim() -> Bool {
+    guard current != nil, !isCancelled else {
+      return false
+    }
+    claimed = true
+    return true
+  }
+
   /// The other Mac's first answer came, or didn't: the race for it can no longer be told of a cancel.
   mutating func answered() {
     cancel = nil
   }
 
-  /// Keeps a cut fetch, as it stood, to be taken up again, unless the person cancelled meanwhile.
+  /// Keeps a cut fetch, as it stood, to be taken up again, unless the person cancelled meanwhile or the visit is over.
   ///
   /// - Parameter held: The fetch, with what came of it.
   /// - Returns: Whether it is kept.
   mutating func keep(_ held: FetchHeld) -> Bool {
-    guard !isCancelled else {
+    guard !isCancelled, !isClosed else {
       return false
     }
     self.held = held
@@ -325,19 +415,26 @@ struct FetchQueue {
   ///   - ended: How the run ended.
   ///   - resumed: Whether the run took the fetch up.
   ///   - sessionEnding: Whether the session is ending, as when its link dropped.
-  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away.
-  mutating func finished(_ ended: FetchReport.Stage, resumed: Bool, sessionEnding: Bool) -> PartialArrival? {
+  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, and whether a newer copy took its
+  ///   place, which ends it unseen.
+  mutating func finished(
+    _ ended: FetchReport.Stage,
+    resumed: Bool,
+    sessionEnding: Bool
+  ) -> (dropped: PartialArrival?, superseded: Bool) {
+    let superseded = superseded
     current = nil
     cancel = nil
+    self.superseded = false
     guard case .paused = ended, let held else {
-      return nil
+      return (nil, superseded)
     }
     switch CutRule.next(after: .cut, resumable: true, resuming: resumed, sessionEnding: sessionEnding) {
     case .keep, .resumeNow:
-      return nil
+      return (nil, superseded)
     case .end, .sendAgain:
       self.held = nil
-      return held.partial
+      return (held.partial, superseded)
     }
   }
 
@@ -368,6 +465,7 @@ struct FetchQueue {
       waiting = nil
       dragging = nil
       letGo = nil
+      answering = []
       taken = false
     }
     return dragging
@@ -378,5 +476,7 @@ struct FetchQueue {
     current = wanted
     cancel = nil
     isCancelled = false
+    claimed = false
+    superseded = false
   }
 }

@@ -34,7 +34,7 @@ public actor Fetches {
   let report: @Sendable (FetchReport?) -> Void
   let pause: @Sendable (Duration) async throws -> Void
   let elapsed: @Sendable () -> Duration
-  let queue = Mutex(FetchQueue())
+  let queue: Mutex<FetchQueue>
 
   /// Creates the visit's fetches, none yet.
   ///
@@ -66,6 +66,7 @@ public actor Fetches {
     report: @escaping @Sendable (FetchReport?) -> Void
   ) {
     self.bringing = bringing
+    queue = Mutex(FetchQueue(alone: bringing.alone))
     self.pause = pause
     self.elapsed = elapsed
     self.report = report
@@ -98,7 +99,9 @@ public actor Fetches {
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
   public nonisolated func offer(_ offered: FilesOffered, from session: Session, writes: Bool) {
     let now = elapsed()
-    let (choice, wake) = queue.withLock { $0.offer(offered, from: session, writes: writes, at: now) }
+    let (choice, wake, stop, dropped) = queue.withLock { $0.offer(offered, from: session, writes: writes, at: now) }
+    dropped?.store.discard()
+    stop?()
     switch choice {
     case .bring:
       wake?()
@@ -145,6 +148,9 @@ public actor Fetches {
       report(held.wanted.report(.ended(.failed(.cancelled))))
     case .underWay(let cancel):
       cancel?()
+    case .queued(let wanted):
+      wanted.failDelivery()
+      report(wanted.report(.ended(.failed(.cancelled))))
     case .putAway:
       report(nil)
     case .nothing:
@@ -157,6 +163,14 @@ public actor Fetches {
   public nonisolated func leave() {
     let (dropped, cancel) = queue.withLock { $0.left() }
     dropped?.failDelivery()
+    cancel?()
+  }
+
+  /// Another visit took this device's clipboard: what came by itself and still comes can't be put there any more, so
+  /// it stops, the other Mac told, and nothing waits after it.
+  public nonisolated func withdraw() {
+    let (cancel, dropped) = queue.withLock { $0.withdrawn() }
+    dropped?.store.discard()
     cancel?()
   }
 
@@ -224,12 +238,17 @@ public actor Fetches {
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
     Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
-    let dropped = queue.withLock { $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding) }
+    let (dropped, superseded) = queue.withLock {
+      $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding)
+    }
     dropped?.store.discard()
     if !ended.isPlaced {
       wanted.failDelivery()
     }
-    report(wanted.report(dropped == nil ? ended : .ended(.dropped)))
+    // One a newer copy took the place of ends unseen: the newer one's card follows at once.
+    if !superseded {
+      report(wanted.report(dropped == nil ? ended : .ended(.dropped)))
+    }
     settle()
   }
 

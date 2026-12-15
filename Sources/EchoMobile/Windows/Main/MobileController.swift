@@ -200,6 +200,16 @@ final class MobileController {
       }
       said = note
     }
+    // The files card's end, or what waits for the person on it, is read once for each transfer or offer, as the
+    // person can see it (``CardAnnouncing``).
+    follow { [weak self] in
+      self?.visit?.announcement
+    } apply: { said in
+      if let said {
+        AccessibilityNotification.Announcement(said.words)
+          .post()
+      }
+    }
     // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
     follow { [weak self] in
       MobilePresenter.scanNote(self?.refused)

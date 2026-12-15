@@ -31,11 +31,11 @@ package final class VisitInput {
   private var unsentPaste: UInt16?
   private var late = LatePaste()
   /// This device's clipboard's change count as control was last let go, after which the other Mac's copy comes, text,
-  /// files or a picture alike; nil before the first let go.
+  /// files or a picture alike; nil before the first let go. Another let go with nothing sent between keeps the count
+  /// of the first, so a copy made here between them is still newer than what the other Mac sends back.
   private(set) var released: Int?
-  // Whether anything went since the last let go: another let go with nothing between keeps the count of the first, so
-  // a copy made here between them is still newer than what the other Mac sends back.
-  private var sentSinceLetGo = true
+  // When a let go goes (``LetGoRule``): the one place that decides it, for every front end.
+  private var rule = LetGoRule()
 
   /// Creates the input.
   ///
@@ -67,9 +67,9 @@ package final class VisitInput {
     self.send = send
   }
 
-  /// Sends a message, after a paste being read. A let go goes at once, and the ⌘V being read, with the input behind
-  /// it, never goes, nor one waiting for a late paste: control stopped, so nothing stays held there and nothing reaches
-  /// a later session.
+  /// Sends a message, after a paste being read. A let go given here goes at once, whatever ``LetGoRule`` says, as a
+  /// front end lets go of what may be held there while control goes on; the ⌘V being read, with the input behind it,
+  /// never goes, nor one waiting for a late paste: nothing stays held there and nothing reaches a later session.
   package func input(_ message: InputMessage) {
     // The up of a V whose paste sent nothing goes nowhere, as its down never went.
     if case .key(let key) = message, !key.down, key.code == unsentPaste {
@@ -77,7 +77,7 @@ package final class VisitInput {
       return
     }
     guard case .letGo = message else {
-      sentSinceLetGo = true
+      rule.sent()
       if Self.movesOn(message) {
         late.drop()
       }
@@ -88,17 +88,50 @@ package final class VisitInput {
       }
       return
     }
+    letGo()
+  }
+
+  /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,
+  /// with its window in front. As it stops, one let go goes, however many of those come together (``LetGoRule``).
+  ///
+  /// - Parameter holding: Whether it does.
+  /// - Returns: Whether a let go went.
+  @discardableResult
+  package func hold(_ holding: Bool) -> Bool {
+    guard rule.hold(holding) else {
+      return false
+    }
+    letGo()
+    return true
+  }
+
+  /// The person took control in the visit, so a let go goes as it is paused or left, unless one went since.
+  package func tookControl() {
+    rule.took()
+  }
+
+  /// The visit is paused or left: a let go goes while this device held the Mac, or control was taken or anything sent
+  /// since the last, and none for a visit only watched.
+  package func release() {
+    if rule.ending() {
+      letGo()
+    }
+  }
+
+  // The let go goes at once, and the ⌘V being read, with the input behind it, never goes, nor one waiting for a late
+  // paste.
+  private func letGo() {
     late.drop()
     unsentPaste = nil
     if waiting != nil {
       waiting = nil
       holds += 1
     }
-    if sentSinceLetGo {
+    if rule.sentSince || released == nil {
       released = clipboard.count()
-      sentSinceLetGo = false
     }
-    send(message)
+    rule.wentOut()
+    send(.letGo(LetGo()))
   }
 
   /// The pointer's motion ended, as a finger lifted off the trackpad on the glass: the move waiting for the screen's
@@ -266,20 +299,31 @@ package final class VisitInput {
   }
 
   /// Puts files or a picture brought from the shared Mac on this device's clipboard; never sent back with a ⌘V. Only
-  /// when nothing was copied here since `since`, the let go they were fetched after.
+  /// when nothing was copied here since `since`, the let go they were fetched after, the clipboard can be written now,
+  /// and their fetch still claims its place, all looked at once, just before writing.
   ///
   /// - Parameters:
   ///   - files: The files, where they are kept, or the picture's PNG bytes.
   ///   - since: This device's clipboard's change count as their fetch was told.
-  /// - Returns: Whether they went on.
-  func write(_ files: ClipboardFiles, since: Int) -> Bool {
-    guard since == clipboard.count(), clipboard.writeFiles(files) else {
-      return false
+  ///   - claim: Takes the clipboard for their fetch: false once it was cancelled or a newer copy took its place.
+  /// - Returns: What became of them.
+  func write(_ files: ClipboardFiles, since: Int, claim: () -> Bool) -> ClipboardPlacing {
+    guard since == clipboard.count() else {
+      return .newerHere
+    }
+    guard clipboard.writable() else {
+      return .unavailable
+    }
+    guard claim() else {
+      return .withdrawn
+    }
+    guard clipboard.writeFiles(files) else {
+      return .unavailable
     }
     if released == since {
       released = clipboard.count()
     }
-    return true
+    return .placed
   }
 
   /// This device's clipboard's change count, which tells a copy made here since.

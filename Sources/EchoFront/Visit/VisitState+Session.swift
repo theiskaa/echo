@@ -104,7 +104,8 @@ extension VisitState {
   }
 
   /// Watches or controls from now on. Watching holds when a paused picture comes back, so control given back while
-  /// paused stays given back.
+  /// paused stays given back. Taking control gives this visit the clipboard: the last copy of a visit left before it is
+  /// no longer waited on.
   ///
   /// - Parameter next: Watching or controlling.
   mutating func choose(_ next: ViewerMode) {
@@ -114,6 +115,9 @@ extension VisitState {
     mode = next
     if next == .controlling {
       tookControl = true
+      if leaving != opened?.serial {
+        leaving = nil
+      }
     } else {
       paused?.mode = .watching
     }

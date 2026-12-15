@@ -11,10 +11,13 @@ struct BringRuleTests {
     )
   }
 
-  private static func choice(_ offered: FilesOffered, writes: Bool = true, since: Duration? = .seconds(1))
-    -> BringRule.Choice
-  {
-    BringRule.choice(for: offered, writes: writes, sinceLetGo: since, taken: false)
+  private static func choice(
+    _ offered: FilesOffered,
+    alone: BringAlone = .anything,
+    writes: Bool = true,
+    since: Duration? = .seconds(1)
+  ) -> BringRule.Choice {
+    BringRule.choice(for: offered, alone: alone, writes: writes, sinceLetGo: since, taken: false)
   }
 
   @Test("an offer up to 32 MiB is brought, and one a byte over waits to be asked")
@@ -32,7 +35,8 @@ struct BringRuleTests {
   func afterLetGo() throws {
     let offered = try Self.offered(1)
     #expect(Self.choice(offered, since: nil) == .leave)
-    #expect(BringRule.choice(for: offered, writes: true, sinceLetGo: .seconds(1), taken: true) == .leave)
+    let taken = BringRule.choice(for: offered, alone: .anything, writes: true, sinceLetGo: .seconds(1), taken: true)
+    #expect(taken == .leave)
     #expect(Self.choice(offered, since: .seconds(15)) == .bring)
     #expect(Self.choice(offered, since: .milliseconds(15_001)) == .leave)
   }
@@ -41,5 +45,27 @@ struct BringRuleTests {
   func picture() throws {
     #expect(Self.choice(try Self.offered(HeldPicture.longest + 1, picture: true)) == .tooBig)
     #expect(Self.choice(try Self.offered(HeldPicture.longest, picture: true)) == .ask)
+  }
+
+  @Test("a device that takes anything by itself brings files and a picture up to 32 MiB alike")
+  func anythingAlone() throws {
+    #expect(Self.choice(try Self.offered(32 << 20), alone: .anything) == .bring)
+    #expect(Self.choice(try Self.offered(32 << 20, picture: true), alone: .anything) == .bring)
+    #expect(Self.choice(try Self.offered((32 << 20) + 1, picture: true), alone: .anything) == .ask)
+  }
+
+  @Test("a device that takes a picture alone brings a picture up to 32 MiB, and asks before files of any size")
+  func pictureAlone() throws {
+    #expect(Self.choice(try Self.offered(32 << 20, picture: true), alone: .picture) == .bring)
+    #expect(Self.choice(try Self.offered((32 << 20) + 1, picture: true), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.offered(1), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.offered(32 << 20), alone: .picture) == .ask)
+  }
+
+  @Test("a device that takes a picture alone still leaves what came without a let go and never brings one too big")
+  func pictureAloneLeaves() throws {
+    #expect(Self.choice(try Self.offered(1, picture: true), alone: .picture, since: nil) == .leave)
+    #expect(Self.choice(try Self.offered(1, picture: true), alone: .picture, writes: false) == .leave)
+    #expect(Self.choice(try Self.offered(HeldPicture.longest + 1, picture: true), alone: .picture) == .tooBig)
   }
 }

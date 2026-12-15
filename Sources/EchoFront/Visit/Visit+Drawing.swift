@@ -12,12 +12,15 @@ extension Visit {
 
   // What the visit shows now, its files drawn in. What its links carried is read only where the stats card shows it.
   var current: ViewerChromeState {
-    let chrome = ViewerPresenter.chrome(
-      state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
-        self?.carried ?? .zero
-      }
+    let facts = state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
+      self?.carried ?? .zero
+    }
+    return ViewerPresenter.files(
+      ViewerPresenter.chrome(facts),
+      files?.shown ?? FilesShown(),
+      control: state.watched?.control ?? .allowed,
+      here: facts.here
     )
-    return ViewerPresenter.files(chrome, files?.shown ?? FilesShown(), control: state.watched?.control ?? .allowed)
   }
 
   // Draws the visit as it is now, with the person's choices as they are now.
@@ -25,6 +28,7 @@ extension Visit {
     guard state.opened != nil else {
       return
     }
+    defer { announceCard() }
     countDown()
     connection = state.connection
     if state.screenAwake != screenAwake {
@@ -46,6 +50,15 @@ extension Visit {
     } else {
       shown = next
     }
+  }
+
+  /// The files card's words are read out once for each transfer or offer, as the person can see the card.
+  func announceCard() {
+    let subject = files.flatMap { CardSubject.of($0.shown) }
+    guard let words = announcing.next(shown?.chrome.transfer, of: subject, seen: isKey && !covered) else {
+      return
+    }
+    announcement = CardAnnouncement(words: words, number: (announcement?.number ?? 0) + 1)
   }
 
   // Counts a wait down from when it begins, so the window says Reconnecting over the picture once a reconnect has

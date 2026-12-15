@@ -3,7 +3,8 @@ import EchoWire
 
 /// Whether files the other Mac offers come here by themselves, wait for the person to ask, or are left. Only after this
 /// Mac let go, in a visit where the person took control, and one offer a let go: the other Mac can't push offers at
-/// will. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste them there.
+/// will. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste them there;
+/// and it is only what the device it comes to takes by itself (``BringAlone``).
 public enum BringRule {
   /// What becomes of an offer.
   public enum Choice: Equatable, Sendable {
@@ -28,17 +29,24 @@ public enum BringRule {
   ///
   /// - Parameters:
   ///   - offered: The offer.
+  ///   - alone: What this device takes by itself.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
   ///   - sinceLetGo: How long ago this Mac last let go; nil if it never did.
   ///   - taken: Whether an offer was already taken since that let go.
   /// - Returns: What becomes of it.
-  public static func choice(for offered: FilesOffered, writes: Bool, sinceLetGo: Duration?, taken: Bool) -> Choice {
+  public static func choice(
+    for offered: FilesOffered,
+    alone: BringAlone,
+    writes: Bool,
+    sinceLetGo: Duration?,
+    taken: Bool
+  ) -> Choice {
     guard writes, let sinceLetGo, sinceLetGo <= within, !taken else {
       return .leave
     }
     if offered.purpose == .pastedPicture, offered.bytes > HeldPicture.longest {
       return .tooBig
     }
-    return offered.bytes <= most ? .bring : .ask
+    return alone.takes(offered.purpose) && offered.bytes <= most ? .bring : .ask
   }
 }

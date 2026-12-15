@@ -90,6 +90,7 @@ final class ViewerController {
         awake: .activities,
         clipboard: { .live() },
         arriving: { arriving() },
+        bringAlone: .anything,
         surface: .pane(pane),
         present: { asks.present() },
         download: { asks.download() },

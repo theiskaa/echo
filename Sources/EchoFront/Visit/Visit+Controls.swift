@@ -89,6 +89,11 @@ extension Visit {
     case .cancelTransfer:
       files?.cancel()
     case .bringFiles:
+      // Files are brought only where they can be kept, so the other Mac's offer stays for a device that can.
+      let picture = files?.shown.fetch?.purpose == .pastedPicture
+      guard picture || state.macs(front.facts()).here.keepsFiles else {
+        return
+      }
       files?.bring(since: input?.count ?? 0)
     case .wantSound(let wanted):
       session?.wantSound(wanted)
@@ -195,6 +200,7 @@ extension Visit {
     self.covered = covered
     files?.covered = covered
     front.surface.cover(covered)
+    announceCard()
   }
 
   /// Whether the window is key: how a transfer or a fetch ended stays on the card until the person is back to read it.
@@ -203,6 +209,7 @@ extension Visit {
   package func keyChanged(_ isKey: Bool) {
     self.isKey = isKey
     files?.isKey = isKey
+    announceCard()
   }
 
   /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
@@ -245,6 +252,13 @@ extension Visit {
       return
     }
     state.choose(next)
+    if next == .controlling {
+      input?.tookControl()
+      // This visit has the clipboard now: what the visits left behind still bring by themselves stops.
+      for fetches in lettingGo.values {
+        fetches.withdraw()
+      }
+    }
     redraw()
   }
 

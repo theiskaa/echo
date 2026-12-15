@@ -121,7 +121,8 @@ final class StageController {
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),
         clipboard: { clipboard.reader() },
-        arriving: { .refusing },
+        arriving: { MobileArrivals.folder() },
+        bringAlone: MobileArrivals.alone,
         surface: .stage(pane),
         present: {},
         download: nil,
@@ -147,6 +148,9 @@ final class StageController {
     pane.preferred = { preferences.pointingDefault }
     pane.input.pasteMissed = { [weak self] miss in
       self?.showPasteMissed(miss, rowSeen: self?.rowShows == true)
+    }
+    pane.input.frontChanged = { [weak visit] inFront in
+      visit?.keyChanged(inFront)
     }
     pane.input.lineKept = { [weak visit] in
       visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false

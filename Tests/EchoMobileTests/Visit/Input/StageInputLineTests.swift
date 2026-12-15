@@ -24,7 +24,9 @@ struct StageInputLineTests {
       hasText: { copied != nil },
       items: { copied == nil ? 0 : 1 },
       text: { copied },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in false }
     )
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
     input.show(.controlling)
@@ -378,7 +380,7 @@ struct StageInputLineTests {
     let (input, sent) = writing()
     input.type("ls")
     #expect(input.began(.test(0x2A)))
-    input.windowResignedKey(in: CGSize(width: 400, height: 300))
+    input.leaveFront(in: CGSize(width: 400, height: 300))
     input.keyboardHidden()
     let before = sent()
     _ = input.began(.test(0x2A))

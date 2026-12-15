@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestClock
 import EchoTestSupport
@@ -52,5 +53,18 @@ extension StageInput {
     draw(.studio(mode))
     keyChanged(true, for: self)
     activeChanged(true)
+  }
+
+  /// The stage's window stops being the one in front, as a menu's or a sheet's window of its own scene, or another app
+  /// beside it, takes the key, while the stage keeps the keys.
+  ///
+  /// - Parameter picture: The picture's size.
+  func leaveFront(in picture: CGSize) {
+    keyChanged(true, inFront: false, in: picture, for: self)
+  }
+
+  /// The stage's window is the one in front again.
+  func comeToFront() {
+    keyChanged(true, for: self)
   }
 }

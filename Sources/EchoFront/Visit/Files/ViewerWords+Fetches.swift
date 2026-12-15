@@ -1,21 +1,33 @@
 import Foundation
 
 /// The viewer's words for files or a picture copied on the other Mac and brought here. `name` is the other Mac's name,
-/// `file` the first item's, `size` how many bytes, as Finder says it.
+/// `file` the first item's, `size` how many bytes, as Finder says it, and `here` the device they come to, which each
+/// sentence names as its own.
 extension ViewerWords {
   static let bring = String(
     localized: "Bring",
     comment: "Viewer: fetches files copied on the other Mac that didn't come by themselves"
   )
-  static let fetchCancelled = String(
-    localized: "Cancelled. Nothing was kept on this Mac.",
-    comment: "Viewer: the person cancelled files coming from the other Mac"
-  )
   static let pictureTooBigToBring = String(
     localized: "That picture is too big to bring here.",
     comment: "Viewer: a picture copied on the other Mac is larger than one is held"
   )
-  static let shownInFinder = String(localized: "Shown in Finder", comment: "Viewer: brought files are shown in Finder")
+
+  static func fetchCancelled(here: Here) -> String {
+    String(
+      localized: "Cancelled. Nothing was kept on \(here.named).",
+      comment: "Viewer: the person cancelled what came from the other Mac; the name is this device's, as \"this Mac\""
+    )
+  }
+
+  static func shown(here: Here) -> String {
+    switch here {
+    case .mac:
+      String(localized: "Shown in Finder", comment: "Viewer: brought files are shown in Finder")
+    case .iPad, .iPhone:
+      String(localized: "In Files", comment: "Viewer: brought files are in the Files app on this iPhone or iPad")
+    }
+  }
 
   static func gettingFrom(_ file: String, items: UInt32, picture: Bool, from name: String) -> String {
     if picture {
@@ -78,10 +90,34 @@ extension ViewerWords {
       )
   }
 
-  static func copiedFrom(_ name: String) -> String {
+  static func copiedFrom(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "Copied from \(name). Press ⌘V to paste.",
+        comment: "Viewer: what was copied on the other Mac is on this Mac's clipboard"
+      )
+    case .iPad, .iPhone:
+      String(
+        localized: "Copied from \(name) to \(here.named)'s clipboard.",
+        comment: "Viewer: what was copied on the other Mac is on this device's clipboard; the second name is its"
+      )
+    }
+  }
+
+  static func filesNotKept(here: Here) -> String {
     String(
-      localized: "Copied from \(name). Press ⌘V to paste.",
-      comment: "Viewer: what was copied on the other Mac is on this Mac's clipboard"
+      localized: "Files can't be saved on \(here.named) yet.",
+      comment: "Viewer: files copied on the other Mac were offered to an iPhone or iPad, which can't keep files yet"
+    )
+  }
+
+  static let putAway = String(localized: "Close", comment: "Viewer: puts away the card about files offered here")
+
+  static func clipboardAway(from name: String, here: Here) -> String {
+    String(
+      localized: "The picture from \(name) wasn't put on \(here.named)'s clipboard while Echo was away.",
+      comment: "Viewer: a picture from the other Mac came while this device's clipboard couldn't be written"
     )
   }
 
@@ -92,10 +128,10 @@ extension ViewerWords {
     )
   }
 
-  static func noRoomHere(for size: String) -> String {
+  static func noRoomHere(for size: String, here: Here) -> String {
     String(
-      localized: "This Mac has no room for \(size). Nothing was brought.",
-      comment: "Viewer: brought files don't fit here"
+      localized: "\(here.namedFirst) has no room for \(size). Nothing was brought.",
+      comment: "Viewer: brought files don't fit here; the first name is this device's, as \"This Mac\""
     )
   }
 
@@ -141,10 +177,10 @@ extension ViewerWords {
     )
   }
 
-  static func couldntSave(_ file: String) -> String {
+  static func couldntSave(_ file: String, here: Here) -> String {
     String(
-      localized: "This Mac couldn't save \(file). Nothing was kept.",
-      comment: "Viewer: brought files couldn't be written here"
+      localized: "\(here.namedFirst) couldn't save \(file). Nothing was kept.",
+      comment: "Viewer: brought files couldn't be written here; the first name is this device's, as \"This Mac\""
     )
   }
 

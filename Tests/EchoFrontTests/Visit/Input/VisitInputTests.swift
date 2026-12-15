@@ -103,7 +103,24 @@ struct VisitInputTests {
     clipboard.copy(.text(try #require(ClipboardText("newer here"))))
     input.input(.letGo(LetGo()))
     #expect(input.released == first)
-    #expect(!input.write(.files([URL(filePath: "/tmp/a.pdf")]), since: first))
+    #expect(input.write(.files([URL(filePath: "/tmp/a.pdf")]), since: first) { true } == .newerHere)
+  }
+
+  @Test("a picture that comes while the clipboard here can't be written is left off it, and says why")
+  func pictureWhileAway() throws {
+    let clipboard = FakeClipboard()
+    clipboard.writable = false
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    input.input(.letGo(LetGo()))
+    let since = try #require(input.released)
+    var claimed = false
+    let placing = input.write(.picture(Data([0x89, 0x50, 0x4E, 0x47])), since: since) {
+      claimed = true
+      return true
+    }
+    #expect(placing == .unavailable)
+    #expect(!claimed)
+    #expect(clipboard.placed.isEmpty)
   }
 
   @Test("each paste of text read here sends that text, then its own ⌘V, whatever comes after")

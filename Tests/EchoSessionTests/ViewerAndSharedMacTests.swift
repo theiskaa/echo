@@ -343,9 +343,9 @@ struct ViewerAndSharedMacTests {
       reveal: { _ in },
       clear: {}
     )
-    let bringing = Bringing(folder: folder) { files, _ in
+    let bringing = Bringing(folder: folder, alone: .anything) { files, _, _ in
       pasted.record(files)
-      return true
+      return .placed
     }
     let fetches = Fetches(bringing: bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
     let session = ViewerSession(

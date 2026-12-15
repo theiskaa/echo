@@ -27,6 +27,8 @@ package final class Visit {
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.
   package internal(set) var shown: VisitShown?
+  /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
+  package internal(set) var announcement: CardAnnouncement?
   /// Whether the screen should stay lit for the picture: only under ``AwakeRule/screen(quietAfter:)``, while the
   /// picture can be seen and frames keep coming.
   package internal(set) var screenAwake = false
@@ -61,6 +63,8 @@ package final class Visit {
   @ObservationIgnored var placeAgain: (() -> Void)?
   /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   @ObservationIgnored var covered = false
+  /// What of the files card was read out last.
+  @ObservationIgnored var announcing = CardAnnouncing()
   /// Whether the window is key, where the person reads the transfer card.
   @ObservationIgnored var isKey = false
   /// The session under way, of the visit's sessions one after another.
@@ -78,6 +82,9 @@ package final class Visit {
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
   @ObservationIgnored package internal(set) var files: VisitFiles?
+  /// The fetches of visits left, while their last copy may still come, so another visit taking the clipboard stops
+  /// them.
+  @ObservationIgnored var lettingGo: [ObjectIdentifier: Fetches] = [:]
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -235,7 +242,7 @@ package final class Visit {
       sessions?.cancel()
     }
     front.surface.endDrag()
-    input?.input(.letGo(LetGo()))
+    input?.release()
     session?.wantSound(false)
     question.answer(false)
     let drained = drain(files, sessions: sessions, left: leaving.left)
