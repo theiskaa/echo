@@ -201,6 +201,17 @@ final class MobileController {
       }
       said = note
     }
+    // The files card's end, or what waits for the person on it, is read as it shows, once, as on a Mac.
+    var announced: String?
+    follow { [weak self] in
+      self?.visit?.shown?.chrome.transfer?.announcement
+    } apply: { said in
+      if let said, said != announced {
+        AccessibilityNotification.Announcement(said)
+          .post()
+      }
+      announced = said
+    }
     // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
     follow { [weak self] in
       MobilePresenter.scanNote(self?.refused)

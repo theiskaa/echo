@@ -20,7 +20,9 @@ import SwiftUI
 /// nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``), which fades as
 /// control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while
 /// watching moves only the picture. Watching and controlling switch as one springy move, felt once for each switch the
-/// person makes. The speaker stands at the picture's top right (``SoundButton``), taking its own press. iOS's own, as
+/// person makes. The speaker stands at the picture's top right (``SoundButton``), taking its own press. The Mac's files
+/// card stands at the picture's foot, as on a Mac (``CornerCardCorner``), in the corner the pad's leaves free
+/// (``CornerCardLayout/side(besideRail:leftHanded:)``), with the notes and the line risen over it. iOS's own, as
 /// the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits it and what is
 /// over it are the Mac's.
 struct PictureCard<Picture: View>: View {
@@ -42,7 +44,13 @@ struct PictureCard<Picture: View>: View {
   var take: () -> Void = {}
   /// Plays the Mac's sound here (true), or mutes it (false), as the speaker at the picture's top right offers.
   var wantSound: (Bool) -> Void = { _ in }
+  /// Brings what the Mac copied, as the files card's Bring asks.
+  var bring: () -> Void = {}
+  /// Cancels the files going or coming, or puts away what waits for Bring, as the files card's ✕ asks.
+  var cancelTransfer: () -> Void = {}
   @ViewBuilder let picture: Picture
+  // The files card's height as it last showed, which the notes over it rise above.
+  @State private var cardHeight: CGFloat = .zero
 
   var body: some View {
     GeometryReader { room in
@@ -166,7 +174,8 @@ struct PictureCard<Picture: View>: View {
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
             headInset: coveredTop(frame),
-            drawsRing: false
+            drawsRing: false,
+            cardTop: cardTop
           )
           .clipShape(shape)
         }
@@ -180,13 +189,38 @@ struct PictureCard<Picture: View>: View {
             .transition(.opacity)
         }
       }
+      .overlay(alignment: cardSide == .leading ? .bottomLeading : .bottomTrailing) {
+        if let state {
+          CornerCardCorner(state: state.chrome.transfer, side: cardSide, primary: bring, cancel: cancelTransfer) {
+            cardHeight = $0
+          }
+          .frame(maxWidth: CornerCardLayout.width)
+          .padding(CornerCardLayout.inset)
+          .padding(.bottom, footCover)
+        }
+      }
       .overlay(alignment: .bottom) {
         if state?.lesson == nil, let hint = state?.hint {
           ControlHint.played(hint)
-            .padding(.bottom, MainLayout.hintBottom + footCover)
+            .padding(.bottom, hintFoot + footCover)
         }
       }
       .position(x: frame.midX, y: frame.midY - lift)
+  }
+
+  // The bottom corner the files card stands in: the one the pad's corner leaves free.
+  private var cardSide: HorizontalEdge {
+    CornerCardLayout.side(besideRail: besideRail, leftHanded: state?.padPlaces.leftHanded ?? false)
+  }
+
+  // How far above the picture's foot the files card's top stands, once it is measured.
+  private var cardTop: CGFloat? {
+    cardHeight > .zero ? CornerCardLayout.inset + cardHeight : nil
+  }
+
+  // How far above what covers the picture's foot the line plays: over the files card while it shows.
+  private var hintFoot: CGFloat {
+    state?.chrome.noteRaised == true ? CornerCardLayout.overCard(top: cardTop) : MainLayout.hintBottom
   }
 
   // The trackpad's lesson fades as it comes and goes, on an animation of its own, as nothing else animates the state
@@ -283,6 +317,30 @@ struct PictureCard<Picture: View>: View {
         .frame(width: 320, height: 240)
       }
     }
+    .padding(Spacing.l)
+    .background(Palette.page)
+  }
+
+  #Preview("The files card at the picture's foot: sending, Bring, copied, failed; light and dark") {
+    LightAndDark(spacing: Spacing.l) {
+      VStack(spacing: Spacing.l) {
+        ForEach(PreviewStates.mobileFilesCards, id: \.name) { sample in
+          PictureCard(state: sample.state) {
+            PreviewStates.mobileStandIn(for: sample.state)
+          }
+          .frame(width: 360, height: 260)
+        }
+      }
+    }
+    .padding(Spacing.l)
+    .background(Palette.page)
+  }
+
+  #Preview("Beside the rail, the files card in the bottom left corner") {
+    PictureCard(state: PreviewStates.mobileFilesCards[1].state, besideRail: true) {
+      PreviewStates.mobileStandIn(for: PreviewStates.mobileFilesCards[1].state)
+    }
+    .frame(width: 640, height: 360)
     .padding(Spacing.l)
     .background(Palette.page)
   }

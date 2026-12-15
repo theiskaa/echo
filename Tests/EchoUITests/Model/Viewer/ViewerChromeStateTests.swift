@@ -42,17 +42,19 @@ struct ViewerChromeStateTests {
     #expect(!chrome.showsRing(drawn: true))
   }
 
-  @Test("the note of control keeps the picture's foot under it only while alone and not risen over the corner card")
+  @Test("the note of control keeps the picture's foot under it while alone, and rises over the corner card or a note")
   func controlNoteFoot() {
+    let overCard = ViewerLayout.noteOverCard
     var chrome = PreviewStates.controlling
     chrome.note = nil
     chrome.transfer = nil
-    #expect(chrome.controlNoteFoot == MainLayout.hintBottom)
+    #expect(chrome.controlNoteFoot(overCard: overCard) == MainLayout.hintBottom)
     chrome.transfer = PreviewStates.sendingOne
-    #expect(chrome.controlNoteFoot == Spacing.s)
-    chrome.transfer = nil
+    #expect(chrome.controlNoteFoot(overCard: overCard) == overCard)
     chrome.note = "Copied"
-    #expect(chrome.controlNoteFoot == Spacing.s)
+    #expect(chrome.controlNoteFoot(overCard: overCard) == Spacing.s)
+    chrome.transfer = nil
+    #expect(chrome.controlNoteFoot(overCard: overCard) == Spacing.s)
     #expect(MainLayout.hintBottom != Spacing.s)
   }
 }

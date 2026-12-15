@@ -184,7 +184,7 @@
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
         PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
-      ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)]
+      ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
     }
   }
 #endif

@@ -11,9 +11,15 @@ extension ViewerChromeState {
   }
 
   /// How far under the note of how to let go of control the next thing stands: the picture's foot while the note is
-  /// alone there, and a small gap once a note of the visit stands under it or the notes have risen over the corner
-  /// card.
-  var controlNoteFoot: CGFloat {
-    note == nil && !noteRaised ? MainLayout.hintBottom : Spacing.s
+  /// alone there, the corner card's top and a gap while that is under it alone, and a small gap once a note of the
+  /// visit stands under it, which rises over the card itself.
+  ///
+  /// - Parameter overCard: How far above the picture's foot a note over the corner card stands.
+  /// - Returns: The distance.
+  func controlNoteFoot(overCard: CGFloat) -> CGFloat {
+    guard note == nil else {
+      return Spacing.s
+    }
+    return noteRaised ? overCard : MainLayout.hintBottom
   }
 }

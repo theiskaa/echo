@@ -17,6 +17,8 @@ public struct ViewerOverlay: View {
   let headInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
+  /// How far above the picture's foot a note over the corner card stands, where the card is measured.
+  let overCard: CGFloat
 
   /// Creates the overlay.
   ///
@@ -27,13 +29,16 @@ public struct ViewerOverlay: View {
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
   ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
+  ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
+  ///     where it stands on a Mac.
   public init(
     state: ViewerChromeState,
     showsControlNote: Bool,
     corner: CGFloat,
     footInset: CGFloat = 0,
     headInset: CGFloat = 0,
-    drawsRing: Bool = true
+    drawsRing: Bool = true,
+    cardTop: CGFloat? = nil
   ) {
     self.state = state
     self.showsControlNote = showsControlNote
@@ -41,6 +46,7 @@ public struct ViewerOverlay: View {
     self.footInset = footInset
     self.headInset = headInset
     self.drawsRing = drawsRing
+    overCard = CornerCardLayout.overCard(top: cardTop)
   }
 
   // The ring coming in at once with control, never holding it back, as control starts at once; going out quicker.
@@ -140,13 +146,13 @@ public struct ViewerOverlay: View {
       .opacity(showsControlNote ? 1 : 0)
       .accessibilityHidden(!showsControlNote)
       .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-      .padding(.bottom, state.controlNoteFoot)
+      .padding(.bottom, state.controlNoteFoot(overCard: overCard))
       if let note = state.note {
         chip(height: ControlLayout.noteChip) {
           Text(note)
             .font(Typography.small)
         }
-        .padding(.bottom, state.noteRaised ? ViewerLayout.noteOverCard : Spacing.m)
+        .padding(.bottom, state.noteRaised ? overCard : Spacing.m)
         .transition(.opacity)
       }
     }
