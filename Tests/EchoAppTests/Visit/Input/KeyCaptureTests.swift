@@ -189,6 +189,58 @@ struct KeyCaptureTests {
     #expect(KeyCapture.decide(.keyDown, repeated, everything: true, shortcut: controlC, held: &held) == .swallow)
   }
 
+  @Test(
+    "the shortcut's key whose up was missed is its own at its next bare press, down and up, and the next one switches"
+  )
+  func missedUpThenBarePress() throws {
+    var held: UInt16?
+    let pressed = try key(8, flags: [.maskControl, .maskAlternate])
+    #expect(KeyCapture.decide(.keyDown, pressed, everything: true, shortcut: controlC, held: &held) == .toggle)
+    let bare = try key(8, flags: [])
+    let down = try #require(Key(code: 8, down: true, modifiers: []))
+    #expect(
+      KeyCapture.decide(.keyDown, bare, everything: true, shortcut: controlC, held: &held)
+        == .send(down, isPaste: false)
+    )
+    #expect(held == nil)
+    bare.type = .keyUp
+    let up = try #require(Key(code: 8, down: false, modifiers: []))
+    #expect(
+      KeyCapture.decide(.keyUp, bare, everything: true, shortcut: controlC, held: &held) == .send(up, isPaste: false)
+    )
+    #expect(KeyCapture.decide(.keyDown, pressed, everything: true, shortcut: controlC, held: &held) == .toggle)
+    #expect(held == 8)
+  }
+
+  @Test("the shortcut's key repeating in another app's panel stays held, so its up here is still lifted here")
+  func foreignRepeatKeepsHeld() throws {
+    var held: UInt16?
+    let event = try key(53, flags: .maskCommand)
+    #expect(KeyCapture.decide(.keyDown, event, everything: false, shortcut: .standard, held: &held) == .toggle)
+    let elsewhere = try key(53, flags: .maskCommand)
+    elsewhere.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    elsewhere.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    let down = try #require(Key(code: 53, down: true, modifiers: .command))
+    #expect(
+      KeyCapture.decide(.keyDown, elsewhere, everything: true, shortcut: .standard, held: &held) == .passSend(down)
+    )
+    #expect(held == 53)
+    event.type = .keyUp
+    #expect(KeyCapture.decide(.keyUp, event, everything: true, shortcut: .standard, held: &held) == .lift(53))
+    #expect(held == nil)
+  }
+
+  @Test("while watching, a repeat of the shortcut's key goes on to this Mac unless the key is the shortcut's")
+  func watchingRepeats() throws {
+    var held: UInt16?
+    let repeated = try key(53, flags: .maskCommand)
+    repeated.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    #expect(KeyCapture.decide(.keyDown, repeated, everything: false, shortcut: .standard, held: &held) == .pass)
+    let pressed = try key(53, flags: .maskCommand)
+    #expect(KeyCapture.decide(.keyDown, pressed, everything: false, shortcut: .standard, held: &held) == .toggle)
+    #expect(KeyCapture.decide(.keyDown, repeated, everything: false, shortcut: .standard, held: &held) == .swallow)
+  }
+
   @Test("a key this Mac marked as a repeat never goes to the shared Mac, whose pace makes the repeats there")
   func ownRepeatSwallowed() throws {
     let event = try key(51, flags: [])
