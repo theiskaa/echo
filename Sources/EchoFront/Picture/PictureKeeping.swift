@@ -1,0 +1,128 @@
+import EchoViewer
+
+/// Which pictures that reach a picture's layer count, as a front end keeps the last one drawn: a frame that lands after
+/// a newer one of its generation in the same session, as one the screen never said it showed lands late, is not kept,
+/// nor is a frame of the generation awaited from before the display's size changed, which is no picture of the
+/// display now. Each frame of the generation awaited counts once however often it is drawn again; the first tells the
+/// one waiting, and so does the one that may take the place of the still standing for the picture before
+/// (``StillSwap``), which ends the wait. Pictures drawn are counted throughout, so whoever makes a small still of the
+/// one kept makes none while nothing new was drawn. It holds no picture itself. Pure.
+package struct PictureKeeping: Sendable {
+  /// What a picture kept tells the one waiting for its generation.
+  package enum Tells: Equatable, Sendable {
+    /// Nothing: it is of another generation, or a frame already counted.
+    case nothing
+    /// It is a picture of the generation awaited that may not take the still's place yet.
+    case first
+    /// It may take the still's place; the wait is over.
+    case drawn
+  }
+
+  /// The frame last kept; nil before any, and once forgotten.
+  package private(set) var tag: PictureTag?
+  /// The generation awaited; nil while none is.
+  package private(set) var awaited: UInt32?
+  /// How many pictures were kept so far, which forgetting doesn't reset.
+  package private(set) var count = 0
+  // The newest frame that reached the layer in this session, kept or not.
+  private var newest: PictureTag?
+  // The last frame of the generation awaited that doesn't count, and every frame before it.
+  private var stale: UInt32?
+  // Whether the still standing is about as sharp as the screen.
+  private var overSharp = false
+  // How many frames of the generation awaited were counted.
+  private var counted = 0
+
+  /// Creates the rule before any picture was drawn.
+  package init() {}
+
+  /// A picture of the frame `tag` says reached the layer.
+  ///
+  /// - Parameter tag: The frame.
+  /// - Returns: What it tells, once kept; nil where it isn't kept.
+  package mutating func drew(_ tag: PictureTag) -> Tells? {
+    if let newest, newest.generation == tag.generation, tag.frame < newest.frame {
+      return nil
+    }
+    newest = tag
+    if awaited == tag.generation, let stale, tag.frame <= stale {
+      return nil
+    }
+    let again = self.tag.map { $0.generation == tag.generation && $0.frame == tag.frame } ?? false
+    self.tag = tag
+    count += 1
+    guard awaited == tag.generation, !again || counted == 0 else {
+      return .nothing
+    }
+    counted += 1
+    guard StillSwap.reveals(tag, overSharp: overSharp) else {
+      return .first
+    }
+    awaited = nil
+    return .drawn
+  }
+
+  /// Waits for pictures of `generation`.
+  ///
+  /// - Parameters:
+  ///   - generation: The generation.
+  ///   - overSharp: Whether the still standing is about as sharp as the screen.
+  ///   - stale: The last frame of it that doesn't count, and every frame before it; nil for none.
+  package mutating func await(_ generation: UInt32, overSharp: Bool, stale: UInt32?) {
+    awaited = generation
+    self.stale = stale
+    self.overSharp = overSharp
+    counted = 0
+  }
+
+  /// Waits no longer for a picture of `generation` that may take the still's place: the wait ends now if one is
+  /// drawn, else at the first.
+  ///
+  /// - Parameter generation: The generation.
+  /// - Returns: Whether the wait ended now.
+  package mutating func enough(_ generation: UInt32) -> Bool {
+    guard awaited == generation else {
+      return false
+    }
+    overSharp = false
+    guard counted >= 1 else {
+      return false
+    }
+    awaited = nil
+    return true
+  }
+
+  /// Whether pictures of `generation` are still awaited and none of them has been drawn.
+  ///
+  /// - Parameter generation: The generation.
+  /// - Returns: Whether its first picture is still to come.
+  package func awaitsFirst(of generation: UInt32) -> Bool {
+    awaited == generation && counted == 0
+  }
+
+  /// The last frame of `generation` that reached the layer, or that already didn't count, in this session; nil for
+  /// none.
+  ///
+  /// - Parameter generation: The generation.
+  /// - Returns: The frame.
+  package func lastFrame(of generation: UInt32) -> UInt32? {
+    let newest = newest.flatMap { $0.generation == generation ? $0.frame : nil }
+    let stale = awaited == generation ? stale : nil
+    return [newest, stale].compactMap(\.self)
+      .max()
+  }
+
+  /// A new session began, whose Mac may number its generations and frames afresh.
+  package mutating func newSession() {
+    newest = nil
+  }
+
+  /// Forgets the frame kept and any generation awaited. The count goes on, and so does the newest frame of the
+  /// session, so one that lands late never counts as new.
+  package mutating func forget() {
+    var empty = PictureKeeping()
+    empty.count = count
+    empty.newest = newest
+    self = empty
+  }
+}
