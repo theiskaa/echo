@@ -4,17 +4,28 @@ import Testing
 @testable import EchoFront
 
 struct KeyRowCommandsTests {
-  @Test("the panel shows every command but Screenshot and Quit App until the person changes them")
+  @Test(
+    "until the person changes them the panel shows the editing commands, Find, Save, New Tab, Close Window and Switch App, in that order"
+  )
   func standard() {
-    #expect(KeyRowCommands.standard.count == 11)
-    #expect(!KeyRowCommands.standard.contains(.quitApp))
-    #expect(!KeyRowCommands.standard.contains(.screenshot))
-    #expect(Set(KeyRowCommands.catalog) == Set(MacCommand.allCases))
+    #expect(
+      KeyRowCommands.standard == [
+        .undo, .redo, .cut, .copy, .paste, .selectAll, .find, .save, .newTab, .closeWindow, .switchApp,
+      ]
+    )
   }
 
-  @Test("the panel's commands stand in the catalog's order, the standard ones first")
-  func order() {
-    #expect(Array(KeyRowCommands.catalog.prefix(KeyRowCommands.standard.count)) == KeyRowCommands.standard)
+  @Test(
+    "every command stands in the catalog once, the standard ones first, then Minimize, Hide, ⌘B, the screenshots and Quit App"
+  )
+  func catalog() {
+    #expect(
+      KeyRowCommands.catalog == [
+        .undo, .redo, .cut, .copy, .paste, .selectAll, .find, .save, .newTab, .closeWindow, .switchApp, .minimize,
+        .hideApp, .commandB, .screenshot, .screenshotToolbar, .quitApp,
+      ]
+    )
+    #expect(Set(KeyRowCommands.catalog) == Set(MacCommand.allCases))
     #expect(Set(KeyRowCommands.catalog).count == KeyRowCommands.catalog.count)
   }
 }

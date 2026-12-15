@@ -2,7 +2,8 @@ import EchoUI
 
 /// The Mac's commands the panel over the keys row can show while ⌘ is held, as the person's row keeps them. Pure.
 package enum KeyRowCommands {
-  /// The commands it shows until the person changes them: all but Quit App, which a slip would make costly.
+  /// The commands it shows until the person changes them: those that edit text, then Find, Save, New Tab, Close Window
+  /// and Switch App. The rest of the catalog shows only where the person adds it.
   package static let standard: [MacCommand] = [
     .undo, .redo, .cut, .copy, .paste, .selectAll, .find, .save, .newTab, .closeWindow, .switchApp,
   ]
