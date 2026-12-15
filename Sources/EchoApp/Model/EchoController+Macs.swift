@@ -107,7 +107,7 @@ extension EchoController {
       return
     }
     let paired = await thisMac.store.macs
-    if let looks = search.read(paired: paired, looks: preferences.looks, adopts: true) {
+    if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)

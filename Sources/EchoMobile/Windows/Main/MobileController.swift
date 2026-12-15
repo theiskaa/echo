@@ -1155,7 +1155,7 @@ final class MobileController {
 
   // Takes in a read of the paired list: the directory and the names chosen, then the tailnets' lists kept.
   private func read(paired: [PairedMac]) {
-    if let looks = search.read(paired: paired, looks: preferences.macLooks, adopts: false) {
+    if let looks = search.read(paired: paired, looks: preferences.macLooks) {
       preferences.macLooks = looks
     }
     keepTailnets(of: paired)

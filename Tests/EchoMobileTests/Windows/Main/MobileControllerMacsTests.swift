@@ -45,13 +45,16 @@ struct MobileControllerMacsTests {
     return (controller, preferences)
   }
 
-  @Test("a read of the paired list leaves a name chosen at a Mac's address before it paired at that address")
-  func readLeavesAddressNames() async throws {
-    let (_, preferences) = try await window([studio]) {
-      $0.macLooks.keep(MacLook(name: "Desk"), for: "Studio.local")
+  @Test("a read of the paired list gives a Mac the name chosen at its address before it paired, as on a Mac")
+  func readAdoptsNames() async throws {
+    let (controller, preferences) = try await window([studio]) {
+      $0.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: "Studio.local")
     }
-    #expect(preferences.macLooks.look(of: studio) == MacLook())
-    #expect(preferences.macLooks.look("Studio.local") == MacLook(name: "Desk"))
+    #expect(preferences.macLooks.look(of: studio) == MacLook(name: "Desk", icon: .iMac))
+    #expect(preferences.macLooks.look("Studio.local") == MacLook())
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Desk"])
+    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(kept.macLooks.look(of: studio) == MacLook(name: "Desk", icon: .iMac))
   }
 
   @Test("Forget clears the Mac's look, pointing, zooms and Line under its key and its address, and no other Mac's")
