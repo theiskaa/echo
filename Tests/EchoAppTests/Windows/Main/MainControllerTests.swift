@@ -9,12 +9,15 @@ import Testing
 
 @MainActor
 struct MainControllerTests {
-  private func controller(_ preferences: Preferences) -> MainController {
+  private func controller(
+    _ preferences: Preferences,
+    thisMac: Result<ThisMac, LinkError> = .failure(.identityUnavailable)
+  ) -> MainController {
     let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-main-nowhere")
     let hidden = HiddenWindows()
     let pane = PicturePane.bare(preferences, leftOut: hidden)
     let echo = EchoController(
-      thisMac: .failure(.identityUnavailable),
+      thisMac: thisMac,
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
       preferences: preferences,
@@ -94,5 +97,21 @@ struct MainControllerTests {
     main.session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
     main.send(.edit(.thisMac, .inPlace))
     #expect(main.session.editing == nil)
+  }
+
+  @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")
+  func renameStarts() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    preferences.looks.keep(MacLook(name: "Desk", icon: .iMac), for: work.choiceID)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(work)
+    let main = controller(preferences, thisMac: .success(ThisMac(name: "home", identity: identity, store: store)))
+    await eventually { main.echo.directory.listed.count == 1 }
+    let listed = try #require(main.echo.directory.listed.first)
+    main.send(.edit(.mac(listed.id), .onRow))
+    let look = MacLook(name: "Desk", icon: .iMac)
+    #expect(main.session.editing == MacEdit(.other(id: work.choiceID), place: .onRow, own: "work", look: look))
   }
 }
