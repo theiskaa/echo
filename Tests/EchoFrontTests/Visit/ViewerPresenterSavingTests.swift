@@ -34,7 +34,7 @@ struct ViewerPresenterSavingTests {
         keys: "⌘/",
         keysCapped: "⌘ /",
         saving: saving,
-        carried: carried
+        carried: { carried }
       )
     )
   }
@@ -157,6 +157,27 @@ struct ViewerPresenterSavingTests {
     let lines = saved(saving(.lowDataMode), carried: carried).statsLines
     #expect(lines.count == 13)
     #expect(lines.last == StatsLine(label: "This visit", value: "38 MB"))
+  }
+
+  @Test("what the visit carried is read only where the stats card shows it: once with the stats on where it saves")
+  func carriedReadOnlyWhenShown() {
+    var reads = 0
+    var facts = ChromeFacts.sample(.connected(.sample()), here: .iPad)
+    facts.carried = {
+      reads += 1
+      return .zero
+    }
+    _ = ViewerPresenter.chrome(facts)
+    #expect(reads == 0)
+    facts.showsStats = true
+    _ = ViewerPresenter.chrome(facts)
+    #expect(reads == 0)
+    facts.saving = saving(.lowDataMode)
+    _ = ViewerPresenter.chrome(facts)
+    #expect(reads == 1)
+    facts.showsStats = false
+    _ = ViewerPresenter.chrome(facts)
+    #expect(reads == 1)
   }
 
   @Test("a hot iPad says so at the picture's foot, under a note already there")

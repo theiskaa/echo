@@ -51,7 +51,7 @@ extension ViewerPresenter {
     guard let saving = facts.saving else {
       return []
     }
-    let carried = facts.carried
+    let carried = facts.carried()
     return [
       savingLine(saving, here: facts.here),
       StatsLine(label: ViewerWords.thisVisit, value: size(carried.sentBytes + carried.receivedBytes)),

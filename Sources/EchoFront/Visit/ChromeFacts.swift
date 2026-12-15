@@ -41,8 +41,9 @@ package struct ChromeFacts {
   package var canDownload: Bool
   /// What the device saves while it shows the Mac, where it saves; a Mac gives none, and shows nothing of it.
   package var saving: SavingShown?
-  /// What the visit's links have carried, which the stats card shows where the device saves.
-  package var carried: DataCount
+  /// Reads what the visit's links have carried, which the stats card shows where the device saves: read only then,
+  /// as adding up each session's count takes a lock on each.
+  package var carried: () -> DataCount
 
   /// Creates the facts.
   ///
@@ -64,7 +65,7 @@ package struct ChromeFacts {
   ///   - keysCapped: The control shortcut as a key cap writes it.
   ///   - canDownload: Whether the newer Echo a Mac asks for can be got here.
   ///   - saving: What the device saves, where it saves.
-  ///   - carried: What the visit's links have carried.
+  ///   - carried: Reads what the visit's links have carried, only where the stats card shows it.
   package init(
     macs: VisitMacs,
     phase: VisitPhase,
@@ -83,7 +84,7 @@ package struct ChromeFacts {
     keysCapped: String,
     canDownload: Bool = false,
     saving: SavingShown? = nil,
-    carried: DataCount = .zero
+    carried: @escaping () -> DataCount = { .zero }
   ) {
     self.macs = macs
     self.phase = phase
