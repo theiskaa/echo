@@ -25,20 +25,23 @@ package enum MacRowPresenter {
       // While a Mac is open here, opening another leaves it.
       open: visiting == nil ? MacWords.open : MacWords.switchTo
     )
-    if opening == mac.id {
+    switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
+    case .opening:
       (row.detail, row.reach) = (MacWords.connecting, .opening)
-    } else if visiting == mac.id {
+    case .visiting:
       (row.detail, row.dot, row.open) = (MacWords.openHere, .open, MacWords.show)
-    } else if mac.otherKey {
+    case .otherKey:
       (row.detail, row.dot, row.open) = (MacWords.otherKey, .caution, MacWords.check)
-    } else if mac.online == false {
+    case .offline:
       (row.detail, row.hint, row.reach) = (MacWords.offline, MacWords.offlineHint, .closed)
-    } else if mac.isOutOfReach {
+    case .outOfReach:
       row.detail = MacWords.cantReach
-    } else if mac.sharing == false {
+    case .notSharing:
       (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing(name.inSentence), .closed)
-    } else if mac.sharing == true {
+    case .sharing:
       (row.detail, row.dot) = (MacWords.sharing, .live)
+    case .unknown:
+      break
     }
     return row
   }

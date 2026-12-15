@@ -202,11 +202,7 @@ enum MobilePresenter {
         shown.facts = MacFactsState(
           id: known.id,
           lastOpened: MobileWords.lastOpened,
-          opened: LastOpenedWords.value(
-            facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id],
-            now: facts.now,
-            calendar: facts.calendar
-          ),
+          opened: LastOpenedWords.value(facts.opened(mac), now: facts.now, calendar: facts.calendar),
           address: MobileSettingsWords.address,
           reachedAt: known.detail,
           pointing: MobileSettingsPresenter.pointingMenu(picked: picks[known.id])
@@ -367,7 +363,8 @@ enum MobilePresenter {
     visiting: String?,
     editor: MacEditorState?
   ) -> MacPageState {
-    var page = MacPagePresenter.page(
+    let route = row.dot == .live ? facts.routes[mac.id] : nil
+    return MacPagePresenter.page(
       mac,
       row: row,
       facts: facts,
@@ -375,13 +372,9 @@ enum MobilePresenter {
       visiting: visiting,
       edit: nil,
       editor: editor,
-      saysOpened: false
+      saysOpened: false,
+      status: .line(HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords)))
     )
-    let route = row.dot == .live ? facts.routes[mac.id] : nil
-    page.badge = nil
-    page.dot = row.dot
-    page.line = HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords))
-    return page
   }
 
   // The field for this device's name, under what it is for.

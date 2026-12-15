@@ -48,4 +48,13 @@ package struct PageFacts {
       lastOpened: lastOpened
     )
   }
+
+  /// When a Mac was last opened from this device, if it was: by its ``ListedMac/choiceID``, else, as for a Mac opened
+  /// before it was paired, by its address.
+  ///
+  /// - Parameter mac: The Mac, as found.
+  /// - Returns: When it was last opened.
+  package func opened(_ mac: ListedMac) -> Date? {
+    lastOpened[mac.choiceID] ?? lastOpened[mac.id]
+  }
 }

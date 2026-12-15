@@ -1,7 +1,6 @@
 import EchoFront
 import EchoLink
 import EchoUI
-import Foundation
 
 /// The home on iOS, from the Macs listed, the visit and what a look found. The Mac a visit is open to, once it let
 /// this device in, has the card at the top, also when no look lists it; with none open the card is the paired Mac
@@ -91,7 +90,7 @@ enum HomePresenter {
   private static func latestFirst(_ shown: [Shown], facts: PageFacts) -> [Shown] {
     shown.enumerated()
       .sorted { one, other in
-        switch (opened(one.element.mac, facts: facts), opened(other.element.mac, facts: facts)) {
+        switch (facts.opened(one.element.mac), facts.opened(other.element.mac)) {
         case (.some(let first), .some(let second)) where first != second: first > second
         case (.some, nil): true
         case (nil, .some): false
@@ -99,11 +98,6 @@ enum HomePresenter {
         }
       }
       .map(\.element)
-  }
-
-  // When a Mac was last opened here, if it was.
-  private static func opened(_ mac: ListedMac, facts: PageFacts) -> Date? {
-    facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
   }
 
   // The button at the list's foot, which opens the sheet for adding a Mac: scanning a Mac's code where the device can
@@ -169,7 +163,7 @@ enum HomePresenter {
     let tap = HomeTap.of(shown.mac, opening: shown.row.reach == .opening, visiting: false, hasPaired: hasPaired)
     let trouble = trouble(standing, name: name.inSentence)
     return LastMacState(
-      heading: opened(shown.mac, facts: facts) == nil ? nil : HomeWords.lastOpened,
+      heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
       id: shown.mac.id,
       name: name,
       symbol: shown.row.symbol,
@@ -234,7 +228,7 @@ enum HomePresenter {
 
   // When a Mac ready or away was last opened here, after its state, if it was.
   private static func more(_ mac: ListedMac, standing: HomeStanding, facts: PageFacts) -> String? {
-    guard standing.saysWhenOpened, let opened = opened(mac, facts: facts) else {
+    guard standing.saysWhenOpened, let opened = facts.opened(mac) else {
       return nil
     }
     return HomeWords.opened(opened, now: facts.now, calendar: facts.calendar)

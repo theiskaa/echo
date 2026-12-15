@@ -63,19 +63,14 @@ struct HomeStanding: Equatable {
     if mac.pairedKey == nil {
       return HomeStanding(kind: .found, state: HomeWords.notPaired, dot: nil)
     }
-    if mac.otherKey {
-      return HomeStanding(kind: .otherKey, state: HomeWords.notThePairedMac, dot: .caution)
-    }
-    if mac.online == false {
-      return HomeStanding(kind: .offline, state: MacWords.offline, dot: nil)
-    }
-    if mac.isOutOfReach {
-      return HomeStanding(kind: .cantReach, state: MacWords.cantReach, dot: nil)
-    }
-    return switch mac.sharing {
-    case false: HomeStanding(kind: .notSharing, state: HomeWords.sharingOff, dot: nil)
-    case true: HomeStanding(kind: .ready, state: HomeWords.ready, dot: .live)
-    case nil: HomeStanding(kind: .unknown, state: row.detail, dot: nil)
+    // Asked without being opened or open here, which only the visit says.
+    return switch MacAvailability.of(mac) {
+    case .otherKey: HomeStanding(kind: .otherKey, state: HomeWords.notThePairedMac, dot: .caution)
+    case .offline: HomeStanding(kind: .offline, state: MacWords.offline, dot: nil)
+    case .outOfReach: HomeStanding(kind: .cantReach, state: MacWords.cantReach, dot: nil)
+    case .notSharing: HomeStanding(kind: .notSharing, state: HomeWords.sharingOff, dot: nil)
+    case .sharing: HomeStanding(kind: .ready, state: HomeWords.ready, dot: .live)
+    case .opening, .visiting, .unknown: HomeStanding(kind: .unknown, state: row.detail, dot: nil)
     }
   }
 }
