@@ -87,8 +87,25 @@ struct FileIntakeTests {
     #expect(intake.roots == ["p"])
   }
 
+  @Test("a link may reach anything under a name that came at the top, even what didn't come, and nothing else")
+  func linkRoots() throws {
+    var intake = FileIntake(try Self.offer(items: 5, bytes: 0))
+    #expect(intake.take(try Self.folder("p")) == nil)
+    #expect(intake.take(try Self.file("q")) == nil)
+    #expect(intake.take(try Self.link(["p", "missing"], up: 0, to: ["deep", "gone"])) == nil)
+    #expect(intake.take(try Self.link(["p", "toq"], up: 1, to: ["q"])) == nil)
+    #expect(intake.links.map(\.target) == ["deep/gone", "../q"])
+    #expect(intake.take(try Self.link(["top"], up: 0, to: ["p", "nothing"])) == nil)
+    #expect(intake.done() == nil)
+    var outside = FileIntake(try Self.offer(items: 2, bytes: 0))
+    #expect(outside.take(try Self.folder("p")) == nil)
+    #expect(outside.take(try Self.link(["p", "l"], up: 1, to: ["r", "x"])) == nil)
+    #expect(outside.done() == .badEntry)
+  }
+
   // Takes a chain of folders, then files in the deepest, as many as fill the count, so each file's path is this deep
-  // and every one empty as the offer says; the least of a few runs. Each run is checked to take every entry and be done, outside the time.
+  // and every one empty as the offer says; the least of a few runs. Each run is checked to take every entry and be
+  // done, outside the time.
   // Timed on this thread's own processor time, not the wall clock: the intake has no count of its work to read, and a
   // thread that waits for a core while the Mac is busy spends none of it.
   private static func timed(depth: Int, entries: Int) throws -> Duration {
