@@ -73,12 +73,14 @@ extension EchoController {
     }
   }
 
-  // A Mac no longer paired either way is forgotten, and so is the name and icon chosen for it.
+  // A Mac no longer paired either way is forgotten, and so is the name and icon chosen for it: a Mac keeps nothing
+  // else for another.
   private func forgetLook(of mac: PairedMac) {
-    guard !macs.contains(where: { $0.key == mac.key }) else {
+    guard ForgetRule.isGone(mac, from: macs) else {
       return
     }
-    preferences.looks.forget(mac.choiceID, at: mac.address)
+    ForgetRule(extras: [])
+      .forget(mac, in: &preferences.looks)
   }
 
   /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).
@@ -104,11 +106,8 @@ extension EchoController {
     guard let thisMac else {
       return
     }
-    search.paired(await thisMac.store.macs)
-    var looks = preferences.looks
-    looks.adopt(directory.paired)
-    // Set only when it changes: each set writes the user defaults.
-    if looks != preferences.looks {
+    let paired = await thisMac.store.macs
+    if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)

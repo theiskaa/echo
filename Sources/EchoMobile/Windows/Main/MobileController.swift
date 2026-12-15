@@ -172,8 +172,7 @@ final class MobileController {
         // choice follows the visit to its Mac's row.
         Task {
           let paired = await store.macs
-          search.paired(paired)
-          owner?.keepTailnets(of: paired)
+          owner?.read(paired: paired)
           owner?.chooseVisited()
         }
       },
@@ -858,8 +857,7 @@ final class MobileController {
       keepLook(settings.answer(.save))
       return
     }
-    let draft = MacEdit(.other(id: id), place: .onPage, own: mac.name, look: preferences.macLooks.look(id))
-    keepLook(settings.edit(draft))
+    keepLook(settings.edit(.renaming(mac, at: .onPage, looks: preferences.macLooks)))
   }
 
   // Starts changing a paired Mac's name and icon from its row in the sidebar or its page beside it.
@@ -868,8 +866,7 @@ final class MobileController {
       keepLook(settings.answer(.save))
       return
     }
-    let look = preferences.macLooks.look(of: mac)
-    keepLook(settings.edit(MacEdit(.other(id: mac.choiceID), place: place, own: mac.name, look: look)))
+    keepLook(settings.edit(.renaming(mac, at: place, looks: preferences.macLooks)))
   }
 
   // Keeps a draft that was saved: this device's name, or a Mac's look among those chosen for the Macs.
@@ -1076,9 +1073,7 @@ final class MobileController {
       } catch {
         settings.couldNotForget(error.description)
       }
-      let paired = await device.store.macs
-      search.paired(paired)
-      keepTailnets(of: paired)
+      read(paired: await device.store.macs)
     }
   }
 
@@ -1090,11 +1085,17 @@ final class MobileController {
       send(.main(.viewer(.leave)))
     }
     settings.forgot(id)
-    preferences.macLooks.forget(id, at: mac.address)
-    for kept in [id, mac.address].compactMap(\.self) {
-      preferences.pointing[kept] = nil
-      preferences.zooms[kept] = nil
-      preferences.lines.remove(kept)
+    let rule = ForgetRule(extras: [.pointing, .zooms, .lines])
+    rule.forget(mac, in: &preferences.macLooks)
+    for cleared in rule.cleared(mac) {
+      switch cleared.extra {
+      case .pointing:
+        preferences.pointing[cleared.key] = nil
+      case .zooms:
+        preferences.zooms[cleared.key] = nil
+      case .lines:
+        preferences.lines.remove(cleared.key)
+      }
     }
     // Forgotten from its own page, the page gives way to the visit under way, or with none to the home, where the
     // Mac no longer is.
@@ -1117,8 +1118,7 @@ final class MobileController {
     // Unstructured: one short read of the paired list before the look, which runs on its own.
     Task {
       let paired = await device.store.macs
-      search.paired(paired)
-      keepTailnets(of: paired)
+      read(paired: paired)
       if !pairedRead {
         letGoUnpaired(paired)
         pairedRead = true
@@ -1151,6 +1151,14 @@ final class MobileController {
       return
     }
     search.lookAgain(as: device.identity)
+  }
+
+  // Takes in a read of the paired list: the directory and the names chosen, then the tailnets' lists kept.
+  private func read(paired: [PairedMac]) {
+    if let looks = search.read(paired: paired, looks: preferences.macLooks) {
+      preferences.macLooks = looks
+    }
+    keepTailnets(of: paired)
   }
 
   // Only the lists of Macs still paired and under two weeks old are kept, and the Macs only other lists had go from

@@ -1,3 +1,5 @@
+import EchoLink
+import EchoTestSupport
 import EchoUI
 import Testing
 
@@ -36,5 +38,27 @@ struct MacEditTests {
     editing = MacEdit(other, place: .onPage, own: "isswork", look: MacLook())
     #expect(MacEdit.answer(.cancel, to: &editing) == nil)
     #expect(editing == nil)
+  }
+
+  @Test("Rename… on a listed or a paired Mac starts by its key from its own name and the look chosen for it")
+  func renaming() {
+    let key = KeyHash.sample("work")
+    let paired = PairedMac(name: "work", address: "work.local", key: key, mayConnectHere: false)
+    let listed = ListedMac(
+      id: "work.local",
+      name: "work",
+      address: "work.local",
+      online: nil,
+      sharing: nil,
+      otherKey: false,
+      pairedKey: key
+    )
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk", icon: .iMac), for: paired.choiceID)
+    let look = MacLook(name: "Desk", icon: .iMac)
+    let started = MacEdit(.other(id: paired.choiceID), place: .onRow, own: "work", look: look)
+    #expect(MacEdit.renaming(listed, at: .onRow, looks: looks) == started)
+    #expect(MacEdit.renaming(paired, at: .onRow, looks: looks) == started)
+    #expect(MacEdit.renaming(paired, at: .onPage, looks: MacLooks()).name.isEmpty)
   }
 }

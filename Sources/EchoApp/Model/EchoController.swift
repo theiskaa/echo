@@ -138,13 +138,13 @@ final class EchoController {
       }
       // Set at launch: a lost list is left as it was, so each launch says it again until the person has heard.
       switch PairAgain.starts(keyMoved: thisMac.keyMoved, loss: thisMac.store.loss) {
-      case .pairAgain?:
+      case .keyMoved?:
         preferences.pairAgain = true
         // Unstructured: a list signed with the old key is no use to the new one, so it is let go at once.
         Task { await thisMac.store.acceptLoss() }
       case .listLost?:
         preferences.listLost = true
-      default:
+      case nil:
         break
       }
       // Unstructured: reads the saved list once, at launch.
