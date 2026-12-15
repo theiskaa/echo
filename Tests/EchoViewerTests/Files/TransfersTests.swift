@@ -259,4 +259,42 @@ struct TransfersTests {
       }
     }
   }
+
+  @Test("a drop landed whose other Mac never ends its side is let go exactly ten seconds later, not a moment sooner")
+  func graceAfterLanding() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let clock = ManualClock()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { try await clock.sleep(for: $0) },
+      quiet: ManualClock.never,
+      elapsed: clock.elapsed(),
+      report: { reports.record($0) }
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
+    let stream = try #require(await streams.next())
+    guard case .offer = try await stream.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    try await stream.send(.accept)
+    while try await stream.next() != .done {}
+    let landing = FileLanding(outcome: .saved, name: "b.txt")
+    try await stream.send(.landed(landing))
+    // The shared Mac answers but never ends its side.
+    await clock.until(asleep: .seconds(10))
+    clock.advance(by: .seconds(10) - .nanoseconds(1))
+    #expect(clock.sleeping == 1)
+    #expect(!reports.all.contains { $0.stage == .ended(.landed(landing)) })
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { reports.all.contains { $0.stage == .ended(.landed(landing)) } }
+    await stream.end()
+    close()
+    serving.cancel()
+    await serving.value
+  }
 }

@@ -284,4 +284,52 @@ struct FetchesTests {
     serving.cancel()
     await serving.value
   }
+
+  @Test(
+    "a fetch cancelled while it comes gives a sender that never ends its side exactly ten seconds, not a moment less"
+  )
+  func graceAfterCancel() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let clock = ManualClock()
+    let fetches = Fetches(
+      bringing: fake.bringing,
+      pause: { try await clock.sleep(for: $0) },
+      elapsed: { .zero },
+      report: reports.record
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    let serving = Task { await fetches.serve(viewer, as: session) }
+    let offered = try Self.offered(["/d/movie.mov"])
+    fetches.letGo(since: 0)
+    fetches.offer(offered, from: session, writes: true)
+    let stream = try #require(await streams.next())
+    _ = try await stream.next()
+    let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: offered.bytes, name: offered.name))
+    try await stream.send(.offer(offer))
+    #expect(try await stream.next() == .accept)
+    let place = try #require(WirePath(["movie.mov"]))
+    let entry = try #require(FileEntry(path: place, changed: 0, item: .file(size: offered.bytes, runs: false)))
+    try await stream.send(.entry(entry))
+    try await stream.send(.data(try #require(FileData(Data(count: 3_000)))))
+    // Taken, so the fetch's read waits on a sender that sends nothing more.
+    await reports.until { reports.last??.stage == .getting(taken: 3_000, of: offered.bytes) }
+    fetches.cancel()
+    #expect(try await stream.next() == .failed(.cancelled))
+    // Told, the shared Mac never ends its side: the fetch waits for it, then gives it up.
+    await clock.until(asleep: .seconds(10))
+    clock.advance(by: .seconds(10) - .nanoseconds(1))
+    #expect(clock.sleeping == 1)
+    #expect(Self.ended(reports) == nil)
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    await stream.end()
+    close()
+    serving.cancel()
+    await serving.value
+  }
 }
