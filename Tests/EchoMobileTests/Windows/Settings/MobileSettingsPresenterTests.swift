@@ -202,6 +202,27 @@ struct MobileSettingsPresenterTests {
     #expect(macs.forgetMac == "Forget This Mac")
   }
 
+  @Test("a paired Mac is kept by its key, with the name chosen for it, and one with no address says none")
+  func rememberedIdentity() {
+    let key = KeyHash(bytes: Data(repeating: 3, count: 32))
+    let id = "key " + key.bytes.base64EncodedString()
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: id)
+    let mac = PairedMac(name: "Studio", address: nil, key: key, mayConnectHere: true)
+    #expect(
+      MobileSettingsPresenter.remembered(mac, looks: looks, here: .iPhone)
+        == RememberedMac(
+          id: id,
+          name: "Desk Mac",
+          detail: "",
+          symbol: MacIcon.iMac.symbol,
+          forgetQuestion: MacWords.forgetQuestion("Desk Mac".inSentence),
+          forgetDetail: MobileSettingsWords.forgetDetail("Desk Mac".inSentence, here: .iPhone),
+          forgetEvent: .forgetOpened(id)
+        )
+    )
+  }
+
   @Test("a Mac's page has the editor of its name and icon while it is changed there, which only this iPad's name uses")
   func editor() throws {
     let id = ListedMac.choiceID(key: studio.key)
