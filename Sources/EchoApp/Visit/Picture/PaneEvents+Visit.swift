@@ -19,6 +19,7 @@ extension PaneEvents {
     return PaneEvents(
       resized: { viewport in tell { $0.resize(viewport) } },
       event: { event in tell { $0.send(event) } },
+      keepScale: { scale in tell { $0.keep(scale: scale) } },
       dragging: { over in
         let files = files()
         return files?.drag(over: over) ?? false

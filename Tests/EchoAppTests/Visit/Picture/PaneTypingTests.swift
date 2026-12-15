@@ -7,14 +7,14 @@ import Testing
 @testable import EchoApp
 
 struct PaneTypingTests {
-  // A 5K display in a window where Fit shows its 13-point text at about 5 points, and 100% at 13.
+  // A 5K display, its input going there at Fit.
   private let controllingAtFit = PaneTyping.Room(
     controlling: true,
     scale: .fit,
-    fit: 0.42,
-    actual: 1,
     points: CGSize(width: 2560, height: 1440)
   )
+  // A window where Fit shows the display's 13-point text at about 5 points, and 100% at 13.
+  private let small = PaneTyping.Sizes(fit: 0.42, actual: 1)
 
   private var controllingAtActual: PaneTyping.Room {
     var room = controllingAtFit
@@ -46,26 +46,52 @@ struct PaneTypingTests {
     )
   }
 
+  // A key typed at `now` in `room`, in a small window, with the pointer nowhere over the picture.
+  private func type(
+    _ typing: inout PaneTyping,
+    at now: Duration,
+    in room: PaneTyping.Room,
+    sizes: PaneTyping.Sizes? = nil,
+    fenced: Bool = false
+  ) -> PaneTyping.Step? {
+    typing.typed(at: now, in: room, fenced: fenced) {
+      sizes ?? small
+    } pointer: {
+      nil
+    }
+  }
+
   @Test("at 100% while controlling, the caret is kept in sight only while the person types")
   func followsWhileTyping() throws {
     var typing = PaneTyping()
     let field = try focus(caretAt: 0.9, 0.1)
-    #expect(typing.heard(field, fenced: false, at: .seconds(1), in: controllingAtActual) == nil)
-    #expect(typing.typed(at: .seconds(2), in: controllingAtActual) == nil)
-    #expect(typing.heard(field, fenced: false, at: .seconds(2), in: controllingAtActual) == .keep(try box(field)))
+    #expect(typing.heard(field, at: .seconds(1), in: controllingAtActual) == nil)
+    #expect(type(&typing, at: .seconds(2), in: controllingAtActual) == .keep(try box(field)))
+    #expect(typing.heard(field, at: .seconds(2), in: controllingAtActual) == .keep(try box(field)))
     // Two seconds after the last key the caret moves by itself, and nothing follows it.
-    #expect(typing.heard(field, fenced: false, at: .seconds(4), in: controllingAtActual) == nil)
+    #expect(typing.heard(field, at: .seconds(4), in: controllingAtActual) == nil)
   }
 
-  @Test("the person moving the view stops the caret being followed until the next key they type")
+  @Test("the person moving the view stops the caret being followed, and the next key keeps the caret known in sight")
   func handPauses() throws {
     var typing = PaneTyping()
     let field = try focus(caretAt: 0.9, 0.1)
-    _ = typing.typed(at: .seconds(1), in: controllingAtActual)
-    typing.handMoved(in: controllingAtActual)
-    #expect(typing.heard(field, fenced: false, at: .seconds(1), in: controllingAtActual) == nil)
-    _ = typing.typed(at: .seconds(2), in: controllingAtActual)
-    #expect(typing.heard(field, fenced: false, at: .seconds(2), in: controllingAtActual) == .keep(try box(field)))
+    _ = type(&typing, at: .seconds(1), in: controllingAtActual)
+    _ = typing.heard(field, at: .seconds(1), in: controllingAtActual)
+    typing.handMoved()
+    #expect(typing.heard(field, at: .seconds(1), in: controllingAtActual) == nil)
+    #expect(type(&typing, at: .seconds(2), in: controllingAtActual) == .keep(try box(field)))
+  }
+
+  @Test("scrolling the other Mac pauses following until a key, and a zoom to type still comes back to Fit")
+  func scrollThere() throws {
+    var typing = PaneTyping()
+    let field = try focus(caretAt: 0.9, 0.1)
+    _ = typing.heard(field, at: .seconds(1), in: zooming(controllingAtFit))
+    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit)) != nil)
+    typing.scrolledThere()
+    #expect(typing.heard(field, at: .seconds(1), in: zooming(controllingAtActual)) == nil)
+    #expect(typing.controlEnded() == .fit)
   }
 
   @Test("at Fit, or only watching, the caret is never followed")
@@ -75,34 +101,44 @@ struct PaneTypingTests {
     var watching = controllingAtActual
     watching.controlling = false
     for room in [controllingAtFit, watching] {
-      _ = typing.typed(at: .seconds(1), in: room)
-      #expect(typing.heard(field, fenced: false, at: .seconds(1), in: room) == nil)
+      _ = type(&typing, at: .seconds(1), in: room)
+      #expect(typing.heard(field, at: .seconds(1), in: room) == nil)
     }
   }
 
-  @Test("a caret heard while another display is on its way is let be, and the one before stays")
-  func fencedCaret() throws {
-    var typing = PaneTyping()
-    let before = try focus(caretAt: 0.2, 0.2)
-    _ = typing.typed(at: .seconds(1), in: controllingAtActual)
-    _ = typing.heard(before, fenced: false, at: .seconds(1), in: controllingAtActual)
-    #expect(typing.heard(try focus(caretAt: 0.9, 0.9), fenced: true, at: .seconds(1), in: controllingAtActual) == nil)
-    #expect(typing.caret == (try box(before)))
-  }
-
-  @Test("another display forgets the caret of the one before")
+  @Test("another display forgets the caret of the one before, and a zoom to type comes back to Fit")
   func displayChanged() throws {
     var typing = PaneTyping()
-    _ = typing.heard(try focus(caretAt: 0.2, 0.2), fenced: false, at: .seconds(1), in: controllingAtActual)
-    typing.displayChanged()
+    _ = typing.heard(try focus(caretAt: 0.2, 0.2), at: .seconds(1), in: zooming(controllingAtFit))
+    _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
+    #expect(typing.displayChanged() == .fit)
     #expect(typing.caret == nil)
+    #expect(!typing.zoomHolds)
+    #expect(typing.controlEnded() == nil)
   }
 
-  @Test("with Zoom to Type off, typing at Fit never zooms")
-  func zoomOff() throws {
+  @Test("100% the person chose during a zoom to type stays as the display changes")
+  func chosenActualStays() {
     var typing = PaneTyping()
-    _ = typing.heard(try focus(caretAt: 0.9, 0.1), fenced: false, at: .seconds(1), in: controllingAtFit)
-    #expect(typing.typed(at: .seconds(1), in: controllingAtFit) == nil)
+    _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
+    typing.chose(.actual, sizes: small)
+    #expect(typing.displayChanged() == nil)
+  }
+
+  @Test("with Zoom to Type off, typing at Fit never zooms, and turned on later the next key does")
+  func zoomOffThenOn() throws {
+    var typing = PaneTyping()
+    _ = typing.heard(try focus(caretAt: 0.9, 0.1), at: .seconds(1), in: controllingAtFit)
+    #expect(type(&typing, at: .seconds(1), in: controllingAtFit) == nil)
+    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) != nil)
+  }
+
+  @Test("a key in a window where the text reads at Fit doesn't zoom, and one after the window shrank does")
+  func shrankWindow() {
+    var typing = PaneTyping()
+    let large = PaneTyping.Sizes(fit: 0.7, actual: 1)
+    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit), sizes: large) == nil)
+    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.5, y: 0.5)))
   }
 
   @Test("with Zoom to Type on, the first key at Fit zooms to 100% about the caret, and the keys after it don't")
@@ -110,55 +146,131 @@ struct PaneTypingTests {
     var typing = PaneTyping()
     let room = zooming(controllingAtFit)
     let field = try focus(caretAt: 0.9, 0.1)
-    _ = typing.heard(field, fenced: false, at: .seconds(1), in: room)
+    _ = typing.heard(field, at: .seconds(1), in: room)
     let caret = try box(field)
-    #expect(typing.typed(at: .seconds(1), in: room) == .zoom(about: CGPoint(x: caret.midX, y: caret.midY)))
-    #expect(typing.typed(at: .seconds(2), in: zooming(controllingAtActual)) == nil)
+    #expect(type(&typing, at: .seconds(1), in: room) == .zoom(about: CGPoint(x: caret.midX, y: caret.midY)))
+    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtActual)) == .keep(caret))
   }
 
-  @Test("a window where the other Mac's text reads at Fit never zooms to type")
-  func largeEnough() {
+  @Test("while another display is on its way a key neither zooms nor moves the view")
+  func fencedKey() {
     var typing = PaneTyping()
-    var room = zooming(controllingAtFit)
-    room.fit = 0.7
-    #expect(typing.typed(at: .seconds(1), in: room) == nil)
+    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit), fenced: true) == nil)
   }
 
   @Test("with no caret, the zoom stands about the place clicked just before, else the pointer, else the middle")
   func zoomsAboutTheClick() {
     var clicked = PaneTyping()
     clicked.clicked(CGPoint(x: 0.3, y: 0.7), at: .seconds(1))
-    #expect(clicked.typed(at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.3, y: 0.7)))
+    #expect(type(&clicked, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.3, y: 0.7)))
     var pointed = PaneTyping()
-    var room = zooming(controllingAtFit)
-    room.pointer = CGPoint(x: 0.6, y: 0.4)
-    #expect(pointed.typed(at: .seconds(1), in: room) == .zoom(about: CGPoint(x: 0.6, y: 0.4)))
+    let place = pointed.typed(at: .seconds(1), in: zooming(controllingAtFit)) {
+      small
+    } pointer: {
+      CGPoint(x: 0.6, y: 0.4)
+    }
+    #expect(place == .zoom(about: CGPoint(x: 0.6, y: 0.4)))
     var nowhere = PaneTyping()
-    #expect(nowhere.typed(at: .seconds(1), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.5, y: 0.5)))
+    #expect(type(&nowhere, at: .seconds(1), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.5, y: 0.5)))
+  }
+
+  @Test("the sizes are measured only while a key may zoom to type, and the pointer only for where it stands")
+  func measuresOnlyWhenNeeded() throws {
+    var typing = PaneTyping()
+    var measured = 0
+    var pointed = 0
+    let read = { (room: PaneTyping.Room) in
+      _ = typing.typed(at: .seconds(1), in: room) {
+        measured += 1
+        return small
+      } pointer: {
+        pointed += 1
+        return nil
+      }
+    }
+    read(controllingAtFit)
+    read(controllingAtActual)
+    #expect(measured == 0)
+    _ = typing.heard(try focus(caretAt: 0.9, 0.1), at: .seconds(1), in: zooming(controllingAtFit))
+    read(zooming(controllingAtFit))
+    #expect(measured == 1)
+    #expect(pointed == 0)
+    _ = typing.controlEnded()
+    read(zooming(controllingAtFit))
+    #expect(measured == 2)
+    #expect(pointed == 1)
+  }
+
+  @Test("a press elsewhere forgets the caret, a report of it from before the press is let be, and a new one counts")
+  func pressForgetsTheCaret() throws {
+    var typing = PaneTyping()
+    let before = try focus(caretAt: 0.9, 0.1)
+    _ = typing.heard(before, at: .seconds(1), in: controllingAtActual)
+    typing.clicked(CGPoint(x: 0.2, y: 0.8), at: .seconds(2))
+    #expect(typing.caret == nil)
+    _ = typing.heard(before, at: .seconds(2), in: controllingAtActual)
+    #expect(typing.caret == nil)
+    let after = try focus(caretAt: 0.2, 0.8, turn: 1)
+    _ = typing.heard(after, at: .seconds(2), in: controllingAtActual)
+    #expect(typing.caret == (try box(after)))
+  }
+
+  @Test("the zoom stands about the place pressed after the caret, not the caret before it")
+  func zoomsAboutTheNewerPress() throws {
+    var typing = PaneTyping()
+    _ = typing.heard(try focus(caretAt: 0.9, 0.1), at: .seconds(1), in: zooming(controllingAtFit))
+    typing.clicked(CGPoint(x: 0.2, y: 0.8), at: .seconds(2))
+    #expect(type(&typing, at: .seconds(3), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.2, y: 0.8)))
+  }
+
+  @Test("focus no longer asked for forgets the caret")
+  func focusStopped() throws {
+    var typing = PaneTyping()
+    _ = typing.heard(try focus(caretAt: 0.9, 0.1), at: .seconds(1), in: controllingAtActual)
+    typing.focusStopped()
+    #expect(typing.caret == nil)
   }
 
   @Test("giving control back comes back to Fit, and taking it again zooms with the first key again")
   func backToFit() {
     var typing = PaneTyping()
-    #expect(typing.typed(at: .seconds(1), in: zooming(controllingAtFit)) != nil)
+    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit)) != nil)
     #expect(typing.controlEnded() == .fit)
     #expect(typing.controlEnded() == nil)
-    #expect(typing.typed(at: .seconds(2), in: zooming(controllingAtFit)) != nil)
+    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) != nil)
   }
 
-  @Test("choosing Fit ends the zoom to type there, so giving control back changes nothing")
+  @Test(
+    "giving control back forgets the caret and the keys typed, so the caret moving after control is taken again stays"
+  )
+  func controlEndedForgets() throws {
+    var typing = PaneTyping()
+    let field = try focus(caretAt: 0.9, 0.1)
+    _ = type(&typing, at: .seconds(1), in: controllingAtActual)
+    _ = typing.heard(field, at: .seconds(1), in: controllingAtActual)
+    #expect(typing.controlEnded() == nil)
+    #expect(typing.caret == nil)
+    #expect(typing.heard(field, at: .seconds(1), in: controllingAtActual) == nil)
+  }
+
+  @Test("choosing Fit ends the zoom to type there, and no key zooms again until control is taken again")
   func choseFit() {
     var typing = PaneTyping()
-    _ = typing.typed(at: .seconds(1), in: zooming(controllingAtFit))
-    typing.chose(.fit, in: zooming(controllingAtActual))
+    _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
+    typing.chose(.fit, sizes: small)
     #expect(typing.controlEnded() == nil)
+    _ = type(&typing, at: .seconds(2), in: zooming(controllingAtFit))
+    typing.chose(.fit, sizes: small)
+    #expect(type(&typing, at: .seconds(3), in: zooming(controllingAtFit)) == nil)
+    typing.controlTaken()
+    #expect(type(&typing, at: .seconds(4), in: zooming(controllingAtFit)) != nil)
   }
 
   @Test("moving the view by hand keeps 100% as control is given back")
   func movedStays() {
     var typing = PaneTyping()
-    _ = typing.typed(at: .seconds(1), in: zooming(controllingAtFit))
-    typing.handMoved(in: zooming(controllingAtActual))
+    _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
+    typing.handMoved()
     #expect(typing.controlEnded() == nil)
   }
 
@@ -166,7 +278,7 @@ struct PaneTypingTests {
   func turnedOff() {
     var typing = PaneTyping()
     #expect(typing.zoomToTypeOff() == nil)
-    _ = typing.typed(at: .seconds(1), in: zooming(controllingAtFit))
+    _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
     #expect(typing.zoomToTypeOff() == .fit)
   }
 
@@ -178,19 +290,19 @@ struct PaneTypingTests {
     let height = ClickAim.field.height / 1440
     let expected = CGRect(x: 0.5 - width / 2, y: 0.5 - height / 2, width: width, height: height)
       .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-    #expect(typing.typed(at: .seconds(2), in: controllingAtActual) == .keep(expected))
+    #expect(type(&typing, at: .seconds(2), in: controllingAtActual) == .keep(expected))
     var late = PaneTyping()
     late.clicked(CGPoint(x: 0.5, y: 0.5), at: .seconds(1))
-    #expect(late.typed(at: .seconds(1) + ClickAim.within + .seconds(1), in: controllingAtActual) == nil)
+    #expect(type(&late, at: .seconds(1) + ClickAim.within + .seconds(1), in: controllingAtActual) == nil)
   }
 
-  @Test("focus is wanted while controlling at 100%, or at Fit with Zoom to Type on, and never while watching")
+  @Test("focus is wanted while input goes to the other Mac at 100%, or at Fit with Zoom to Type on, and never else")
   func wantsFocus() {
-    var watching = zooming(controllingAtActual)
-    watching.controlling = false
+    var away = zooming(controllingAtActual)
+    away.controlling = false
     #expect(PaneTyping.wantsFocus(controllingAtActual))
     #expect(!PaneTyping.wantsFocus(controllingAtFit))
     #expect(PaneTyping.wantsFocus(zooming(controllingAtFit)))
-    #expect(!PaneTyping.wantsFocus(watching))
+    #expect(!PaneTyping.wantsFocus(away))
   }
 }

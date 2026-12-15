@@ -21,6 +21,8 @@ final class PictureView: NSView {
   var onClick: (CGPoint) -> Void = { _ in }
   /// Told as the person moves what shows themselves, as the picture glides with the pointer at its edge.
   var onHandMove: () -> Void = {}
+  /// Told as the person's wheel or trackpad moves to scroll the other Mac, while input goes there.
+  var onScrollThere: () -> Void = {}
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -297,6 +299,9 @@ final class PictureView: NSView {
     // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
     if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
       sendPointer(at: convert(event.locationInWindow, from: nil))
+    }
+    if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
+      onScrollThere()
     }
     send(
       .scroll(
