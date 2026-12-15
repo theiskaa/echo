@@ -336,6 +336,7 @@ struct OffersTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
+    let fetches = HeldTransfers<Offered>(pause: ManualClock.never)
     let quiet = ManualClock()
     async let session: Void? = try? HostSession.run(
       host,
@@ -351,6 +352,7 @@ struct OffersTests {
       },
       ended: AsyncStream { _ in },
       told: { _ in },
+      fetches: fetches,
       files: big.source,
       paceWait: { _ in },
       quietWait: { try await quiet.sleep(for: $0) }
@@ -359,26 +361,56 @@ struct OffersTests {
     let offered = try await Self.offered(viewer)
     let stream = try await viewer.openFileStream()
     try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer = try await stream.next() else {
+    guard case .offer(let offer) = try await stream.next() else {
       Issue.record("no offer came")
       return
     }
     try await stream.send(.accept)
-    // Read, but never given credit back, so the sender comes to wait for it.
-    let ended = Mutex(false)
-    let reading = Task {
-      while (try? await stream.next()) != nil {}
-      ended.withLock { $0 = true }
+    // Read, but never given credit back, so the sender comes to wait for it: the cost of each message read, and the
+    // stream's end.
+    let costs = Recorder<Int>()
+    let ends = Recorder<Bool>()
+    async let reading: Void = {
+      while let message = try? await stream.next() {
+        costs.record(SideCredit.cost(of: message))
+      }
+      ends.record(true)
+    }()
+    // Credit runs out once the next piece at the starting pace wouldn't fit in what may sit unread.
+    let pace = SidePace()
+    let unread = min(pace.unread, FileCredit.window)
+    await eventually { costs.all.reduce(0, +) + Framing.headerSize + pace.piece > unread }
+    let held = costs.all.reduce(0, +)
+    // The watch looks six times in each quiet limit, and tells a wait quiet once it heard nothing for all six: five
+    // looks on, nothing more came and the stream still stands.
+    let look = FileSending.quietLimit / 6
+    for _ in 0..<5 {
+      await eventually { quiet.sleeping > 0 }
+      quiet.advance(by: look)
     }
-    // Only the session's quiet clock moves, a look at a time, as long as the sender takes to come to wait and then
-    // hear nothing for the limit.
-    while !ended.withLock({ $0 }) {
-      await eventually { quiet.sleeping > 0 || ended.withLock { $0 } }
-      quiet.advance(by: FileSending.quietLimit / 6)
+    await settle()
+    #expect(ends.all.isEmpty)
+    #expect(costs.all.reduce(0, +) == held)
+    // Within two looks more, the fetch is cut; if it isn't, the link is, so the read ends either way.
+    for _ in 0..<3 where ends.all.isEmpty && !Task.isCancelled {
+      await eventually { quiet.sleeping > 0 || !ends.all.isEmpty }
+      quiet.advance(by: look)
     }
-    await reading.value
-    #expect(ended.withLock { $0 })
+    await eventually { !ends.all.isEmpty }
+    if ends.all.isEmpty {
+      close()
+    }
+    await reading
+    #expect(ends.all == [true])
     await stream.end()
+    // Kept to be taken up: a resume of it is answered with where to go on from, not refused.
+    let resuming = try await viewer.openFileStream()
+    try await resuming.send(.resume(FileResume(offer: offer)))
+    // Nothing of it was held here, so the sender goes on from the start of the first item whatever the digest.
+    let nothing = FileDigest(InlineArray(repeating: 0))
+    try await resuming.send(.held(FileHeld(item: 0, offset: 0, digest: nothing)))
+    #expect(try await resuming.next() == .from(FileFrom(offset: 0)))
+    await resuming.end()
     close()
     _ = await session
   }
