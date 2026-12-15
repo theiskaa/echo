@@ -223,7 +223,15 @@ enum SettingsPresenter {
           symbol: "waveform.path.ecg"
         )
       ),
-      saveEnergy: nil
+      saveEnergy: (
+        SwitchRowState(
+          title: SettingsWords.saveEnergy,
+          detail: SettingsWords.saveEnergyDetail,
+          isOn: preferences.saveEnergy,
+          symbol: SettingsRowSymbols.saveEnergy
+        ),
+        SettingsWords.saveEnergyNote(frames: Int(SavingRule.modeCap.rawValue))
+      )
     )
   }
 

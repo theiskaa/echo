@@ -72,4 +72,10 @@ public struct StatsView: View {
       .padding()
       .background(.teal)
   }
+
+  #Preview("Stats on a Mac that saves") {
+    StatsView(state: StatsState(lines: PreviewStates.macSavingStats))
+      .padding()
+      .background(.teal)
+  }
 #endif

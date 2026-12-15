@@ -169,6 +169,24 @@ enum SettingsWords {
     localized: "Delay, frames, size and data over the picture.",
     comment: "Settings: under Show stats"
   )
+  static let saveEnergy = String(
+    localized: "Save Energy",
+    comment: "Settings switch, in Picture: lets Echo save while Low Power Mode or Low Data Mode is on"
+  )
+  static let saveEnergyDetail = String(
+    localized: "Fewer frames in Low Power Mode or Low Data Mode.",
+    comment: "Settings: under Save Energy"
+  )
+  static func saveEnergyNote(frames: Int) -> String {
+    String(
+      localized: """
+        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to \(frames) frames a second, and in Low \
+        Data Mode its sound takes less data. A warm Mac slows the picture either way.
+        """,
+      comment: "Settings: Picture footnote, under Save Energy; the number is the most frames a second"
+    )
+  }
+
   static let checksForUpdates = String(
     localized: "Check for updates automatically",
     comment: "Settings switch, in About"

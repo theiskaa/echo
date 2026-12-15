@@ -45,6 +45,14 @@
       ]
     )
 
+    /// The stats a Mac shows while controlling Studio in Low Power Mode, their last lines saying why it saves and how
+    /// much data the visit has used.
+    static var macSavingStats: [StatsLine] {
+      controlling.statsLines + [
+        StatsLine(label: "Saving", value: "Low Power Mode is on"), StatsLine(label: "This visit", value: "38 MB"),
+      ]
+    }
+
     static let ended = ViewerMessage(
       device: "macstudio",
       badge: ViewerBadge(symbol: "stop.fill", tone: .ended),

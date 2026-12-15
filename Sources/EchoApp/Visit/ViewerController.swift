@@ -5,10 +5,16 @@ import Foundation
 
 /// The main window's visits: a ``Visit`` on the window's card, given this Mac's name, certificate and paired Macs, the
 /// person's choices, the clipboard and the picture's pane. The app reads and drives the visit itself; what stays here
-/// is what only the Mac has: in a debug build, the hold on the links.
+/// is what only the Mac has: what this Mac saves while a visit is under way, and in a debug build, the hold on the
+/// links.
 final class ViewerController {
   /// Every visit in turn, on the window's card.
   let visit: Visit
+  /// What this Mac saves while it shows another, as its heat, Low Power Mode and network ask, and Save Energy lets it:
+  /// followed while a visit is under way, and told at once as Save Energy changes.
+  let saving: VisitSaving
+  // Whether a visit was under way when the visit last moved on.
+  private var wasUnderWay = false
   #if DEBUG
     // The stall the Debug menu makes on the links dialled so far, and the end of the hold under way.
     private let fault: LinkFault
@@ -26,6 +32,8 @@ final class ViewerController {
   ///   - dial: How each link is reached: Echo's port at the Mac's address, or a debug build's relay, unless a test says
   ///     otherwise.
   ///   - now: The time now, for when a Mac was last opened; the real clock unless given.
+  ///   - signals: This Mac's heat, Low Power Mode and network; its own unless a test says otherwise.
+  ///   - clock: What the visit's waits and the heat's steps are timed on; the real clock unless given.
   ///   - asks: What a visit asks of the app around it.
   init(
     thisMac: ThisMac,
@@ -34,6 +42,8 @@ final class ViewerController {
     arriving: @escaping () -> ArrivalFolder = { .refusing },
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     now: @escaping () -> Date = { .now },
+    signals: DeviceSignals = .mac,
+    clock: any Clock<Duration> = ContinuousClock(),
     asks: ViewerAsks
   ) {
     #if DEBUG
@@ -47,6 +57,17 @@ final class ViewerController {
     #else
       let dialling = dial
     #endif
+    // Made before the visit, whose facts read it. A Mac keeps its display awake itself while the picture shows, so it
+    // gives no quiet times, and it stands on a desk or a lap, so it acts on its heat as the system reads it.
+    let saving = VisitSaving(
+      signals: signals,
+      quiet: nil,
+      heatAhead: 0,
+      saveEnergy: { preferences.saveEnergy },
+      clock: clock,
+      elapsed: clock.elapsed()
+    )
+    self.saving = saving
     let visit = Visit(
       front: VisitFront(
         identity: thisMac.identity,
@@ -57,7 +78,8 @@ final class ViewerController {
             here: .mac,
             looks: preferences.looks,
             showsStats: preferences.showStats,
-            shortcut: preferences.controlShortcut
+            shortcut: preferences.controlShortcut,
+            saving: Self.shown(saving.shown)
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = now() },
@@ -72,9 +94,43 @@ final class ViewerController {
         changed: { asks.changed() },
         firstPicture: nil,
         soundOutput: .live
-      )
+      ),
+      clock: clock
     )
     self.visit = visit
+    saving.visit = visit
+    follow { [weak visit] in
+      visit?.shown.map { !$0.ended } ?? false
+    } apply: { [weak self] underWay in
+      self?.visitMoved(underWay: underWay)
+    }
+    // Save Energy, turned on or off in Settings, acts at once.
+    follow {
+      preferences.saveEnergy
+    } apply: { [saving] _ in
+      saving.save()
+    }
+  }
+
+  /// What the visit shows of what this Mac saves: the stats card's lines, why it saves and the data the visit used, and
+  /// no note on the picture, as Settings says what Save Energy does and the stats why it saves.
+  ///
+  /// - Parameter saving: What this Mac saves.
+  /// - Returns: What the visit shows of it.
+  static func shown(_ saving: SavingShown) -> SavingShown {
+    var shown = saving
+    shown.note = nil
+    return shown
+  }
+
+  // This Mac's signals are followed from a visit's start until it ends, and not between visits.
+  private func visitMoved(underWay: Bool) {
+    if wasUnderWay, !underWay {
+      saving.stop()
+    } else if underWay, !wasUnderWay {
+      saving.follow()
+    }
+    wasUnderWay = underWay
   }
 
   #if DEBUG

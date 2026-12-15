@@ -4,6 +4,7 @@ import EchoFront
 struct PreferenceValues: Equatable {
   var newMacsControl: Bool
   var showStats: Bool
+  var saveEnergy: Bool
   var systemShortcuts: Bool
   var checksForUpdates: Bool
   var controlShortcut: ControlShortcut
