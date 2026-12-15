@@ -19,6 +19,8 @@ public struct ViewerOverlay: View {
   let drawsRing: Bool
   /// How far above the picture's foot the corner card's top stands, where the card is measured.
   let cardTop: CGFloat?
+  /// Told where the stats stand on the picture as they show and as they change; nobody unless said.
+  let statsPlaced: (CGRect?) -> Void
 
   /// Creates the overlay.
   ///
@@ -31,6 +33,7 @@ public struct ViewerOverlay: View {
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
   ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
   ///     where it stands on a Mac.
+  ///   - statsPlaced: Told where the stats stand on the picture, and nil once they go; nobody unless said.
   public init(
     state: ViewerChromeState,
     showsControlNote: Bool,
@@ -38,7 +41,8 @@ public struct ViewerOverlay: View {
     footInset: CGFloat = 0,
     headInset: CGFloat = 0,
     drawsRing: Bool = true,
-    cardTop: CGFloat? = nil
+    cardTop: CGFloat? = nil,
+    statsPlaced: @escaping (CGRect?) -> Void = { _ in }
   ) {
     self.state = state
     self.showsControlNote = showsControlNote
@@ -47,6 +51,7 @@ public struct ViewerOverlay: View {
     self.headInset = headInset
     self.drawsRing = drawsRing
     self.cardTop = cardTop
+    self.statsPlaced = statsPlaced
   }
 
   // The ring coming in at once with control, never holding it back, as control starts at once; going out quicker.
@@ -104,6 +109,7 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.noteRaised)
     .animation(Motion.strong(Motion.crossFade), value: state.note)
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
+    .coordinateSpace(.named(ViewerOverlay.space))
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
   }
@@ -173,12 +179,21 @@ public struct ViewerOverlay: View {
       }
       .padding(.top, headInset)
       .transition(.opacity)
+      .onDisappear { statsPlaced(nil) }
     }
   }
 
   private func stats(columns: Int) -> some View {
     StatsView(state: StatsState(lines: state.statsLines), columns: columns)
+      .onGeometryChange(for: CGRect.self) { proxy in
+        proxy.frame(in: .named(ViewerOverlay.space))
+      } action: { frame in
+        statsPlaced(frame)
+      }
   }
+
+  // The overlay's own space, the picture's, in which the stats tell where they stand.
+  private nonisolated static let space = "ViewerOverlay"
 
   // Reconnecting's chip, and the line under it once there is one.
   private func paused(_ reconnecting: String) -> some View {

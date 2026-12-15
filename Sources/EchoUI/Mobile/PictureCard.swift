@@ -21,8 +21,10 @@ import SwiftUI
 /// control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while
 /// watching moves only the picture. Watching and controlling switch as one springy move, felt once for each switch the
 /// person makes. The speaker stands at the picture's top right (``SoundButton``), taking its own press. The Mac's files
-/// card stands at the picture's foot, as on a Mac (``CornerCardCorner``), in the corner the pad's leaves free
-/// (``CornerCardLayout/side(besideRail:leftHanded:)``), with the notes and the line risen over it. iOS's own, as
+/// card stands at the picture's foot, as on a Mac (``CornerCardCorner``), in the corner the pad's leaves free and in
+/// the room the speaker, the stats and the pad's corner leave it (``CornerCardPlacement``), its words shorter where
+/// they don't fit there, with the notes, the line, the stats on its side and the lesson's card risen over it. iOS's
+/// own, as
 /// the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits it and what is
 /// over it are the Mac's.
 struct PictureCard<Picture: View>: View {
@@ -51,6 +53,9 @@ struct PictureCard<Picture: View>: View {
   @ViewBuilder let picture: Picture
   // The files card's height as it last showed, which the notes over it rise above.
   @State private var cardHeight: CGFloat = .zero
+  // Where the stats stand on the picture, while they show, which the files card stands clear of.
+  @State private var statsFrame: CGRect?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     GeometryReader { room in
@@ -86,7 +91,8 @@ struct PictureCard<Picture: View>: View {
               lesson,
               place: TrackpadLessonLayout.place(pad: deck),
               picture: shown(lifted(frame)),
-              room: room.size
+              room: room.size,
+              foot: hintFoot(frame)
             )
             .transition(lessonFade)
           }
@@ -122,7 +128,8 @@ struct PictureCard<Picture: View>: View {
     _ lesson: TrackpadLessonState,
     place: TrackpadLessonLayout.Place,
     picture: CGRect,
-    room: CGSize
+    room: CGSize,
+    foot: CGFloat
   ) -> some View {
     switch place {
     case .pad(let pad):
@@ -130,7 +137,7 @@ struct PictureCard<Picture: View>: View {
         .frame(width: pad.width, height: pad.height)
         .offset(x: pad.minX, y: pad.minY)
     case .card:
-      let card = TrackpadLessonLayout.card(picture: picture, in: room, foot: MainLayout.hintBottom + footCover)
+      let card = TrackpadLessonLayout.card(picture: picture, in: room, foot: foot + footCover)
       TrackpadLessonView(lesson: lesson, look: .card, skip: skipLesson)
         .frame(width: card.width, height: card.height, alignment: .bottom)
         .offset(x: card.minX, y: card.minY)
@@ -175,8 +182,10 @@ struct PictureCard<Picture: View>: View {
             footInset: state.footCover,
             headInset: coveredTop(frame),
             drawsRing: false,
-            cardTop: cardTop
-          )
+            cardTop: cardTop(frame)
+          ) {
+            statsFrame = $0
+          }
           .clipShape(shape)
         }
       }
@@ -189,38 +198,73 @@ struct PictureCard<Picture: View>: View {
             .transition(.opacity)
         }
       }
-      .overlay(alignment: cardSide == .leading ? .bottomLeading : .bottomTrailing) {
+      .overlay(alignment: cardCorner(placement(frame))) {
         if let state {
-          CornerCardCorner(state: state.chrome.transfer, side: cardSide, primary: bring, cancel: cancelTransfer) {
+          let placed = placement(frame)
+          CornerCardCorner(
+            state: state.chrome.transfer,
+            side: placed.side,
+            atTop: placed.atTop,
+            fit: placed.fit(at: typeSize),
+            primary: bring,
+            cancel: cancelTransfer
+          ) {
             cardHeight = $0
           }
-          .frame(maxWidth: CornerCardLayout.width)
+          .frame(width: placed.room.width, height: placed.room.height)
           .padding(CornerCardLayout.inset)
-          .padding(.bottom, footCover)
+          .padding(placed.atTop ? .top : .bottom, placed.atTop ? coveredTop(frame) : footCover + placed.raise)
         }
       }
       .overlay(alignment: .bottom) {
         if state?.lesson == nil, let hint = state?.hint {
           ControlHint.played(hint)
-            .padding(.bottom, hintFoot + footCover)
+            .padding(.bottom, hintFoot(frame) + footCover)
         }
       }
       .position(x: frame.midX, y: frame.midY - lift)
   }
 
-  // The bottom corner the files card stands in: the one the pad's corner leaves free.
-  private var cardSide: HorizontalEdge {
-    CornerCardLayout.side(besideRail: besideRail, leftHanded: state?.padPlaces.leftHanded ?? false)
+  // Where the files card stands on the picture at `frame`, and the room it has there.
+  private func placement(_ frame: CGRect) -> CornerCardPlacement {
+    CornerCardPlacement.place(
+      picture: frame.size,
+      foot: footCover,
+      head: coveredTop(frame),
+      besideRail: besideRail,
+      leftHanded: state?.padPlaces.leftHanded ?? false,
+      padCorner: padPlaces != nil,
+      stats: state?.chrome.statsLines.isEmpty == false ? statsFrame : nil
+    )
   }
 
-  // How far above the picture's foot the files card's top stands, once it is measured.
-  private var cardTop: CGFloat? {
-    cardHeight > .zero ? CornerCardLayout.inset + cardHeight : nil
+  // The corner of the picture the files card stands in.
+  private func cardCorner(_ placed: CornerCardPlacement) -> Alignment {
+    switch (placed.side, placed.atTop) {
+    case (.leading, false): .bottomLeading
+    case (.trailing, false): .bottomTrailing
+    case (.leading, true): .topLeading
+    case (.trailing, true): .topTrailing
+    }
   }
 
-  // How far above what covers the picture's foot the line plays: over the files card while it shows.
-  private var hintFoot: CGFloat {
-    state?.chrome.noteRaised == true ? CornerCardLayout.overCard(top: cardTop) : MainLayout.hintBottom
+  // How far above the foot of the picture at `frame` the files card's top stands, while it shows at the foot and once
+  // it is measured.
+  private func cardTop(_ frame: CGRect) -> CGFloat? {
+    let placed = placement(frame)
+    guard state?.chrome.transfer != nil, cardHeight > .zero, !placed.atTop else {
+      return nil
+    }
+    return CornerCardLayout.inset + placed.raise + cardHeight
+  }
+
+  // How far above what covers the foot of the picture at `frame` the line and the lesson's card stand: over the files
+  // card while it shows there.
+  private func hintFoot(_ frame: CGRect) -> CGFloat {
+    guard let top = cardTop(frame) else {
+      return MainLayout.hintBottom
+    }
+    return CornerCardLayout.overCard(top: top)
   }
 
   // The trackpad's lesson fades as it comes and goes, on an animation of its own, as nothing else animates the state

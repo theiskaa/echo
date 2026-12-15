@@ -9,48 +9,77 @@ public struct CornerCard: View {
   let state: CornerCardState
   let primary: () -> Void
   let cancel: () -> Void
+  let fit: CornerCardFit
 
   /// Creates the card.
   ///
   /// - Parameters:
   ///   - state: What it shows.
+  ///   - fit: How it fits the room it is given (``CornerCardFit``); whole unless said.
   ///   - primary: Called when the person clicks its action.
   ///   - cancel: Called when the person cancels or dismisses it.
-  public init(state: CornerCardState, primary: @escaping () -> Void, cancel: @escaping () -> Void) {
+  public init(
+    state: CornerCardState,
+    fit: CornerCardFit = .whole,
+    primary: @escaping () -> Void,
+    cancel: @escaping () -> Void
+  ) {
     self.state = state
+    self.fit = fit
     self.primary = primary
     self.cancel = cancel
   }
 
   /// The view's content.
   public var body: some View {
-    HStack(spacing: Spacing.s) {
-      // A new message replaces the words whole, fading over the last; progress within one changes in place.
-      ZStack(alignment: .leading) {
-        words
-          .id(state.line)
-          .transition(.opacity)
-      }
-      if let action = state.action {
-        Button(action, action: primary)
-          .buttonStyle(.capsule(.quietDefault, .small))
-          .fixedSize(horizontal: true, vertical: false)
-      }
-      if let cancel = state.cancel {
-        Button {
-          self.cancel()
-        } label: {
-          Image(systemName: "xmark")
-            .font(Typography.small.weight(.semibold))
-            .foregroundStyle(.secondary)
+    Group {
+      if fit.stacked {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+          changing
+          HStack(spacing: Spacing.s) {
+            Spacer(minLength: .zero)
+            buttons
+          }
         }
-        .buttonStyle(.circle(.quiet, .small))
-        .help(cancel)
-        .accessibilityLabel(cancel)
+      } else {
+        HStack(spacing: Spacing.s) {
+          changing
+          buttons
+        }
       }
     }
     .padding(CornerCardLayout.padding)
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.cornerCard, style: .continuous))
+    .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
+  }
+
+  // A new message replaces the words whole, fading over the last; progress within one changes in place.
+  private var changing: some View {
+    ZStack(alignment: .leading) {
+      words
+        .id(state.line)
+        .transition(.opacity)
+    }
+  }
+
+  @ViewBuilder private var buttons: some View {
+    if let action = state.action {
+      Button(action, action: primary)
+        .buttonStyle(.capsule(.quietDefault, .small))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+    if let cancel = state.cancel {
+      Button {
+        self.cancel()
+      } label: {
+        Image(systemName: "xmark")
+          .font(Typography.small.weight(.semibold))
+          .foregroundStyle(.secondary)
+      }
+      .buttonStyle(.circle(.quiet, .small))
+      .help(cancel)
+      .accessibilityLabel(cancel)
+    }
   }
 
   private var words: some View {
@@ -62,8 +91,8 @@ public struct CornerCard: View {
         Text(state.line)
           .font(Typography.callout.weight(.semibold))
           .foregroundStyle(.primary)
-          .lineLimit(state.lineLimit)
-        if let detail = state.detail {
+          .lineLimit(fit.short ? 1 : state.lineLimit)
+        if let detail = state.detail, !fit.short {
           Text(detail)
             .font(Typography.small)
             .foregroundStyle(.secondary)

@@ -16,6 +16,14 @@ public enum CornerCardLayout {
   public static let lines = 2
   /// The gap between the card's top and a note that rises over it.
   static let noteGap = Spacing.s
+  /// The least width a card keeps its buttons beside its words in, under which they go under them.
+  static let besideWidth: CGFloat = 260
+  /// The least width a card beside the pad's corner keeps, under which it stands over the corner instead.
+  static let leastWidth: CGFloat = 220
+  /// The least room a card shortened to one line takes, under which it stands elsewhere.
+  static let leastHeight: CGFloat = 44
+  /// The largest text a card shortened to fit a small room shows, past which its words would leave no room again.
+  static let shortLargestText = DynamicTypeSize.xxxLarge
 
   /// How far above the foot of the picture a note over the card stands: a gap over the card's top where the card is
   /// measured, else where the card stands on a Mac (``ViewerLayout/noteOverCard``).
