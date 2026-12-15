@@ -54,9 +54,11 @@ final class PaneInput {
   private(set) var controlling = false
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
-  /// would carry it, so none goes (``send(letter:code:modifiers:)``).
+  /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on
+  /// with nothing pressed, and a command goes with it on, as a Mac's own ⌘Z undoes with Caps Lock on and leaves it on.
   var holdsKeys: Bool {
-    !sentDown.isEmpty
+    !sentDown.subtracting([KeyCode.capsLock])
+      .isEmpty
   }
 
   /// Creates the routing for `picture`.
@@ -149,11 +151,13 @@ final class PaneInput {
   ///   - code: The key pressed where it has no letter.
   ///   - modifiers: The modifiers it goes with.
   func send(letter: Character?, code: UInt16, modifiers: Modifiers) {
-    guard controlling, let input, sentDown.isEmpty else {
+    guard controlling, let input, !holdsKeys else {
       return
     }
     repeater.stop()
-    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers) {
+    // Caps Lock switched on there stays on after the command.
+    let staying: Modifiers = sentDown.contains(KeyCode.capsLock) ? .capsLock : []
+    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers, staying: staying) {
       input.input(message)
     }
   }

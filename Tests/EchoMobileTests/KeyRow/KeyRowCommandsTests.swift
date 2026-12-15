@@ -1,9 +1,9 @@
 import CoreGraphics
-import EchoUI
 import EchoWire
 import Testing
 
 @testable import EchoMobile
+@testable import EchoUI
 
 struct KeyRowCommandsTests {
   private let landing = CGPoint(x: 200, y: 20)
@@ -187,5 +187,57 @@ struct KeyRowCommandsTests {
     row.showPanel()
     _ = row.hidden(held: [])
     #expect(row.panel == nil)
+  }
+
+  // A scrolling middle's touch on ⌘, as its key's button and slide tell it, played into the row: each told at `time`.
+  private func play(_ events: [KeyRowEvent], on row: inout KeyRowPresses, at time: Duration) {
+    for event in events {
+      switch event {
+      case .landed(let key): row.landed(key, at: time)
+      case .press(let key): _ = row.press(key, at: time, held: [])
+      case .moved(let key, let point): row.moved(key, to: point)
+      case .lift(let key): _ = row.lift(key, at: time, held: [])
+      case .cancel(let key): _ = row.cancel(key, held: [])
+      default: break
+      }
+    }
+  }
+
+  @Test("⌘ in a scrolling middle whose finger moved past a tap's slack before its hold opens no panel")
+  func scrollingDriftOpensNoPanel() {
+    var touch = KeyRowTouch()
+    var row = KeyRowPresses()
+    play(touch.land(.command, moving: false, cut: false), on: &row, at: .zero)
+    let drifted = CGPoint(x: landing.x + StageGesture.holdSlack + 1, y: landing.y)
+    play(touch.slide(.command, .held(landing: landing, now: drifted)), on: &row, at: KeyRowLayout.hold)
+    #expect(row.panelDue == nil)
+    #expect(row.modifiers == .command)
+  }
+
+  @Test("⌘ held still in a scrolling middle slides to the command where it lifts, leaving ⌘ off, in either order")
+  func scrollingSlideChooses() {
+    for buttonFirst in [true, false] {
+      var touch = KeyRowTouch()
+      var row = KeyRowPresses()
+      play(touch.land(.command, moving: false, cut: false), on: &row, at: .zero)
+      play(touch.slide(.command, .held(landing: landing, now: landing)), on: &row, at: KeyRowLayout.hold)
+      #expect(row.panelDue == CommandPanel.hold)
+      _ = row.openPanel(at: CommandPanel.hold, held: [])
+      row.panelLaidOut(frames)
+      play(touch.end(.command, panel: true), on: &row, at: .seconds(1))
+      play(touch.slide(.command, .moved(CGPoint(x: 40, y: -60))), on: &row, at: .seconds(1))
+      #expect(row.shown.under == .undo)
+      if buttonFirst {
+        play(touch.lift(.command, moving: false, cut: false).events, on: &row, at: .seconds(1))
+      }
+      play(touch.slide(.command, .lifted(CGPoint(x: 140, y: -60))), on: &row, at: .seconds(1))
+      if !buttonFirst {
+        play(touch.lift(.command, moving: false, cut: false).events, on: &row, at: .seconds(1))
+      }
+      #expect(row.takeCommand() == .redo)
+      #expect(row.panel == nil)
+      #expect(row.shown.latches[.command] == .off)
+      #expect(row.modifiers.isEmpty)
+    }
   }
 }

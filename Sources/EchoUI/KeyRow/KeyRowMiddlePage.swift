@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A page of the keys row's middle where its keys don't all show, the person's keys or the shortcut keys, on the
 /// middle's glass (``KeyRowMiddle``): its keys, each one cell wide as on the other cards, scroll sideways and rest on
-/// whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and its presses waiting (``KeyRowTouch``). The
+/// whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and its presses waiting (``KeyRowTouch``); it
+/// stands still under a finger that held ⌘ until the panel of the Mac's commands opened, which slides to one. The
 /// person's page comes back where it rested, and slides once toward its keys waiting the first time it scrolls.
 struct KeyRowMiddlePage: View {
   /// Its keys, in order.
@@ -39,6 +40,8 @@ struct KeyRowMiddlePage: View {
     .scrollPosition($position, anchor: .leading)
     .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
     .scrollIndicators(.hidden)
+    // While the panel of the Mac's commands is open, the finger held on ⌘ here slides to a command, not the keys.
+    .scrollDisabled(state.panel != nil && touch.slides)
     .onScrollGeometryChange(for: CGFloat.self) { geometry in
       geometry.contentOffset.x
     } action: { _, now in
@@ -74,7 +77,11 @@ struct KeyRowMiddlePage: View {
         }
       },
       end: { key in
-        touch.end(key)
+        touch.end(key, panel: state.panel != nil)
+          .forEach(send)
+      },
+      slide: { key, change in
+        touch.slide(key, change)
           .forEach(send)
       }
     )

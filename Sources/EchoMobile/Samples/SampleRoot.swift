@@ -65,6 +65,7 @@
         pane?.room(room)
       }
       .environment(\.livePinch, pane?.livePinch)
+      .modifier(KeyRowSliding())
       .background(alignment: .topLeading) {
         if sample.keyboard == "YES" {
           KeyboardProbe()

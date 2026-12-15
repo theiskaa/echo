@@ -321,6 +321,45 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("Caps Lock switched on is no key held, so a command from the menu named for the Mac goes")
+  func capsLockIsNoKeyHeld() throws {
+    let (routing, recorder, _) = try controlling()
+    routing.caught(try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock)), isPaste: false)
+    #expect(!routing.holdsKeys)
+    let sent = recorder.all.count
+    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    let undo = Array(recorder.all.dropFirst(sent))
+    #expect(undo.first == .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))))
+    #expect(undo.contains(.text(try #require(TypedText("z")))))
+    let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: [.shift, .capsLock]))
+    routing.caught(shift, isPaste: false)
+    #expect(routing.holdsKeys)
+    routing.end()
+  }
+
+  @Test("a command from the menu named for the Mac leaves its Caps Lock on, and switching it off and on still goes")
+  func capsLockStaysOnThere() throws {
+    let (routing, recorder, _) = try controlling()
+    let on = try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock))
+    routing.caught(on, isPaste: false)
+    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    var mac = InputState()
+    for message in recorder.all {
+      mac.note(message)
+    }
+    #expect(mac.modifiers == .capsLock)
+    #expect(mac.held.keys == [KeyCode.capsLock])
+    routing.caught(try #require(Key(code: KeyCode.capsLock, down: false, modifiers: [])), isPaste: false)
+    mac.note(try #require(recorder.all.last))
+    #expect(mac.modifiers.isEmpty)
+    #expect(mac.held.keys.isEmpty)
+    routing.caught(on, isPaste: false)
+    mac.note(try #require(recorder.all.last))
+    #expect(mac.modifiers == .capsLock)
+    #expect(mac.held.keys == [KeyCode.capsLock])
+    routing.end()
+  }
+
   @Test("⌘W held on a Mac viewer goes once, never repeating to close one window after another, while ⇧→ repeats")
   func commandHeldGoesOnce() async throws {
     let (routing, recorder, clock) = try controlling()
