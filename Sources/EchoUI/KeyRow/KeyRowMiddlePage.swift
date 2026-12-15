@@ -40,8 +40,8 @@ struct KeyRowMiddlePage: View {
     .scrollPosition($position, anchor: .leading)
     .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
     .scrollIndicators(.hidden)
-    // While the panel of the Mac's commands is open, a finger holding a key here slides to a command, not the keys.
-    .scrollDisabled(state.panel != nil && touch.holds)
+    // While the panel of the Mac's commands is open, the finger held on ⌘ here slides to a command, not the keys.
+    .scrollDisabled(state.panel != nil && touch.slides)
     .onScrollGeometryChange(for: CGFloat.self) { geometry in
       geometry.contentOffset.x
     } action: { _, now in
@@ -77,15 +77,11 @@ struct KeyRowMiddlePage: View {
         }
       },
       end: { key in
-        touch.end(key)
+        touch.end(key, panel: state.panel != nil)
           .forEach(send)
       },
-      slide: { key, point in
-        touch.slide(key, to: point, panel: state.panel != nil)
-          .forEach(send)
-      },
-      slid: { key, lifted in
-        touch.slid(key, lifted: lifted)
+      slide: { key, change in
+        touch.slide(key, change)
           .forEach(send)
       }
     )

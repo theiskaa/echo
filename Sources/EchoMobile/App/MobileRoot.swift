@@ -91,6 +91,7 @@ struct MobileRoot: View {
           #endif
         }
         .environment(\.livePinch, controller.stage?.pane.livePinch)
+        .modifier(KeyRowSliding())
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))
         #if os(iOS)
           .onInteractiveResizeChange { controller.stage?.pane.resizing($0) }

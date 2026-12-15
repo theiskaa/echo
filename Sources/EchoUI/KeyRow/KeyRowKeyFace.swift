@@ -8,8 +8,8 @@ import SwiftUI
 /// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
 /// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
 /// the lift as its action. On ⌘ the finger is told as it moves, so a hold that opened the Mac's commands can slide to
-/// one, and its action shows them: in a middle that scrolls by a slide beside its button, which goes on past the
-/// button's edge and tells the lift wherever the finger lifts.
+/// one, and its action shows them: in a middle that scrolls by the device's slide beside its button
+/// (``KeyRowSlideFeed``), which also times its hold and tells the lift wherever the finger lifts.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -29,6 +29,7 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
   @Environment(\.keysPageHidden) private var pageHidden
+  @Environment(\.keyRowSlideFeed) private var device
 
   var body: some View {
     pressable
@@ -80,12 +81,13 @@ struct KeyRowKeyFace: View {
         }
       }
       .task(id: waitPressed) {
-        guard waitPressed, await hold.lasts() else {
+        // A key the device's slide meets is held as the slide says.
+        guard waitPressed, slideFeed == nil, await hold.lasts() else {
           return
         }
         waiting.stay(cap.key)
       }
-      .modifier(KeyRowSlides(cap: cap, hold: hold.length, waiting: waiting))
+      .modifier(KeyRowSlides(feed: slideFeed) { change in waiting.slide(cap.key, change) })
     } else {
       filled
         .gesture(press)
@@ -106,6 +108,11 @@ struct KeyRowKeyFace: View {
   // The round highlight's width: as the key's height grows, so does it.
   private var circle: CGFloat {
     KeyRowFit.highlight(key: height)
+  }
+
+  // Where the device's slide meets the key, on ⌘ alone.
+  private var slideFeed: KeyRowSlideFeed? {
+    cap.commands == nil ? nil : device
   }
 
   // Whether a finger is on it now.

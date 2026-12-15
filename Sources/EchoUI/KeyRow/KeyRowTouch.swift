@@ -9,10 +9,11 @@ import SwiftUI
 /// however long it stays. Holding never keeps the middle still: a finger that moves past the scroll's slop, rested or
 /// not, scrolls it, and the scroll taking a touch sends nothing, or the up of a key it put down, never a tap. One that
 /// lands while the middle still moves only stops it, and one on a key cut at the edge only brings that key into view at
-/// the lift. Once a hold of ⌘ has opened the panel of the Mac's commands, the finger slides to one as it does where the
-/// row fits: the middle stands still under it, the key's slide tells where it is and its lift, and the key's button,
-/// which lets go of a finger that leaves it, tells nothing more. Pure: the scroll view decides what is a scroll, and
-/// this what is a press.
+/// the lift. On ⌘ the device's slide beside the key's button (``KeyRowSlideFeed``) times the hold from the landing and,
+/// once it is held, has the touch: it tells where the finger landed and is, so only a still hold opens the panel of the
+/// Mac's commands, and where it lifts, so the lift picks the command under it. Until the panel opens the scroll can
+/// still take the touch from the button; once it is open the middle stands still, and the button, which lets go of a
+/// finger that leaves it, tells nothing more. Pure: the scroll view decides what is a scroll, and this what is a press.
 struct KeyRowTouch: Equatable {
   /// What a key's touch is now.
   enum Phase: Equatable {
@@ -24,11 +25,10 @@ struct KeyRowTouch: Equatable {
     case stopping
     /// The finger landed on the key cut at the edge, which it brings into view at the lift.
     case cut
-    /// The finger held the key until the panel of the Mac's commands opened, and slides to one: the key's slide tells
-    /// where it is and its lift. Whether the key's button still has the finger, as it lets go of one that leaves it.
-    case sliding(button: Bool)
-    /// The slide told how the touch ended, and the key's button, which still has the finger, tells nothing as it lets
-    /// go.
+    /// The finger stayed for the hold its slide timed, so the key is down and the slide has the touch. Whether the
+    /// key's button told its lift already, which then tells nothing more.
+    case sliding(lifted: Bool)
+    /// The slide told how the touch ended, and the key's button's lift, still to come, tells nothing.
     case slid
   }
 
@@ -43,6 +43,10 @@ struct KeyRowTouch: Equatable {
   ///   - cut: Whether the key shows only in part, cut at the edge.
   /// - Returns: What the row sends.
   mutating func land(_ key: KeyRowKey, moving: Bool, cut: Bool) -> [KeyRowEvent] {
+    // A finger sliding from the key back onto it is no landing: its slide still has it.
+    if case .sliding = phases[key] {
+      return []
+    }
     let phase = Self.phase(moving: moving, cut: cut)
     phases[key] = phase
     return phase == .waiting ? [.landed(key)] : []
@@ -61,52 +65,42 @@ struct KeyRowTouch: Equatable {
     return [.press(key)]
   }
 
-  /// Whether a finger holds a key down, or slides to a command from one, which the middle stands still for while the
-  /// panel of the Mac's commands is open, so the finger can slide onto it.
-  var holds: Bool {
+  /// Whether a finger on ⌘ has its slide, which the middle stands still for while the panel of the Mac's commands is
+  /// open, so the finger can slide onto a command.
+  var slides: Bool {
     phases.values.contains { phase in
-      switch phase {
-      case .held, .sliding: true
-      case .waiting, .stopping, .cut, .slid: false
+      if case .sliding = phase {
+        return true
       }
+      return false
     }
   }
 
-  /// The finger on a key moved, as the key's slide tells: on a key it holds down, where it is goes, so a hold of ⌘ that
-  /// opened the panel of the Mac's commands can slide to one, and once the panel is open the slide has the finger.
+  /// The key's slide told a change: the hold, from the landing, puts the key down and gives the slide the touch, which
+  /// tells where the finger landed and where it is, so a finger that moved since it landed is no still hold; then where
+  /// it moves; then where it lifts, which picks the command under it, or the system taking it, which picks none. A
+  /// touch the scroll took, or a key not waiting, has nothing to tell.
   ///
   /// - Parameters:
   ///   - key: The key.
-  ///   - point: Where the finger is, in the row's room.
-  ///   - panel: Whether the panel of the Mac's commands is open.
+  ///   - change: What the slide told.
   /// - Returns: What the row sends.
-  mutating func slide(_ key: KeyRowKey, to point: CGPoint, panel: Bool) -> [KeyRowEvent] {
-    switch phases[key] {
-    case .held:
-      if panel {
-        phases[key] = .sliding(button: true)
-      }
+  mutating func slide(_ key: KeyRowKey, _ change: KeyRowSlideChange) -> [KeyRowEvent] {
+    switch (phases[key], change) {
+    case (.waiting, .held(let landing, let now)):
+      phases[key] = .sliding(lifted: false)
+      return [.press(key), .moved(key, landing), .moved(key, now)]
+    case (.sliding, .moved(let point)):
       return [.moved(key, point)]
-    case .sliding:
-      return [.moved(key, point)]
-    case .waiting, .stopping, .cut, .slid, nil:
+    case (.sliding(let lifted), .lifted(let point)):
+      phases[key] = lifted ? nil : .slid
+      return [.moved(key, point), .lift(key)]
+    case (.sliding(let lifted), .taken):
+      phases[key] = lifted ? nil : .slid
+      return [.cancel(key)]
+    default:
       return []
     }
-  }
-
-  /// The key's slide ended: a finger sliding to a command lifted, which picks the command under it, or the system took
-  /// it, which picks none.
-  ///
-  /// - Parameters:
-  ///   - key: The key.
-  ///   - lifted: Whether the finger lifted, rather than being taken.
-  /// - Returns: What the row sends.
-  mutating func slid(_ key: KeyRowKey, lifted: Bool) -> [KeyRowEvent] {
-    guard case .sliding(let button) = phases[key] else {
-      return []
-    }
-    phases[key] = button ? .slid : nil
-    return [lifted ? .lift(key) : .cancel(key)]
   }
 
   /// The finger on a key lifted on it: a tap goes down and up, a hold comes up. A lift whose landing wasn't seen is
@@ -124,29 +118,38 @@ struct KeyRowTouch: Equatable {
     case .cut: ([], key)
     case .stopping, .slid: ([], nil)
     case .sliding:
-      // The slide tells the lift.
-      (letGo(key), nil)
+      // The slide tells the lift, where the finger lifts.
+      liftedFirst(key)
     }
   }
 
-  /// The touch on a key ended with no lift on it: the scroll took it, or the system. A key it put down comes up, and a
-  /// key still waiting is let go of, never pressed.
+  /// The touch on a key ended with no lift: the scroll took it, or the system. A key it put down comes up, and a key
+  /// still waiting is let go of, never pressed. Once the panel of the Mac's commands is open, or the button's lift
+  /// came, a touch its slide has goes on: the slide tells its end.
   ///
+  /// - Parameters:
+  ///   - key: The key.
+  ///   - panel: Whether the panel of the Mac's commands is open.
   /// - Returns: What the row sends.
-  mutating func end(_ key: KeyRowKey) -> [KeyRowEvent] {
-    switch phases.removeValue(forKey: key) {
-    case .waiting, .held: [.cancel(key)]
-    case .stopping, .cut, .slid, nil: []
-    case .sliding:
-      // The slide still has the finger, and tells its end.
-      letGo(key)
+  mutating func end(_ key: KeyRowKey, panel: Bool = false) -> [KeyRowEvent] {
+    switch phases[key] {
+    case .slid:
+      return []
+    case .sliding(let lifted) where panel || lifted:
+      return []
+    case .waiting, .held, .sliding:
+      phases[key] = nil
+      return [.cancel(key)]
+    case .stopping, .cut, nil:
+      phases[key] = nil
+      return []
     }
   }
 
-  // The key's button let go of the finger sliding from it, which its slide still has.
-  private mutating func letGo(_ key: KeyRowKey) -> [KeyRowEvent] {
-    phases[key] = .sliding(button: false)
-    return []
+  // The key's button told the lift of a touch its slide has, which tells it in turn.
+  private mutating func liftedFirst(_ key: KeyRowKey) -> (events: [KeyRowEvent], reveal: KeyRowKey?) {
+    phases[key] = .sliding(lifted: true)
+    return ([], nil)
   }
 
   // What a touch landing now is.
