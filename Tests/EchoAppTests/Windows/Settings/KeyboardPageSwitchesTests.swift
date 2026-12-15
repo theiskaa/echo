@@ -9,9 +9,10 @@ import Testing
 /// The Keyboard page's switches, clicked as a person clicks them: each switch the page shows sends its own event once.
 @MainActor
 struct KeyboardPageSwitchesTests {
-  @Test("the Mac's Keyboard sends system shortcuts, then Zoom to Type, once each, which the person's choices take")
+  @Test("the Mac's Keyboard sends system shortcuts, then Zoom to Type, once each, which Settings keeps")
   func macSwitches() throws {
-    let preferences = Preferences(PreferenceStore.inMemory())
+    let store = PreferenceStore.inMemory()
+    let preferences = Preferences(store)
     #expect(preferences.systemShortcuts)
     #expect(!preferences.zoomsToType)
     let page = SettingsPresenter.keyboardPage(
@@ -39,6 +40,15 @@ struct KeyboardPageSwitchesTests {
     window.close()
     #expect(switches.count == 2)
     #expect(sent == [.systemShortcuts(false), .zoomToType(true)])
+    let handler = SettingsHandler.bare(preferences)
+    for event in sent {
+      handler.handle(event, from: .settings)
+    }
+    #expect(!preferences.systemShortcuts)
+    #expect(preferences.zoomsToType)
+    let kept = Preferences(store)
+    #expect(!kept.systemShortcuts)
+    #expect(kept.zoomsToType)
   }
 
   // The switches under `view`, in the order they stand.
