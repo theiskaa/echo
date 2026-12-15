@@ -1,3 +1,4 @@
+import EchoFront
 import EchoViewer
 
 /// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,

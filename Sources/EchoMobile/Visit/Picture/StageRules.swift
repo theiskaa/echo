@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 
 /// What the stage does with the pointer and its scroll view, as the zoom, control and how fingers point stand: zoomed
 /// past Fit, while the person controls the Mac, the scrolls are the Mac's and the pointer resting near an edge glides

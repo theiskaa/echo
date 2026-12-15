@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import EchoUI
   import EchoWire
   import SwiftUI
@@ -370,12 +371,7 @@
       let picture = CGSize(width: size.width * shown.scale, height: size.height * shown.scale)
       let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y + coverTop)
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
-      askWaits = nil
-      settleWaits = nil
-      zooming = .idle
-      zoomFrames.stop()
-      pane.livePinch.zoom = nil
-      zoomMoves(false)
+      endZoom()
       pane.zoomed(to: StageZoom(shown.zoom, fit: fit), middle: part.middle)
       noteShown()
       setNeedsLayout()
@@ -389,12 +385,7 @@
         return
       }
       endZoomMark()
-      askWaits = nil
-      settleWaits = nil
-      zooming = .idle
-      zoomFrames.stop()
-      pane?.livePinch.zoom = nil
-      zoomMoves(false)
+      endZoom()
       marks.keepSize(under: 1)
       setNeedsLayout()
     }
@@ -537,7 +528,7 @@
         pinch,
         at: target,
         stands: stands,
-        layout: laid,
+        scroll: laid.scroll,
         picture: canvas.bounds.size,
         coverTop: coverTop,
         middle: middle
@@ -551,13 +542,14 @@
       )
       let now = CACurrentMediaTime()
       zooming = .settling(landed, motion, began: nil, by: mover)
-      settleWaits = mover == .typing && pane.keyboardRoomComing ? now + TypingZoom.roomWait : nil
+      waits = .settling(
+        at: now,
+        typing: mover == .typing,
+        roomComing: pane.keyboardRoomComing,
+        pastFit: landing != .fit
+      )
       let part = landed.part
-      // A zoom to type past Fit asks once the room Echo's keyboard takes is known, never for a room about to change.
-      if mover == .typing, landing != .fit, pane.keyboardRoomComing {
-        askWaits = now + TypingZoom.roomWait
-      } else {
-        askWaits = nil
+      if waits.asksAtOnce {
         pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
       }
       withAnimation(fades ? nil : Motion.zoomSettleSpring) {
@@ -587,12 +579,7 @@
     // scrolled there, the Mac is asked again for what shows, the map and the hint say where it rests, as `mover` moved
     // it, and Trackpad mode's pointer comes back into sight.
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
-      askWaits = nil
-      settleWaits = nil
-      zooming = .idle
-      zoomFrames.stop()
-      pane?.livePinch.zoom = nil
-      zoomMoves(false)
+      endZoom()
       stand(at: pane?.standsNow ?? landed.frame)
       noteShown()
       setNeedsLayout()
@@ -613,7 +600,7 @@
     /// A zoom asked with a middle, as the zoom to type, that is settling comes to rest in the room as it is now, as
     /// Echo's keyboard, the keys row or the strip of typed text came or went over it: its middle in the middle of what
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
-    /// keyboard floating over it (``ZoomLanding/keeping(_:layout:clearOf:)``). It goes on from where the picture shows
+    /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:)``). It goes on from where the picture shows
     /// now at the speed it has, so nothing jumps, and the Mac is asked for where it rests now, once the keyboard's room
     /// is known. A zoom to type back to Fit that still holds where it starts settles again for Fit in the room as it
     /// is now. A zoom let go by fingers, which rests about them, and a settle to Fit under way go on as they were.
@@ -631,9 +618,9 @@
         return
       }
       let (stands, layout) = laidOut(at: pane.zoom, target: pane.zoomed ?? .zero)
-      var landing = landed.moved(to: stands, layout: layout)
+      var landing = landed.moved(to: stands, scroll: layout.scroll)
       if mover == .typing, let caret = pane.followedCaret {
-        landing = landing.keeping(caret, layout: layout, clearOf: floatingOver(stands.frame.origin))
+        landing = landing.keeping(caret, scroll: layout.scroll, clearOf: floatingOver(stands.frame.origin))
       }
       guard landing != landed else {
         return
@@ -647,8 +634,7 @@
       )
       zooming = .settling(landing, onward, began: nil, by: mover)
       pane.scrolled(to: landing.part.middle)
-      if askWaits == nil || !pane.keyboardRoomComing {
-        askWaits = nil
+      if waits.reaimed(roomComing: pane.keyboardRoomComing) {
         ask(for: landing)
       }
     }
@@ -720,14 +706,13 @@
       guard case .settling(let landed, let motion, let began, let mover) = zooming else {
         return
       }
-      if let due = askWaits, time >= due {
-        askWaits = nil
+      let waited = waits.step(at: time, began: began, roomComing: pane?.keyboardRoomComing == true)
+      if waited.asks {
         ask(for: landed)
       }
-      if began == nil, let due = settleWaits, time < due, pane?.keyboardRoomComing == true {
+      if waited.holds {
         return
       }
-      settleWaits = nil
       let start = began ?? last
       zooming = .settling(landed, motion, began: start, by: mover)
       let step = motion.step(at: time - start)
@@ -739,6 +724,16 @@
       if let pane, pane.livePinch.zoom != nil, let fit = pane.fit, fit > 0, let shown = shownNow {
         pane.livePinch.zoom = shown.zoom / fit
       }
+    }
+
+    // The zoom under way ends where the picture shows now: what it waited for, its refreshes and the trackpad's
+    // following of a pinch end with it, and the window is told the picture no longer moves.
+    private func endZoom() {
+      waits = .none
+      zooming = .idle
+      zoomFrames.stop()
+      pane?.livePinch.zoom = nil
+      zoomMoves(false)
     }
 
     // The window is told whether a zoom past Fit moves the picture, so what it stands in the room under the picture at

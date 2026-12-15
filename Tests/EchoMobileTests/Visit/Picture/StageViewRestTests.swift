@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import CoreGraphics
   import EchoTestClock
   import EchoTestSupport

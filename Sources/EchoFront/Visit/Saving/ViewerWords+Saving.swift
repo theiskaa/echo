@@ -3,7 +3,7 @@ import Foundation
 
 /// The viewer's words for what a device saves while it shows a Mac: the mark beside the visit's state, its card, the
 /// note at the picture's foot and the stats card's line. `name` is the other Mac's name. Only a device that saves shows
-/// them, so each sentence that names the device names that one: a Mac saves nothing.
+/// them, and each sentence that names the device names the one that saves, a Mac as well as an iPad or an iPhone.
 extension ViewerWords {
   static let savingLabel = String(
     localized: "Saving energy",
@@ -36,12 +36,12 @@ extension ViewerWords {
       String(localized: "Low Data Mode is on", comment: "Viewer: why this device saves; the mode is iOS's own name")
     case .warm:
       String(
-        localized: "\(here.inHand.namedFirst) is warm",
+        localized: "\(here.namedFirst) is warm",
         comment: "Viewer: why this device saves, when the system says it is warm; it is named as \"This iPad\""
       )
     case .hot:
       String(
-        localized: "\(here.inHand.namedFirst) is hot",
+        localized: "\(here.namedFirst) is hot",
         comment: "Viewer: why this device saves, when the system says it is hot; it is named as \"This iPad\""
       )
     }
@@ -56,7 +56,7 @@ extension ViewerWords {
 
   static func savingScreen(_ name: String, here: Here) -> String {
     String(
-      localized: "\(here.inHand.namedFirst)'s screen may sleep sooner while \(name)'s screen is still.",
+      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is still.",
       comment: """
         Viewer: on the saving card, when this device's screen sleeps sooner; it is named as "This iPad", and the \
         second name is the Mac's
@@ -66,7 +66,7 @@ extension ViewerWords {
 
   static func savingHeatFootnote(_ here: Here) -> String {
     String(
-      localized: "A warm \(here.inHand.kind) slows the picture even with Save Energy off, to protect it.",
+      localized: "A warm \(here.kind) slows the picture even with Save Energy off, to protect it.",
       comment: "Viewer: under Save Energy on the saving card, while this device, named as \"iPad\", is warm or hot"
     )
   }
@@ -76,7 +76,7 @@ extension ViewerWords {
     switch note {
     case .hot:
       String(
-        localized: "\(here.inHand.namedFirst) is hot. \(name)'s picture is slower until it cools.",
+        localized: "\(here.namedFirst) is hot. \(name)'s picture is slower until it cools.",
         comment: """
           Viewer: the note at the picture's foot while this device, named as "This iPad", is hot; the second name is \
           the Mac's
@@ -84,7 +84,7 @@ extension ViewerWords {
       )
     case .warm:
       String(
-        localized: "\(here.inHand.namedFirst) is warm. \(name)'s picture is slower until it cools.",
+        localized: "\(here.namedFirst) is warm. \(name)'s picture is slower until it cools.",
         comment: """
           Viewer: the note at the picture's foot while this device, named as "This iPad", is warm and Save Energy is \
           off; the second name is the Mac's

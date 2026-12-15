@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoWire
 
 extension StagePane {

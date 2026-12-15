@@ -327,7 +327,7 @@ final class MobileController {
           dragLock: preferences.dragLock,
           picks: preferences.pointing,
           saveEnergy: preferences.saveEnergy,
-          sleepsSooner: kind.sleepsSoonerInLowPowerMode,
+          sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
           path: settings.path,
           version: version,
           here: kind.here,

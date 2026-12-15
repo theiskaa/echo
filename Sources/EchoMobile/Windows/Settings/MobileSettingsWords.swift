@@ -211,85 +211,53 @@ enum MobileSettingsWords {
   static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
 
   static func thisDevice(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad: String(localized: "This iPad", comment: "Settings: on this device's card, under its name")
-    case .iPhone:
-      String(localized: "This iPhone", comment: "Settings on an iPhone: on this device's card, under its name")
-    }
+    here.inHand.namedFirst
   }
 
   static func hardwareFootnote(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: """
-          iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
-          in iPadOS.
-          """,
-        comment: "Settings › Keyboard: under the hardware keyboard's switches"
-      )
-    case .iPhone:
-      String(
-        localized: """
-          iOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in \
-          iOS.
-          """,
-        comment: "Settings › Keyboard on an iPhone: under the hardware keyboard's switches"
-      )
-    }
+    let system = here.inHand.system
+    return String(
+      localized: """
+        \(system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
+        in \(system).
+        """,
+      comment: "Settings › Keyboard: under the hardware keyboard's switches; the system is the device's, as \"iPadOS\""
+    )
   }
 
   /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
   /// sleeps sooner in Low Power Mode, that it does.
   static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
-    switch (sleepsSooner, here) {
-    case (true, .mac), (true, .iPad):
+    let device = here.inHand
+    return if sleepsSooner {
       String(
         localized: """
           In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
-          Power Mode this iPad's screen sleeps sooner. A warm iPad slows the picture either way.
+          Power Mode \(device.named)'s screen sleeps sooner. A warm \(device.kind) slows the picture either way.
           """,
-        comment: "Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode"
+        comment: """
+          Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode; it is named \
+          as "this iPad", then as "iPad"
+          """
       )
-    case (false, .mac), (false, .iPad):
+    } else {
       String(
         localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPad \
-          slows the picture either way.
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm \
+          \(device.kind) slows the picture either way.
           """,
-        comment: "Settings › Picture: under Save Energy"
-      )
-    case (true, .iPhone):
-      String(
-        localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
-          Power Mode this iPhone's screen sleeps sooner. A warm iPhone slows the picture either way.
-          """,
-        comment: "Settings › Picture on an iPhone: under Save Energy, as its screen sleeps sooner in Low Power Mode"
-      )
-    case (false, .iPhone):
-      String(
-        localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPhone \
-          slows the picture either way.
-          """,
-        comment: "Settings › Picture on an iPhone: under Save Energy"
+        comment: "Settings › Picture: under Save Energy; the device is named as \"iPad\""
       )
     }
   }
 
   static func forgetDetail(_ name: String, here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
-        comment: "Settings › Macs: under the question before forgetting a Mac; the name is the Mac's"
-      )
-    case .iPhone:
-      String(
-        localized: "To open it again, pair again while you're near it. On \(name), forget this iPhone too.",
-        comment: "Settings › Macs on an iPhone: under the question before forgetting a Mac; the name is the Mac's"
-      )
-    }
+    String(
+      localized: "To open it again, pair again while you're near it. On \(name), forget \(here.inHand.named) too.",
+      comment: """
+        Settings › Macs: under the question before forgetting a Mac; the name is the Mac's, and the device is named as \
+        "this iPad"
+        """
+    )
   }
 }

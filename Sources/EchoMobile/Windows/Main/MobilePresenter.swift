@@ -301,7 +301,7 @@ enum MobilePresenter {
       return ScanWaitState(
         scanned: MobileWords.scannedMac(name),
         mac: (visit?.icon ?? .laptop).symbol,
-        device: (here == .iPhone ? MacIcon.iPhone : .iPad).symbol,
+        device: (here.inHand.ownIcon ?? .iPad).symbol,
         title: asks ? MobileWords.clickAllow(name) : MobileWords.connectingTo(name),
         detail: asks ? MobileWords.sheetAsks(here) : nil,
         waiting: MobileWords.waitingFor(name),

@@ -92,4 +92,9 @@ struct KeyboardLiftTests {
     #expect(KeyboardLift.lift(.zero, place: 830, cover: 798, top: .zero, bottom: 840) == 42)
     #expect(KeyboardLift.lift(.zero, place: nil, cover: 758, top: 252, bottom: 548) == 21)
   }
+
+  @Test("the place the person works at shows 16 points clear of what covers it")
+  func margin() {
+    #expect(KeyboardLift.margin == 16)
+  }
 }

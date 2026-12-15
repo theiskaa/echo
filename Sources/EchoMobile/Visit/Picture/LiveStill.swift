@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreVideo
+import EchoFront
 import EchoUI
 import QuartzCore
 import VideoToolbox

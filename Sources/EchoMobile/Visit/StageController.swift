@@ -49,19 +49,10 @@ final class StageController {
   // A paused visit's link closing in the background, and the time the system gave for it.
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
   @ObservationIgnored private let kind: DeviceKind
-  @ObservationIgnored private let signals: DeviceSignals
-  // What the stage saves, as every visit's facts read it.
+  // What the stage saves, as every visit's facts read it, and what follows the device for it.
   @ObservationIgnored private let saving: StageSaving
-  // What the device last said, the heat step held, which outlasts a pause, and what the rule last made of them.
-  @ObservationIgnored private var said = SavingFacts()
-  @ObservationIgnored private var heat: HeatSteps
-  @ObservationIgnored private var saved: Saving
   // Whether the screen was last kept lit, so only a change is logged.
   @ObservationIgnored private var screenLit = false
-  // Follows the device's signals while a visit is under way and not paused.
-  @ObservationIgnored private var following: Task<Void, Never>?
-  // Waits for the heat's next step down; cancelled as the device says something new or the signals stop.
-  @ObservationIgnored private var cooling: Task<Void, Never>?
 
   /// Creates the controller; nothing is opened until the visit connects.
   ///
@@ -101,14 +92,15 @@ final class StageController {
     elapsed = clock.elapsed()
     haptics = Haptics(now: elapsed, player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in playsHaptics }
     self.kind = kind
-    signals = seams.signals
-    heat = HeatSteps(ahead: kind.heatAhead)
-    var facts = SavingFacts()
-    facts.saveEnergy = preferences.saveEnergy
-    let nothing = SavingRule.saving(facts, heat: .cool, kind: kind)
-    saved = nothing
     // Made before the visit, whose facts read it.
-    let saving = StageSaving(nothing.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter))
+    let saving = StageSaving(
+      signals: seams.signals,
+      quiet: kind.quiet,
+      heatAhead: kind.heatAhead,
+      saveEnergy: { preferences.saveEnergy },
+      clock: clock,
+      elapsed: elapsed
+    )
     self.saving = saving
     let visit = Visit(
       front: VisitFront(
@@ -127,7 +119,7 @@ final class StageController {
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: seams.dial,
         rule: ReconnectRule(),
-        awake: .screen(quietAfter: kind.quietAfter),
+        awake: .screen(quietAfter: kind.quiet.usual),
         clipboard: { clipboard.reader() },
         arriving: { .refusing },
         surface: .stage(pane),
@@ -148,6 +140,7 @@ final class StageController {
       clock: clock
     )
     self.visit = visit
+    saving.visit = visit
     pane.picked = { [weak visit] in
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
@@ -247,8 +240,8 @@ final class StageController {
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     follow { [preferences] in
       preferences.saveEnergy
-    } apply: { [weak self] _ in
-      self?.save()
+    } apply: { [saving] _ in
+      saving.save()
     }
   }
 
@@ -519,12 +512,12 @@ final class StageController {
         pane.away(false)
       case .pause:
         pause()
-        stopSignals()
+        saving.stop()
       case .resume:
         preferences.left = nil
         visit.resume()
         if visitUnderWay {
-          followSignals()
+          saving.follow()
         }
       case .end:
         preferences.left = nil
@@ -588,9 +581,9 @@ final class StageController {
     let underWay = visitUnderWay
     if wasUnderWay, !underWay {
       preferences.left = nil
-      stopSignals()
+      saving.stop()
     } else if underWay, !wasUnderWay {
-      followSignals()
+      saving.follow()
     }
     wasUnderWay = underWay
   }
@@ -609,80 +602,6 @@ final class StageController {
     }
     screenLit = lit
     Log.saving.notice("The screen \(lit ? "stays lit" : "may sleep", privacy: .public)")
-  }
-
-  // The device's signals are followed from here, the reading as it is now coming first.
-  private func followSignals() {
-    guard following == nil else {
-      return
-    }
-    let readings = signals.follow()
-    // Unstructured: follows the device while a visit is under way and not paused; cancelled as it pauses or ends,
-    // which ends the stream and so stops what watches the device.
-    following = Task { [weak self] in
-      for await reading in readings {
-        self?.read(reading)
-      }
-    }
-  }
-
-  // Nothing watches the device from here, and no step down is waited for; the heat step held stays until the next
-  // reading, which counts the time between as cooling.
-  private func stopSignals() {
-    following?.cancel()
-    following = nil
-    cooling?.cancel()
-    cooling = nil
-    heat.unwatched(at: elapsed())
-  }
-
-  private func read(_ reading: SavingFacts) {
-    said = reading
-    heat.read(reading.heat, at: elapsed())
-    save()
-  }
-
-  // What the rules make of the device and of Save Energy now: given to every visit as it changes, shown and logged.
-  // Then the heat's next step down is waited for, while the device is followed.
-  private func save() {
-    var facts = said
-    facts.saveEnergy = preferences.saveEnergy
-    let next = SavingRule.saving(facts, heat: heat.held, kind: kind)
-    let network = SoundNetwork(metered: facts.metered, lowData: facts.saveEnergy && facts.lowDataMode)
-    if network != visit.soundNetwork {
-      visit.soundNetwork(network)
-    }
-    if next != saved {
-      Log.saving.notice("Saving: \(next.logLine, privacy: .public)")
-      if next.cap != saved.cap {
-        visit.cap(next.cap)
-      }
-      if next.quietAfter != saved.quietAfter {
-        visit.sleepScreen(after: next.quietAfter)
-      }
-      saved = next
-      saving.shown = next.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter)
-    }
-    waitToCool()
-  }
-
-  private func waitToCool() {
-    cooling?.cancel()
-    cooling = nil
-    guard following != nil, let due = heat.nextStepDown else {
-      return
-    }
-    let wait = due - elapsed()
-    // Unstructured: waits for the heat's next step down; cancelled as the device says something new or the signals
-    // stop.
-    cooling = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
-        return
-      }
-      cooling = nil
-      heat.settle(at: elapsed())
-      save()
-    }
   }
 
   // The scale kept for the visit shown, once its picture first draws; a visit that is not the one kept for lets it go.

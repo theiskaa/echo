@@ -86,30 +86,45 @@ struct HereTests {
     ),
   ]
 
+  // A Mac shows these only once it gives what it saves, and then says them of itself.
   private let saving: [Said] = [
     Said({ ViewerWords.savingReason(.lowPowerMode, here: $0) }, "Low Power Mode is on", iPhone: "Low Power Mode is on"),
     Said({ ViewerWords.savingReason(.lowDataMode, here: $0) }, "Low Data Mode is on", iPhone: "Low Data Mode is on"),
-    Said({ ViewerWords.savingReason(.warm, here: $0) }, "This iPad is warm", iPhone: "This iPhone is warm"),
-    Said({ ViewerWords.savingReason(.hot, here: $0) }, "This iPad is hot", iPhone: "This iPhone is hot"),
+    Said(
+      { ViewerWords.savingReason(.warm, here: $0) },
+      "This iPad is warm",
+      iPhone: "This iPhone is warm",
+      onMac: "This Mac is warm"
+    ),
+    Said(
+      { ViewerWords.savingReason(.hot, here: $0) },
+      "This iPad is hot",
+      iPhone: "This iPhone is hot",
+      onMac: "This Mac is hot"
+    ),
     Said(
       { ViewerWords.savingScreen("Studio", here: $0) },
       "This iPad's screen may sleep sooner while Studio's screen is still.",
-      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is still."
+      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is still.",
+      onMac: "This Mac's screen may sleep sooner while Studio's screen is still."
     ),
     Said(
       { ViewerWords.savingHeatFootnote($0) },
       "A warm iPad slows the picture even with Save Energy off, to protect it.",
-      iPhone: "A warm iPhone slows the picture even with Save Energy off, to protect it."
+      iPhone: "A warm iPhone slows the picture even with Save Energy off, to protect it.",
+      onMac: "A warm Mac slows the picture even with Save Energy off, to protect it."
     ),
     Said(
       { ViewerWords.savingNote(.warm, name: "Studio", here: $0) },
       "This iPad is warm. Studio's picture is slower until it cools.",
-      iPhone: "This iPhone is warm. Studio's picture is slower until it cools."
+      iPhone: "This iPhone is warm. Studio's picture is slower until it cools.",
+      onMac: "This Mac is warm. Studio's picture is slower until it cools."
     ),
     Said(
       { ViewerWords.savingNote(.hot, name: "Studio", here: $0) },
       "This iPad is hot. Studio's picture is slower until it cools.",
-      iPhone: "This iPhone is hot. Studio's picture is slower until it cools."
+      iPhone: "This iPhone is hot. Studio's picture is slower until it cools.",
+      onMac: "This Mac is hot. Studio's picture is slower until it cools."
     ),
   ]
 

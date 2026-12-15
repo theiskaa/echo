@@ -1,3 +1,4 @@
+import EchoFront
 import EchoViewer
 
 @testable import EchoMobile
