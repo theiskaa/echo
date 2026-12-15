@@ -18,6 +18,15 @@ struct DataCountQUICTests {
         DataCount.Route(ipv6: false, tailnet: true),
       ]
     )
+    let mapped = ["::ffff:192.168.1.20", "::ffff:100.64.0.1", "fd7a:115c:a1e0:b1a::1"]
+      .map { DataCount.Route(.hostPort(host: NWEndpoint.Host($0), port: port)) }
+    #expect(
+      mapped == [
+        DataCount.Route(ipv6: false, tailnet: false),
+        DataCount.Route(ipv6: false, tailnet: true),
+        DataCount.Route(ipv6: true, tailnet: true),
+      ]
+    )
     #expect(DataCount.Route(nil) == .unknown)
     #expect(DataCount.Route(nil).logLine == "a way it can't tell, counted as IPv4 on the LAN")
   }
