@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// The room kept around the place the person types at, so nothing over the picture hides it: what shows moves the
 /// caret this far clear of a keyboard floating over it, and the picture's card, risen clear of a keyboard, shows the

@@ -2,7 +2,7 @@ import CoreGraphics
 import EchoUI
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ZoomMapTests {
   @Test("the map shows while zoomed past Fit, and goes at Fit and while Echo's keyboard is up")

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct RegionAskTests {
   // The whole picture's pixels at 100% on a 3x phone, for a 14-inch MacBook Pro.

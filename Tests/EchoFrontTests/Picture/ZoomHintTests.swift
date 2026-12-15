@@ -3,7 +3,7 @@ import EchoUI
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ZoomHintTests {
   @Test("a pinch shows the hint")

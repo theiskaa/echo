@@ -1,13 +1,14 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 /// One trace of a zoomed view panning, gliding, resting, zooming and going back to Fit, through the rules that decide
 /// what the Mac is asked for, each part rounded to a thousandth, so a move of the rules that changes any ask shows.
 struct RegionReplayTests {
   private func rounded(_ value: CGFloat) -> Double {
-    (Double(value) * 1_000).rounded() / 1_000
+    let thousandths = Double(value) * 1_000
+    return thousandths.rounded() / 1_000
   }
 
   private func part(_ ask: RegionAsk) -> [Double] {

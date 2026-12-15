@@ -7,7 +7,8 @@ import Testing
 /// thousandth, so a move of the rules that changes any decision shows.
 struct ZoomReplayTests {
   private func rounded(_ value: CGFloat) -> Double {
-    (Double(value) * 1_000).rounded() / 1_000
+    let thousandths = Double(value) * 1_000
+    return thousandths.rounded() / 1_000
   }
 
   private func zoom(_ zoom: StageZoom) -> Double {

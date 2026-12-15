@@ -8,14 +8,14 @@ import EchoWire
 /// part's edge, or the zoom has moved more than ``drift`` from the one the part was asked at. While the view is
 /// pushed or glides one way, the part reaches twice the margin ahead and half behind, so a steady push asks less
 /// often. Each new part costs the Mac a new picture from a coarse start, which the margin keeps rare. Pure.
-nonisolated struct RegionAsk: Equatable {
+package struct RegionAsk: Equatable {
   /// The margin round what shows, as a share of its size on each side. A starting value.
-  static let margin: CGFloat = 0.15
+  package static let margin: CGFloat = 0.15
   /// How much of the display a part covers, as a share of its area, from which all of it is asked. A starting value.
-  static let whole: CGFloat = 0.8
+  package static let whole: CGFloat = 0.8
   /// How far the zoom moves from the one a part was asked at, as a share of it, before the part is asked afresh at
   /// the new zoom's pixels. A starting value.
-  static let drift: CGFloat = 0.15
+  package static let drift: CGFloat = 0.15
   // How near the part's edge, as a share of the margin, what shows comes before the part is asked afresh.
   private static let nearing: CGFloat = 0.25
   // The margin ahead of a view pushed one way, and behind it, as shares of the margin.
@@ -23,14 +23,24 @@ nonisolated struct RegionAsk: Equatable {
   private static let behind: CGFloat = 0.5
 
   /// The part asked, as shares of the display; nil for all of it.
-  private(set) var part: CGRect?
+  package private(set) var part: CGRect?
   /// The pixels asked for it.
-  private(set) var pixels = CGSize.zero
+  package private(set) var pixels = CGSize.zero
   // The zoom the part was asked at; nil at Fit, or before anything was asked.
   private var zoom: CGFloat?
 
+  /// Creates the rule before anything was asked.
+  package init() {}
+
+  // The rule having asked `part` at `pixels` and `zoom`.
+  private init(part: CGRect?, pixels: CGSize, zoom: CGFloat?) {
+    self.part = part
+    self.pixels = pixels
+    self.zoom = zoom
+  }
+
   /// The part as the wire carries it; nil for all of the display.
-  var region: Region? {
+  package var region: Region? {
     part.flatMap { part in
       let x = Pointer.position(part.minX)
       let y = Pointer.position(part.minY)
@@ -52,7 +62,7 @@ nonisolated struct RegionAsk: Equatable {
   ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   /// - Returns: Whether the ask changed.
   @discardableResult
-  mutating func ask(
+  package mutating func ask(
     shown: CGRect?,
     zoom: CGFloat,
     picture: CGSize,
@@ -90,7 +100,7 @@ nonisolated struct RegionAsk: Equatable {
 
   /// Forgets the part asked, as for another display: the next ask goes whatever it is, and until then all of the
   /// display is asked at the pixels last asked.
-  mutating func forget() {
+  package mutating func forget() {
     self = RegionAsk(part: nil, pixels: pixels, zoom: nil)
   }
 

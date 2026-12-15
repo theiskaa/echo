@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreVideo
+import EchoFront
 import EchoViewer
 import Synchronization
 import VideoToolbox

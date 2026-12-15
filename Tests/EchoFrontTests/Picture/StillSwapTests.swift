@@ -2,7 +2,7 @@ import CoreGraphics
 import EchoViewer
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct StillSwapTests {
   private let coarseKey = PictureTag(generation: 2, frame: 1, qp: 44, isKey: true)

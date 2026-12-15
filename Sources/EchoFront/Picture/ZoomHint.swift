@@ -7,9 +7,9 @@ import Foundation
 /// ``Motion/zoomHintHold`` after the last; the caret's moves and the typing zoom never show it, as the person is
 /// watching the caret and the keyboard says why. It says the zoom as a person sees it: "Fit" at Fit, "Actual size" at
 /// 100%, and otherwise how many times Fit it is, "2×" or "3.5×"; the map in the corner says where (``ZoomMap``). Pure.
-nonisolated struct ZoomHint: Equatable {
+package struct ZoomHint: Equatable {
   /// What moved the view.
-  enum Mover: Equatable {
+  package enum Mover: Equatable {
     /// The person's hand.
     case hand
     /// The caret, or the typing zoom.
@@ -17,7 +17,10 @@ nonisolated struct ZoomHint: Equatable {
   }
 
   /// When the view last moved by hand while it shows; nil while it doesn't.
-  private(set) var moved: Duration?
+  package private(set) var moved: Duration?
+
+  /// Creates the rule while the hint doesn't show.
+  package init() {}
 
   /// The view moved: by hand, the hint shows, or holds on; by typing, it stays as it is.
   ///
@@ -25,7 +28,7 @@ nonisolated struct ZoomHint: Equatable {
   ///   - mover: What moved it.
   ///   - now: When.
   /// - Returns: Whether it shows now.
-  mutating func moved(by mover: Mover, at now: Duration) -> Bool {
+  package mutating func moved(by mover: Mover, at now: Duration) -> Bool {
     if mover == .hand {
       moved = now
     }
@@ -36,7 +39,7 @@ nonisolated struct ZoomHint: Equatable {
   ///
   /// - Parameter now: When.
   /// - Returns: Whether it shows.
-  func shows(at now: Duration) -> Bool {
+  package func shows(at now: Duration) -> Bool {
     moved.map { now - $0 < Motion.zoomHintHold } ?? false
   }
 
@@ -44,7 +47,7 @@ nonisolated struct ZoomHint: Equatable {
   ///
   /// - Parameter now: When.
   /// - Returns: How long.
-  func goes(after now: Duration) -> Duration? {
+  package func goes(after now: Duration) -> Duration? {
     guard let moved, shows(at: now) else {
       return nil
     }
@@ -52,7 +55,7 @@ nonisolated struct ZoomHint: Equatable {
   }
 
   /// It went.
-  mutating func went() {
+  package mutating func went() {
     moved = nil
   }
 
@@ -66,7 +69,7 @@ nonisolated struct ZoomHint: Equatable {
   ///   - actualName: Actual Size's name.
   ///   - locale: How the figure is written, as the person's region writes a tenth.
   /// - Returns: The words.
-  static func figure(
+  package static func figure(
     _ value: CGFloat,
     fit: CGFloat,
     fitName: String,
@@ -93,7 +96,7 @@ nonisolated struct ZoomHint: Equatable {
   ///   - value: The zoom shown, in screen points for each of the Mac's points.
   ///   - fit: The room's Fit.
   /// - Returns: Whether it is.
-  static func pastFit(_ value: CGFloat, fit: CGFloat) -> Bool {
+  package static func pastFit(_ value: CGFloat, fit: CGFloat) -> Bool {
     value > fit * (1 + atFit)
   }
 

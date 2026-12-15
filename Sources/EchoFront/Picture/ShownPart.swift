@@ -3,9 +3,9 @@ import CoreGraphics
 /// What of the Mac's display shows on the stage: the part, as shares of the display's width and height from its top
 /// left, kept on the display, read from where the picture has scrolled to; and back, where it scrolls to for a part
 /// to show about a middle. Pure.
-nonisolated struct ShownPart: Equatable {
+package struct ShownPart: Equatable {
   /// The part, as shares of the display.
-  let rect: CGRect
+  package let rect: CGRect
 
   /// What shows of a picture scrolled to `offset` in `room`.
   ///
@@ -14,7 +14,7 @@ nonisolated struct ShownPart: Equatable {
   ///     picture stands in from the room's edge.
   ///   - room: What the stage shows of it, uncovered, in points.
   ///   - picture: The picture's size, in points.
-  init(offset: CGPoint, room: CGSize, picture: CGSize) {
+  package init(offset: CGPoint, room: CGSize, picture: CGSize) {
     guard picture.width > 0, picture.height > 0 else {
       rect = CGRect(x: 0, y: 0, width: 1, height: 1)
       return
@@ -33,7 +33,7 @@ nonisolated struct ShownPart: Equatable {
   }
 
   /// Its middle, as shares of the display.
-  var middle: CGPoint {
+  package var middle: CGPoint {
     CGPoint(x: rect.midX, y: rect.midY)
   }
 
@@ -44,7 +44,7 @@ nonisolated struct ShownPart: Equatable {
   ///   - room: What the stage shows of it, uncovered, in points.
   ///   - picture: The picture's size, in points.
   /// - Returns: The top left of what shows, in the picture's points.
-  static func offset(middle: CGPoint, room: CGSize, picture: CGSize) -> CGPoint {
+  package static func offset(middle: CGPoint, room: CGSize, picture: CGSize) -> CGPoint {
     CGPoint(x: middle.x * picture.width - room.width / 2, y: middle.y * picture.height - room.height / 2)
   }
 }

@@ -11,9 +11,9 @@ import EchoWire
 /// that can't be made leaves the stills standing as they were. Pictures of the session before a visit carried on in
 /// cover only until the new session's first picture shows fully. As another display shows, nothing covers it and the
 /// layer hides until that display's first picture: no picture of the display before shows over it.
-nonisolated struct StillCover<Still> {
+package struct StillCover<Still> {
   /// How much the layer the pictures are drawn in shows.
-  enum Live: Equatable {
+  package enum Live: Equatable {
     /// Hidden behind the stills, waiting for the new generation's first picture.
     case hidden
     /// Fading in over the stills.
@@ -23,22 +23,25 @@ nonisolated struct StillCover<Still> {
   }
 
   /// The still of a part of the display shown before the new generation, and that part.
-  private(set) var before: (still: Still, region: Region)?
+  package private(set) var before: (still: Still, region: Region)?
   /// The last picture of the whole display.
-  private(set) var whole: Still?
+  package private(set) var whole: Still?
   /// The part the pictures drawn now show, as last placed; nil for all of it.
-  private(set) var region: Region?
+  package private(set) var region: Region?
   /// How much the layer shows.
-  private(set) var live = Live.shown
+  package private(set) var live = Live.shown
   /// Counts each still stood, so a fade's end that a newer still overtook leaves that one.
-  private(set) var stood = 0
+  package private(set) var stood = 0
   /// Whether the stills are of the session before the visit carried on, and go once the new session's first picture
   /// shows fully.
-  private(set) var carried = false
+  package private(set) var carried = false
+
+  /// Creates the cover with no still kept and the live picture shown.
+  package init() {}
 
   /// Whether the last picture of the whole display shows, under the layer: while the layer shows a part, and until
   /// the layer shows fully after a swap.
-  var showsWhole: Bool {
+  package var showsWhole: Bool {
     whole != nil && (region != nil || live != .shown)
   }
 
@@ -48,7 +51,7 @@ nonisolated struct StillCover<Still> {
   /// - Parameters:
   ///   - still: The still of the picture before; nil where none could be made, which leaves the stills as they are.
   ///   - region: The part of the display it shows; nil for all of it.
-  mutating func stand(_ still: Still?, region: Region?) {
+  package mutating func stand(_ still: Still?, region: Region?) {
     stood &+= 1
     live = .hidden
     guard let still else {
@@ -66,14 +69,14 @@ nonisolated struct StillCover<Still> {
   /// The pictures drawn now show `region`.
   ///
   /// - Parameter region: The part; nil for all of the display.
-  mutating func place(_ region: Region?) {
+  package mutating func place(_ region: Region?) {
     self.region = region
   }
 
   /// The new generation's first picture is drawn: the layer fades in over the stills.
   ///
   /// - Returns: The still stood that the fade is for, which ``faded(_:)`` is given as it ends.
-  mutating func firstDrawn() -> Int {
+  package mutating func firstDrawn() -> Int {
     live = .fading
     return stood
   }
@@ -82,7 +85,7 @@ nonisolated struct StillCover<Still> {
   /// whole picture of a session before.
   ///
   /// - Parameter stand: The still stood that the fade was for.
-  mutating func faded(_ stand: Int) {
+  package mutating func faded(_ stand: Int) {
     guard stand == stood else {
       return
     }
@@ -95,19 +98,19 @@ nonisolated struct StillCover<Still> {
   }
 
   /// The visit carries on in a new session: the stills standing stand until its first picture shows fully, then go.
-  mutating func carryOn() {
+  package mutating func carryOn() {
     carried = whole != nil || before != nil
   }
 
   /// Lets go of every still, as another display shows, and the layer hides until the next generation's first picture
   /// is drawn: what it holds until then is of the display before.
-  mutating func blank() {
+  package mutating func blank() {
     forget()
     live = .hidden
   }
 
   /// Lets go of every still, as their display or visit goes, and the layer shows.
-  mutating func forget() {
+  package mutating func forget() {
     stood &+= 1
     before = nil
     whole = nil

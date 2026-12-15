@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ShownPartTests {
   private let room = CGSize(width: 402, height: 600)

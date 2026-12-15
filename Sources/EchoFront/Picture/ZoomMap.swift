@@ -8,7 +8,7 @@ import EchoUI
 /// last click, moving only the view. A tap on it goes back to Fit; a drag in it moves the view to have the point under
 /// the finger in its middle. While Trackpad mode's pointer pushes the view along, the map's edge it pushes toward is
 /// lined in the accent. Pure.
-nonisolated enum ZoomMap {
+package enum ZoomMap {
   // The display's middle, as shares of it.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
 
@@ -19,7 +19,7 @@ nonisolated enum ZoomMap {
   ///   - typing: Whether Echo's keyboard is up.
   ///   - asked: Whether the person asked for it back while the keyboard is up.
   /// - Returns: Whether it shows.
-  static func shows(zoomed: Bool, typing: Bool, asked: Bool = false) -> Bool {
+  package static func shows(zoomed: Bool, typing: Bool, asked: Bool = false) -> Bool {
     zoomed && (!typing || asked)
   }
 
@@ -30,7 +30,7 @@ nonisolated enum ZoomMap {
   ///   - typing: Whether Echo's keyboard is up.
   ///   - asked: Whether the person asked for the map back.
   /// - Returns: Whether it shows.
-  static func offers(zoomed: Bool, typing: Bool, asked: Bool) -> Bool {
+  package static func offers(zoomed: Bool, typing: Bool, asked: Bool) -> Bool {
     zoomed && typing && !asked
   }
 
@@ -42,7 +42,7 @@ nonisolated enum ZoomMap {
   ///   - typing: Whether Echo's keyboard is up.
   ///   - clicked: Whether a click is known.
   /// - Returns: Whether it shows.
-  static func offersBack(zoomed: Bool, typing: Bool, clicked: Bool) -> Bool {
+  package static func offersBack(zoomed: Bool, typing: Bool, clicked: Bool) -> Bool {
     zoomed && typing && clicked
   }
 
@@ -50,7 +50,7 @@ nonisolated enum ZoomMap {
   ///
   /// - Parameter display: The display's size.
   /// - Returns: The map's size; none for a display of no size.
-  static func size(_ display: CGSize) -> CGSize {
+  package static func size(_ display: CGSize) -> CGSize {
     guard display.width > 0, display.height > 0 else {
       return .zero
     }
@@ -65,7 +65,7 @@ nonisolated enum ZoomMap {
   ///   - shown: What of the display shows, as shares of it.
   ///   - map: The map's size.
   /// - Returns: Its frame in the map; none where nothing of the display shows.
-  static func part(_ shown: CGRect, in map: CGSize) -> CGRect {
+  package static func part(_ shown: CGRect, in map: CGSize) -> CGRect {
     let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
     let part = shown.intersection(whole)
     guard !part.isNull else {
@@ -86,7 +86,7 @@ nonisolated enum ZoomMap {
   ///   - way: Which way the view is pushed, by sign across and down; none for no push.
   ///   - map: The map's size.
   /// - Returns: Each line's ends, in the map's points.
-  static func edges(_ way: CGPoint, in map: CGSize) -> [(from: CGPoint, to: CGPoint)] {
+  package static func edges(_ way: CGPoint, in map: CGSize) -> [(from: CGPoint, to: CGPoint)] {
     let left = CGPoint(x: 0, y: 0)
     let right = CGPoint(x: map.width, y: 0)
     let foot = CGPoint(x: 0, y: map.height)
@@ -111,7 +111,7 @@ nonisolated enum ZoomMap {
   ///   - point: The point, in the map's points.
   ///   - map: The map's size.
   /// - Returns: The place, as shares of the display across and down; the middle for a map of no size.
-  static func place(_ point: CGPoint, in map: CGSize) -> CGPoint {
+  package static func place(_ point: CGPoint, in map: CGSize) -> CGPoint {
     guard map.width > 0, map.height > 0 else {
       return middle
     }

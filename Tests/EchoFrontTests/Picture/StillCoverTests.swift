@@ -1,7 +1,7 @@
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct StillCoverTests {
   // Parts of the display a zoom shows: small, in each corner and the middle, and tall as a phone's.

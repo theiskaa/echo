@@ -1,6 +1,6 @@
 import EchoWire
 
-@testable import EchoMobile
+@testable import EchoFront
 
 /// The stage's covers driven as the pane drives them, for a test: generations start, each standing a still of the
 /// picture last drawn where its own generation showed it, unless the still can't be made; their pictures draw and the
