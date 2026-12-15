@@ -264,10 +264,13 @@ final class KeyCapture {
     // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as
     // itself stays itself: modifiers pressed after it never make its repeats or its up the shortcut's. A fresh press
     // of its key alone is that key's own.
+    // Only a key down is ever a repeat, read once. Only the shortcut's key is matched against it.
+    let down = type == .keyDown
+    let repeated = down && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
     if type != .flagsChanged {
-      let down = type == .keyDown
-      let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-      if down, shortcut.matches(code, InputMapping.modifiers(flags)), press.pressed(code, isRepeat: repeated) {
+      if down, code == shortcut.keyCode, shortcut.matches(code, InputMapping.modifiers(flags)),
+        press.pressed(code, isRepeat: repeated)
+      {
         return .toggle
       }
       if !press.sends(code, down: down, isRepeat: repeated) {
@@ -278,7 +281,7 @@ final class KeyCapture {
       return .pass
     }
     // This Mac's own repeats never go: the shared Mac's pace makes them there.
-    if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
+    if repeated {
       return .swallow
     }
     // Characters are read only for a key down with ⌘, the only kind that can be the paste.
