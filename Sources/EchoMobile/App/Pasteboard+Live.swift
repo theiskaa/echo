@@ -1,11 +1,8 @@
 #if os(iOS)
+  import EchoLink
   import UIKit
 
   extension Pasteboard {
-    // nspasteboard.org's markers for copies that shouldn't leave the device: concealed, such as a password, and
-    // transient.
-    private static let privateTypes = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
-
     /// The general pasteboard.
     static let live = over { .general }
 
@@ -19,7 +16,7 @@
         changeCount: { board().changeCount },
         isPrivate: {
           board()
-            .contains(pasteboardTypes: privateTypes)
+            .contains(pasteboardTypes: ClipboardMarkers.privateCopy)
         },
         hasText: { board().hasStrings },
         items: { board().numberOfItems },

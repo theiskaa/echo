@@ -64,20 +64,22 @@ final class MobileClipboard {
     guard count != current.seen, pasteboard.items() > 0 else {
       return nil
     }
-    let read = read(count)
+    let read = read(count, noText: .notText)
     if read != .failure(.unreadable), read != .failure(.changed) {
       current.seen = count
     }
     return read
   }
 
-  // The copy made at `count`, read for a ⌘V, or why it can't go.
-  private func read(_ count: Int) -> Result<ClipboardText, PasteMiss> {
+  // The copy made at `count`, read for a paste, or why it can't go: never read when marked private, which never asks,
+  // nor when it holds no text, which says `noText`, or several things. A copy made while it was read, as while iOS
+  // asked the person, is the newer one, which may be marked private or not the one they chose, and a later paste reads.
+  private func read(_ count: Int, noText: @autoclosure () -> PasteMiss) -> Result<ClipboardText, PasteMiss> {
     guard !pasteboard.isPrivate() else {
       return .failure(.marked)
     }
     guard pasteboard.hasText() else {
-      return .failure(.notText)
+      return .failure(noText())
     }
     guard pasteboard.items() <= 1 else {
       return .failure(.several)
@@ -85,7 +87,6 @@ final class MobileClipboard {
     guard let text = pasteboard.text() else {
       return .failure(.unreadable)
     }
-    // A copy made while it read is the newer one, which the next ⌘V reads.
     guard pasteboard.changeCount() == count else {
       return .failure(.changed)
     }
@@ -110,31 +111,10 @@ final class MobileClipboard {
       return .failure(.nothing)
     }
     let count = pasteboard.changeCount()
-    guard !pasteboard.isPrivate() else {
-      return .failure(.marked)
-    }
-    guard pasteboard.hasText() else {
-      return .failure(pasteboard.items() > 0 ? .notText : .nothing)
-    }
-    guard pasteboard.items() <= 1 else {
-      return .failure(.several)
-    }
-    guard let text = pasteboard.text() else {
-      return .failure(.unreadable)
-    }
-    // A copy made while iOS asked the person is checked again: it may be marked private, or not the one they chose.
-    guard pasteboard.changeCount() == count else {
-      return .failure(.changed)
-    }
-    guard !text.isEmpty else {
-      return .failure(.nothing)
-    }
-    guard let copied = ClipboardText(text) else {
-      return .failure(.tooLong)
-    }
-    if marksRead {
+    let read = read(count, noText: pasteboard.items() > 0 ? .notText : .nothing)
+    if marksRead, case .success = read {
       current.seen = count
     }
-    return .success(copied)
+    return read
   }
 }
