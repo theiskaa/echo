@@ -25,6 +25,8 @@ public struct Link: Sendable {
   let ending: Ending
   private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals
+  // What keeps this link once the other Mac ended it, by its rule.
+  private let kept: KeptParts
   /// Says the link no longer waits at the door: it was let in, or its request reached the person.
   let cleared: @Sendable () -> Void
   // Stops the connection's own keep-alive pings, so a connection kept after its session lets itself time out.
@@ -43,6 +45,7 @@ public struct Link: Sendable {
   ///   - ending: Fires when the connection ends.
   ///   - opening: Opens a side stream of the file lane, on the viewer's side; nothing opens one on the shared Mac's.
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
+  ///   - kept: What keeps the link once the other Mac ended it; this Mac's own unless said.
   ///   - cleared: Called once the link is let in, or its request reaches the person: it no longer counts as
   ///     waiting at the door. Nothing for a link the viewer dialled.
   ///   - quiet: Stops the connection's keep-alive pings. Nothing where there are none.
@@ -59,6 +62,7 @@ public struct Link: Sendable {
     ending: Ending,
     opening: @escaping @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { throw .closed },
     arrivals: SideArrivals = SideArrivals(),
+    kept: KeptParts = EndedConnections.kept,
     cleared: @escaping @Sendable () -> Void = {},
     quiet: @escaping @Sendable () -> Void = {},
     health: @escaping @Sendable () async -> LinkHealth? = { nil },
@@ -74,6 +78,7 @@ public struct Link: Sendable {
     self.ending = ending
     self.opening = opening
     self.arrivals = arrivals
+    self.kept = kept
     self.cleared = cleared
     self.quiet = quiet
     readHealth = health
@@ -157,14 +162,14 @@ public struct Link: Sendable {
 
   /// The session is over and this copy of the link is about to go. One this Mac ended itself goes as usual, and its
   /// going ends the connection; one the other Mac ended (it said goodbye, quit, crashed or dropped off the network) is
-  /// kept and never let go where ``EndedConnections`` keeps it, with its pings stopped so the connection times out by
-  /// itself.
+  /// kept and never let go where what keeps it keeps for good (``EndedConnections``), with its pings stopped so the
+  /// connection times out by itself.
   ///
   /// - Parameter endedHere: Whether this Mac ended the session, as the person disconnecting or quitting does.
   /// - Returns: Whether it was kept.
   @discardableResult
   package func letGo(endedHere: Bool) -> Bool {
-    letGo(endedHere: endedHere, to: EndedConnections.kept)
+    letGo(endedHere: endedHere, to: kept)
   }
 
   /// The same, keeping by `kept`'s rule.
@@ -200,6 +205,7 @@ public struct Link: Sendable {
         ending: ending,
         opening: opening,
         arrivals: arrivals,
+        kept: kept,
         cleared: cleared,
         quiet: quiet,
         health: readHealth,
@@ -224,6 +230,7 @@ public struct Link: Sendable {
         ending: ending,
         opening: opening,
         arrivals: arrivals,
+        kept: kept,
         cleared: cleared,
         quiet: quiet,
         health: readHealth,

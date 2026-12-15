@@ -1,4 +1,5 @@
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Synchronization
 import Testing
@@ -44,5 +45,25 @@ struct EndingTests {
     let (viewer, _, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     #expect(!viewer.letGo(endedHere: true))
     #expect(viewer.letGo(endedHere: false) == EndedConnections.forGood)
+  }
+
+  @Test("a link let go as the other Mac ended it is kept by the keeping it was made with")
+  func keptByItsOwn() {
+    let keeping = KeptParts(most: .max, forGood: true)
+    let (control, _, _) = LaneStream<ControlMessage>.memoryPair()
+    let (input, _, _) = LaneStream<InputMessage>.memoryPair()
+    let (video, _, _) = LaneStream<Frame>.memoryPair()
+    let link = Link(
+      local: viewerKey,
+      peer: hostKey,
+      control: control,
+      input: input,
+      video: video,
+      ending: Ending(),
+      kept: keeping
+    )
+    #expect(!link.letGo(endedHere: true))
+    #expect(link.letGo(endedHere: false))
+    #expect(keeping.count == 1)
   }
 }

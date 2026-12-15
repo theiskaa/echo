@@ -63,12 +63,12 @@ final class SideHold<Stream: Sendable>: Sendable {
   ///
   /// - Parameters:
   ///   - stream: The stream.
-  ///   - kept: What keeps it; this Mac's own unless said.
+  ///   - kept: What keeps it.
   ///   - alive: Whether the stream and its connection are both still up, asked of the stream as it is settled.
   /// - Returns: The hold.
   static func opened(
     _ stream: Stream,
-    keptBy kept: KeptParts = EndedConnections.kept,
+    keptBy kept: KeptParts,
     alive: @escaping @Sendable (Stream) -> Bool
   ) -> SideHold {
     SideHold(stream) { stream in

@@ -55,17 +55,19 @@ extension SideStream {
   /// - Parameters:
   ///   - connection: The connection.
   ///   - tally: Counts what the stream carries, its lane byte first.
+  ///   - kept: What keeps the stream once it or its connection is no longer up as it is settled.
   ///   - alive: Whether a stream and its connection are both still up, asked of the stream, never holding it.
   /// - Returns: The side stream, its lane byte sent.
   /// - Throws: ``LinkError/closed`` when the connection has ended or the caller was cancelled.
   static func open(
     on connection: NetworkConnection<QUIC>,
     counting tally: LinkTally,
+    keptBy kept: KeptParts,
     alive: @escaping @Sendable (QUIC.Stream<QUICStream>) -> Bool
   ) async throws(LinkError) -> SideStream {
     let hold: SideHold<QUIC.Stream<QUICStream>>
     do {
-      hold = .opened(try await connection.openStream(), alive: alive)
+      hold = .opened(try await connection.openStream(), keptBy: kept, alive: alive)
     } catch {
       throw .closed
     }

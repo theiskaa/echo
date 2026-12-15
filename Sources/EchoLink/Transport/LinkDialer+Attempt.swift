@@ -11,6 +11,7 @@ extension LinkDialer {
   ///   - call: Who is dialled, as whom, and the key it must prove.
   ///   - limit: How long the try has.
   ///   - clock: The clock its time is counted on.
+  ///   - kept: What keeps the link, and the side streams it opens, once the other Mac ended them.
   ///   - heard: Told why the try has no answer when it makes no link.
   /// - Returns: The link.
   /// - Throws: ``LinkError/otherKey(_:)``, ``LinkError/unreachable(_:)``, ``LinkError/tailscaleOff(_:)`` or
@@ -20,6 +21,7 @@ extension LinkDialer {
     _ call: Call,
     within limit: Duration,
     clock: some Clock<Duration>,
+    keptBy kept: KeptParts,
     _ heard: @escaping @Sendable (ProbeAnswer) -> Void
   ) async throws(LinkError) -> Link {
     let ending = Ending()
@@ -66,7 +68,7 @@ extension LinkDialer {
     do {
       return try await withDeadline(limit, failure: .unreachable(call.name), endingOn: refusals, pause: runningOut) {
         () async throws(LinkError) -> Link in
-        try await link(on: connection, call, ending: ending, noting: note, pause: pause)
+        try await link(on: connection, call, ending: ending, keptBy: kept, noting: note, pause: pause)
       }
     } catch {
       let path = late.withLock { $0 }
@@ -94,6 +96,7 @@ extension LinkDialer {
     on connection: NetworkConnection<QUIC>,
     _ call: Call,
     ending: Ending,
+    keptBy kept: KeptParts,
     noting note: @escaping @Sendable (NWError) -> Void,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> Link {
@@ -120,11 +123,12 @@ extension LinkDialer {
       opening: { () async throws(LinkError) -> SideStream<FileMessage> in
         try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {
           () async throws(LinkError) -> SideStream<FileMessage> in
-          try await SideStream<FileMessage>.open(on: connection, counting: tally) { stream in
+          try await SideStream<FileMessage>.open(on: connection, counting: tally, keptBy: kept) { stream in
             stream.state == .ready && !ending.hasEnded && connection.state == .ready
           }
         }
       },
+      kept: kept,
       quiet: { connection.keepalive = .off },
       health: { await LinkHealth.read(connection, pause: pause) },
       tally: tally,

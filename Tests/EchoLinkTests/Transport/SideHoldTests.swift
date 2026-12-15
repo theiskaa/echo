@@ -80,7 +80,7 @@ struct SideHoldTests {
     do {
       let stream = Stream()
       gone = stream
-      let hold = SideHold.opened(stream) { _ in true }
+      let hold = SideHold.opened(stream, keptBy: KeptParts(most: .max, forGood: true)) { _ in true }
       released = hold.released
     }
     await released.wait()

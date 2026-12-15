@@ -146,6 +146,7 @@ extension LinkListener {
             datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
             ending: ending,
             arrivals: sides,
+            kept: kept,
             cleared: visit.letIn,
             health: health,
             tally: tally
