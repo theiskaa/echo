@@ -75,11 +75,10 @@ public enum FileSending {
     }
   }
 
-  // What the sender hears while it sends: a message from the receiver, the end of the receiver's direction, the
-  // person cancelling, or a wait on the receiver that heard nothing for the quiet limit, by the count it stood at.
+  // What the sender hears while it sends: the receiver's reply, the person cancelling, or a wait on the receiver that
+  // heard nothing for the quiet limit, by the count it stood at.
   enum Heard {
-    case message(FileMessage)
-    case ended
+    case reply(Reply)
     case cancelled
     case quiet(Int)
   }
@@ -134,18 +133,18 @@ public enum FileSending {
       return .dropped
     }
     switch await answer(on: stream, cancel: cancel, within: quietLimit, quiet: pace.quiet) {
-    case .message(.accept):
+    case .reply(.message(.accept)):
       break
     // No longer offered answers only a fetch.
-    case .message(.refuse(let refusal)) where refusal != .gone:
+    case .reply(.message(.refuse(let refusal))) where refusal != .gone:
       return .refused(refusal)
-    case .message(.failed(let failure)):
+    case .reply(.message(.failed(let failure))):
       return .failed(failure)
-    case .ended, .quiet:
-      return .dropped
+    case .reply(.ended), .reply(.unreadable), .quiet:
+      return Reply.gone(taken: false)
     case .cancelled:
       return .failed(.cancelled)
-    case .message:
+    case .reply(.message):
       return await fail(.badEntry, on: stream)
     }
     let parts = Parts(
@@ -191,22 +190,22 @@ public enum FileSending {
     cancelling { cancel.cancel() }
     let start: FileMaking.Start
     switch await answer(on: stream, cancel: cancel, within: quietLimit(for: resume.offer.bytes), quiet: pace.quiet) {
-    case .message(.held(let held)):
+    case .reply(.message(.held(let held))):
       guard walk.items.count == resume.offer.items, let place = FileMaking.Start(held, in: walk) else {
         return await fail(.badEntry, on: stream)
       }
       start = place
-    case .message(.landed(let landing)) where resume.sharedMacReceives:
+    case .reply(.message(.landed(let landing))) where resume.sharedMacReceives:
       return .landed(landing)
-    case .message(.refuse(let refusal)) where resume.sharedMacReceives && resume.allows(refusal):
+    case .reply(.message(.refuse(let refusal))) where resume.sharedMacReceives && resume.allows(refusal):
       return .refused(refusal)
-    case .message(.failed(let failure)):
+    case .reply(.message(.failed(let failure))):
       return .failed(failure)
-    case .ended, .quiet:
-      return .dropped
+    case .reply(.ended), .reply(.unreadable), .quiet:
+      return Reply.gone(taken: false)
     case .cancelled:
       return .failed(.cancelled)
-    case .message:
+    case .reply(.message):
       return await fail(.badEntry, on: stream)
     }
     let parts = Parts(
@@ -233,8 +232,7 @@ public enum FileSending {
     cancel.listen { cancelled.yield() }
     return await withTaskGroup(of: Heard?.self) { group in
       group.addTask {
-        let answered = try? await stream.next()
-        return answered.map(Heard.message) ?? .ended
+        .reply(await Reply.next(on: stream))
       }
       group.addTask {
         for await _ in cancels {
@@ -257,7 +255,7 @@ public enum FileSending {
         try? await stream.finish()
       }
       group.cancelAll()
-      return first ?? .ended
+      return first ?? .reply(.ended)
     }
   }
 
@@ -311,11 +309,13 @@ public enum FileSending {
       // transfer runs, as a cancelled receive ends the stream: it ends as the receiver ends its direction, which it
       // does after its last word, or once it reads a failure.
       group.addTask {
-        while let message = try? await parts.stream.next() {
+        var reply = await Reply.next(on: parts.stream)
+        while case .message = reply {
           watch.heard()
-          hear.yield(.message(message))
+          hear.yield(.reply(reply))
+          reply = await Reply.next(on: parts.stream)
         }
-        hear.yield(.ended)
+        hear.yield(.reply(reply))
         return .read
       }
       group.addTask {
