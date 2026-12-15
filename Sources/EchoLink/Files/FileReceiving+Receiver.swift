@@ -51,17 +51,21 @@ extension FileReceiving {
     mutating func run() async -> FileArrival {
       while true {
         let waited = ContinuousClock.now
-        let message: FileMessage?
+        let message: FileMessage
         switch await read() {
-        case .message(let read):
+        case .message(let read?):
           message = read
+        // The stream ended before done.
+        case .message(nil):
+          return cut()
         case .over(let arrival):
           return arrival
         }
         times.waiting += .now - waited
         let handing = ContinuousClock.now
-        // Credit counts what came on the lane, so what a block holds costs nothing more.
-        guard credit.add(SideCredit.cost(of: message ?? .done)) else {
+        // Credit counts what came on the lane, once, so what a block holds costs nothing more.
+        let cost = SideCredit.cost(of: message)
+        guard credit.add(cost) else {
           return await fail(.badEntry)
         }
         if let arrival = await outOfTurn(message) {
@@ -78,7 +82,7 @@ extension FileReceiving {
         if let failure {
           return await fail(failure)
         }
-        if let more = credit.wrote(SideCredit.cost(of: message ?? .done)) {
+        if let more = credit.wrote(cost) {
           times.credits += 1
           do {
             try await stream.send(.credit(more))
@@ -113,12 +117,12 @@ extension FileReceiving {
     }
 
     // How the transfer ends when `message` may not come now, or nil when it may: until the sender says where it goes
-    // on from, only that, its refusal or its end may come; while a block is arriving, nothing but its slices, or the
-    // end of the transfer.
-    private func outOfTurn(_ message: FileMessage?) async -> FileArrival? {
+    // on from, only that, its refusal or a failure may come; while a block is arriving, nothing but its slices or a
+    // failure.
+    private func outOfTurn(_ message: FileMessage) async -> FileArrival? {
       if let resumed {
         switch message {
-        case .from, .failed, nil:
+        case .from, .failed:
           return nil
         case .refuse(let refusal) where !resumed.sharedMacReceives && resumed.allows(refusal):
           return .refused(refusal)
@@ -130,14 +134,14 @@ extension FileReceiving {
         return nil
       }
       switch message {
-      case .packed, .failed, nil:
+      case .packed, .failed:
         return nil
       default:
         return await fail(.badEntry)
       }
     }
 
-    private mutating func take(_ message: FileMessage?) async -> Step {
+    private mutating func take(_ message: FileMessage) async -> Step {
       switch message {
       case .entry(let entry):
         return .written(take(entry))
@@ -154,8 +158,6 @@ extension FileReceiving {
         return .written(take(from))
       case .failed(let failure):
         return .over(.failed(failure))
-      case nil:
-        return .over(cut())
       case .offer, .fetch, .accept, .refuse, .landed, .credit, .resume, .held, .from:
         return .over(await fail(.badEntry))
       }
