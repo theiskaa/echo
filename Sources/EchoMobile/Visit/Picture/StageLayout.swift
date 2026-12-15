@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoUI
 import EchoWire
 
@@ -61,12 +62,12 @@ nonisolated struct StageLayout: Equatable {
   ///   - room: The stage's size, in points.
   /// - Returns: The offset.
   func offset(_ wanted: CGPoint, room: CGSize) -> CGPoint {
-    let low = CGPoint(x: -margin.width, y: -margin.height)
-    let high = CGPoint(
-      x: max(low.x, size.width - room.width + margin.width),
-      y: max(low.y, size.height - room.height + margin.height)
-    )
-    return CGPoint(x: min(max(wanted.x, low.x), high.x), y: min(max(wanted.y, low.y), high.y))
+    scroll.offset(wanted, room: room)
+  }
+
+  /// How the picture scrolls in the stage, as the rules of where a zoom rests take it.
+  var scroll: PictureScroll {
+    PictureScroll(size: size, margin: margin)
   }
 
   /// Where the layer stands in the picture, and its pixels, for pictures of a part of the display: over that part, on

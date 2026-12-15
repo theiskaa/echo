@@ -26,7 +26,7 @@ struct ZoomLandingTests {
       pinch,
       at: 1,
       stands: whole,
-      layout: layout,
+      scroll: layout.scroll,
       picture: fitted.size,
       coverTop: coverTop,
       middle: middle
@@ -75,12 +75,12 @@ struct ZoomLandingTests {
     let middle = CGPoint(x: 0.3, y: 0.56)
     let landing = landing(about: .zero, middle: middle)
     let shorter = (frame: whole.frame, shown: CGSize(width: 386, height: 300))
-    let moved = landing.moved(to: shorter, layout: layout)
+    let moved = landing.moved(to: shorter, scroll: layout.scroll)
     let fresh = ZoomLanding(
       pinch(about: .zero),
       at: 1,
       stands: shorter,
-      layout: layout,
+      scroll: layout.scroll,
       picture: fitted.size,
       coverTop: 0,
       middle: middle
@@ -95,7 +95,7 @@ struct ZoomLandingTests {
   func movedWithoutAMiddleStays() {
     let landing = landing(about: CGPoint(x: 200, y: 130))
     let shorter = (frame: whole.frame, shown: CGSize(width: 386, height: 300))
-    let moved = landing.moved(to: shorter, layout: layout)
+    let moved = landing.moved(to: shorter, scroll: layout.scroll)
     #expect(moved.offset == landing.offset)
     #expect(moved.middle == nil)
   }
@@ -104,9 +104,9 @@ struct ZoomLandingTests {
   func keepingTheCaret() {
     let landing = landing(about: .zero, middle: CGPoint(x: 0.3, y: 0.2))
     let inside = CGRect(x: 0.3, y: 0.2, width: 0.001, height: 0.02)
-    #expect(landing.keeping(inside, layout: layout) == landing)
+    #expect(landing.keeping(inside, scroll: layout.scroll) == landing)
     let below = CGRect(x: 0.3, y: 0.8, width: 0.001, height: 0.02)
-    let kept = landing.keeping(below, layout: layout)
+    let kept = landing.keeping(below, scroll: layout.scroll)
     let shown = CGRect(origin: kept.offset, size: kept.room)
     let caret = CGRect(
       x: below.minX * layout.size.width,
@@ -127,7 +127,7 @@ struct ZoomLandingTests {
       y: caret.midY * layout.size.height - landing.offset.y
     )
     let floating = CGRect(x: seen.x - 100, y: seen.y - 50, width: 200, height: 100)
-    let kept = landing.keeping(caret, layout: layout, clearOf: floating)
+    let kept = landing.keeping(caret, scroll: layout.scroll, clearOf: floating)
     let after = CGRect(
       x: caret.minX * layout.size.width - kept.offset.x,
       y: caret.minY * layout.size.height - kept.offset.y,

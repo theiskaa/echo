@@ -538,7 +538,7 @@
         pinch,
         at: target,
         stands: stands,
-        layout: laid,
+        scroll: laid.scroll,
         picture: canvas.bounds.size,
         coverTop: coverTop,
         middle: middle
@@ -632,9 +632,9 @@
         return
       }
       let (stands, layout) = laidOut(at: pane.zoom, target: pane.zoomed ?? .zero)
-      var landing = landed.moved(to: stands, layout: layout)
+      var landing = landed.moved(to: stands, scroll: layout.scroll)
       if mover == .typing, let caret = pane.followedCaret {
-        landing = landing.keeping(caret, layout: layout, clearOf: floatingOver(stands.frame.origin))
+        landing = landing.keeping(caret, scroll: layout.scroll, clearOf: floatingOver(stands.frame.origin))
       }
       guard landing != landed else {
         return

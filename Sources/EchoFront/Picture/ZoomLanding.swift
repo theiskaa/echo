@@ -1,25 +1,24 @@
 import CoreGraphics
-import EchoFront
 
 /// Where a zoom let go, or asked for, comes to rest on the stage, in the room the picture has at that zoom: the scale
 /// of the picture's view as laid out now that shows it there, where the scroll view stands on the stage and is
 /// scrolled to once laid out there, and what of the display shows. It rests about the zoom's anchor, or with a middle
-/// it is given in the middle of what shows, kept inside the picture as its layout there keeps it. The way there
+/// it is given in the middle of what shows, kept inside the picture as it scrolls there (``PictureScroll``). The way there
 /// (``ZoomSettle``) starts where the picture shows now and ends there, wherever the scroll view stands meanwhile. Pure.
-nonisolated struct ZoomLanding: Equatable {
+package struct ZoomLanding: Equatable {
   /// The scale of the picture's view as laid out now that shows it at the zoom it rests at.
-  let scale: CGFloat
+  package let scale: CGFloat
   /// Where the scroll view stands on the stage at rest.
-  let frame: CGRect
+  package let frame: CGRect
   /// Where it is scrolled to at rest.
-  let offset: CGPoint
+  package let offset: CGPoint
   /// What of the display shows at rest.
-  let part: ShownPart
+  package let part: ShownPart
   /// The middle it was asked to rest about, as shares of the display, which it keeps as the room under it changes;
   /// nil for one that rests about the zoom's anchor.
-  let middle: CGPoint?
+  package let middle: CGPoint?
   /// How much of the scroll view shows uncovered at rest, in points.
-  let room: CGSize
+  package let room: CGSize
 
   /// Where a zoom comes to rest.
   ///
@@ -27,32 +26,32 @@ nonisolated struct ZoomLanding: Equatable {
   ///   - pinch: The zoom.
   ///   - target: The zoom it rests at, in screen points for each of the Mac's points.
   ///   - stands: Where the scroll view stands on the stage at that zoom, and how much of it shows uncovered.
-  ///   - layout: The picture as laid out at that zoom in that room.
+  ///   - scroll: How the picture scrolls as laid out at that zoom in that room.
   ///   - picture: The picture's view's size as laid out now, in points.
   ///   - coverTop: How much of the stage's top is covered now.
   ///   - middle: The middle of what shows there, as shares of the display; nil to rest about the zoom's anchor.
-  init(
+  package init(
     _ pinch: StagePinch,
     at target: CGFloat,
     stands: (frame: CGRect, shown: CGSize),
-    layout: StageLayout,
+    scroll: PictureScroll,
     picture: CGSize,
     coverTop: CGFloat,
     middle: CGPoint?
   ) {
     let scale = pinch.scale(for: target)
     let anchored =
-      middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: layout.size) }
+      middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: scroll.size) }
       ?? pinch.offset(scale: scale, picture: picture, in: stands.frame, shown: stands.shown, coverTop: coverTop)
-    self.init(scale: scale, frame: stands.frame, offset: anchored, middle: middle, room: stands.shown, layout: layout)
+    self.init(scale: scale, frame: stands.frame, offset: anchored, middle: middle, room: stands.shown, scroll: scroll)
   }
 
   // A landing at `scale`, scrolled as near `offset` as the picture as laid out there lets it.
-  private init(scale: CGFloat, frame: CGRect, offset: CGPoint, middle: CGPoint?, room: CGSize, layout: StageLayout) {
+  private init(scale: CGFloat, frame: CGRect, offset: CGPoint, middle: CGPoint?, room: CGSize, scroll: PictureScroll) {
     self.scale = scale
     self.frame = frame
-    self.offset = layout.offset(offset, room: room)
-    part = ShownPart(offset: self.offset, room: room, picture: layout.size)
+    self.offset = scroll.offset(offset, room: room)
+    part = ShownPart(offset: self.offset, room: room, picture: scroll.size)
     self.middle = middle
     self.room = room
   }
@@ -63,17 +62,17 @@ nonisolated struct ZoomLanding: Equatable {
   ///
   /// - Parameters:
   ///   - stands: Where the scroll view stands on the stage at its zoom now, and how much of it shows uncovered.
-  ///   - layout: The picture as laid out at its zoom in that room.
+  ///   - scroll: How the picture scrolls as laid out at its zoom in that room.
   /// - Returns: The landing.
-  func moved(to stands: (frame: CGRect, shown: CGSize), layout: StageLayout) -> ZoomLanding {
-    let wanted = middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: layout.size) } ?? offset
+  package func moved(to stands: (frame: CGRect, shown: CGSize), scroll: PictureScroll) -> ZoomLanding {
+    let wanted = middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: scroll.size) } ?? offset
     return ZoomLanding(
       scale: scale,
       frame: stands.frame,
       offset: wanted,
       middle: middle,
       room: stands.shown,
-      layout: layout
+      scroll: scroll
     )
   }
 
@@ -83,11 +82,11 @@ nonisolated struct ZoomLanding: Equatable {
   ///
   /// - Parameters:
   ///   - caret: The caret, as shares of the display.
-  ///   - layout: The picture as laid out at its zoom in its room.
+  ///   - scroll: How the picture scrolls as laid out at its zoom in its room.
   ///   - floating: Where Echo's keyboard floats over what shows there, from its top left, in points; nil for none.
   /// - Returns: The landing.
-  func keeping(_ caret: CGRect, layout: StageLayout, clearOf floating: CGRect? = nil) -> ZoomLanding {
-    let size = layout.size
+  package func keeping(_ caret: CGRect, scroll: PictureScroll, clearOf floating: CGRect? = nil) -> ZoomLanding {
+    let size = scroll.size
     let caret = CGRect(
       x: caret.minX * size.width,
       y: caret.minY * size.height,
@@ -98,7 +97,7 @@ nonisolated struct ZoomLanding: Equatable {
     guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
       return self
     }
-    return ZoomLanding(scale: scale, frame: frame, offset: moved, middle: middle, room: room, layout: layout)
+    return ZoomLanding(scale: scale, frame: frame, offset: moved, middle: middle, room: room, scroll: scroll)
   }
 
   /// The way there from where the picture shows now.
@@ -110,7 +109,7 @@ nonisolated struct ZoomLanding: Equatable {
   ///   - speed: How fast the scale grows as it starts, as a share of itself a second.
   ///   - response: The spring's response, in seconds.
   /// - Returns: The settle.
-  func settle(
+  package func settle(
     from scale: CGFloat,
     showing origin: CGPoint,
     in frame: CGRect,
