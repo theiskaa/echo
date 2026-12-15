@@ -2,8 +2,7 @@
 public struct MacAsk: Equatable, Sendable {
   /// The address to ask.
   public let address: String
-  /// Whether asking it spends an ask: never for a paired Mac's address as the lists kept write it, but for one of its
-  /// routes written otherwise, as an IPv6 route written whole that a list kept writes short, it does.
+  /// Whether asking it spends an ask: never for a paired Mac's address, however it is written.
   public let spends: Bool
 
   /// Creates an ask.

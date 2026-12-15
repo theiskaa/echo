@@ -165,15 +165,15 @@ public struct MacDirectory: Equatable, Sendable {
 
   /// Whether asking `address` asks a paired Mac: one found on this network by its name, or at one of its routes, where
   /// it was opened, or its route, as every list kept writes them, heard in the look under way or not. Those aren't
-  /// counted against the Macs that aren't paired. An address is told by how it is written: a route a list kept writes
-  /// short, as "fd7a:115c:a1e0::4", is the paired Mac's only so, and asked written whole, as a look that hasn't heard
-  /// that list asks it, it is counted.
+  /// counted against the Macs that aren't paired. An address is told however it is written, so a route a list kept
+  /// writes short, as "fd7a:115c:a1e0::4", is the paired Mac's written whole too, as a look that hasn't heard that list
+  /// asks it.
   ///
   /// - Parameter address: An address to ask.
   /// - Returns: Whether it is a paired Mac's.
   func asksPaired(_ address: String) -> Bool {
     let asks = pairedAsks(in: onTailnet + onNetwork, network: onNetwork)
-    return asks.contains(address)
+    return Self.has(asks, address)
   }
 
   // The paired Macs' addresses to ask, in order: each found on this network by its name or anywhere at one of its own
