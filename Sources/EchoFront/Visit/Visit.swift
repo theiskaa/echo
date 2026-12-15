@@ -27,6 +27,8 @@ package final class Visit {
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.
   package internal(set) var shown: VisitShown?
+  /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
+  package internal(set) var announcement: CardAnnouncement?
   /// Whether the screen should stay lit for the picture: only under ``AwakeRule/screen(quietAfter:)``, while the
   /// picture can be seen and frames keep coming.
   package internal(set) var screenAwake = false
@@ -61,6 +63,8 @@ package final class Visit {
   @ObservationIgnored var placeAgain: (() -> Void)?
   /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   @ObservationIgnored var covered = false
+  /// What of the files card was read out last.
+  @ObservationIgnored var announcing = CardAnnouncing()
   /// Whether the window is key, where the person reads the transfer card.
   @ObservationIgnored var isKey = false
   /// The session under way, of the visit's sessions one after another.

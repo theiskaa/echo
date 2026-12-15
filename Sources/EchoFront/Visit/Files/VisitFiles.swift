@@ -35,9 +35,20 @@ package final class VisitFiles {
   }
   /// Whether the card shows the fetch rather than the transfer: whichever began last.
   private(set) var fetchFirst = false
+  // How many transfers, and offers or fetches, began so far.
+  private var transferNumber = 0
+  private var fetchNumber = 0
   /// What the files show now, as the chrome draws them.
   var shown: FilesShown {
-    FilesShown(dragging: dragging, getting: getting, transfer: transfer, fetch: fetch, fetchFirst: fetchFirst)
+    FilesShown(
+      dragging: dragging,
+      getting: getting,
+      transfer: transfer,
+      fetch: fetch,
+      fetchFirst: fetchFirst,
+      transferNumber: transferNumber,
+      fetchNumber: fetchNumber
+    )
   }
   /// Whether something is over the picture, when nothing dragged there is the picture's, and the card can't be read.
   var covered = false {
@@ -222,6 +233,9 @@ package final class VisitFiles {
   // paste that never reached the other Mac's clipboard, in time or late, goes again with the next ⌘V when it may land
   // then. One that landed late with a ⌘V waiting for it is pasted by that ⌘V, and shows nothing, as one in time.
   private func transferred(_ report: TransferReport) {
+    if transfer.map({ if case .ended = $0.stage { true } else { false } }) ?? true {
+      transferNumber += 1
+    }
     transfer = report
     endShown?.cancel()
     if case .ended = report.stage, report.hold?.goesAgain == true {
@@ -250,6 +264,9 @@ package final class VisitFiles {
   private func fetched(_ report: FetchReport?) {
     // A new one begins with waiting for Bring, coming, or a picture too big to bring, after none or one that is over.
     let began = (fetched?.isOver ?? true) && report.map { !$0.isOver || $0.stage == .tooBig } ?? false
+    if fetched?.isOver ?? true, report != nil {
+      fetchNumber += 1
+    }
     fetched = report
     fetchEndShown?.cancel()
     if began {

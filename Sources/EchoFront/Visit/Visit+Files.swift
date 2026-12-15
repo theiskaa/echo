@@ -28,6 +28,7 @@ extension Visit {
     self.files = files
     input = files.input
     owner.input = files.input
+    announcing = CardAnnouncing()
   }
 
   // The visit's input, which sends only while it is the newest made.

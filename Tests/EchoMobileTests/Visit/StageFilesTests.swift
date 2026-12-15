@@ -45,7 +45,8 @@ struct StageFilesTests {
       .makeAsyncIterator()
     let offered = try SideStream<FileMessage>.offered(1, picture: .png)
     try await host.control.send(.filesOffered(offered))
-    let end = try await #require(await streams.next()).sendPicture(.png, as: offered)
+    let stream = try #require(await streams.next())
+    let end = try await stream.sendPicture(.png, as: offered)
     #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
     #expect(board.pictures == [.png])
     stage.visit.disconnect()
@@ -64,7 +65,8 @@ struct StageFilesTests {
     board.count += 1
     let offered = try SideStream<FileMessage>.offered(1, picture: .png)
     try await host.control.send(.filesOffered(offered))
-    let end = try await #require(await streams.next()).sendPicture(.png, as: offered)
+    let stream = try #require(await streams.next())
+    let end = try await stream.sendPicture(.png, as: offered)
     #expect(end != .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
     #expect(board.pictures.isEmpty)
     stage.visit.disconnect()
@@ -114,15 +116,46 @@ struct StageFilesTests {
     stage.visit.cover(true)
     let offered = try SideStream<FileMessage>.offered(1, picture: .png)
     try await host.control.send(.filesOffered(offered))
-    _ = try await #require(await streams.next()).sendPicture(.png, as: offered)
+    let stream = try #require(await streams.next())
+    _ = try await stream.sendPicture(.png, as: offered)
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .done }
     clock.advance(by: Motion.passingNote * 2)
     await settle()
     #expect(stage.visit.shown?.chrome.transfer?.mark == .done)
+    #expect(stage.visit.announcement == nil)
     stage.visit.cover(false)
+    #expect(stage.visit.announcement?.words == stage.visit.shown?.chrome.transfer?.line)
     await clock.until(asleep: Motion.passingNote)
     clock.advance(by: Motion.passingNote)
     await eventually { stage.visit.shown?.chrome.transfer == nil }
+    stage.visit.disconnect()
+  }
+
+  @Test(
+    "each picture landed is read out once as it shows, the next one too though its words are the same",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func eachLandingReadOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let stage = try await letGo(on: link, by: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    var read: [CardAnnouncement] = []
+    for id in UInt32(1)...2 {
+      stage.pane.input.keyChanged(true, inFront: false, for: stage)
+      stage.pane.input.keyChanged(true, for: stage)
+      let offered = try SideStream<FileMessage>.offered(id, picture: .png)
+      try await host.control.send(.filesOffered(offered))
+      let stream = try #require(await streams.next())
+      _ = try await stream.sendPicture(.png, as: offered)
+      await eventually { stage.visit.announcement?.number == Int(id) }
+      read.append(try #require(stage.visit.announcement))
+      stage.visit.redraw()
+      #expect(stage.visit.announcement == read.last)
+    }
+    #expect(read.map(\.words) == [read[0].words, read[0].words])
     stage.visit.disconnect()
   }
 
@@ -132,7 +165,8 @@ struct StageFilesTests {
     let stage = try await makeStage(link)
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await AnsweringMac(host).showPicture()
+    let mac = AnsweringMac(host)
+    try await mac.showPicture()
     await eventually { stage.visit.shown?.chrome.hasPicture == true }
     stage.pane.input.keyChanged(true, for: stage)
     stage.visit.send(.control)

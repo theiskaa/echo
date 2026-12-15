@@ -28,6 +28,7 @@ extension Visit {
     guard state.opened != nil else {
       return
     }
+    defer { announceCard() }
     countDown()
     connection = state.connection
     if state.screenAwake != screenAwake {
@@ -49,6 +50,15 @@ extension Visit {
     } else {
       shown = next
     }
+  }
+
+  /// The files card's words are read out once for each transfer or offer, as the person can see the card.
+  func announceCard() {
+    let subject = files.flatMap { CardSubject.of($0.shown) }
+    guard let words = announcing.next(shown?.chrome.transfer, of: subject, seen: isKey && !covered) else {
+      return
+    }
+    announcement = CardAnnouncement(words: words, number: (announcement?.number ?? 0) + 1)
   }
 
   // Counts a wait down from when it begins, so the window says Reconnecting over the picture once a reconnect has

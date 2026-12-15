@@ -201,16 +201,15 @@ final class MobileController {
       }
       said = note
     }
-    // The files card's end, or what waits for the person on it, is read as it shows, once, as on a Mac.
-    var announced: String?
+    // The files card's end, or what waits for the person on it, is read once for each transfer or offer, as the
+    // person can see it (``CardAnnouncing``).
     follow { [weak self] in
-      self?.visit?.shown?.chrome.transfer?.announcement
+      self?.visit?.announcement
     } apply: { said in
-      if let said, said != announced {
-        AccessibilityNotification.Announcement(said)
+      if let said {
+        AccessibilityNotification.Announcement(said.words)
           .post()
       }
-      announced = said
     }
     // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
     follow { [weak self] in

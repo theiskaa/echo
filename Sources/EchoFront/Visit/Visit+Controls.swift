@@ -200,6 +200,7 @@ extension Visit {
     self.covered = covered
     files?.covered = covered
     front.surface.cover(covered)
+    announceCard()
   }
 
   /// Whether the window is key: how a transfer or a fetch ended stays on the card until the person is back to read it.
@@ -208,6 +209,7 @@ extension Visit {
   package func keyChanged(_ isKey: Bool) {
     self.isKey = isKey
     files?.isKey = isKey
+    announceCard()
   }
 
   /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
