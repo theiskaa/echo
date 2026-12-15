@@ -18,6 +18,8 @@ enum HomePresenter {
   /// - Parameters:
   ///   - macs: The Macs listed, as found, each with its row (``MacRowPresenter/rows(_:looks:opening:visiting:)``).
   ///   - visit: The visit as it shows, until it is left.
+  ///   - visitRow: The visited Mac's row, as the draw found it among `macs` (``VisitShown/row(in:)``); nil with no
+  ///     visit.
   ///   - facts: Where each Mac was found and when it was last opened.
   ///   - hasPaired: Whether this device has paired with a Mac.
   ///   - looking: Whether a look is under way.
@@ -30,6 +32,7 @@ enum HomePresenter {
   static func state(
     macs: [ListedRow],
     visit: VisitShown?,
+    visitRow: String?,
     facts: PageFacts,
     hasPaired: Bool,
     looking: Bool,
@@ -38,16 +41,13 @@ enum HomePresenter {
     editor: MacEditorState?,
     camera: CameraAccess?
   ) -> HomeState {
-    let listed = macs.map(\.mac)
-    let visited = visit?.row(in: listed)
     let open = visit.flatMap { $0.letIn && !$0.ended ? $0 : nil }
-    let card = open.map { visit in
-      let id = visit.row(in: listed)
-      return openNow(visit, id: id, route: facts.routes[id])
+    let card = open.flatMap { visit in
+      visitRow.map { openNow(visit, id: $0, route: facts.routes[$0]) }
     }
-    let shown = macs.filter { card == nil || $0.mac.id != visited }
+    let shown = macs.filter { card == nil || $0.mac.id != visitRow }
       .map { listed in
-        Shown(mac: listed.mac, row: listed.row, visit: listed.mac.id == visited ? visit : nil)
+        Shown(mac: listed.mac, row: listed.row, visit: listed.mac.id == visitRow ? visit : nil)
       }
     let paired = latestFirst(shown.filter { $0.mac.pairedKey != nil }, facts: facts)
     let last = card == nil ? paired.first : nil

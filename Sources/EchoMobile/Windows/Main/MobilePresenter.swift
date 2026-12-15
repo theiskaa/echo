@@ -121,7 +121,9 @@ enum MobilePresenter {
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
-    let visitRow = visit?.row(in: macs)
+    // The visited Mac is found among the rows once, and its row and whether it is listed follow from it.
+    let visited = visit?.listed(in: macs)
+    let visitRow = visit?.row(of: visited)
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
@@ -131,10 +133,10 @@ enum MobilePresenter {
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
     // is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by: that visit shows
     // there, not on the first Mac's page.
-    let steppedAside = visit?.isSteppedAside(aside, chosen: chosen, in: macs) == true
+    let steppedAside = visit?.isSteppedAside(aside, chosen: chosen, visited: visited, in: macs) == true
     let isOnStage = visit?.onStage == true && !steppedAside
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
-    let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
+    let unlisted = visit != nil && visited == nil
     let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
     // Until the paired Macs are read, as when iOS made the window again, no row is chosen: the first page shown is
     // the one the person chose.
@@ -219,6 +221,7 @@ enum MobilePresenter {
       home: HomePresenter.state(
         macs: rows,
         visit: visit,
+        visitRow: visitRow,
         facts: facts,
         hasPaired: !paired.isEmpty,
         looking: looking,

@@ -42,9 +42,10 @@ package struct PageFacts {
       mac.address.flatMap { directory.route(to: $0) }
         .map { (mac.id, $0) }
     }
+    let unpaired = directory.unpaired(in: listed)
     self.init(
       here: here,
-      unpaired: Set(directory.unpaired.map(\.id)),
+      unpaired: Set(unpaired.map(\.id)),
       routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
       lastOpened: lastOpened
     )

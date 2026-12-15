@@ -516,6 +516,22 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test(
+    "a draw lists the Macs once, with a visit under way and the keys row up",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func oneListingPerDraw() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    #expect(controller.state.keys != nil)
+    let listings = MacListings()
+    let state = MacListings.$counting.withValue(listings) {
+      controller.state
+    }
+    #expect(listings.listed == 1)
+    #expect(state.windowItems != nil)
+  }
+
   @Test("at launch the list is in front")
   func listInFrontAtLaunch() async throws {
     let controller = try await twoPaired()

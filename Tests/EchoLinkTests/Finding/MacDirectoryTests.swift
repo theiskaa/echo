@@ -222,6 +222,28 @@ struct MacDirectoryTests {
     #expect(directory.unpaired.map(\.id) == ["home.local", "studio.local"])
   }
 
+  @Test("the Macs not paired, read from the list a draw already has, leave out those it opens and those allowed here")
+  func unpairedFromTheList() {
+    let work = Self.opened("Work", at: "work.local", key: KeyHash(bytes: Data(repeating: 4, count: 32)))
+    let visitor = PairedMac(name: "Home", address: nil, key: Self.key, mayConnectHere: true)
+    let found = [
+      FoundMac(name: "Work", address: "work.local", online: true),
+      FoundMac(name: "Home", address: "home.ts.net", online: true),
+      FoundMac(name: "Studio", address: "studio.local", online: true),
+    ]
+    let answers: [String: KeyHash?] = [
+      "work.local": work.key,
+      "home.ts.net": Self.key,
+      "studio.local": KeyHash(bytes: Data(repeating: 9, count: 32)),
+    ]
+    let directory = Self.directory(paired: [work, visitor], tailnet: found, answers: answers)
+    let listed = directory.listed
+    #expect(listed.map(\.id) == ["work.local", "home.ts.net", "studio.local"])
+    let unpaired = directory.unpaired(in: listed)
+    #expect(unpaired.map(\.id) == ["studio.local"])
+    #expect(directory.unpaired.map(\.id) == ["studio.local"])
+  }
+
   @Test("a paired Mac off the tailnet but sharing on the local network is listed there, where it can be opened")
   func offTailnetOnNetwork() {
     let paired = Self.opened("work", at: "work.tail1234.ts.net")

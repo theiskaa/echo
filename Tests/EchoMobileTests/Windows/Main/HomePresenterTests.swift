@@ -56,6 +56,7 @@ struct HomePresenterTests {
     return HomePresenter.state(
       macs: MacRowPresenter.rows(macs, looks: MacLooks(), opening: opening, visiting: visiting),
       visit: visit,
+      visitRow: visit?.row(in: macs),
       facts: facts,
       hasPaired: hasPaired,
       looking: looking,
