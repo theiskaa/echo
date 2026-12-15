@@ -34,7 +34,7 @@ final class MacMenu: NSObject, NSMenuDelegate {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    let why = actions.macItems()?.reason
+    let why = actions.macAvailability()?.reason
     reason.title = why ?? ""
     reason.isHidden = why == nil
   }
@@ -45,7 +45,7 @@ final class MacMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     menu.delegate = self
     menu.addItem(reason)
-    let sends = { MenuAction.Look(enabled: actions.macItems()?.sends == true) }
+    let sends = { MenuAction.Look(enabled: actions.macAvailability()?.sends == true) }
     menu.addItem(MenuAction.item(MacMenuWords.switchApps, chord: nil, look: sends) { actions.run(.switchApp) })
     menu.addItem(MenuAction.item(MacMenuWords.spotlight, chord: nil, look: sends, action: actions.spotlight))
     for command in MacItemsPresenter.commands {
@@ -56,7 +56,7 @@ final class MacMenu: NSObject, NSMenuDelegate {
       MenuAction.item(
         ViewerWords.disconnect,
         chord: nil,
-        look: { MenuAction.Look(enabled: actions.macItems() != nil, title: actions.leaveTitle()) },
+        look: { MenuAction.Look(enabled: actions.macAvailability() != nil, title: actions.leaveTitle()) },
         action: actions.leave
       )
     )

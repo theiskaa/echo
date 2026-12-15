@@ -31,8 +31,14 @@ package enum MacItemsPresenter {
     reaches: Bool = true,
     holding: Bool = false
   ) -> MacItemsState {
-    let away = covered || (viewer?.sends == true && !reaches)
-    let reason = reason(viewer, recording: recording, covered: away, holding: holding)
+    let reason = availability(
+      viewer: viewer,
+      recording: recording,
+      covered: covered,
+      reaches: reaches,
+      holding: holding
+    )
+    .reason
     return MacItemsState(
       name: name,
       symbol: symbol,
@@ -42,6 +48,26 @@ package enum MacItemsPresenter {
       sends: reason == nil,
       reason: reason
     )
+  }
+
+  /// Whether the Mac's items reach it now, and why not, without their titles.
+  ///
+  /// - Parameters:
+  ///   - viewer: The visit as the View menu has it; nil with none to say.
+  ///   - recording: Whether Settings records a shortcut, when no key goes anywhere.
+  ///   - covered: Whether something covers the picture, when nothing goes to the Mac.
+  ///   - reaches: Whether the picture takes input now where the visit would send it.
+  ///   - holding: Whether a key that went to the Mac is still held.
+  /// - Returns: Whether they apply.
+  package static func availability(
+    viewer: ViewerMenuState?,
+    recording: Bool,
+    covered: Bool = false,
+    reaches: Bool = true,
+    holding: Bool = false
+  ) -> MacItemsAvailability {
+    let away = covered || (viewer?.sends == true && !reaches)
+    return MacItemsAvailability(reason: reason(viewer, recording: recording, covered: away, holding: holding))
   }
 
   /// Why the Mac's items don't apply now.

@@ -27,8 +27,8 @@ struct MainMenuActions {
   var showWindow: () -> Void
   /// The name of the menu named for the visited Mac; nil without a visit under way.
   var macName: @MainActor () -> String?
-  /// That menu's items as they stand now; nil without a visit under way.
-  var macItems: () -> MacItemsState?
+  /// Whether that menu's items reach the Mac now, and why not; nil without a visit under way.
+  var macAvailability: () -> MacItemsAvailability?
   /// Sends one of the Mac's commands there.
   var run: (MacCommand) -> Void
   /// Opens the Mac's Spotlight.

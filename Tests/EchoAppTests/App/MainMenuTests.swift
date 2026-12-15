@@ -66,11 +66,11 @@ struct MainMenuTests {
 
   @Test("the menu named for the Mac shows only during a visit, greyed out under the reason until its keys reach it")
   func macMenuFollowsTheVisit() async throws {
-    let watching = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: nil, recording: false)
+    let watching = MacItemsPresenter.availability(viewer: nil, recording: false)
     let visit = Visited()
-    var items: MacItemsState?
+    var items: MacItemsAvailability?
     var ran: [MacCommand] = []
-    let menu = MainMenu.make(actions(macName: { visit.name }, macItems: { items }, run: { ran.append($0) }))
+    let menu = MainMenu.make(actions(macName: { visit.name }, macAvailability: { items }, run: { ran.append($0) }))
     let item = try #require(menu.items.first { $0.submenu?.delegate is MacMenu })
     #expect(item.isHidden)
     items = watching
@@ -85,7 +85,6 @@ struct MainMenuTests {
     let quit = try #require(mac.items.first { $0.title == MacMenuWords.command(.quitApp) })
     let validation = try #require(quit.target as? NSMenuItemValidation)
     #expect(!validation.validateMenuItem(quit))
-    items?.sends = true
     items?.reason = nil
     mac.delegate?.menuNeedsUpdate?(mac)
     #expect(reason.isHidden)
@@ -97,15 +96,15 @@ struct MainMenuTests {
   @Test("the way out keeps one item through a visit and the next, greyed out without one, its last title kept")
   func leaveItemThroughVisits() throws {
     let visit = Visited()
-    var items: MacItemsState?
+    var items: MacItemsAvailability?
     var title: String?
-    let menu = MainMenu.make(actions(macName: { visit.name }, macItems: { items }, leaveTitle: { title }))
+    let menu = MainMenu.make(actions(macName: { visit.name }, macAvailability: { items }, leaveTitle: { title }))
     let mac = try #require(menu.items.first { $0.submenu?.delegate is MacMenu }?.submenu)
     let leave = try #require(mac.items.last)
     let validation = try #require(leave.target as? NSMenuItemValidation)
-    let shown = MacItemsPresenter.state(name: "Studio", symbol: "", viewer: nil, recording: false)
+    let shown = MacItemsPresenter.availability(viewer: nil, recording: false)
     // Connecting, waiting for approval, connected, reconnecting, the visit gone, then the next one connecting.
-    let steps: [(MacItemsState?, String?)] = [
+    let steps: [(MacItemsAvailability?, String?)] = [
       (shown, nil), (shown, ViewerWords.cancel), (shown, ViewerWords.disconnect), (shown, ViewerWords.disconnect),
       (nil, nil), (shown, nil),
     ]
@@ -143,7 +142,7 @@ struct MainMenuTests {
   private func actions(
     viewer: @escaping () -> ViewerMenuState? = { nil },
     macName: @escaping @MainActor () -> String? = { nil },
-    macItems: @escaping () -> MacItemsState? = { nil },
+    macAvailability: @escaping () -> MacItemsAvailability? = { nil },
     run: @escaping (MacCommand) -> Void = { _ in },
     sound: @escaping () -> Void = {},
     leaveTitle: @escaping () -> String? = { nil }
@@ -161,7 +160,7 @@ struct MainMenuTests {
       toggleSidebar: {},
       showWindow: {},
       macName: macName,
-      macItems: macItems,
+      macAvailability: macAvailability,
       run: run,
       spotlight: {},
       leaveTitle: leaveTitle,

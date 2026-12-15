@@ -61,6 +61,47 @@ struct MacItemsPresenterTests {
     #expect(MacItemsPresenter.reason(watching, recording: false, holding: true) == MacMenuWords.watching)
   }
 
+  @Test("whether the items apply, asked alone, is what the whole items say, in every state a visit can be in")
+  func availabilityAsTheItems() {
+    var watching = live
+    (watching.controlling, watching.sends) = (false, false)
+    var paused = live
+    paused.sends = false
+    var waiting = paused
+    (waiting.connected, waiting.controlling) = (false, false)
+    var watchOnly = watching
+    watchOnly.canControl = false
+    let flags = [false, true]
+    for viewer in [nil, live, watching, paused, waiting, watchOnly] {
+      for recording in flags {
+        for covered in flags {
+          for reaches in flags {
+            for holding in flags {
+              let items = MacItemsPresenter.state(
+                name: "Studio",
+                symbol: "",
+                viewer: viewer,
+                recording: recording,
+                covered: covered,
+                reaches: reaches,
+                holding: holding
+              )
+              let alone = MacItemsPresenter.availability(
+                viewer: viewer,
+                recording: recording,
+                covered: covered,
+                reaches: reaches,
+                holding: holding
+              )
+              #expect(alone.reason == items.reason)
+              #expect(alone.sends == items.sends)
+            }
+          }
+        }
+      }
+    }
+  }
+
   @Test("the menu offers what this device keeps or may keep: Find, ⌘B, Close, Minimize, Hide, Quit and ⇧⌘5")
   func commands() {
     let written = MacItemsPresenter.commands.map(MacCommandKeys.written)
