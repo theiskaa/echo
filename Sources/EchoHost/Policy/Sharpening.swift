@@ -3,8 +3,9 @@
 /// that makes it sharp; a second after the picture last went coarse, whatever small changes came since (a blinking
 /// caret, a clock), on to the finest, as far as such a step fits. Text must end up readable, so a picture still not
 /// sharp then goes to sharp in one step, however little finer, of at most a second of the link; on a link too slow for
-/// that, to the finest that fits, and no further, rather than one step so large it holds the next keystroke back long.
-/// A new picture always goes before the next step, and waits at most for the step being sent.
+/// that, to the finest that fits, and no further until the link carries twice as much, rather than one step so large
+/// it holds the next keystroke back long. A new picture always goes before the next step, and waits at most for the
+/// step being sent.
 struct Sharpening {
   // Long enough that ordinary typing (125–250 ms between keys) doesn't start it, short enough that a pause reads sharp.
   static let stillFor: UInt64 = 300_000_000
@@ -20,7 +21,7 @@ struct Sharpening {
   // A step finer by less is barely seen and keeps the link busy for nothing, unless it makes the picture sharp.
   private static let leastGain: UInt8 = 4
   // The step that makes a still picture sharp after a second may take this long on the link: a whole 1920×1080 picture
-  // at QP 22 is predicted at 134 KB, so 671 ms at the slowest rate. Without a bound it took 2.5 s there for a whole
+  // at QP 22 is predicted at 134 KB, so 671 ms at 200 KB/s. Without a bound it took 2.5 s there for a whole
   // 3456×2234 screen, and a key typed meanwhile waited behind it.
   static let restBudget: UInt64 = 1_000_000_000
 
@@ -28,8 +29,9 @@ struct Sharpening {
   private(set) var coarse: (qp: UInt8, area: Int)?
   /// When a part of the picture last went coarse, which the second's wait for the finest counts from.
   private(set) var coarseAt: UInt64 = 0
-  // The last step went as far as the link allows, short of sharp.
-  private var settled = false
+  // The last step went as far as the link allows, short of sharp, at this rate: no more until the link carries twice
+  // that, as a slow link that came back shows once a step crosses it.
+  private var settledAt: Int?
 
   /// A new picture went at `qp`, covering `area` pixels; coarse parts add up, sharp ones leave earlier coarse parts
   /// coarse. A small change, a typed letter or the caret, no coarser than the coarse parts already are, leaves the wait
@@ -53,7 +55,7 @@ struct Sharpening {
       return
     }
     coarseAt = at
-    settled = false
+    settledAt = nil
   }
 
   /// A new picture went at `qp`, finer than the coarse parts: the encoder made them as fine as it, so they are now that
@@ -72,14 +74,15 @@ struct Sharpening {
   /// - Parameters:
   ///   - qp: Its quantizer.
   ///   - at: When it was chosen, which says the budget it was chosen within.
-  mutating func stepped(to qp: UInt8, at: UInt64) {
+  ///   - bytesPerSecond: The link's rate it was chosen at.
+  mutating func stepped(to qp: UInt8, at: UInt64, bytesPerSecond: Int) {
     guard let coarse else {
       return
     }
     // A step a second on that left the picture short of sharp was the most the link allows: no more until the picture
     // goes coarse again, though what a step costs is learned lower meanwhile.
     if qp > Self.sharp, at >= coarseAt + Self.longStill {
-      settled = true
+      settledAt = bytesPerSecond
     }
     // At the finest, nothing is left to do: no more wake-ups for it.
     self.coarse = qp > QualityRule.finest ? (qp, coarse.area) : nil
@@ -96,7 +99,7 @@ struct Sharpening {
   ///   finer; after a second still, sharp, or the finest that fits a second of the link when even that doesn't; nil
   ///   when it is as sharp as it should be.
   func next(still: UInt64, now: UInt64, quality: QualityRule, bytesPerSecond: Int) -> UInt8? {
-    guard still >= Self.stillFor, let coarse, !settled else {
+    guard still >= Self.stillFor, let coarse, settledAt.map({ bytesPerSecond >= 2 * $0 }) ?? true else {
       return nil
     }
     let long = now >= coarseAt + Self.longStill

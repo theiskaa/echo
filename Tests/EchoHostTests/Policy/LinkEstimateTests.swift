@@ -441,30 +441,91 @@ struct LinkEstimateTests {
     #expect(link.delivered == 2_250_000)
   }
 
+  // Frames of `bytes` leaving every `every` from `from` until `until` and arriving on the path's own delay.
+  private static func paced(
+    _ link: inout LinkEstimate,
+    _ bytes: Int,
+    every: UInt64,
+    from: UInt64,
+    until: UInt64
+  ) {
+    for sent in stride(from: from, to: until, by: Int(every)) {
+      link.add(frame(bytes, delay: path, trip: 2 * path), at: sent + 2 * path)
+    }
+  }
+
   @Test(
-    "a link delivering under 200 KB/s for two seconds is sent at what it delivers, and at 200 KB/s once it delivers more"
+    "a slow link that pushed back is sent at what it delivers two seconds on, cut no lower, and from 200 KB/s up once faster"
   )
   func slowLinkFloor() {
     var link = LinkEstimate()
     let ms = Self.millisecond
+    let start = 1_000 * ms
     link.probed(oneWay: Self.path, at: 0)
-    // 12 KB every 100 ms, on the path's own delay: 120 KB/s.
-    for step: UInt64 in 0..<15 {
-      link.add(Self.frame(12_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
-    }
+    // 60 KB, 600 ms beyond the path's least: 100 KB/s, the first the link is timed at; then it takes a frame only after
+    // a wait.
+    link.add(Self.frame(60_000, delay: Self.path + 600 * ms, trip: 2 * Self.path + 600 * ms), at: start)
+    #expect(link.delivered == 100_000)
+    link.blocked(at: start + 10 * ms)
+    // 12 KB every 100 ms: 120 KB/s.
+    Self.paced(&link, 12_000, every: 100 * ms, from: start + 100 * ms, until: start + 1_900 * ms)
     #expect(link.delivered == 120_000)
     #expect(link.bytesPerSecond == LinkEstimate.rates.lowerBound)
-    for step: UInt64 in 15..<30 {
-      link.add(Self.frame(12_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
-    }
-    #expect(link.bytesPerSecond < LinkEstimate.rates.lowerBound)
+    Self.paced(&link, 12_000, every: 100 * ms, from: start + 1_900 * ms, until: start + 2_500 * ms)
     #expect(link.carried == 120_000)
+    #expect(link.bytesPerSecond < LinkEstimate.rates.lowerBound)
+    link.blocked(at: start + 2_500 * ms)
+    #expect(link.bytesPerSecond == 120_000)
     // 40 KB every 100 ms: 400 KB/s.
-    for step: UInt64 in 30..<33 {
-      link.add(Self.frame(40_000, delay: Self.path, trip: 2 * Self.path), at: step * 100 * ms)
+    Self.paced(&link, 40_000, every: 100 * ms, from: start + 2_600 * ms, until: start + 3_000 * ms)
+    #expect(link.delivered == 400_000)
+    #expect(link.bytesPerSecond > LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("a link sent at what it delivers goes no lower than 30 KB/s")
+  func slowestRate() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    let start = 1_000 * ms
+    link.probed(oneWay: Self.path, at: 0)
+    // 50 KB, 5 s beyond the path's least: 10 KB/s.
+    link.add(Self.frame(50_000, delay: Self.path + 5_000 * ms, trip: 2 * Self.path + 5_000 * ms), at: start)
+    link.blocked(at: start + 10 * ms)
+    let later = start + 2_100 * ms
+    link.add(Self.frame(50_000, delay: Self.path + 5_000 * ms, trip: 2 * Self.path + 5_000 * ms), at: later)
+    #expect(link.delivered == 10_000)
+    #expect(link.bytesPerSecond == LinkEstimate.slowest)
+  }
+
+  @Test("a link that never pushed back is never sent under 200 KB/s, though what was sent shrank to little")
+  func noPushBackNoLowFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    var from = 1_000 * ms
+    for bytes in [10_000, 6_200, 3_800, 2_200, 1_200, 700] {
+      Self.paced(&link, bytes, every: 20 * ms, from: from, until: from + 5_000 * ms)
+      from += 5_000 * ms
     }
-    #expect(link.carried == 400_000)
+    #expect(link.cuts == 0)
     #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("one slow sample and a quiet spell after it is no slow link: the floor holds without a second sample")
+  func oneSlowSampleNoLowFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    let start = 1_000 * ms
+    link.probed(oneWay: Self.path, at: 0)
+    link.blocked(at: start - 10 * ms)
+    link.add(Self.frame(50_000, delay: Self.path + 1_000 * ms, trip: 2 * Self.path + 1_000 * ms), at: start)
+    #expect(link.delivered == 50_000)
+    for step: UInt64 in 0..<40 {
+      link.probed(oneWay: Self.path, at: start + step * 250 * ms)
+    }
+    // A caret every 200 ms, quickly there, sent too slowly to time.
+    Self.paced(&link, 1_000, every: 200 * ms, from: start + 10_000 * ms, until: start + 13_000 * ms)
+    #expect(link.bytesPerSecond == LinkEstimate.rates.lowerBound)
   }
 
   @Test("a large frame timed alone says what a slow link untimed so far carries, and never lowers what a fast one did")
@@ -480,10 +541,24 @@ struct LinkEstimateTests {
     #expect(slow.delivered == 250_000)
     var fast = LinkEstimate()
     fast.probed(oneWay: Self.path, at: 0)
-    fast.add(Self.frame(100_000, delay: Self.path + 50 * ms, trip: 2 * Self.path + 50 * ms), at: 100 * ms)
-    #expect(fast.delivered == nil)
     Self.steady(&fast, from: 200 * ms, until: 400 * ms)
+    // 100 KB, 20 ms beyond: 5 MB/s, which a frame alone never claims above what spans timed.
+    fast.add(Self.frame(100_000, delay: Self.path + 20 * ms, trip: 2 * Self.path + 20 * ms), at: 500 * ms)
+    #expect(fast.delivered == 3_000_000)
+    // 100 KB, 400 ms beyond: 250 KB/s, which lowers nothing.
     fast.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 900 * ms)
     #expect(fast.delivered == 3_000_000)
+  }
+
+  @Test("a large frame is timed beyond the probes' least, though late frames had the path judged slower")
+  func largeFrameTimedBeyondProbes() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    // 50 KB a second on a path of 10 ms: each 50 KB frame arrives 1,010 ms after it left, alone.
+    for step: UInt64 in 1...3 {
+      link.add(Self.frame(50_000, delay: 1_010 * ms, trip: 1_020 * ms), at: step * 1_050 * ms)
+    }
+    #expect(link.delivered == 50_000)
   }
 }
