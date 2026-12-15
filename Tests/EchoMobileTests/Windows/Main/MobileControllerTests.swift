@@ -942,6 +942,21 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
   }
 
+  @Test("Save Energy turned off on Settings' Picture page is kept, and the stats switch the page lacks changes nothing")
+  func saveEnergyFromSettings() async throws {
+    let defaults = suite.defaults
+    let controller = try await controller(defaults: defaults, nearby: { [] })
+    controller.send(.openSettings)
+    let before = controller.state
+    controller.send(.settings(.picture(.showStats(true))))
+    #expect(controller.state == before)
+    controller.send(.settings(.picture(.saveEnergy(false))))
+    #expect(!MobilePreferences(defaults, kind: .iPad).saveEnergy)
+    #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
+    controller.send(.settings(.picture(.saveEnergy(true))))
+    #expect(MobilePreferences(defaults, kind: .iPad).saveEnergy)
+  }
+
   @Test("Save Energy turned off is kept, and shows on Settings' Picture page and its row")
   func saveEnergyTurnedOff() async throws {
     let defaults = suite.defaults

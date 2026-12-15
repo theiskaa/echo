@@ -7,9 +7,8 @@ struct PicturePage: View {
   let state: PicturePageState
   /// The look of its groups.
   var look = FormLook.card
-  let send: (SettingsEvent) -> Void
-  /// Receives Save Energy turned on or off, where the page has it.
-  var saveEnergy: (Bool) -> Void = { _ in }
+  /// Receives each switch turned on or off; a row the page doesn't have sends nothing.
+  let send: (PictureEvent) -> Void
 
   var body: some View {
     if let showStats = state.showStats {
@@ -19,7 +18,7 @@ struct PicturePage: View {
     }
     if let row = state.saveEnergy {
       FormGroup(footnote: state.saveEnergyNote, look: look, rowsLead: row.symbol != nil ? .tile : .nothing) {
-        SwitchRow(row: row, set: saveEnergy)
+        SwitchRow(row: row) { send(.saveEnergy($0)) }
       }
     }
   }

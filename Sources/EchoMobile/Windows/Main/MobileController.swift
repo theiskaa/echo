@@ -538,6 +538,8 @@ final class MobileController {
       recorder.toggle()
     case .settings(.resetShortcut):
       recorder.reset()
+    case .settings(.picture(.saveEnergy(let on))):
+      preferences.saveEnergy = on
     case .settings:
       break
     case .remaps(let on):

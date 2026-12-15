@@ -26,8 +26,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case forgetOpened(String)
   /// Whether a remembered Mac may hear this one, by its row's id.
   case letHear(String, Bool)
-  /// Whether the stats show over the picture at first.
-  case showStats(Bool)
+  /// A switch on the Picture page turned on or off.
+  case picture(PictureEvent)
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.

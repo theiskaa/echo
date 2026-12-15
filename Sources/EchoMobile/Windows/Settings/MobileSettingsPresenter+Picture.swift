@@ -13,19 +13,20 @@ extension MobileSettingsPresenter {
   ///   - here: The device, which the note names.
   /// - Returns: What it draws.
   static func picture(saveEnergy: Bool, sleepsSooner: Bool, here: Here) -> PicturePageState {
-    PicturePageState(
-      title: nil,
-      showStats: nil,
-      saveEnergy: SwitchRowState(
-        title: MobileSettingsWords.saveEnergy,
-        detail: saveEnergyWord(saveEnergy),
-        isOn: saveEnergy,
-        symbol: SettingsRowSymbols.saveEnergy
-      ),
-      saveEnergyNote: MobileSettingsWords.saveEnergyNote(
-        frames: Int(SavingRule.modeCap.rawValue),
-        sleepsSooner: sleepsSooner,
-        here: here
+    PicturePagePresenter.page(
+      stats: nil,
+      saveEnergy: (
+        SwitchRowState(
+          title: MobileSettingsWords.saveEnergy,
+          detail: saveEnergyWord(saveEnergy),
+          isOn: saveEnergy,
+          symbol: SettingsRowSymbols.saveEnergy
+        ),
+        MobileSettingsWords.saveEnergyNote(
+          frames: Int(SavingRule.modeCap.rawValue),
+          sleepsSooner: sleepsSooner,
+          here: here
+        )
       )
     )
   }

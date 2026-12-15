@@ -46,8 +46,11 @@ struct SettingsHandler {
       echo.send(.forget(id: id))
     case .forgetOpened(let id):
       echo.send(.forgetOpened(id: id))
-    case .showStats(let on):
+    case .picture(.showStats(let on)):
       preferences.showStats = on
+    case .picture(.saveEnergy):
+      // A Mac saves nothing while it shows another, so its Picture page has no Save Energy to send this.
+      break
     case .checksForUpdates(let on):
       preferences.checksForUpdates = on
     case .systemShortcuts(let on):

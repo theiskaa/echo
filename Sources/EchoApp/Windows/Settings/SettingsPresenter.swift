@@ -213,14 +213,17 @@ enum SettingsPresenter {
   }
 
   private static func picturePage(_ preferences: PreferenceValues) -> PicturePageState {
-    PicturePageState(
-      title: SettingsWords.whileWatching,
-      showStats: SwitchRowState(
-        title: SettingsWords.showStats,
-        detail: SettingsWords.showStatsDetail,
-        isOn: preferences.showStats,
-        symbol: "waveform.path.ecg"
-      )
+    PicturePagePresenter.page(
+      stats: (
+        SettingsWords.whileWatching,
+        SwitchRowState(
+          title: SettingsWords.showStats,
+          detail: SettingsWords.showStatsDetail,
+          isOn: preferences.showStats,
+          symbol: "waveform.path.ecg"
+        )
+      ),
+      saveEnergy: nil
     )
   }
 
