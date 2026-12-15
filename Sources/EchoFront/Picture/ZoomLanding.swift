@@ -3,8 +3,9 @@ import CoreGraphics
 /// Where a zoom let go, or asked for, comes to rest on the stage, in the room the picture has at that zoom: the scale
 /// of the picture's view as laid out now that shows it there, where the scroll view stands on the stage and is
 /// scrolled to once laid out there, and what of the display shows. It rests about the zoom's anchor, or with a middle
-/// it is given in the middle of what shows, kept inside the picture as it scrolls there (``PictureScroll``). The way there
-/// (``ZoomSettle``) starts where the picture shows now and ends there, wherever the scroll view stands meanwhile. Pure.
+/// it is given in the middle of what shows, kept inside the picture as it scrolls there (``PictureScroll``). The way
+/// there (``ZoomSettle``) starts where the picture shows now and ends there, wherever the scroll view stands meanwhile.
+/// Pure.
 package struct ZoomLanding: Equatable {
   /// The scale of the picture's view as laid out now that shows it at the zoom it rests at.
   package let scale: CGFloat
