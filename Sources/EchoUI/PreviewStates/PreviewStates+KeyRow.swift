@@ -42,14 +42,14 @@
       return row
     }
 
-    /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key in its circle.
+    /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
     static var keyRowHardware: KeyRowState {
       var row = keyRow
       row.right = [.more, .arrows]
       return row
     }
 
-    /// The row with Echo's keyboard up: the Keyboard key in its circle at the row's end puts it away.
+    /// The row with Echo's keyboard up: the Keyboard key beside the arrows puts it away.
     static func keyRowTyping(_ row: KeyRowState) -> KeyRowState {
       var row = row
       if let keyboard = row.caps.firstIndex(where: { $0.key == .keyboard }) {

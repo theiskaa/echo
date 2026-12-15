@@ -25,22 +25,19 @@ struct KeyRowFitTests {
     KeyRowLayout.cell
   }
 
-  // The standard row laid out `width` points wide, with the Keyboard key in its circle at the row's end where
-  // `keyboard`.
+  // The standard row laid out `width` points wide, with the Keyboard key beside the arrows where `keyboard`.
   private func layout(_ width: CGFloat, keyboard: Bool = false, key: CGFloat = KeyRowLayout.key) -> KeyRowFit.Layout {
     KeyRowFit.layout(width: width, key: key, left: left, middle: middle, right: right + (keyboard ? [.keyboard] : []))
   }
 
-  // The width the cards, the keyboard's circle, their padding and the gaps between them take together, the middle as
-  // much as shows and More at its end.
+  // The width the cards, their padding and the gaps between them take together, the middle as much as shows and More
+  // at its end.
   private func sum(_ row: KeyRowFit.Layout) -> CGFloat {
     let shown = row.scrolls ? CGFloat(row.whole) + row.cut : CGFloat(row.slots)
     let middleCard = (shown + CGFloat(row.fixed.count)) * row.cell + KeyRowLayout.padding * 2
-    let sides = [row.left, row.right]
-      .filter { !$0.isEmpty }
-      .map { KeyRowFit.card($0.count, cell: row.cell) }
-    let circle = row.circle == nil ? [] : [KeyRowFit.height(key: row.key)]
-    let cards = [middleCard] + sides + circle
+    let leftCard = row.left.isEmpty ? [] : [KeyRowFit.card(row.left.count, cell: row.cell)]
+    let tools = row.right.isEmpty ? [] : [KeyRowFit.card(row.right.count, cell: row.toolCell)]
+    let cards = leftCard + [middleCard] + tools
     return cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
   }
 
@@ -62,7 +59,7 @@ struct KeyRowFitTests {
     #expect(!row.scrolls)
     #expect(row.mode == .fits)
     #expect(row.left == left && row.middle == middle)
-    #expect(row.fixed == [.more] && row.right == [.arrows] && row.circle == nil)
+    #expect(row.fixed == [.more] && row.right == [.arrows])
     #expect(row.cell == cell)
     #expect(row.cell < row.key)
   }
@@ -91,70 +88,59 @@ struct KeyRowFitTests {
     }
   }
 
-  @Test("More stands at the keys' card's end, the arrows in the right card, the Keyboard key in its circle")
+  @Test("More stands at the keys' card's end, and the arrows and the Keyboard key share the right card")
   func rightSidePlaced() {
     for width: CGFloat in [377, 1000] {
       let row = layout(width, keyboard: true)
       #expect(row.fixed == [.more])
-      #expect(row.right == [.arrows])
-      #expect(row.circle == .keyboard)
+      #expect(row.right == [.arrows, .keyboard])
+      #expect(row.toolCell == row.cell)
       #expect(row.middleCells == row.slots + 1)
     }
   }
 
-  @Test("the keyboard's circle is exactly as wide as the row is tall, one gap after the right card")
-  func circleAsTallAsTheRow() {
+  @Test("a tool standing alone is a circle exactly as wide as the row is tall, at every text size")
+  func loneToolIsACircle() {
     for size in [key, KeyRowLayout.keyMost] {
-      let with = layout(1000, keyboard: true, key: size)
-      let without = layout(1000, keyboard: false, key: size)
-      let circle = with.span(in: 1000) - without.span(in: 1000) - KeyRowLayout.cardGap
-      #expect(abs(circle - KeyRowFit.height(key: size)) < 0.001)
+      let row = layout(1000, keyboard: false, key: size)
+      #expect(row.right == [.arrows])
+      #expect(abs(KeyRowFit.card(1, cell: row.toolCell) - KeyRowFit.height(key: size)) < 0.001)
+    }
+    for width: CGFloat in [320, 377, 386] {
+      let row = phone(width, hardware: true)
+      #expect(abs(KeyRowFit.card(1, cell: row.toolCell) - KeyRowFit.height(key: key)) < 0.001)
     }
   }
 
   @Test(
-    "on an upright iPhone with a hardware keyboard every key of the standard row fits whole",
-    arguments: [377, 386, 424]
+    "on an upright iPhone every key of the standard row fits whole, with a hardware keyboard or without",
+    arguments: [(377, false), (386, false), (424, false), (377, true), (386, true), (424, true)]
   )
-  func phoneFitsWithHardwareKeyboard(width: Int) {
-    let row = phone(CGFloat(width), hardware: true)
+  func phoneFits(width: Int, hardware: Bool) {
+    let row = phone(CGFloat(width), hardware: hardware)
     #expect(row.mode == .fits)
     #expect(row.cut == .zero)
-    #expect(row.circle == nil)
   }
 
   @Test(
-    "on an upright iPhone without a hardware keyboard the keys scroll, the next key cut under the fade before More",
-    arguments: [(377, 5), (386, 6)]
-  )
-  func phoneScrollsWithTheCircle(width: Int, whole: Int) {
-    let row = phone(CGFloat(width))
-    #expect(row.scrolls)
-    #expect(row.whole == whole)
-    #expect(row.cut >= KeyRowLayout.cutLeast)
-    #expect(abs(sum(row) - CGFloat(width)) < 0.001)
-  }
-
-  @Test(
-    "on an upright iPhone where the standard row fits, its cells share what is left, so it reaches its room's edges",
-    arguments: [(377, true), (386, true), (424, false)]
+    "on an upright iPhone the standard row's cells share what is left, so it reaches its room's edges",
+    arguments: [(377, false), (386, false), (424, false), (377, true), (386, true)]
   )
   func phoneSpreads(width: Int, hardware: Bool) {
     let row = phone(CGFloat(width), hardware: hardware)
-    #expect(row.mode == .fits)
     #expect(abs(sum(row) - CGFloat(width)) < 0.001)
     #expect(row.cell >= cell)
     #expect(row.cell <= row.key)
   }
 
   @Test(
-    "on an upright iPhone at the largest text the keys show whole only: three without a hardware keyboard, five with",
-    arguments: [(false, 3), (true, 5)]
+    "on an upright iPhone at the largest text four keys show whole, with a hardware keyboard or without",
+    arguments: [false, true]
   )
-  func phoneAtTheLargest(hardware: Bool, whole: Int) {
+  func phoneAtTheLargest(hardware: Bool) {
     let row = phone(386, hardware: hardware, key: KeyRowLayout.keyMost)
     #expect(row.scrolls)
-    #expect(row.whole == whole)
+    #expect(row.whole == 4)
     #expect(row.cut == .zero)
     #expect(abs(sum(row) - 386) < 0.001)
   }
@@ -305,8 +291,7 @@ struct KeyRowFitTests {
       #expect(row.cut == .zero)
       #expect(row.cell >= KeyRowFit.cell(KeyRowLayout.keyMost))
       let cards =
-        KeyRowFit.card(row.whole + 1, cell: row.cell) + KeyRowFit.card(1, cell: row.cell)
-        + KeyRowFit.height(key: KeyRowLayout.keyMost) + KeyRowLayout.cardGap * 2
+        KeyRowFit.card(row.whole + 1, cell: row.cell) + KeyRowFit.card(2, cell: row.cell) + KeyRowLayout.cardGap
       #expect(abs(cards - width) < 0.001)
     }
   }
@@ -369,7 +354,7 @@ struct KeyRowFitTests {
       shortcuts: favorites + [.allKeys]
     )
     #expect(
-      largest.shownWhole(swapped: true) == [.macCommand(.undo), .macCommand(.copy), .allKeys]
+      largest.shownWhole(swapped: true) == [.macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .allKeys]
     )
   }
 

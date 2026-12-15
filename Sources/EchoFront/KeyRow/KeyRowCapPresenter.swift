@@ -5,8 +5,8 @@ import EchoUI
 /// More, the arrows and the Keyboard key on the right side, and the shortcut keys More swaps into the middle. Pure.
 package enum KeyRowCapPresenter {
   /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
-  /// swaps into the middle, and on the right side More, which stands at the keys' end, the tools' card's keys, the
-  /// arrows unless hidden, and the Keyboard key, which stands in a circle of its own.
+  /// swaps into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys, the
+  /// arrows unless hidden and the Keyboard key unless a hardware keyboard is attached.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
@@ -14,8 +14,8 @@ package enum KeyRowCapPresenter {
   /// - Returns: The cards.
   package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
     let row = choice.row
-    let tools: [KeyRowKey] = row.arrows ? [.arrows] : []
-    let right: [KeyRowKey] = [.more] + tools + (hardwareKeyboard ? [] : [.keyboard])
+    let tools: [KeyRowKey] = (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    let right: [KeyRowKey] = [.more] + tools
     return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
   }
 

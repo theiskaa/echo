@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The keys row's keys standing in the rail beside a sideways picture (``RailKeys``): the keys' card, two keys to a
 /// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; under
-/// it the tools' card, the arrows, a circle while they stand alone; and at the rail's foot, under the thumb, the
-/// on-screen keyboard's key in a round glass of its own, as on the row. Every key takes one square cell and presses as
+/// it, at the rail's foot under the thumb, the tools' card, the arrows and the on-screen keyboard's key, a circle
+/// where one stands alone, as on the row. Every key takes one square cell and presses as
 /// on the row (``KeyRowKeyFace``). More swaps the middle's keys for the shortcut keys in their cells, and back, More
 /// and the tools staying where they stand; More's line ends the keys' card and stays in view as the lines above it
 /// scroll, All Keys beside More while the shortcut keys show, and opens the list of every key from itself
@@ -55,11 +55,6 @@ struct KeyRail: View {
       }
       if !cards.tools.isEmpty {
         card(cards.tools)
-          .padding(KeyRowLayout.padding)
-          .glassCard(radius: corner)
-      }
-      if let circle = cards.circle {
-        key(circle, width: square)
           .padding(KeyRowLayout.padding)
           .glassCard(radius: corner)
       }
@@ -134,7 +129,7 @@ struct KeyRail: View {
   }
 
   // The tools' card's keys, one cell each, the card as wide as they are: both columns for two, and for one alone a
-  // circle centred on the rail, as the keyboard's.
+  // circle centred on the rail.
   private func card(_ keys: [KeyRowKey]) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
