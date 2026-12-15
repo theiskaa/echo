@@ -11,8 +11,8 @@ extension DeviceSignals {
 
   /// This Mac's own: its thermal state and Low Power Mode as the system posts their changes, and whether its network
   /// is metered, as an iPhone's hotspot, or in Low Data Mode, from a path monitor, whose first path the first reading
-  /// waits for (``SignalReadings``). A Mac's battery isn't read: it changes nothing Echo saves. The monitor and the
-  /// observers last only while the stream is read.
+  /// waits for (``SignalReadings``). A Mac's battery isn't read: it changes nothing Echo saves, so whether it is on
+  /// power is never said. The monitor and the observers last only while the stream is read.
   static let mac = DeviceSignals {
     AsyncStream { readings in
       // Unstructured: follows the Mac for as long as the stream is read; cancelled as it ends, which stops the path
@@ -30,6 +30,7 @@ extension DeviceSignals {
   private static func follow(_ tell: (SavingFacts) -> Void) async {
     // The thermal state is read before its notification is followed, as Foundation asks.
     var readings = SignalReadings()
+    readings.facts.onPower = nil
     read(into: &readings.facts)
     let (changes, changed) = AsyncStream<Change>.makeStream()
     let center = NotificationCenter.default
