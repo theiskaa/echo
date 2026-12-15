@@ -32,7 +32,7 @@ extension StageInput {
       return
     }
     // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
-    if hold.line, !buffer.secret, text.count == 1, let character = text.first,
+    if line, !secret, text.count == 1, let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
       if buffer.marked == nil, hold.note == nil {
@@ -142,7 +142,7 @@ extension StageInput {
     }
     plainly(deletes: 0, returning ? text + "\n" : text)
     haptics.feel(.lineSent)
-    if returning || hold.line {
+    if returning || line {
       _ = buffer.forgetTail()
     }
     tellTyped()
@@ -258,7 +258,7 @@ extension StageInput {
   // Whether the keyboard's Delete goes on to the Mac once nothing here is left to delete: in Live, and in a password
   // field, of which nothing is kept here.
   private var deletesOnMac: Bool {
-    !hold.line || buffer.secret
+    !line || secret
   }
 
   // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
@@ -302,6 +302,16 @@ extension StageInput {
     let shown = TypingShown(buffer, hold, keyboardUp: typing && controlling)
     if shown != typed {
       typed = shown
+    }
+  }
+
+  // Line or a password field began or ended: the tail typed before is forgotten, the strip shows the change, and the
+  // stage asks the keyboard again for how it types.
+  func typingChanged() {
+    forgetTail()
+    showTyped()
+    for follower in followers.values {
+      follower.keysChanged()
     }
   }
 

@@ -58,18 +58,18 @@ final class StageInput {
     }
   }
   /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
-  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert.
-  @ObservationIgnored var line = false {
-    didSet {
-      guard line != oldValue else {
+  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert. Held text's
+  /// own.
+  var line: Bool {
+    get {
+      hold.line
+    }
+    set {
+      guard newValue != hold.line else {
         return
       }
-      hold.line = line
-      forgetTail()
-      showTyped()
-      for follower in followers.values {
-        follower.keysChanged()
-      }
+      hold.line = newValue
+      typingChanged()
     }
   }
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
@@ -88,18 +88,17 @@ final class StageInput {
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
   /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
-  /// nothing, and nothing typed is kept here.
-  @ObservationIgnored var secret = false {
-    didSet {
-      guard secret != oldValue else {
+  /// nothing, and nothing typed is kept here. The typed text's own.
+  var secret: Bool {
+    get {
+      buffer.secret
+    }
+    set {
+      guard newValue != buffer.secret else {
         return
       }
-      buffer.secret = secret
-      forgetTail()
-      showTyped()
-      for follower in followers.values {
-        follower.keysChanged()
-      }
+      buffer.secret = newValue
+      typingChanged()
     }
   }
   /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
