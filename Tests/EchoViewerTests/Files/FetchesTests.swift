@@ -332,4 +332,38 @@ struct FetchesTests {
     serving.cancel()
     await serving.value
   }
+
+  @Test("a cancel before a silent Mac answers tells it, ends this side, and gives up when the 5 s to answer are over")
+  func cancelSilent() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let clock = ManualClock()
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    let fetches = Fetches(bringing: fake.bringing, pause: pause, elapsed: { .zero }, report: reports.record)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    let serving = Task { await fetches.serve(viewer, as: session) }
+    let offered = try Self.offered(["/d/report.pdf"])
+    fetches.letGo(since: 0)
+    fetches.offer(offered, from: session, writes: true)
+    let silent = try #require(await streams.next())
+    _ = try await silent.next()
+    await eventually { clock.sleeping == 1 }
+    fetches.cancel()
+    #expect(try await silent.next() == .failed(.cancelled))
+    #expect(try await silent.next() == nil)
+    // The time to answer and the time given to end its side both run; the first over ends the wait.
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .seconds(5) - .nanoseconds(1))
+    #expect(Self.ended(reports) == nil)
+    clock.advance(by: .nanoseconds(1))
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    await silent.end()
+    close()
+    serving.cancel()
+    await serving.value
+  }
 }
