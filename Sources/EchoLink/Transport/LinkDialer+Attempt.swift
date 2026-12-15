@@ -120,14 +120,12 @@ extension LinkDialer {
       video: video,
       datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
       ending: ending,
-      opening: { () async throws(LinkError) -> SideStream<FileMessage> in
-        try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {
-          () async throws(LinkError) -> SideStream<FileMessage> in
-          try await SideStream<FileMessage>.open(on: connection, counting: tally, keptBy: kept) { stream in
-            stream.state == .ready && !ending.hasEnded && connection.state == .ready
-          }
-        }
-      },
+      opening: sides(
+        pause: pause,
+        open: { try await connection.openStream() },
+        alive: { stream in stream.state == .ready && !ending.hasEnded && connection.state == .ready },
+        start: { hold throws(LinkError) in try await SideStream.started(on: hold, counting: tally) }
+      ),
       kept: kept,
       quiet: { connection.keepalive = .off },
       health: { await LinkHealth.read(connection, pause: pause) },

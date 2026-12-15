@@ -23,9 +23,11 @@ public struct Link: Sendable {
   /// The address this side dialled that connected, as a viewer that raced several notes it; nil where it didn't say.
   public var dialledAt: String?
   let ending: Ending
-  private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
+  // Opens a side stream, told what keeps it: this link's own keeping, never captured, so what it keeps of this link
+  // never keeps the keeping too.
+  private let opening: @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals
-  // What keeps this link once the other Mac ended it, by its rule.
+  // What keeps this link, and the side streams it opens, once the other Mac ended them, by its rule.
   private let kept: KeptParts
   /// Says the link no longer waits at the door: it was let in, or its request reached the person.
   let cleared: @Sendable () -> Void
@@ -43,9 +45,11 @@ public struct Link: Sendable {
   ///   - video: The video lane.
   ///   - datagrams: The connection's datagrams; none where the link carries none.
   ///   - ending: Fires when the connection ends.
-  ///   - opening: Opens a side stream of the file lane, on the viewer's side; nothing opens one on the shared Mac's.
+  ///   - opening: Opens a side stream of the file lane, on the viewer's side, told what keeps it: `kept`. Nothing opens
+  ///     one on the shared Mac's.
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
-  ///   - kept: What keeps the link once the other Mac ended it; this Mac's own unless said.
+  ///   - kept: What keeps the link, and the side streams it opens, once the other Mac ended them: named by every maker
+  ///     of a link, so none keeps by another rule than the one it was given.
   ///   - cleared: Called once the link is let in, or its request reaches the person: it no longer counts as
   ///     waiting at the door. Nothing for a link the viewer dialled.
   ///   - quiet: Stops the connection's keep-alive pings. Nothing where there are none.
@@ -60,9 +64,11 @@ public struct Link: Sendable {
     video: LaneStream<Frame>,
     datagrams: Datagrams = .none,
     ending: Ending,
-    opening: @escaping @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { throw .closed },
+    opening: @escaping @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage> = { _ in
+      throw .closed
+    },
     arrivals: SideArrivals = SideArrivals(),
-    kept: KeptParts = EndedConnections.kept,
+    kept: KeptParts,
     cleared: @escaping @Sendable () -> Void = {},
     quiet: @escaping @Sendable () -> Void = {},
     health: @escaping @Sendable () async -> LinkHealth? = { nil },
@@ -102,7 +108,7 @@ public struct Link: Sendable {
   /// - Throws: ``LinkError/notOpened`` when it didn't open in time, ``LinkError/closed`` when the connection ended, and
   ///   on the shared Mac, which opens none.
   public func openFileStream() async throws(LinkError) -> SideStream<FileMessage> {
-    try await opening()
+    try await opening(kept)
   }
 
   /// The file lane's streams the other Mac opens from now on, for the session to take: the shared Mac's side only.
@@ -183,7 +189,14 @@ public struct Link: Sendable {
       return false
     }
     quiet()
-    return kept.keep(self)
+    return kept.keep(parts)
+  }
+
+  // What keeping this link keeps: its lanes, its datagrams and what holds its connection, but not what keeps it, nor
+  // the side streams that arrive, which hold what keeps them and are kept as each arrives: a keeping that kept those
+  // would keep itself, and never go.
+  private var parts: any Sendable {
+    (control, input, video, datagrams, ending, opening, cleared, quiet, readHealth, tally)
   }
 }
 

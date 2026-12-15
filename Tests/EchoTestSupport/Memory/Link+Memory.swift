@@ -90,7 +90,7 @@ extension Link {
         close()
       }
     }
-    let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { () async throws(LinkError) in
+    let opening: @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage> = { _ throws(LinkError) in
       guard !ending.hasEnded else {
         throw .closed
       }
@@ -111,6 +111,7 @@ extension Link {
         datagrams: datagrams.first,
         ending: ending,
         opening: opening,
+        kept: EndedConnections.kept,
         quiet: quiet
       ),
       Link(
@@ -122,6 +123,7 @@ extension Link {
         datagrams: datagrams.second,
         ending: ending,
         arrivals: arrivals,
+        kept: EndedConnections.kept,
         cleared: cleared
       ),
       close,

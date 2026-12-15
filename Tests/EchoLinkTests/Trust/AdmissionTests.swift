@@ -296,7 +296,8 @@ struct AdmissionTests {
       control: stuck,
       input: other.input,
       video: other.video,
-      ending: Ending()
+      ending: Ending(),
+      kept: EndedConnections.kept
     )
     let clock = ManualClock()
     let done = Mutex(false)
@@ -351,7 +352,8 @@ struct AdmissionTests {
       control: control,
       input: other.input,
       video: other.video,
-      ending: Ending()
+      ending: Ending(),
+      kept: EndedConnections.kept
     )
     let clock = ManualClock()
     let ended = Mutex(false)
@@ -403,7 +405,8 @@ struct AdmissionTests {
       control: control,
       input: other.input,
       video: other.video,
-      ending: Ending()
+      ending: Ending(),
+      kept: EndedConnections.kept
     )
     await #expect(throws: LinkError.otherVersion(newer: true)) {
       try await Admission.admit(host, as: "work", paired: true, approval: .allowing, pause: ManualClock.never)
