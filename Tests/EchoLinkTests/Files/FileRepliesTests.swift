@@ -28,24 +28,26 @@ struct FileRepliesTests {
     }
   }
 
-  private static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
-  private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
-  private static let small = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
-  private static let large = FileTree(["/d": .folder, "/d/a": .file(.noise(4 * FileCredit.window), runs: false)])
-  private static let landed = FileMessage.landed(FileLanding(outcome: .saved, name: "a"))
+  static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
+  static let small = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
+  static let large = FileTree(["/d": .folder, "/d/a": .file(.noise(4 * FileCredit.window), runs: false)])
+  static let landed = FileMessage.landed(FileLanding(outcome: .saved, name: "a"))
 
   // The receiver's end, played from `replies`, each read taking the next; the reads after the first `leading` wait
-  // until `held` lets them, and every read past the last waits for good. What the sender sent is kept, and so are the
-  // bytes on the lane it came to.
-  private static func receiver(
+  // until `held` lets them, and every read past the last waits for good. What the sender sent is kept, so are the
+  // bytes on the lane it came to, and how many reads were under way as each began.
+  static func receiver(
     _ replies: [Reply],
     leading: Int,
     held: AsyncStream<Void>,
     sent: Recorder<FileMessage>,
-    bytes: Recorder<Int>
+    bytes: Recorder<Int>,
+    reading: Recorder<Int> = Recorder()
   ) -> SideStream<FileMessage> {
     let waiting = Mutex(replies)
     let read = Mutex(0)
+    let inFlight = Mutex(0)
     return SideStream<FileMessage>(
       send: { framed in
         let kind = framed[framed.startIndex + Framing.headerSize - 1]
@@ -55,6 +57,13 @@ struct FileRepliesTests {
         }
       },
       receive: { (_: Int) async throws(LinkError) -> (kind: UInt8, body: Data)? in
+        reading.record(
+          inFlight.withLock { count in
+            count += 1
+            return count
+          }
+        )
+        defer { inFlight.withLock { $0 -= 1 } }
         if read.withLock({ count in
           count += 1
           return count
@@ -84,7 +93,7 @@ struct FileRepliesTests {
     )
   }
 
-  private static func offer(_ tree: FileTree) throws -> (FileWalk, FileOffer) {
+  static func offer(_ tree: FileTree) throws -> (FileWalk, FileOffer) {
     let walk = FileWalk([URL(filePath: "/d/a")], source: tree.source)
     let offer = try #require(
       FileOffer(purpose: .dropped, items: UInt32(walk.items.count), bytes: walk.bytes, name: "a")
