@@ -16,7 +16,34 @@ struct MobileClipboardTests {
     var items = 1
     var copiesWhileRead = false
     var reads = 0
+    // What was asked of it, in order: c for the change count, p whether private, h whether it has text, i how many
+    // things it holds, t its text.
+    var asked: [String] = []
   }
+
+  // What each copy below was asked and gave, a ⌘V's and the row's Paste's, and what a ⌘V after it then pastes.
+  private static let traces = [
+    "⌘V text(11) ciphitc, then none",
+    "row text(11) cphitc, then none",
+    "⌘V marked cip, then none",
+    "row marked cp, then marked",
+    "⌘V notText ciph, then none",
+    "row notText cphi, then notText",
+    "⌘V none ci, then none",
+    "row nothing cphi, then none",
+    "⌘V nothing ciphitc, then none",
+    "row nothing cphitc, then nothing",
+    "⌘V tooLong ciphitc, then none",
+    "row tooLong cphitc, then tooLong",
+    "⌘V several ciphi, then none",
+    "row several cphi, then several",
+    "⌘V unreadable ciphit, then unreadable",
+    "row unreadable cphit, then unreadable",
+    "⌘V changed ciphitc, then text(11)",
+    "row changed cphitc, then text(11)",
+    "⌘V none ci, then none",
+    "row text(11) cphitc, then none",
+  ]
 
   @Test("what was copied here is read inside the paste and handed back to that paste alone")
   func readInsidePaste() throws {
@@ -188,14 +215,68 @@ struct MobileClipboardTests {
     #expect(board.reads == 2)
   }
 
+  @Test(
+    "a ⌘V and the row's Paste ask the clipboard the same things in the same order, and keep what they keep"
+  )
+  func readTraces() {
+    let long = String(repeating: "a", count: ClipboardText.longest + 1)
+    // Each copy: whether marked private, its text, how many things it holds, whether its read fails, whether a new
+    // copy comes while it is read.
+    let copies: [(Bool, String?, Int, Bool, Bool)] = [
+      (false, "copied here", 1, false, false), (true, "copied here", 1, false, false), (false, nil, 1, false, false),
+      (false, nil, 0, false, false), (false, "", 1, false, false), (false, long, 1, false, false),
+      (false, "copied here", 2, false, false), (false, "copied here", 1, true, false),
+      (false, "copied here", 1, false, true), (false, "copied here", 0, false, false),
+    ]
+    var lines: [String] = []
+    for (isPrivate, text, items, refuses, copiesWhileRead) in copies {
+      for row in [false, true] {
+        let (clipboard, board) = made()
+        _ = clipboard.reader()
+        (board.isPrivate, board.text, board.items) = (isPrivate, text, items)
+        (board.refuses, board.copiesWhileRead) = (refuses, copiesWhileRead)
+        board.count = 2
+        board.asked = []
+        let first = row ? clipboard.pastingFromRow() : clipboard.pasting()
+        let asked = board.asked.joined()
+        board.copiesWhileRead = false
+        let next = clipboard.pasting()
+        lines.append("\(row ? "row" : "⌘V") \(said(first)) \(asked), then \(said(next))")
+      }
+    }
+    #expect(lines == Self.traces)
+  }
+
+  // A paste's result in short.
+  private func said(_ result: Result<ClipboardText, PasteMiss>?) -> String {
+    switch result {
+    case nil: "none"
+    case .success(let text): "text(\(text.text.count))"
+    case .failure(let miss): "\(miss)"
+    }
+  }
+
   private func made() -> (MobileClipboard, Board) {
     let board = Board()
     let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { board.isPrivate },
-      hasText: { board.text != nil },
-      items: { board.items },
+      changeCount: {
+        board.asked.append("c")
+        return board.count
+      },
+      isPrivate: {
+        board.asked.append("p")
+        return board.isPrivate
+      },
+      hasText: {
+        board.asked.append("h")
+        return board.text != nil
+      },
+      items: {
+        board.asked.append("i")
+        return board.items
+      },
       text: {
+        board.asked.append("t")
         board.reads += 1
         if board.copiesWhileRead {
           board.count += 1
