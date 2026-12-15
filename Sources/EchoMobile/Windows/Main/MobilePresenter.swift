@@ -116,7 +116,7 @@ enum MobilePresenter {
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
-    rowCards: KeyRowCards = KeyRowPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+    rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil

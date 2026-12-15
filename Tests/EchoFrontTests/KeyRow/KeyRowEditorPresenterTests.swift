@@ -1,9 +1,8 @@
-import EchoFront
 import EchoUI
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowEditorPresenterTests {
   private func state(_ choice: KeyRowChoice = KeyRowChoice()) -> KeyRowEditorState {

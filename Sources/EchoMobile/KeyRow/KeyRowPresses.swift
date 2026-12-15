@@ -28,23 +28,6 @@ import EchoWire
 /// it, whatever ends the key, each with the modifiers left after it. What each call returns goes to the Mac in order.
 /// Pure.
 nonisolated struct KeyRowPresses {
-  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether the shortcut keys
-  /// stand in the middle, and whether the list of every key is open.
-  struct Shown: Equatable {
-    /// Each modifier's latch, by its key.
-    var latches: [KeyRowKey: Latch] = [:]
-    /// Whether the shortcut keys stand in the middle in place of the person's keys.
-    var swapped = false
-    /// Whether the list of every key is open.
-    var allKeys = false
-    /// The commands of the panel over the pad, while it is open; nil while it is closed.
-    var commands: [MacCommand]?
-    /// The command under the finger on ⌘ that opened the panel.
-    var under: MacCommand?
-    /// Whether ⌘ has a panel to open: not while the person turned every command off.
-    var offersCommands = true
-  }
-
   /// The arrow going and how many have gone, which change as fast as a held arrow repeats.
   struct Beat: Equatable {
     /// The arrow down on the Mac from the joystick; nil while none is.
@@ -104,8 +87,8 @@ nonisolated struct KeyRowPresses {
   }
 
   /// What the row draws from now.
-  var shown: Shown {
-    var shown = Shown(latches: latches.mapValues(\.latch), swapped: swapped, allKeys: allKeys)
+  var shown: KeyRowDisplay {
+    var shown = KeyRowDisplay(latches: latches.mapValues(\.latch), swapped: swapped, allKeys: allKeys)
     shown.commands = panel?.commands
     shown.under = panel?.under
     shown.offersCommands = !commands.isEmpty

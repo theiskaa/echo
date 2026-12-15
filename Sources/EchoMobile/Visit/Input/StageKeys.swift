@@ -30,7 +30,7 @@ final class StageKeys {
 
   private let choice: () -> KeyboardChoice
   /// Receives what the keys row draws from, each time it changes.
-  var rowShown: (KeyRowPresses.Shown) -> Void = { _ in }
+  var rowShown: (KeyRowDisplay) -> Void = { _ in }
   /// Receives the arrow going and how many have gone, each time it changes.
   var rowBeat: (KeyRowPresses.Beat) -> Void = { _ in }
   /// Receives each key as it goes to the Mac.

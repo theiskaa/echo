@@ -352,7 +352,7 @@ final class MobileController {
       shownHeight: stage?.pane.shownHeight,
       zoomedPad: stage?.pane.zoomedPad,
       zoomMoves: stage?.pane.zoomMoves ?? false,
-      rowCards: KeyRowPresenter.cards(
+      rowCards: KeyRowCapPresenter.cards(
         preferences.keyRow,
         hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
       ),
@@ -1302,7 +1302,7 @@ final class MobileController {
     guard shown != .hidden, let pane = stage?.pane else {
       return nil
     }
-    return KeyRowPresenter.state(
+    return KeyRowCapPresenter.state(
       pane.input.row,
       choice: preferences.keyRow,
       isEnabled: shown == .live,

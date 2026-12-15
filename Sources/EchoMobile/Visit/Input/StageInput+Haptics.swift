@@ -30,7 +30,7 @@ extension StageInput {
   /// another command.
   ///
   /// - Parameter shown: What the row draws from now, before it is kept.
-  func feel(_ shown: KeyRowPresses.Shown) {
+  func feel(_ shown: KeyRowDisplay) {
     if shown.latches.contains(where: { $0.value == .locked && row.latches[$0.key] != .locked }) {
       haptics.feel(.latchLocked)
     }
