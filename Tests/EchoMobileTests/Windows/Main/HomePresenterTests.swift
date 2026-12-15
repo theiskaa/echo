@@ -214,6 +214,40 @@ struct HomePresenterTests {
     #expect(try #require(home([studio]).last).heading == nil)
   }
 
+  @Test("the card of the Mac opened last draws it as its row would, wherever it stands")
+  func lastCardAsItsRow() throws {
+    var notSharing = studio
+    (notSharing.online, notSharing.sharing) = (true, false)
+    var away = studio
+    away.sharing = false
+    var offline = studio
+    (offline.online, offline.sharing) = (false, nil)
+    var otherKey = studio
+    otherKey.otherKey = true
+    var unknown = studio
+    (unknown.online, unknown.sharing) = (true, nil)
+    let cases: [(ListedMac, VisitShown?)] = [
+      (studio, nil), (notSharing, nil), (away, nil), (offline, nil), (otherKey, nil), (unknown, nil),
+      (studio, visit(.ended(.cantReach(afterDrop: false)))), (studio, visit(.connecting)),
+      (studio, visit(.ended(.stopped))),
+    ]
+    let opened = now.addingTimeInterval(-2 * 3600 - 600)
+    for (mac, visit) in cases {
+      let card = try #require(home([work, mac], visit: visit, lastOpened: [mac.choiceID: opened]).last)
+      let later = [mac.choiceID: opened, work.choiceID: now]
+      let rows = home([work, mac], visit: visit, lastOpened: later).macs
+      let row = try #require(rows.first { $0.id == mac.id })
+      #expect(card.id == row.id)
+      #expect(card.name == row.name)
+      #expect(card.symbol == row.symbol)
+      #expect(card.status == row.status)
+      #expect(card.line == row.line)
+      #expect(card.dot == row.dot)
+      #expect(card.isDimmed == row.isDimmed)
+      #expect(card.spoken == row.spoken)
+    }
+  }
+
   @Test("when the Mac opened last didn't answer, its card says what to check on it and offers Try Again")
   func lastDidntAnswer() throws {
     let opened = [studio.choiceID: now.addingTimeInterval(-3600)]
