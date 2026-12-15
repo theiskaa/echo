@@ -119,30 +119,33 @@ public struct MacDirectory: Equatable, Sendable {
     return mine.filter(fresh) + othersFresh.prefix(max(othersLeft, 0))
   }
 
-  /// The address to ask next, the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives, and
-  /// whether asking it spends an ask, as ``asksPaired(_:)`` says.
+  /// The address to ask next: the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives.
   ///
   /// - Parameters:
   ///   - asked: Addresses already asked.
   ///   - othersLeft: How many more Macs that aren't paired may be asked.
   ///   - tailnetHeard: Whether the tailnet's list may be asked.
   ///   - networkHeard: Whether this network's browse may be asked.
-  /// - Returns: The ask, or nil when nothing is left to ask.
-  public func nextAsk(
+  /// - Returns: The address, or nil when nothing is left to ask.
+  public func nextAddress(
     besides asked: Set<String> = [],
     othersLeft: Int = othersAsked,
     tailnetHeard: Bool = true,
     networkHeard: Bool = true
-  ) -> MacAsk? {
+  ) -> String? {
     let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
     let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
     let other = othersLeft > 0 ? others.first(where: fresh) : nil
-    guard let address = mine.first(where: fresh) ?? other else {
-      return nil
-    }
-    // With every list heard, the paired Macs' addresses to ask are those every list kept gives.
-    let isPaired = tailnetHeard && networkHeard ? mine.contains(address) : asksPaired(address)
-    return MacAsk(address: address, spends: !isPaired)
+    return mine.first(where: fresh) ?? other
+  }
+
+  /// Asking `address`, and whether it spends an ask, as ``asksPaired(_:)`` says: told only once it is asked, so an
+  /// address waiting for a place to be asked from builds no list of the paired Macs' addresses more.
+  ///
+  /// - Parameter address: The address asked.
+  /// - Returns: The ask.
+  public func ask(_ address: String) -> MacAsk {
+    MacAsk(address: address, spends: !asksPaired(address))
   }
 
   // What a look may ask, each once, in order: the paired Macs' addresses, then the other Macs found and not offline,
@@ -176,6 +179,9 @@ public struct MacDirectory: Equatable, Sendable {
   // The paired Macs' addresses to ask, in order: each found on this network by its name or anywhere at one of its own
   // routes, then where each was opened and its route.
   private func pairedAsks(in everyFound: [FoundMac], network: [FoundMac]) -> [String] {
+    #if DEBUG
+      PairedAsksBuilt.counting?.add()
+    #endif
     var asking: [String] = []
     func add(_ address: String) {
       guard !address.isEmpty, !Self.has(asking, address) else {

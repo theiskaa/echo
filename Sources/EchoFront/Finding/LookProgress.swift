@@ -18,9 +18,9 @@ struct LookProgress {
   /// network's only once its browse did.
   ///
   /// - Parameter directory: The directory as it is now.
-  /// - Returns: The ask, or nil when nothing is left to ask now.
-  func nextAsk(in directory: MacDirectory) -> MacAsk? {
-    directory.nextAsk(
+  /// - Returns: The address, or nil when nothing is left to ask now.
+  func nextAddress(in directory: MacDirectory) -> String? {
+    directory.nextAddress(
       besides: asked,
       othersLeft: othersLimit - othersAsked,
       tailnetHeard: tailnetHeard,

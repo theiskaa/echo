@@ -19,7 +19,7 @@ struct MacDirectoryAskTests {
   }
 
   // Each address asked in turn, as a look asks them, one at a time until none is left: "free" for a paired Mac's,
-  // "spent" for one that spends an ask. Each is the first of those left to ask, and is free only for a paired Mac's.
+  // "spent" for one that spends an ask. Each is the first of those left to ask.
   private static func asks(
     _ directory: MacDirectory,
     besides asked: Set<String> = [],
@@ -30,7 +30,7 @@ struct MacDirectoryAskTests {
     var asked = asked
     var spent = 0
     var asks: [String] = []
-    while let ask = directory.nextAsk(
+    while let address = directory.nextAddress(
       besides: asked,
       othersLeft: othersLeft - spent,
       tailnetHeard: tailnetHeard,
@@ -43,13 +43,14 @@ struct MacDirectoryAskTests {
         networkHeard: networkHeard
       )
       .first
-      #expect(ask.address == first)
-      #expect(ask.spends == !directory.asksPaired(ask.address))
-      asked.insert(ask.address)
+      #expect(address == first)
+      let ask = directory.ask(address)
+      #expect(ask.address == address)
+      asked.insert(address)
       if ask.spends {
         spent += 1
       }
-      asks.append("\(ask.spends ? "spent" : "free") \(ask.address)")
+      asks.append("\(ask.spends ? "spent" : "free") \(address)")
     }
     #expect(
       directory.toAsk(

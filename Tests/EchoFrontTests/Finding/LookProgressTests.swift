@@ -14,9 +14,9 @@ struct LookProgressTests {
   // Every address the look asks from `directory` now, noting each as it goes.
   private static func askAll(_ progress: inout LookProgress, in directory: MacDirectory) -> [String] {
     var asks: [String] = []
-    while let ask = progress.nextAsk(in: directory) {
-      progress.note(ask)
-      asks.append(ask.address)
+    while let address = progress.nextAddress(in: directory) {
+      progress.note(directory.ask(address))
+      asks.append(address)
     }
     return asks
   }
@@ -59,6 +59,6 @@ struct LookProgressTests {
     let asks = Self.askAll(&progress, in: directory)
     #expect(asks.first == "air.local")
     #expect(asks.count == MacDirectory.othersAsked + 1)
-    #expect(progress.nextAsk(in: directory) == nil)
+    #expect(progress.nextAddress(in: directory) == nil)
   }
 }

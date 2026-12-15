@@ -152,8 +152,7 @@ package final class MacSearch {
       }
       var waitingForSlot = false
       while true {
-        while let ask = progress.nextAsk(in: directory) {
-          let address = ask.address
+        while let address = progress.nextAddress(in: directory) {
           // Reached only through Tailscale's tunnel, which is down: not asked, and said so.
           let unreachable = !up && TailnetRoute.address(address) != nil
           if !unreachable, probing >= Self.probesAtOnce {
@@ -166,7 +165,7 @@ package final class MacSearch {
             }
             break
           }
-          progress.note(ask)
+          progress.note(directory.ask(address))
           if unreachable {
             directory.answered(address, with: nil)
             answers[address] = .tailscaleOff
