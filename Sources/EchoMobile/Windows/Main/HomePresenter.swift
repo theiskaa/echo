@@ -157,24 +157,17 @@ enum HomePresenter {
   private static func lastMac(_ shown: Shown, facts: PageFacts, hasPaired: Bool) -> LastMacState {
     let name = shown.row.name
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
-    let more = more(shown.mac, standing: standing, facts: facts)
     let tap = HomeTap.of(shown.mac, opening: shown.row.reach == .opening, visiting: false, hasPaired: hasPaired)
     let trouble = trouble(standing, name: name.inSentence)
     return LastMacState(
       heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
       id: shown.mac.id,
-      name: name,
-      symbol: shown.row.symbol,
-      status: standing.state,
-      line: HomeWords.line(standing.state, then: more),
-      dot: standing.dot,
-      isDimmed: standing.away,
+      summary: summary(shown, standing: standing, facts: facts),
       button: trouble == nil ? HomeWords.watch(name) : HomeWords.tryAgain,
       buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
       action: trouble == nil && tap == .busy ? .busy : .open,
       trouble: trouble,
-      more: HomeWords.more,
-      spoken: HomeWords.spoken(name, standing.state, then: more)
+      more: HomeWords.more
     )
   }
 
@@ -208,19 +201,28 @@ enum HomePresenter {
       hasPaired: hasPaired
     )
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
-    let more = more(shown.mac, standing: standing, facts: facts)
     return HomeMacState(
       id: shown.mac.id,
+      summary: summary(shown, standing: standing, facts: facts),
+      action: tap.action,
+      hint: HomeWords.hint(tap, name: name.inSentence),
+      info: HomeWords.detailsOf(name)
+    )
+  }
+
+  // What the home says of a Mac on its row and on the card alike: its icon and name, where it stands, then, for a Mac
+  // ready or away, when it was last opened here.
+  private static func summary(_ shown: Shown, standing: HomeStanding, facts: PageFacts) -> HomeMacSummary {
+    let name = shown.row.name
+    let more = more(shown.mac, standing: standing, facts: facts)
+    return HomeMacSummary(
       name: name,
       symbol: shown.row.symbol,
       status: standing.state,
       line: HomeWords.line(standing.state, then: more),
       dot: standing.dot,
       isDimmed: standing.away,
-      action: tap.action,
-      spoken: HomeWords.spoken(name, standing.state, then: more),
-      hint: HomeWords.hint(tap, name: name.inSentence),
-      info: HomeWords.detailsOf(name)
+      spoken: HomeWords.spoken(name, standing.state, then: more)
     )
   }
 

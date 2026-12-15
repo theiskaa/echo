@@ -227,7 +227,7 @@ struct MobilePresenterTests {
     let editor = try #require(drawn.home.editor)
     #expect(editor.shows(.mac("Studio.local"), at: .onRow))
     #expect(editor.note == "Only this iPad uses this name.")
-    #expect(drawn.home.last?.name == "Garage")
+    #expect(drawn.home.last?.summary.name == "Garage")
     #expect(state([paired]).home.editor == nil)
   }
 

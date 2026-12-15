@@ -503,7 +503,7 @@ struct MobileControllerTests {
     // The pairing's own waits pass on the test's clock.
     await eventually {
       clock.advance(by: .milliseconds(100))
-      return controller.state.home.everyMac.map(\.name) == ["Work", "Studio"]
+      return controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"]
     }
     #expect(controller.state.selected == .mac("Studio.local"))
   }
@@ -1118,7 +1118,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.editor?.shows(.mac(studio.id), at: .onPage) == true)
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.icon(.iMac))))
-    let names = controller.state.home.everyMac.map(\.name)
+    let names = controller.state.home.everyMac.map(\.summary.name)
     #expect(names.contains("Desk"))
     #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
     controller.send(.settings(.editor(.save)))
@@ -1147,7 +1147,7 @@ struct MobileControllerTests {
     #expect(controller.state.home.editor?.shows(.mac("Studio.local"), at: .onRow) == true)
     #expect(controller.state.settings == nil)
     controller.send(.settings(.editor(.name("Desk"))))
-    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.home.editor == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
@@ -1165,7 +1165,7 @@ struct MobileControllerTests {
     let editor = pageEditor(controller)
     #expect(editor?.shows(.mac("Studio.local"), at: .onPage) == true)
     controller.send(.main(.editor(.name("Desk"))))
-    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
     controller.send(.main(.editor(.save)))
     #expect(pageEditor(controller) == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
@@ -1184,7 +1184,7 @@ struct MobileControllerTests {
     let menu = controller.state.home.menu
     let work = try #require(menu.macs["Work.local"]?.forgetEvent)
     controller.send(.settings(work))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Studio"] }
+    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Studio"] }
     #expect(controller.state.settings == nil)
     refuse()
     let studio = try #require(menu.macs["Studio.local"]?.forgetEvent)
@@ -1192,7 +1192,7 @@ struct MobileControllerTests {
     await eventually { controller.state.settings != nil }
     #expect(controller.state.settings?.path == [.section(.macs)])
     #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
-    #expect(controller.state.home.everyMac.map(\.name) == ["Studio"])
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Studio"])
   }
 
   @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
@@ -1207,7 +1207,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings == nil)
     let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
-    #expect(controller.state.home.everyMac.map(\.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
   }
 
   @Test("starting to change a second Mac keeps the first one's name as it shows")
@@ -1270,7 +1270,7 @@ struct MobileControllerTests {
     #expect(links.mac == controller.state.home.menu.macs["Studio.local"])
     #expect(controller.state.front == .page)
     controller.send(.settings(try #require(links.mac.forgetEvent)))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Work"] }
+    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work"] }
     #expect(controller.state.front == .list)
   }
 
@@ -1638,11 +1638,11 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.last?.dot == .caution }
+    await eventually { controller.state.home.everyMac.last?.summary.dot == .caution }
     controller.send(.main(.open(id: "Studio.local")))
     await eventually { controller.stage?.visit.shown?.chrome.message?.secondary?.event == .pairAgain }
     controller.send(.main(.viewer(.pairAgain)))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Work"] + found.map(\.name) }
+    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work"] + found.map(\.name) }
     try await host.pairByHand()
     await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     return (controller, host, close)

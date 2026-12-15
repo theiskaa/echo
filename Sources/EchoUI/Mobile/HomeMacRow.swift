@@ -48,7 +48,7 @@ struct HomeMacRow: View {
       }
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: mac)
-    .accessibilityLabel(mac.spoken)
+    .accessibilityLabel(mac.summary.spoken)
     .accessibilityHint(mac.hint)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
@@ -89,13 +89,13 @@ struct HomeMacRow: View {
 
   private var words: some View {
     VStack(alignment: .leading, spacing: Typography.lineGap) {
-      Text(mac.name)
+      Text(mac.summary.name)
         .font(isChosen ? Typography.headline : Typography.name)
         // A long name wraps between its words before it is cut; where text is at an accessibility size, when the words
         // stand under the tile, it is never cut, as the name says which Mac the row is.
         .lineLimit(textSize.isAccessibilitySize ? nil : 2)
         .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
-      HomeLine(line: mac.line, status: mac.status, dot: mac.dot?.color)
+      HomeLine(line: mac.summary.line, status: mac.summary.status, dot: mac.summary.dot?.color)
         .font(Typography.caption)
         .foregroundStyle(.secondary)
         .contentTransition(.opacity)
@@ -114,12 +114,12 @@ struct HomeMacRow: View {
 
   private var tile: some View {
     Tile(
-      symbol: mac.symbol,
+      symbol: mac.summary.symbol,
       side: tileSide,
       iconSize: HomeLayout.tileIcon * tileScale,
       shape: .square,
       corner: HomeLayout.tileCorner,
-      foreground: mac.isDimmed ? Palette.resting : .primary
+      foreground: mac.summary.isDimmed ? Palette.resting : .primary
     )
   }
 
