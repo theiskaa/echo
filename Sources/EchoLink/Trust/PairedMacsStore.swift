@@ -36,31 +36,16 @@ public actor PairedMacsStore {
     self.copies = copies
     self.lock = lock
     // A copy behind is repaired only holding the lock; one another copy of Echo holds now is left for the next launch.
-    let (latest, choice, repaired) = lock.holdingIfFree { held in
-      let (latest, choice) = copies.choose(recording: held)
-      guard held, choice.behind, case .list(let macs, let read) = choice.start else {
-        return (latest, choice, UInt64?.none)
-      }
-      return (latest, choice, copies.repair(macs, readAt: read))
-    }
-    switch choice.start {
-    case .list(let macs, let read):
-      list = macs
-      serial = repaired ?? read
-      loss = nil
-    case .empty:
-      list = PairedMacs()
-      serial = latest
-      loss = nil
-    case .unconfirmed:
-      list = PairedMacs()
-      serial = nil
-      loss = nil
-    case .lost(let reason):
-      list = PairedMacs()
-      serial = latest
+    let (latest, start) = lock.holdingIfFree { held in copies.read(repairing: held) }
+    // A loss found at launch is the one said, which stands until a list is saved.
+    let standing = ListStanding(start: start, latest: latest, lossStands: true)
+    list = standing.list
+    serial = standing.serial
+    if case .lost(let reason) = start {
       loss = reason
       Log.trust.error("The saved paired list was lost: \(String(describing: reason), privacy: .public)")
+    } else {
+      loss = nil
     }
     lossStands = loss != nil
     allowedHere.replace(with: list)
@@ -266,37 +251,18 @@ public actor PairedMacsStore {
     guard whole || latest != serial else {
       return true
     }
-    let (_, choice) = copies.choose(recording: saving)
-    switch choice.start {
-    case .list(let macs, let read):
-      list = macs
-      serial = saving && choice.behind ? copies.repair(macs, readAt: read) ?? read : read
+    let start = copies.read(repairing: saving).start
+    let standing = ListStanding(start: start, latest: latest, lossStands: lossStands)
+    switch start {
+    case .list:
       lossStands = false
-      return true
-    // As a Keychain that couldn't say at launch says now: no list was ever saved.
-    case .empty:
-      list = PairedMacs()
-      serial = latest
-      return true
-    // Only read: the next read tries again.
-    case .unconfirmed:
-      list = PairedMacs()
-      serial = nil
-      return false
-    // No Mac in a list given up is let in. The loss said at launch, which no list has replaced since, may be saved
-    // over; one found since is said at the next launch, and nothing is saved over it until a read finds a list it can
-    // trust.
-    case .lost:
-      list = PairedMacs()
-      guard !lossStands else {
-        serial = latest
-        return true
-      }
-      if serial != nil {
-        Log.trust.error("The newest paired list couldn't be trusted")
-      }
-      serial = nil
-      return false
+    case .lost where !lossStands && serial != nil:
+      Log.trust.error("The newest paired list couldn't be trusted")
+    case .empty, .unconfirmed, .lost:
+      break
     }
+    list = standing.list
+    serial = standing.serial
+    return standing.isNewest
   }
 }
