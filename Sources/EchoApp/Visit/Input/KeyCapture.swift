@@ -47,7 +47,7 @@ final class KeyCapture {
   // Whether every key is caught, or the control shortcut alone.
   private var everything = false
   // The control shortcut's key, from its press here to its key up.
-  private var held: UInt16?
+  private var press = ShortcutPress()
   private var tap: CFMachPort?
   private var source: CFRunLoopSource?
   @unsafe private var hotKeys: UnsafeMutableRawPointer?
@@ -87,7 +87,7 @@ final class KeyCapture {
 
   /// Whether the control shortcut's key is down, from its press here to its key up.
   var holdsShortcut: Bool {
-    held != nil
+    press.isHeld
   }
 
   /// The shortcuts macOS has on now, which the control shortcut can't take; empty when they can't be read.
@@ -148,7 +148,7 @@ final class KeyCapture {
               event,
               everything: capture.everything,
               shortcut: capture.shortcut(),
-              held: &capture.held
+              press: &capture.press
             )
           }
           switch decision {
@@ -203,7 +203,7 @@ final class KeyCapture {
     }
     tap = nil
     source = nil
-    held = nil
+    press = ShortcutPress()
   }
 
   /// macOS turned the tap off, as it does a slow one: it is turned back on rather than lose the keys. The keys that
@@ -222,14 +222,14 @@ final class KeyCapture {
   ///   - event: The event.
   ///   - everything: Whether every key is caught, or the control shortcut alone.
   ///   - shortcut: The control shortcut.
-  ///   - held: The shortcut's key, from its press here to its key up, kept from one event to the next.
+  ///   - press: The shortcut's key, from its press here to its key up, kept from one event to the next.
   /// - Returns: Whether to pass it to this Mac, send it to the shared Mac, take or give back control, or swallow it.
   nonisolated static func decide(
     _ type: CGEventType,
     _ event: CGEvent,
     everything: Bool,
     shortcut: ControlShortcut,
-    held: inout UInt16?
+    press: inout ShortcutPress
   ) -> Decision {
     switch type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -251,8 +251,7 @@ final class KeyCapture {
     // longer held here.
     let target = event.getIntegerValueField(.eventTargetUnixProcessID)
     guard target == 0 || target == Int64(getpid()) else {
-      if type == .keyUp, held == code {
-        held = nil
+      if type == .keyUp, !press.sends(code, down: false, isRepeat: false) {
         return .passLift(code)
       }
       let key =
@@ -265,19 +264,14 @@ final class KeyCapture {
     // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as
     // itself stays itself: modifiers pressed after it never make its repeats or its up the shortcut's. A fresh press
     // of its key alone is that key's own.
-    if type != .flagsChanged, code == shortcut.keyCode || code == held {
+    if type != .flagsChanged {
+      let down = type == .keyDown
       let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-      if type == .keyDown, !repeated {
-        held = shortcut.matches(code, InputMapping.modifiers(flags)) ? code : nil
-        if held != nil {
-          return .toggle
-        }
-      } else if held == code {
-        if type == .keyUp {
-          held = nil
-          return .lift(code)
-        }
-        return .swallow
+      if down, shortcut.matches(code, InputMapping.modifiers(flags)), press.pressed(code, isRepeat: repeated) {
+        return .toggle
+      }
+      if !press.sends(code, down: down, isRepeat: repeated) {
+        return down ? .swallow : .lift(code)
       }
     }
     guard everything else {
