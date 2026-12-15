@@ -29,4 +29,30 @@ struct ChordMessagesTests {
     ]
     #expect(messages == expected)
   }
+
+  @Test("every modifier goes down by its left key in the order control, option, shift, command, and up in reverse")
+  func everyModifierInOrder() throws {
+    let messages = ChordMessages.messages(
+      letter: nil,
+      code: KeyCode.tab,
+      modifiers: [.command, .shift, .option, .control]
+    )
+    let all: Modifiers = [.control, .option, .shift, .command]
+    let expected: [InputMessage] = [
+      .key(try #require(Key(code: KeyCode.leftControl, down: true, modifiers: .control))),
+      .key(try #require(Key(code: KeyCode.leftOption, down: true, modifiers: [.control, .option]))),
+      .key(try #require(Key(code: KeyCode.leftShift, down: true, modifiers: [.control, .option, .shift]))),
+      .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: all))),
+      .key(try #require(Key(code: KeyCode.tab, down: true, modifiers: all))),
+      .key(try #require(Key(code: KeyCode.tab, down: false, modifiers: all))),
+      .key(try #require(Key(code: KeyCode.leftCommand, down: false, modifiers: [.control, .option, .shift]))),
+      .key(try #require(Key(code: KeyCode.leftShift, down: false, modifiers: [.control, .option]))),
+      .key(try #require(Key(code: KeyCode.leftOption, down: false, modifiers: .control))),
+      .key(try #require(Key(code: KeyCode.leftControl, down: false, modifiers: .capsLock))),
+    ]
+    #expect(
+      ChordMessages.messages(letter: nil, code: KeyCode.tab, modifiers: all, staying: .capsLock) == expected
+    )
+    #expect(messages.count == expected.count)
+  }
 }

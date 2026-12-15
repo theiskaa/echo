@@ -383,4 +383,26 @@ struct KeyRowPressesTests {
     #expect(row.shown.latches.values.allSatisfy { $0 == .off })
     #expect(!row.isSwitching)
   }
+
+  @Test("the row's modifiers go down and come up in the order control, option, command, shift, by their left keys")
+  func rowModifierOrder() throws {
+    var row = KeyRowPresses()
+    for modifier in [KeyRowKey.shift, .command, .option, .control] {
+      row.landed(modifier, at: .zero)
+    }
+    let all: Modifiers = [.control, .option, .command, .shift]
+    #expect(
+      try row.press(.escape, at: .seconds(1), held: []) == [
+        key(KeyCode.leftControl, true, all), key(KeyCode.leftOption, true, all), key(KeyCode.leftCommand, true, all),
+        key(KeyCode.leftShift, true, all), key(KeyCode.escape, true, all),
+      ]
+    )
+    #expect(
+      try row.release(held: []) == [
+        key(KeyCode.escape, false, all), key(KeyCode.leftControl, false, [.option, .command, .shift]),
+        key(KeyCode.leftOption, false, [.command, .shift]), key(KeyCode.leftCommand, false, .shift),
+        key(KeyCode.leftShift, false),
+      ]
+    )
+  }
 }

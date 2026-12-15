@@ -22,6 +22,9 @@ struct StageKeysTests {
   private let leftShift = 0xE1
   private let leftOption = 0xE2
   private let leftCommand = 0xE3
+  private let rightControl = 0xE4
+  private let rightShift = 0xE5
+  private let rightCommand = 0xE7
   private let period = 0x37
 
   @Test("the control shortcut takes control while watching, and its up is swallowed")
@@ -309,6 +312,47 @@ struct StageKeysTests {
         key(KeyCode.leftCommand, down: true, .command), key(KeyCode.space, down: true, .command),
         key(KeyCode.space, down: false, .command), key(KeyCode.leftCommand, down: false),
         key(KeyCode.leftControl, down: true, .control),
+      ]
+    )
+  }
+
+  @Test(
+    "a command chosen with right-hand ⌃ ⇧ ⌘ held lets ⇧ and ⌃ up by their own sides, then holds them again after it"
+  )
+  func commandIsolatedBySide() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(rightControl, control))
+    _ = keys.began(.test(rightShift, control | shift))
+    _ = keys.began(.test(rightCommand, control | shift | command))
+    keys.sendCommand(KeyCode.space)
+    let all: Modifiers = [.control, .shift, .command]
+    #expect(
+      try sent.all == [
+        key(KeyCode.rightControl, down: true, .control), key(KeyCode.rightShift, down: true, [.control, .shift]),
+        key(KeyCode.rightCommand, down: true, all), key(KeyCode.rightShift, down: false, [.control, .command]),
+        key(KeyCode.rightControl, down: false, .command), key(KeyCode.space, down: true, .command),
+        key(KeyCode.space, down: false, .command), key(KeyCode.rightControl, down: true, [.control, .command]),
+        key(KeyCode.rightShift, down: true, all),
+      ]
+    )
+  }
+
+  @Test(
+    "a shortcut of every modifier presses their left keys control, option, shift, command, and lets them up in turn"
+  )
+  func shortcutModifiersInOrder() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    keys.run("z", with: [.command, .shift, .option, .control])
+    let all: Modifiers = [.control, .option, .shift, .command]
+    #expect(
+      try sent.all == [
+        key(KeyCode.leftControl, down: true, .control), key(KeyCode.leftOption, down: true, [.control, .option]),
+        key(KeyCode.leftShift, down: true, [.control, .option, .shift]), key(KeyCode.leftCommand, down: true, all),
+        .text(try #require(TypedText("z"))), key(KeyCode.leftCommand, down: false, [.control, .option, .shift]),
+        key(KeyCode.leftShift, down: false, [.control, .option]), key(KeyCode.leftOption, down: false, .control),
+        key(KeyCode.leftControl, down: false),
       ]
     )
   }
