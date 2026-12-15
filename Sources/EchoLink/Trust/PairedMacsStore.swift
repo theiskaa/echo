@@ -251,7 +251,10 @@ public actor PairedMacsStore {
     guard whole || latest != serial else {
       return true
     }
-    let start = copies.read(repairing: saving).start
+    // A list found is gone by at once, as before a copy behind is saved again: the door asks `allowedHere` without
+    // waiting for the save.
+    let start = copies.read(repairing: saving) { list = $0 }
+      .start
     let standing = ListStanding(start: start, latest: latest, lossStands: lossStands)
     switch start {
     case .list:

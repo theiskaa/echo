@@ -128,6 +128,45 @@ struct PairedMacsRecoveryTests {
     #expect(await PairedMacsStore(keeping: keeping, seal: seal, file: file).macs == [work, home, studio])
   }
 
+  @Test("a list found behind as it is read again lets its Macs in before the copy behind is saved again, or refused")
+  func allowedBeforeRepair() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appending(path: "paired-macs.json")
+    let kept = Mutex<Data?>(nil)
+    let refusing = Mutex(false)
+    let watched = Mutex<PairedMacsStore?>(nil)
+    let allowed = Mutex<[[String]]>([])
+    let macs = [work, home, studio]
+    let keeping = Self.keeping(
+      { kept.withLock { $0 } },
+      save: { data throws(LinkError) in
+        if let store = watched.withLock({ $0 }) {
+          let names = macs.filter { store.allowedHere.contains($0.key) }
+            .map(\.name)
+          allowed.withLock { $0.append(names) }
+        }
+        guard !refusing.withLock({ $0 }) else {
+          throw .pairedMacsUnsaved
+        }
+        kept.withLock { $0 = data }
+      }
+    )
+    let store = PairedMacsStore(keeping: keeping, seal: seal, file: file)
+    try await store.remember(work)
+    watched.withLock { $0 = store }
+    try PairedMacs([work, home])
+      .save(to: .unsaved(), copyingTo: ListFile(file), seal: seal, after: seal.latest ?? 0)
+    refusing.withLock { $0 = true }
+    #expect(await store.macs == [work, home])
+    #expect(allowed.withLock { $0 } == [["work", "home"]])
+    refusing.withLock { $0 = false }
+    try PairedMacs([work, home, studio])
+      .save(to: .unsaved(), copyingTo: ListFile(file), seal: seal, after: seal.latest ?? 0)
+    #expect(await store.macs == [work, home, studio])
+    #expect(allowed.withLock { $0 } == [["work", "home"], ["work", "home", "studio"]])
+  }
+
   @Test("a copy found behind at launch is saved again to both while the lock is held, and left as it is when it isn't")
   func behindAtLaunch() async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
