@@ -959,7 +959,7 @@ struct StageControllerTests {
       },
       put: { _ in },
       hasPicture: { false },
-      putPicture: { _ in }
+      putPicture: { _ in false }
     )
     return (board, pasteboard)
   }

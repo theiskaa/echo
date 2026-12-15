@@ -9,8 +9,9 @@ import EchoWire
 /// Each input reads through a reader of its own (``reader()``), as each input on a Mac reads afresh: a copy one visit
 /// sent goes again with the next visit's first ⌘V. Only text goes, never a copy its app marked private, never the same
 /// copy twice to one input from the stage's paste, and never what that input's Mac copy put here; a new copy that
-/// can't go pastes nothing, never the Mac's older one. Text or a picture copied on the Mac is written here, the picture
-/// as a PNG, which never asks; files copied there are never put here.
+/// can't go pastes nothing, never the Mac's older one. Text or a picture copied on the Mac is written here, on this
+/// device alone, the picture as a PNG, which never asks, and only while the system lets Echo write; files copied there
+/// are never put here.
 final class MobileClipboard {
   // What one input has read: the copy last read or written, by the change count then.
   private final class Reader {
@@ -45,14 +46,14 @@ final class MobileClipboard {
         reader.seen = pasteboard.changeCount()
       },
       writeFiles: { files in
-        guard case .picture(let png) = files else {
+        guard case .picture(let png) = files, pasteboard.putPicture(png) else {
           return false
         }
-        pasteboard.putPicture(png)
         reader.seen = pasteboard.changeCount()
         return true
       },
-      count: { pasteboard.changeCount() }
+      count: { pasteboard.changeCount() },
+      writable: { pasteboard.writable() }
     )
   }
 

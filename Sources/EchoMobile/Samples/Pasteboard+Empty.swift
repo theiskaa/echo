@@ -9,7 +9,7 @@
       text: { nil },
       put: { _ in },
       hasPicture: { false },
-      putPicture: { _ in }
+      putPicture: { _ in false }
     )
   }
 #endif

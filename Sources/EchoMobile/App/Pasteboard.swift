@@ -18,6 +18,9 @@ nonisolated struct Pasteboard: Sendable {
   var put: @MainActor @Sendable (String) -> Void
   /// Whether the copy on it holds a picture, read without asking.
   var hasPicture: @MainActor @Sendable () -> Bool
-  /// Puts a picture on it, as the PNG bytes given, which apps paste as a picture.
-  var putPicture: @MainActor @Sendable (Data) -> Void
+  /// Puts a picture on it, as the PNG bytes given, which apps paste as a picture: whether it took it.
+  var putPicture: @MainActor @Sendable (Data) -> Bool
+  /// Whether Echo may write it now: while one of its scenes is on screen, beside another app or not, and the device's
+  /// data is open; always, unless said.
+  var writable: @MainActor @Sendable () -> Bool = { true }
 }

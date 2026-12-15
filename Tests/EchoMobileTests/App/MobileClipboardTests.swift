@@ -18,6 +18,8 @@ struct MobileClipboardTests {
     var copiesWhileRead = false
     var reads = 0
     var picture: Data?
+    var refusesPicture = false
+    var writable = true
     // What was asked of it, in order: c for the change count, p whether private, h whether it has text, i how many
     // things it holds, t its text.
     var asked: [String] = []
@@ -107,6 +109,24 @@ struct MobileClipboardTests {
     #expect(board.picture == png)
     #expect(clipboard.pasting() == nil)
     #expect(board.reads == 1)
+  }
+
+  @Test("a picture the clipboard here doesn't take is told as not written, and the clipboard keeps what it had")
+  func pictureRefused() {
+    let (clipboard, board) = made()
+    let input = clipboard.reader()
+    board.refusesPicture = true
+    #expect(!input.writeFiles(.picture(Data([0x89, 0x50, 0x4E, 0x47]))))
+    #expect(board.text == "copied here")
+  }
+
+  @Test("the clipboard here can be written only while the system lets Echo write it")
+  func writableAsTheSystemSays() {
+    let (clipboard, board) = made()
+    let input = clipboard.reader()
+    #expect(input.writable())
+    board.writable = false
+    #expect(!input.writable())
   }
 
   @Test("files copied on the Mac never go on the clipboard here, which keeps what it had")
@@ -315,10 +335,15 @@ struct MobileClipboardTests {
       },
       hasPicture: { board.picture != nil },
       putPicture: { png in
+        guard !board.refusesPicture else {
+          return false
+        }
         board.picture = png
         board.text = nil
         board.count += 1
-      }
+        return true
+      },
+      writable: { board.writable }
     )
     return (MobileClipboard(pasteboard), board)
   }

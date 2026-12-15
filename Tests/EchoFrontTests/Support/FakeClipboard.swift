@@ -15,6 +15,8 @@ final class FakeClipboard {
   private(set) var written: [ClipboardText] = []
   /// The files and pictures written on it so far.
   private(set) var placed: [ClipboardFiles] = []
+  /// Whether it can be written now: unless a test says.
+  var writable = true
   /// Its change count, which each copy and each write moves on.
   private(set) var count = 0
 
@@ -53,7 +55,8 @@ final class FakeClipboard {
         count += 1
         return true
       },
-      count: { [self] in count }
+      count: { [self] in count },
+      writable: { [self] in writable }
     )
   }
 

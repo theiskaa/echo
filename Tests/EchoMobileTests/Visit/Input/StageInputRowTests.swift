@@ -61,7 +61,7 @@ struct StageInputRowTests {
       },
       put: { _ in },
       hasPicture: { false },
-      putPicture: { _ in }
+      putPicture: { _ in false }
     )
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard), clock: clock)
     input.show(.controlling)
