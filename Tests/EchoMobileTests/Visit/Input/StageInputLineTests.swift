@@ -24,7 +24,9 @@ struct StageInputLineTests {
       hasText: { copied != nil },
       items: { copied == nil ? 0 : 1 },
       text: { copied },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in }
     )
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
     input.show(.controlling)

@@ -33,5 +33,20 @@
       #expect(pasteboard.text() == "hello")
       #expect(pasteboard.changeCount() != count)
     }
+
+    @Test("a picture put on it is a PNG there, which the copy moves the count for and says it holds")
+    func picture() {
+      let pasteboard = Pasteboard.over { board }
+      let count = pasteboard.changeCount()
+      #expect(!pasteboard.hasPicture())
+      let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2))
+        .pngData { context in
+          context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+      pasteboard.putPicture(png)
+      #expect(pasteboard.hasPicture())
+      #expect(board.data(forPasteboardType: UTType.png.identifier) == png)
+      #expect(pasteboard.changeCount() != count)
+    }
   }
 #endif

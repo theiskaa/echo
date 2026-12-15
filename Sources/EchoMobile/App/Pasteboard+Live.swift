@@ -1,6 +1,7 @@
 #if os(iOS)
   import EchoLink
   import UIKit
+  import UniformTypeIdentifiers
 
   extension Pasteboard {
     /// The general pasteboard.
@@ -21,7 +22,12 @@
         hasText: { board().hasStrings },
         items: { board().numberOfItems },
         text: { board().string },
-        put: { board().string = $0 }
+        put: { board().string = $0 },
+        hasPicture: { board().hasImages },
+        putPicture: { png in
+          board()
+            .setData(png, forPasteboardType: UTType.png.identifier)
+        }
       )
     }
   }

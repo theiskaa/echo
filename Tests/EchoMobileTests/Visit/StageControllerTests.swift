@@ -848,7 +848,9 @@ struct StageControllerTests {
         board.reads += 1
         return board.text
       },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in }
     )
     return (board, pasteboard)
   }

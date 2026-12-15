@@ -7,7 +7,9 @@
       hasText: { false },
       items: { 0 },
       text: { nil },
-      put: { _ in }
+      put: { _ in },
+      hasPicture: { false },
+      putPicture: { _ in }
     )
   }
 #endif
