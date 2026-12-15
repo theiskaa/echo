@@ -155,7 +155,9 @@ final class PaneInput {
       return
     }
     repeater.stop()
-    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers) {
+    // Caps Lock switched on there stays on after the command.
+    let staying: Modifiers = sentDown.contains(KeyCode.capsLock) ? .capsLock : []
+    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers, staying: staying) {
       input.input(message)
     }
   }

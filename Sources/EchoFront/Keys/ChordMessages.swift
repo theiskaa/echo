@@ -10,8 +10,15 @@ package enum ChordMessages {
   ///   - letter: The command's letter, as "f"; nil where it has none.
   ///   - code: The key pressed where it has no letter, as Tab.
   ///   - modifiers: The modifiers it goes with.
+  ///   - staying: What stays on at the Mac with no key held, as Caps Lock switched on there: its last key carries it,
+  ///     so the Mac's modifiers are as before after it, while the command itself goes with its own alone.
   /// - Returns: The messages, in order.
-  package static func messages(letter: Character?, code: UInt16, modifiers: Modifiers) -> [InputMessage] {
+  package static func messages(
+    letter: Character?,
+    code: UInt16,
+    modifiers: Modifiers,
+    staying: Modifiers = []
+  ) -> [InputMessage] {
     let pressed = order.filter { modifiers.contains($0.modifier) }
     var held = Modifiers()
     var messages: [InputMessage] = []
@@ -33,6 +40,9 @@ package enum ChordMessages {
     for side in pressed.reversed() {
       held.remove(side.modifier)
       press(side.code, false)
+    }
+    if case .key(let last) = messages.last, let after = Key(code: last.code, down: last.down, modifiers: staying) {
+      messages[messages.count - 1] = .key(after)
     }
     return messages
   }
