@@ -459,6 +459,22 @@ struct StageInputLineTests {
     #expect(sent().isEmpty)
   }
 
+  @Test(
+    "in Line, a word chosen after the field became a password field never joins the line waiting, and goes to the Mac"
+  )
+  func composingInSecret() throws {
+    let (input, sent) = writing()
+    input.type("cat")
+    input.secret = true
+    input.compose("pw", selected: 2..<2)
+    #expect(input.typed.composing.isEmpty)
+    input.commitComposing()
+    input.compose("pw", selected: 2..<2)
+    input.type("pw")
+    #expect(input.typed.waiting == "cat")
+    #expect(try sent() == [text("pw")])
+  }
+
   @Test("in Line a Delete with nothing waiting goes to the Mac only while the field is a password field")
   func deleteInLineOnlyForSecret() throws {
     let (input, sent) = writing()

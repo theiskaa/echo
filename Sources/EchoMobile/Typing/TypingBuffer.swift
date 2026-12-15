@@ -200,13 +200,17 @@ nonisolated struct TypingBuffer: Equatable {
   }
 
   /// An input method's composition: it replaces the marked text, or goes in at the caret, and stays here, marked, with
-  /// its own selection inside it. Empty, it ends with nothing written.
+  /// its own selection inside it. Empty, it ends with nothing written. In a password field, of which nothing is kept
+  /// here, it is dropped, so it never joins a line waiting; what the keyboard commits after it goes as typed.
   ///
   /// - Parameters:
   ///   - string: The composition.
   ///   - selected: The selection inside it.
   mutating func mark(_ string: String, selected: Range<Int>) {
     changedItself = false
+    guard !secret else {
+      return
+    }
     let start: Int
     if let marked {
       start = marked.lowerBound
