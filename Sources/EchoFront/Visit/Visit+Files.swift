@@ -15,7 +15,7 @@ extension Visit {
       await self?.place(files, since: since, from: serial) ?? false
     }
     let files = VisitFiles(
-      takesDrops: { [weak self] in self.map { ViewerPresenter.takesDrops($0.current) } ?? false },
+      takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
       bringing: bringing,
       clock: clock,
       input: { transfers, fetches in makeInput(pasting: transfers, lettingGo: fetches) },

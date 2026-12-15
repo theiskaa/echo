@@ -47,7 +47,7 @@ struct ViewerFilesTests {
     ViewerPresenter.files(chrome, FilesShown(dragging: true), control: control)
   }
 
-  @Test("a drop is taken in every picture state exactly where input reaches the Mac")
+  @Test("a drag over the picture is taken in every state exactly where input reaches the Mac")
   func dropsWhereInputReaches() {
     let base = chrome(.controlling)
     let message = ViewerMessage(title: "Stopped", body: "")
@@ -63,14 +63,15 @@ struct ViewerFilesTests {
         }
       }
     }
-    #expect(cases.map(ViewerPresenter.takesDrops) == cases.map(InputRoute.reaches))
-    #expect(cases.filter(ViewerPresenter.takesDrops).count == 1)
+    let taken = cases.map { ViewerPresenter.files($0, FilesShown(dragging: true), control: .allowed).dropping }
+    #expect(taken == cases.map(InputRoute.reaches))
+    #expect(taken.filter { $0 }.count == 1)
   }
 
   @Test("files dragged over a picture being controlled light its edge and say where they go")
   func dragOverControlling() {
     let shown = dragged(chrome(.controlling))
-    #expect(ViewerPresenter.takesDrops(chrome(.controlling)))
+    #expect(InputRoute.reaches(chrome(.controlling)))
     #expect(shown.dropping)
     #expect(shown.note == ViewerWords.dropHere("work"))
   }
@@ -78,7 +79,7 @@ struct ViewerFilesTests {
   @Test("a drag while only watching isn't taken, and says to take control")
   func dragWhileWatching() {
     let shown = dragged(chrome(.watching))
-    #expect(!ViewerPresenter.takesDrops(chrome(.watching)))
+    #expect(!InputRoute.reaches(chrome(.watching)))
     #expect(!shown.dropping)
     #expect(shown.note == ViewerWords.takeControlToDrop)
   }
@@ -86,7 +87,7 @@ struct ViewerFilesTests {
   @Test("a drag over a Mac that lets this one only watch isn't taken, and says why")
   func dragOverWatchOnly() {
     let watchOnly = chrome(.controlling, control: .watchOnly)
-    #expect(!ViewerPresenter.takesDrops(watchOnly))
+    #expect(!InputRoute.reaches(watchOnly))
     #expect(dragged(watchOnly, .watchOnly).note == ViewerWords.watchOnly("work"))
   }
 
