@@ -60,6 +60,7 @@ final class ViewerControllerTests {
       preferences: preferences,
       pane: .bare(preferences),
       dial: { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
+      signals: .cool,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }

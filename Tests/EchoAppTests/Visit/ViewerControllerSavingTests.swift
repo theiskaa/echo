@@ -1,20 +1,21 @@
-import EchoFront
 import EchoHost
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
-import EchoViewer
+import EchoUI
 import EchoWire
 import Foundation
 import Testing
 
 @testable import EchoApp
+@testable import EchoFront
+@testable import EchoViewer
 
 @MainActor
 @Suite(.serialized)
 final class ViewerControllerSavingTests {
   private let choices = PreferenceStore.inMemory()
-  // Never advanced: each dial waits on it until the visit is left.
+  // Moved only to let a visit leave: each dial waits on it until the visit is left.
   private let still = ManualClock()
 
   @Test("this Mac's signals are followed only while a visit is under way")
@@ -24,7 +25,7 @@ final class ViewerControllerSavingTests {
     #expect(!script.isFollowed)
     controller.visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { script.isFollowed }
-    await controller.visit.leave()
+    await leave(controller)
     await eventually { !script.isFollowed }
     #expect(script.follows == 1)
   }
@@ -45,7 +46,7 @@ final class ViewerControllerSavingTests {
     script.say { $0.heat = .hot }
     await eventually { controller.visit.frameCap == .fifteen }
     #expect(controller.saving.shown.reason == .hot)
-    await controller.visit.leave()
+    await leave(controller)
   }
 
   @Test("a metered network asks for the metered sound, and Low Data Mode only with Save Energy on")
@@ -61,7 +62,7 @@ final class ViewerControllerSavingTests {
     await eventually { controller.visit.soundNetwork == SoundNetwork(metered: true, lowData: true) }
     preferences.saveEnergy = false
     await eventually { controller.visit.soundNetwork == SoundNetwork(metered: true, lowData: false) }
-    await controller.visit.leave()
+    await leave(controller)
   }
 
   @Test("a hot Mac never lets its screen sleep sooner, as it keeps its display awake itself")
@@ -77,20 +78,64 @@ final class ViewerControllerSavingTests {
     await eventually { controller.visit.frameCap == .fifteen }
     #expect(controller.visit.screenQuiet == nil)
     #expect(!controller.saving.shown.sleepsSooner)
-    await controller.visit.leave()
+    await leave(controller)
   }
 
-  @Test("why a Mac saves shows in its stats, never as a note on the picture")
-  func noNote() {
-    let hot = SavingShown(reason: .hot, cap: .fifteen, sleepsSooner: false, saveEnergy: true, note: .hot)
-    let shown = ViewerController.shown(hot)
-    #expect(shown.note == nil)
-    #expect(shown.reason == .hot)
-    #expect(shown.cap == .fifteen)
+  @Test("a hot Mac's stats say why it saves and the visit's data, and nothing shows on the picture")
+  func statsWithoutNote() async throws {
+    let preferences = Preferences(choices)
+    preferences.showStats = true
+    let script = SignalScript()
+    let studio = KeyHash.sample("Studio")
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: studio)
+    defer { close() }
+    let controller = make(preferences, signals: script.signals) { _, _, _, _, _ throws(LinkError) in link }
+    try await controller.visit.front.store.remember(
+      PairedMac(name: "Studio", address: "Studio.local", key: studio, mayConnectHere: false)
+    )
+    controller.visit.connect(to: "Studio.local", called: "Studio", expecting: studio)
+    try await host.showPicture()
+    await eventually { controller.visit.shown?.letIn == true }
+    // The pane in no window draws nothing on the GPU: the session hears the sample picture drawn as the renderer tells.
+    await eventually { controller.visit.session != nil }
+    let drawn = PictureTag(generation: 1, frame: 0, qp: 0, isKey: true, isSharpening: false)
+    await controller.visit.session?.pictureDrawn(drawn)
+    await eventually { controller.visit.shown?.chrome.hasPicture == true }
+    script.say { $0.heat = .hot }
+    await eventually { controller.visit.frameCap == .fifteen }
+    let hot = StatsLine(label: ViewerWords.saving, value: ViewerWords.savingReason(.hot, here: .mac))
+    await eventually { controller.visit.shown?.chrome.statsLines.contains(hot) == true }
+    let chrome = try #require(controller.visit.shown?.chrome)
+    #expect(chrome.statsLines.contains { $0.label == ViewerWords.thisVisit })
+    #expect(chrome.note == nil)
+    await leave(controller)
+  }
+
+  @Test("a visit that ends just before the controller goes stops this Mac's signals all the same")
+  func goneJustAfterTheEnd() async {
+    let script = SignalScript()
+    var controller: ViewerController? = waiting(Preferences(choices), signals: script.signals)
+    controller?.visit.connect(to: "work", called: "work", expecting: nil)
+    await eventually { script.isFollowed }
+    controller?.visit.disconnect()
+    controller = nil
+    await eventually { !script.isFollowed }
   }
 
   // The main window's controller on a real pane, whose every dial waits until the visit is left.
   private func waiting(_ preferences: Preferences, signals: DeviceSignals) -> ViewerController {
+    make(preferences, signals: signals) { [still] _, name, _, _, _ async throws(LinkError) in
+      try? await still.sleep(for: .seconds(600))
+      throw .unreachable(name)
+    }
+  }
+
+  // The main window's controller on a real pane, its waits and the heat's steps on a clock only the test moves.
+  private func make(
+    _ preferences: Preferences,
+    signals: DeviceSignals,
+    dial: @escaping ViewerSession.Dial
+  ) -> ViewerController {
     let identity = Identity.sample("home")
     let thisMac = ThisMac(
       name: "home",
@@ -101,12 +146,18 @@ final class ViewerControllerSavingTests {
       thisMac: thisMac,
       preferences: preferences,
       pane: .bare(preferences),
-      dial: { [still] _, name, _, _, _ async throws(LinkError) in
-        try? await still.sleep(for: .seconds(600))
-        throw .unreachable(name)
-      },
+      dial: dial,
       signals: signals,
+      clock: still,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
+  }
+
+  // Leaves the visit, its let go given its time on the test's clock.
+  private func leave(_ controller: ViewerController) async {
+    async let left: Void = controller.visit.leave()
+    await still.until(asleep: .milliseconds(100))
+    still.advance(by: .milliseconds(100))
+    await left
   }
 }

@@ -46,6 +46,7 @@ struct EchoControllerTests {
           thisMac: thisMac,
           preferences: preferences,
           pane: .bare(preferences),
+          signals: .cool,
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },

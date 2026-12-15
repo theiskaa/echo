@@ -15,6 +15,8 @@ final class ViewerController {
   let saving: VisitSaving
   // Whether a visit was under way when the visit last moved on.
   private var wasUnderWay = false
+  // What the controller follows of the visit and the person's choices, which stops as it goes.
+  private var followings: [Following] = []
   #if DEBUG
     // The stall the Debug menu makes on the links dialled so far, and the end of the hold under way.
     private let fault: LinkFault
@@ -99,7 +101,7 @@ final class ViewerController {
     )
     self.visit = visit
     saving.visit = visit
-    follow { [weak visit] in
+    let underWay = follow { [weak visit] in
       visit?.shown.map { !$0.ended } ?? false
     } apply: { [weak self] underWay in
       self?.visitMoved(underWay: underWay)
@@ -108,17 +110,27 @@ final class ViewerController {
     // has drawn; Zoom to Type, turned on or off in Settings, acts at once.
     pane.focusWanted = { [weak visit] in visit?.wantFocus($0) }
     pane.placesInput = { [weak visit] in visit?.placesInput ?? false }
-    follow {
-      preferences.zoomsToType
+    let zoomsToType = follow { [weak preferences] in
+      preferences?.zoomsToType ?? false
     } apply: { [weak pane] on in
       pane?.zoomsToType = on
     }
     // Save Energy, turned on or off in Settings, acts at once.
-    follow {
-      preferences.saveEnergy
-    } apply: { [saving] _ in
-      saving.save()
+    let saveEnergy = follow { [weak preferences] in
+      preferences?.saveEnergy ?? true
+    } apply: { [weak saving] _ in
+      saving?.save()
     }
+    followings = [underWay, zoomsToType, saveEnergy]
+  }
+
+  // Nothing is followed once the controller goes, and this Mac's signals stop with it, even where the visit ended
+  // only just before, so the turn that would have stopped them never comes.
+  isolated deinit {
+    for following in followings {
+      following.stop()
+    }
+    saving.stop()
   }
 
   /// What the visit shows of what this Mac saves: the stats card's lines, why it saves and the data the visit used, and

@@ -24,6 +24,7 @@ struct MainControllerTests {
           thisMac: thisMac,
           preferences: preferences,
           pane: pane,
+          signals: .cool,
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
