@@ -308,6 +308,40 @@ struct StageControllerTests {
     #expect(sent.all.filter { $0 == .clipboard(text) }.count == 1)
   }
 
+  @Test(
+    "⌘ held and slid onto the panel's Paste pastes once as it lifts, and reads and sends nothing if the system took its touch first",
+    arguments: [false, true]
+  )
+  func panelPasteSlidOnto(taken: Bool) async throws {
+    let (board, pasteboard) = copied("hello")
+    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage, reading: true)
+    stage.keys(.press(.command))
+    stage.keys(.moved(.command, CGPoint(x: 10, y: 10)))
+    await clock.until(asleep: CommandPanel.hold)
+    clock.advance(by: CommandPanel.hold)
+    await eventually { stage.pane.input.row.commands != nil }
+    stage.keys(.commandsLaidOut([.paste: CGRect(x: 0, y: -100, width: 90, height: 70)]))
+    stage.keys(.moved(.command, CGPoint(x: 40, y: -60)))
+    #expect(stage.pane.input.row.under == .paste)
+    let ends: [KeyRowEvent] = taken ? [.cancel(.command), .lift(.command)] : [.lift(.command), .cancel(.command)]
+    for end in ends {
+      stage.keys(end)
+    }
+    let held: [InputMessage] = try [.key(KeyCode.leftCommand, true, .command), .key(KeyCode.leftCommand, false)]
+    if taken {
+      #expect(board.reads == 0)
+      #expect(sent.all == held)
+      #expect(stage.pane.input.row.commands != nil)
+      #expect(stage.pane.input.row.under == nil)
+    } else {
+      let text = try #require(ClipboardText("hello"))
+      #expect(board.reads == 1)
+      #expect(try sent.all == held + [.clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+      #expect(stage.pane.input.row.commands == nil)
+    }
+  }
+
   @Test("the panel closed with nothing chosen reads nothing and sends nothing, and its Undo goes once with no read")
   func panelClosedOrUndo() async throws {
     let (board, pasteboard) = copied("hello")
