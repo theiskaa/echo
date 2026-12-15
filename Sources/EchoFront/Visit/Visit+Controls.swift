@@ -131,6 +131,20 @@ extension Visit {
     redraw()
   }
 
+  /// Fit, or one pixel per pixel, for the visit's next picture, as a front end's own zoom ends with the display or the
+  /// picture it was of: kept, and drawn with the next chrome, never now, as the display or the picture is changing.
+  ///
+  /// - Parameter scale: Fit, or one pixel per pixel.
+  package func keep(scale: ViewerScale) {
+    state.show(scale: scale)
+  }
+
+  /// Whether the Mac visited started the picture of the display asked for, drawn or not, so a place it names from now
+  /// is of that display.
+  package var startedAsked: Bool {
+    state.startedAsked
+  }
+
   /// Asks the Mac visited, and every Mac visited after it, for at most this many new pictures a second, as when this
   /// device runs warm or saves energy: the session under way is told at once, and each later one before its first
   /// viewport.
