@@ -3,7 +3,7 @@ import EchoWire
 import Foundation
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowChoiceTests {
   private func data(_ object: [String: Any]) throws -> Data {
@@ -137,7 +137,7 @@ struct KeyRowChoiceTests {
 
   @Test("commands never chosen are the standard ones, Quit App left off")
   func commandsStandard() {
-    #expect(KeyRowChoice().panelCommands == CommandPanel.standard)
+    #expect(KeyRowChoice().panelCommands == KeyRowCommands.standard)
     #expect(KeyRowChoice(data: KeyRowChoice().data).commands == nil)
   }
 

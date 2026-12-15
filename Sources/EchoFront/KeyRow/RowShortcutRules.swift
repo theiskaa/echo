@@ -1,4 +1,3 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoWire
@@ -8,9 +7,9 @@ import Foundation
 /// keys as macOS writes them, "⌘←", "⌥⇧⌘⌫" or "⇧⌘5", and the shortcuts that act without asking on the Mac, which are
 /// allowed with a line saying so, as a key never asks before it acts; those that lock the Mac or log out of it, which
 /// would cut the person off, can't be kept. Pure.
-nonisolated enum RowShortcutRules {
+package enum RowShortcutRules {
   /// The keys a shortcut can hold, in the order its menu lists them.
-  static let keys: [KeyRowKey] =
+  package static let keys: [KeyRowKey] =
     [
       .escape, .tab, .returnKey, .delete, .space, .forwardDelete, .home, .end, .pageUp, .pageDown, .left, .right,
       .up, .down,
@@ -21,12 +20,12 @@ nonisolated enum RowShortcutRules {
   private static let characters = Array("abcdefghijklmnopqrstuvwxyz0123456789-=[]\\;',./`")
 
   /// The modifiers a shortcut can hold, in macOS's order, each with its key on the row.
-  static let modifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
+  package static let modifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
     (.control, .control), (.option, .option), (.shift, .shift), (.command, .command),
   ]
 
   /// What a shortcut that acts without asking does, which its form says under its keys.
-  enum Warning: Equatable, Sendable {
+  package enum Warning: Equatable, Sendable {
     /// ⌥⇧⌘ with Delete: Finder empties the Trash without asking.
     case emptiesTrash
     /// ⌘F5: VoiceOver turns on or off.
@@ -40,7 +39,7 @@ nonisolated enum RowShortcutRules {
   /// A shortcut's name: the one the person typed, or else its keys.
   ///
   /// - Returns: Its name.
-  static func name(_ shortcut: RowShortcut) -> String {
+  package static func name(_ shortcut: RowShortcut) -> String {
     let typed = shortcut.name.trimmingCharacters(in: .whitespaces)
     return typed.isEmpty ? keys(shortcut) : typed
   }
@@ -48,7 +47,7 @@ nonisolated enum RowShortcutRules {
   /// A shortcut's keys as macOS writes them: "⌘←", "⌥⇧⌘⌫", "⌘F5".
   ///
   /// - Returns: Its keys.
-  static func keys(_ shortcut: RowShortcut) -> String {
+  package static func keys(_ shortcut: RowShortcut) -> String {
     caps(shortcut)
       .joined()
   }
@@ -56,14 +55,14 @@ nonisolated enum RowShortcutRules {
   /// A shortcut's keys one cap each, as the Mac's shortcut card draws them: "⌘", "F5".
   ///
   /// - Returns: Its caps.
-  static func caps(_ shortcut: RowShortcut) -> [String] {
+  package static func caps(_ shortcut: RowShortcut) -> [String] {
     KeyCharacters.symbolList(shortcut.modifiers) + [face(shortcut.key)]
   }
 
   /// A key as a shortcut writes it.
   ///
   /// - Returns: Its symbol or name.
-  static func face(_ key: KeyRowKey) -> String {
+  package static func face(_ key: KeyRowKey) -> String {
     switch key {
     case .escape: "Esc"
     case .tab: "⇥"
@@ -88,14 +87,14 @@ nonisolated enum RowShortcutRules {
   /// Whether a shortcut can be kept: its key is one a shortcut holds, and it neither locks the Mac nor logs out of it.
   ///
   /// - Returns: Whether it can.
-  static func isValid(_ shortcut: RowShortcut) -> Bool {
+  package static func isValid(_ shortcut: RowShortcut) -> Bool {
     keys.contains(shortcut.key) && cutOff(shortcut) == nil
   }
 
   /// What a shortcut does on the Mac without asking, if it is one that does.
   ///
   /// - Returns: The warning; nil for none.
-  static func warning(_ shortcut: RowShortcut) -> Warning? {
+  package static func warning(_ shortcut: RowShortcut) -> Warning? {
     switch cutOff(shortcut) {
     case .locks: return .locks
     case .logsOut: return .logsOut

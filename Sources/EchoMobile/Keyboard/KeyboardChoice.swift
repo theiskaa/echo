@@ -14,7 +14,7 @@ nonisolated struct KeyboardChoice: Equatable, Sendable {
   /// The person's own shortcuts for the keys row.
   var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel over the pad shows while the row's ⌘ is held, in order.
-  var commands = CommandPanel.standard
+  var commands = KeyRowCommands.standard
   /// The key that, held, makes a trackpad's two-finger swipe the Mac trackpad's three-finger one.
   var swipeKey = SwipeKey.control
 }

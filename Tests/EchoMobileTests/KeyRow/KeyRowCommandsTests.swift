@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoWire
 import Testing
 
@@ -36,7 +37,7 @@ struct KeyRowCommandsTests {
     #expect(row.openPanel(at: .seconds(1) + .milliseconds(499), held: []).isEmpty)
     #expect(row.panel == nil)
     #expect(try row.openPanel(at: .seconds(1) + CommandPanel.hold, held: []) == [key(55, false)])
-    #expect(row.shown.commands == CommandPanel.standard)
+    #expect(row.shown.commands == KeyRowCommands.standard)
     #expect(row.shown.latches[.command] == .off)
     #expect(row.modifiers.isEmpty)
   }

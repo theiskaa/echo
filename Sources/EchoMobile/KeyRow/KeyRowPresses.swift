@@ -61,7 +61,7 @@ nonisolated struct KeyRowPresses {
   /// The person's own shortcuts.
   var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel over the pad shows while ⌘ is held, in the person's order.
-  var commands = CommandPanel.standard
+  var commands = KeyRowCommands.standard
 
   private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
   // The row's other keys down on the Mac, by key.

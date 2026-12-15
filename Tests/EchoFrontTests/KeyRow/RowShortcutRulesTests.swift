@@ -2,7 +2,7 @@ import EchoUI
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct RowShortcutRulesTests {
   @Test("a shortcut's keys read as macOS writes them, the modifiers in its order")

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoUI
 
 /// Customize Keys as it shows: the row as it lays out, the left card's keys, the middle's and More's, each with the
@@ -57,7 +58,7 @@ nonisolated enum KeyRowEditorPresenter {
         cancel: KeyRowEditorWords.cancel
       ),
       commandsTitle: KeyRowEditorWords.commands,
-      commands: CommandPanel.catalog.map { command in
+      commands: KeyRowCommands.catalog.map { command in
         KeyRowEditorState.Command(
           item: KeyRowPresenter.commandItem(command),
           isOn: choice.panelCommands.contains(command)

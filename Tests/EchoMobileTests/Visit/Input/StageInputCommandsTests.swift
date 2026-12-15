@@ -42,7 +42,7 @@ struct StageInputCommandsTests {
     #expect(input.row.commands == nil)
     clock.advance(by: .milliseconds(1))
     await eventually { input.row.commands != nil }
-    #expect(input.row.commands == CommandPanel.standard)
+    #expect(input.row.commands == KeyRowCommands.standard)
     #expect(try sent.all.last == .key(KeyCode.leftCommand, false))
     #expect(played.haptics.contains(.light))
   }

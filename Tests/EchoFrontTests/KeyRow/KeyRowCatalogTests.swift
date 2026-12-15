@@ -1,7 +1,7 @@
 import EchoUI
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct KeyRowCatalogTests {
   @Test("every catalog key is kept by a name that reads back as the same key")

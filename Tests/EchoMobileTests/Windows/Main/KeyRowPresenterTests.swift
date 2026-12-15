@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 import Testing
 
@@ -150,7 +151,7 @@ struct KeyRowPresenterTests {
     #expect(list.title == "All Keys")
     #expect(list.sections.map(\.title) == ["Favorites", "Commands", "Mac", "Moving", "Function Keys"])
     #expect(list.sections[0].keys.map(\.key) == KeyRowCatalog.standard.more)
-    #expect(list.sections[1].keys.map(\.key) == CommandPanel.catalog.map(KeyRowKey.macCommand))
+    #expect(list.sections[1].keys.map(\.key) == KeyRowCommands.catalog.map(KeyRowKey.macCommand))
     let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
     #expect(list.sections[2].keys.map(\.key) == mac)
     #expect(list.sections[3].keys.map(\.key) == [.forwardDelete, .home, .end, .pageUp, .pageDown])
@@ -164,7 +165,7 @@ struct KeyRowPresenterTests {
   func commandsShared() throws {
     let list = KeyRowPresenter.allKeys(KeyRowChoice())
     let listed = list.sections[1].keys
-    let items = CommandPanel.catalog.map(KeyRowPresenter.commandItem)
+    let items = KeyRowCommands.catalog.map(KeyRowPresenter.commandItem)
     #expect(listed.map(\.name) == items.map(\.name))
     #expect(listed.map(\.keys) == items.map(\.keys))
   }
