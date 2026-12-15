@@ -30,7 +30,7 @@ extension HostSession {
     files: FileSource = .disk,
     paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     quietWait: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
-    elapsed: @escaping @Sendable () -> Duration = ContinuousClock().elapsed(),
+    elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed(),
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
     after: (@Sendable () async -> Void)? = nil,

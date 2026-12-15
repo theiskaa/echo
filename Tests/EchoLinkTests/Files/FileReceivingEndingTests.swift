@@ -66,8 +66,14 @@ struct FileReceivingEndingTests {
         }
       )
     }
-    store.file = { file($0).map(counted) }
-    store.reopen = { reopen($0, $1).map(counted) }
+    store.file = { path in
+      file(path)
+        .map(counted)
+    }
+    store.reopen = { path, length in
+      reopen(path, length)
+        .map(counted)
+    }
     store.settle = { path, item, changed in settles && settle(path, item, changed) }
     let waiting = Mutex(messages.map { $0.encoded() })
     let told = Recorder<FileMessage>()

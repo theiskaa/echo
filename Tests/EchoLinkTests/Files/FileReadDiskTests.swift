@@ -51,7 +51,8 @@ struct FileReadDiskTests {
     defer { try? FileManager.default.removeItem(at: root) }
     let read = try #require(FileSource.disk.open(root.appending(path: "a")))
     #expect(Self.pieces(read) == [Data()])
-    let again = try #require(FileStore.disk(at: root).read(["a"]))
+    let store = FileStore.disk(at: root)
+    let again = try #require(store.read(["a"]))
     #expect(Self.pieces(again) == [Data()])
   }
 

@@ -36,7 +36,8 @@ struct FileOrderTests {
       (FileOrder(resumed: copy), [11, 15], [3: .gone]),
     ]
     for (order, takes, refuses) in places {
-      for (index, message) in try Self.messages().enumerated() {
+      let messages = try Self.messages()
+      for (index, message) in messages.enumerated() {
         let expected: FileOrder.Verdict =
           if takes.contains(index) { .takes } else if let refusal = refuses[index] { .refused(refusal) } else {
             .outOfTurn

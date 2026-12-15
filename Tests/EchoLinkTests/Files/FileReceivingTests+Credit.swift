@@ -34,7 +34,8 @@ extension FileReceivingTests {
       finish: {},
       end: {}
     )
-    let arrival = await FileReceiving.receive(offer, on: stream, into: FileTree().store(at: "/in"))
+    let tree = FileTree()
+    let arrival = await FileReceiving.receive(offer, on: stream, into: tree.store(at: "/in"))
     return (arrival, credits.all)
   }
 
@@ -61,7 +62,8 @@ extension FileReceivingTests {
 
   @Test("a receiver cut partway gives back what it wrote up to there, and nothing for the end of the stream")
   func cutCredits() async throws {
-    let messages = Array(try Self.file().prefix(3))
+    let file = try Self.file()
+    let messages = Array(file.prefix(3))
     let (arrival, credits) = try await Self.credits(messages, size: Self.bytes.count)
     guard case .cut(let partial) = arrival else {
       Issue.record("not cut: \(arrival)")

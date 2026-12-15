@@ -21,7 +21,7 @@ extension Transfers {
       source: source,
       pause: pause,
       quiet: ManualClock.never,
-      elapsed: ContinuousClock().elapsed(),
+      elapsed: ContinuousClock.continuous.elapsed(),
       report: report
     )
   }

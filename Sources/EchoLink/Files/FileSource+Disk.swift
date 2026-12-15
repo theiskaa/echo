@@ -31,7 +31,10 @@ extension FileSource {
         try? FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false))
       },
       open: { url in
-        (try? FileHandle(forReadingFrom: url)).map(FileRead.init)
+        guard let handle = try? FileHandle(forReadingFrom: url) else {
+          return nil
+        }
+        return FileRead(handle)
       }
     )
   }

@@ -42,6 +42,12 @@ struct FileReceivingOrderTests {
     ]
   }
 
+  // A store of its own in memory.
+  private static func store() -> FileStore {
+    let tree = FileTree()
+    return tree.store(at: "/in")
+  }
+
   // A stream that gives these messages and then ends, telling `told` what the receiver sends.
   private static func stream(_ messages: [FileMessage], told: Recorder<FileMessage>) -> SideStream<FileMessage> {
     let waiting = Mutex(messages.map { $0.encoded() })
@@ -90,7 +96,7 @@ struct FileReceivingOrderTests {
     let arrival = await FileReceiving.receive(
       offer,
       on: stream([.entry(entry), data], told: Recorder()),
-      into: FileTree().store(at: "/in")
+      into: Self.store()
     )
     guard case .cut(let partial) = arrival else {
       Issue.record("not cut: \(arrival)")
@@ -110,13 +116,13 @@ struct FileReceivingOrderTests {
       let fresh = await FileReceiving.receive(
         offer,
         on: Self.stream([message], told: told),
-        into: FileTree().store(at: "/in")
+        into: Self.store()
       )
       let inBlockTold = Recorder<FileMessage>()
       let inBlock = await FileReceiving.receive(
         offer,
         on: Self.stream([block, message], told: inBlockTold),
-        into: FileTree().store(at: "/in")
+        into: Self.store()
       )
       let dropTold = Recorder<FileMessage>()
       let drop = await FileReceiving.resume(try await Self.kept(.dropped), on: Self.stream([message], told: dropTold))
