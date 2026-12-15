@@ -105,10 +105,10 @@ final class StageController {
     heat = HeatSteps(ahead: kind.heatAhead)
     var facts = SavingFacts()
     facts.saveEnergy = preferences.saveEnergy
-    let nothing = SavingRule.saving(facts, heat: .cool, kind: kind)
+    let nothing = SavingRule.saving(facts, heat: .cool, quiet: kind.quiet)
     saved = nothing
     // Made before the visit, whose facts read it.
-    let saving = StageSaving(nothing.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter))
+    let saving = StageSaving(nothing.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quiet.usual))
     self.saving = saving
     let visit = Visit(
       front: VisitFront(
@@ -127,7 +127,7 @@ final class StageController {
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: seams.dial,
         rule: ReconnectRule(),
-        awake: .screen(quietAfter: kind.quietAfter),
+        awake: .screen(quietAfter: kind.quiet.usual),
         clipboard: { clipboard.reader() },
         arriving: { .refusing },
         surface: .stage(pane),
@@ -647,8 +647,8 @@ final class StageController {
   private func save() {
     var facts = said
     facts.saveEnergy = preferences.saveEnergy
-    let next = SavingRule.saving(facts, heat: heat.held, kind: kind)
-    let network = SoundNetwork(metered: facts.metered, lowData: facts.saveEnergy && facts.lowDataMode)
+    let next = SavingRule.saving(facts, heat: heat.held, quiet: kind.quiet)
+    let network = SavingRule.soundNetwork(facts)
     if network != visit.soundNetwork {
       visit.soundNetwork(network)
     }
@@ -661,7 +661,7 @@ final class StageController {
         visit.sleepScreen(after: next.quietAfter)
       }
       saved = next
-      saving.shown = next.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter)
+      saving.shown = next.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quiet.usual)
     }
     waitToCool()
   }

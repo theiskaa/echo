@@ -12,21 +12,13 @@ public struct DeviceKind: Sendable {
   let icon: MacIcon
   /// How long the screen stays lit for a picture after its last frame came: a Mac screen still for that long is one
   /// nobody is watching change, so the screen sleeps by its own idle timer, as it would for a person who stopped
-  /// touching it.
-  let quietAfter: Duration
-  /// How long the screen stays lit for a still picture while Low Power Mode is on: as long as the device's own Low
-  /// Power Mode would keep it, never longer than ``quietAfter``.
-  let lowPowerQuietAfter: Duration
+  /// touching it. In Low Power Mode, as long as the device's own Low Power Mode would keep it.
+  let quiet: ScreenQuiet
   /// How many steps sooner than the system reads its heat the device acts on it: none where it stands on a desk, more
   /// where it is held in the hand.
   let heatAhead: Int
   /// Whether the device has a menu bar, which holds the window's items; with none, the bar's View menu holds them.
   let menuBar: Bool
-
-  /// Whether the screen sleeps sooner for a still picture while Low Power Mode is on, which Settings says only then.
-  var sleepsSoonerInLowPowerMode: Bool {
-    lowPowerQuietAfter < quietAfter
-  }
 
   // Five minutes, unmeasured: long enough to read a still page, short of leaving the screen lit for good.
   private static let iPadQuietAfter = Duration.seconds(300)
@@ -44,8 +36,7 @@ public struct DeviceKind: Sendable {
     here: .iPad,
     defaultName: MobileWords.iPad,
     icon: .iPad,
-    quietAfter: iPadQuietAfter,
-    lowPowerQuietAfter: iPadLowPowerQuietAfter,
+    quiet: ScreenQuiet(usual: iPadQuietAfter, lowPower: iPadLowPowerQuietAfter),
     heatAhead: 0,
     menuBar: true
   )
@@ -57,8 +48,7 @@ public struct DeviceKind: Sendable {
     here: .iPhone,
     defaultName: MobileWords.iPhone,
     icon: .iPhone,
-    quietAfter: iPhoneQuietAfter,
-    lowPowerQuietAfter: iPhoneLowPowerQuietAfter,
+    quiet: ScreenQuiet(usual: iPhoneQuietAfter, lowPower: iPhoneLowPowerQuietAfter),
     heatAhead: 1,
     menuBar: false
   )

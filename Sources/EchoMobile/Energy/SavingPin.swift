@@ -1,4 +1,5 @@
 #if DEBUG
+  import EchoFront
   import Foundation
 
   /// A debug build launched to hold one saving step whatever the device says, so what each step saves can be

@@ -1,6 +1,6 @@
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct HeatStepsTests {
   private let minute = HeatSteps.stepDown

@@ -1,4 +1,4 @@
-import EchoFront
+import EchoViewer
 import EchoWire
 
 /// What the device's signals ask of a visit. Each lever takes the strongest step any signal asks, and the reason is
@@ -15,20 +15,20 @@ import EchoWire
 ///
 /// The caps and the hot screen's minute are unmeasured: what each saves, and what it costs a typed letter. At 30 the
 /// device decodes and draws half the frames of a moving screen.
-nonisolated enum SavingRule {
+package enum SavingRule {
   /// How long a still picture keeps a hot device's screen lit.
-  static let hotQuietAfter = Duration.seconds(60)
+  package static let hotQuietAfter = Duration.seconds(60)
   /// The most new pictures a second the Mac is asked for in Low Power Mode and in Low Data Mode.
-  static let modeCap = FrameCap.thirty
+  package static let modeCap = FrameCap.thirty
 
   /// What Echo saves now.
   ///
   /// - Parameters:
   ///   - facts: What the device says of itself, and whether the person lets Echo save.
   ///   - heat: The heat step held (``HeatSteps``).
-  ///   - kind: The device, for how long its screen stays lit.
+  ///   - quiet: How long the device's screen stays lit for a still picture.
   /// - Returns: The steps to take.
-  static func saving(_ facts: SavingFacts, heat: Heat, kind: DeviceKind) -> Saving {
+  package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet) -> Saving {
     let asked = facts.saveEnergy
     let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
     let cap: FrameCap =
@@ -37,12 +37,12 @@ nonisolated enum SavingRule {
       case .warm: .thirty
       case .fair, .cool: inMode ? modeCap : .sixty
       }
-    var quiet = kind.quietAfter
+    var lit = quiet.usual
     if asked, facts.lowPowerMode {
-      quiet = min(quiet, kind.lowPowerQuietAfter)
+      lit = min(lit, quiet.lowPower)
     }
     if asked, heat == .hot {
-      quiet = min(quiet, hotQuietAfter)
+      lit = min(lit, hotQuietAfter)
     }
     let reason = strongestReason(facts, heat: heat)
     let note: SavingShown.Note? =
@@ -53,11 +53,21 @@ nonisolated enum SavingRule {
       }
     return Saving(
       cap: cap,
-      quietAfter: quiet,
+      quietAfter: lit,
       reason: reason,
       note: note,
-      logLine: line(facts, heat: heat, cap: cap, quiet: quiet, reason: reason)
+      logLine: line(facts, heat: heat, cap: cap, quiet: lit, reason: reason)
     )
+  }
+
+  /// What the device's network asks of the sound, beside what it saves: the profile follows a metered network
+  /// whatever the person chose, and Low Data Mode only while they let Echo save. Told to a visit as it changes, also
+  /// while what Echo saves stays the same.
+  ///
+  /// - Parameter facts: What the device says of itself, and whether the person lets Echo save.
+  /// - Returns: The network the sound is asked for.
+  package static func soundNetwork(_ facts: SavingFacts) -> SoundNetwork {
+    SoundNetwork(metered: facts.metered, lowData: facts.saveEnergy && facts.lowDataMode)
   }
 
   // The strongest reason that holds; a mode counts only while the person lets Echo save for it.

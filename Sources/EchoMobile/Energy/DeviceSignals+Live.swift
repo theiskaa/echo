@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import Foundation
   import Network
   import UIKit

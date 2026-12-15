@@ -587,8 +587,7 @@ struct StageControllerTests {
       here: .iPad,
       defaultName: "iPad",
       icon: .iPad,
-      quietAfter: .seconds(300),
-      lowPowerQuietAfter: .seconds(30),
+      quiet: ScreenQuiet(usual: .seconds(300), lowPower: .seconds(30)),
       heatAhead: 0,
       menuBar: true
     )

@@ -1,35 +1,26 @@
-import EchoFront
+import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
-@MainActor
 struct SavingRuleTests {
   // A device whose screen stays lit five minutes for a still picture, and thirty seconds in Low Power Mode.
-  private let kind = DeviceKind(
-    here: .iPad,
-    defaultName: "iPad",
-    icon: .iPad,
-    quietAfter: .seconds(300),
-    lowPowerQuietAfter: .seconds(30),
-    heatAhead: 0,
-    menuBar: true
-  )
+  private let quiet = ScreenQuiet(usual: .seconds(300), lowPower: .seconds(30))
 
   private func saving(_ heat: Heat = .cool, _ change: (inout SavingFacts) -> Void = { _ in }) -> Saving {
     var facts = SavingFacts()
     facts.heat = heat
     change(&facts)
-    return SavingRule.saving(facts, heat: heat, kind: kind)
+    return SavingRule.saving(facts, heat: heat, quiet: quiet)
   }
 
-  @Test("a cool iPad on battery and its own Wi-Fi saves nothing")
+  @Test("a cool device on battery and its own Wi-Fi saves nothing")
   func nothing() {
     for heat in [Heat.cool, .fair] {
       let saved = saving(heat)
       #expect(saved.cap == .sixty)
-      #expect(saved.quietAfter == kind.quietAfter)
+      #expect(saved.quietAfter == quiet.usual)
       #expect(saved.reason == nil)
       #expect(saved.note == nil)
     }
@@ -42,16 +33,16 @@ struct SavingRuleTests {
     #expect(metered.reason == nil)
   }
 
-  @Test("a warm iPad caps the Mac at 30")
+  @Test("a warm device caps the Mac at 30")
   func warm() {
     let saved = saving(.warm)
     #expect(saved.cap == .thirty)
-    #expect(saved.quietAfter == kind.quietAfter)
+    #expect(saved.quietAfter == quiet.usual)
     #expect(saved.reason == .warm)
     #expect(saved.note == nil)
   }
 
-  @Test("a hot iPad caps at 15 and lets the screen sleep a minute after the last change")
+  @Test("a hot device caps at 15 and lets the screen sleep a minute after the last change")
   func hot() {
     let saved = saving(.hot)
     #expect(saved.cap == .fifteen)
@@ -65,27 +56,16 @@ struct SavingRuleTests {
   func lowPowerMode() {
     let saved = saving { $0.lowPowerMode = true }
     #expect(saved.cap == .thirty)
-    #expect(saved.quietAfter == kind.lowPowerQuietAfter)
+    #expect(saved.quietAfter == quiet.lowPower)
     #expect(saved.reason == .lowPowerMode)
     #expect(saved.note == nil)
-  }
-
-  @Test("an iPad in Low Power Mode keeps a still picture's screen lit 2 minutes, its own Auto-Lock there, not 5")
-  func iPadTwoMinutes() {
-    var facts = SavingFacts()
-    facts.lowPowerMode = true
-    let saved = SavingRule.saving(facts, heat: .cool, kind: .iPad)
-    #expect(saved.cap == .thirty)
-    #expect(saved.quietAfter == .seconds(120))
-    #expect(SavingRule.saving(SavingFacts(), heat: .cool, kind: .iPad).quietAfter == .seconds(300))
-    #expect(DeviceKind.iPad.sleepsSoonerInLowPowerMode)
   }
 
   @Test("Low Data Mode caps at 30")
   func lowDataMode() {
     let saved = saving { $0.lowDataMode = true }
     #expect(saved.cap == .thirty)
-    #expect(saved.quietAfter == kind.quietAfter)
+    #expect(saved.quietAfter == quiet.usual)
     #expect(saved.reason == .lowDataMode)
   }
 
@@ -97,10 +77,10 @@ struct SavingRuleTests {
       $0.lowDataMode = true
     }
     #expect(hot.cap == .fifteen)
-    #expect(hot.quietAfter == kind.lowPowerQuietAfter)
+    #expect(hot.quietAfter == quiet.lowPower)
     let warm = saving(.warm) { $0.lowPowerMode = true }
     #expect(warm.cap == .thirty)
-    #expect(warm.quietAfter == kind.lowPowerQuietAfter)
+    #expect(warm.quietAfter == quiet.lowPower)
   }
 
   @Test("the reason shown is the strongest one")
@@ -119,7 +99,7 @@ struct SavingRuleTests {
   func heldStep() {
     var facts = SavingFacts()
     facts.heat = .cool
-    let saved = SavingRule.saving(facts, heat: .warm, kind: kind)
+    let saved = SavingRule.saving(facts, heat: .warm, quiet: quiet)
     #expect(saved.cap == .thirty)
     #expect(saved.reason == .warm)
   }
@@ -136,7 +116,7 @@ struct SavingRuleTests {
     #expect(saved.note == nil)
   }
 
-  @Test("with Save Energy off, a warm iPad still caps at 30, and its note says why")
+  @Test("with Save Energy off, a warm device still caps at 30, and its note says why")
   func offWarm() {
     let warm = saving(.warm) { $0.saveEnergy = false }
     #expect(warm.cap == .thirty)
@@ -153,7 +133,7 @@ struct SavingRuleTests {
       $0.saveEnergy = false
       $0.lowPowerMode = true
     }
-    #expect(saved.quietAfter == kind.quietAfter)
+    #expect(saved.quietAfter == quiet.usual)
   }
 
   @Test(
@@ -224,5 +204,20 @@ struct SavingRuleTests {
         == "at most 30 pictures a second, the screen sleeps 30 s after, for warm; heat warm held at warm, "
         + "Low Power Mode on, on battery, metered, Low Data Mode off, Save Energy on"
     )
+  }
+
+  @Test("the sound's network follows a metered network whatever the person chose, and Low Data Mode only while saving")
+  func soundNetwork() {
+    for save in [false, true] {
+      for metered in [false, true] {
+        for lowData in [false, true] {
+          var facts = SavingFacts()
+          facts.saveEnergy = save
+          facts.metered = metered
+          facts.lowDataMode = lowData
+          #expect(SavingRule.soundNetwork(facts) == SoundNetwork(metered: metered, lowData: save && lowData))
+        }
+      }
+    }
   }
 }

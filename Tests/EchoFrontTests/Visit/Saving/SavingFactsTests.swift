@@ -1,6 +1,6 @@
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct SavingFactsTests {
   @Test("an unsatisfied path doesn't lift Low Data Mode")

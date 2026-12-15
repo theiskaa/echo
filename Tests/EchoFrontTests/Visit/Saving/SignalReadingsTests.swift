@@ -1,6 +1,6 @@
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct SignalReadingsTests {
   @Test("the first reading waits for the network's first path, and says what that path and the device say by then")
