@@ -38,4 +38,11 @@ struct EndingTests {
     #expect(quieted.withLock { $0 } == 1)
     #expect(letGo.count == 0)
   }
+
+  @Test("a link let go with no keeping named keeps by this Mac's own rule, and never one ended here")
+  func ownRuleUnlessNamed() {
+    let (viewer, _, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    #expect(!viewer.letGo(endedHere: true))
+    #expect(viewer.letGo(endedHere: false) == EndedConnections.forGood)
+  }
 }
