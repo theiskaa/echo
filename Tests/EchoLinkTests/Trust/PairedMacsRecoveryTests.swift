@@ -96,18 +96,18 @@ struct PairedMacsRecoveryTests {
     #expect(await PairedMacsStore(keeping: keeping, seal: seal).macs.isEmpty)
   }
 
-  @Test(
-    "a copy found behind as the list is read again is the list though the Keychain refuses it, and is healed later"
-  )
+  @Test("a copy found behind as the list is read again is the list though the Keychain refuses it, and is healed later")
   func behindOnRereadUnrepaired() async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appending(path: "paired-macs.json")
     let kept = Mutex<Data?>(nil)
     let refusing = Mutex(false)
+    let writes = Mutex(0)
     let keeping = Self.keeping(
       { kept.withLock { $0 } },
       save: { data throws(LinkError) in
+        writes.withLock { $0 += 1 }
         guard !refusing.withLock({ $0 }) else {
           throw .pairedMacsUnsaved
         }
@@ -119,13 +119,19 @@ struct PairedMacsRecoveryTests {
     let before = kept.withLock { $0 }
     try PairedMacs([work, home])
       .save(to: .unsaved(), copyingTo: ListFile(file), seal: seal, after: seal.latest ?? 0)
+    let read = try #require(seal.latest)
     refusing.withLock { $0 = true }
     #expect(await store.macs == [work, home])
+    #expect(writes.withLock { $0 } == 2)
     #expect(kept.withLock { $0 } == before)
     refusing.withLock { $0 = false }
-    try await store.remember(studio)
-    #expect(await PairedMacsStore(keeping: keeping, seal: seal).macs == [work, home, studio])
-    #expect(await PairedMacsStore(keeping: keeping, seal: seal, file: file).macs == [work, home, studio])
+    #expect(await store.confirmed(home.key) == home)
+    #expect(writes.withLock { $0 } == 3)
+    let latest = try #require(seal.latest)
+    #expect(latest > read)
+    let healed = ListReading.trusted(PairedMacs([work, home]), serial: latest)
+    #expect(ListReading(sealed: try #require(kept.withLock { $0 }), seal: seal, latest: latest) == healed)
+    #expect(ListFile(file).read(seal: seal, latest: latest) == healed)
   }
 
   @Test("a list found behind as it is read again lets its Macs in before the copy behind is saved again, or refused")
