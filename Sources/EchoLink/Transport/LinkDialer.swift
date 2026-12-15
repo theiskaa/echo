@@ -38,7 +38,14 @@ public enum LinkDialer {
     within limit: Duration = LinkDialer.limit
   ) async throws(LinkError) -> Link {
     let call = Call(name: name, identity: identity, expecting: expecting)
-    return try await dial(address, port: LinkParameters.port, call, within: limit, clock: ContinuousClock())
+    return try await dial(
+      address,
+      port: LinkParameters.port,
+      call,
+      within: limit,
+      clock: ContinuousClock(),
+      keptBy: EndedConnections.kept
+    )
   }
 
   /// Connects to the Mac at `address` as ``dial(_:name:identity:expecting:within:)`` does, its time counted on `clock`.
@@ -61,7 +68,14 @@ public enum LinkDialer {
     clock: some Clock<Duration>
   ) async throws(LinkError) -> Link {
     let call = Call(name: name, identity: identity, expecting: expecting)
-    return try await dial(address, port: LinkParameters.port, call, within: limit, clock: clock)
+    return try await dial(
+      address,
+      port: LinkParameters.port,
+      call,
+      within: limit,
+      clock: clock,
+      keptBy: EndedConnections.kept
+    )
   }
 
   #if DEBUG
@@ -76,23 +90,31 @@ public enum LinkDialer {
       within limit: Duration
     ) async throws(LinkError) -> Link {
       let call = Call(name: name, identity: identity, expecting: expecting)
-      return try await dial(address, port: port, call, within: limit, clock: ContinuousClock())
+      return try await dial(
+        address,
+        port: port,
+        call,
+        within: limit,
+        clock: ContinuousClock(),
+        keptBy: EndedConnections.kept
+      )
     }
   #endif
 
-  // Where a dial goes: Echo's port, or in a debug build and a test another on this Mac. `heard` is told why each try
-  // that made no link has no answer, for a look's report.
+  // Where a dial goes: Echo's port, or in a debug build and a test another on this Mac, its link kept by `kept` once
+  // the other Mac ended it. `heard` is told why each try that made no link has no answer, for a look's report.
   static func dial(
     _ address: String,
     port: UInt16,
     _ call: Call,
     within limit: Duration,
     clock: some Clock<Duration>,
+    keptBy kept: KeptParts,
     heard: @escaping @Sendable (ProbeAnswer) -> Void = { _ in }
   ) async throws(LinkError) -> Link {
     let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(integerLiteral: port))
     return try await trying(within: limit) { (limit: Duration) async throws(LinkError) -> Link in
-      try await attempt(endpoint, call, within: limit, clock: clock, heard)
+      try await attempt(endpoint, call, within: limit, clock: clock, keptBy: kept, heard)
     }
   }
 
@@ -166,7 +188,14 @@ public enum LinkDialer {
     let call = Call(name: address, identity: identity, expecting: expecting)
     let unanswered = Mutex(ProbeAnswer.noAnswer)
     do {
-      let link = try await dial(address, port: LinkParameters.port, call, within: probeLimit, clock: clock) { answer in
+      let link = try await dial(
+        address,
+        port: LinkParameters.port,
+        call,
+        within: probeLimit,
+        clock: clock,
+        keptBy: EndedConnections.kept
+      ) { answer in
         unanswered.withLock { $0 = answer }
       }
       return .sharing(link.peer)

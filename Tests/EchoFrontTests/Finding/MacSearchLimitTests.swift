@@ -1,6 +1,7 @@
 import EchoLink
 import EchoTestSupport
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoFront
@@ -157,5 +158,86 @@ struct MacSearchLimitTests {
     letGo.finish()
     await eventually { !search.isLooking }
     #expect(search.directory.onTailnet.map(\.address) == ["100.64.0.3"])
+  }
+
+  @Test("the paired Macs a look asks never spend the asks its lists' Macs get, before this network's browse or after")
+  func pairedSpendNothing() async throws {
+    let (network, letNetworkGo) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<String>()
+    let numbers = 0..<MacDirectory.othersAsked
+    let listed = numbers.map { FoundMac(name: "t\($0)", address: "t\($0)", online: true) }
+    let search = MacSearch(
+      nearby: Nearby {
+        for await _ in network {}
+        return []
+      },
+      tailnet: Tailnet { listed },
+      ask: { address, _, _ in
+        asked.record(address)
+        return .noAnswer
+      }
+    )
+    search.paired(paired(["a", "b", "c"]))
+    search.look(as: Identity.sample("home"))
+    await eventually { asked.all.count == 3 + MacDirectory.othersAsked / 2 }
+    await settle()
+    #expect(asked.all.count == 3 + MacDirectory.othersAsked / 2)
+    let pairedAsked: Set = ["a", "b", "c"]
+    #expect(pairedAsked.isSubset(of: asked.all))
+    letNetworkGo.finish()
+    await eventually { !search.isLooking }
+    #expect(asked.all.count == 3 + MacDirectory.othersAsked)
+  }
+
+  @Test("an address waiting for a place to be asked from builds the paired Macs' addresses once, however many are kept")
+  func waitingBuildsOnce() async throws {
+    let (tailnetHeld, letTailnetGo) = AsyncStream<Void>.makeStream()
+    let (networkHeld, letNetworkGo) = AsyncStream<Void>.makeStream()
+    let (askHeld, letAsksGo) = AsyncStream<Void>.makeStream()
+    let holding = Mutex(false)
+    let asked = Recorder<String>()
+    let numbers = 0..<100
+    let listed = numbers.map { FoundMac(name: "t\($0)", address: "t\($0)", online: true) }
+    let search = MacSearch(
+      nearby: Nearby {
+        if holding.withLock({ $0 }) {
+          for await _ in networkHeld {}
+        }
+        return []
+      },
+      tailnet: Tailnet {
+        if holding.withLock({ $0 }) {
+          for await _ in tailnetHeld {}
+        }
+        return listed
+      },
+      ask: { address, _, _ in
+        guard holding.withLock({ $0 }) else {
+          return .noAnswer
+        }
+        asked.record(address)
+        for await _ in askHeld {}
+        return .noAnswer
+      }
+    )
+    search.paired(paired(["a", "b", "c", "d", "e"]))
+    search.look(as: Identity.sample("home"))
+    await eventually { !search.isLooking }
+    #expect(search.directory.onTailnet.count == listed.count)
+    holding.withLock { $0 = true }
+    let built = PairedAsksBuilt()
+    PairedAsksBuilt.$counting.withValue(built) {
+      search.look(as: Identity.sample("home"))
+    }
+    await eventually { asked.all.count == 4 }
+    await settle()
+    #expect(asked.all.count == 4)
+    // Each of the four asked builds them to be chosen and again to be told whether it spends; the fifth, waiting, only
+    // to be chosen.
+    #expect(built.built == 4 * 2 + 1)
+    letAsksGo.finish()
+    letTailnetGo.finish()
+    letNetworkGo.finish()
+    await eventually { !search.isLooking }
   }
 }

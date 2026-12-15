@@ -20,9 +20,6 @@ package final class MacSearch {
   }
 
   private static let probesAtOnce = 4
-  // The Macs that aren't paired one look asks before this network's browse came, so a list's fast answers never spend
-  // the asks a Mac heard nearby needs.
-  private static let othersBeforeNetwork = MacDirectory.othersAsked / 2
 
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
   package private(set) var directory = MacDirectory()
@@ -144,11 +141,7 @@ package final class MacSearch {
     }
     let nearby = nearby
     let tailnet = tailnet
-    var tailnetHeard = false
-    var networkHeard = false
-    var othersLimit = Self.othersBeforeNetwork
-    var asked: Set<String> = []
-    var othersAsked = 0
+    var progress = LookProgress()
     var answers: [String: ProbeAnswer] = [:]
     // Always heard before the group ends, as the browse ends with the look.
     var heardNetwork = NearbyLook(macs: [], browse: .failed("not heard"))
@@ -159,7 +152,7 @@ package final class MacSearch {
       }
       var waitingForSlot = false
       while true {
-        while let address = nextAsk(besides: asked, othersLeft: othersLimit - othersAsked, tailnetHeard, networkHeard) {
+        while let address = progress.nextAddress(in: directory) {
           // Reached only through Tailscale's tunnel, which is down: not asked, and said so.
           let unreachable = !up && TailnetRoute.address(address) != nil
           if !unreachable, probing >= Self.probesAtOnce {
@@ -172,10 +165,7 @@ package final class MacSearch {
             }
             break
           }
-          asked.insert(address)
-          if !directory.asksPaired(address) {
-            othersAsked += 1
-          }
+          progress.note(directory.ask(address))
           if unreachable {
             directory.answered(address, with: nil)
             answers[address] = .tailscaleOff
@@ -194,12 +184,11 @@ package final class MacSearch {
         case .tailnet(let macs):
           let kept = tailnetKept
           directory.onTailnet = macs.compactMap { kept == nil ? $0 : kept?[$0.address] }
-          tailnetHeard = true
+          progress.heardTailnet()
         case .network(let look):
           directory.onNetwork = look.macs
           heardNetwork = look
-          networkHeard = true
-          othersLimit = MacDirectory.othersAsked
+          progress.heardNetwork()
         case .answer(let address, let answered):
           freeSlot()
           directory.answered(address, with: answered.key)
@@ -212,7 +201,7 @@ package final class MacSearch {
     guard !Task.isCancelled else {
       return
     }
-    directory.forgetAnswers(besides: asked)
+    directory.forgetAnswers(besides: progress.asked)
     let report = LookReport(directory: directory, network: heardNetwork, answers: answers)
     Log.finding.notice("\(report.line, privacy: .public)")
     lastLook = report
@@ -222,17 +211,6 @@ package final class MacSearch {
       again = nil
       look(as: identity)
     }
-  }
-
-  // The next address to ask, if any.
-  private func nextAsk(
-    besides asked: Set<String>,
-    othersLeft: Int,
-    _ tailnetHeard: Bool,
-    _ networkHeard: Bool
-  ) -> String? {
-    directory.toAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard, networkHeard: networkHeard)
-      .first
   }
 
   // Starts a probe of `address`, with the key it is to answer with read now, as it is chosen.

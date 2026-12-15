@@ -14,7 +14,7 @@ extension PairedMacsStore {
   // The same, of a list kept where the caller says and checked by its seal, which is used only to read.
   static func kept(keeping: ListKeeping, seal: Seal) -> [PairedMac] {
     let copies = ListCopies(keeping: keeping, file: nil, seal: seal.readOnly)
-    guard case .list(let macs, _) = copies.choose(recording: false).choice.start else {
+    guard case .list(let macs, _) = copies.read(repairing: false).start else {
       return []
     }
     return macs.macs

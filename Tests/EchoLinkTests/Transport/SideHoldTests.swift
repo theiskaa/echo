@@ -76,14 +76,16 @@ struct SideHoldTests {
   @Test("a side stream whose last copy goes without being ended is settled the same way, and its waiter hears it")
   func lastCopy() async {
     weak var gone: Stream?
+    let keeping = KeptParts(most: .max, forGood: true)
     let released: Ending
     do {
       let stream = Stream()
       gone = stream
-      let hold = SideHold.opened(stream) { _ in true }
+      let hold = SideHold.opened(stream, keptBy: keeping) { _ in true }
       released = hold.released
     }
     await released.wait()
+    #expect(keeping.count == 0)
     #expect(gone == nil)
   }
 

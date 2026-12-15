@@ -1,33 +1,41 @@
-import Network
+/// Opens a connection's datagram channel once, for every send and receive after, and keeps what came of the open, the
+/// channel or none. A caller cancelled while it waits stops waiting at once; the one open goes on for the others.
+actor DatagramDoor<Channel: Sendable> {
+  // Where the one open is: not started, under way, or done, with the channel it came to, if any.
+  private enum State {
+    case idle
+    case opening(Task<Channel?, Never>)
+    case finished(Channel?)
+  }
 
-/// Opens a connection's datagram channel once, for every send and receive after. Network opens it only when the other
-/// Mac offered datagrams, and otherwise never answers (macOS 27, loopback), so it is waited for a bounded time, and
-/// what came of the wait, the channel or none, is kept. A caller cancelled while it waits stops waiting at once; the
-/// one open goes on for the others.
-actor DatagramDoor {
-  // A channel to a Mac that offered datagrams opened in under a millisecond on loopback; this bounds one that didn't.
-  static let limit = Duration.seconds(2)
+  private let open: @Sendable () async -> Channel?
+  private var state = State.idle
+  /// How many callers wait for the open now, as tests count them.
+  private(set) var waiting = 0
 
-  private let connection: NetworkConnection<QUIC>
-  private let pause: @Sendable (Duration) async throws -> Void
-  private var opening: Task<QUIC.Datagrams<QUICDatagram>?, Never>?
-  private var opened: QUIC.Datagrams<QUICDatagram>??
-
-  init(_ connection: NetworkConnection<QUIC>, pause: @escaping @Sendable (Duration) async throws -> Void) {
-    self.connection = connection
-    self.pause = pause
+  /// A door that opens its channel with `open`.
+  ///
+  /// - Parameter open: Opens the channel: nil when it can't be.
+  init(open: @escaping @Sendable () async -> Channel?) {
+    self.open = open
   }
 
   /// The channel, opened the first time it is asked for.
   ///
-  /// - Returns: The channel, or nil when the other Mac offered none, the connection ended, it didn't open in time, or
-  ///   the caller was cancelled.
-  func channel() async -> QUIC.Datagrams<QUICDatagram>? {
-    if let opened {
-      return opened
+  /// - Returns: The channel, or nil when it couldn't be opened or the caller was cancelled.
+  func channel() async -> Channel? {
+    let opening: Task<Channel?, Never>
+    switch state {
+    case .idle:
+      opening = start()
+    case .opening(let task):
+      opening = task
+    case .finished(let channel):
+      return channel
     }
-    let opening = opening ?? start()
-    let race = Race<QUIC.Datagrams<QUICDatagram>?>()
+    waiting += 1
+    defer { waiting -= 1 }
+    let race = Race<Channel?>()
     return await withTaskCancellationHandler {
       await withCheckedContinuation { waiting in
         race.wait(waiting)
@@ -39,27 +47,19 @@ actor DatagramDoor {
     }
   }
 
-  private func start() -> Task<QUIC.Datagrams<QUICDatagram>?, Never> {
-    let (connection, pause) = (connection, pause)
-    // Unstructured: the one open of the link's channel, kept once done; it ends within the limit, as the deadline
-    // leaves an open that never answers behind.
-    let opening = Task { () -> QUIC.Datagrams<QUICDatagram>? in
-      let channel = try? await withDeadline(Self.limit, failure: LinkError.notOpened, pause: pause) {
-        () async throws(LinkError) -> QUIC.Datagrams<QUICDatagram> in
-        do {
-          return try await connection.datagrams
-        } catch {
-          throw .closed
-        }
-      }
-      self.keep(channel)
+  private func start() -> Task<Channel?, Never> {
+    let open = open
+    // Unstructured: the one open of the link's channel, kept once done.
+    let opening = Task { () -> Channel? in
+      let channel = await open()
+      self.finish(channel)
       return channel
     }
-    self.opening = opening
+    state = .opening(opening)
     return opening
   }
 
-  private func keep(_ channel: QUIC.Datagrams<QUICDatagram>?) {
-    opened = .some(channel)
+  private func finish(_ channel: Channel?) {
+    state = .finished(channel)
   }
 }

@@ -67,9 +67,12 @@ struct LaneStreamTests {
   }
 
   // A lane that reads these messages, each a kind and a body, then ends.
-  private static func scripted(_ messages: [(UInt8, Data)]) -> LaneStream<ControlMessage> {
+  private static func scripted<Message>(
+    _ messages: [(UInt8, Data)],
+    as _: Message.Type = ControlMessage.self
+  ) -> LaneStream<Message> {
     let waiting = Mutex(messages)
-    return LaneStream<ControlMessage>(
+    return LaneStream<Message>(
       send: { _ in },
       receive: { _ throws(LinkError) in
         guard let next = waiting.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else {
@@ -103,5 +106,36 @@ struct LaneStreamTests {
       var dropped = 0
       _ = try await session.receiveKnown(dropped: &dropped)
     }
+  }
+
+  @Test("the input, video and file lanes refuse a kind a later build added, as no reader of theirs skips one")
+  func otherLanesStrict() async {
+    let later = (UInt8(200), Data([1, 2, 3]))
+    let input = InputMessage.frameAck(FrameAck(id: 1, received: 2))
+    let frame = Frame.picture()
+    let accept = FileMessage.accept
+    await #expect(throws: LinkError.garbled) {
+      try await Self.scripted([later, Self.split(input.encoded())], as: InputMessage.self)
+        .receive()
+    }
+    await #expect(throws: LinkError.garbled) {
+      try await Self.scripted([later, Self.split(frame.encoded())], as: Frame.self)
+        .receive()
+    }
+    let waiting = Mutex([later, Self.split(accept.encoded())])
+    let file = SideStream<FileMessage>(
+      send: { _ in },
+      receive: { _ in waiting.withLock { $0.isEmpty ? nil : $0.removeFirst() } },
+      finish: {},
+      end: {}
+    )
+    await #expect(throws: LinkError.garbled) {
+      try await file.next()
+    }
+  }
+
+  // A framed message's kind and body, as a lane's reader is handed them.
+  private static func split(_ bytes: Data) -> (UInt8, Data) {
+    (bytes[bytes.startIndex + 4], Data(bytes.dropFirst(Framing.headerSize)))
   }
 }
