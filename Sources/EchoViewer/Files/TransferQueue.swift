@@ -29,9 +29,9 @@ struct TransferQueue {
   private var cancel: Hook?
   /// The bytes of files the transfer under way handed to the link so far.
   private(set) var handed: UInt64 = 0
-  // When the transfer's sending was over, if the other Mac was then given time to end its side: on the continuous
-  // clock, as the side pace times a transfer from its own start on it for the log, and on nothing else.
-  private var over: ContinuousClock.Instant?
+  // When the transfer's sending was over, if the other Mac was then given time to end its side: on the clock the
+  // side pace times a transfer by, for the log, and on nothing else.
+  private var over: Duration?
   // Each paste's hold until its transfer ends, with where the paste waiting on it hears how it ended, by the paste's
   // number; the last number given, and the one under way.
   private var holds: [Int: (hold: PasteHold, told: @Sendable (PasteHold.Step?) -> Void)] = [:]
@@ -53,10 +53,10 @@ struct TransferQueue {
 
   /// What the transfer under way handed to the link so far, and when its sending was over, for the side pace's log.
   ///
-  /// - Parameter now: The time now on the continuous clock, taken as when it was over if the other Mac was never
-  ///   given time to end its side.
+  /// - Parameter now: The time now on the clock the side pace times transfers by, taken as when it was over if the
+  ///   other Mac was never given time to end its side.
   /// - Returns: The bytes handed, and when the sending was over.
-  func sending(now: ContinuousClock.Instant) -> (handed: UInt64, over: ContinuousClock.Instant) {
+  func sending(now: Duration) -> (handed: UInt64, over: Duration) {
     (handed, over ?? now)
   }
 
@@ -270,8 +270,8 @@ struct TransferQueue {
 
   /// The transfer's sending is over, and the other Mac is given time to end its side.
   ///
-  /// - Parameter now: When, on the continuous clock the side pace times transfers by.
-  mutating func sendingOver(at now: ContinuousClock.Instant) {
+  /// - Parameter now: When, on the clock the side pace times transfers by.
+  mutating func sendingOver(at now: Duration) {
     over = now
   }
 

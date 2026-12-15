@@ -33,14 +33,15 @@ public actor Fetches {
   let bringing: Bringing
   let report: @Sendable (FetchReport?) -> Void
   let pause: @Sendable (Duration) async throws -> Void
-  private let elapsed: @Sendable () -> Duration
+  let elapsed: @Sendable () -> Duration
   let queue = Mutex(FetchQueue())
 
   /// Creates the visit's fetches, none yet.
   ///
   /// - Parameters:
   ///   - bringing: Where fetched files arrive and go.
-  ///   - clock: What the waits for the other Mac's answer sleep on, and what tells how long ago this Mac let go.
+  ///   - clock: What the waits for the other Mac's answer sleep on, what tells how long ago this Mac let go, and what
+  ///     each fetch is timed by.
   ///   - report: Told every change of the offer or fetch shown, nil once there is none, on no particular thread.
   public init(
     bringing: Bringing,
@@ -55,7 +56,8 @@ public actor Fetches {
   /// - Parameters:
   ///   - bringing: Where fetched files arrive and go.
   ///   - pause: Waits for the other Mac's answer and for it to end its side after a cancel.
-  ///   - elapsed: Time on a clock that only goes forward, which tells how long ago this Mac let go.
+  ///   - elapsed: Time on a clock that only goes forward, which tells how long ago this Mac let go and times each
+  ///     fetch.
   ///   - report: Told every change of the offer or fetch shown, nil once there is none, on no particular thread.
   init(
     bringing: Bringing,

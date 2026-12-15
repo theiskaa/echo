@@ -271,7 +271,7 @@ actor Offers {
       _ progress: @escaping @Sendable (UInt64) -> Void
     ) async -> FileEnd
   ) async -> FileEnd {
-    let (pause, sideSent, gate) = (pause, sideSent, gate)
+    let (pause, sideSent, gate, elapsed) = (pause, sideSent, gate, elapsed)
     var pace = pacing.begin(
       pause: wait,
       cancelled: { !gate.offerGoes(since: stops) },
@@ -284,7 +284,7 @@ actor Offers {
       return paced(bytes)
     }
     // The bytes of files handed to the link, and when sending was over, for the log line.
-    let tally = Mutex((handed: UInt64(0), over: ContinuousClock.Instant?.none))
+    let tally = Mutex((handed: UInt64(0), over: Duration?.none))
     let token = Mutex<Int?>(nil)
     let end = await sending(
       pace,
@@ -296,7 +296,7 @@ actor Offers {
         }
       },
       {
-        tally.withLock { $0.over = .now }
+        tally.withLock { $0.over = elapsed() }
         try? await pause(FileGrace.lingering)
       },
       { handed in tally.withLock { $0.handed = handed } }
@@ -304,7 +304,7 @@ actor Offers {
     if let token = token.withLock({ $0 }) {
       gate.forget(token)
     }
-    let (handed, over) = tally.withLock { ($0.handed, $0.over ?? .now) }
+    let (handed, over) = tally.withLock { ($0.handed, $0.over ?? elapsed()) }
     pacing.ended(end, handed: handed, of: offered.walk.bytes, over: over)
     return end
   }

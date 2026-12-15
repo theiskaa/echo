@@ -15,7 +15,7 @@ extension FileSending {
     var credit = SideCredit()
     var schedule = PaceSchedule()
     var handed: UInt64 = 0
-    var times = FileTimes()
+    var times: FileTimes
 
     init(
       stream: SideStream<FileMessage>,
@@ -31,6 +31,7 @@ extension FileSending {
       self.watch = watch
       self.placing = placing
       self.pace = pace
+      times = FileTimes(now: pace.now)
       self.progress = progress
       self.unreadable = unreadable
     }

@@ -20,6 +20,8 @@ extension FileReceiving {
     let ask: AsyncStream<Void>.Continuation
     var heard: AsyncStream<Heard>.Iterator
     let progress: @Sendable (UInt64) -> Void
+    // The time on the transfer's clock, which its times are read on.
+    let elapsed: @Sendable () -> Duration
     // Whether a read was asked for that hasn't come back.
     var asking = false
     // What was taken so far, and where it is written.
@@ -27,7 +29,7 @@ extension FileReceiving {
     // Which message may come next.
     var order: FileOrder
     var credit = SideCredit()
-    var times = FileTimes()
+    var times: FileTimes
     var writing: FileWrite?
     // The block arriving, from its header until its last slice is taken.
     var block: FileUnpacking?
@@ -38,7 +40,8 @@ extension FileReceiving {
       stream: SideStream<FileMessage>,
       ask: AsyncStream<Void>.Continuation,
       heard: AsyncStream<Heard>.Iterator,
-      progress: @escaping @Sendable (UInt64) -> Void
+      progress: @escaping @Sendable (UInt64) -> Void,
+      elapsed: @escaping @Sendable () -> Duration
     ) {
       self.kept = kept
       order = FileOrder(resumed: resumed)
@@ -46,6 +49,8 @@ extension FileReceiving {
       self.ask = ask
       self.heard = heard
       self.progress = progress
+      self.elapsed = elapsed
+      times = FileTimes(now: elapsed)
     }
 
     /// Receives until the transfer ends, then does what its end says: closes the file open, tells the sender, and
@@ -69,12 +74,12 @@ extension FileReceiving {
 
     private mutating func receive() async -> Ending {
       while true {
-        let waited = ContinuousClock.now
+        let waited = elapsed()
         let message: FileMessage
         switch await read() {
         case .message(let read):
           // A stream that ended before done waited for its end too.
-          times.waiting += .now - waited
+          times.waiting += elapsed() - waited
           guard let read else {
             return .cut
           }
@@ -82,7 +87,7 @@ extension FileReceiving {
         case .over(let ending):
           return ending
         }
-        let handing = ContinuousClock.now
+        let handing = elapsed()
         // Credit counts what came on the lane, once, so what a block holds costs nothing more.
         let cost = SideCredit.cost(of: message)
         guard credit.add(cost) else {
@@ -103,7 +108,7 @@ extension FileReceiving {
         case .over(let ending):
           return ending
         }
-        times.handing += .now - handing
+        times.handing += elapsed() - handing
         if let failure {
           return .failed(failure)
         }
@@ -245,9 +250,9 @@ extension FileReceiving {
       }
       block = nil
       order.blockWhole()
-      let unpacked = ContinuousClock.now
+      let unpacked = elapsed()
       let messages = unpacking.messages()
-      times.unpacking += .now - unpacked
+      times.unpacking += elapsed() - unpacked
       // A run of data is written at once: a block of tiny data messages would otherwise be a write for each.
       guard let messages, let parts = FileStep.parts(of: messages) else {
         return .badEntry

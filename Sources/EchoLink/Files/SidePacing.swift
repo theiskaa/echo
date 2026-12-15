@@ -10,9 +10,10 @@ public final class SidePacing: Sendable {
     var run: Run?
   }
 
-  // The transfer under way: when it began, the pace's cuts before it, the bytes it put on the wire, and its trace.
+  // The transfer under way: when it began on its own clock, the pace's cuts before it, the bytes it put on the wire,
+  // and its trace, which goes by the probes' host time.
   private struct Run {
-    let began: ContinuousClock.Instant
+    let began: Duration
     let cuts: Int
     var wire: UInt64 = 0
     var trace: PaceTrace
@@ -60,7 +61,7 @@ public final class SidePacing: Sendable {
   ) -> FileSending.Pace {
     let began = elapsed()
     state.withLock { state in
-      state.run = Run(began: .now, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
+      state.run = Run(began: began, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
     }
     return FileSending.Pace(
       piece: { self.state.withLock { $0.pace.piece } },
@@ -97,8 +98,9 @@ public final class SidePacing: Sendable {
   ///   - end: How it ended.
   ///   - handed: The bytes of files it handed to the link.
   ///   - total: The bytes of files offered.
-  ///   - over: When its sending was over, before the other Mac was given time to end its side.
-  public func ended(_ end: FileEnd, handed: UInt64, of total: UInt64, over: ContinuousClock.Instant) {
+  ///   - over: When its sending was over, before the other Mac was given time to end its side, as the `elapsed` the
+  ///     transfer began with read it.
+  public func ended(_ end: FileEnd, handed: UInt64, of total: UInt64, over: Duration) {
     let (run, rate, cuts) = state.withLock { state in
       defer { state.run = nil }
       return (state.run, state.pace.bytesPerSecond, state.pace.cuts)

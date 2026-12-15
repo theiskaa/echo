@@ -11,7 +11,7 @@ struct SidePacingTests {
       _ = first.sent(first.rate() / 20)
       pacing.heard(.milliseconds(2), at: UInt64(probe) * 50_000_000)
     }
-    pacing.ended(.dropped, handed: 0, of: 0, over: .now)
+    pacing.ended(.dropped, handed: 0, of: 0, over: .zero)
     let left = first.rate()
     #expect(left > SidePace().bytesPerSecond)
     let next = pacing.begin(pause: { _ in }, cancelled: { false }, elapsed: { .zero }, quiet: { _ in })

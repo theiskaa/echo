@@ -51,7 +51,8 @@ extension Fetches {
       on: stream,
       cancelling: { [weak self] cancel in self?.cancelling(cancel) },
       lingering: { try? await pause(FileGrace.lingering) },
-      progress: { [weak self] taken in self?.took(taken, of: held.wanted) }
+      progress: { [weak self] taken in self?.took(taken, of: held.wanted) },
+      elapsed: elapsed
     )
     return await arrived(arrival, held.wanted, held.offer, held.into, on: stream)
   }
@@ -187,7 +188,8 @@ extension Fetches {
       into: into.store,
       cancelling: { [weak self] cancel in self?.cancelling(cancel) },
       lingering: { try? await pause(FileGrace.lingering) },
-      progress: { [weak self] taken in self?.took(taken, of: wanted) }
+      progress: { [weak self] taken in self?.took(taken, of: wanted) },
+      elapsed: elapsed
     )
     return await arrived(arrival, wanted, offer, into, on: stream)
   }

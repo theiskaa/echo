@@ -6,7 +6,7 @@ import Foundation
 /// they had come in its place, credit given back for the bytes on the wire as they are taken, links made last, after
 /// every file, and each folder left as it came once everything in it is. A failure throws everything away, with the
 /// block it was collecting; a stream that ends before done leaves what was written, for the caller to keep or throw
-/// away, and a later stream takes it up with ``resume(_:on:cancelling:lingering:progress:)``.
+/// away, and a later stream takes it up with ``resume(_:on:cancelling:lingering:progress:elapsed:)``.
 public enum FileReceiving {
   // What the receiver hears: the message it asked the stream for, the person cancelling, or the wait for a sender to
   // answer a cancel running out.
@@ -31,6 +31,7 @@ public enum FileReceiving {
   ///   - cancelling: Handed the call that cancels this transfer; a cancel once it has ended changes nothing.
   ///   - lingering: Waits as long as a sender is given to end its direction once the person cancelled.
   ///   - progress: Told the bytes of files taken so far.
+  ///   - elapsed: Time on the clock the transfer is timed by, read whenever asked; the system's unless said.
   /// - Returns: How it ended; on a failure here, the sender was told.
   public static func receive(
     _ offer: FileOffer,
@@ -38,7 +39,8 @@ public enum FileReceiving {
     into store: FileStore,
     cancelling: (@escaping @Sendable () -> Void) -> Void = { _ in },
     lingering: @escaping @Sendable () async -> Void = {},
-    progress: @escaping @Sendable (UInt64) -> Void = { _ in }
+    progress: @escaping @Sendable (UInt64) -> Void = { _ in },
+    elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
   ) async -> FileArrival {
     await run(
       PartialArrival(offer, store: store),
@@ -46,13 +48,15 @@ public enum FileReceiving {
       on: stream,
       cancelling: cancelling,
       lingering: lingering,
-      progress: progress
+      progress: progress,
+      elapsed: elapsed
     )
   }
 
   /// Takes up a transfer the link cut, on a stream that resumes it: says where it stands, with the SHA-256 of what it
-  /// wrote of the file it was in, read back, then goes on as ``receive(_:on:into:cancelling:lingering:progress:)``
-  /// does, from where the sender says. `resume` was sent first, by the viewer: the caller, when it is this Mac.
+  /// wrote of the file it was in, read back, then goes on as
+  /// ``receive(_:on:into:cancelling:lingering:progress:elapsed:)`` does, from where the sender says. `resume` was
+  /// sent first, by the viewer: the caller, when it is this Mac.
   ///
   /// - Parameters:
   ///   - partial: What was kept of it.
@@ -60,13 +64,15 @@ public enum FileReceiving {
   ///   - cancelling: Handed the call that cancels this transfer; a cancel once it has ended changes nothing.
   ///   - lingering: Waits as long as a sender is given to end its direction once the person cancelled.
   ///   - progress: Told the bytes of files taken so far, those kept included.
+  ///   - elapsed: Time on the clock the transfer is timed by, read whenever asked; the system's unless said.
   /// - Returns: How it ended: refused too when the sender no longer has it.
   public static func resume(
     _ partial: PartialArrival,
     on stream: SideStream<FileMessage>,
     cancelling: (@escaping @Sendable () -> Void) -> Void = { _ in },
     lingering: @escaping @Sendable () async -> Void = {},
-    progress: @escaping @Sendable (UInt64) -> Void = { _ in }
+    progress: @escaping @Sendable (UInt64) -> Void = { _ in },
+    elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
   ) async -> FileArrival {
     var partial = partial
     let held = partial.readBack()
@@ -81,7 +87,8 @@ public enum FileReceiving {
       on: stream,
       cancelling: cancelling,
       lingering: lingering,
-      progress: progress
+      progress: progress,
+      elapsed: elapsed
     )
   }
 
@@ -91,7 +98,8 @@ public enum FileReceiving {
     on stream: SideStream<FileMessage>,
     cancelling: (@escaping @Sendable () -> Void) -> Void,
     lingering: @escaping @Sendable () async -> Void,
-    progress: @escaping @Sendable (UInt64) -> Void
+    progress: @escaping @Sendable (UInt64) -> Void,
+    elapsed: @escaping @Sendable () -> Duration
   ) async -> FileArrival {
     let (asks, ask) = AsyncStream<Void>.makeStream()
     let (heard, hear) = AsyncStream<Heard>.makeStream()
@@ -115,7 +123,8 @@ public enum FileReceiving {
         stream: stream,
         ask: ask,
         heard: heard.makeAsyncIterator(),
-        progress: progress
+        progress: progress,
+        elapsed: elapsed
       )
       let ending = await receiver.run()
       Log.files.notice("Files timed, receiving \(receiver.times.receiving, privacy: .public)")
