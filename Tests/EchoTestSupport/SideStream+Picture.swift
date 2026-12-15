@@ -12,7 +12,7 @@ extension SideStream<FileMessage> {
   ///   - png: The picture.
   /// - Returns: The offer.
   /// - Throws: When the offer can't be made.
-  static func offered(_ id: UInt32, picture png: Data) throws -> FilesOffered {
+  public static func offered(_ id: UInt32, picture png: Data) throws -> FilesOffered {
     try #require(FilesOffered(id: id, purpose: .pastedPicture, items: 1, bytes: UInt64(png.count), name: "Picture.png"))
   }
 
@@ -24,7 +24,7 @@ extension SideStream<FileMessage> {
   ///   - offered: What was offered of it.
   /// - Returns: How it ended; dropped when the fetch asked for was another.
   /// - Throws: When the offer can't be made.
-  func sendPicture(_ png: Data, as offered: FilesOffered) async throws -> FileEnd {
+  public func sendPicture(_ png: Data, as offered: FilesOffered) async throws -> FileEnd {
     guard case .fetch(let fetch) = try await next(), fetch.id == offered.id else {
       return .dropped
     }

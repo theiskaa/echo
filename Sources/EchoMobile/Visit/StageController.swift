@@ -149,6 +149,9 @@ final class StageController {
     pane.input.pasteMissed = { [weak self] miss in
       self?.showPasteMissed(miss, rowSeen: self?.rowShows == true)
     }
+    pane.input.frontChanged = { [weak visit] inFront in
+      visit?.keyChanged(inFront)
+    }
     pane.input.lineKept = { [weak visit] in
       visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
     }

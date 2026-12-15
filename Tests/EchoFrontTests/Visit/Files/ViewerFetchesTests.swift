@@ -2,6 +2,7 @@ import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
+import Foundation
 import Testing
 
 @testable import EchoFront
@@ -9,6 +10,8 @@ import Testing
 @MainActor
 struct ViewerFetchesTests {
   private static let offered = FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: 1_200_000_000, name: "a.mov")
+  // The offer's size as this device's language writes it.
+  private static let size = ByteCountFormatter.string(fromByteCount: 1_200_000_000, countStyle: .file)
 
   private static func report(_ stage: FetchReport.Stage, picture: Bool = false) throws -> FetchReport {
     let offered = try #require(
@@ -80,9 +83,26 @@ struct ViewerFetchesTests {
   func asking() throws {
     let card = Self.card(try Self.report(.asking))
     #expect(card.line == ViewerWords.bringHere("a.mov", items: 1))
-    #expect(card.detail == ViewerWords.offeredSize("1.2 GB", on: "work"))
+    #expect(card.detail == ViewerWords.offeredSize(Self.size, on: "work"))
     #expect(card.action == ViewerWords.bring)
     #expect(card.cancel == ViewerWords.cancelTransfer)
+  }
+
+  @Test("files offered to an iPhone or iPad say they can't be saved there yet, with no Bring, and can be put away")
+  func filesNotKeptHere() throws {
+    for here in [Here.iPhone, .iPad] {
+      let card = Self.card(try Self.report(.asking), here: here)
+      #expect(card.line == "Files can't be saved on \(here.named) yet.", "\(here)")
+      #expect(card.detail == nil)
+      #expect(card.action == nil)
+      #expect(card.cancel != nil)
+    }
+  }
+
+  @Test("a picture offered to an iPhone over what comes by itself still shows Bring")
+  func pictureStillBrought() throws {
+    let card = Self.card(try Self.report(.asking, picture: true), here: .iPhone)
+    #expect(card.action == ViewerWords.bring)
   }
 
   @Test("each way a fetch can end has its sentence, the same only where the person does the same next")
@@ -163,7 +183,7 @@ struct ViewerFetchesTests {
     let noFolder = try Self.report(.ended(.refused(.cantUseFolder)))
     #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn't save a.mov. Nothing was kept.")
     let noRoom = try Self.report(.ended(.refused(.noRoom)))
-    #expect(Self.card(noRoom, here: .mac).line == "This Mac has no room for 1.2 GB. Nothing was brought.")
+    #expect(Self.card(noRoom, here: .mac).line == "This Mac has no room for \(Self.size). Nothing was brought.")
   }
 
   @Test("every way a fetch can end says the device it came to on an iPhone, never this Mac or Finder")

@@ -19,6 +19,8 @@ extension ViewerPresenter {
     let picture = report.purpose == .pastedPicture
     let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: report.bytes), countStyle: .file)
     switch report.stage {
+    case .asking where !picture && !here.keepsFiles:
+      return CornerCardState(line: ViewerWords.filesNotKept(here: here), cancel: ViewerWords.putAway, mark: .offered)
     case .asking:
       return CornerCardState(
         line: ViewerWords.bringHere(report.name, items: report.items),

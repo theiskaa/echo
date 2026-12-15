@@ -105,6 +105,15 @@ extension ViewerWords {
     }
   }
 
+  static func filesNotKept(here: Here) -> String {
+    String(
+      localized: "Files can't be saved on \(here.named) yet.",
+      comment: "Viewer: files copied on the other Mac were offered to an iPhone or iPad, which can't keep files yet"
+    )
+  }
+
+  static let putAway = String(localized: "Close", comment: "Viewer: puts away the card about files offered here")
+
   static func clipboardAway(from name: String, here: Here) -> String {
     String(
       localized: "The picture from \(name) wasn't put on \(here.named)'s clipboard while Echo was away.",

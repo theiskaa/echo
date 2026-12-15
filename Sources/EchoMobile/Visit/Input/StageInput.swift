@@ -79,6 +79,11 @@ final class StageInput {
   @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
   @ObservationIgnored var lineKept: () -> Bool = { false }
+  /// Told as the stage comes in front in an active scene or leaves it, watching or controlling: whether the person can
+  /// read what is over the picture now.
+  @ObservationIgnored var frontChanged: (Bool) -> Void = { _ in }
+  // Whether the stage was last told in front.
+  @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
@@ -524,11 +529,16 @@ final class StageInput {
     fence.letGo()
   }
 
-  // Tells the visit's input whether this device holds the Mac: controlling, with the stage in front in an active scene.
-  // As it stops, the input lets go of the Mac once, however many of control, focus and the scene changed together
-  // (``LetGoRule``), and the let go is noted as one sent.
+  // Tells whether the stage is in front in an active scene, as it changes, and the visit's input whether this device
+  // holds the Mac: controlling, with the stage in front. As it stops, the input lets go of the Mac once, however many
+  // of control, focus and the scene changed together (``LetGoRule``), and the let go is noted as one sent.
   private func tellHold() {
-    let holds = controlling && keyHolders.inFront && isActive
+    let inFront = keyHolders.inFront && isActive
+    if inFront != wasInFront {
+      wasInFront = inFront
+      frontChanged(inFront)
+    }
+    let holds = controlling && inFront
     guard holds != holding else {
       return
     }
