@@ -146,12 +146,14 @@ struct StageInputDeleteTests {
     #expect(input.row.latches[.option] == .off)
   }
 
-  @Test("the stage's window giving the key to another of its scene's windows lets a key held come up on the Mac")
+  @Test(
+    "the stage's window giving the key to another of its scene's windows lets a key held come up on the Mac, then go"
+  )
   func windowResignedKeyLetsUp() throws {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(4))
     input.windowResignedKey(in: CGSize(width: 400, height: 300))
-    #expect(try sent.all == [.key(0x00, true), .key(0x00, false)])
+    #expect(try sent.all == [.key(0x00, true), .key(0x00, false), .letGo(LetGo())])
   }
 
   @Test("a call while the row's own Delete is down is a fresh press of it, and the row's lift its one up")

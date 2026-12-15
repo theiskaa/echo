@@ -23,7 +23,7 @@ struct StageInputReleaseTests {
     let (input, sent) = StageInput.controlling()
     input.typeDelete()
     lose(input, loss)
-    #expect(try sent.all == [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
+    #expect(try sent.all == [.key(KeyCode.delete, true), .key(KeyCode.delete, false)] + Self.letGo(after: loss))
   }
 
   @Test(
@@ -44,7 +44,7 @@ struct StageInputReleaseTests {
     #expect(ups == [KeyCode.escape, KeyCode.leftOption])
     #expect(input.row.latches[.option] == .off)
     input.row(.lift(.escape), at: .seconds(2))
-    #expect(sent.all.count == 4)
+    #expect(sent.all.count == 4 + Self.letGo(after: loss).count)
   }
 
   @Test("a keyboard hiding once typing stopped, as a hardware key hid it, lets go of nothing pressed since")
@@ -54,6 +54,11 @@ struct StageInputReleaseTests {
     _ = input.began(.test(0x2A))
     input.keyboardWillHide()
     #expect(try sent.all == [.key(KeyCode.delete, true)])
+  }
+
+  // The let go the window stopping being key sends after the ups while control goes on; none for the others.
+  private static func letGo(after loss: Loss) -> [InputMessage] {
+    loss == .windowResignedKey ? [.letGo(LetGo())] : []
   }
 
   private func lose(_ input: StageInput, _ loss: Loss) {

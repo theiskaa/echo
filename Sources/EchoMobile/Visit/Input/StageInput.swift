@@ -219,6 +219,8 @@ final class StageInput {
   @ObservationIgnored var fence = DisplayFence()
   @ObservationIgnored private var keyHolders = StageKeyHolders()
   @ObservationIgnored private var isActive = false
+  // Whether anything went to the Mac since the last let go: another with nothing between would only say it again.
+  @ObservationIgnored private var sentSinceLetGo = true
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored var picking: Set<UInt8> = []
   // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
@@ -374,6 +376,7 @@ final class StageInput {
   func begin(_ input: VisitInput) {
     visit = input
     chrome = nil
+    sentSinceLetGo = true
     route()
   }
 
@@ -420,17 +423,20 @@ final class StageInput {
   }
 
   /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
-  /// its own scene took the key: the hardware keys' ups and the pointer's releases go to that window now, so every
-  /// button held comes up on the Mac where the pointer is, a coast ends, the stage's gestures under way are cut short,
-  /// and everything held on the keys comes up.
+  /// its own scene, or the app beside it, took the key: the hardware keys' ups and the pointer's releases go to that
+  /// window now, so every button held comes up on the Mac where the pointer is, a coast ends, the stage's gestures
+  /// under way are cut short, and everything held on the keys comes up. While controlling, a let go goes after them, as
+  /// the Mac's own window sends one as it stops being key, so what was copied on the Mac comes here.
   ///
   /// - Parameter picture: The picture's size.
   func windowResignedKey(in picture: CGSize) {
     letGoOfPointer(in: picture)
-    guard takesKeys else {
-      return
+    if takesKeys {
+      releaseHeld()
     }
-    releaseHeld()
+    if controlling {
+      sendLetGo()
+    }
   }
 
   /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag, the tap that
@@ -512,6 +518,15 @@ final class StageInput {
       follower.letGo()
     }
     fence.letGo()
+    sendLetGo()
+  }
+
+  // The let go goes to the Mac, which lets go of everything held there and answers with what was copied there; only
+  // once, while nothing went since the last.
+  private func sendLetGo() {
+    guard sentSinceLetGo else {
+      return
+    }
     noted(.letGo(LetGo()))
     visit?.input(.letGo(LetGo()))
   }
@@ -821,11 +836,13 @@ final class StageInput {
     if CaretFollow.isTyping(message, held: macModifiers) {
       tellKeyTyped()
     }
+    sentSinceLetGo = true
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
     case .letGo:
       macModifiers = []
+      sentSinceLetGo = false
     default:
       break
     }
