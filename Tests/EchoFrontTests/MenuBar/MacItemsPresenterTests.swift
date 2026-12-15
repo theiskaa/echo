@@ -104,8 +104,18 @@ struct MacItemsPresenterTests {
     #expect(!watched.spotlightSends)
   }
 
-  @Test("whether the items apply, asked alone, is what the whole items say, in every state a visit can be in")
-  func availabilityAsTheItems() {
+  // One state the menu is checked in, and the reason a person should read then; nil while the items apply.
+  struct Case {
+    var viewer: ViewerMenuState?
+    var recording = false
+    var covered = false
+    var reaches = true
+    var holding = false
+    var reason: String?
+  }
+
+  @Test("the reason the items say is the one each state calls for, asked alone or with the whole items")
+  func reasonInEveryState() {
     var watching = live
     (watching.controlling, watching.sends) = (false, false)
     var paused = live
@@ -114,34 +124,49 @@ struct MacItemsPresenterTests {
     (waiting.connected, waiting.controlling) = (false, false)
     var watchOnly = watching
     watchOnly.canControl = false
-    let flags = [false, true]
-    for viewer in [nil, live, watching, paused, waiting, watchOnly] {
-      for recording in flags {
-        for covered in flags {
-          for reaches in flags {
-            for holding in flags {
-              let items = MacItemsPresenter.state(
-                name: "Studio",
-                symbol: "",
-                viewer: viewer,
-                recording: recording,
-                covered: covered,
-                reaches: reaches,
-                holding: holding
-              )
-              let alone = MacItemsPresenter.availability(
-                viewer: viewer,
-                recording: recording,
-                covered: covered,
-                reaches: reaches,
-                holding: holding
-              )
-              #expect(alone.reason == items.reason)
-              #expect(alone.sends == items.sends)
-            }
-          }
-        }
-      }
+    let cases = [
+      Case(viewer: live),
+      Case(viewer: live, recording: true, reason: MacMenuWords.recording),
+      Case(viewer: live, recording: true, covered: true, holding: true, reason: MacMenuWords.recording),
+      Case(viewer: live, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: live, reaches: false, reason: MacMenuWords.covered),
+      Case(viewer: live, holding: true, reason: MacMenuWords.holding),
+      Case(viewer: live, covered: true, holding: true, reason: MacMenuWords.covered),
+      Case(viewer: watching, reason: MacMenuWords.watching),
+      Case(viewer: watching, reaches: false, reason: MacMenuWords.watching),
+      Case(viewer: watching, holding: true, reason: MacMenuWords.watching),
+      Case(viewer: watching, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: paused, reason: MacMenuWords.paused),
+      Case(viewer: paused, reaches: false, holding: true, reason: MacMenuWords.paused),
+      Case(viewer: waiting, reason: MacMenuWords.paused),
+      Case(viewer: watchOnly, reason: MacMenuWords.watchOnly),
+      Case(viewer: watchOnly, recording: true, reason: MacMenuWords.recording),
+      Case(viewer: nil, reason: MacMenuWords.watching),
+      Case(viewer: nil, reaches: false, holding: true, reason: MacMenuWords.watching),
+      Case(viewer: nil, covered: true, reason: MacMenuWords.covered),
+      Case(viewer: nil, recording: true, reason: MacMenuWords.recording),
+    ]
+    for state in cases {
+      let alone = MacItemsPresenter.availability(
+        viewer: state.viewer,
+        recording: state.recording,
+        covered: state.covered,
+        reaches: state.reaches,
+        holding: state.holding
+      )
+      let items = MacItemsPresenter.state(
+        name: "Studio",
+        symbol: "",
+        viewer: state.viewer,
+        recording: state.recording,
+        covered: state.covered,
+        reaches: state.reaches,
+        holding: state.holding
+      )
+      #expect(alone.reason == state.reason)
+      #expect(alone.sends == (state.reason == nil))
+      #expect(items.reason == state.reason)
+      #expect(items.sends == (state.reason == nil))
     }
   }
 
