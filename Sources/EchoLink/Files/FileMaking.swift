@@ -7,7 +7,7 @@ import Foundation
 /// the pace. A transfer taken up starts at the item the receiver held, in new blocks.
 struct FileMaking {
   /// Where a transfer taken up starts: the receiver's place, and the digest of the bytes it holds there.
-  struct Start: Sendable {
+  struct Start: Sendable, Equatable {
     /// The item the receiver held, by its place in the walk.
     let item: Int
     /// The bytes of it the receiver holds.

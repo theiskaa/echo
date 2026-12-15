@@ -100,28 +100,21 @@ extension Transfers {
       try? await pause(FileGrace.lingering)
     }
     let progress: @Sendable (UInt64) -> Void = { [weak self] sent in self?.sent(sent, of: total) }
-    guard resuming else {
-      return await FileSending.send(
-        job.walk,
-        as: job.offer,
-        on: stream,
-        source: job.source,
-        pace: pace,
-        cancelling: cancelling,
-        lingering: lingering,
-        progress: progress,
-        unreadable: unreadable
-      )
+    let opening: FileSending.Opening
+    if resuming {
+      let message = FileResume(offer: job.offer)
+      do {
+        try await stream.send(.resume(message))
+      } catch {
+        return .dropped
+      }
+      opening = .resume(message)
+    } else {
+      opening = .offer(job.offer)
     }
-    let message = FileResume(offer: job.offer)
-    do {
-      try await stream.send(.resume(message))
-    } catch {
-      return .dropped
-    }
-    return await FileSending.resume(
+    return await FileSending.send(
       job.walk,
-      as: message,
+      opening: opening,
       on: stream,
       source: job.source,
       pace: pace,
