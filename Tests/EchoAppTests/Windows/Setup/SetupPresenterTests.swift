@@ -10,6 +10,7 @@ struct SetupPresenterTests {
   private let preferences = PreferenceValues(
     newMacsControl: true,
     showStats: false,
+    saveEnergy: true,
     systemShortcuts: true,
     checksForUpdates: true,
     controlShortcut: .standard,

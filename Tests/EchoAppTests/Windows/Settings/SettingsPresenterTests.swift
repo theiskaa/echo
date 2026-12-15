@@ -11,6 +11,7 @@ struct SettingsPresenterTests {
   private let preferences = PreferenceValues(
     newMacsControl: true,
     showStats: false,
+    saveEnergy: true,
     systemShortcuts: true,
     checksForUpdates: true,
     controlShortcut: .standard,
@@ -101,7 +102,7 @@ struct SettingsPresenterTests {
     #expect(macs.pages.first { $0.section == .about }?.lead == nil)
   }
 
-  @Test("the Mac's Picture page has its stats switch and no Save Energy")
+  @Test("the Mac's Picture page has its stats switch, then Save Energy with what it does under it")
   func picturePage() {
     let pages = state(.picture).pages
     guard case .picture(let picture) = pages.first(where: { $0.section == .picture })?.content else {
@@ -109,8 +110,22 @@ struct SettingsPresenterTests {
       return
     }
     #expect(picture.showStats != nil)
-    #expect(picture.saveEnergy == nil)
-    #expect(picture.saveEnergyNote == nil)
+    #expect(
+      picture.saveEnergy
+        == SwitchRowState(
+          title: "Save Energy",
+          detail: "Fewer frames in Low Power Mode or Low Data Mode.",
+          isOn: true,
+          symbol: SettingsRowSymbols.saveEnergy
+        )
+    )
+    #expect(
+      picture.saveEnergyNote
+        == """
+        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
+        Mode its sound takes less data. A warm Mac slows the picture either way.
+        """
+    )
     #expect(picture.title == SettingsWords.whileWatching)
     #expect(
       picture.showStats
