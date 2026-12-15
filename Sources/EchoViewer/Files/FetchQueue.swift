@@ -31,6 +31,9 @@ struct FetchQueue {
   // Progress is reported each whole percent, not each piece.
   private static let percent: UInt64 = 100
 
+  // What this device takes by itself.
+  private let alone: BringAlone
+
   // The session fetching now, counted up, and whether it still is.
   private var session = Fetches.Session.none
   private var serving = false
@@ -55,6 +58,13 @@ struct FetchQueue {
 
   /// Whether the person cancelled the fetch under way.
   private(set) var isCancelled = false
+
+  /// Creates the queue, with nothing offered or fetched yet.
+  ///
+  /// - Parameter alone: What this device takes by itself (``BringAlone``).
+  init(alone: BringAlone) {
+    self.alone = alone
+  }
 
   /// Whether no fetch is under way or waiting; one kept for the connection counts only while a session serves, which
   /// may take it up, as one kept with none serving can't move.
@@ -100,7 +110,13 @@ struct FetchQueue {
     guard serving, self.session == session else {
       return (.leave, nil)
     }
-    var choice = BringRule.choice(for: offered, writes: writes, sinceLetGo: letGo.map { now - $0 }, taken: taken)
+    var choice = BringRule.choice(
+      for: offered,
+      alone: alone,
+      writes: writes,
+      sinceLetGo: letGo.map { now - $0 },
+      taken: taken
+    )
     if choice == .ask, current != nil {
       choice = .leave
     }

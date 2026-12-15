@@ -34,7 +34,7 @@ public actor Fetches {
   let report: @Sendable (FetchReport?) -> Void
   let pause: @Sendable (Duration) async throws -> Void
   let elapsed: @Sendable () -> Duration
-  let queue = Mutex(FetchQueue())
+  let queue: Mutex<FetchQueue>
 
   /// Creates the visit's fetches, none yet.
   ///
@@ -66,6 +66,7 @@ public actor Fetches {
     report: @escaping @Sendable (FetchReport?) -> Void
   ) {
     self.bringing = bringing
+    queue = Mutex(FetchQueue(alone: bringing.alone))
     self.pause = pause
     self.elapsed = elapsed
     self.report = report

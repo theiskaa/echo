@@ -11,7 +11,7 @@ extension Visit {
     guard let serial = state.opened?.serial else {
       return
     }
-    let bringing = Bringing(folder: front.arriving()) { [weak self] files, since in
+    let bringing = Bringing(folder: front.arriving(), alone: front.bringAlone) { [weak self] files, since in
       await self?.place(files, since: since, from: serial) ?? false
     }
     let files = VisitFiles(

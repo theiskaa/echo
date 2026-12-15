@@ -343,7 +343,7 @@ struct ViewerAndSharedMacTests {
       reveal: { _ in },
       clear: {}
     )
-    let bringing = Bringing(folder: folder) { files, _ in
+    let bringing = Bringing(folder: folder, alone: .anything) { files, _ in
       pasted.record(files)
       return true
     }

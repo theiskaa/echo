@@ -149,6 +149,7 @@ final class RecordedFront {
       awake: awake,
       clipboard: { [clipboard] in clipboard.seam },
       arriving: { .refusing },
+      bringAlone: .anything,
       surface: VisitSurface(
         renderer: { [self] in
           record(.renderer)

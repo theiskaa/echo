@@ -19,8 +19,8 @@ struct FetchQueueTests {
   private static let nowhere = DragDelivery(deliver: { _ in nil }, failed: {})
 
   // A queue with a session serving, that Mac just let go.
-  private static func serving() -> (FetchQueue, Fetches.Session) {
-    var queue = FetchQueue()
+  private static func serving(alone: BringAlone = .anything) -> (FetchQueue, Fetches.Session) {
+    var queue = FetchQueue(alone: alone)
     let session = queue.begin().session
     queue.letGo(at: .zero, since: 3)
     return (queue, session)
@@ -33,6 +33,19 @@ struct FetchQueueTests {
     #expect(queue.offer(try Self.copy(2), from: session, writes: true, at: .seconds(2)).choice == .leave)
     queue.letGo(at: .seconds(3), since: 4)
     #expect(queue.offer(try Self.copy(3), from: session, writes: true, at: .seconds(4)).choice == .bring)
+  }
+
+  @Test("a device that takes a picture alone fetches a copied picture now, and waits for Bring before small files")
+  func pictureAlone() throws {
+    var (pictures, session) = Self.serving(alone: .picture)
+    let woken = Recorder<Bool>()
+    pictures.serve(wake: { woken.record(true) })
+    let picture = try #require(FilesOffered(id: 1, purpose: .pastedPicture, items: 1, bytes: 400, name: "a.png"))
+    pictures.offer(picture, from: session, writes: true, at: .zero).wake?()
+    #expect(woken.all.count == 1)
+    var (files, filesSession) = Self.serving(alone: .picture)
+    let asked = files.offer(try Self.copy(), from: filesSession, writes: true, at: .zero)
+    #expect(asked.choice == .ask && asked.wake == nil)
   }
 
   @Test("an offer is left when it comes too long after the let go, from a session that ended, or with none serving")

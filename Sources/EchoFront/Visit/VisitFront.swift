@@ -3,8 +3,8 @@ import EchoViewer
 import EchoWire
 
 /// What a front end gives a visit: this device's key and paired Macs, what it reads of the person's choices, how a Mac
-/// is reached, its clipboard, where brought files arrive, and the surface its picture shows on. Each front end gives
-/// one, once, as it makes its visits.
+/// is reached, its clipboard, where brought files arrive and what comes by itself, and the surface its picture shows
+/// on. Each front end gives one, once, as it makes its visits.
 package struct VisitFront: Sendable {
   /// This device's certificate.
   package var identity: Identity
@@ -26,6 +26,8 @@ package struct VisitFront: Sendable {
   package var clipboard: @MainActor @Sendable () -> ClipboardSeam
   /// A folder for one visit's brought files, where they arrive and are kept.
   package var arriving: @MainActor @Sendable () -> ArrivalFolder
+  /// What the other Mac's copy brings here by itself after a let go, as this device takes it.
+  package var bringAlone: BringAlone
   /// Where the picture shows.
   package var surface: VisitSurface
   /// Brings the window forward, where a visit shows.
@@ -54,6 +56,7 @@ package struct VisitFront: Sendable {
   ///   - awake: What a visit keeps awake.
   ///   - clipboard: Makes each input's look at the clipboard.
   ///   - arriving: Makes a folder for one visit's brought files.
+  ///   - bringAlone: What comes here by itself.
   ///   - surface: Where the picture shows.
   ///   - present: Brings the window forward.
   ///   - download: Gets the newer Echo; nil where there is nowhere to get it from yet.
@@ -71,6 +74,7 @@ package struct VisitFront: Sendable {
     awake: AwakeRule,
     clipboard: @escaping @MainActor @Sendable () -> ClipboardSeam,
     arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
+    bringAlone: BringAlone,
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
     download: (@MainActor @Sendable () -> Void)?,
@@ -88,6 +92,7 @@ package struct VisitFront: Sendable {
     self.awake = awake
     self.clipboard = clipboard
     self.arriving = arriving
+    self.bringAlone = bringAlone
     self.surface = surface
     self.present = present
     self.download = download
