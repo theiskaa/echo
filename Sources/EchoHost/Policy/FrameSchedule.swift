@@ -49,7 +49,7 @@ struct FrameSchedule {
     pacer.link.bytesPerSecond
   }
 
-  /// The rate the viewer received at, once a span has been timed, in bytes a second.
+  /// The rate the viewer received at, once a span or a large frame has been timed, in bytes a second.
   var delivered: Int? {
     pacer.link.delivered
   }
@@ -267,7 +267,7 @@ struct FrameSchedule {
     if sharpened {
       quality.learn(bytes: bytes, changed: sharpening.coarse?.area ?? 0, qp: qp)
       // Judged by when it was chosen, and so by the budget it was chosen within, not by when its encode ended.
-      sharpening.stepped(to: qp, at: lastStep ?? at)
+      sharpening.stepped(to: qp, at: lastStep ?? at, bytesPerSecond: pacer.link.carried)
     } else {
       let area = key ? pixels : changed
       let small = !key && quality.isSmall(changed: changed)
