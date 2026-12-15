@@ -73,6 +73,32 @@ struct TransfersTests {
     await serving.value
   }
 
+  @Test("a drop lands at a pace that never waits with neither its own clock nor the quiet one moving")
+  func paceApartFromQuiet() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let quiet = ManualClock()
+    let paced = ManualClock()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { _ in },
+      quiet: { try await quiet.sleep(for: $0) },
+      elapsed: paced.elapsed(),
+      report: { reports.record($0) }
+    )
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    let first = try #require(await streams.next())
+    #expect(try await Self.land(first)?.name == "a.txt")
+    let landed = TransferReport.Stage.ended(.landed(FileLanding(outcome: .saved, name: "a.txt")))
+    await reports.until { reports.all.contains { $0.stage == landed } }
+    close()
+    serving.cancel()
+    await serving.value
+  }
+
   @Test("a file that can't be read once offered is named by what was dropped that holds it, not by the first")
   func unreadableNamed() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

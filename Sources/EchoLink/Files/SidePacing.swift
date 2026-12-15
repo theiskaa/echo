@@ -23,7 +23,7 @@ public final class SidePacing: Sendable {
   /// A pace at its first rate, nothing sent yet.
   public init() {}
 
-  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:now:)`` until
+  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:elapsed:quiet:)`` until
   /// ``ended(_:handed:of:over:)``.
   public var isSending: Bool {
     state.withLock { $0.run != nil }
@@ -49,15 +49,16 @@ public final class SidePacing: Sendable {
   /// - Parameters:
   ///   - pause: Waits between pieces; the clock's sleep outside tests.
   ///   - cancelled: Whether the person cancelled the transfer, which ends a wait.
-  ///   - now: The time since the transfer began, on the clock `pause` sleeps on; the system's unless said.
-  ///   - quiet: Waits out how long the receiver may say nothing; on the system's clock unless said.
+  ///   - elapsed: Time on the clock `pause` sleeps on, read whenever asked: the transfer is timed from now on it.
+  ///   - quiet: Waits out how long the receiver may say nothing, apart from the waits at the pace.
   /// - Returns: The pace the transfer is sent at.
   public func begin(
     pause: @escaping @Sendable (Duration) async throws -> Void,
     cancelled: @escaping @Sendable () -> Bool,
-    now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed(),
-    quiet: @escaping @Sendable (Duration) async throws -> Void = { try await ContinuousClock.continuous.sleep(for: $0) }
+    elapsed: @escaping @Sendable () -> Duration,
+    quiet: @escaping @Sendable (Duration) async throws -> Void
   ) -> FileSending.Pace {
+    let began = elapsed()
     state.withLock { state in
       state.run = Run(began: .now, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
     }
@@ -82,7 +83,7 @@ public final class SidePacing: Sendable {
       unread: { self.state.withLock { $0.pace.unread } },
       cancelled: cancelled,
       rate: { self.state.withLock { $0.pace.bytesPerSecond } },
-      now: now,
+      now: { elapsed() - began },
       quiet: quiet
     )
   }

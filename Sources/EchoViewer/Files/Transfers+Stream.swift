@@ -88,7 +88,12 @@ extension Transfers {
   ) async -> FileEnd {
     let total = job.walk.bytes
     let pause = pause
-    let pace = pacing.begin(pause: pause, cancelled: { [weak self] in self?.isCancelled ?? true }, quiet: quiet)
+    let pace = pacing.begin(
+      pause: pause,
+      cancelled: { [weak self] in self?.isCancelled ?? true },
+      elapsed: elapsed,
+      quiet: quiet
+    )
     let cancelling: (@escaping @Sendable () -> Void) -> Void = { [weak self] cancel in self?.cancelling(cancel) }
     let lingering: @Sendable () async -> Void = { [weak self] in
       self?.over()

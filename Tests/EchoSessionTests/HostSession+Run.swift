@@ -1,5 +1,7 @@
 import EchoLink
+import EchoTestClock
 import EchoWire
+import Foundation
 
 @testable import EchoHost
 
@@ -8,7 +10,8 @@ import EchoWire
 extension HostSession {
   /// Runs a session as a test gives it. Unless said: no files land, nothing is kept of transfers from the session
   /// before, files are read from the disk, the picture stops as the session ends, this Mac has no Tailscale, and the
-  /// waits at the side pace and for a drag return at once.
+  /// waits at the side pace and for a drag return at once, the viewer is never too quiet, and a fetch is timed on
+  /// the system's clock.
   static func run(
     _ link: Link,
     capturing: Capturing,
@@ -26,6 +29,8 @@ extension HostSession {
     fetches: HeldTransfers<Offered>? = nil,
     files: FileSource = .disk,
     paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
+    quietWait: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    elapsed: @escaping @Sendable () -> Duration = ContinuousClock().elapsed(),
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
     after: (@Sendable () async -> Void)? = nil,
@@ -38,7 +43,7 @@ extension HostSession {
       posting: posting,
       sounding: sounding,
       mayControl: mayControl,
-      waits: Waits(pause: pause, pace: paceWait, drag: dragWait),
+      waits: Waits(pause: pause, pace: paceWait, quiet: quietWait, elapsed: elapsed, drag: dragWait),
       ties: Ties(
         ended: ended,
         after: after,

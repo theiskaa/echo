@@ -328,6 +328,61 @@ struct OffersTests {
     _ = await session
   }
 
+  @Test(
+    "a fetch held at the credit window is cut once the viewer says nothing for the quiet limit on the session's clock"
+  )
+  func quietOnTheSessionsClock() async throws {
+    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
+    let quiet = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      // Only the wait for the viewer to end its side once a fetch is over, ten seconds, returns: at once.
+      pause: { duration in
+        guard duration != .seconds(10) else {
+          return
+        }
+        try await ManualClock.never(duration)
+      },
+      ended: AsyncStream { _ in },
+      told: { _ in },
+      files: big.source,
+      paceWait: { _ in },
+      quietWait: { try await quiet.sleep(for: $0) }
+    )
+    try await Self.answered(on: viewer)
+    let offered = try await Self.offered(viewer)
+    let stream = try await viewer.openFileStream()
+    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
+    guard case .offer = try await stream.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    try await stream.send(.accept)
+    // Read, but never given credit back, so the sender comes to wait for it.
+    let ended = Mutex(false)
+    let reading = Task {
+      while (try? await stream.next()) != nil {}
+      ended.withLock { $0 = true }
+    }
+    // Only the session's quiet clock moves, a look at a time, as long as the sender takes to come to wait and then
+    // hear nothing for the limit.
+    while !ended.withLock({ $0 }) {
+      await eventually { quiet.sleeping > 0 || ended.withLock { $0 } }
+      quiet.advance(by: FileSending.quietLimit / 6)
+    }
+    await reading.value
+    #expect(ended.withLock { $0 })
+    await stream.end()
+    close()
+    _ = await session
+  }
+
   @Test("what the viewer fetched is reported for the banner, and a picture isn't")
   func reportedSent() async throws {
     let sent = Recorder<String>()

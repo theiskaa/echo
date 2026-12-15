@@ -39,6 +39,9 @@ actor Offers {
   // Waits between pieces at the pace, and for the viewer to end its side once a transfer is over.
   private let wait: @Sendable (Duration) async throws -> Void
   private let pause: @Sendable (Duration) async throws -> Void
+  // Waits out how long the viewer may say nothing, and the time each fetch is timed by.
+  private let quiet: @Sendable (Duration) async throws -> Void
+  private let elapsed: @Sendable () -> Duration
   // Hands the copy last offered back to the clipboard, to be offered again at the next look.
   private let again: @Sendable () async -> Void
   private let files: FileSource
@@ -60,6 +63,8 @@ actor Offers {
     sideSent = session.capturing.sideSent
     wait = session.waits.pace
     pause = session.waits.pause
+    quiet = session.waits.quiet
+    elapsed = session.waits.elapsed
     again = session.posting.again
     files = session.files.source
   }
@@ -271,9 +276,12 @@ actor Offers {
     ) async -> FileEnd
   ) async -> FileEnd {
     let (pause, sideSent, gate) = (pause, sideSent, gate)
-    var pace = pacing.begin(pause: wait) {
-      gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
-    }
+    var pace = pacing.begin(
+      pause: wait,
+      cancelled: { gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) },
+      elapsed: elapsed,
+      quiet: quiet
+    )
     let paced = pace.sent
     pace.sent = { bytes in
       sideSent(bytes, HostTime.now())

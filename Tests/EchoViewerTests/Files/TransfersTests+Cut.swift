@@ -212,6 +212,7 @@ extension TransfersTests {
       source: Self.tree().source,
       pause: { _ in },
       quiet: ManualClock.never,
+      elapsed: ContinuousClock().elapsed(),
       report: { reports.record($0) }
     )
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
