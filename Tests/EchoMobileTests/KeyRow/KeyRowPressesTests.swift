@@ -279,21 +279,6 @@ struct KeyRowPressesTests {
     #expect(row.beat.lit == nil)
   }
 
-  @Test("only the arrows, ⌦, Page Up and Page Down repeat, never with ⌘; Esc, Tab, the F-keys, Home and End go once")
-  func repeating() throws {
-    for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
-      let code = try #require(KeyRowPresses.code(key))
-      #expect(KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .shift))))
-      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: .command))))
-      #expect(key.repeats)
-    }
-    for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
-      let code = try #require(KeyRowPresses.code(key))
-      #expect(!KeyRowPresses.repeats(try #require(Key(code: code, down: true, modifiers: []))))
-      #expect(!key.repeats)
-    }
-  }
-
   @Test("a touch on a modifier that ends with no lift lets it up and counts as no tap")
   func cancelledModifier() throws {
     var row = KeyRowPresses()
@@ -404,29 +389,5 @@ struct KeyRowPressesTests {
         key(KeyCode.leftShift, false),
       ]
     )
-  }
-
-  @Test("on the row command right, control D and home go once while held, and delete repeats")
-  func rowTable() throws {
-    #expect(!KeyRowPresses.repeats(try key(KeyCode.right, true, .command)))
-    #expect(!KeyRowPresses.repeats(try key(KeyCode.d, true, .control)))
-    #expect(!KeyRowPresses.repeats(try key(KeyCode.d, true)))
-    #expect(!KeyRowPresses.repeats(try key(KeyCode.home, true)))
-    #expect(KeyRowPresses.repeats(try key(KeyCode.delete, true)))
-    #expect(KeyRowPresses.repeats(try key(KeyCode.delete, true, [.control, .option, .shift])))
-    #expect(!KeyRowPresses.repeats(try key(KeyCode.delete, true, .command)))
-  }
-
-  @Test("the keys the row repeats are the keys its faces say repeat, each by its code")
-  func rowRepeatsMatchFaces() throws {
-    let keys: [KeyRowKey] = [
-      .escape, .tab, .space, .returnKey, .delete, .left, .right, .up, .down, .forwardDelete, .home, .end, .pageUp,
-      .pageDown,
-    ]
-    let numbers = 1...19
-    for rowKey in keys + numbers.map(KeyRowKey.function) {
-      let code = try #require(KeyRowPresses.code(rowKey))
-      #expect(KeyRowPresses.repeats(try key(code, true)) == rowKey.repeats)
-    }
   }
 }

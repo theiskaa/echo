@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import EchoWire
 import Testing
 
@@ -12,16 +13,16 @@ struct KeyRepeatTests {
 
   @Test("typing, deleting and moving repeat when held, with ⇧ and ⌥ too, but a command with ⌘ or ⌃ never does")
   func commandsDontRepeat() throws {
-    #expect(KeyRepeat.repeats(try key(a)))
-    #expect(KeyRepeat.repeats(try key(a, [.shift, .option])))
-    #expect(KeyRepeat.repeats(try key(KeyCode.delete, .option)))
-    #expect(KeyRepeat.repeats(try key(KeyCode.right, .shift)))
-    #expect(KeyRepeat.repeats(try key(KeyCode.right, [.shift, .command])))
-    #expect(KeyRepeat.repeats(try key(KeyCode.pageDown, .control)))
-    #expect(!KeyRepeat.repeats(try key(13, .command)))
-    #expect(!KeyRepeat.repeats(try key(KeyCode.q, .command)))
-    #expect(!KeyRepeat.repeats(try key(KeyCode.delete, .command)))
-    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control)))
+    #expect(KeyRepeat.repeats(try key(a), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(a, [.shift, .option]), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete, .option), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, .shift), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, [.shift, .command]), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.pageDown, .control), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(13, .command), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.q, .command), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.delete, .command), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control), from: .macKeyboard))
   }
 
   @Test("until the shared Mac says its pace, a held key repeats after half a second, then every 83 ms, as macOS does")
@@ -221,11 +222,60 @@ struct KeyRepeatTests {
 
   @Test("on a Mac keyboard command right, home and delete repeat while held, and control D goes once")
   func macKeyboardTable() throws {
-    #expect(KeyRepeat.repeats(try key(KeyCode.right, .command)))
-    #expect(KeyRepeat.repeats(try key(KeyCode.home)))
-    #expect(KeyRepeat.repeats(try key(KeyCode.home, .command)))
-    #expect(KeyRepeat.repeats(try key(KeyCode.delete)))
-    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control)))
-    #expect(!KeyRepeat.repeats(try key(KeyCode.forwardDelete, .control)))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, .command), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.home), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.home, .command), from: .macKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control), from: .macKeyboard))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.forwardDelete, .control), from: .macKeyboard))
+  }
+
+  @Test("only the arrows, ⌦, Page Up and Page Down repeat, never with ⌘; Esc, Tab, the F-keys, Home and End go once")
+  func repeating() throws {
+    for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
+      let code = try #require(KeyRowCodes.code(key))
+      #expect(KeyRepeat.repeats(try #require(Key(code: code, down: true, modifiers: .shift)), from: .keyRow))
+      #expect(!KeyRepeat.repeats(try #require(Key(code: code, down: true, modifiers: .command)), from: .keyRow))
+      #expect(key.repeats)
+    }
+    for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
+      let code = try #require(KeyRowCodes.code(key))
+      #expect(!KeyRepeat.repeats(try #require(Key(code: code, down: true, modifiers: [])), from: .keyRow))
+      #expect(!key.repeats)
+    }
+  }
+
+  @Test("on the row command right, control D and home go once while held, and delete repeats")
+  func rowTable() throws {
+    #expect(!KeyRepeat.repeats(try key(KeyCode.right, .command), from: .keyRow))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d, .control), from: .keyRow))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.d), from: .keyRow))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.home), from: .keyRow))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete), from: .keyRow))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete, [.control, .option, .shift]), from: .keyRow))
+    #expect(!KeyRepeat.repeats(try key(KeyCode.delete, .command), from: .keyRow))
+  }
+
+  @Test("the keys the row repeats are the keys its faces say repeat, each by its code")
+  func rowRepeatsMatchFaces() throws {
+    let keys: [KeyRowKey] = [
+      .escape, .tab, .space, .returnKey, .delete, .left, .right, .up, .down, .forwardDelete, .home, .end, .pageUp,
+      .pageDown,
+    ]
+    let numbers = 1...19
+    for rowKey in keys + numbers.map(KeyRowKey.function) {
+      let code = try #require(KeyRowCodes.code(rowKey))
+      #expect(KeyRepeat.repeats(try key(code), from: .keyRow) == rowKey.repeats)
+    }
+  }
+
+  @Test("on a hardware keyboard only a key with command goes once: control D, home and delete repeat")
+  func deviceKeyboardTable() throws {
+    #expect(!KeyRepeat.repeats(try key(KeyCode.right, .command), from: .deviceKeyboard))
+    #expect(!KeyRepeat.repeats(try key(13, .command), from: .deviceKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.d, .control), from: .deviceKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.home), from: .deviceKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.delete), from: .deviceKeyboard))
+    #expect(KeyRepeat.repeats(try key(KeyCode.right, .shift), from: .deviceKeyboard))
   }
 }

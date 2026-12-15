@@ -19,8 +19,8 @@ import EchoWire
 /// swaps the shortcut keys into the middle and back here too, and All Keys opens the list of every key; Paste pastes on
 /// the first lift after a finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row
 /// lights each. Of the row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up
-/// and Page Down, and none with ⌘ (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch
-/// shouldn't fire again.
+/// and Page Down, and none with ⌘ (``KeyRepeat/repeats(_:from:)``): Echo's choice for keys under a finger, which a
+/// long touch shouldn't fire again.
 ///
 /// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
 /// modifier waiting there goes down at once when another input comes, ahead of it, as a hold, and its press counts from
@@ -641,51 +641,6 @@ nonisolated struct KeyRowPresses {
     return chosen
   }
 
-  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text, unless
-  /// ⌘ goes with it, which makes it a command that goes once, as ⌘⌫ must never delete line after line. Esc, Tab, the
-  /// F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger.
-  ///
-  /// - Parameter key: The key, with the modifiers it goes with.
-  /// - Returns: Whether it repeats.
-  static func repeats(_ key: Key) -> Bool {
-    let moves: Set<UInt16> = [
-      KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.delete, KeyCode.forwardDelete, KeyCode.pageUp,
-      KeyCode.pageDown,
-    ]
-    return moves.contains(key.code) && !key.modifiers.contains(.command)
-  }
-
-  /// A key's code on the Mac; nil for a key that sends none itself.
-  ///
-  /// - Returns: Its code.
-  static func code(_ key: KeyRowKey) -> UInt16? {
-    switch key {
-    case .escape: KeyCode.escape
-    case .tab: KeyCode.tab
-    case .space: KeyCode.space
-    case .returnKey: KeyCode.returnKey
-    case .delete: KeyCode.delete
-    case .control: KeyCode.leftControl
-    case .option: KeyCode.leftOption
-    case .command: KeyCode.leftCommand
-    case .shift: KeyCode.leftShift
-    case .left: KeyCode.left
-    case .right: KeyCode.right
-    case .up: KeyCode.up
-    case .down: KeyCode.down
-    case .function(let number): function(number)
-    case .forwardDelete: KeyCode.forwardDelete
-    case .home: KeyCode.home
-    case .end: KeyCode.end
-    case .pageUp: KeyCode.pageUp
-    case .pageDown: KeyCode.pageDown
-    case .arrows, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
-      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .character, .macCommand, .allKeys,
-      .customize:
-      nil
-    }
-  }
-
   /// The system action a key asks the Mac for, from the row or the list of every key; nil for a key that is none.
   ///
   /// - Returns: The action.
@@ -719,13 +674,13 @@ nonisolated struct KeyRowPresses {
     var keys: [Key] = []
     for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !after.contains(modifier.modifier) {
       now.remove(modifier.modifier)
-      if let code = Self.code(modifier.key), let up = Key(code: code, down: false, modifiers: now.union(held)) {
+      if let code = KeyRowCodes.code(modifier.key), let up = Key(code: code, down: false, modifiers: now.union(held)) {
         keys.append(up)
       }
     }
     for modifier in Self.rowModifiers where after.contains(modifier.modifier) && !before.contains(modifier.modifier) {
       now.insert(modifier.modifier)
-      if let code = Self.code(modifier.key), let down = Key(code: code, down: true, modifiers: now.union(held)) {
+      if let code = KeyRowCodes.code(modifier.key), let down = Key(code: code, down: true, modifiers: now.union(held)) {
         keys.append(down)
       }
     }
@@ -742,17 +697,11 @@ nonisolated struct KeyRowPresses {
     switcher = nil
   }
 
-  // F1 to F19's codes, by number.
-  private static func function(_ number: Int) -> UInt16? {
-    let row = KeyCode.functionRow + KeyCode.laterFunctionRow
-    return row.indices.contains(number - 1) ? row[number - 1] : nil
-  }
-
   // One of the person's shortcuts: its modifiers not already down go down, then its key, held with them until it comes
   // up; another of the row's keys holding the same key down already, it goes down once. One no longer kept, or whose
   // key is down, sends nothing.
   private mutating func press(_ shortcut: RowShortcut?, as key: KeyRowKey, held: Modifiers) -> [Key] {
-    guard let shortcut, down[key] == nil, let code = Self.code(shortcut.key) else {
+    guard let shortcut, down[key] == nil, let code = KeyRowCodes.code(shortcut.key) else {
       return []
     }
     let before = modifiers.union(held)
@@ -761,7 +710,7 @@ nonisolated struct KeyRowPresses {
     var now = before
     for modifier in Self.rowModifiers where pressing.contains(modifier.modifier) {
       now.insert(modifier.modifier)
-      if let code = Self.code(modifier.key), let sent = Key(code: code, down: true, modifiers: now) {
+      if let code = KeyRowCodes.code(modifier.key), let sent = Key(code: code, down: true, modifiers: now) {
         keys.append(sent)
       }
     }
@@ -841,7 +790,7 @@ nonisolated struct KeyRowPresses {
 
   // A key goes down, unless it is already, or another of the row's keys holds the same key down.
   private mutating func goDown(_ key: KeyRowKey, held: Modifiers) -> [Key] {
-    guard down[key] == nil, let code = Self.code(key),
+    guard down[key] == nil, let code = KeyRowCodes.code(key),
       let sent = Key(code: code, down: true, modifiers: modifiers.union(held))
     else {
       return []
@@ -885,7 +834,7 @@ nonisolated struct KeyRowPresses {
     let now = modifiers
     return Self.rowModifiers.filter { now.contains($0.modifier) && !before.contains($0.modifier) }
       .compactMap { modifier in
-        Self.code(modifier.key)
+        KeyRowCodes.code(modifier.key)
           .flatMap { Key(code: $0, down: true, modifiers: now.union(held)) }
       }
   }
@@ -897,7 +846,7 @@ nonisolated struct KeyRowPresses {
     var keys: [Key] = []
     for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !now.contains(modifier.modifier) {
       left.remove(modifier.modifier)
-      if let code = Self.code(modifier.key), let up = Key(code: code, down: false, modifiers: left.union(held)) {
+      if let code = KeyRowCodes.code(modifier.key), let up = Key(code: code, down: false, modifiers: left.union(held)) {
         keys.append(up)
       }
     }

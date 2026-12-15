@@ -259,8 +259,10 @@ final class StageKeys {
     }
     // A key with ⌘ is a command, which goes once however long it is held, as ⌘W must never close window after window
     // and a ⌘V made with the row's ⌘ pastes once; typing and moving through text, ⇧→ and ⌥Delete among them, repeat.
-    let down = Key(code: read.code, down: true, modifiers: modifiers)
-    send(down, from: .keyboard, repeats: !modifiers.contains(.command))
+    guard let down = Key(code: read.code, down: true, modifiers: modifiers) else {
+      return .handled
+    }
+    send(down, from: .keyboard, repeats: KeyRepeat.repeats(down, from: .deviceKeyboard))
     return .handled
   }
 
@@ -717,7 +719,7 @@ final class StageKeys {
           continue
         }
       }
-      send(key, from: .row, repeats: KeyRowPresses.repeats(key))
+      send(key, from: .row, repeats: KeyRepeat.repeats(key, from: .keyRow))
     }
     return outcome
   }

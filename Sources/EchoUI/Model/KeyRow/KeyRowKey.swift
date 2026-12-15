@@ -83,10 +83,13 @@ public enum KeyRowKey: Hashable, Sendable {
     [.control, .option, .command, .shift].contains(self)
   }
 
-  /// Whether it repeats while a finger holds it: the arrows, Delete, Forward Delete, Page Up and Page Down, which move
-  /// through text.
+  /// The keys that repeat while a finger holds them: the arrows, Delete, Forward Delete, Page Up and Page Down, which
+  /// move through text.
+  public static let repeating: [KeyRowKey] = [.left, .right, .up, .down, .delete, .forwardDelete, .pageUp, .pageDown]
+
+  /// Whether it repeats while a finger holds it (``repeating``).
   public var repeats: Bool {
-    [.left, .right, .up, .down, .delete, .forwardDelete, .pageUp, .pageDown].contains(self)
+    Self.repeating.contains(self)
   }
 
   /// Whether a finger staying on it means it is held: a modifier, a key that repeats, and Switch Apps, held while a

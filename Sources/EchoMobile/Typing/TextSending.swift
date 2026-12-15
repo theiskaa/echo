@@ -135,7 +135,7 @@ nonisolated enum TextSending {
     let modifiers = RowShortcutRules.modifiers.filter { held.contains($0.modifier) }
       .map { row in
         (
-          code: keys.first { ModifierSides.modifier($0) == row.modifier } ?? KeyRowPresses.code(row.key),
+          code: keys.first { ModifierSides.modifier($0) == row.modifier } ?? KeyRowCodes.code(row.key),
           modifier: row.modifier
         )
       }
