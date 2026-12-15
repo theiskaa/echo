@@ -424,4 +424,19 @@ struct KeyRowPresenterTests {
     #expect(try cap(.command, in: off).commands == nil)
     #expect(try cap(.command, in: off).hint == nil)
   }
+
+  @Test("a row that doesn't send keeps every cap as it is, latches and saved labels too, and only stops sending")
+  func disabledKeepsCaps() {
+    let trash = RowShortcut(id: "a", name: "", modifiers: [.option, .shift, .command], key: .delete)
+    let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .shift], more: [], arrows: false)
+    let choice = KeyRowChoice(arrangement: row, shortcuts: [trash])
+    let latches: [KeyRowKey: Latch] = [.shift: .locked]
+    let on = KeyRowPresenter.state(KeyRowPresses.Shown(latches: latches), choice: choice, isEnabled: true)
+    let off = KeyRowPresenter.state(KeyRowPresses.Shown(latches: latches), choice: choice, isEnabled: false)
+    #expect(off.caps == on.caps)
+    #expect(!off.isEnabled)
+    let saved = off.caps([.shortcut("a")])
+    #expect(saved.map(\.face) == [.word("⌥⇧⌘⌫")])
+    #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
+  }
 }
