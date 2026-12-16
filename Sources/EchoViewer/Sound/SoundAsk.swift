@@ -262,15 +262,14 @@ struct SoundAsk: Sendable, Equatable {
     }
   }
 
-  // The Mac ended the ask itself: what plays stops, and nothing more is said to it.
+  // The Mac ended the ask itself: what plays stops, and the press is said to be over with an ask for no sound, so the
+  // Mac reads the next press as the person's own, never as one carrying this one on.
   private mutating func ended(as standing: SoundStanding) -> SoundSteps {
     self.standing = standing
-    outstanding = false
     pressEnded()
     epoch = nil
     profile = nil
-    waitingOn = nil
-    var steps = SoundSteps()
+    var steps = ask(nil)
     steps.silence = true
     return steps
   }

@@ -253,4 +253,17 @@ struct SoundDutyTests {
     #expect(!told.owesStop)
     #expect(Self.next(told, served: nil, taken: 2) == .wait)
   }
+
+  @Test("a press after the Mac ended the one before, its end said back, is taken up though Stop Sound came late")
+  func retryAfterEnd() throws {
+    let retried = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.answered(try #require(SoundState(request: 1, answer: .unavailable)))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+      $0.asked(try Self.wanted(3))
+    }
+    #expect(!retried.owesStop)
+    #expect(Self.next(retried, served: nil, taken: 1) == .take(try Self.wanted(3)))
+  }
 }

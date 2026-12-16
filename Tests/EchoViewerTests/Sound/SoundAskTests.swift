@@ -160,6 +160,20 @@ struct SoundAskTests {
     #expect(failed.standing == .unavailable)
   }
 
+  @Test(
+    "the Mac ending a press is answered with an ask for no sound, so a press after is read as fresh, not carried on"
+  )
+  func endedThenPressedAgain() throws {
+    for answer in [SoundAnswer.unavailable, .denied, .stopped, .off] {
+      var ask = Self.asked()
+      let ended = ask.take(try Self.state(1, answer))
+      #expect(ended.silence)
+      #expect(ended.errand == (try Self.wanted(2, nil)))
+      #expect(ask.take(try Self.state(2, .off)) == SoundSteps())
+      #expect(ask.take(.pressedOn(OutputMark())).errand == (try Self.wanted(3, .poorPath)))
+    }
+  }
+
   @Test("an output that changed stops only its own setup, never a later one")
   func outputEndedScoped() throws {
     var ask = Self.asked()
