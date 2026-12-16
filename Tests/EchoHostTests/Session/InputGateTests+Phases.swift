@@ -78,7 +78,8 @@ extension InputGateTests {
 
   @Test("a use that waits for the session replaced to let go is let on as the gate opens, closes or is withdrawn")
   func releasedOnEveryEnd() async {
-    await Self.gate(.open).released()
+    let open = Self.gate(.open)
+    await open.released()
     for end in [InputGate.open, InputGate.close, InputGate.withdraw] {
       let gate = Self.gate(.waiting)
       async let released: Void = gate.released()

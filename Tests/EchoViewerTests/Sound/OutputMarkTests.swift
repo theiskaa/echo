@@ -16,7 +16,8 @@ struct OutputMarkTests {
   func newOutputKept() {
     let pressedAfter = OutputMark(device: 2)
     #expect(!pressedAfter.gone(losses: 0) { $0 != 1 })
-    #expect(!OutputMark(device: nil).gone(losses: 0) { _ in false })
+    let unnamed = OutputMark(device: nil)
+    #expect(!unnamed.gone(losses: 0) { _ in false })
   }
 
   @Test("where an audio session counts losses, only one counted since the press is its going")
