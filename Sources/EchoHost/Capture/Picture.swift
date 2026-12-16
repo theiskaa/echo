@@ -163,7 +163,7 @@ actor Picture {
     else {
       throw .captureFailed
     }
-    line.prepare(size, converter: converter)
+    line.prepare(size, converter: converter, at: streaming.now())
     let running = Running(stream: stream, display: display)
     let id = change { $0.opened(running) }
     let ran = await began(stream, id)
@@ -302,8 +302,9 @@ actor Picture {
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
   // new one starts. Its frames start over as a new generation, with a key frame at the new size. The new size is set
-  // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped.
-  // Nil when it can't, and a whole new stream starts instead.
+  // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped, as
+  // is one shown before the change was asked for, which at the same size may be of the part shown before. Nil when it
+  // can't, and a whole new stream starts instead.
   private func resize(for viewport: Viewport) async -> StreamStarted? {
     guard let (id, running) = life.held, running.display.id == viewport.display, !life.isChanging else {
       return nil
@@ -324,7 +325,7 @@ actor Picture {
       return nil
     }
     forgetFrames()
-    line.prepare(size, converter: converter)
+    line.prepare(size, converter: converter, at: streaming.now())
     change { $0.resizeBegan(id) }
     let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
     guard change({ $0.resizeReturned(id, succeeded: resized) }) else {

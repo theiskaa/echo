@@ -102,6 +102,34 @@ struct PictureStreamTests {
     await picture.finish()
   }
 
+  @Test(
+    "another part of the display at the same size starts a new generation whose first frame is never a picture of the part before that came late"
+  )
+  func panLateSample() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    let left = Region(x: 0, y: 0, width: 32_768, height: 32_768)
+    let right = Region(x: 32_768, y: 0, width: 32_768, height: 32_768)
+    streams.now.withLock { $0 = 100 }
+    _ = try await picture.start(for: Viewport(display: 1, width: 32, height: 24, region: left))
+    #expect(await frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let before = streams.now.withLock { $0 }
+    streams.now.withLock { $0 = 200 }
+    let started = try await picture.start(for: Viewport(display: 1, width: 32, height: 24, region: right))
+    #expect(started == StreamStarted(generation: 2, display: 1, width: 32, height: 24, region: right))
+    #expect(streams.streams == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1, width: 32, height: 24, shown: before + 1)
+    await streams.drained(1)
+    #expect(streams.encodes == sent)
+    let next = await frame(of: picture, from: 1, width: 32, height: 24, on: &frames)
+    #expect(next?.isKey == true)
+    #expect(next?.generation == 2)
+    #expect(next?.capturedAt == 200)
+    await picture.finish()
+  }
+
   @Test("the very same viewport again keeps the stream and its generation, and brings the last picture as a key frame")
   func sameAgain() async throws {
     let picture = picture()
