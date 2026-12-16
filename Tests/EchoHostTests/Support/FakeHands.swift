@@ -51,6 +51,8 @@ final class FakeHands: Sendable {
   let following = Mutex<[UInt32?]>([])
   /// Each look at the focus followed.
   let focusLooks = Mutex<[FocusLook]>([])
+  /// Runs as a look at the focus reaches the main actor, before it asks whether it still goes.
+  let lookHop = Mutex<@Sendable () -> Void>({})
   /// How a held key repeats there now, and how many times it was read.
   let repeating = Mutex((now: KeyRepeatPace.standard, reads: 0))
   private let readsShape: Bool
@@ -257,7 +259,12 @@ final class FakeHands: Sendable {
         self.following.withLock { $0.append(display) }
         self.watchesFocus.withLock { $0 = display != nil }
       },
-      look: { look in self.focusLooks.withLock { $0.append(look) } },
+      look: { look, goes in
+        self.lookHop.withLock { $0 }()
+        if goes() {
+          self.focusLooks.withLock { $0.append(look) }
+        }
+      },
       settled: {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           let goes = self.queueHeld.withLock { held in

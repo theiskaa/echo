@@ -50,7 +50,7 @@ extension HostSession {
         continue
       }
       if wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
-        wires.look.yield(found)
+        wires.look.yield((found, stops))
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {

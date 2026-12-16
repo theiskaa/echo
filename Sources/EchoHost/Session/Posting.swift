@@ -47,8 +47,9 @@ struct Posting: Sendable {
   /// viewer wants the focus, rather than only the part of the display it shows, so a Chromium app in front is asked
   /// for its accessibility tree.
   let follow: @Sendable (_ display: UInt32?, _ asking: Bool) async -> Void
-  /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
-  let look: @Sendable (FocusLook) async -> Void
+  /// Looks at the focus followed, a moment after the viewer's input that may have moved it, only if it still goes just
+  /// before the look.
+  let look: @Sendable (FocusLook, _ goes: @escaping @Sendable () -> Bool) async -> Void
   /// Waits until everything posted before now went, as a drop ahead may hold it, so a look at what it moved comes
   /// after it; at once unless said.
   var settled: @Sendable () async -> Void = {}

@@ -44,11 +44,41 @@ extension HostSessionFocusTests {
     let session = SessionFixture.made(host, hands: hands, on: clock)
     let wires = HostSession.Wires(gate: InputGate(true))
     wires.following.withLock { $0 = true }
-    wires.look.yield(.keys)
+    wires.look.yield((.keys, wires.gate.stops))
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await session.lookAtFocus(wires) }
       await clock.until(asleep: .milliseconds(100))
       wires.gate.close()
+      wires.look.finish()
+      clock.advance(by: .milliseconds(100))
+      await group.waitForAll()
+    }
+    #expect(hands.focusLooks.withLock { $0 }.isEmpty)
+    close()
+  }
+
+  @Test(
+    "a look at the focus is never made once input stopped since its input: across a lock and an unlock as it waits, or a handover on its way to be made",
+    arguments: [false, true]
+  )
+  func lookAfterAStop(onTheWay: Bool) async throws {
+    let (_, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
+    let (hands, clock) = (FakeHands(), ManualClock())
+    let session = SessionFixture.made(host, hands: hands, on: clock)
+    let wires = HostSession.Wires(gate: InputGate(true))
+    let gate = wires.gate
+    wires.following.withLock { $0 = true }
+    if onTheWay {
+      hands.lookHop.withLock { $0 = { gate.close() } }
+    }
+    wires.look.yield((.keys, gate.stops))
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await session.lookAtFocus(wires) }
+      await clock.until(asleep: .milliseconds(100))
+      if !onTheWay {
+        gate.lock(true)
+        gate.lock(false)
+      }
       wires.look.finish()
       clock.advance(by: .milliseconds(100))
       await group.waitForAll()

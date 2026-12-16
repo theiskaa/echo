@@ -44,9 +44,10 @@ extension HostSession {
     let following = Mutex(false)
     /// The focus last sent; nil since following last started or stopped, so the first focus after always goes.
     let focusSent = Mutex<Focus?>(nil)
-    /// The looks at the focus input brings, the newest waiting.
-    let looks: AsyncStream<FocusLook>
-    let look: AsyncStream<FocusLook>.Continuation
+    /// The looks at the focus input brings, the newest waiting, each with how many times input had stopped being taken
+    /// as its input was posted.
+    let looks: AsyncStream<(look: FocusLook, stops: Int)>
+    let look: AsyncStream<(look: FocusLook, stops: Int)>.Continuation
     /// Each time the viewer asks for the tailnet's Macs, the first waiting, until the session ends.
     let tailnetWanted: AsyncStream<Void>
     let wantTailnet: AsyncStream<Void>.Continuation
