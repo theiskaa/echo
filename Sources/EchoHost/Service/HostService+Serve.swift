@@ -11,13 +11,15 @@ extension HostService {
     let viewer: String
     // Its row among the paired Macs, when it was let in without asking.
     let known: PairedMac?
-    // Whether the person here chose to remember it as it was let in.
-    let remembered: Bool
+    // What the person here chose as they let it in, when they were asked.
+    let choice: Choice?
+    // Whether it was saved as they asked.
+    let saved: Bool
     // How many times its key had been taken back here as it said hello.
     let revocations: Int
 
     // Whether it was let in as a paired Mac, rather than once: Forget then turns it away.
-    var paired: Bool { known != nil || remembered }
+    var paired: Bool { known != nil || choice?.remember == true }
   }
 
   // A session registered as the one running, before it starts.
@@ -56,7 +58,6 @@ extension HostService {
     }
     let (control, posting) = await prepare(for: guest)
     guard let seat = await seat(guest, control: control, posting: posting) else {
-      choices[number] = nil
       await posting.finish()
       await HostSession.sayGoodbye(on: link, pause: pause)
       return
@@ -104,21 +105,21 @@ extension HostService {
       )
     } catch {
       endExchange(number)
-      choices[number] = nil
-      remembered.remove(number)
+      pending[number] = nil
       Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
       // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
       await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
       return nil
     }
     endExchange(number)
-    let remembered = choices[number]?.remember ?? false
+    let answered = pending.removeValue(forKey: number)
     return Guest(
       number: number,
       link: link,
       viewer: viewer,
       known: known,
-      remembered: remembered,
+      choice: answered?.choice,
+      saved: answered?.saved ?? false,
       revocations: revocations
     )
   }
@@ -142,10 +143,10 @@ extension HostService {
   // nothing waits between the last checks and that.
   private func prepare(for guest: Guest) async -> (control: Bool, posting: Posting) {
     // Allowed at the prompt just now: the person here chose to let it in, whatever Stop said before.
-    if choices[guest.number] != nil {
+    if guest.choice != nil {
       stopped[guest.link.peer] = nil
     }
-    let control = guest.known?.mayControl ?? choices.removeValue(forKey: guest.number)?.control ?? false
+    let control = guest.known?.mayControl ?? guest.choice?.control ?? false
     // A Mac renamed in Echo there is listed here by its new name, so what names it here, as "on …, forget …" there,
     // finds its row. A name that can't be saved leaves the old one listed; the Mac still gets in.
     if let known = guest.known, known.name != guest.viewer {
@@ -163,7 +164,7 @@ extension HostService {
     // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, and
     // may control only if the list still says so, as Forget or a change may have come since. A Forget here since it
     // said hello turns it away, whatever the list says by now.
-    let listed = remembered.remove(guest.number) != nil || guest.known != nil
+    let listed = guest.saved || guest.known != nil
     let still = listed ? await store.confirmed(link.peer) : nil
     let forgotten =
       (listed && still?.mayConnectHere != true) || !revocations.stands(link.peer, since: guest.revocations)

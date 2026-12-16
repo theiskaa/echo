@@ -79,6 +79,60 @@ extension HostServiceTests {
   }
 
   @Test(
+    "a Mac saved as it is let in, whose leave to control the list takes back before its session starts, only watches",
+    .timeLimit(.minutes(1))
+  )
+  func savedControlTakenBeforeSeat() async throws {
+    let gate = Ending()
+    let reached = Ending()
+    let (service, store, _, states) = try make(beforePosting: {
+      reached.finish()
+      await gate.wait()
+    })
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    await service.decide(true, id: try await waitForRequest(states), control: true, remember: true)
+    await reached.wait()
+    try await store.remember(
+      PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true, mayControl: false)
+    )
+    gate.finish()
+    #expect(await entered == "work")
+    await eventually { states.last?.viewer != nil }
+    #expect(states.last?.viewerMayControl == false)
+    close()
+    await served
+  }
+
+  @Test(
+    "a Mac allowed this once to control, whatever the list says of it meanwhile, controls",
+    .timeLimit(.minutes(1))
+  )
+  func onceControls() async throws {
+    let gate = Ending()
+    let reached = Ending()
+    let (service, store, _, states) = try make(beforePosting: {
+      reached.finish()
+      await gate.wait()
+    })
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    await service.decide(true, id: try await waitForRequest(states), control: true, remember: false)
+    await reached.wait()
+    try await store.remember(
+      PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true, mayControl: false)
+    )
+    gate.finish()
+    #expect(await entered == "work")
+    await eventually { states.last?.viewer != nil }
+    #expect(states.last?.viewerMayControl == true)
+    close()
+    await served
+  }
+
+  @Test(
     "a Mac whose leave to control is taken back before its session starts only watches",
     .timeLimit(.minutes(1))
   )

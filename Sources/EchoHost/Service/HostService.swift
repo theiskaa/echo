@@ -45,6 +45,13 @@ public actor HostService {
     let revocations: Int
   }
 
+  // A Mac the person here answered for, until it is let in or not: what they chose, and whether it was saved as they
+  // asked.
+  struct Pending {
+    let choice: Choice
+    var saved = false
+  }
+
   // Enough for a mistyped name or a second try, too few to keep trying until the code matches another Mac's, or to
   // keep a prompt in the person's face.
   static let triesPerMinute = 3
@@ -103,9 +110,8 @@ public actor HostService {
   var lockWatch: Task<Void, Never>?
   var exchanging: Int?
   var waiting: Waiting?
-  var choices: [Int: Choice] = [:]
-  // The links whose Mac the person allowed and asked to remember, saved, until their session is seated.
-  var remembered: Set<Int> = []
+  // The links whose Mac the person answered for, by number, until admission is over.
+  var pending: [Int: Pending] = [:]
   // How many times each key was taken back here, so a Mac being let in as it is, or remembered as the person chose
   // then, is turned away before its session.
   nonisolated let revocations = Revocations()
