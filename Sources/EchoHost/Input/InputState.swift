@@ -52,6 +52,13 @@ struct InputState: Equatable {
     return buttons.intersection(held)
   }
 
+  /// The button besides the primary and the secondary that a drag goes as: the lowest of those held, the same each
+  /// move; the middle when none is.
+  var otherButton: UInt8 {
+    buttons.filter { $0 >= Click.middle }
+      .min() ?? Click.middle
+  }
+
   /// Every button held came up.
   mutating func buttonsUp() {
     buttons = []

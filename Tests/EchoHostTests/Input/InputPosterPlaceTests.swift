@@ -114,6 +114,20 @@ final class InputPosterPlaceTests {
     await working
   }
 
+  @Test("a side button's drag goes as that button, as its press and release do", .enabled(if: hasDisplay))
+  func sideButtonDrag() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(Self.display, place: 1)
+    poster.post(try Self.side(down: true))
+    poster.post(try Self.move(to: 120, 120, holding: [.other]))
+    poster.post(try Self.side(down: false))
+    await settle(poster)
+    poster.finish()
+    await working
+    #expect(events.all == ["other down 3", "other drag 3", "other up 3"])
+  }
+
   // Waits until everything posted so far has had its turn, as an empty drop goes after it.
   private func settle(_ poster: InputPoster) async {
     _ = await poster.drop([], at: .zero)
@@ -143,6 +157,12 @@ final class InputPosterPlaceTests {
       .placed(place)
   }
 
+  // The back button going down or up, aimed at place 1.
+  private static func side(down: Bool) throws -> InputMessage {
+    InputMessage.click(try #require(Click(button: 3, down: down, count: 1, x: 100, y: 100)))
+      .placed(1)
+  }
+
   // A scroll aimed at place 1.
   private static func scroll(_ phase: ScrollPhase) -> InputMessage {
     InputMessage.scroll(Scroll(dx: 0, dy: 100, lines: false, phase: phase, momentum: .none))
@@ -155,14 +175,19 @@ final class InputPosterPlaceTests {
       .placed(1)
   }
 
-  // The primary button's events and the pointer's moves; nil for any other event.
+  // The primary button's events, the other buttons' with their number, and the pointer's moves; nil for any other
+  // event.
   private nonisolated static func described(_ event: CGEvent) -> String? {
-    switch event.type {
+    let number = event.getIntegerValueField(.mouseEventButtonNumber)
+    return switch event.type {
     case .leftMouseDown: "down"
     case .leftMouseUp: "up"
     case .leftMouseDragged: "drag"
     case .mouseMoved: "move"
     case .scrollWheel: "scroll"
+    case .otherMouseDown: "other down \(number)"
+    case .otherMouseDragged: "other drag \(number)"
+    case .otherMouseUp: "other up \(number)"
     default: nil
     }
   }

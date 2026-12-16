@@ -341,7 +341,13 @@ actor InputPoster {
       aim = (pointer.x, pointer.y)
       // Only a button whose press went here drags, so a move never drags with one this Mac never saw go down.
       let buttons = state.posted(pointer.buttons)
-      event = InputEvents.move(to: point, buttons: buttons, modifiers: state.modifiers, source: source)
+      event = InputEvents.move(
+        to: point,
+        buttons: buttons,
+        other: state.otherButton,
+        modifiers: state.modifiers,
+        source: source
+      )
     case .click(let click):
       // A release whose display went comes up at the last point there, so no button stays down; one of a button not
       // held, which came up already, goes nowhere.

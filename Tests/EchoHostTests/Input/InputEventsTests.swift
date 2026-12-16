@@ -129,6 +129,15 @@ struct InputEventsTests {
     #expect(event.getIntegerValueField(.mouseEventButtonNumber) == 2)
   }
 
+  @Test("a side button's drag goes as the button held")
+  func sideDrag() throws {
+    let event = try #require(
+      InputEvents.move(to: point, buttons: .other, other: 4, modifiers: [], source: try source())
+    )
+    #expect(event.type == .otherMouseDragged)
+    #expect(event.getIntegerValueField(.mouseEventButtonNumber) == 4)
+  }
+
   @Test("fn goes down and up as its own key around F11")
   func functionAroundF11() throws {
     let showDesktop = SystemShortcut(code: UInt16(kVK_F11), modifiers: .function)

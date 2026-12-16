@@ -98,10 +98,12 @@ enum InputEvents {
     return pieces
   }
 
-  /// The pointer moving to `point`, a drag while a button is held.
+  /// The pointer moving to `point`, a drag while a button is held: of `other` for a button besides the primary and the
+  /// secondary.
   static func move(
     to point: CGPoint,
     buttons: PointerButtons,
+    other: UInt8 = Click.middle,
     modifiers: Modifiers,
     source: CGEventSource
   ) -> CGEvent? {
@@ -116,6 +118,9 @@ enum InputEvents {
         (.mouseMoved, .left)
       }
     let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button)
+    if type == .otherMouseDragged {
+      event?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(other))
+    }
     event?.flags = flags(modifiers)
     return tagged(event)
   }
