@@ -192,6 +192,26 @@ extension HostServiceTests {
     #expect(screen.handedOver.withLock { $0 } == 0)
   }
 
+  @Test("a picture being kept as its viewer is forgotten here stops, never waiting out its time for nobody")
+  func forgottenWhileKept() async throws {
+    let keepings = Release()
+    let screen = FakeScreen(keeps: true, keepings: keepings)
+    let (service, store, _, states) = try make(screen: screen)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    // Left without a goodbye, so its picture is kept; the viewer is forgotten while the keeping takes its time.
+    close()
+    await screen.keeping.until { !screen.keeping.all.isEmpty }
+    try await service.stopAllowing(viewerKey)
+    keepings.open()
+    await served
+    await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
+    #expect(screen.kept.withLock { $0 } == 1)
+  }
+
   @Test("turning sharing off stops a picture kept for a viewer that may yet come back")
   func sharingOffStopsKept() async throws {
     let screen = FakeScreen(keeps: true)

@@ -28,6 +28,9 @@ final class FakeScreen: Sendable {
   /// Each stop of a kept picture, told as it begins; held until `keptStops` opens, when given.
   let keptStopping = Told<Void>()
   private let keptStops: Release?
+  /// Each keeping of the picture, told as it begins; held until `keepings` opens, when given.
+  let keeping = Told<Void>()
+  private let keepings: Release?
   private let keeps: Bool
   /// How many listings of the displays fail, as a busy capture service may, before they work.
   let failedListings = Mutex(0)
@@ -42,10 +45,11 @@ final class FakeScreen: Sendable {
   private let restarts: AsyncStream<Void>
   private let restart: AsyncStream<Void>.Continuation
 
-  /// A screen, whose picture can be kept for the next session when `keeps`; stopping a kept picture waits for
-  /// `keptStops` to open, when given, as a slow stream's stop does.
-  init(keeps: Bool = false, keptStops: Release? = nil) {
+  /// A screen, whose picture can be kept for the next session when `keeps`; keeping it waits for `keepings` to open,
+  /// and stopping a kept picture for `keptStops`, when given, as a slow stream's do.
+  init(keeps: Bool = false, keepings: Release? = nil, keptStops: Release? = nil) {
     self.keeps = keeps
+    self.keepings = keepings
     self.keptStops = keptStops
     (notices, notify) = AsyncStream.makeStream()
     (changes, change) = AsyncStream.makeStream()
@@ -119,6 +123,8 @@ final class FakeScreen: Sendable {
   // The same screen kept for the next session, counted.
   private var keep: @Sendable () async -> Kept {
     {
+      self.keeping.record(())
+      await self.keepings?.wait()
       self.kept.withLock { $0 += 1 }
       return Kept(
         finish: {
