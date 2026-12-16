@@ -67,7 +67,8 @@ struct TrackpadLessonEndTests {
     _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rested + .milliseconds(16))], in: travel)
     let at = input.pointerPoint(in: picture)
     input.touchMode = .touch
-    let ups = clicks(sent).filter { !$0.down }
+    let all = clicks(sent)
+    let ups = all.filter { !$0.down }
     #expect(ups.count == 2)
     #expect(ups.last?.x == Pointer.position(at.x / picture.width))
     #expect(!input.padHolds)

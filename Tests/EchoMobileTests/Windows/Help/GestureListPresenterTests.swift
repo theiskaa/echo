@@ -34,7 +34,8 @@ struct GestureListPresenterTests {
 
   @Test("Help › Gestures says the picture works like the pad on iPhone and puts the pointer there on iPad")
   func pictureByDevice() {
-    let words = GestureListPresenter.state(KeyboardChoice()).lines.map(\.words)
+    let lines = GestureListPresenter.state(KeyboardChoice()).lines
+    let words = lines.map(\.words)
     #expect(words.contains(GestureWords.trackpad))
     #expect(GestureWords.trackpad.contains("On iPhone the picture works like the pad"))
     #expect(GestureWords.trackpad.contains("on iPad, a touch on the picture puts the pointer there"))

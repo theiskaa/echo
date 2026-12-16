@@ -30,7 +30,8 @@
         try #require(stage.stroke(landedAt: point) == .pointer(Click.primary))
         let pointer = pane.input.pointerPoint(in: stage.canvas.bounds.size)
         tap(pane.input, stage: stage, at: point)
-        let downs = clicks(sent).filter(\.down)
+        let all = clicks(sent)
+        let downs = all.filter(\.down)
         #expect(downs.count == 1)
         #expect(downs.first?.x == Pointer.position(pointer.x / stage.canvas.bounds.width))
         #expect(downs.first?.x != Pointer.position(0.25))
@@ -178,7 +179,8 @@
       let picture = stage.canvas.bounds.size
       input.fingerLanded(at: .zero, stroke: stroke)
       input.padLanded(FingerSample(point: point, time: .zero), stroke: stroke, in: picture)
-      let steps = (1...6).map { step in
+      let counted = 1...6
+      let steps = counted.map { step in
         let x = point.x + distance * CGFloat(step) / 6
         return FingerSample(point: CGPoint(x: x, y: point.y), time: .milliseconds(step * 16))
       }
