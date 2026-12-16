@@ -44,7 +44,7 @@ struct HeldKeyTests {
       notices: notices,
       displayChanges: AsyncStream { $0.finish() }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let ends = Recorder<String>()
     var posting = Posting(
       post: { posted.record($0) },

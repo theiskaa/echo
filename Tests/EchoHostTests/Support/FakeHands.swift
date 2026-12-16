@@ -45,8 +45,10 @@ final class FakeHands: Sendable {
   let repeating = Mutex((now: KeyRepeatPace.standard, reads: 0))
   private let readsShape: Bool
   private let readsRepeat: Bool
-  private let report: AsyncStream<Bool>.Continuation
-  private let locks: AsyncStream<Bool>
+  private let report: AsyncStream<LockNotice>.Continuation
+  private let locks: AsyncStream<LockNotice>
+  /// The newest notice of the lock told, as posting would number it.
+  let told = Mutex(LockNotice.none)
   private let focused: AsyncStream<Focus>.Continuation
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
@@ -168,6 +170,7 @@ final class FakeHands: Sendable {
       focuses: focuses,
       refusals: refusals,
       lockState: { self.lockState.withLock { $0 } },
+      lockNotice: { self.told.withLock { $0 } },
       cut: {
         let finishing = self.finishing.withLock { $0 }
         self.cuts.withLock { cuts in
@@ -234,7 +237,10 @@ final class FakeHands: Sendable {
       state.locks += locked && !state.locked ? 1 : 0
       state.locked = locked
     }
-    report.yield(locked)
+    told.withLock { told in
+      told = LockNotice(locked: locked, number: told.number + 1)
+      report.yield(told)
+    }
   }
 
   @Sendable private func readShape() -> PointerShape {

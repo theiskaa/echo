@@ -2,6 +2,7 @@ import CoreGraphics
 import EchoLink
 import EchoWire
 import Foundation
+import Synchronization
 
 extension Posting {
   /// Input through `CGEvent` on this Mac, and its clipboard; without an event source, nothing can be posted.
@@ -32,10 +33,15 @@ extension Posting {
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }
     let layouts = LayoutWatch { poster?.layout($0) }
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
+    let told = Mutex(LockNotice.none)
     let watch = LockWatch { locked in
       poster?.lock(locked)
-      report.yield(locked)
+      // Numbered and told under one lock, so a notice read at once is never older than one told after it.
+      told.withLock { told in
+        told = LockNotice(locked: locked, number: told.number + 1)
+        report.yield(told)
+      }
     }
     let (focuses, focused) = AsyncStream<Focus>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let focus = FocusWatch(source: .live) { focused.yield($0) }
@@ -61,6 +67,7 @@ extension Posting {
       focuses: focuses,
       refusals: refusals,
       lockState: { poster?.lockState ?? (false, 0) },
+      lockNotice: { told.withLock { $0 } },
       cut: { poster?.cut() },
       release: {
         poster?.finish()

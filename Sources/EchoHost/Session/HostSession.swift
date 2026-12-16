@@ -44,7 +44,7 @@ struct HostSession: Sendable {
   ///
   /// - Returns: The session's gate.
   func startingGate() -> InputGate {
-    InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil, locked: posting.lockState().locked)
+    InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil, lock: posting.lockNotice())
   }
 
   /// Serves the viewer until the link ends, as ``run()`` does, on wires a test may look at.

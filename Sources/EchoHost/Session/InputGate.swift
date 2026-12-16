@@ -15,6 +15,8 @@ final class InputGate: Sendable {
     var allowed: Bool
     /// Whether the screen is locked.
     var locked: Bool
+    /// The newest lock notice it holds.
+    var lockNumber: UInt64
     /// How many times input stopped being taken.
     var stops = 0
   }
@@ -31,9 +33,11 @@ final class InputGate: Sendable {
   /// - Parameters:
   ///   - allowed: Whether the viewer may control this Mac to begin with.
   ///   - waiting: Whether input waits until ``open()``, as while the session replaced lets go.
-  ///   - locked: Whether the screen is locked to begin with, as posting knows it at once.
-  init(_ allowed: Bool, waiting: Bool = false, locked: Bool = false) {
-    state = Mutex(State(phase: waiting ? .waiting : .open, allowed: allowed, locked: locked))
+  ///   - lock: The lock to begin with, as posting knows it at once, and the notice that told it.
+  init(_ allowed: Bool, waiting: Bool = false, lock: LockNotice = .none) {
+    state = Mutex(
+      State(phase: waiting ? .waiting : .open, allowed: allowed, locked: lock.locked, lockNumber: lock.number)
+    )
     if !waiting {
       release.finish()
     }
@@ -53,6 +57,11 @@ final class InputGate: Sendable {
   /// Whether the screen is locked.
   var isLocked: Bool {
     state.withLock { $0.locked }
+  }
+
+  /// The newest lock notice the gate holds; 0 while none.
+  var lockNumber: UInt64 {
+    state.withLock { $0.lockNumber }
   }
 
   /// Whether the session was ended from here, or handed over, or its tasks are ending: no new picture starts.
@@ -135,17 +144,25 @@ final class InputGate: Sendable {
     told(if: stopped)
   }
 
-  /// The screen locked or unlocked.
+  /// The screen locked or unlocked, as a notice told: one no newer than the notice the gate holds is dropped, as what
+  /// it holds already says more.
   ///
-  /// - Parameter locked: Whether it is locked.
-  func lock(_ locked: Bool) {
-    let stopped = state.withLock { state in
-      let stopped = locked && !state.locked
+  /// - Parameter notice: The notice.
+  /// - Returns: Whether it was newer, and taken.
+  @discardableResult
+  func lock(_ notice: LockNotice) -> Bool {
+    let (newer, stopped) = state.withLock { state in
+      guard notice.number > state.lockNumber else {
+        return (false, false)
+      }
+      let stopped = notice.locked && !state.locked
       state.stops += stopped ? 1 : 0
-      state.locked = locked
-      return stopped
+      state.locked = notice.locked
+      state.lockNumber = notice.number
+      return (true, stopped)
     }
     told(if: stopped)
+    return newer
   }
 
   /// Changes whether the viewer may control this Mac.

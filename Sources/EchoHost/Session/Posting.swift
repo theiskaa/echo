@@ -26,8 +26,8 @@ struct Posting: Sendable {
   let copy: @Sendable (_ pasted: ClipboardFiles, _ goes: @escaping @Sendable () -> Bool) async -> Bool
   /// What a drag on this Mac carries.
   let drags: DragLook
-  /// Whether the screen is locked: now, then on every change.
-  let locks: AsyncStream<Bool>
+  /// Whether the screen is locked: now, then on every change, each notice numbered in order.
+  let locks: AsyncStream<LockNotice>
   /// The pointer's shape now, in whichever app shows it; nil where none is read.
   let pointerShape: (@Sendable () async -> PointerShape)?
   /// How a held key repeats on this Mac now, as its Keyboard settings say; nil where none is read, and the viewer
@@ -46,6 +46,8 @@ struct Posting: Sendable {
   let refusals: AsyncStream<SystemAction>
   /// Whether the screen is locked, and how many times it has locked, as posting knows it at once.
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
+  /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
+  var lockNotice: @Sendable () -> LockNotice = { .none }
   /// Drops every key still waiting to be posted, at once, as the session ends, before it waits for anything.
   var cut: @Sendable () -> Void = {}
 

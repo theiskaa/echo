@@ -19,7 +19,7 @@ extension InputGateTests {
 
   // A gate in `phase`, the viewer allowed or not, the screen locked or not.
   private static func gate(_ phase: InputPhase, allowed: Bool = true, locked: Bool = false) -> InputGate {
-    let gate = InputGate(allowed, waiting: phase == .waiting, locked: locked)
+    let gate = InputGate(allowed, waiting: phase == .waiting, lock: LockNotice(locked: locked, number: 1))
     switch phase {
     case .waiting, .open:
       break

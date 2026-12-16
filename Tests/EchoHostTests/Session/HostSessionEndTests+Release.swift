@@ -36,6 +36,29 @@ extension HostSessionEndTests {
     close()
   }
 
+  @Test("a lock notice older than the lock the session started from is dropped, so the screen never reads unlocked")
+  func olderNoticeDropped() async {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    // Told before the session reads the lock, so both are still queued once it started from the second.
+    hands.lock(false)
+    hands.lock(true)
+    let session = Self.made(host, hands: hands, after: nil)
+    let wires = HostSession.Wires(gate: session.startingGate())
+    #expect(wires.gate.isLocked)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask {
+        await session.locks(wires)
+      }
+      hands.lock(false)
+      await eventually { !wires.gate.isLocked }
+      group.cancelAll()
+    }
+    // The older unlock taken up would have unlocked, then the lock after it stopped input once more.
+    #expect(wires.gate.stops == 0)
+    close()
+  }
+
   @Test("a session cancelled while the one it replaced still holds on never opens its input")
   func cancelledWhileWaiting() async {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

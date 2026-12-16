@@ -70,7 +70,7 @@ extension ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },

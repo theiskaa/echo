@@ -18,7 +18,7 @@ extension Posting {
     again: @escaping @Sendable () async -> Void,
     copy: @escaping @Sendable (ClipboardFiles, @escaping @Sendable () -> Bool) async -> Bool,
     drags: DragLook,
-    locks: AsyncStream<Bool>,
+    locks: AsyncStream<LockNotice>,
     finish: @escaping @Sendable () async -> Void
   ) {
     self.init(
