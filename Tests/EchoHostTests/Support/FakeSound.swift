@@ -15,6 +15,8 @@ final class FakeSound: Sendable {
   let unlocked = Mutex(true)
   /// Waited for as a capture starts, when set.
   let starting = Mutex<(@Sendable () async -> Void)?>(nil)
+  /// Waited for as a capture stops, when set.
+  let stopping = Mutex<(@Sendable () async -> Void)?>(nil)
   private let carrying = Mutex<(@Sendable ([SoundChunk]) -> Void)?>(nil)
   private let failing = Mutex<(@Sendable () -> Void)?>(nil)
 
@@ -34,7 +36,12 @@ final class FakeSound: Sendable {
             }
             return self.starts.withLock { $0 } && stands()
           },
-          stop: { self.counts.withLock { $0.stopped += 1 } }
+          stop: {
+            self.counts.withLock { $0.stopped += 1 }
+            if let stopping = self.stopping.withLock({ $0 }) {
+              await stopping()
+            }
+          }
         )
       },
       unlockedHere: { self.unlocked.withLock { $0 } }

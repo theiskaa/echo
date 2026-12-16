@@ -25,11 +25,9 @@ extension HostSession {
     guard !Task.isCancelled else {
       return
     }
-    wires.gate.withdraw()
-    // Nothing more of the Mac's sound goes, and its capture stops, while the goodbye is said.
-    wires.soundGuard.end()
-    // Before anything waits: a key already queued never goes while every key held is let go of.
-    cutInput(wires)
+    // Before anything waits: a key already queued never goes while every key held is let go of, and nothing more of
+    // the Mac's sound goes, its capture stopping, while the goodbye is said.
+    stopTaking(wires)
     await releaseInput(wires)
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
     async let settled: Void = settlePicture(closing, wires)
@@ -44,11 +42,12 @@ extension HostSession {
     throw .closed
   }
 
-  /// As the session's tasks end, before anything waits on them: every key still queued is dropped, and nothing more
-  /// of the Mac's sound goes.
+  /// As the session's tasks end, before anything waits on them: no more input is taken, every key still queued is
+  /// dropped, and nothing more of the Mac's sound goes.
   ///
   /// - Parameter wires: What the session's tasks share.
   func stopTaking(_ wires: Wires) {
+    wires.gate.withdraw()
     cutInput(wires)
     wires.soundGuard.end()
   }
@@ -76,9 +75,11 @@ extension HostSession {
     }
   }
 
-  // Everything held is let go of and the posting's queue ends, once: by the end from here before its goodbye, or by
-  // the session's close, whichever comes first.
-  private func releaseInput(_ wires: Wires) async {
+  /// Everything held is let go of and the posting's queue ends, once: by the end from here before its goodbye, as the
+  /// session's tasks end, or by the session's close, whichever comes first.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func releaseInput(_ wires: Wires) async {
     if Self.claim(wires.inputLetGo) {
       await posting.release()
     }

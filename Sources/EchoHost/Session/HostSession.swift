@@ -69,12 +69,20 @@ struct HostSession: Sendable {
         }
         group.addTask { await arrivals.take(wires.arriving) }
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }
-        // The keys still queued are dropped first, as nothing waited for below may hold them back.
-        defer {
-          stopTaking(wires)
-          group.cancelAll()
+        var failure: (any Error)?
+        do {
+          while try await group.next() != nil {}
+        } catch {
+          failure = error
         }
-        while try await group.next() != nil {}
+        // Input stops and every key held is let go of first, as nothing the group still waits for, as sound's stop,
+        // may hold them back.
+        stopTaking(wires)
+        group.cancelAll()
+        await releaseInput(wires)
+        if let failure {
+          throw failure
+        }
       }
       why = .closed
     } catch let error as LinkError {
