@@ -66,4 +66,20 @@ extension VisitInputTests {
     await eventually { recorder.all.count == 2 }
     #expect(recorder.all == [.key(paste), .key(key)])
   }
+
+  @Test("input that lands nowhere sends nothing, so a let go after it keeps a copy made here after the first")
+  func droppedKeepsNewerCopy() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(
+      clipboard: clipboard.seam,
+      aim: { message in message.place == nil ? message : nil },
+      send: { _ in }
+    )
+    input.input(.letGo(LetGo()))
+    clipboard.copy(.text(try #require(ClipboardText("newer here"))))
+    input.input(.pointer(try #require(Pointer(x: 10, y: 10, buttons: []))))
+    input.input(.letGo(LetGo()))
+    #expect(!input.write(try #require(ClipboardText("from the Mac"))))
+    #expect(clipboard.written.isEmpty)
+  }
 }

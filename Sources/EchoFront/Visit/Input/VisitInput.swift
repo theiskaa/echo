@@ -87,14 +87,15 @@ package final class VisitInput {
       return
     }
     guard case .letGo = message else {
-      rule.sent()
       if Self.movesOn(message) {
         late.drop()
       }
-      // Aimed as it comes, so what waits behind a paste keeps the picture it was made on.
+      // Aimed as it comes, so what waits behind a paste keeps the picture it was made on; only what goes counts as
+      // sent.
       guard let aimed = aim(message) else {
         return
       }
+      rule.sent()
       if waiting == nil {
         send(aimed)
       } else {
