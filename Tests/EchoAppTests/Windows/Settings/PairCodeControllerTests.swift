@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoTestSupport
 import Testing
@@ -193,6 +194,29 @@ struct PairCodeControllerTests {
     bench.sharing.isOn = true
     await bench.code(after: first)
     #expect(bench.invites == 2)
+  }
+
+  @Test("echo closing for an update takes the code away, and an update that failed shows a new one as echo opens")
+  func closedForUpdate() async throws {
+    let bench = try PairCodeBench()
+    await bench.show()
+    let first = await bench.code()
+    bench.sharing.isClosed = true
+    await bench.drawn { $0?.code == nil }
+    #expect(bench.pauses.holding(PairCodeRule.every) == 0)
+    bench.sharing.isClosed = false
+    await bench.code(after: first)
+    #expect(bench.invites == 2)
+  }
+
+  @Test("the app's sheet reads echo as closed for an update while it is, so no code shows then")
+  func liveClosed() throws {
+    let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory()))
+    let sharing = PairCodeSharing.live(echo, presence: Presence(from: .at(locked: false, onConsole: true)))
+    #expect(!sharing.isClosed())
+    echo.shutForUpdate(true)
+    #expect(sharing.isClosed())
+    #expect(!sharing.takesCodes)
   }
 
   @Test("a device that scanned takes the code away while it waits, is said aloud, and its countdown draws each second")

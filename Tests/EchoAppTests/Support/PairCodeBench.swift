@@ -21,6 +21,7 @@ final class PairCodeBench {
     var asking: PairingRequest?
     var isAway = false
     var isFull = false
+    var isClosed = false
   }
 
   /// The window number the sheet comes up with.
@@ -64,7 +65,8 @@ final class PairCodeBench {
       isAway: { [sharing] in sharing.isAway },
       newInvite: { [weak self] in await self?.newInvite() },
       endInvites: { [weak self] in self?.endings += 1 },
-      isFull: { [sharing] in sharing.isFull }
+      isFull: { [sharing] in sharing.isFull },
+      isClosed: { [sharing] in sharing.isClosed }
     ),
     hidden: hidden,
     sheet: PairCodeSheet(
