@@ -58,7 +58,7 @@ actor SoundSpeaker {
     }
     self.format = format
     self.ended = ended
-    source = SoundDecoder.speakerSource(format, playing: SoundFeed(channels: channels, pull: pull))
+    source = SoundSpeaker.speakerSource(format, playing: SoundFeed(channels: channels, pull: pull))
   }
 
   #if DEBUG

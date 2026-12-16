@@ -92,7 +92,7 @@
     // Reads one buffer's first channel on from the last: silences of a millisecond or more, and steps larger than the
     // tone makes.
     private static func read(_ buffer: AVAudioPCMBuffer, into heard: inout Heard) {
-      let samples = SoundDecoder.firstChannel(of: buffer)
+      let samples = SoundSpeaker.firstChannel(of: buffer)
       heard.buffers += 1
       heard.largestBuffer = max(heard.largestBuffer, samples.count)
       for value in samples {

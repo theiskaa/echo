@@ -62,11 +62,6 @@ struct Playout: Sendable {
     most = max(2 * target, min(most, level + target))
   }
 
-  /// Whether sound plays now, rather than waiting for enough to start.
-  var isPlaying: Bool {
-    playing
-  }
-
   /// The frames waiting to play.
   var level: Int {
     (samples.count - start) / channels
