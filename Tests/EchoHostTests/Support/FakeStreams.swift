@@ -138,6 +138,21 @@ final class FakeStreams: Sendable {
     }
   }
 
+  /// The gates of the next held call of a kind and of the deadline it is waited for with, which come in either order.
+  func held(_ call: Call, until limit: Duration) async -> (Gate?, Gate?) {
+    var held: Gate?
+    var deadline: Gate?
+    while held == nil || deadline == nil {
+      switch await next({ $0 }) {
+      case .waiting(call, _, let gate): held = gate
+      case .waiting(.sleep, limit, let gate): deadline = gate
+      case nil: return (held, deadline)
+      default: continue
+      }
+    }
+    return (held, deadline)
+  }
+
   /// The gate of the next sleep of exactly this long.
   func sleeping(_ duration: Duration) async -> Gate? {
     await next { event in

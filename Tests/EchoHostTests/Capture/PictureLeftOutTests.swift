@@ -416,6 +416,86 @@ struct PictureLeftOutTests {
     _ = listing
   }
 
+  @Test(
+    "a filter its stream doesn't answer in time retires that stream, whose late answer can't undo a newer filter"
+  )
+  func unansweredFilterRetires() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.hide)
+    hidden.hide(7)
+    let (hide, deadline) = await streams.held(.hide, until: Picture.answerLasts)
+    // A sheet comes up while that filter is still out, and the stream would take the next filter at once.
+    let heard = await picture.windowChanges
+    hidden.hide(8)
+    async let leftOut = hidden.whenLeftOut(8)
+    await eventually { await picture.windowChanges == heard + 2 }
+    streams.letThrough(.hide)
+    deadline?.open()
+    await eventually { await !picture.isUpdating }
+    // The first filter lands last.
+    hide?.open()
+    await eventually { streams.filters.contains([7]) }
+    try #require(stops == [1])
+    #expect(await restarts.next() != nil)
+    _ = try await picture.start(for: viewport)
+    let opened = streams.asked.compactMap { event in
+      if case .opened(let stream, let leavingOut) = event { stream == 2 ? leavingOut : nil } else { nil }
+    }
+    #expect(opened == [[7, 8]])
+    #expect(await leftOut)
+    await picture.finish()
+  }
+
+  @Test("an update whose stream was replaced while it set a filter lets a resize of the new one wait for it")
+  func replacedWhileFiltering() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.hide)
+    hidden.hide(7)
+    let hide = await streams.waiting(.hide)
+    streams.letThrough(.hide)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    streams.hold(.list)
+    let heard = await picture.windowChanges
+    hidden.hide(8)
+    async let leftOut = hidden.whenLeftOut(8)
+    await eventually { await picture.windowChanges == heard + 2 }
+    // The old stream's filter returns, and the update goes on to list for the new one.
+    hide?.open()
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    streams.hold(.resize)
+    async let resized = picture.start(for: Viewport(display: 2, width: 32, height: 24))
+    let resize = await streams.waiting(.resize)
+    resize?.open()
+    await eventually { await picture.owesUpdate }
+    listing?.open()
+    #expect(try await resized.width == 32)
+    #expect(streams.streams == 2)
+    #expect(await leftOut)
+    await picture.finish()
+  }
+
+  @Test("an update whose listing never answers lists again once its time is up, so a stream settling on it goes on")
+  func updateListingUnanswered() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    hidden.hide(8)
+    #expect(await hidden.whenLeftOut(8))
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    async let settled = picture.settled(1, hiding: [])
+    let (listing, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    streams.letThrough(.list)
+    deadline?.open()
+    #expect(await settled)
+    listing?.open()
+    await picture.finish()
+  }
+
   @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
   func givenUp() async throws {
     let picture = picture()

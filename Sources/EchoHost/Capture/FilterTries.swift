@@ -1,6 +1,7 @@
-/// One go at bringing a running stream's filter up to the windows now hidden, and when it gives up: a filter the
-/// stream didn't take is tried again once, and a window that must reach no viewer is looked for again while the
-/// capture doesn't list it. A picture that can't leave out what it must stops rather than show it.
+/// One go at bringing a running stream's filter up to the windows now hidden, and when it gives up: a listing that
+/// failed or a filter the stream refused is tried again once, and a window that must reach no viewer is looked for
+/// again while the capture doesn't list it. A picture that can't leave out what it must stops rather than show it. A
+/// filter the stream never answered isn't tried again on it: that stream is retired instead.
 struct FilterTries {
   // Tries at a listing and a filter the stream takes: one retry covers a stream busy with a change already under
   // way; more would only keep another Mac's screen on longer.

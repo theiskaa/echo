@@ -75,7 +75,7 @@ extension Picture {
       if filterUpdate?.done === done {
         filterUpdate?.stream = ranFor
       }
-      guard await applyOwed() else {
+      guard await applyOwed(on: ranFor) else {
         // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
         if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
           mayRestart()
@@ -92,10 +92,10 @@ extension Picture {
     done.finish()
   }
 
-  // Applies the newest set for as long as one is owed: false once one couldn't be.
-  private func applyOwed() async -> Bool {
+  // Applies the newest set to the stream for as long as one is owed: false once one couldn't be.
+  private func applyOwed(on stream: UInt64?) async -> Bool {
     while change({ $0.takeOwed() }) {
-      guard await applyHidden() else {
+      guard await applyHidden(on: stream) else {
         return false
       }
     }
@@ -103,33 +103,38 @@ extension Picture {
   }
 
   // Brings the stream's filter up to the windows hidden now, as ``FilterTries`` says how often. False when the
-  // picture stopped, or the stream changed meanwhile.
-  private func applyHidden() async -> Bool {
+  // picture stopped, the stream changed meanwhile, or it is no longer the one the update runs for.
+  private func applyHidden(on stream: UInt64?) async -> Bool {
     let halts = life.halts
     var tries = FilterTries()
     while tries.goesOn {
-      guard let (id, running) = life.held, halts == life.halts, !life.isChanging else {
+      guard let (id, running) = life.held, id == stream, halts == life.halts, !life.isChanging else {
         return false
       }
-      // Not timed as the filter is: a listing can't cross tasks. One that never answers holds only this update, which
-      // the picture's end lets go of.
-      let listing = try? await streaming.list(read())
+      let listed = await listed(read())
       guard halts == life.halts, life.holds(id) else {
         return false
       }
-      guard let listing else {
+      guard case .success(let listing) = listed else {
         tries.failed()
         continue
       }
       let allowed = hidden.allows(listing.hidden)
       if FilterTries.takes(allowed: allowed, runningAllowed: hidden.allows(life.leftOut)) {
-        guard await answered({ await running.stream.hide(listing) }) == true else {
+        let took = await answered { await running.stream.hide(listing) }
+        guard let took else {
+          await retire(id, under: halts)
+          return false
+        }
+        // A stream replaced while it took the filter says nothing for the one that replaced it.
+        guard halts == life.halts, life.holds(id) else {
+          return false
+        }
+        guard took else {
           tries.failed()
           continue
         }
-        if halts == life.halts {
-          change { $0.tookFilter(listing.hidden, on: id) }
-        }
+        change { $0.tookFilter(listing.hidden, on: id) }
       }
       // Said again even when the set is the same as before, as a window let back and hidden again since is left out
       // only by a filter read after.
@@ -148,5 +153,18 @@ extension Picture {
     Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
     await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: tries.missedWindow) }
     return false
+  }
+
+  // A filter the stream didn't answer in time runs on, and may land after any newer one, so what the stream leaves
+  // out is no longer known: the stream stops, as nothing of it may go, and the picture runs again on a new one, whose
+  // filter is made from a listing read as it starts. Never a retry on top of it.
+  private func retire(_ id: UInt64, under halts: UInt32) async {
+    guard halts == life.halts, life.holds(id) else {
+      return
+    }
+    Log.picture.error("A capture filter went unanswered for \(Self.answerLasts); the picture starts again")
+    let stopped = change { $0.stop() }
+    mayRestart()
+    await letGo(stopped)
   }
 }

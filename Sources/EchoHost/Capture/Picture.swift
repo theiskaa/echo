@@ -1,3 +1,4 @@
+import CoreGraphics
 import Dispatch
 import EchoLink
 import EchoWire
@@ -44,6 +45,9 @@ actor Picture {
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
   /// The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
+  // The listings waited on, by number, and how many were asked for.
+  private var listingWaits: [UInt64: CheckedContinuation<Result<Listing, HostError>, Never>] = [:]
+  private var listings: UInt64 = 0
   /// The filter update running: the stream it runs for, its task, the picture's own, and its end, which a stream
   /// settling waits for.
   var filterUpdate: (stream: UInt64?, task: Task<Void, Never>, done: Ending)?
@@ -51,8 +55,11 @@ actor Picture {
   /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
   /// 30 ms a start takes, and a start that delivers pictures first counts as begun at its first.
   static let startLasts = Duration.seconds(10)
-  /// How long a stream's resize or stop is waited for before the picture goes on without its answer.
+  /// How long a stream's resize, filter or stop is waited for before the picture goes on without its answer.
   static let answerLasts = Duration.seconds(2)
+  /// How long a listing is waited for before it counts as failed: well past the tens of milliseconds one takes. Not
+  /// measured on a Mac just woken, where the first may take longer.
+  static let listingLasts = Duration.seconds(5)
 
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -174,7 +181,8 @@ actor Picture {
       throw .captureFailed
     }
     let hiding = read()
-    let listing = try await streaming.list(hiding)
+    let listed = await listed(hiding)
+    let listing = try listed.get()
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
@@ -335,6 +343,47 @@ actor Picture {
       return first
     }
     return nil
+  }
+
+  /// What the capture lists, looking for the windows to leave out, within ``listingLasts``: ScreenCaptureKit's
+  /// listing can't be cancelled, and one that never answers must hold up neither a start, nor a filter update a stream
+  /// settles on, nor the picture's end. Past it, or once the caller is cancelled, it fails, and its answer goes
+  /// nowhere.
+  ///
+  /// - Parameter hiding: The windows to look for.
+  /// - Returns: The listing, or why there is none.
+  func listed(_ hiding: Set<CGWindowID>) async -> Result<Listing, HostError> {
+    listings += 1
+    let number = listings
+    let list = streaming.list
+    let pause = streaming.pause
+    // Unstructured: the deadline, cancelled once the listing is answered.
+    let deadline = Task {
+      if (try? await pause(Self.listingLasts)) != nil {
+        Log.picture.error("A capture listing went unanswered for \(Self.listingLasts)")
+        self.listed(number, .failure(.captureFailed))
+      }
+    }
+    defer { deadline.cancel() }
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { answer in
+        listingWaits[number] = answer
+        // Unstructured: the listing runs to its end on its own, and its answer goes only to a wait still there.
+        Task {
+          let listing = await Result { () async throws(HostError) in try await list(hiding) }
+          self.listed(number, listing)
+        }
+      }
+    } onCancel: {
+      // Unstructured: a hop to this actor from the cancellation, which can't wait.
+      Task { await self.listed(number, .failure(.captureFailed)) }
+    }
+  }
+
+  // A listing waited on ends, if it still waits.
+  private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>) {
+    listingWaits.removeValue(forKey: number)?
+      .resume(returning: listing)
   }
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
