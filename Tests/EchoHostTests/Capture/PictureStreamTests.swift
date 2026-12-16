@@ -170,7 +170,7 @@ struct PictureStreamTests {
     #expect(await streams.stopped() == 1)
   }
 
-  @Test("a start whose listings never answer fails once the time of a second is up, and their late answers start nothing")
+  @Test("a start whose listings never answer fails once a second one's time is up, and their answers start nothing")
   func listingUnanswered() async throws {
     let picture = picture()
     streams.hold(.list)

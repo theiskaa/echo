@@ -139,7 +139,7 @@ extension HostSessionInputTests {
     }
   }
 
-  @Test("a drag withdrawn as it went stale, before it was offered, leaves the copy it took the place of standing, fetched")
+  @Test("a drag withdrawn as it went stale before it was offered leaves the copy it took the place of standing")
   func withdrawnDragLeavesCopy() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
