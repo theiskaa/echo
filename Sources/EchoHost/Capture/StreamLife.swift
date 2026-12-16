@@ -19,7 +19,8 @@ struct StreamLife<Stream> {
   /// The stream that is the picture's, with the number that tells it from every other the picture held.
   private(set) var held: Held?
   private var made: UInt64 = 0
-  /// How many starts began: a start or resize that waited while a newer start began gives way to it.
+  /// How many starts and resizes began: one that waited while a newer one began gives way to it, and leaves the
+  /// stream to it, as a resize of the same stream may have taken its place.
   private(set) var begun: UInt64 = 0
   // Starts under way: a stream that is being made counts as running, with nothing left out yet.
   private var starts = 0
@@ -28,12 +29,12 @@ struct StreamLife<Stream> {
   /// The windows the stream's filter leaves out, as the capture found them: none until a new stream has taken its
   /// first filter.
   private(set) var leftOut: Set<CGWindowID> = []
-  // Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
-  // it may run again once no such window is left.
-  private var stoppedForWindow = false
-  // A filter update running, and whether one is owed: the set changed since it was read, or applying it failed while
-  // the stream changed.
-  private var updating = false
+  /// Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
+  /// it may run again once no such window is left.
+  private(set) var stoppedForWindow = false
+  /// A filter update running, and whether one is owed: the set changed since it was read, or applying it failed
+  /// while the stream changed.
+  private(set) var updating = false
   private(set) var owesUpdate = false
 
   /// What the picture leaves out now, for those waiting on a window: nil while no stream runs and none starts, as
@@ -86,9 +87,15 @@ struct StreamLife<Stream> {
     return stop()
   }
 
-  /// The start that began is over, whether its stream runs or not.
-  mutating func startEnded() {
+  /// The start that began is over, whether its stream runs or not. A picture that stopped over a window which must
+  /// reach no viewer may run again once none is left, which a window let back while this start was under way waited
+  /// for.
+  ///
+  /// - Parameter noneRequired: Whether a stream leaving nothing out may run.
+  /// - Returns: Whether the picture may run again.
+  mutating func startEnded(noneRequired: Bool) -> Bool {
     starts -= 1
+    return mayRestart(noneRequired: noneRequired)
   }
 
   /// The capture didn't list a window that must reach no viewer, so no stream was made that might show it.
@@ -125,8 +132,11 @@ struct StreamLife<Stream> {
   /// A stream starts to change size in place.
   ///
   /// - Parameter id: The stream.
-  mutating func resizeBegan(_ id: UInt64) {
+  /// - Returns: The count of starts and resizes begun, this one too.
+  mutating func resizeBegan(_ id: UInt64) -> UInt64 {
+    begun += 1
     changing.insert(id)
+    return begun
   }
 
   /// A stream's change of size returned.
@@ -168,14 +178,21 @@ struct StreamLife<Stream> {
   /// - Parameter noneRequired: Whether a stream leaving nothing out may run.
   /// - Returns: Whether the picture may run again, and whether an update starts now.
   mutating func windowsChanged(noneRequired: Bool) -> (restarts: Bool, updates: Bool) {
-    let restarts = stoppedForWindow && held == nil && starts == 0 && noneRequired
-    if restarts {
-      stoppedForWindow = false
-    }
+    let restarts = mayRestart(noneRequired: noneRequired)
     owesUpdate = true
     let updates = !updating && !isChanging
     updating = updating || updates
     return (restarts, updates)
+  }
+
+  // Whether a picture that stopped over a window may run again now: nothing runs or starts, and no window is left that
+  // must reach no viewer. Said once.
+  private mutating func mayRestart(noneRequired: Bool) -> Bool {
+    let restarts = stoppedForWindow && held == nil && starts == 0 && noneRequired
+    if restarts {
+      stoppedForWindow = false
+    }
+    return restarts
   }
 
   /// Takes what the update running owes, if anything: the newest set is then read and applied.

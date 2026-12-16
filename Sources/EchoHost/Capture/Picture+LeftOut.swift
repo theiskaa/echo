@@ -17,6 +17,17 @@ extension Picture {
     return true
   }
 
+  /// Whether a filter update runs now.
+  var isUpdating: Bool {
+    life.updating
+  }
+
+  /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none is
+  /// left.
+  var stoppedForWindow: Bool {
+    life.stoppedForWindow
+  }
+
   /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
   /// applies the newest set before it stops, so an older set never lands last. A start under way checks the set
   /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further.

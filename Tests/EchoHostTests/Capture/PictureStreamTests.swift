@@ -440,7 +440,8 @@ struct PictureStreamTests {
     #expect(await first == .failure(.captureFailed))
     #expect(try await second.display == 2)
     start?.open()
-    await settle()
+    // Once its start returned, the late stream has nothing more to do.
+    await eventually { await picture.unanswered.isEmpty }
     #expect(stops == [1])
     await picture.finish()
     #expect(stops == [1, 2])
@@ -463,5 +464,32 @@ struct PictureStreamTests {
     #expect(await frame(of: picture, from: 1, on: &frames) != nil)
     await picture.finish()
     #expect(stops == [1])
+  }
+
+  @Test("a start still settling that a resize of its own stream overtook gives way, and the stream goes on resized")
+  func resizedWhileSettling() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    streams.hold(.start)
+    async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    // A window hidden while the stream starts has it settle on a filter update, which is held.
+    hidden.hide(7)
+    streams.hold(.hide)
+    start?.open()
+    let hide = await streams.waiting(.hide)
+    let resized = try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    #expect(resized.width == 32 && resized.height == 24)
+    hide?.open()
+    #expect(await first == .failure(.captureFailed))
+    #expect(stops.isEmpty)
+    #expect(streams.streams == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    let next = await frame(of: picture, from: 1, width: 32, height: 24, on: &frames)
+    #expect(next?.generation == resized.generation)
+    await picture.finish()
   }
 }
