@@ -155,4 +155,33 @@ struct SoundDutyTests {
     #expect(Self.next(all, asking: 2, taken: 2) == .unask(askedNoMore: false, then: nil))
     #expect(Self.next(all, taken: 2) == .take(try Self.wanted(3)))
   }
+
+  @Test("an ask over for good that one in another profile replaced is told it stopped, and the newer one passed over")
+  func overThenAskedAgain() throws {
+    let served = Served(request: 1, epoch: 4, started: true)
+    let stoppedFirst = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, .cellular))
+    }
+    #expect(Self.next(stoppedFirst, served: served, taken: 1) == .stopOver(passing: 2))
+    let askedFirst = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+    }
+    #expect(Self.next(askedFirst, served: served, taken: 1) == .stopOver(passing: 2))
+    // Only replaced, the newer ask is answered itself; muted, the mute is.
+    let replaced = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+    }
+    #expect(Self.next(replaced, served: served, taken: 1) == .stop(answer: nil))
+    let muted = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+    }
+    #expect(Self.next(muted, served: served, taken: 1) == .stop(answer: nil))
+  }
 }

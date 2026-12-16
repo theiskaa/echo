@@ -147,4 +147,37 @@ struct HostSessionSoundLeaveTests {
     close()
     _ = await session
   }
+
+  @Test("Stop Sound then an ask in another profile before the viewer heard so stops the press, and nothing restarts")
+  func stopThenAskedAgain() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    // The owner is held as it says the viewer hears, so the stop and the new ask both wait for it.
+    let (held, letGo) = AsyncStream<Void>.makeStream()
+    let grant = SoundGrant(
+      leave: true,
+      hearing: { on in
+        guard on else {
+          return
+        }
+        for await _ in held {
+          break
+        }
+      }
+    )
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+    grant.stop()
+    try await SoundViewer.want(2, .cellular, on: viewer)
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    letGo.yield()
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+    #expect(try await SessionFixture.answered(probe: 8, on: viewer))
+    await settle()
+    #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
+    close()
+    _ = await session
+  }
 }

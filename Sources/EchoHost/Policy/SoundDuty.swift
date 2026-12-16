@@ -30,6 +30,10 @@ enum SoundDuty: Equatable {
   case wait
   /// What is served stops; then its ask is answered so, when it is still the newest.
   case stop(answer: SoundAnswer?)
+  /// What is served stops, its ask over for good, as by Stop Sound, and replaced by an ask the viewer made before it
+  /// could hear so, as a change of network makes: that ask and every one up to it are over too and passed over, and
+  /// the viewer is told the one served stopped, which stops its press.
+  case stopOver(passing: UInt32)
   /// The ask waiting for the person here waits no more: the grant is told nobody is asked when they never answered,
   /// then what follows, if the ask is still the newest.
   case unask(askedNoMore: Bool, then: Settled?)
@@ -51,8 +55,12 @@ enum SoundDuty: Equatable {
       return .end
     }
     if let served, !news.admits(served.request) || news.failed?.epoch == served.epoch {
-      // A newer ask replaced it, and is answered itself; otherwise the viewer hears why it stopped.
-      guard news.wanted?.request == served.request else {
+      // A newer ask replaced it, and is answered itself, unless it only asked again for what was over; otherwise the
+      // viewer hears why it stopped.
+      guard let wanted = news.wanted, wanted.request == served.request else {
+        if let wanted = news.wanted, wanted.profile != nil, news.isOver(served.request) {
+          return .stopOver(passing: wanted.request)
+        }
         return .stop(answer: nil)
       }
       let failed = news.failed.flatMap { $0.epoch == served.epoch ? $0.answer : nil }

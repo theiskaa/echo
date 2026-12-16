@@ -38,6 +38,14 @@ final class SoundGuard: Sendable {
       stands(request) && leave == true && locked == false
     }
 
+    /// Whether this ask is over for good, as Stop Sound, a lock, a no or a lapsed lease leaves it.
+    ///
+    /// - Parameter request: The ask.
+    /// - Returns: Whether it is.
+    func isOver(_ request: UInt32) -> Bool {
+      request <= overThrough
+    }
+
     /// Whether this ask is the newest, and nothing ended it yet, though the person here may not have answered.
     ///
     /// - Parameter request: The ask.
