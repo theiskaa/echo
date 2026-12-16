@@ -5,7 +5,8 @@ import EchoUI
 package enum MacPagePresenter {
   /// A Mac's page, in the order the row decides its state: being opened, open here, answering with another key,
   /// offline, out of reach, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached,
-  /// and when it was last opened, or for one never paired, that opening it asks.
+  /// and when it was last opened, or for one never paired, that opening it asks. A Mac opened from this device says
+  /// when it was last opened and where it is reached in its facts instead.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as found.
@@ -15,8 +16,8 @@ package enum MacPagePresenter {
   ///   - visiting: The address of the Mac open here, if any.
   ///   - edit: What the pencil beside its name says; nil draws no pencil.
   ///   - editor: The editor, if a Mac is being changed; the page carries it while this Mac is changed from its page.
-  ///   - saysOpened: Whether the note under Open says when a paired Mac was last opened; a front end that says it
-  ///     elsewhere on the page leaves it out.
+  ///   - saysOpened: Whether the note under Open says when a Mac with no facts was last opened; a front end that says
+  ///     it elsewhere on the page leaves it out.
   ///   - status: How the page says where the Mac stands: with a badge, or with the row's dot before a line of the
   ///     front end's own.
   /// - Returns: The page.
@@ -31,8 +32,9 @@ package enum MacPagePresenter {
     saysOpened: Bool = true,
     status: MacPageStatus = .badged
   ) -> MacPageState {
+    let opened = facts.openedHere[mac.id].map { Self.facts(mac, paired: $0, facts: facts) }
     let lastOpened =
-      saysOpened
+      saysOpened && opened == nil
       ? LastOpenedWords.note(facts.opened(mac), here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let route = facts.routes[mac.id].map(Self.route)
     let note = Self.note(mac, row: row, facts: facts, lastOpened: lastOpened)
@@ -48,7 +50,8 @@ package enum MacPagePresenter {
       isDimmed: row.isDimmed,
       note: note,
       edit: edit,
-      editor: editor?.shows(.mac(mac.id), at: .onPage) == true ? editor : nil
+      editor: editor?.shows(.mac(mac.id), at: .onPage) == true ? editor : nil,
+      facts: opened
     )
     let availability = MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id)
     switch availability {
@@ -72,6 +75,17 @@ package enum MacPagePresenter {
       (page.dot, page.line) = (row.dot, line)
     }
     return page
+  }
+
+  // When a Mac opened from here was last opened, and where it is reached: where its key answered, else the address it
+  // was opened at; never where it is only listed, nor a route it told.
+  private static func facts(_ mac: ListedMac, paired: PairedMac, facts: PageFacts) -> MacPageFactsState {
+    MacPageFactsState(
+      lastOpened: MacWords.lastOpened,
+      opened: LastOpenedWords.value(facts.opened(mac), now: facts.now, calendar: facts.calendar),
+      address: MacWords.address,
+      reachedAt: facts.shownAddresses[mac.id] ?? paired.address ?? ""
+    )
   }
 
   // The badge on the icon's corner: ready while it can be opened, a caution while it answers with another key, away

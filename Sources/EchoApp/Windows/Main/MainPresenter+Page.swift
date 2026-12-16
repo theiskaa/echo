@@ -4,7 +4,7 @@ import EchoUI
 
 extension MainPresenter {
   /// The card for the row chosen: the Mac's page with its name and state in the header; the page for adding a Mac;
-  /// or, with no Mac listed, what to do on the other Mac.
+  /// or, with no Mac listed, what to do on the other Mac. A Mac opened from here offers Forget… last on its page.
   ///
   /// - Parameters:
   ///   - selected: The row chosen.
@@ -35,7 +35,7 @@ extension MainPresenter {
       leave: nil,
       pulse: 0
     )
-    let page = MacPagePresenter.page(
+    var page = MacPagePresenter.page(
       mac,
       row: row,
       facts: facts.pages,
@@ -44,7 +44,33 @@ extension MainPresenter {
       edit: MacEditorWords.editLook,
       editor: editor
     )
+    page.forget = forget(mac, facts)
     return (header, .mac(page))
+  }
+
+  /// Forget… for a Mac opened from here, on its page and in its row's menu, asking with Settings' question and words;
+  /// for the Mac open here, also that it is left first. None for any other Mac.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac, as listed.
+  ///   - facts: What the window draws from.
+  /// - Returns: Forget…, or nil for a Mac never opened from here.
+  static func forget(_ mac: ListedMac, _ facts: MainFacts) -> MacForgetState? {
+    guard let paired = facts.pages.openedHere[mac.id] else {
+      return nil
+    }
+    let leaves = ForgetRule.endsVisit(mac, visit: facts.visit)
+    let remembered = RememberedMacPresenter.opened(
+      paired,
+      id: paired.openedRowID,
+      forgets: paired.rowID,
+      detail: paired.address ?? "",
+      looks: facts.looks
+    ) { shown in
+      let detail = SettingsWords.forgetOpenedDetail
+      return (MacWords.forgetQuestion(shown), leaves ? MainWords.leavesFirst(shown, then: detail) : detail)
+    }
+    return MacForgetState(title: MacWords.forgetAsking, confirm: MacWords.forget, mac: remembered)
   }
 
   private static func dot(_ dot: PanelMac.Dot) -> ViewerDot {

@@ -43,4 +43,11 @@ enum MainWords {
       comment: "Main window: the switch prompt's line; the name is the Mac open"
     )
   }
+
+  static func leavesFirst(_ open: String, then detail: String) -> String {
+    String(
+      localized: "You leave \(open) first. \(detail)",
+      comment: "Main window: under Forget's question for the Mac open here; its name, then what forgetting does"
+    )
+  }
 }

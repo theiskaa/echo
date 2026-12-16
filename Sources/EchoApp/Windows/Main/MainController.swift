@@ -143,6 +143,10 @@ final class MainController {
       edit(target, at: place)
     case .editor(let event):
       changeLook(event)
+    case .forget(.forgetOpened(let id)):
+      forgetOpened(id)
+    case .forget:
+      break
     }
   }
 
