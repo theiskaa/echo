@@ -21,7 +21,8 @@ extension Admission {
   /// - Returns: The shared Mac's own name.
   /// - Throws: ``LinkError/unreachable(_:)`` when a paired Mac's link ends before an answer, as its welcome comes at
   ///   once, so one that never comes is a link that went, or a Mac closing for an update; ``LinkError/refused(_:)``
-  ///   when another Mac's does, as when the shared Mac turns this one away at its door; ``LinkError/forgotten(_:)`` when the shared Mac knows this one but not the other way round;
+  ///   when another Mac's does, as when the shared Mac turns this one away at its door; ``LinkError/forgotten(_:)``
+  ///   when the shared Mac knows this one but not the other way round;
   ///   ``LinkError/declined(_:)`` when either person doesn't confirm; ``LinkError/inviteSpent(_:used:)`` when the
   ///   invite is good no more; ``LinkError/otherKey(_:)`` when the link's key isn't the invite's;
   ///   ``LinkError/otherVersion(newer:)`` and ``LinkError/garbled`` when the two can't talk.

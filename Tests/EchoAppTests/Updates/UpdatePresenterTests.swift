@@ -41,8 +41,9 @@ struct UpdatePresenterTests {
   @Test("VoiceOver reads a newer version's warning with it, and only the version when there is none")
   func warningSaid() throws {
     let warned = try #require(UpdatePresenter.card(.available(release), warning: "Studio needs this update too."))
-    #expect(warned.announcement?.hasPrefix(warned.line) == true)
-    #expect(warned.announcement?.contains("Studio needs this update too.") == true)
+    let said = try #require(warned.announcement)
+    #expect(said.hasPrefix(warned.line))
+    #expect(said.contains("Studio needs this update too."))
     let plain = try #require(UpdatePresenter.card(.available(release)))
     #expect(plain.announcement == plain.line)
   }
@@ -64,14 +65,15 @@ struct UpdatePresenterTests {
 
   @Test("however many Macs a warning names, its card fits the least window above a file's card")
   func warningFits() throws {
-    let paired = (1...30).map { index in
-      PairedMac(
-        name: "Studio \(index) of the design team upstairs",
-        address: "studio-\(index).local",
-        key: KeyHash(bytes: Data(repeating: UInt8(index), count: 32)),
-        mayConnectHere: false
-      )
-    }
+    let paired = Array(1...30)
+      .map { index in
+        PairedMac(
+          name: "Studio \(index) of the design team upstairs",
+          address: "studio-\(index).local",
+          key: KeyHash(bytes: Data(repeating: UInt8(index), count: 32)),
+          mayConnectHere: false
+        )
+      }
     let heard = Dictionary(uniqueKeysWithValues: paired.map { ($0.choiceID, 1) })
     let warning = UpdateWarning.line(wire: 3, paired: paired, looks: MacLooks(), heard: heard, current: 2)
     let state = try #require(UpdatePresenter.card(.available(release), warning: warning))
@@ -79,6 +81,7 @@ struct UpdatePresenterTests {
     let file = CGRect(x: window.maxX - CornerCardLayout.inset - 300, y: CornerCardLayout.inset, width: 300, height: 52)
     let room = CornerCardPlace.room(in: CornerCardPlace.area(in: window, above: file))
     let card = NSHostingController(rootView: CornerCard(state: state, primary: {}, cancel: {}))
-    #expect(card.sizeThatFits(in: room).height <= room.height)
+    let asked = card.sizeThatFits(in: room)
+    #expect(asked.height <= room.height)
   }
 }
