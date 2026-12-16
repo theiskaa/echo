@@ -368,7 +368,13 @@ public actor HostService {
     let fetchesHeld = await !fetches.isEmpty
     // Read after the waits above, with nothing between the check and closing.
     let busy = waiting != nil || exchanging != nil || current != nil || letIn > 0
-    let answer = IdleRule.answer(busy: busy, holding: dropsHeld || fetchesHeld, lastEnded: lastEnded, now: elapsed())
+    let answer = IdleRule.answer(
+      busy: busy,
+      holding: dropsHeld || fetchesHeld,
+      lastEnded: lastEnded,
+      stopsEnd: stopped.values.max().map { $0 + Self.stopHolds },
+      now: elapsed()
+    )
     if answer == .closed {
       sharingStops = true
       closedForUpdate = true

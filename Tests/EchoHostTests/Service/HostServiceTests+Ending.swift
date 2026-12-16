@@ -53,6 +53,25 @@ extension HostServiceTests {
     #expect(states.all.filter { $0.viewer != nil }.count == lettings)
   }
 
+  @Test("an update waits out a Stop still turning its Mac away, past the time a viewer tries to come back")
+  func updateWaitsOutStop() async throws {
+    let (service, store, clock, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.stopSession()
+    close()
+    await served
+    clock.advance(by: .seconds(125))
+    #expect(await service.closeIfIdle() == .retry(after: .seconds(25)))
+    clock.advance(by: .seconds(5))
+    #expect(await service.closeIfIdle() == .retry(after: .seconds(20)))
+    clock.advance(by: .seconds(20))
+    #expect(await service.closeIfIdle() == .closed)
+  }
+
   @Test("a Mac arriving once sharing closed for an update is turned away before a word, never told it was stopped")
   func arrivingWhileUpdating() async throws {
     let (service, store, _, states) = try make()
