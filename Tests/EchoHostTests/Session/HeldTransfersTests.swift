@@ -3,6 +3,7 @@ import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoHost
@@ -119,6 +120,31 @@ struct HeldTransfersTests {
     }
     await keeper.end(ticket, keeping: ("cut", offer))
     #expect(await taken?.held == "cut")
+  }
+
+  @Test("a resume whose session may no longer take it up as the hand-over comes leaves it held for the next")
+  func waitingResumeOfAnEndedSession() async throws {
+    let (waits, wait) = AsyncStream<Void>.makeStream()
+    let keeper = HeldTransfers<String>(
+      pause: { duration in
+        if duration == HeldTransfers<String>.settling {
+          wait.yield()
+        }
+        try await ManualClock.never(duration)
+      },
+      discard: { _ in }
+    )
+    let takes = Mutex(true)
+    let ticket = await keeper.begin(Self.viewer)
+    let offer = try Self.offer()
+    async let replaced = keeper.take(Self.viewer, offer: offer) { takes.withLock { $0 } }
+    for await _ in waits {
+      break
+    }
+    takes.withLock { $0 = false }
+    await keeper.end(ticket, keeping: ("cut", offer))
+    #expect(await replaced == nil)
+    #expect(await keeper.take(Self.viewer, offer: offer)?.held == "cut")
   }
 
   @Test("a resume waits for the hand-over no longer than it is given, then finds nothing")

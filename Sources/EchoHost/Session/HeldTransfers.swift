@@ -87,18 +87,25 @@ actor HeldTransfers<Held: Sendable> {
   }
 
   /// Takes up the transfer kept for this Mac when it began with this offer, waiting at most ``settling`` for one still
-  /// under way to be handed over.
+  /// under way to be handed over, however many times another resume took it up and handed it back meanwhile. Only
+  /// while `takes` says so as it is taken, asked here, so a resume of a session handed over while it waited leaves it
+  /// for the next.
   ///
   /// - Parameters:
   ///   - key: The Mac's key.
   ///   - offer: The offer the resume carries.
+  ///   - takes: Whether the resume's session may still take it up; always, unless said.
   /// - Returns: What was kept, now under way again, and the ticket its end is handed over with; nil when nothing that
-  ///   began with this offer is kept.
-  func take(_ key: KeyHash, offer: FileOffer) async -> (held: Held, ticket: Ticket)? {
+  ///   began with this offer is kept, or the session may no longer take it, when it stays kept.
+  func take(
+    _ key: KeyHash,
+    offer: FileOffer,
+    while takes: @Sendable () -> Bool = { true }
+  ) async -> (held: Held, ticket: Ticket)? {
     if slots[key]?.underWay == true {
       await settled(key)
     }
-    guard var slot = slots[key], !slot.underWay, let kept = slot.kept, kept.offer == offer else {
+    guard takes(), var slot = slots[key], !slot.underWay, let kept = slot.kept, kept.offer == offer else {
       return nil
     }
     kept.expiry.cancel()
@@ -168,31 +175,30 @@ actor HeldTransfers<Held: Sendable> {
     slots[key]?.kept = nil
   }
 
-  // Those waiting for the transfer under way to be handed over go on.
+  // Those waiting for the transfer under way to be handed over look again.
   private func settle(_ slot: inout Slot) {
     for waiting in slot.waiting.values {
-      waiting.finish()
+      waiting.yield()
     }
-    slot.waiting = [:]
   }
 
-  // Returns once the transfer under way for this Mac was handed over, or ``settling`` has passed.
+  // Returns once no transfer is under way for this Mac, or ``settling`` has passed since the wait began: one handed
+  // over and taken up again by another resume before this one looked is waited for again, within the same time.
   private func settled(_ key: KeyHash) async {
     let (settles, settle) = AsyncStream<Void>.makeStream()
     waiters += 1
     let waiter = waiters
     slots[key]?.waiting[waiter] = settle
     let pause = pause
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask {
-        for await _ in settles {}
-      }
-      group.addTask {
-        try? await pause(Self.settling)
-      }
-      await group.next()
-      group.cancelAll()
+    // Unstructured: the wait's time, which ends it, cancelled once it ends otherwise.
+    let deadline = Task {
+      try? await pause(Self.settling)
+      settle.finish()
     }
+    for await _ in settles where slots[key]?.underWay != true {
+      break
+    }
+    deadline.cancel()
     slots[key]?.waiting[waiter] = nil
   }
 

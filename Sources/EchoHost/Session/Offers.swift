@@ -264,7 +264,12 @@ actor Offers {
       Log.files.notice("A resume was left for the next session")
       return
     }
-    guard let (offered, ticket) = await keeper.take(viewer, offer: resume.offer) else {
+    guard let (offered, ticket) = await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
+    else {
+      guard gate.permits(.resumes) else {
+        Log.files.notice("A resume was left for the next session")
+        return
+      }
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
       return
