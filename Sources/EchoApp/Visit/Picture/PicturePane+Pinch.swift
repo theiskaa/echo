@@ -49,8 +49,11 @@ extension PicturePane {
     return StagePinch(anchor: anchor, from: value, laidOut: value, shown: value, at: point)
   }
 
-  // Where an event is, from the top left of what shows.
-  private func roomPoint(of event: NSEvent) -> CGPoint {
+  /// Where an event is, from the top left of what shows.
+  ///
+  /// - Parameter event: The event.
+  /// - Returns: Its point.
+  func roomPoint(of event: NSEvent) -> CGPoint {
     let clip = scroller.contentView
     let point = clip.convert(event.locationInWindow, from: nil)
     return CGPoint(x: point.x - clip.bounds.minX, y: clip.bounds.maxY - point.y)
@@ -72,6 +75,41 @@ extension PicturePane {
       movePinch(event.magnification, time: event.timestamp)
     case .ended, .cancelled:
       endPinch(time: event.timestamp)
+    default:
+      break
+    }
+  }
+
+  /// A step of a scroll that zooms the picture, as one with ⌘ while watching does (``ScrollRoute``): a trackpad's,
+  /// from its start to its end, zooms about the pointer as a pinch does, ``StageZoom/scrollStep`` points zooming by a
+  /// quarter, up zooming in, and settles where it ends, with no flick; each step of a mouse's wheel zooms there on the
+  /// settle spring, from where a zoom under way goes, ``StageZoom/lineStep`` points a line where it has no fine steps.
+  /// Either rests on Fit or 100% near one and never passes Fit or the most. The coast after a trackpad's lift zooms
+  /// nothing.
+  ///
+  /// - Parameter event: The scroll's step.
+  func scrollZoomed(_ event: NSEvent) {
+    guard event.momentumPhase.isEmpty else {
+      return
+    }
+    let factor = StageZoom.scrolled(event.scrollingDeltaY, lines: !event.hasPreciseScrollingDeltas)
+    switch event.phase {
+    case .began:
+      beginPinch(at: roomPoint(of: event), time: event.timestamp)
+      movePinch(factor - 1, time: event.timestamp)
+    case .changed:
+      if zooms.pinch == nil {
+        beginPinch(at: roomPoint(of: event), time: event.timestamp)
+      }
+      movePinch(factor - 1, time: event.timestamp)
+    case .ended, .cancelled:
+      letGo(speed: .zero)
+    case []:
+      guard event.scrollingDeltaY != 0, let fit = fitValue, let value = aimedValue else {
+        return
+      }
+      let target = StageZoom.landing(value * factor, fit: fit, restsBetween: true)
+      zoom(to: target, about: roomPoint(of: event))
     default:
       break
     }
@@ -114,10 +152,14 @@ extension PicturePane {
   ///
   /// - Parameter time: When.
   func endPinch(time: TimeInterval) {
-    guard let fit = fitValue, case .following(let pinch) = zooms.phase, let reading = zooms.pinch else {
+    letGo(speed: reduceMotion() ? .zero : zooms.pinch?.speed(liftedAt: time) ?? .zero)
+  }
+
+  // A zoom by hand let go at `speed`, in log zoom a second, is carried on by it to where it rests, and settles there.
+  private func letGo(speed: CGFloat) {
+    guard let fit = fitValue, case .following(let pinch) = zooms.phase, zooms.pinch != nil else {
       return
     }
-    let speed = reduceMotion() ? .zero : reading.speed(liftedAt: time)
     zooms.pinch = nil
     let landing = StageZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)

@@ -107,4 +107,22 @@ struct StageZoomTests {
     #expect(StageZoom.scrolled(StageZoom.scrollStep) < 1)
     #expect(abs(StageZoom.scrolled(30) * StageZoom.scrolled(-30) - 1) < 0.000_001)
   }
+
+  @Test("a scroll with ⌘ zooms by a quarter for 100 points up, or two of a wheel's lines")
+  func scrolledQuarter() {
+    #expect(abs(StageZoom.scrolled(-100) - 1.25) < 0.000_001)
+    #expect(abs(StageZoom.scrolled(-2, lines: true) - 1.25) < 0.000_001)
+    #expect(abs(StageZoom.scrolled(2, lines: true) - 0.8) < 0.000_001)
+  }
+
+  @Test("one notch of a wheel with ⌘ leaves Fit and 100%, so a notch at a time never sticks on a stop")
+  func notchClearsStops() {
+    let fit: CGFloat = 0.5
+    let fromFit = StageZoom.landing(fit * StageZoom.scrolled(-1, lines: true), fit: fit, restsBetween: true)
+    let fromActualIn = StageZoom.landing(StageZoom.scrolled(-1, lines: true), fit: fit, restsBetween: true)
+    let fromActualOut = StageZoom.landing(StageZoom.scrolled(1, lines: true), fit: fit, restsBetween: true)
+    #expect(fromFit != .fit)
+    #expect(fromActualIn != .zoomed(1))
+    #expect(fromActualOut != .zoomed(1))
+  }
 }
