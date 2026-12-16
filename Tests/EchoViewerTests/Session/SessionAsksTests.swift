@@ -24,14 +24,25 @@ struct SessionAsksTests {
     #expect(Self.told(&asks).isEmpty)
   }
 
-  @Test("only the newest viewport is told, once, and the same size asked again is told again")
+  @Test("only the newest viewport is told, once, and the same size asked again is told again, at its own number")
   func newestViewport() {
     var asks = SessionAsks()
     asks.resize(Self.small)
     asks.resize(Self.large)
     #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
+    #expect(asks.resize(Self.large) == 2)
+    #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
+  }
+
+  @Test("a viewport given again while it waits keeps its number, and one back to an earlier size gets a new one")
+  func sameAgain() {
+    var asks = SessionAsks()
+    asks.resize(Self.small)
+    #expect(asks.resize(Self.small) == 1)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 1)])
     asks.resize(Self.large)
-    #expect(Self.told(&asks) == [Self.numbered(Self.large, 3)])
+    #expect(asks.resize(Self.small) == 3)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 3)])
   }
 
   @Test("each viewport given is numbered one higher than the one before, which the Mac's start for it says")

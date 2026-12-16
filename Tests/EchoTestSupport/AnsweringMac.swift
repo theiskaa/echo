@@ -3,12 +3,13 @@ import EchoWire
 import Synchronization
 
 /// The Mac's side of a visit for a test that moves the viewer's clock far: it answers every probe, keeps the frame caps
-/// it is asked for, and answers on demand, returning once the viewer has read the answer. A session judges silence by
-/// the last answer it read, so a clock moved a step at a time, each step answered so, never looks silent to it.
-/// Only for a link nothing else reads the Mac's side of.
+/// and viewports it is asked for, and answers on demand, returning once the viewer has read the answer. A session
+/// judges silence by the last answer it read, so a clock moved a step at a time, each step answered so, never looks
+/// silent to it. Only for a link nothing else reads the Mac's side of.
 public final class AnsweringMac: Sendable {
   private struct State {
     var caps: [FrameCap] = []
+    var viewports: [Viewport] = []
     var heard: [UInt32: AsyncStream<Void>.Continuation] = [:]
     var next: UInt32 = 1_000_000
     var ended = false
@@ -27,6 +28,11 @@ public final class AnsweringMac: Sendable {
   /// The frame caps the viewer asked for, in order.
   public var caps: [FrameCap] {
     state.withLock { $0.caps }
+  }
+
+  /// The viewports the viewer told, in order.
+  public var viewports: [Viewport] {
+    state.withLock { $0.viewports }
   }
 
   /// Lets the paired viewer in as Studio, then answers from then on.
@@ -87,6 +93,8 @@ public final class AnsweringMac: Sendable {
           hear?.finish()
         case .frameCap(let cap):
           state.withLock { $0.caps.append(cap) }
+        case .viewport(let viewport):
+          state.withLock { $0.viewports.append(viewport) }
         default:
           break
         }

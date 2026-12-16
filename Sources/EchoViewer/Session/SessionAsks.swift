@@ -27,14 +27,23 @@ struct SessionAsks {
   /// How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
   var screenQuiet: Duration?
 
-  /// The window's size changed: the newest stands, numbered one higher than the one before.
+  /// The window's size changed: the newest stands, numbered one higher than the one before; the same viewport as the
+  /// last given, asked for again, as when its picture is slow to come, keeps that one's number, so its start, whenever
+  /// it comes, still answers it.
   ///
   /// - Parameter viewport: The display and the pixels the window now shows it in.
   /// - Returns: Its number, which the Mac's start for it says.
   @discardableResult
   mutating func resize(_ viewport: Viewport) -> UInt32 {
-    asked &+= 1
     var numbered = viewport
+    if let last = self.viewport ?? told {
+      numbered.ask = last.ask
+      if numbered == last {
+        self.viewport = last
+        return asked
+      }
+    }
+    asked &+= 1
     numbered.ask = asked
     self.viewport = numbered
     return asked
