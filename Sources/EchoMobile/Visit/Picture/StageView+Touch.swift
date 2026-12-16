@@ -95,10 +95,13 @@
       click(Click.primary, at: convert(here, to: canvas), ring: here)
     }
 
-    // What one finger that landed at `point` of the stage does: while Switch Apps is held, it steps the Mac's
-    // switcher; in Trackpad mode as its spot in the room says, with the pad as it shows then, and otherwise the slide's
-    // scroll, which as a tap clicks.
-    private func stroke(landedAt point: CGPoint) -> FingerStroke {
+    /// What one finger that landed at `point` of the stage does: while Switch Apps is held, it steps the Mac's
+    /// switcher; in Trackpad mode as its spot in the room says, with the pad as it shows then, and otherwise the
+    /// slide's scroll, which as a tap clicks.
+    ///
+    /// - Parameter point: Where it landed, on the stage.
+    /// - Returns: What its stroke does.
+    func stroke(landedAt point: CGPoint) -> FingerStroke {
       if pane?.input.keys.holdsSwitcher == true {
         return .switcher
       }
