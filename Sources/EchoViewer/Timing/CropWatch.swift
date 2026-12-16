@@ -1,10 +1,10 @@
 #if DEBUG
   import EchoWire
 
-  /// Times each new picture the shared Mac starts, for a debug build's log: from this device telling it the viewport, to
-  /// its start, to the new generation's first frame arriving, to that frame reaching the screen. The first frame can come
-  /// before the start does, on its own lane; a start that no viewport asked for, as after a key frame or a display's
-  /// change, has no ask. Only the newest generation is timed: one replaced before it showed says nothing.
+  /// Times each new picture the shared Mac starts, for a debug build's log: from this device telling it the viewport,
+  /// to its start, to the new generation's first frame arriving, to that frame reaching the screen. The first frame can
+  /// come before the start does, on its own lane; a start that no viewport asked for, as after a key frame or a
+  /// display's change, has no ask. Only the newest generation is timed: one replaced before it showed says nothing.
   struct CropWatch {
     // The newest picture started, and what is known of its way to the screen so far.
     private struct Start {

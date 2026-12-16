@@ -20,8 +20,8 @@ public actor ViewerSession {
 
   // One probe every 50 ms while connected: a Wi-Fi radio that idles between packets adds tens of milliseconds to the
   // next one (pings to a Mac on 2.4 GHz Wi-Fi: 869 ms average at one a second, 59 ms at twenty), so the trickle
-  // shortens every frame's and acknowledgement's wait, and keeps the clocks aligned. It is the fastest beat, which every
-  // session starts at.
+  // shortens every frame's and acknowledgement's wait, and keeps the clocks aligned. It is the fastest beat, which
+  // every session starts at.
   static let probeInterval = Duration.milliseconds(Int(Beat.fastest))
   // The stats overlay counts in whole seconds.
   static let statsInterval = Duration.seconds(1)

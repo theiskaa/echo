@@ -2,9 +2,9 @@ import EchoLink
 import EchoWire
 import Foundation
 
-// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats and the
-// log, from the one record kept of it. A key frame that arrives while frames wait to be decoded takes their place, so a
-// decoder that fell behind catches up at once.
+// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats and
+// the log, from the one record kept of it. A key frame that arrives while frames wait to be decoded takes their place,
+// so a decoder that fell behind catches up at once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
   // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it. Once the
