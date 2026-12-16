@@ -109,7 +109,7 @@ extension HostSession {
     for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
       let goes: @Sendable () -> Bool = { gate.goes(.offers, since: stops) }
-      // Offers made while the copy is read, as a drag, are newer than it, and stay.
+      // Offers made while the copy is read or walked, as a drag, are newer than it: they stay, and it isn't offered.
       let before = await offers.issued
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
@@ -132,7 +132,7 @@ extension HostSession {
           // Asked again after the walk, which may have been long: an offer names what was copied.
           let posting = posting
           let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
-          guard let message = await offers.stand(offered, while: stands) else {
+          guard let message = await offers.stand(offered, since: before, while: stands) else {
             continue
           }
           guard stands() else {

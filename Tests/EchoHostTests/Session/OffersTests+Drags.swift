@@ -114,6 +114,20 @@ extension OffersTests {
     }
   }
 
+  @Test("a copy still being read as a drag is offered isn't offered after it, so the drag stays to fetch")
+  func slowCopyAfterADrag() async throws {
+    let hands = FakeHands()
+    hands.readsHeld.withLock { $0.on = true }
+    try await session(copies: [Self.report, .files([URL(filePath: "/d/notes")])], hands: hands) { viewer in
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.readsHeld.withLock { $0.waiting.count } == 1 }
+      _ = try await Self.dragged([URL(filePath: "/d/notes/a.txt")], from: viewer, hands: hands)
+      hands.letRead()
+      // Copies are read one after another, so an offer of the first would come before the next's.
+      #expect(try await Self.offered(viewer).name == "notes")
+    }
+  }
+
   @Test("a drag under a press this Mac never posted, or one Echo let go of itself, is never offered")
   func dragNotUnderAPostedPress() async throws {
     let hands = FakeHands()
