@@ -33,6 +33,7 @@ extension HostSession {
         wires.gate.viewerLetGo()
       }
       var went = message
+      var lock = (locked: false, locks: 0)
       let posted = wires.gate.admit {
         guard freshness.admits(message, arrived: arrived) else {
           // A late paste leaves its text on the clipboard, as its ⌘V, late, isn't posted.
@@ -40,17 +41,18 @@ extension HostSession {
             return false
           }
           went = .clipboard(paste.text)
-          post(went, wires)
+          lock = post(went, wires)
           return true
         }
-        post(message, wires)
+        lock = post(message, wires)
         return true
       }
       guard let stops = posted else {
         continue
       }
-      if wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
-        wires.look.yield((found, stops))
+      // Input posting dropped, as the screen locked before the gate heard of it, moved no focus to look at.
+      if !lock.locked, wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
+        wires.look.yield((found, stops, lock.locks))
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {
@@ -190,13 +192,16 @@ extension HostSession {
     } while (try? await waits.pause(Self.recheck)) != nil && !Task.isCancelled
   }
 
-  // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again.
-  private func post(_ message: InputMessage, _ wires: Wires) {
+  // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again:
+  // whether the screen was locked as it went, which drops it, and how many times it had locked.
+  @discardableResult
+  private func post(_ message: InputMessage, _ wires: Wires) -> (locked: Bool, locks: Int) {
     posting.post(message)
     let lock = posting.lockState()
     if wires.repeatCheck.withLock({ $0.posted(message, locked: lock.locked, locks: lock.locks) }) {
       wires.checkRepeat.yield()
     }
+    return lock
   }
 
   /// The gate and the sound follow the lock at once, from the one reader of it, and the viewer is told in order

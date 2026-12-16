@@ -44,11 +44,31 @@ extension HostSessionFocusTests {
     let session = SessionFixture.made(host, hands: hands, on: clock)
     let wires = HostSession.Wires(gate: InputGate(true))
     wires.following.withLock { $0 = true }
-    wires.look.yield((.keys, wires.gate.stops))
+    wires.look.yield((.keys, wires.gate.stops, 0))
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await session.lookAtFocus(wires) }
       await clock.until(asleep: .milliseconds(100))
       wires.gate.close()
+      wires.look.finish()
+      clock.advance(by: .milliseconds(100))
+      await group.waitForAll()
+    }
+    #expect(hands.focusLooks.withLock { $0 }.isEmpty)
+    close()
+  }
+
+  @Test("a look at the focus is never made across a lock and an unlock posting heard as it waited, the gate not yet")
+  func lookAcrossPostingLock() async throws {
+    let (_, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
+    let (hands, clock) = (FakeHands(), ManualClock())
+    let session = SessionFixture.made(host, hands: hands, on: clock)
+    let wires = HostSession.Wires(gate: InputGate(true))
+    wires.following.withLock { $0 = true }
+    wires.look.yield((.keys, wires.gate.stops, 0))
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await session.lookAtFocus(wires) }
+      await clock.until(asleep: .milliseconds(100))
+      hands.lockState.withLock { $0 = (false, 1) }
       wires.look.finish()
       clock.advance(by: .milliseconds(100))
       await group.waitForAll()
@@ -71,7 +91,7 @@ extension HostSessionFocusTests {
     if onTheWay {
       hands.lookHop.withLock { $0 = { gate.close() } }
     }
-    wires.look.yield((.keys, gate.stops))
+    wires.look.yield((.keys, gate.stops, 0))
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await session.lookAtFocus(wires) }
       await clock.until(asleep: .milliseconds(100))

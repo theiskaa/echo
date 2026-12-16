@@ -117,18 +117,19 @@ extension HostSession {
 
   /// Each look at the focus waits for the input that brought it to be posted, behind whatever held it, as a drop, then
   /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at, and one made
-  /// once input stopped being taken since its input, as the session is handed over or across a lock and an unlock,
-  /// isn't made: asked as the wait ends, and again just before the look.
+  /// once input stopped being taken since its input, as the session is handed over or across a lock and an unlock, the
+  /// gate's or posting's own, isn't made: asked as the wait ends, and again just before the look.
   ///
   /// - Parameter wires: What the session's tasks share.
   func lookAtFocus(_ wires: Wires) async {
     let gate = wires.gate
-    for await (look, stops) in wires.looks {
+    let posting = posting
+    for await (look, stops, locks) in wires.looks {
       await posting.settled()
       guard (try? await waits.pause(Self.lookAfter)) != nil else {
         return
       }
-      let goes: @Sendable () -> Bool = { gate.goes(.keys, since: stops) }
+      let goes: @Sendable () -> Bool = { gate.goes(.keys, since: stops) && posting.lockState() == (false, locks) }
       if goes() {
         await posting.look(look, goes)
       }
