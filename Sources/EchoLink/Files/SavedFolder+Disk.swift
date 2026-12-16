@@ -30,6 +30,9 @@ extension SavedFolder {
       guard !taken(place) else {
         continue
       }
+      guard isFolder(folder) else {
+        return nil
+      }
       if (try? FileManager.default.moveItem(at: item, to: place)) != nil {
         return place
       }
@@ -43,8 +46,13 @@ extension SavedFolder {
   // Makes the folder when it isn't there, and says whether it is a folder itself: never a link to one elsewhere.
   private static func made(_ folder: URL) -> Bool {
     _ = try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let type = attributes(of: folder)?[.type] as? FileAttributeType
-    return type == .typeDirectory
+    return isFolder(folder)
+  }
+
+  // Whether a place is a folder itself, never a link to one: read again just before each move, so the folder made a
+  // link since it was made is never moved into.
+  private static func isFolder(_ place: URL) -> Bool {
+    attributes(of: place)?[.type] as? FileAttributeType == .typeDirectory
   }
 
   // Whether something is at a place, a link that leads nowhere too.

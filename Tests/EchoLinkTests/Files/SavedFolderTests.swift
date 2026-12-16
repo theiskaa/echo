@@ -54,7 +54,11 @@ struct SavedFolderTests {
     #expect(SavedFolder.named(".hidden") == "hidden")
     #expect(SavedFolder.named("  ") == "Mac")
     #expect(SavedFolder.named("") == "Mac")
-    for name in ["Studio", "Work/Home", "..", ".", "/", "../x", ".hidden", ""] {
+    #expect(SavedFolder.named(". ..") == "Mac")
+    #expect(SavedFolder.named(" . .Studio ") == "Studio")
+    #expect(SavedFolder.named("a/\u{301}b") == "a-\u{301}b")
+    #expect(SavedFolder.named(String(repeating: "a", count: 254) + " é") == String(repeating: "a", count: 254))
+    for name in ["Studio", "Work/Home", "..", ".", "/", "../x", ".hidden", "", ". ..", "/\u{301}", "\u{0}.."] {
       #expect(SavedFolder.isPlain(SavedFolder.named(name)), "\(name)")
     }
   }

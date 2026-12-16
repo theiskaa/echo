@@ -21,22 +21,24 @@ public enum SavedFolder {
       && !bytes.contains(UInt8(ascii: "/")) && !bytes.contains(0)
   }
 
-  /// The folder's name for a Mac's own: as the Mac is called, each `/`, `:` and NUL made a `-`, with no space at
-  /// either end and no dot at its start, so it is never hidden, `.` or `..`; cut to fit at a character; "Mac" when
-  /// nothing is left.
+  /// The folder's name for a Mac's own: as the Mac is called, each `/`, `:` and NUL made a `-`, scalar by scalar, so
+  /// a mark after one never hides it; with no space or dot at its start, so it is never hidden, `.` or `..`, and no
+  /// space at its end; cut to fit at a character; "Mac" when nothing plain is left.
   ///
   /// - Parameter mac: The Mac's name.
-  /// - Returns: The folder's name, always plain (``isPlain(_:)``).
+  /// - Returns: The folder's name, always plain (``isPlain(_:)``) and never starting with a dot.
   public static func named(_ mac: String) -> String {
-    var name = String(mac.map { "/:\0".contains($0) ? "-" : $0 })
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    while name.first == "." {
-      name.removeFirst()
+    var scalars = String.UnicodeScalarView(mac.unicodeScalars.map { "/:\0".unicodeScalars.contains($0) ? "-" : $0 })
+    while let first = scalars.first, first == "." || first.properties.isWhitespace {
+      scalars.removeFirst()
     }
-    name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    var name = String(scalars)
     while name.utf8.count > longest {
       name.removeLast()
     }
-    return name.isEmpty ? unnamed : name
+    while let last = name.unicodeScalars.last, last.properties.isWhitespace {
+      name.unicodeScalars.removeLast()
+    }
+    return isPlain(name) && !name.hasPrefix(".") ? name : unnamed
   }
 }
