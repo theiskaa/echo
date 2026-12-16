@@ -90,21 +90,6 @@ enum KeyRowFit {
       return room
     }
 
-    /// The keys a page shows whole while it rests at its start: every key where the middle doesn't scroll; else the
-    /// person's keys that fit, or the shortcut keys that fit before the pinned ones, and those.
-    ///
-    /// - Parameter swapped: Whether the shortcut keys stand in the middle.
-    /// - Returns: The keys, in order.
-    func shownWhole(swapped: Bool) -> [KeyRowKey] {
-      guard scrolls else {
-        return page(swapped: swapped)
-      }
-      guard swapped else {
-        return Array(middle.prefix(whole))
-      }
-      return Array(scrollingShortcuts.prefix(shortcutsRoom.whole)) + pinnedShortcuts
-    }
-
     /// The card the watching bar's glass turns into as the person takes control: the middle, where the row has one,
     /// else the right card (``KeyRowGlassID``).
     var widest: KeyRowGlassID {
@@ -250,83 +235,6 @@ enum KeyRowFit {
       right: cards.right,
       shortcuts: cards.shortcuts
     )
-  }
-
-  /// How many cells across a line of the panel of the Mac's commands holds at the row's width: as many of the least
-  /// as fit, one at least and ``KeyRowLayout/panelColumnsMost`` at most.
-  ///
-  /// - Parameters:
-  ///   - width: The panel's room across, as the row's.
-  ///   - key: A key's height, as scaled.
-  /// - Returns: How many.
-  static func panelColumns(width: CGFloat, key: CGFloat) -> Int {
-    let fits = (width - KeyRowLayout.padding * 2) / (Self.key(key) * KeyRowLayout.panelCellLeast)
-    return min(max(1, Int(fits.rounded(.down))), KeyRowLayout.panelColumnsMost)
-  }
-
-  /// A line of the panel of the Mac's commands, down: a symbol over a name over its keys.
-  ///
-  /// - Parameter key: A key's height, as scaled.
-  /// - Returns: Its height.
-  static func panelLine(key: CGFloat) -> CGFloat {
-    Self.key(key) * KeyRowLayout.panelLine
-  }
-
-  /// How tall the lines of the panel of the Mac's commands stand where they don't all fit in the room above the row,
-  /// as with many commands at a large text size: they scroll in what the room leaves under the panel's title. Less
-  /// than a line where the room can't hold the title and a line, when the title scrolls with them.
-  ///
-  /// - Parameters:
-  ///   - lines: How many lines the panel has.
-  ///   - key: A key's height, as scaled.
-  ///   - room: The most the panel may stand tall.
-  ///   - title: The title's height.
-  /// - Returns: The lines' height while they scroll; nil where they all fit.
-  static func panelScroll(lines: Int, key: CGFloat, room: CGFloat, title: CGFloat) -> CGFloat? {
-    let line = panelLine(key: key)
-    let left = room - title - KeyRowLayout.padding * 2
-    guard line * CGFloat(lines) > left else {
-      return nil
-    }
-    return max(left, .zero)
-  }
-
-  /// The panel of the Mac's commands, line by line, in the person's order: as few lines as its cells allow, the
-  /// commands shared among them so two lines differ by one at most, the longer first. Where a line holds three cells
-  /// or more, no command stands alone; at two, an odd count leaves one.
-  ///
-  /// - Parameters:
-  ///   - items: The commands, in order.
-  ///   - cells: The most cells a line holds, one at least.
-  /// - Returns: The lines.
-  static func lines<Item>(_ items: [Item], cells: Int) -> [[Item]] {
-    let count = (items.count + cells - 1) / cells
-    guard count > .zero else {
-      return []
-    }
-    let (across, longer) = items.count.quotientAndRemainder(dividingBy: count)
-    var lines: [[Item]] = []
-    var rest = items[...]
-    for line in 0..<count {
-      let length = across + (line < longer ? 1 : .zero)
-      lines.append(Array(rest.prefix(length)))
-      rest = rest.dropFirst(length)
-    }
-    return lines
-  }
-
-  /// A cell's width on the panel of the Mac's commands: the room inside its padding shared by its longest line's
-  /// cells, so on a phone they spread across it, never wider than the most a cell takes, nor narrower than a key's
-  /// cell.
-  ///
-  /// - Parameters:
-  ///   - width: The panel's room across, as the row's.
-  ///   - key: A key's height, as scaled.
-  ///   - lines: Its lines (``lines(_:cells:)``), the first as long as any.
-  /// - Returns: The width.
-  static func panelCell<Item>(width: CGFloat, key: CGFloat, lines: [[Item]]) -> CGFloat {
-    let shared = (width - KeyRowLayout.padding * 2) / CGFloat(max(lines.first?.count ?? 1, 1))
-    return max(min(shared, Self.key(key) * KeyRowLayout.panelCellMost), cell(key))
   }
 
   // The row whose cards fit with `spare` left: each cell takes its share where none grows past a key's height, which a

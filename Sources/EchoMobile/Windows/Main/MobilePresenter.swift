@@ -30,97 +30,31 @@ enum MobilePresenter {
   /// The window.
   ///
   /// - Parameters:
-  ///   - macs: The Macs listed, as found.
-  ///   - paired: The paired Macs, with the routes kept for each.
-  ///   - facts: What the Macs' pages say beyond their rows.
-  ///   - looks: The names shown.
-  ///   - editing: A Mac's name and icon while they are changed, from its row, its page or in Settings, if they are.
-  ///   - chosen: The row the person chose, if any.
-  ///   - looking: Whether a look is under way.
-  ///   - localNetworkOff: Whether the last look found Local Network off for Echo.
-  ///   - hasKey: Whether this device's key was read; without it nothing can be found or opened.
-  ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
-  ///     chosen and nothing stands on the page.
+  ///   - directory: The Macs listed and paired, what their pages say and the names shown, and what is read.
+  ///   - selection: What the person chose: the row, the page stepped aside to, the Mac changed, the scan sheet.
   ///   - visit: The visit as it shows, until it is left.
-  ///   - aside: The serial of the visit the person last stepped aside from to another page, if any.
-  ///   - shape: The size in pixels of the display the visit's picture shows, once known; at 100% the picture has its
-  ///     whole room whatever it is, and scrolls in it.
-  ///   - name: This device's name as typed, if it was; its field shows until this device first pairs.
-  ///   - ownName: What the Macs call this device until the person names it, which its field shows while empty.
-  ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
-  ///   - scan: What the window shows of scanning a Mac's code.
-  ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
-  ///   - columns: What the system's sidebar button, or the system laying the two out, last made of the list and the
-  ///     page while the window has room for both.
-  ///   - settings: Settings, while open.
-  ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
-  ///   - keys: The keys row, while it shows.
-  ///   - strip: The strip of typed text over the row, while this device holds text.
-  ///   - windowItems: What the bar's View menu holds after the controls, while there is a visit.
-  ///   - lift: How far the picture's card rises at Fit, clear of a keyboard.
-  ///   - footCover: How much of the picture's foot the keys row or a keyboard covers, which the notes stand above.
-  ///   - last: What the person last used on the picture, which the note and the hint talk to.
-  ///   - gestures: Help › Gestures, while open.
-  ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
-  ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
-  ///   - trackpadRoom: Whether the picture's room is laid out as a trackpad, watching or controlling.
-  ///   - settled: The visit's chrome as it last settled the picture's room (``SettledChrome``), which the watching bar
-  ///     goes by through a reconnect.
-  ///   - lesson: The trackpad lesson's step under way, while the person practises it on the trackpad.
-  ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
-  ///   - padLocked: Whether the drag lock holds the trackpad's button down, which the pad says in words.
-  ///   - padPlaces: The pad's corner as the person has it.
-  ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
-  ///   - zoomedPad: How far past Fit the zoom is while the trackpad stays under the picture; nil otherwise.
-  ///   - zoomMoves: Whether a zoom past Fit moves the picture now, by fingers or as it settles.
-  ///   - rowCards: The keys row's cards as taking control would show them, where the watching bar stands meanwhile.
-  ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
+  ///   - picture: What the stage knows of the visit's picture now.
+  ///   - overlays: What stands over the window and the picture: Settings, Help, the saving card, the keys row, the
+  ///     strip and the View menu's items.
+  ///   - preferences: This device's name, the pad's corner, the keys row's cards and how fingers point on each Mac.
   /// - Returns: What the window draws.
   static func state(
-    macs: [ListedMac],
-    paired: [PairedMac],
-    facts: PageFacts,
-    looks: MacLooks,
-    editing: MacEdit?,
-    chosen: Chosen?,
-    looking: Bool,
-    localNetworkOff: Bool,
-    hasKey: Bool,
-    pairedRead: Bool,
+    directory: DirectoryFacts,
+    selection: SelectionFacts,
     visit: VisitShown?,
-    aside: Int?,
-    shape: CGSize?,
-    name: String?,
-    ownName: String,
-    typed: String,
-    scan: ScanFacts = ScanFacts(),
-    front: MobileFront,
-    columns: MobileColumnsChoice,
-    settings: MobileSettingsState?,
-    lines: StageLines,
-    keys: KeyRowState?,
-    strip: TypingStripState?,
-    windowItems: WindowItemsState,
-    lift: CGFloat,
-    footCover: CGFloat,
-    last: LastInput?,
-    gestures: GestureListState?,
-    savingOpen: Bool,
-    between: Bool = false,
-    trackpadRoom: Bool = false,
-    settled: ViewerChromeState? = nil,
-    lesson: PadGesture? = nil,
-    padPresses: Int = 0,
-    padLocked: Bool = false,
-    padPlaces: PadPlacesState = PadPlacesState(),
-    shownHeight: CGFloat? = nil,
-    zoomedPad: ZoomedPad? = nil,
-    zoomMoves: Bool = false,
-    rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
-    picks: [String: TouchMode] = [:]
+    picture: PictureFacts,
+    overlays: OverlayFacts,
+    preferences: PreferenceFacts
   ) -> MobileMainState {
-    let naming = paired.isEmpty ? name ?? "" : nil
-    let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
+    let macs = directory.macs
+    let paired = directory.paired
+    let facts = directory.pages
+    let looks = directory.looks
+    let chosen = selection.chosen
+    let hasKey = directory.hasKey
+    let ownName = preferences.ownName
+    let naming = paired.isEmpty ? preferences.name ?? "" : nil
+    let editor = selection.editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
     // The visited Mac is found among the rows once, and its row and whether it is listed follow from it.
     let visited = visit?.listed(in: macs)
     let visitRow = visit?.row(of: visited)
@@ -133,14 +67,14 @@ enum MobilePresenter {
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
     // is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by: that visit shows
     // there, not on the first Mac's page.
-    let steppedAside = visit?.isSteppedAside(aside, chosen: chosen, visited: visited, in: macs) == true
+    let steppedAside = visit?.isSteppedAside(selection.aside, chosen: chosen, visited: visited, in: macs) == true
     let isOnStage = visit?.onStage == true && !steppedAside
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
     let unlisted = visit != nil && visited == nil
     let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
     // Until the paired Macs are read, as when iOS made the window again, no row is chosen: the first page shown is
     // the one the person chose.
-    let reading = hasKey && !pairedRead
+    let reading = hasKey && !directory.pairedRead
     let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs))
     var bar: HeaderState?
     var visitStage: MobileStageState?
@@ -149,7 +83,7 @@ enum MobilePresenter {
     let asked = !steppedAside && (visit?.typed == true || visit?.scanned == true || unlisted)
     if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
       (bar, visitStage) = Self.shown(page.0, page.1)
-      bar?.controls?.between = between
+      bar?.controls?.between = picture.between
     }
     let unpaired = rows.filter { $0.mac.pairedKey == nil }
       .map(\.row)
@@ -165,9 +99,9 @@ enum MobilePresenter {
       unpaired,
       routes: facts.routes,
       seenAs: seenAs,
-      camera: scan.camera,
-      localNetwork: localNetworkOff ? MobileWords.localNetworkOff : nil,
-      typed: typed,
+      camera: selection.scan.camera,
+      localNetwork: directory.localNetworkOff ? MobileWords.localNetworkOff : nil,
+      typed: selection.typed,
       here: facts.here
     )
     let stage: MobileStageState
@@ -189,14 +123,14 @@ enum MobilePresenter {
           facts: facts,
           opening: opening,
           visiting: visiting,
-          editor: settings == nil ? editor : nil
+          editor: overlays.settings == nil ? editor : nil
         ),
         naming: field
       )
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
         shown.page.note = nil
         shown.away = AwayNoteState(
-          text: MobileWords.noRouteAway(row.name, scans: scan.camera != nil),
+          text: MobileWords.noRouteAway(row.name, scans: selection.scan.camera != nil),
           addByName: MobileWords.addByName
         )
       }
@@ -209,7 +143,7 @@ enum MobilePresenter {
             opened: shared.opened,
             address: shared.address,
             reachedAt: shared.reachedAt,
-            pointing: MobileSettingsPresenter.pointingMenu(picked: picks[known.id])
+            pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[known.id])
           )
         }
         shown.links = MacLinksState(rename: MobileWords.rename, forget: MacWords.forget, mac: known)
@@ -228,8 +162,8 @@ enum MobilePresenter {
         visitRow: visitRow,
         facts: facts,
         hasPaired: !paired.isEmpty,
-        looking: looking,
-        read: hasKey && pairedRead,
+        looking: directory.looking,
+        read: hasKey && directory.pairedRead,
         menu: MacRowMenuState(
           rename: MobileWords.rename,
           details: HomeWords.details,
@@ -237,42 +171,23 @@ enum MobilePresenter {
           macs: remembered
         ),
         editor: editor,
-        camera: scan.camera
+        camera: selection.scan.camera
       ),
       selected: selected,
       stage: stage,
       bar: bar,
-      picture: visit.map { shown in
-        picture(
-          shown,
-          shape: shown.chrome.scale == .fit ? shape : nil,
-          lines: lines,
-          lift: lift,
-          cover: footCover,
-          last: last,
-          trackpadRoom: trackpadRoom,
-          settled: settled,
-          lesson: lesson,
-          padPresses: padPresses,
-          padLocked: padLocked,
-          padPlaces: padPlaces,
-          shownHeight: shown.chrome.scale == .fit ? nil : shownHeight,
-          zoomedPad: shown.chrome.scale == .fit ? nil : zoomedPad,
-          zoomMoves: zoomMoves,
-          rowCards: rowCards
-        )
-      },
+      picture: visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) },
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
-      front: hasKey ? front : .page,
-      columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
-      settings: settings,
-      keys: stage == .picture ? keys : nil,
-      strip: stage == .picture ? strip : nil,
-      windowItems: visit == nil ? nil : windowItems,
-      gestures: gestures,
-      savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
-      scan: scan.isUp ? scanSheet(scan, page: adding, visit: visit, here: facts.here) : nil
+      front: hasKey ? selection.front : .page,
+      columns: selection.columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
+      settings: overlays.settings,
+      keys: stage == .picture ? overlays.keys : nil,
+      strip: stage == .picture ? overlays.strip : nil,
+      windowItems: visit == nil ? nil : overlays.windowItems,
+      gestures: overlays.gestures,
+      savingCard: overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
+      scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil
     )
   }
 
@@ -398,96 +313,6 @@ enum MobilePresenter {
     header.leave = cancel.title
     message.secondary = nil
     return (header, .connecting(message))
-  }
-
-  // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
-  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of a keyboard. The note
-  // names keys only once a hardware keyboard or pointer was used: till then, as when Take Control on the card began
-  // control, it speaks to a finger.
-  private static func picture(
-    _ visit: VisitShown,
-    shape: CGSize?,
-    lines: StageLines,
-    lift: CGFloat,
-    cover: CGFloat,
-    last: LastInput?,
-    trackpadRoom: Bool,
-    settled: ViewerChromeState?,
-    lesson: PadGesture?,
-    padPresses: Int,
-    padLocked: Bool,
-    padPlaces: PadPlacesState,
-    shownHeight: CGFloat?,
-    zoomedPad: ZoomedPad?,
-    zoomMoves: Bool,
-    rowCards: KeyRowCards
-  ) -> MobilePictureState {
-    var chrome = visit.chrome
-    let practising = trackpadRoom && lesson != nil
-    if lines.gestureTip {
-      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
-    } else if practising {
-      chrome.controlNote = ControlNote(lead: MobileWords.lessonNote(chrome.name), keys: nil, tail: nil)
-    } else if last != .keyOrClick {
-      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
-    }
-    let watching = watchingBar(visit, settled: settled, last: last, cards: rowCards)
-    var picture = MobilePictureState(
-      shape: shape,
-      chrome: chrome,
-      showsControlNote: lines.noteShown || lines.gestureTip,
-      hint: hint(visit, lines: lines, card: watching != nil),
-      lift: lift,
-      footCover: cover
-    )
-    picture.trackpadRoom = trackpadRoom
-    picture.lesson = practising ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
-    picture.padPresses = padPresses
-    picture.padPlaces = padPlaces
-    picture.padNote = padLocked ? MobileWords.dragLocked : nil
-    picture.shownHeight = shownHeight
-    picture.zoomedPad = zoomedPad
-    picture.zoomMoves = zoomMoves
-    picture.watching = watching
-    return picture
-  }
-
-  // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
-  // shows: that touches stay here, and Take Control at the thumb, with the control shortcut beside it once a hardware
-  // keyboard or pointer was used, standing where the row's cards will.
-  private static func watchingBar(
-    _ visit: VisitShown,
-    settled: ViewerChromeState?,
-    last: LastInput?,
-    cards: KeyRowCards
-  ) -> WatchingBarState? {
-    guard let chrome = SettledChrome.room(visit.chrome, settled: settled), visit.onStage, chrome.hasPicture,
-      chrome.canControl, chrome.chosen == .watching
-    else {
-      return nil
-    }
-    return WatchingBarState(
-      note: MobileWords.touchesStay,
-      take: MobileWords.takeControl,
-      keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
-      cards: cards
-    )
-  }
-
-  // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
-  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching bar says it in
-  // the hint's place while it shows, and once control began no line says how to take it.
-  private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
-    guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
-      return nil
-    }
-    if let line = lines.switchLine {
-      hint.keys = line.keys
-      hint.words = line.words(on: visit.chrome.name)
-    } else if card || visit.chrome.chosen != .watching {
-      return nil
-    }
-    return hint
   }
 
   // The visit's stage as iOS draws it.

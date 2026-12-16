@@ -20,21 +20,27 @@ struct PadStand: View {
   @Environment(\.livePinch) private var pinch
 
   var body: some View {
-    if let pad = pinching ?? deck {
+    if let pad = shown {
       TrackpadSurface(presses: presses, places: places)
         .frame(width: pad.width, height: pad.height)
         .offset(x: pad.minX, y: pad.minY)
     }
   }
 
-  // The pad where a moving pinch stands it, nil inside where it leaves no room; nil while none moves.
-  private var pinching: CGRect?? {
+  // The pad as it shows: where a moving pinch splits the room, which may leave it no room; where no pinch moves, or
+  // the room has no split for one, where the state stands it.
+  private var shown: CGRect? {
+    guard let split = pinching else {
+      return deck
+    }
+    return split.pad
+  }
+
+  // The room as a moving pinch splits it; nil while none moves, and where the room has no pad at Fit to split.
+  private var pinching: (picture: CGRect, pad: CGRect?)? {
     guard let zoom = pinch?.zoom, let display else {
       return nil
     }
-    guard let split = PadRoom.split(in: room, display: display, zoom: zoom, cover: cover) else {
-      return nil
-    }
-    return .some(split.pad)
+    return PadRoom.split(in: room, display: display, zoom: zoom, cover: cover)
   }
 }

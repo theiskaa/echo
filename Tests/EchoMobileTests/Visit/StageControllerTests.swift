@@ -607,6 +607,29 @@ struct StageControllerTests {
     #expect(input.lesson == nil)
   }
 
+  @Test("the picture's facts carry the lesson's step only while the pad practises it, and the room as laid out")
+  func pictureFactsLesson() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (pane, input) = (stage.pane, stage.pane.input)
+    _ = controlling(stage)
+    #expect(pane.pictureFacts.lesson == nil)
+    #expect(!pane.pictureFacts.trackpadRoom)
+    input.touchMode = .trackpad
+    await eventually { input.lessonStep != nil }
+    let facts = pane.pictureFacts
+    #expect(facts.trackpadRoom)
+    #expect(input.practising)
+    #expect(facts.lesson == .move)
+    // Watching, the lesson's step stays, but the pad takes no fingers, so it isn't practised.
+    input.draw(.studio(.watching))
+    #expect(input.lessonStep == .move)
+    #expect(!input.practising)
+    #expect(pane.pictureFacts.lesson == nil)
+    #expect(facts.shape == pane.shape)
+    #expect(facts.lines == pane.lines)
+    #expect(facts.footCover == pane.covered.bottom)
+  }
+
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }

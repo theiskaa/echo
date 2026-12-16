@@ -20,7 +20,6 @@ struct KeyRow<Strip: View>: View {
   let strip: Strip?
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
   // Whether a finger holds the arrows' joystick, as it says.
   @State private var arrowsHeld = false
   // The strip's height, as it last laid out.
@@ -192,37 +191,13 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  // A key on a card; All Keys opens the list of every key from itself.
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
-    if let cap = state.caps([key])
-      .first
-    {
-      face(cap, width: width)
-        .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
-        .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
-        .modifier(KeyRowDot(shows: key == .more && state.marksMore))
-    }
-  }
-
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat) -> some View {
-    switch cap.face {
-    case .arrows:
-      ArrowJoystickFace(
-        cap: cap,
-        width: width,
-        height: side,
-        lit: beat?.lit,
-        send: send
-      )
-    case .word, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(cap: cap, width: width, height: side, send: send)
-    }
+  // A key on a card.
+  private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
+    KeyRowFixedKey(state: state, key: key, width: width, height: side, arrowsHeld: arrowsHeld, send: send)
   }
 
   private var panelMotion: AnyTransition {
-    let fade = AnyTransition(OpacityTransition())
-    return reduceMotion
-      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.panelScale, anchor: .bottom)))
+    .keyRowPanel(from: .bottom, reduceMotion: reduceMotion)
   }
 
   private var side: CGFloat {

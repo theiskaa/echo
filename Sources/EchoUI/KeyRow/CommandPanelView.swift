@@ -2,11 +2,11 @@ import SwiftUI
 
 /// The panel of the Mac's commands over the pad while ⌘ is held, as iPadOS shows a keyboard's shortcuts while ⌘ is
 /// held: its title and Close, then each command on a tile, its symbol over its name over its keys, in balanced lines of
-/// equal cells on glass of its own (``KeyRowFit/lines(_:cells:)``), across a phone's row and no wider than its cells on
+/// equal cells on glass of its own (``CommandPanelLayout``), across a phone's row and no wider than its cells on
 /// a wide one. The command under the finger that opened it is lit in the accent, and a tap on any chooses it. Each tile
 /// tells where it stands in the row's room, so the command under the finger can be found. VoiceOver reads each as a
 /// button, its keys after its name, and its escape closes the panel. Where its lines don't all fit in the room above
-/// the row, as with every command on at a large text size, they scroll under the title (``KeyRowFit``), and only the
+/// the row, as with every command on at a large text size, they scroll under the title, and only the
 /// part of a tile in sight is told, so a finger sliding past the panel's top never chooses a command scrolled out of
 /// it.
 struct CommandPanelView: View {
@@ -28,29 +28,25 @@ struct CommandPanelView: View {
   @State private var inSight: CGRect?
 
   var body: some View {
-    let lines = KeyRowFit.lines(state.items, cells: KeyRowFit.panelColumns(width: width, key: key))
-    let cell = KeyRowFit.panelCell(width: width, key: key, lines: lines)
-    let scroll = KeyRowFit.panelScroll(lines: lines.count, key: key, room: room, title: titleHeight)
-    // Where the room can't hold the title and a line of commands, the title scrolls with them.
-    let whole = scroll.map { $0 < KeyRowFit.panelLine(key: key) } ?? false
-    let reach = told(scrolls: scroll != nil)
+    let layout = CommandPanelLayout(state.items, width: width, key: key, room: room, title: titleHeight)
+    let reach = layout.told(laidOut, inSight: inSight)
     Group {
-      if whole {
-        scrolling(height: max(room - KeyRowLayout.padding * 2, .zero)) {
+      if case .all(let height) = layout.scrolling {
+        scrolling(height: height) {
           VStack(alignment: .leading, spacing: .zero) {
-            title(lines, cell: cell)
-            tiles(lines, cell: cell)
+            title(layout)
+            tiles(layout)
           }
         }
       } else {
         VStack(alignment: .leading, spacing: .zero) {
-          title(lines, cell: cell)
-          if let scroll {
-            scrolling(height: scroll) {
-              tiles(lines, cell: cell)
+          title(layout)
+          if case .lines(let height) = layout.scrolling {
+            scrolling(height: height) {
+              tiles(layout)
             }
           } else {
-            tiles(lines, cell: cell)
+            tiles(layout)
           }
         }
       }
@@ -67,25 +63,10 @@ struct CommandPanelView: View {
     .accessibilityAction(.escape) { send(.closeCommands) }
   }
 
-  // Where each tile stands, told to the row: all of each while nothing scrolls; while it scrolls, the part of each in
-  // sight, none for a tile scrolled out of it, and none at all until where it shows is known.
-  private func told(scrolls: Bool) -> [MacCommand: CGRect] {
-    guard scrolls else {
-      return laidOut
-    }
-    guard let inSight else {
-      return [:]
-    }
-    return laidOut.compactMapValues { frame in
-      let part = frame.intersection(inSight)
-      return part.isEmpty ? nil : part
-    }
-  }
-
   // The title, measured, as wide as the longest line.
-  private func title(_ lines: [[CommandPanelState.Item]], cell: CGFloat) -> some View {
+  private func title(_ layout: CommandPanelLayout) -> some View {
     title
-      .frame(width: cell * CGFloat(lines.first?.count ?? .zero))
+      .frame(width: layout.width)
       .onGeometryChange(for: CGFloat.self) { proxy in
         proxy.size.height
       } action: { height in
@@ -109,13 +90,13 @@ struct CommandPanelView: View {
   }
 
   // The commands, line by line, on cells of one width.
-  private func tiles(_ lines: [[CommandPanelState.Item]], cell: CGFloat) -> some View {
+  private func tiles(_ layout: CommandPanelLayout) -> some View {
     VStack(alignment: .leading, spacing: .zero) {
-      ForEach(lines.indices, id: \.self) { index in
+      ForEach(layout.lines.indices, id: \.self) { index in
         HStack(spacing: .zero) {
-          ForEach(lines[index]) { item in
+          ForEach(layout.lines[index]) { item in
             tile(item)
-              .frame(width: cell, height: KeyRowFit.panelLine(key: key))
+              .frame(width: layout.cell, height: layout.line)
           }
         }
       }
