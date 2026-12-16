@@ -83,14 +83,21 @@ package enum StageZoom: Equatable {
   ///   - value: Where it was let go.
   ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
   ///   - fit: The room's Fit, as a size.
+  ///   - restsBetween: Whether, where Fit and 100% are so near their windows overlap, a zoom outside both rests where
+  ///     it is, as on a Mac, rather than on the nearer of the two.
   /// - Returns: The zoom it comes to rest at.
-  package static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> StageZoom {
+  package static func landing(
+    _ value: CGFloat,
+    speed: CGFloat = .zero,
+    fit: CGFloat,
+    restsBetween: Bool = false
+  ) -> StageZoom {
     guard speed > quickIn, value > 0 else {
       return .fit
     }
     let carried = min(max(speed * carry, -flickMost), flickMost)
     let rest = min(max(value * exp(carried), fit), top(fit: fit))
-    return StageZoom(stop(rest, fit: fit) ?? rest, fit: fit)
+    return StageZoom(stop(rest, fit: fit, restsBetween: restsBetween) ?? rest, fit: fit)
   }
 
   /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
@@ -158,16 +165,18 @@ package enum StageZoom: Equatable {
     return StageZoom(nearest ?? min(max(next, fit), top), fit: fit)
   }
 
-  // The stop a size settles on, if any: Fit and 100%, each within its window; where their windows would overlap, the
-  // nearer of the two, split at their geometric middle; Fit alone where it is past 100%.
-  private static func stop(_ value: CGFloat, fit: CGFloat) -> CGFloat? {
+  // The stop a size settles on, if any: Fit and 100%, each within its window, the nearer where both are; where their
+  // windows would overlap, unless a zoom between rests, the nearer of the two whatever the size, split at their
+  // geometric middle; Fit alone where it is past 100%.
+  private static func stop(_ value: CGFloat, fit: CGFloat, restsBetween: Bool) -> CGFloat? {
     guard fit < 1 else {
       return abs(log(value / fit)) <= window ? fit : nil
     }
-    if log(1 / fit) < 2 * window {
+    if !restsBetween, log(1 / fit) < 2 * window {
       return value < sqrt(fit) ? fit : 1
     }
-    return [fit, 1].first { abs(log(value / $0)) <= window }
+    let near = [fit, 1].filter { abs(log(value / $0)) <= window }
+    return near.min { abs(log(value / $0)) < abs(log(value / $1)) }
   }
 
   /// The most in a room whose Fit is `fit`: the most, or Fit where Fit is already more, as for a small Mac on a large
