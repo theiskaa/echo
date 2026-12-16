@@ -59,12 +59,17 @@ extension PicturePane {
     if laysOutFit {
       zooms.ask(shown: nil, zoom: .zero, picture: picture.pixels)
     } else {
-      guard zooms.phase.isIdle, let value = zooms.laidOut else {
+      guard !zoomHoldsViewport, let value = zooms.laidOut else {
         return
       }
       zooms.ask(shown: shownPart?.rect, zoom: value, picture: wholePixels)
     }
     tellAsked()
+  }
+
+  /// Whether a pinch or a settle moves the zoom, so the viewport waits to be told until it rests.
+  var zoomHoldsViewport: Bool {
+    !laysOutFit && !zooms.phase.isIdle
   }
 
   /// Tells the other Mac what is asked of the display shown now, if it is to be told now.

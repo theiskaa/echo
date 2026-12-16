@@ -188,6 +188,20 @@ final class PicturePlacingTests {
     #expect(noPictures == 0)
   }
 
+  @Test("while a pinch moves the zoom, a wait for the first picture spends no try, as the viewport waits to be told")
+  func pinchHoldsRetries() async throws {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    #expect(await pane.started(generation(3, region: try Self.part(1000))))
+    pane.beginPinch(at: CGPoint(x: 400, y: 300), time: 0)
+    pane.movePinch(1, time: 1)
+    for _ in 0...PicturePlacing.firstPictureTries {
+      await waitOut()
+    }
+    await clock.untilSleeping()
+    #expect(noPictures == 0)
+  }
+
   @Test("neither still nor the layer shows before the window is left out, though both stills hold a picture")
   func stillsWaitForLeftOut() async throws {
     let (pane, leaveOut) = pane()

@@ -204,7 +204,10 @@ final class PicturePane: NSView {
       self?.askForPicture()
     }
     placing.isHeld = { [weak self] in
-      self?.report.isHeld ?? false
+      guard let self else {
+        return false
+      }
+      return report.isHeld || zoomHoldsViewport
     }
     placing.noPicture = { [events] in
       events.noPicture()
