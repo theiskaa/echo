@@ -281,10 +281,12 @@ extension Visit {
     let serial = state.opened?.serial
     // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
     // so a quick answer can't land before it, and only while the visit and the session asked are still the ones on
-    // screen.
+    // screen, and its picture still shows: not once the visit ended, by itself or left.
     pictureAsked = Task { [weak self, session] in
       await session?.retryPicture()
-      guard let self, let session, self.session === session, let serial, state.isCurrent(serial) else {
+      guard let self, let session, self.session === session, let serial, state.isCurrent(serial),
+        state.watched != nil
+      else {
         return
       }
       front.surface.askForPicture()
