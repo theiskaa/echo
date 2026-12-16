@@ -114,6 +114,26 @@ final class InputPosterBoundsTests {
     #expect(events.all == ["move 500 500", "began 500 500", "ended 500 500"])
   }
 
+  @Test("a release at the place shown while its display is away keeps where the viewer let go, for a scroll once back")
+  func releasedWhileAway() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+    poster.show(1)
+    poster.post(try Self.primary(down: true, at: 32768))
+    await settle(poster)
+    screen.record(.null)
+    poster.post(try Self.primary(down: false, at: 16384))
+    await settle(poster)
+    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+    poster.post(.scroll(Self.scroll(.began)))
+    poster.post(.scroll(Self.scroll(.ended)))
+    await settle(poster)
+    poster.finish()
+    await working
+    #expect(events.all == ["began 250 250", "ended 250 250"])
+  }
+
   // Waits until everything posted so far has had its turn, as an empty drop off every display goes after it.
   private func settle(_ poster: InputPoster) async {
     _ = await poster.drop([], at: CGPoint(x: -1, y: -1))
@@ -137,6 +157,12 @@ final class InputPosterBoundsTests {
       }
     )
     return try #require(poster)
+  }
+
+  // The primary button going down or up at a point across and down the display, aimed at the place shown.
+  private static func primary(down: Bool, at position: UInt16) throws -> InputMessage {
+    InputMessage.click(try #require(Click(button: Click.primary, down: down, count: 1, x: position, y: position)))
+      .placed(0)
   }
 
   private static func scroll(_ phase: ScrollPhase) -> Scroll {

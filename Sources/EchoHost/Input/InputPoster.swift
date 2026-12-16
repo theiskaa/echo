@@ -397,7 +397,8 @@ actor InputPoster {
         return
       }
       at = point
-      if mapped != nil {
+      // A release at the place shown is where the viewer's pointer is now, even when it comes up at the last point.
+      if mapped != nil || message.place == place {
         aim = (click.x, click.y)
       }
       state.note(message)
