@@ -4,9 +4,10 @@ import SwiftUI
 public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
-  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
-  /// and narrow enough that the standard row's ten keys fit whole on an upright iPhone, 377 pt across inside its
-  /// insets on the narrowest. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too.
+  /// The standard row takes eleven cells, its middle holding room for the eight shortcut keys with More at its end,
+  /// then the arrows and the Keyboard key, so it fits whole from 410 pt across and its middle scrolls on an upright
+  /// iPhone narrower than that. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
   /// own, round its ``highlight``.
   static let cell: CGFloat = 36
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds

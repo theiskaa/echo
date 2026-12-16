@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One of the other Macs in the sidebar, as the panel lists it, on a pill row; selected while its page shows. A
-/// double-click or Rename in its menu renames it in place; Edit Name and Icon… opens the editor beside it.
+/// double-click or Rename in its menu renames it in place; Edit Name and Icon… opens the editor beside it; Forget…,
+/// under them for a Mac opened from this device, asks first, as Settings does.
 struct SidebarMacRow: View {
   let mac: PanelMac
   let isSelected: Bool
@@ -9,15 +10,24 @@ struct SidebarMacRow: View {
   /// "Rename" and "Edit Name and Icon…", in its menu.
   let rename: String
   let editLook: String
+  /// Forget… in its menu, for a Mac opened from this device; nil for none.
+  var forget: MacForgetState?
   let send: (MainEvent) -> Void
+  // The Mac Forget… was chosen for, while its question is up.
+  @State private var forgetting: RememberedMac?
 
   var body: some View {
     row
       .contextMenu {
         Button(rename) { send(.edit(target, .inPlace)) }
         Button(editLook) { send(.edit(target, .onRow)) }
+        if let forget {
+          Divider()
+          Button(forget.title, role: .destructive) { forgetting = forget.mac }
+        }
       }
       .macEditor(editor, for: target, at: .onRow, arrowEdge: .trailing) { send(.editor($0)) }
+      .forgetQuestion($forgetting, forget: forget?.confirm ?? "") { send(.forget($0)) }
   }
 
   @ViewBuilder private var row: some View {
@@ -71,7 +81,8 @@ struct SidebarMacRow: View {
           isSelected: sidebar.selected == .mac(mac.id),
           editor: sidebar.editor,
           rename: sidebar.rename,
-          editLook: sidebar.editLook
+          editLook: sidebar.editLook,
+          forget: sidebar.forgets[mac.id]
         ) { _ in }
       }
     }
@@ -89,7 +100,8 @@ struct SidebarMacRow: View {
           isSelected: mac.id == "studio",
           editor: nil,
           rename: sidebar.rename,
-          editLook: sidebar.editLook
+          editLook: sidebar.editLook,
+          forget: sidebar.forgets[mac.id]
         ) { _ in }
       }
     }

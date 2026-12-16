@@ -1,0 +1,87 @@
+import EchoFront
+import EchoUI
+
+/// The visit's picture on iOS, from the visit and what the stage knows of it (``PictureFacts``): the shape it stands
+/// in, only at Fit; what the Mac's window draws over its own, with the control note while it shows, or the gesture tip
+/// or the lesson's note in its place; the line at its foot; how far it rises clear of a keyboard; the trackpad's
+/// room, lesson and pad; the zoom past Fit; and the watching bar in the keys row's place. Pure.
+enum MobilePicturePresenter {
+  /// The picture.
+  ///
+  /// - Parameters:
+  ///   - visit: The visit as it shows.
+  ///   - facts: What the stage knows of its picture now.
+  ///   - preferences: The pad's corner and the keys row's cards as the person has them.
+  /// - Returns: What the picture draws.
+  static func state(_ visit: VisitShown, facts: PictureFacts, preferences: PreferenceFacts) -> MobilePictureState {
+    let fit = visit.chrome.scale == .fit
+    // The note names keys only once a hardware keyboard or pointer was used: till then, as when Take Control on the
+    // card began control, it speaks to a finger.
+    var chrome = visit.chrome
+    let practising = facts.trackpadRoom && facts.lesson != nil
+    if facts.lines.gestureTip {
+      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
+    } else if practising {
+      chrome.controlNote = ControlNote(lead: MobileWords.lessonNote(chrome.name), keys: nil, tail: nil)
+    } else if facts.last != .keyOrClick {
+      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
+    }
+    let watching = watchingBar(visit, settled: facts.settled, last: facts.last, cards: preferences.rowCards)
+    var picture = MobilePictureState(
+      shape: fit ? facts.shape : nil,
+      chrome: chrome,
+      showsControlNote: facts.lines.noteShown || facts.lines.gestureTip,
+      hint: hint(visit, lines: facts.lines, card: watching != nil),
+      lift: facts.lift,
+      footCover: facts.footCover
+    )
+    picture.trackpadRoom = facts.trackpadRoom
+    picture.lesson = practising ? facts.lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
+    picture.padPresses = facts.padPresses
+    picture.padPlaces = preferences.padPlaces
+    picture.padNote = facts.padLocked ? MobileWords.dragLocked : nil
+    picture.shownHeight = fit ? nil : facts.shownHeight
+    picture.zoomedPad = fit ? nil : facts.zoomedPad
+    picture.zoomMoves = facts.zoomMoves
+    picture.watching = watching
+    return picture
+  }
+
+  // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
+  // shows: that touches stay here, and Take Control at the thumb, with the control shortcut beside it once a hardware
+  // keyboard or pointer was used, standing where the row's cards will.
+  private static func watchingBar(
+    _ visit: VisitShown,
+    settled: ViewerChromeState?,
+    last: LastInput?,
+    cards: KeyRowCards
+  ) -> WatchingBarState? {
+    guard let chrome = SettledChrome.room(visit.chrome, settled: settled), visit.onStage, chrome.hasPicture,
+      chrome.canControl, chrome.chosen == .watching
+    else {
+      return nil
+    }
+    return WatchingBarState(
+      note: MobileWords.touchesStay,
+      take: MobileWords.takeControl,
+      keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
+      cards: cards
+    )
+  }
+
+  // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
+  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching bar says it in
+  // the hint's place while it shows, and once control began no line says how to take it.
+  private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
+    guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
+      return nil
+    }
+    if let line = lines.switchLine {
+      hint.keys = line.keys
+      hint.words = line.words(on: visit.chrome.name)
+    } else if card || visit.chrome.chosen != .watching {
+      return nil
+    }
+    return hint
+  }
+}

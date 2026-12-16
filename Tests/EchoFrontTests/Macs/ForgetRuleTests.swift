@@ -51,4 +51,81 @@ struct ForgetRuleTests {
     let none = ForgetRule(extras: [])
     #expect(none.cleared(work).isEmpty)
   }
+
+  @Test("forgetting the Mac a visit is open to ends the visit first, but not another Mac, nor once it ended")
+  func endsVisit() {
+    let mac = ListedMac(
+      id: "work.local",
+      name: "work",
+      address: "work.local",
+      online: true,
+      sharing: true,
+      otherKey: false,
+      pairedKey: work.key
+    )
+    let mini = ListedMac(
+      id: "mini.local",
+      name: "mini",
+      address: "mini.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let visit = { (ended: Bool) in
+      VisitShown(
+        address: "work.local",
+        choiceID: mac.choiceID,
+        serial: 1,
+        chrome: ChromeFacts.chrome(.connected(.sample())),
+        letIn: true,
+        ended: ended,
+        onStage: true,
+        pulse: 0
+      )
+    }
+    #expect(ForgetRule.endsVisit(mac, visit: visit(false)))
+    #expect(!ForgetRule.endsVisit(mac, visit: visit(true)))
+    #expect(!ForgetRule.endsVisit(mini, visit: visit(false)))
+    #expect(!ForgetRule.endsVisit(mac, visit: nil))
+  }
+
+  @Test("forgetting a Mac of the same name with another key, at the open Mac's address, leaves the visit")
+  func reusedAddress() {
+    let other = PairedMac(name: "work", address: "work.local", key: .sample("other"), mayConnectHere: false)
+    let listed = { (key: KeyHash?, address: String) in
+      ListedMac(
+        id: address,
+        name: "work",
+        address: address,
+        online: true,
+        sharing: true,
+        otherKey: false,
+        pairedKey: key
+      )
+    }
+    let visit = VisitShown(
+      address: "work.local",
+      choiceID: work.choiceID,
+      serial: 1,
+      chrome: ChromeFacts.chrome(.connected(.sample())),
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(!ForgetRule.endsVisit(listed(other.key, "work.local"), visit: visit))
+    #expect(ForgetRule.endsVisit(listed(work.key, "work.ts.net"), visit: visit))
+    #expect(ForgetRule.endsVisit(listed(nil, "work.local"), visit: visit))
+    let keyless = VisitShown(
+      address: "work.local",
+      choiceID: "work.local",
+      serial: 1,
+      chrome: ChromeFacts.chrome(.connected(.sample())),
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(ForgetRule.endsVisit(listed(other.key, "work.local"), visit: keyless))
+  }
 }

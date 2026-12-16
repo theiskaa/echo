@@ -290,82 +290,77 @@ final class MobileController {
     let covered = pictureCovered(in: listed)
     let looks = preferences.looks(showing: settings.editing)
     return MobilePresenter.state(
-      macs: listed,
-      paired: paired,
-      facts: PageFacts(
-        here: kind.here,
-        directory: search.directory,
-        listed: listed,
-        lastOpened: preferences.lastOpened
-      ),
-      looks: looks,
-      editing: settings.editing,
-      chosen: chosen,
-      looking: search.isLooking,
-      localNetworkOff: search.lastLook?.browse == .refused,
-      hasKey: stage != nil,
-      pairedRead: pairedRead,
-      visit: visit?.shown,
-      aside: aside,
-      shape: stage?.pane.shape,
-      name: preferences.name,
-      ownName: kind.defaultName,
-      typed: typed,
-      scan: ScanFacts(
-        camera: cameraAccess,
-        isUp: scanSheet.isUp,
-        showsCamera: scanSheet.showsCamera,
-        opensLarge: opensLarge,
-        nameAsks: nameAsks,
-        refused: refused,
-        waitsFor: scanSheet.waits ? scanned : nil
-      ),
-      front: front,
-      columns: columns,
-      settings: settings.isOpen
-        ? MobileSettingsPresenter.state(
-          ownName: kind.defaultName,
-          paired: paired,
-          looks: looks,
-          editing: settings.editing,
-          forgetFailed: settings.forgetFailed,
-          keys: keysChoice,
-          pointing: preferences.pointingDefault,
-          tracking: preferences.trackingSpeed,
-          leftHanded: preferences.padPlaces.leftHanded,
-          dragLock: preferences.dragLock,
-          picks: preferences.pointing,
-          saveEnergy: preferences.saveEnergy,
-          sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
-          path: settings.path,
-          version: version,
+      directory: DirectoryFacts(
+        macs: listed,
+        paired: paired,
+        pages: PageFacts(
           here: kind.here,
-          menuBar: kind.menuBar
-        ) : nil,
-      lines: stage?.pane.lines ?? StageLines(),
-      keys: keyRow(covered: covered),
-      strip: strip(covered: covered),
-      windowItems: windowItems(covered: covered),
-      lift: stage?.pane.lift ?? 0,
-      footCover: stage?.pane.covered.bottom ?? 0,
-      last: stage?.pane.input.lastInput,
-      gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
-      savingOpen: savingOpen,
-      between: stage?.pane.between ?? false,
-      trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
-      settled: stage?.pane.input.settled,
-      lesson: stage?.pane.input.practising == true ? stage?.pane.input.lessonStep : nil,
-      padPresses: stage?.pane.padPresses ?? 0,
-      padLocked: stage?.pane.input.padLocked ?? false,
-      padPlaces: preferences.padPlaces,
-      shownHeight: stage?.pane.shownHeight,
-      zoomedPad: stage?.pane.zoomedPad,
-      zoomMoves: stage?.pane.zoomMoves ?? false,
-      rowCards: KeyRowCapPresenter.cards(
-        preferences.keyRow,
-        hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
+          directory: search.directory,
+          listed: listed,
+          lastOpened: preferences.lastOpened
+        ),
+        looks: looks,
+        looking: search.isLooking,
+        localNetworkOff: search.lastLook?.browse == .refused,
+        hasKey: stage != nil,
+        pairedRead: pairedRead
       ),
-      picks: preferences.pointing
+      selection: SelectionFacts(
+        chosen: chosen,
+        aside: aside,
+        editing: settings.editing,
+        typed: typed,
+        scan: ScanFacts(
+          camera: cameraAccess,
+          isUp: scanSheet.isUp,
+          showsCamera: scanSheet.showsCamera,
+          opensLarge: opensLarge,
+          nameAsks: nameAsks,
+          refused: refused,
+          waitsFor: scanSheet.waits ? scanned : nil
+        ),
+        front: front,
+        columns: columns
+      ),
+      visit: visit?.shown,
+      picture: stage?.pane.pictureFacts ?? PictureFacts(),
+      overlays: OverlayFacts(
+        settings: settings.isOpen
+          ? MobileSettingsPresenter.state(
+            ownName: kind.defaultName,
+            paired: paired,
+            looks: looks,
+            editing: settings.editing,
+            forgetFailed: settings.forgetFailed,
+            keys: keysChoice,
+            pointing: preferences.pointingDefault,
+            tracking: preferences.trackingSpeed,
+            leftHanded: preferences.padPlaces.leftHanded,
+            dragLock: preferences.dragLock,
+            picks: preferences.pointing,
+            saveEnergy: preferences.saveEnergy,
+            sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
+            path: settings.path,
+            version: version,
+            here: kind.here,
+            menuBar: kind.menuBar
+          ) : nil,
+        gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
+        savingOpen: savingOpen,
+        keys: keyRow(covered: covered),
+        strip: strip(covered: covered),
+        windowItems: windowItems(covered: covered)
+      ),
+      preferences: PreferenceFacts(
+        name: preferences.name,
+        ownName: kind.defaultName,
+        padPlaces: preferences.padPlaces,
+        rowCards: KeyRowCapPresenter.cards(
+          preferences.keyRow,
+          hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
+        ),
+        picks: preferences.pointing
+      )
     )
   }
 

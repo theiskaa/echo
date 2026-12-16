@@ -51,6 +51,19 @@ package struct ForgetRule: Equatable, Sendable {
     !paired.contains { $0.key == mac.key }
   }
 
+  /// Whether forgetting `mac` ends the visit first: it does while a visit to it is under way.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac to forget, as listed.
+  ///   - visit: The visit, if any.
+  /// - Returns: Whether the visit ends.
+  package static func endsVisit(_ mac: ListedMac, visit: VisitShown?) -> Bool {
+    guard let visit, !visit.ended else {
+      return false
+    }
+    return visit.visits(mac)
+  }
+
   /// Forgets the name and icon chosen for `mac`, and those chosen at its address before it was paired.
   ///
   /// - Parameters:

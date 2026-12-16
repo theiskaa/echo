@@ -11,7 +11,7 @@ import Testing
 
 @MainActor
 struct MobilePresenterTests {
-  private let studio = ListedMac(
+  let studio = ListedMac(
     id: "Studio.local",
     name: "Studio",
     address: "Studio.local",
@@ -22,11 +22,11 @@ struct MobilePresenterTests {
 
   private let studioKey = KeyHash(bytes: Data("Studio".utf8))
   // Studio's row, chosen.
-  private var chosen: Chosen {
+  var chosen: Chosen {
     .mac(choiceID: studio.choiceID)
   }
 
-  private let display = DisplayInfo(
+  let display = DisplayInfo(
     id: 1,
     name: "",
     pixelWidth: 3456,
@@ -69,44 +69,37 @@ struct MobilePresenterTests {
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
-      macs: macs,
-      paired: paired,
-      facts: facts ?? PageFacts(here: here),
-      looks: looks,
-      editing: editing,
-      chosen: chosen,
-      looking: looking,
-      localNetworkOff: localNetworkOff,
-      hasKey: true,
-      pairedRead: pairedRead,
+      directory: DirectoryFacts(
+        macs: macs,
+        paired: paired,
+        pages: facts ?? pageFacts(macs, paired: paired, here: here),
+        looks: looks,
+        looking: looking,
+        localNetworkOff: localNetworkOff,
+        pairedRead: pairedRead
+      ),
+      selection: SelectionFacts(chosen: chosen, aside: aside, editing: editing, scan: scan, columns: columns),
       visit: visit,
-      aside: aside,
-      shape: shape,
-      name: name,
-      ownName: DeviceKind.iPad.defaultName,
-      typed: "",
-      scan: scan,
-      front: .list,
-      columns: columns,
-      settings: nil,
-      lines: lines,
-      keys: keys,
-      strip: nil,
-      windowItems: windowItems,
-      lift: lift,
-      footCover: 0,
-      last: last,
-      gestures: nil,
-      savingOpen: savingOpen,
-      between: between,
-      trackpadRoom: trackpadRoom,
-      lesson: lesson,
-      padLocked: padLocked,
-      shownHeight: shownHeight,
-      zoomedPad: zoomedPad,
-      zoomMoves: zoomMoves,
-      rowCards: rowCards,
-      picks: picks
+      picture: PictureFacts(
+        shape: shape,
+        lines: lines,
+        lift: lift,
+        last: last,
+        between: between,
+        trackpadRoom: trackpadRoom,
+        lesson: lesson,
+        padLocked: padLocked,
+        shownHeight: shownHeight,
+        zoomedPad: zoomedPad,
+        zoomMoves: zoomMoves
+      ),
+      overlays: OverlayFacts(savingOpen: savingOpen, keys: keys, windowItems: windowItems),
+      preferences: PreferenceFacts(
+        name: name,
+        ownName: DeviceKind.iPad.defaultName,
+        rowCards: rowCards,
+        picks: picks
+      )
     )
   }
 
@@ -125,9 +118,16 @@ struct MobilePresenterTests {
     return (mac, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false))
   }
 
+  // What the pages say beyond their rows: which Macs this device opens, as the directory reads them, and nothing more.
+  private func pageFacts(_ macs: [ListedMac], paired: [PairedMac], here: Here) -> PageFacts {
+    var facts = PageFacts(here: here, directory: MacDirectory(paired: paired), listed: macs, lastOpened: [:])
+    (facts.unpaired, facts.routes) = ([], [:])
+    return facts
+  }
+
   // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
   // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
-  private func visit(
+  func visit(
     _ phase: VisitPhase,
     serial: Int = 1,
     onStage: Bool? = nil,
@@ -184,7 +184,7 @@ struct MobilePresenterTests {
   }
 
   // What Studio shows once it let the visit in and its picture has drawn.
-  private var watching: Watching {
+  var watching: Watching {
     var watching = Watching(name: "Studio")
     watching.display = display
     watching.pictureShown = true
@@ -234,34 +234,19 @@ struct MobilePresenterTests {
   @Test("with no key, the page that says Echo can't start is in front, as the home has nothing to list")
   func noKeyShowsWhy() {
     let shown = MobilePresenter.state(
-      macs: [],
-      paired: [],
-      facts: PageFacts(here: .iPhone),
-      looks: MacLooks(),
-      editing: nil,
-      chosen: nil,
-      looking: false,
-      localNetworkOff: false,
-      hasKey: false,
-      pairedRead: false,
+      directory: DirectoryFacts(
+        macs: [],
+        paired: [],
+        pages: PageFacts(here: .iPhone),
+        looks: MacLooks(),
+        hasKey: false,
+        pairedRead: false
+      ),
+      selection: SelectionFacts(),
       visit: nil,
-      aside: nil,
-      shape: nil,
-      name: nil,
-      ownName: DeviceKind.iPhone.defaultName,
-      typed: "",
-      front: .list,
-      columns: MobileColumnsChoice(),
-      settings: nil,
-      lines: StageLines(),
-      keys: nil,
-      strip: nil,
-      windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
-      lift: 0,
-      footCover: 0,
-      last: nil,
-      gestures: nil,
-      savingOpen: false
+      picture: PictureFacts(),
+      overlays: OverlayFacts(windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…")),
+      preferences: PreferenceFacts(ownName: DeviceKind.iPhone.defaultName)
     )
     #expect(shown.front == .page)
     #expect(shown.stage == .message(ViewerMessage(title: "Echo can't start", body: MobileWords.keyUnreadable(.iPhone))))

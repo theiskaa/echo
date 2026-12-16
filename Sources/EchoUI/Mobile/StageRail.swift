@@ -12,7 +12,7 @@ struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the name's menu and the way to point.
   let items: WindowItemsState?
-  /// The keys row; nil while it doesn't show.
+  /// The keys on the rail; nil while they don't show there, as while Echo's keyboard brings them to the picture's foot.
   let keys: KeyRowState?
   /// What stands at the thumb while the person watches a Mac they may control; nil otherwise.
   let watching: WatchingBarState?
@@ -20,8 +20,6 @@ struct StageRail: View {
   let side: StageStand.Side
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
-  /// Whether Echo's keyboard is up, which the keys stand on instead.
-  let keyboardUp: Bool
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -36,7 +34,7 @@ struct StageRail: View {
         if let controls = bar.controls {
           modes(controls)
         }
-        if let keys, !keyboardUp {
+        if let keys {
           // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
           KeyRail(state: keys, side: side, panelWidth: panelWidth) { send(.keys($0)) }
             .transition(KeyRowEntrance(travels: !reduceMotion))

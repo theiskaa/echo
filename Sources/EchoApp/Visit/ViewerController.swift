@@ -89,7 +89,7 @@ final class ViewerController {
         rule: ReconnectRule(),
         awake: .activities,
         clipboard: { .live() },
-        arriving: { arriving() },
+        arriving: { _ in arriving() },
         bringAlone: .anything,
         surface: .pane(pane),
         present: { asks.present() },

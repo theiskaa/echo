@@ -306,6 +306,34 @@ struct FetchQueueTests {
     }
   }
 
+  @Test("a cut fetch the person cancels as its stream ends is not kept after all, and its part arrived is thrown away")
+  func cancelledAsKept() throws {
+    var (queue, session) = Self.serving()
+    _ = queue.offer(try Self.copy(), from: session, writes: true, at: .zero)
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("nothing to fetch")
+      return
+    }
+    let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))
+    let tree = FileTree()
+    let held = FetchHeld(
+      wanted: wanted,
+      offer: offer,
+      into: .folder(tree.store(at: "/in"), URL(filePath: "/in")),
+      partial: PartialArrival(offer, store: tree.store(at: "/in"))
+    )
+    let kept = queue.keep(held)
+    #expect(kept)
+    guard case .underWay = queue.cancelled() else {
+      Issue.record("the cut fetch couldn't be cancelled")
+      return
+    }
+    let finished = queue.finished(.paused(taken: 0, of: 400), resumed: false, sessionEnding: false)
+    #expect(finished.dropped != nil)
+    #expect(finished.cancelled)
+    #expect(queue.next() == nil)
+  }
+
   @Test("once closed, a fetch cut after it is never kept for the connection")
   func cutAfterClose() throws {
     var (queue, session) = Self.serving()

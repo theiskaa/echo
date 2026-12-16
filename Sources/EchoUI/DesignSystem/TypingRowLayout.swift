@@ -17,6 +17,9 @@ enum TypingRowLayout {
   static let textInset = inset + Spacing.m
   /// The most lines the field grows to; past them it shows the last ones, the end in sight.
   static let mostLines = 4
+  /// The hidden ruler's words in the field (``TypingWordsLayout``): the most lines, empty, which set in the words' type
+  /// measure the most the words stand tall.
+  static let ruler = String(repeating: "\n", count: mostLines - 1)
   /// The caret's width.
   static let caret: CGFloat = 2
 
@@ -56,16 +59,5 @@ enum TypingRowLayout {
   /// - Returns: The padding.
   static func textPadding(text: CGFloat) -> CGFloat {
     (line(text: text) - text) / 2
-  }
-
-  /// The field's height with `lines` lines of words, up to ``mostLines``.
-  ///
-  /// - Parameters:
-  ///   - text: A line of the words' height.
-  ///   - lines: How many lines the words take.
-  /// - Returns: The height.
-  static func field(text: CGFloat, lines: Int) -> CGFloat {
-    let shown = CGFloat(min(max(lines, 1), mostLines))
-    return shown * text + textPadding(text: text) * 2
   }
 }

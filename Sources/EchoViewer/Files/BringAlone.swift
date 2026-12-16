@@ -9,6 +9,12 @@ public enum BringAlone: Equatable, Sendable {
   /// A picture alone: files wait for Bring.
   case picture
 
+  /// Whether files brought here go on this device's clipboard, to be pasted, as on a Mac; else they are saved in a
+  /// folder of this device's for the Mac they came from, where the person opens them, as on an iPhone or iPad.
+  var putsFilesOnClipboard: Bool {
+    self == .anything
+  }
+
   /// Whether what the other Mac offers for `purpose` may come by itself.
   ///
   /// - Parameter purpose: What the offer is for.

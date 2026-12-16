@@ -39,7 +39,11 @@ extension ViewerSession {
     let reachedAt = link.dialledAt ?? address
     let atRoute = routes.contains { $0.matches(reachedAt) }
     let kept = atRoute ? stored?.address ?? address : reachedAt
-    try await store.remember(PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false))
+    // A Mac forgotten here while its welcome was on the way stays forgotten: the link ends as for a pairing lost.
+    let remembered = PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false)
+    guard try await store.remember(remembered, openedBefore: stored?.address != nil) else {
+      throw .forgotten(hostName)
+    }
     Log.viewing.notice("Connected")
     if afterHandover {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
