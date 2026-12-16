@@ -64,7 +64,8 @@ extension MacDirectory {
             online: false,
             sharing: nil,
             otherKey: false,
-            pairedKey: mac.key
+            pairedKey: mac.key,
+            device: mac.device
           )
         }
         return ListedMac(
@@ -75,7 +76,8 @@ extension MacDirectory {
           online: verified != nil ? true : seen?.online ?? nil,
           sharing: isSharing(shown),
           otherKey: answered.map { $0 != mac.key } ?? false,
-          pairedKey: mac.key
+          pairedKey: mac.key,
+          device: mac.device
         )
       }
     }

@@ -58,4 +58,14 @@ struct MacDirectoryShownTests {
     let directory = MacDirectory(paired: [mac])
     #expect(directory.shownAddress(of: mac) == nil)
   }
+
+  @Test("a paired Mac is listed with the kind it said it is, found or not, and one only found with none")
+  func kind() {
+    var named = studio
+    named.device = .mac
+    let found = FoundMac(name: "Other", address: "other.local", online: true)
+    let directory = MacDirectory(paired: [named], onNetwork: [found])
+    #expect(directory.listed.first { $0.pairedKey == studioKey }?.device == .mac)
+    #expect(directory.listed.first { $0.pairedKey == nil }?.device == nil)
+  }
 }

@@ -169,4 +169,13 @@ struct MacRowPresenterTests {
     )
     #expect(shown.map(\.row.name) == ["Studio", "Desk"])
   }
+
+  @Test("a paired Mac is drawn as the kind it said it is, whatever its name says, and an icon chosen still wins")
+  func drawnAsItsKind() {
+    var mac = listed("Studio’s iPad", at: "studio.local")
+    mac.device = .mac
+    #expect(rows([mac]).first?.symbol == MacIcon.macStudio.symbol)
+    let chosen = MacLook(icon: .iPad)
+    #expect(MacRowPresenter.row(mac, look: chosen, opening: nil, visiting: nil).symbol == MacIcon.iPad.symbol)
+  }
 }
