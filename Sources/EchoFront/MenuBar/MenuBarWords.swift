@@ -25,6 +25,14 @@ package enum MenuBarWords {
     localized: "Give Back Control",
     comment: "Main menu: View, the control shortcut while controlling"
   )
+  package static let zoomIn = String(
+    localized: "Zoom In",
+    comment: "Main menu: View, ⌘+, and VoiceOver on iOS: zooms the picture a step closer"
+  )
+  package static let zoomOut = String(
+    localized: "Zoom Out",
+    comment: "Main menu: View, ⌘-, and VoiceOver on iOS: zooms the picture a step back"
+  )
   package static let fit = String(localized: "Fit", comment: "Main menu: View, ⌘0")
   package static let actualSize = String(localized: "Actual Size", comment: "Main menu: View, ⌘1")
 }

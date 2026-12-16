@@ -274,12 +274,9 @@ enum MobileWords {
     localized: "Back to Last Click",
     comment: "VoiceOver: the button that moves the zoomed view back to where the person last clicked, clicking nothing"
   )
-  static let actualSize = String(
-    localized: "Actual size",
-    comment: "The zoom hint on the Mac's picture at 100%, one of the Mac's points to a point of the screen"
-  )
-  static let zoomIn = String(localized: "Zoom In", comment: "VoiceOver: an action on the Mac's picture, a step closer")
-  static let zoomOut = String(localized: "Zoom Out", comment: "VoiceOver: an action on the Mac's picture, a step back")
+  static let actualSize = ViewerWords.actualSizeHint
+  static let zoomIn = MenuBarWords.zoomIn
+  static let zoomOut = MenuBarWords.zoomOut
 
   /// What VoiceOver says of the stage: where the visit stands, then the zoom as the zoom hint says it, "Fit", "Actual
   /// size" or "3.2×" (``ZoomHint``), and past Fit, where the view's middle stands on the display.
