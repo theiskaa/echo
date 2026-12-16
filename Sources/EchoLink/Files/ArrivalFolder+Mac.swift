@@ -12,7 +12,7 @@
     public static func disk(at folder: URL, keeping kept: URL) -> ArrivalFolder {
       disk(
         at: folder,
-        keep: { KeptFolder.keep($0, in: kept, now: .now).urls },
+        keep: { KeptFolder.keep($0, in: kept, now: .now) },
         reveal: { items in
           let there = items.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
           await MainActor.run {

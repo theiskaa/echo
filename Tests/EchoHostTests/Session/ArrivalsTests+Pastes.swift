@@ -172,12 +172,11 @@ extension ArrivalsTests {
     let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
     #expect(end == .failed(.cancelled))
     #expect(landing.kept.withLock { $0.count } == 1)
-    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 
-  @Test("a paste the clipboard won't take leaves none of its files kept")
-  func pasteNotTakenForgotten() async throws {
+  @Test("a paste the clipboard won't take leaves its files kept, for the kept folder's own time, and takes none back")
+  func pasteNotTakenStaysKept() async throws {
     let hands = FakeHands()
     hands.takesPastes.withLock { $0 = false }
     let landing = FakeLanding()
@@ -189,7 +188,7 @@ extension ArrivalsTests {
       gate: InputGate(true)
     )
     #expect(end == .failed(.couldntWrite))
-    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
+    #expect(landing.kept.withLock { $0 } == [[URL(filePath: "/arriving/report.pdf")]])
   }
 
   @Test("a paste across a lock and an unlock while it arrives never goes on the clipboard, though it would go now")
@@ -222,13 +221,11 @@ extension ArrivalsTests {
     #expect(end == .failed(.cancelled))
     #expect(gate.allows(.pastes))
     #expect(hands.pasted.withLock { $0.isEmpty })
-    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
   }
 
-  @Test("a paste the clipboard won't take leaves nothing where it arrived, an item that couldn't be kept too")
-  func pasteNotTakenLeavesNothing() async throws {
+  @Test("a paste whose items couldn't all be kept never goes on the clipboard, pointing at where they arrived")
+  func pasteNotAllKept() async throws {
     let hands = FakeHands()
-    hands.takesPastes.withLock { $0 = false }
     let landing = FakeLanding()
     landing.stays.withLock { $0 = ["report.pdf"] }
     let end = try await arrived(
@@ -239,6 +236,6 @@ extension ArrivalsTests {
       gate: InputGate(true)
     )
     #expect(end == .failed(.couldntWrite))
-    #expect(landing.tree.paths.isEmpty)
+    #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

@@ -8,9 +8,7 @@ extension Landing {
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
       hold: { _ in nil },
-      adopt: { _ in nil },
-      keep: { KeptItems(unmoved: $0) },
-      forget: { _ in }
+      adopt: { _ in nil }
     )
   }
 }
