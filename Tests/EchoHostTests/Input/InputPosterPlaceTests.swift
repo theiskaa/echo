@@ -162,7 +162,7 @@ final class InputPosterPlaceTests {
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },
-      dropping: { _, _, _ in false },
+      dropping: { _, _, _ in .notPosted },
       clock: ManualClock(),
       send: { event in
         if let said = Self.described(event) {

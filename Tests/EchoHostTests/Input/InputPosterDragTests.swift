@@ -69,7 +69,7 @@ final class InputPosterDragTests {
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },
-      dropping: { _, _, _ in false },
+      dropping: { _, _, _ in .notPosted },
       clock: ManualClock(),
       bounds: { display in display == 1 ? CGRect(x: 0, y: 0, width: 1000, height: 1000) : .null },
       dragCount: { await MainActor.run { NSPasteboard(name: name).changeCount } },

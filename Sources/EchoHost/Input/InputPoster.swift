@@ -24,7 +24,7 @@ actor InputPoster {
 
   private let source: CGEventSource
   private let clipboard: Clipboard
-  private let dropping: @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool
+  private let dropping: @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome
   private let opening: SystemOpening
   private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
@@ -60,7 +60,7 @@ actor InputPoster {
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would, only while it still goes as its press is posted;
-  ///     whether the place there took them.
+  ///     whether it moved the pointer there, and whether the place there took them.
   ///   - clock: What repeats are spaced on.
   ///   - bounds: Where a display is now, in global points; empty for one that isn't there.
   ///   - dragCount: The drag pasteboard's change count now, read just before each primary press is posted.
@@ -72,7 +72,7 @@ actor InputPoster {
     opening: SystemOpening,
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
-    dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool,
+    dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome,
     clock: any Clock<Duration> = ContinuousClock(),
     bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
     dragCount: @escaping @Sendable () async -> Int = { 0 },
@@ -270,11 +270,13 @@ actor InputPoster {
         taken.resume(returning: false)
         return
       }
-      let took = await dropping(files, point, goes)
-      // The drop left the pointer there; the viewer's next move takes it back.
-      at = point
-      aim = PointerMap.position(of: point, on: shown)
-      taken.resume(returning: took)
+      let outcome = await dropping(files, point, goes)
+      // A drop that posted its press left the pointer there; the viewer's next move takes it back.
+      if outcome != .notPosted {
+        at = point
+        aim = PointerMap.position(of: point, on: shown)
+      }
+      taken.resume(returning: outcome == .taken)
     }
   }
 
@@ -336,13 +338,16 @@ actor InputPoster {
   // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.
   private func pointerOntoShown() {
     let shown = bounds(display)
+    // Where the viewer put it on the display as it is now, else where it last went.
     guard let now = CGEvent(source: nil)?.location,
-      let point = PointerMap.onto(shown, from: now, last: at)
+      let point = PointerMap.onto(shown, from: now, last: here ?? at)
     else {
       return
     }
     at = point
-    aim = PointerMap.position(of: point, on: shown)
+    if aim == nil {
+      aim = PointerMap.position(of: point, on: shown)
+    }
     if let event = InputEvents.move(to: point, buttons: [], modifiers: state.modifiers, source: source) {
       send(event)
     }
@@ -365,12 +370,13 @@ actor InputPoster {
       let repeating = state.note(message)
       event = InputEvents.key(key, repeating: repeating, source: source)
     case .pointer(let pointer):
+      // Kept even while the display is away, so a scroll once it is back lands where the viewer put the pointer.
+      aim = (pointer.x, pointer.y)
       // A display that went keeps the last point it had, where a held button still comes up.
       guard let point = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds) else {
         return
       }
       at = point
-      aim = (pointer.x, pointer.y)
       // Only a button whose press went here drags, so a move never drags with one this Mac never saw go down.
       let buttons = state.posted(pointer.buttons)
       event = InputEvents.move(

@@ -178,7 +178,7 @@ final class InputPosterKeyTests {
           break
         }
         stillGoes.record(goes())
-        return false
+        return .notPosted
       },
       clock: clock,
       send: { events.record(Self.described($0)) }
