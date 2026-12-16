@@ -38,20 +38,25 @@ struct Arrivals {
   func take(_ openings: AsyncStream<(SideStream<FileMessage>, Opening)>) async {
     for await (stream, opening) in openings {
       switch opening {
-      case .offer(let offer) where gate.permits(.drops):
-        // A new transfer from the viewer drops what it left, before the room is judged.
-        let ticket = await keeper.begin(viewer)
-        let kept = await take(offer, on: stream)
-        await keeper.end(ticket, keeping: kept.map { ($0, offer) })
-      case .offer:
-        // Nothing new begins once the session is handed over or ending: what is held stays as it is.
-        Log.files.notice("A transfer was refused: the session isn't taking new ones")
-        try? await stream.send(.refuse(.notAllowed))
+      case .offer(let offer):
+        await begin(offer, on: stream)
       case .resume(let resume):
         await self.resume(resume, on: stream)
       }
       await stream.end()
     }
+  }
+
+  // A new transfer from the viewer drops what it left, before the room is judged. Nothing new begins once the session
+  // is handed over or ending, asked as the keeper begins it, so what is held stays as it is for the next.
+  private func begin(_ offer: FileOffer, on stream: SideStream<FileMessage>) async {
+    guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.drops) }) else {
+      Log.files.notice("A transfer was refused: the session isn't taking new ones")
+      try? await stream.send(.refuse(.notAllowed))
+      return
+    }
+    let kept = await take(offer, on: stream)
+    await keeper.end(ticket, keeping: kept.map { ($0, offer) })
   }
 
   private func take(_ offer: FileOffer, on stream: SideStream<FileMessage>) async -> HeldDrop? {
@@ -134,6 +139,12 @@ struct Arrivals {
         written: partial.written
       )
       guard refusal == nil, let adopted = landing.adopt(folder) else {
+        // Handed over or ending while the keeper gave it, or since: it goes back untouched, for the next session.
+        // Asked after the refusal, as a session that is shut never opens again.
+        guard gate.permits(.resumes) else {
+          Log.files.notice("A resume was left for the next session")
+          return held
+        }
         let refused = refusal.flatMap { resume.allows($0) ? $0 : nil } ?? .gone
         Log.files.notice("A resume was refused: \(String(describing: refused), privacy: .public)")
         try? await stream.send(.refuse(refused))

@@ -121,6 +121,51 @@ extension ArrivalsTests {
     let offer = try Self.bigDrop().offer
     let gate = InputGate(true)
     gate.close()
+    try await resumed(offer, keeper: keeper, landing: landing, gate: gate)
+    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
+    #expect(landing.tree.node("/held/big") != nil)
+  }
+
+  @Test(
+    "a resume whose session is handed over as the keeper gives it the drop puts the drop back untouched, for the next"
+  )
+  func closedWhileTaking() async throws {
+    let (waits, wait) = AsyncStream<Void>.makeStream()
+    let keeper = HeldTransfers<HeldDrop>(
+      pause: { duration in
+        if duration == HeldTransfers<HeldDrop>.settling {
+          wait.yield()
+        }
+        try await ManualClock.never(duration)
+      },
+      discard: { $0.discard() }
+    )
+    let landing = FakeLanding()
+    #expect(try await session(drops: keeper, landing: landing) { try await Self.cutDrop($0, $1) } == .cut)
+    let offer = try Self.bigDrop().offer
+    // Under way again, as on a session before that hasn't handed it over yet, so the resume waits for it.
+    let (held, ticket) = try #require(await keeper.take(keys.viewer, offer: offer))
+    let gate = InputGate(true)
+    try await resumed(offer, keeper: keeper, landing: landing, gate: gate) {
+      for await _ in waits {
+        break
+      }
+      gate.close()
+      await keeper.end(ticket, keeping: (held, offer))
+    }
+    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
+    #expect(landing.tree.node("/held/big") != nil)
+  }
+
+  // Resumes `offer` on arrivals behind `gate`, as a session's door hands the stream to them; `during` runs once it is
+  // handed over, before the arrivals end.
+  private func resumed(
+    _ offer: FileOffer,
+    keeper: HeldTransfers<HeldDrop>,
+    landing: FakeLanding,
+    gate: InputGate,
+    during: @Sendable () async -> Void = {}
+  ) async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let arrivals = Arrivals(
       viewer: keys.viewer,
@@ -141,10 +186,9 @@ extension ArrivalsTests {
       arrive.yield((arrived, .resume(FileResume(offer: offer))))
       break
     }
+    await during()
     arrive.finish()
     _ = await taken
-    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
-    #expect(landing.tree.node("/held/big") != nil)
     await stream.end()
     close()
   }
