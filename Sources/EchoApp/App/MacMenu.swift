@@ -57,7 +57,7 @@ final class MacMenu: NSObject, NSMenuDelegate {
         ViewerWords.disconnect,
         chord: nil,
         look: { MenuAction.Look(enabled: actions.macAvailability() != nil, title: actions.leaveTitle()) },
-        action: actions.leave
+        action: { actions.send(.leave) }
       )
     )
     return menu

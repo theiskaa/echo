@@ -386,6 +386,37 @@ struct MainPresenterTests {
     #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true), session: session).prompt == nil)
   }
 
+  @Test("the question hides while the Mac picked is gone from the list, and shows again once it is back")
+  func promptOfAListedMac() {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    let visit = shown(onStage: true)
+    #expect(state(macs: [listed("Office")], visiting: "Office", visit: visit, session: session).prompt == nil)
+    let back = state(macs: [listed("Office"), listed("Studio")], visiting: "Office", visit: visit, session: session)
+    #expect(back.prompt?.title == MainWords.leave("Office", for: "Studio"))
+  }
+
+  @Test("the question follows the Mac picked to another address by the key it was paired with")
+  func promptOfAMovedMac() {
+    let key = KeyHash.sample("Studio")
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.switching = SwitchAsk(choiceID: ListedMac.choiceID(key: key), visit: 1)
+    let moved = [listed("Office"), listed("Studio", at: "Studio-2.local", key: key)]
+    let asked = state(macs: moved, visiting: "Office", visit: shown(onStage: true), session: session)
+    #expect(asked.prompt?.title == MainWords.leave("Office", for: "Studio"))
+  }
+
+  @Test("the question stands before the visit's first picture once the Mac let this one in, and never before that")
+  func promptBeforeThePicture() {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    let macs = [listed("Office"), listed("Studio")]
+    let letIn = state(macs: macs, visiting: "Office", visit: shown(onStage: false), session: session)
+    #expect(letIn.prompt?.title == MainWords.leave("Office", for: "Studio"))
+    let waiting = state(macs: macs, visiting: "Office", visit: shown(.connecting, onStage: false), session: session)
+    #expect(waiting.prompt == nil)
+  }
+
   @Test("the Mac open here keeps its row, its page and its dot when a look finds it at another address")
   func visitMoved() throws {
     let key = KeyHash(bytes: Data(repeating: 7, count: 32))

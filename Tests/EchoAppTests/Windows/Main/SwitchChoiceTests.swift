@@ -6,7 +6,7 @@ import Testing
 
 @MainActor
 struct SwitchChoiceTests {
-  private func visit(letIn: Bool, ended: Bool = false) -> VisitShown {
+  private func visit(letIn: Bool, ended: Bool = false, onStage: Bool? = nil) -> VisitShown {
     VisitShown(
       address: "Office",
       choiceID: "Office",
@@ -30,7 +30,7 @@ struct SwitchChoiceTests {
       ),
       letIn: letIn,
       ended: ended,
-      onStage: letIn,
+      onStage: onStage ?? letIn,
       pulse: 0
     )
   }
@@ -38,6 +38,12 @@ struct SwitchChoiceTests {
   @Test("picking another Mac asks only once this one let us in")
   func asks() {
     #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: visit(letIn: true)) == .ask)
+  }
+
+  @Test("picking another Mac asks once this one let us in, though its first picture hasn't come yet")
+  func asksBeforeThePicture() {
+    let waiting = visit(letIn: true, onStage: false)
+    #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: waiting) == .ask)
   }
 
   @Test("picking another Mac cancels an attempt still connecting")

@@ -106,7 +106,7 @@ enum MainMenu {
           title: now?.controlTitle ?? MenuBarWords.takeControl
         )
       },
-      action: actions.control
+      action: { actions.send(.toggleControl) }
     )
     // Its keys show the shortcut the person chose, changed as they choose another. The picture takes the shortcut
     // itself, by its key's place; the menu answers it only while no picture shows.
@@ -123,7 +123,7 @@ enum MainMenu {
           let now = actions.viewer()
           return MenuAction.Look(enabled: now?.connected == true, title: now?.statsTitle ?? MenuBarWords.stats)
         },
-        action: actions.stats
+        action: { actions.send(.toggleStats) }
       )
     )
     view.addItem(
@@ -147,7 +147,7 @@ enum MainMenu {
           let now = actions.viewer()
           return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .fit)
         }
-      ) { actions.scale(.fit) }
+      ) { actions.send(.scale(.fit)) }
     )
     view.addItem(
       MenuAction.item(
@@ -157,7 +157,7 @@ enum MainMenu {
           let now = actions.viewer()
           return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .actual && now?.zoom.between == false)
         }
-      ) { actions.scale(.actual) }
+      ) { actions.send(.scale(.actual)) }
     )
   }
 

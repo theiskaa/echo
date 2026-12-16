@@ -168,36 +168,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     mainController = controller
     NSApplication.shared.mainMenu = MainMenu.make(
       MainMenuActions(
-        settings: { settings.show() },
+        main: controller,
+        settings: settings,
+        mainIsKey: { [weak self] in self?.main?.isKeyWindow == true },
         checkUpdates: checkUpdates,
-        viewer: { echo.viewer?.visit.menu },
-        controlShortcut: { container.preferences.controlShortcut },
-        control: { echo.viewer?.visit.toggleControl() },
-        stats: { echo.viewer?.visit.toggleStats() },
-        sound: { echo.viewer?.visit.toggleSound() },
-        scale: { echo.viewer?.visit.show(scale: $0) },
-        zoom: { [pane = container.pane] in pane.step(in: $0) },
-        // For Settings or the main window, whichever is key.
-        sidebarShown: { [weak self] in
-          settings.sidebarShown ?? (self?.main?.isKeyWindow == true ? controller.sidebarShown : nil)
-        },
-        toggleSidebar: {
-          if settings.sidebarShown != nil {
-            settings.toggleSidebar()
-          } else {
-            controller.toggleSidebar()
-          }
-        },
-        showWindow: { [weak self] in self?.presentMain() },
-        macName: { echo.viewer?.visit.macMenuName },
-        macAvailability: {
-          let pane = container.pane
-          return echo.viewer?.visit.macAvailability(reaches: pane.isControlling, holding: pane.holdsKeys)
-        },
-        run: { container.pane.run($0) },
-        spotlight: { container.pane.spotlight() },
-        leaveTitle: { echo.viewer?.visit.leaveTitle },
-        leave: { echo.viewer?.visit.send(.leave) }
+        showWindow: { [weak self] in self?.presentMain() }
       )
     )
     #if DEBUG

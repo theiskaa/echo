@@ -360,10 +360,8 @@ struct MainMenuTests {
       checkUpdates: {},
       viewer: viewer,
       controlShortcut: { .standard },
-      control: {},
-      stats: {},
+      send: { _ in },
       sound: sound,
-      scale: { _ in },
       zoom: zoom,
       sidebarShown: { nil },
       toggleSidebar: {},
@@ -372,8 +370,7 @@ struct MainMenuTests {
       macAvailability: macAvailability,
       run: run,
       spotlight: {},
-      leaveTitle: leaveTitle,
-      leave: {}
+      leaveTitle: leaveTitle
     )
   }
 }
