@@ -69,44 +69,37 @@ struct MobilePresenterTests {
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
-      macs: macs,
-      paired: paired,
-      facts: facts ?? PageFacts(here: here),
-      looks: looks,
-      editing: editing,
-      chosen: chosen,
-      looking: looking,
-      localNetworkOff: localNetworkOff,
-      hasKey: true,
-      pairedRead: pairedRead,
+      directory: DirectoryFacts(
+        macs: macs,
+        paired: paired,
+        pages: facts ?? PageFacts(here: here),
+        looks: looks,
+        looking: looking,
+        localNetworkOff: localNetworkOff,
+        pairedRead: pairedRead
+      ),
+      selection: SelectionFacts(chosen: chosen, aside: aside, editing: editing, scan: scan, columns: columns),
       visit: visit,
-      aside: aside,
-      shape: shape,
-      name: name,
-      ownName: DeviceKind.iPad.defaultName,
-      typed: "",
-      scan: scan,
-      front: .list,
-      columns: columns,
-      settings: nil,
-      lines: lines,
-      keys: keys,
-      strip: nil,
-      windowItems: windowItems,
-      lift: lift,
-      footCover: 0,
-      last: last,
-      gestures: nil,
-      savingOpen: savingOpen,
-      between: between,
-      trackpadRoom: trackpadRoom,
-      lesson: lesson,
-      padLocked: padLocked,
-      shownHeight: shownHeight,
-      zoomedPad: zoomedPad,
-      zoomMoves: zoomMoves,
-      rowCards: rowCards,
-      picks: picks
+      picture: PictureFacts(
+        shape: shape,
+        lines: lines,
+        lift: lift,
+        last: last,
+        between: between,
+        trackpadRoom: trackpadRoom,
+        lesson: lesson,
+        padLocked: padLocked,
+        shownHeight: shownHeight,
+        zoomedPad: zoomedPad,
+        zoomMoves: zoomMoves
+      ),
+      overlays: OverlayFacts(savingOpen: savingOpen, keys: keys, windowItems: windowItems),
+      preferences: PreferenceFacts(
+        name: name,
+        ownName: DeviceKind.iPad.defaultName,
+        rowCards: rowCards,
+        picks: picks
+      )
     )
   }
 
@@ -234,34 +227,19 @@ struct MobilePresenterTests {
   @Test("with no key, the page that says Echo can't start is in front, as the home has nothing to list")
   func noKeyShowsWhy() {
     let shown = MobilePresenter.state(
-      macs: [],
-      paired: [],
-      facts: PageFacts(here: .iPhone),
-      looks: MacLooks(),
-      editing: nil,
-      chosen: nil,
-      looking: false,
-      localNetworkOff: false,
-      hasKey: false,
-      pairedRead: false,
+      directory: DirectoryFacts(
+        macs: [],
+        paired: [],
+        pages: PageFacts(here: .iPhone),
+        looks: MacLooks(),
+        hasKey: false,
+        pairedRead: false
+      ),
+      selection: SelectionFacts(),
       visit: nil,
-      aside: nil,
-      shape: nil,
-      name: nil,
-      ownName: DeviceKind.iPhone.defaultName,
-      typed: "",
-      front: .list,
-      columns: MobileColumnsChoice(),
-      settings: nil,
-      lines: StageLines(),
-      keys: nil,
-      strip: nil,
-      windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
-      lift: 0,
-      footCover: 0,
-      last: nil,
-      gestures: nil,
-      savingOpen: false
+      picture: PictureFacts(),
+      overlays: OverlayFacts(windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…")),
+      preferences: PreferenceFacts(ownName: DeviceKind.iPhone.defaultName)
     )
     #expect(shown.front == .page)
     #expect(shown.stage == .message(ViewerMessage(title: "Echo can't start", body: MobileWords.keyUnreadable(.iPhone))))

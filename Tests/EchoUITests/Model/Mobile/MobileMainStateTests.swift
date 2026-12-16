@@ -81,4 +81,26 @@ struct MobileMainStateTests {
     watching.picture?.trackpadRoom = true
     #expect(watching.deferredEdges(oneColumn: false, fillsScreen: true, foot: .zero) == [])
   }
+
+  @Test("Settings, the saving card and the lesson over a controlled picture leave the visit and control in sight")
+  func overlapsKeepTheVisit() throws {
+    var controlling = try #require(PreviewStates.mobileMains.first { $0.name == "controlling" }?.state)
+    controlling.settings = PreviewStates.mobileSettings
+    controlling.savingCard = PreviewStates.savingLowPower
+    controlling.picture?.trackpadRoom = true
+    controlling.picture?.lesson = TrackpadLessonState(
+      gesture: .scroll,
+      line: "Scroll",
+      short: "Scroll",
+      note: "Practise",
+      skip: "Skip",
+      progress: "1 of 4"
+    )
+    #expect(controlling.visitInSight(oneColumn: true))
+    #expect(controlling.controlInSight(oneColumn: false))
+    #expect(controlling.deferredEdges(oneColumn: false, fillsScreen: true, foot: .zero) == [.top, .bottom])
+    controlling.isOnStage = false
+    #expect(!controlling.visitInSight(oneColumn: false))
+    #expect(!controlling.controlInSight(oneColumn: false))
+  }
 }

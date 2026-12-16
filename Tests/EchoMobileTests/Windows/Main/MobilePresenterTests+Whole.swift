@@ -73,47 +73,36 @@ extension MobilePresenterTests {
     zoomMoves: Bool = false
   ) -> MobileMainState {
     MobilePresenter.state(
-      macs: [studio],
-      paired: [],
-      facts: PageFacts(here: .iPad),
-      looks: MacLooks(),
-      editing: nil,
-      chosen: chosen,
-      looking: false,
-      localNetworkOff: false,
-      hasKey: true,
-      pairedRead: true,
+      directory: DirectoryFacts(macs: [studio], paired: [], pages: PageFacts(here: .iPad), looks: MacLooks()),
+      selection: SelectionFacts(chosen: chosen, aside: aside, scan: scan, front: .page),
       visit: visit,
-      aside: aside,
-      shape: shape,
-      name: nil,
-      ownName: DeviceKind.iPad.defaultName,
-      typed: "",
-      scan: scan,
-      front: .page,
-      columns: MobileColumnsChoice(),
-      settings: settings,
-      lines: lines,
-      keys: row,
-      strip: strip,
-      windowItems: items,
-      lift: 24,
-      footCover: 40,
-      last: last,
-      gestures: gestures,
-      savingOpen: savingOpen,
-      between: false,
-      trackpadRoom: trackpadRoom,
-      settled: settled,
-      lesson: lesson,
-      padPresses: 3,
-      padLocked: padLocked,
-      padPlaces: PadPlacesState(leftHanded: true, cornerUsed: true),
-      shownHeight: 300,
-      zoomedPad: pad,
-      zoomMoves: zoomMoves,
-      rowCards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
-      picks: [:]
+      picture: PictureFacts(
+        shape: shape,
+        lines: lines,
+        lift: 24,
+        footCover: 40,
+        last: last,
+        trackpadRoom: trackpadRoom,
+        settled: settled,
+        lesson: lesson,
+        padPresses: 3,
+        padLocked: padLocked,
+        shownHeight: 300,
+        zoomedPad: pad,
+        zoomMoves: zoomMoves
+      ),
+      overlays: OverlayFacts(
+        settings: settings,
+        gestures: gestures,
+        savingOpen: savingOpen,
+        keys: row,
+        strip: strip,
+        windowItems: items
+      ),
+      preferences: PreferenceFacts(
+        ownName: DeviceKind.iPad.defaultName,
+        padPlaces: PadPlacesState(leftHanded: true, cornerUsed: true)
+      )
     )
   }
 
