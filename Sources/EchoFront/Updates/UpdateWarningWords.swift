@@ -23,6 +23,7 @@ package enum UpdateWarningWords {
   /// - Parameter names: Their names as shown here, one at least.
   /// - Returns: The sentence.
   package static func named(_ names: [String]) -> String {
+    let names = names.map(bounded)
     if names.count == 1, let name = names.first {
       return String(
         localized: "\(name) needs this update too, or you won’t be able to open it from here.",
@@ -44,5 +45,10 @@ package enum UpdateWarningWords {
       localized: "\(list) need this update too, or you won’t be able to open them from here.",
       comment: "Before an update that changes how Echo devices talk to each other: the Macs known behind, as a list"
     )
+  }
+
+  // A Mac's own name, cut to the longest a name chosen in Echo may be, so two of them still fit the card.
+  private static func bounded(_ name: String) -> String {
+    name.count > MacName.longest ? String(name.prefix(MacName.longest)) + "…" : name
   }
 }

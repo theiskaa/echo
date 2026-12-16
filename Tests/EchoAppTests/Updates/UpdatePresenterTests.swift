@@ -64,12 +64,20 @@ struct UpdatePresenterTests {
     #expect(Set(words.map(\.1)).count == words.count)
   }
 
-  @Test("however many Macs a warning names, its card fits the least window above a file's card")
-  func warningFits() throws {
-    let paired = Array(1...30)
+  @Test(
+    "however many Macs a warning names, and however long their names, its card fits the least window above a file's card",
+    arguments: [
+      (30, " Studio of the design team upstairs"),
+      // With its number, each name is the most a Mac's own name may be: 255 bytes.
+      (2, String(repeating: "W", count: 254)),
+      (1, String(repeating: "W", count: 254)),
+    ]
+  )
+  func warningFits(count: Int, name: String) throws {
+    let paired = Array(1...count)
       .map { index in
         PairedMac(
-          name: "Studio \(index) of the design team upstairs",
+          name: "\(index)\(name)",
           address: "studio-\(index).local",
           key: KeyHash(bytes: Data(repeating: UInt8(index), count: 32)),
           mayConnectHere: false
