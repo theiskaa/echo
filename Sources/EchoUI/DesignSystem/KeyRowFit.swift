@@ -90,21 +90,6 @@ enum KeyRowFit {
       return room
     }
 
-    /// The keys a page shows whole while it rests at its start: every key where the middle doesn't scroll; else the
-    /// person's keys that fit, or the shortcut keys that fit before the pinned ones, and those.
-    ///
-    /// - Parameter swapped: Whether the shortcut keys stand in the middle.
-    /// - Returns: The keys, in order.
-    func shownWhole(swapped: Bool) -> [KeyRowKey] {
-      guard scrolls else {
-        return page(swapped: swapped)
-      }
-      guard swapped else {
-        return Array(middle.prefix(whole))
-      }
-      return Array(scrollingShortcuts.prefix(shortcutsRoom.whole)) + pinnedShortcuts
-    }
-
     /// The card the watching bar's glass turns into as the person takes control: the middle, where the row has one,
     /// else the right card (``KeyRowGlassID``).
     var widest: KeyRowGlassID {

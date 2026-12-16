@@ -25,7 +25,8 @@ struct KeyRowFitTests {
     KeyRowLayout.cell
   }
 
-  // The standard row laid out `width` points wide, with the Keyboard key beside the arrows where `keyboard`.
+  // A row of two keys on the left, six in the middle, More and the arrows, laid out `width` points wide, with the
+  // Keyboard key beside the arrows where `keyboard`.
   private func layout(_ width: CGFloat, keyboard: Bool = false, key: CGFloat = KeyRowLayout.key) -> KeyRowFit.Layout {
     KeyRowFit.layout(width: width, key: key, left: left, middle: middle, right: right + (keyboard ? [.keyboard] : []))
   }
@@ -41,9 +42,10 @@ struct KeyRowFitTests {
     return cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
   }
 
-  // The standard upright phone's row: the person's keys in the middle, and on the right side More, the arrows and,
-  // without a hardware keyboard, the Keyboard key.
-  private func phone(_ width: CGFloat, hardware: Bool = false, key: CGFloat = KeyRowLayout.key) -> KeyRowFit.Layout {
+  // The standard row's seven keys in the middle with no shortcut page, and on the right side More, the arrows and,
+  // without a hardware keyboard, the Keyboard key. The row Echo ships, with its shortcut page, is fitted in the mobile
+  // tests.
+  private func seven(_ width: CGFloat, hardware: Bool = false, key: CGFloat = KeyRowLayout.key) -> KeyRowFit.Layout {
     KeyRowFit.layout(
       width: width,
       key: key,
@@ -107,38 +109,38 @@ struct KeyRowFitTests {
       #expect(abs(KeyRowFit.card(1, cell: row.toolCell) - KeyRowFit.height(key: size)) < 0.001)
     }
     for width: CGFloat in [320, 377, 386] {
-      let row = phone(width, hardware: true)
+      let row = seven(width, hardware: true)
       #expect(abs(KeyRowFit.card(1, cell: row.toolCell) - KeyRowFit.height(key: key)) < 0.001)
     }
   }
 
   @Test(
-    "on an upright iPhone every key of the standard row fits whole, with a hardware keyboard or without",
+    "seven keys with no shortcut page fit whole at an upright iPhone's widths, with a hardware keyboard or without",
     arguments: [(377, false), (386, false), (424, false), (377, true), (386, true), (424, true)]
   )
   func phoneFits(width: Int, hardware: Bool) {
-    let row = phone(CGFloat(width), hardware: hardware)
+    let row = seven(CGFloat(width), hardware: hardware)
     #expect(row.mode == .fits)
     #expect(row.cut == .zero)
   }
 
   @Test(
-    "on an upright iPhone the standard row's cells share what is left, so it reaches its room's edges",
+    "seven keys with no shortcut page share what is left at an upright iPhone's widths, so they reach the edges",
     arguments: [(377, false), (386, false), (424, false), (377, true), (386, true)]
   )
   func phoneSpreads(width: Int, hardware: Bool) {
-    let row = phone(CGFloat(width), hardware: hardware)
+    let row = seven(CGFloat(width), hardware: hardware)
     #expect(abs(sum(row) - CGFloat(width)) < 0.001)
     #expect(row.cell >= cell)
     #expect(row.cell <= row.key)
   }
 
   @Test(
-    "on an upright iPhone at the largest text four keys show whole, with a hardware keyboard or without",
+    "seven keys with no shortcut page show four whole at 386 points at the largest text, with a keyboard or without",
     arguments: [false, true]
   )
   func phoneAtTheLargest(hardware: Bool) {
-    let row = phone(386, hardware: hardware, key: KeyRowLayout.keyMost)
+    let row = seven(386, hardware: hardware, key: KeyRowLayout.keyMost)
     #expect(row.scrolls)
     #expect(row.whole == 4)
     #expect(row.cut == .zero)
@@ -324,8 +326,8 @@ struct KeyRowFitTests {
       // At the largest keys no key shows cut, so All Keys takes the last whole key's place.
       let scrolling = size.key < KeyRowLayout.keyMost ? row.whole : row.whole - 1
       #expect(row.shortcutsRoom.whole == scrolling)
-      #expect(row.shownWhole(swapped: true) == Array(favorites.prefix(scrolling)) + [.allKeys])
-      #expect(row.shownWhole(swapped: false) == Array(mine.prefix(row.whole)))
+      #expect(row.page(swapped: false) == mine)
+      #expect(row.whole <= mine.count)
     }
     let phone = KeyRowFit.layout(
       width: 386,
@@ -335,16 +337,19 @@ struct KeyRowFitTests {
       right: tools,
       shortcuts: favorites + [.allKeys]
     )
-    #expect(
-      phone.shownWhole(swapped: true) == [
-        .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
-        .spotlight, .allKeys,
-      ]
+    #expect(phone.shortcutsRoom.whole == 6)
+    #expect(phone.pinnedShortcuts == [.allKeys])
+    let wide = KeyRowFit.layout(
+      width: 428,
+      key: key,
+      left: [],
+      middle: mine,
+      right: tools,
+      shortcuts: favorites + [.allKeys]
     )
-    #expect(
-      KeyRowFit.layout(width: 428, key: key, left: [], middle: mine, right: tools, shortcuts: favorites + [.allKeys])
-        .shownWhole(swapped: true) == favorites + [.allKeys]
-    )
+    #expect(!wide.scrolls)
+    #expect(wide.pinnedShortcuts.isEmpty)
+    #expect(wide.page(swapped: true) == favorites + [.allKeys])
     let largest = KeyRowFit.layout(
       width: 386,
       key: KeyRowLayout.keyMost,
@@ -353,9 +358,8 @@ struct KeyRowFitTests {
       right: tools,
       shortcuts: favorites + [.allKeys]
     )
-    #expect(
-      largest.shownWhole(swapped: true) == [.macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .allKeys]
-    )
+    #expect(largest.shortcutsRoom.whole == 3)
+    #expect(largest.pinnedShortcuts == [.allKeys])
   }
 
   @Test(
@@ -400,12 +404,13 @@ struct KeyRowFitTests {
     let wide = KeyRowFit.layout(width: 820, key: key, left: [], middle: mine, right: right, shortcuts: shortcuts)
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
-    #expect(wide.shownWhole(swapped: true) == shortcuts)
+    #expect(wide.page(swapped: true) == shortcuts)
     let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     let phone = KeyRowFit.layout(width: 370, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
     #expect(phone.scrolls)
     #expect(phone.pinnedShortcuts.isEmpty)
-    #expect(phone.shownWhole(swapped: true) == shortcuts)
+    #expect(phone.scrollingShortcuts == shortcuts)
+    #expect(phone.whole >= shortcuts.count)
   }
 
   @Test("in Customize Keys the row lays out at the window's width and is drawn smaller where the page is narrower")

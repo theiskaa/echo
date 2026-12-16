@@ -28,13 +28,16 @@ struct TypingRowLayoutTests {
       key: KeyRowLayout.key,
       left: row.left,
       middle: row.middle,
-      right: row.right
+      right: row.right,
+      shortcuts: row.shortcuts
     )
     let across = TypingRowLayout.width(over: layout, in: width)
     let side = KeyRowSide(row.right)
-    let cards = [row.left, row.middle + side.fixed, side.tools]
-      .filter { !$0.isEmpty }
-      .map { KeyRowFit.card($0.count, cell: layout.cell) }
+    // The middle card takes room for its longer page, the person's keys or the shortcut keys, and More at its end.
+    let middle = max(row.middle.count, row.shortcuts.count) + side.fixed.count
+    let cards = [row.left.count, middle, side.tools.count]
+      .filter { $0 > .zero }
+      .map { KeyRowFit.card($0, cell: layout.cell) }
     let span = cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
     // Both centred in the row's width, so equal widths are equal edges.
     #expect(across == (layout.scrolls ? width : span))
