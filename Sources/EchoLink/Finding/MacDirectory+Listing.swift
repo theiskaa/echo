@@ -100,7 +100,8 @@ extension MacDirectory {
     }
     .map { mac in
       // A device remembered here by the key it answered with keeps the kind it said it is, though it isn't opened.
-      let remembered = key(at: mac.address).flatMap { answered in paired.first { $0.key == answered } }
+      let answered = key(at: mac.address)
+      let remembered = paired.first { $0.key == answered }
       return ListedMac(
         id: mac.address,
         name: mac.name,
