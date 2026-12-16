@@ -86,10 +86,10 @@ extension HostService {
     over(number)
   }
 
-  // Whether the session was ended from here while it waited to start: then it never starts, and ends as a session that
-  // ran does, so Stop and updates go on.
+  // Whether the session was ended from here, or sharing turned off, while it waited to start: then it never starts,
+  // and ends as a session that ran does, so Stop and updates go on.
   private func endedBeforeStart(_ seat: Seat) async -> Bool {
-    guard ending[seat.number] != nil else {
+    guard ending[seat.number] != nil || sharingStops else {
       return false
     }
     await seat.posting.close()
