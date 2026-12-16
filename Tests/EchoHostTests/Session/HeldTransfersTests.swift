@@ -147,6 +147,21 @@ struct HeldTransfersTests {
     #expect(await keeper.take(Self.viewer, offer: offer)?.held == "cut")
   }
 
+  @Test("a resume waits past a slow stop for a hand-over still under way, rather than find nothing while it may come")
+  func waitsForASlowHandOver() async throws {
+    let clock = ManualClock()
+    let keeper = HeldTransfers<String>(pause: { try await clock.sleep(for: $0) }, discard: { _ in })
+    let ticket = await keeper.begin(Self.viewer)
+    let offer = try Self.offer()
+    async let taken = keeper.take(Self.viewer, offer: offer)
+    await eventually { clock.sleeping == 1 }
+    // Longer than a session takes to stop, as a drop slow to be placed: the resume still waits.
+    clock.advance(by: .seconds(30))
+    #expect(clock.sleeping == 1)
+    await keeper.end(ticket, keeping: ("cut", offer))
+    #expect(await taken?.held == "cut")
+  }
+
   @Test("a resume waits for the hand-over no longer than it is given, then finds nothing")
   func waitsNoLonger() async throws {
     let clock = ManualClock()

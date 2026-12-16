@@ -31,11 +31,11 @@ actor HeldTransfers<Held: Sendable> {
 
   /// How long a transfer is kept: as long as its viewer may come back for it (``ComeBack``).
   static var holds: Duration { ComeBack.within }
-  /// How long a resume waits for a session still ending to hand its transfer over: the session is ended only as the
-  /// next is let in, and tells its viewer goodbye within half a second; five seconds, the patience a new stream is
-  /// given, covers a slow stop. A drop that arrived is handed over once it is placed, so a placement slower than that
-  /// is refused as gone, and the viewer sends it again.
-  static var settling: Duration { .seconds(5) }
+  /// How long a resume waits for a transfer still under way to be handed over: as long as its viewer keeps trying to
+  /// come back (``ComeBack/tries``). A session still ending, or a drop still being placed, hands it over however slow
+  /// it is, and nothing about it is lost meanwhile; only one that isn't held at all is gone at once. A drop refused as
+  /// gone while its placement still went on would be sent again, and land twice.
+  static var settling: Duration { ComeBack.tries }
 
   /// Whether nothing is kept or under way, for any Mac.
   var isEmpty: Bool {
