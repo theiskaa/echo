@@ -78,4 +78,24 @@ struct MobileWordsTests {
     let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
     #expect(zoomed.hasSuffix(", \(times)"))
   }
+
+  @Test("the window says the shared words and quotes the Mac's labels exactly")
+  func sharedWords() {
+    #expect(MobileWords.nearby == "On this network")
+    #expect(MobileWords.takeControl == "Take Control")
+    #expect(MobileWords.waitingFor("Studio") == "Waiting for Studio")
+    #expect(MobileWords.connectingTo("Studio") == "Connecting to Studio…")
+    #expect(
+      MobileWords.scanLine
+        == "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows."
+    )
+    #expect(
+      MobileWords.scanAim(.iPad)
+        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
+    )
+    #expect(
+      MobileWords.scanAim(.iPhone)
+        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPhone at the code."
+    )
+  }
 }

@@ -1,0 +1,41 @@
+import EchoLink
+import Testing
+
+@testable import EchoFront
+
+extension ViewerWordsTests {
+  @Test("a paste that sent nothing says why, naming the iPad or the iPhone whose copy it is")
+  func onADevice() {
+    let said: [(PasteMiss, String)] = [
+      (.nothing, "Nothing copied on this iPad to paste."),
+      (.notText, "The copy on this iPad isn't text, so Echo doesn't send it."),
+      (.marked, "Its app marked the copy on this iPad private, so Echo doesn't send it."),
+      (.several, "The copy on this iPad holds several things. Copy one at a time."),
+      (.unreadable, "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo."),
+      (.tooLong, "The copy on this iPad is too long to send. Copy a smaller part."),
+      (.changed, "The copy on this iPad changed while Echo read it. Paste again."),
+    ]
+    for (miss, words) in said {
+      #expect(ViewerWords.pasteMissed(miss, here: .iPad, mac: "Studio") == words)
+      #expect(
+        ViewerWords.pasteMissed(miss, here: .iPhone, mac: "Studio") == words.replacing("this iPad", with: "this iPhone")
+      )
+    }
+  }
+
+  @Test("on a Mac, a paste that sent nothing says why in the other Mac's name")
+  func onAMac() {
+    let said: [(PasteMiss, String)] = [
+      (.nothing, "Nothing copied on this Mac to paste."),
+      (.notText, "Echo can't send this kind of copy, so nothing was pasted on Studio."),
+      (.marked, "Your copy is private, so nothing was pasted on Studio."),
+      (.several, "Your copy holds several things, so nothing was pasted on Studio. Copy one at a time."),
+      (.unreadable, "Echo couldn't read your copy, so nothing was pasted on Studio."),
+      (.tooLong, "Your copy is too long to send, so nothing was pasted on Studio. Copy a smaller part."),
+      (.changed, "Your copy changed while Echo read it, so nothing was pasted on Studio. Paste again."),
+    ]
+    for (miss, words) in said {
+      #expect(ViewerWords.pasteMissed(miss, here: .mac, mac: "Studio") == words)
+    }
+  }
+}

@@ -70,4 +70,28 @@ struct HomeWordsTests {
     #expect(ago(24 * 3600) == "opened yesterday")
     #expect(ago(72 * 3600) == "opened Tuesday")
   }
+
+  @Test("the home says the shared words and quotes the Mac's labels exactly, the bold ones bold")
+  func sharedWords() {
+    #expect(HomeWords.notThePairedMac == "Not the Mac you paired")
+    #expect(HomeWords.checkSharing == "Share this Mac is on in Echo's menu.")
+    #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on Share this Mac in Echo's menu, then try again.")
+    #expect(
+      HomeWords.turnOnSharing
+        == AttributedString(
+          localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+        )
+    )
+    #expect(
+      String(HomeWords.turnOnSharing.characters)
+        == "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac."
+    )
+    #expect(
+      HomeWords.pair(scans: true)
+        == AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows.")
+    )
+    #expect(
+      String(HomeWords.pair(scans: true).characters) == "Choose Pair iPhone or iPad, then scan the code it shows."
+    )
+  }
 }
