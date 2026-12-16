@@ -76,7 +76,11 @@ struct VisitBringTests {
     visit.send(.watch)
     visit.bringCopied()
     try await mac.control.send(.filesOffered(try Self.big(1)))
+    // The visit takes in what its session heard in a turn of its own, in order: the pace told after the offer reaches
+    // the front only once the visit took the offer, which is left, as nothing was let go, before the ask below.
+    try await mac.control.send(.keyRepeatPace(.off))
     try await mac.untilHeard()
+    await eventually { front.paces.last == .off }
     visit.send(.control)
     visit.bringCopied()
     try await mac.control.send(.filesOffered(try Self.big(2)))
