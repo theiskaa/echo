@@ -173,7 +173,7 @@ struct StagePaneSwitchTests {
   @Test("a new session's first picture of another display shows after a later generation of the session before")
   func newSessionNumbersAfresh() async throws {
     let (pane, _, _) = pane()
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 5, display: 1, width: 1158, height: 752))
     pane.drawn.drew(image, PictureTag(generation: 5, frame: 1, qp: 22))
@@ -205,7 +205,7 @@ struct StagePaneSwitchTests {
     let middle = try #require(Region(x: 20000, y: 1000, width: 20000, height: 20000))
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: left))
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 1, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 1, frame: 1, qp: 22))
     VisitSurface.stage(pane).sessionPictures?()
     pane.newSession()
     await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: right))

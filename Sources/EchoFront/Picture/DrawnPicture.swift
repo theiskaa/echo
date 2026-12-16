@@ -22,7 +22,7 @@ package final class DrawnPicture: Sendable {
   }
 
   /// How what a picture drawn tells reaches the main actor, given what it tells.
-  typealias Tell = @Sendable (_ told: @escaping @MainActor @Sendable () -> Void) -> Void
+  package typealias Tell = @Sendable (_ told: @escaping @MainActor @Sendable () -> Void) -> Void
 
   private let kept = Mutex(Kept())
   // How what a picture tells reaches the main actor.
@@ -32,22 +32,19 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Parameter tell: How what a picture drawn tells reaches the main actor: at once, without waiting for it
   ///   (``onMainActor(_:)``), unless a test holds it to deliver it itself.
-  init(tell: @escaping Tell = DrawnPicture.onMainActor) {
+  package init(tell: @escaping Tell = DrawnPicture.onMainActor) {
     self.tell = tell
   }
 
   /// Tells the main actor, never waiting for it, as the render queue must not.
   ///
   /// - Parameter told: What the main actor is told.
-  static func onMainActor(_ told: @escaping @MainActor @Sendable () -> Void) {
+  package static func onMainActor(_ told: @escaping @MainActor @Sendable () -> Void) {
     // Unstructured: the render queue only tells the main actor, never waits for it.
     Task { @MainActor in
       told()
     }
   }
-
-  /// Creates the keeper with no picture drawn.
-  package init() {}
 
   /// A picture reached the layer: it is the one kept now, and a new frame of the generation awaited is counted.
   ///
