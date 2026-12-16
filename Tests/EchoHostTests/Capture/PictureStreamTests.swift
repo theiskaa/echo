@@ -372,4 +372,59 @@ struct PictureStreamTests {
     #expect(first?.id == 3)
     await picture.finish()
   }
+
+  // The streams stopped so far, by number, in the order they were.
+  private var stops: [Int] {
+    streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+  }
+
+  @Test("each stream is stopped once, itself, as a new display, a size it won't take and the end replace it in turn")
+  func eachStoppedOnce() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    #expect(stops == [1])
+    streams.resizes.withLock { $0 = false }
+    _ = try await picture.start(for: Viewport(display: 2, width: 32, height: 24))
+    #expect(stops == [1, 2])
+    await picture.finish()
+    #expect(stops == [1, 2, 3])
+  }
+
+  @Test(
+    "a resize that returns once another start replaced its stream stops that start's stream, never the one it resized again"
+  )
+  func lateResize() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.resize)
+    async let resized = picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    let resize = await streams.waiting(.resize)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    #expect(stops == [1])
+    resize?.open()
+    #expect(try await resized.width == 32)
+    #expect(stops == [1, 2])
+    await picture.finish()
+    #expect(stops == [1, 2, 3])
+  }
+
+  @Test("a start a newer one took the place of stops only its own stream, as the newer one did, never the newer one")
+  func lateStart() async throws {
+    let picture = picture()
+    streams.hold(.start)
+    async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    streams.letThrough(.start)
+    async let second = picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    #expect(await first == .failure(.captureFailed))
+    #expect(try await second.display == 2)
+    start?.open()
+    await eventually { stops.count == 2 }
+    #expect(stops == [1, 1])
+    await picture.finish()
+    #expect(stops == [1, 1, 2])
+  }
 }

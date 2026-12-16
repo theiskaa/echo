@@ -141,8 +141,7 @@ actor Picture {
     }
     watchHidden()
     // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
-    let old = life.held
-    change { $0.startBegan() }
+    let old = change { $0.startBegan() }
     defer { change { $0.startEnded() } }
     await letGo(old)
     guard !life.isFinished else {
@@ -181,9 +180,7 @@ actor Picture {
     guard await settled(id, hiding: hiding), life.holds(id) else {
       throw .captureFailed
     }
-    let started = started(on: display, size: size, region: viewport.region)
-    line.run(with: encoder)
-    shown = viewport
+    let started = runs(on: display, size: size, for: viewport, with: encoder)
     change { $0.runs() }
     proceed()
     return started
@@ -264,9 +261,11 @@ actor Picture {
     starting.answer.resume(returning: outcome)
   }
 
-  // Stops a stream the picture let go. One whose start hasn't returned isn't waited for: macOS answers its stop only
-  // after that start, which may never come, and a session ending waits on this.
-  private func letGo(_ held: (id: UInt64, stream: Running)?) async {
+  /// Stops a stream the picture let go. One whose start hasn't returned isn't waited for: macOS answers its stop only
+  /// after that start, which may never come, and a session ending waits on this.
+  ///
+  /// - Parameter held: The stream, with its number.
+  func letGo(_ held: StreamLife<Running>.Held?) async {
     guard let (id, running) = held else {
       return
     }
@@ -335,9 +334,7 @@ actor Picture {
     guard await settled(id, hiding: hiding), life.holds(id) else {
       return nil
     }
-    let started = started(on: running.display, size: size, region: viewport.region)
-    line.run(with: encoder)
-    shown = viewport
+    let started = runs(on: running.display, size: size, for: viewport, with: encoder)
     proceed()
     return started
   }
@@ -348,6 +345,19 @@ actor Picture {
       region: viewport.region,
       viewport: (Int(viewport.width), Int(viewport.height))
     )
+  }
+
+  // A stream that started or changed size settled: its frames are encoded from now, and the viewer is told of it.
+  private func runs(
+    on display: Listing.Display,
+    size: StreamSize,
+    for viewport: Viewport,
+    with encoder: @escaping Streaming.Encode
+  ) -> StreamStarted {
+    let started = started(on: display, size: size, region: viewport.region)
+    line.run(with: encoder)
+    shown = viewport
+    return started
   }
 
   // What the viewer is told of the stream now running.
@@ -391,8 +401,7 @@ actor Picture {
       hidden.unwatch(watching)
     }
     watching = nil
-    let held = life.held
-    change { $0.finish() }
+    let held = change { $0.finish() }
     await letGo(held)
     send.finish()
     detach()
@@ -414,11 +423,10 @@ actor Picture {
   /// - Parameters:
   ///   - notice: What the viewer is told.
   ///   - ending: The change that halts the picture and gives the stream to stop.
-  func stop(telling notice: Notice, by ending: (inout StreamLife<Running>) -> Running?) async {
-    let held = life.held
-    let running = change(ending)
+  func stop(telling notice: Notice, by ending: (inout StreamLife<Running>) -> StreamLife<Running>.Held?) async {
+    let stopped = change(ending)
     notify(notice)
-    await letGo(running.flatMap { _ in held })
+    await letGo(stopped)
   }
 
   /// Every change to where the capture stands goes through here: a halt forgets the frames of the stream before, and

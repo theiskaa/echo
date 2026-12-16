@@ -8,13 +8,16 @@ import CoreGraphics
 /// nothing a stopped or replaced stream still delivers goes out; and those waiting on a window to be left out hear
 /// what the stream leaves out as the capture found it, or that nothing runs.
 struct StreamLife<Stream> {
+  /// A stream with the number that tells it from every other the picture held.
+  typealias Held = (id: UInt64, stream: Stream)
+
   /// Once finished, for good: a viewport that comes in after Stop never starts the picture again.
   private(set) var isFinished = false
   /// How many times the picture halted. What a stream delivers or reports counts only while this is what it was made
   /// under; a resize keeps it, so what is left out stays left out throughout.
   private(set) var halts: UInt32 = 0
   /// The stream that is the picture's, with the number that tells it from every other the picture held.
-  private(set) var held: (id: UInt64, stream: Stream)?
+  private(set) var held: Held?
   private var made: UInt64 = 0
   // Starts under way: a stream that is being made counts as running, with nothing left out yet.
   private var starts = 0
@@ -54,17 +57,17 @@ struct StreamLife<Stream> {
   /// The picture halts and lets its stream go: nothing captured so far goes out, as it may hold what the picture had
   /// to leave out.
   ///
-  /// - Returns: The stream to stop.
-  mutating func stop() -> Stream? {
+  /// - Returns: The stream to stop, with its number.
+  mutating func stop() -> Held? {
     halts &+= 1
     defer { held = nil }
-    return held?.stream
+    return held
   }
 
   /// The picture is finished: nothing starts again.
   ///
-  /// - Returns: The stream to stop.
-  mutating func finish() -> Stream? {
+  /// - Returns: The stream to stop, with its number.
+  mutating func finish() -> Held? {
     isFinished = true
     return stop()
   }
@@ -73,8 +76,8 @@ struct StreamLife<Stream> {
   /// with nothing left out: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept
   /// waiting on one that never ran.
   ///
-  /// - Returns: The old stream, to stop.
-  mutating func startBegan() -> Stream? {
+  /// - Returns: The old stream, to stop, with its number.
+  mutating func startBegan() -> Held? {
     starts += 1
     leftOut = []
     return stop()
@@ -198,8 +201,8 @@ struct StreamLife<Stream> {
   ///
   /// - Parameter missedWindow: Whether a window that must reach no viewer was never found, rather than a stream that
   ///   took no filter.
-  /// - Returns: The stream to stop.
-  mutating func gaveUp(missedWindow: Bool) -> Stream? {
+  /// - Returns: The stream to stop, with its number.
+  mutating func gaveUp(missedWindow: Bool) -> Held? {
     stoppedForWindow = missedWindow
     return stop()
   }

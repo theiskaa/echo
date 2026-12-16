@@ -129,6 +129,26 @@ struct PictureFramesTests {
     await picture.finish()
   }
 
+  @Test("when no new encoder can be made after a stream was replaced, the stream stopped is the one running then")
+  func noEncoderAfterReplacing() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    streams.makesEncoder.withLock { $0 = false }
+    streams.failedEncodes.withLock { $0 = FrameLine.failuresBeforeRemake }
+    await streams.capture(from: 2)
+    #expect(await notices.next() == .pictureFailed)
+    await eventually { streams.asked.count { if case .stopped = $0 { true } else { false } } == 2 }
+    let stops = streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+    #expect(stops == [1, 2])
+    await picture.finish()
+    #expect(streams.asked.count { if case .stopped = $0 { true } else { false } } == 2)
+  }
+
   @Test("new encoders that encode nothing are made only so often before the picture stops and the viewer is told")
   func encoderNeverWorks() async throws {
     let picture = picture()
