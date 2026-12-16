@@ -167,6 +167,21 @@ struct StagePaneSwitchTests {
     await eventually { pane.metalLayer.opacity == 1 }
   }
 
+  @Test("after a reconnect a still stands where its own session's generation showed, not the new one of that number")
+  func stillOfSessionBefore() async throws {
+    let (pane, _, _) = pane()
+    let left = try #require(Region(x: 1000, y: 1000, width: 20000, height: 20000))
+    let right = try #require(Region(x: 40000, y: 1000, width: 20000, height: 20000))
+    let middle = try #require(Region(x: 20000, y: 1000, width: 20000, height: 20000))
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: left))
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 1, frame: 1, qp: 22))
+    pane.newSession()
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: right))
+    await pane.started(StreamStarted(generation: 2, display: 1, width: 1158, height: 752, region: middle))
+    #expect(pane.stills.cover.before?.region == left)
+  }
+
   @Test("a switch tells the Mac one viewport, once the stage has laid out at the display switched to")
   func switchTellsOnce() async throws {
     let (pane, told, _) = pane()

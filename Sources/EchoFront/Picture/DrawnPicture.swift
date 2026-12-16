@@ -134,15 +134,17 @@ package final class DrawnPicture: Sendable {
 
   /// A still of the picture last drawn, made off the main actor; nil where none is kept or it can't be made.
   ///
-  /// - Returns: The still, and the generation it is of.
+  /// - Returns: The still, the generation it is of, and the session that drew it (``PictureKeeping/session``).
   @concurrent
-  package func still() async -> (image: CGImage, generation: UInt32)? {
-    let (picture, image, kept) = kept.withLock { ($0.picture, $0.image, $0.keeping.tag?.generation) }
+  package func still() async -> (image: CGImage, generation: UInt32, session: Int)? {
+    let (picture, image, kept, session) = kept.withLock {
+      ($0.picture, $0.image, $0.keeping.tag?.generation, $0.keeping.keptSession)
+    }
     guard let generation = kept else {
       return nil
     }
     if let image {
-      return (image, generation)
+      return (image, generation, session)
     }
     guard let picture else {
       return nil
@@ -153,7 +155,13 @@ package final class DrawnPicture: Sendable {
     guard status == noErr, let made else {
       return nil
     }
-    return (made, generation)
+    return (made, generation, session)
+  }
+
+  /// How many sessions began before the one now, so a generation started now is told from one of the same number
+  /// before.
+  package var session: Int {
+    kept.withLock { $0.keeping.session }
   }
 
   /// The picture last drawn as it is held, the generation it is of, and how many were drawn so far. Nothing is

@@ -50,17 +50,16 @@ extension StagePane {
     guard visit == visits, placing == placings else {
       return false
     }
-    // Only a still whose generation's part is known stands, where that generation showed it, and only over its own
-    // display: a picture of the display before, drawn late, never covers the new one.
+    // Only a still whose generation's part is known stands, where that generation of its own session showed it, and
+    // only over its own display: a picture of the display before, drawn late, never covers the new one.
     let part = fetched.flatMap { still in
-      parts.last { $0.generation == still.generation && $0.display == started.display }
+      parts.part(of: still.generation, session: still.session, display: started.display)
     }
     let still = part == nil ? nil : fetched
     stills.stand(still?.image, region: part?.region, over: metalLayer)
     stage.placed()
     let spans = stage.spans(part?.region)
-    parts.append((started.generation, started.display, started.region))
-    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
+    parts.started(started, session: drawn.session)
     region = started.region
     let size = CGSize(width: Int(started.width), height: Int(started.height))
     pictures = size
@@ -106,8 +105,6 @@ extension StagePane {
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }
 
-  // How many generations' parts are kept.
-  private static let partsKept = 4
   // How many times the Mac is asked for a part's picture again while its first picture, or its start, doesn't come.
   static let firstPictureTries = 3
 

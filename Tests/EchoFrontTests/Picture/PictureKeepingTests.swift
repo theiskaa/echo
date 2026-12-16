@@ -36,6 +36,19 @@ struct PictureKeepingTests {
     #expect(wrapping.tag == coarse(.zero, 1))
   }
 
+  @Test("a new session keeps its first frames whatever the one before drew, each frame tagged with its own session")
+  func newSessionCounts() {
+    var keeping = PictureKeeping()
+    _ = keeping.drew(coarse(5, 1))
+    keeping.newSession()
+    #expect(keeping.session == 1)
+    #expect(keeping.keptSession == 0)
+    keeping.forget()
+    #expect(keeping.session == 1)
+    #expect(keeping.drew(coarse(1, 1)) == .nothing)
+    #expect(keeping.keptSession == 1)
+  }
+
   @Test("the generation awaited tells its first frame, then the one that takes the still's place ends the wait")
   func awaited() {
     var keeping = PictureKeeping()

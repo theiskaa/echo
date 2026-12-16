@@ -284,6 +284,19 @@ final class PicturePlacingTests {
     await eventually { pane.metalLayer.opacity == 1 }
   }
 
+  @Test("after a reconnect a still stands where its own session's generation showed, not the new one of that number")
+  func stillOfSessionBefore() async throws {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    let left = try Self.part(1000)
+    #expect(await pane.started(generation(1, region: left)))
+    try Self.draw(pane, 1)
+    pane.newSession()
+    #expect(await pane.started(generation(1, region: try Self.part(40000))))
+    #expect(await pane.started(generation(2, region: try Self.part(20000))))
+    #expect(pane.placing.stills.cover.before?.region == left)
+  }
+
   // A small 4:4:4 picture, as the decoder hands them over.
   private static func picture() -> CVPixelBuffer? {
     let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary

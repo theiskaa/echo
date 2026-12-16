@@ -24,6 +24,10 @@ package struct PictureKeeping: Sendable {
   package private(set) var awaited: UInt32?
   /// How many pictures were kept so far, which forgetting doesn't reset.
   package private(set) var count = 0
+  /// How many sessions began before the one now, which forgetting doesn't reset.
+  package private(set) var session = 0
+  /// The session the frame kept is of.
+  package private(set) var keptSession = 0
   // The newest frame that reached the layer in this session, kept or not.
   private var newest: PictureTag?
   // The last frame of the generation awaited that doesn't count, and every frame before it.
@@ -50,6 +54,7 @@ package struct PictureKeeping: Sendable {
     }
     let again = self.tag.map { $0.generation == tag.generation && $0.frame == tag.frame } ?? false
     self.tag = tag
+    keptSession = session
     count += 1
     guard awaited == tag.generation, !again || counted == 0 else {
       return .nothing
@@ -124,6 +129,7 @@ package struct PictureKeeping: Sendable {
   /// A new session began, whose Mac may number its generations and frames afresh.
   package mutating func newSession() {
     newest = nil
+    session &+= 1
   }
 
   /// Forgets the frame kept and any generation awaited. The count goes on, and so does the newest frame of the
@@ -131,6 +137,7 @@ package struct PictureKeeping: Sendable {
   package mutating func forget() {
     var empty = PictureKeeping()
     empty.count = count
+    empty.session = session
     empty.newest = newest
     self = empty
   }

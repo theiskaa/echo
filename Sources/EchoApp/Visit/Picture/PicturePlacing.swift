@@ -21,15 +21,13 @@ final class PicturePlacing {
   var noPicture: () -> Void = {}
   /// How many times the other Mac is asked for the picture again while a first picture, or a start, doesn't come.
   static let firstPictureTries = 3
-  // How many generations' parts are kept.
-  private static let partsKept = 4
   // All of the display, as shares of it.
   private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
   private let picture: PictureView
   private let clock: any Clock<Duration>
   private let reduceMotion: () -> Bool
-  /// The part of the display each recent generation showed, by its generation and display.
-  private(set) var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
+  /// The part of the display each recent generation showed, by its generation, session and display.
+  private(set) var parts = PictureParts()
   /// Counts each generation placed, each display and each visit, so a wait for one acts only while it is the latest.
   private(set) var placings = 0
   // The placing a wait for a display's start began at; nil while none waits.
@@ -73,7 +71,7 @@ final class PicturePlacing {
     swapTimer = nil
     startAwaited = nil
     display = nil
-    parts = []
+    parts.forget()
     drawn.forget()
     stills.forget(over: picture.metalLayer)
     stills.leftOut(false, over: picture.metalLayer)
@@ -111,7 +109,7 @@ final class PicturePlacing {
     }
     placings &+= 1
     swapTimer?.cancel()
-    parts = []
+    parts.forget()
     drawn.forget()
     stills.blank(over: picture.metalLayer)
     picture.placed = nil
@@ -143,14 +141,13 @@ final class PicturePlacing {
     guard placing == placings else {
       return false
     }
-    // Only a still whose generation's part is known stands, where that generation showed it.
+    // Only a still whose generation's part is known stands, where that generation of its own session showed it.
     let part = fetched.flatMap { still in
-      parts.last { $0.generation == still.generation && $0.display == started.display }
+      parts.part(of: still.generation, session: still.session, display: started.display)
     }
     let still = part == nil ? nil : fetched
     stills.stand(still?.image, region: part?.region, over: picture.metalLayer, frame: picture.frame(of:))
-    parts.append((started.generation, started.display, started.region))
-    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
+    parts.started(started, session: drawn.session)
     picture.placed = (started.region, CGSize(width: Int(started.width), height: Int(started.height)))
     picture.layoutSubtreeIfNeeded()
     place()
