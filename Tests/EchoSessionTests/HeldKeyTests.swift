@@ -88,7 +88,7 @@ struct HeldKeyTests {
       ended: AsyncStream { _ in },
       told: { _ in }
     )
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     let clock = ManualClock()
     let repeater = KeyRepeater(clock: clock)
     repeater.send = { session.sendRepeat($0) }

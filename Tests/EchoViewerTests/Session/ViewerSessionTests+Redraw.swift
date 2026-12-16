@@ -15,7 +15,7 @@ extension ViewerSessionTests {
     let session = try makeSession { _ in }
     let held = HeldSink()
     await session.show(with: held.sink)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.video.send(.picture())
     await held.draws.until { held.draws.all.count == 1 }
     let heard = Told<ControlMessage>()

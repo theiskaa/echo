@@ -3,8 +3,8 @@ import EchoWire
 
 // Reaching the Mac and getting in.
 extension ViewerSession {
-  // Gets in on the link, pairing the first time, and shows the Mac until the link ends; returns the standby it handed
-  // over to, if it did. `address` is where the visit asked to open the Mac; the link says where it was reached.
+  // Gets in on the link, pairing the first time, and shows the Mac until the link ends or it hands over to a standby,
+  // held in ``inHand``. `address` is where the visit asked to open the Mac; the link says where it was reached.
   func visit(
     _ link: Link,
     at address: String,
@@ -12,7 +12,7 @@ extension ViewerSession {
     invite: Invite?,
     afterHandover: Bool,
     confirm: @escaping @Sendable (PairingCode) async -> Bool
-  ) async throws(LinkError) -> Link? {
+  ) async throws(LinkError) {
     // A key paired either way was checked by the person with a code, so a Mac that says it is paired with this one is
     // taken at its word only for a key this one knows, whichever Mac opened which.
     let stored = await store.mac(with: link.peer)
@@ -45,7 +45,7 @@ extension ViewerSession {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
-    return try await run(link, name: hostName) { limit async throws(LinkError) in
+    try await run(link, name: hostName) { limit async throws(LinkError) in
       // A standby is dialled where this link was reached, a route that won too, then where the Mac is kept, then at
       // its route.
       try await self.reach(

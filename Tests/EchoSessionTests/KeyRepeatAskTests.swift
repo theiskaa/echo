@@ -42,11 +42,11 @@ struct KeyRepeatAskTests {
   }
 
   // The viewer's side of a visit to a Mac it knows: let in, then its session.
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) -> Link? {
+  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
     _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
       true
     }
-    return try await session.run(link, name: "work")
+    try await session.run(link, name: "work")
   }
 
   // The shared Mac's side for a viewer it knows, which may control it: let in, then its session, its key repeat read
@@ -92,7 +92,7 @@ struct KeyRepeatAskTests {
     let session = session(heard: heard)
     let pace = try #require(quick)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     async let shared: Void? = try? Self.serve(host, ended: ended) { pace }
     await eventually { heard.all == [pace] }
     end.yield(.goodbye)
@@ -113,7 +113,7 @@ struct KeyRepeatAskTests {
     )
     let heard = Recorder<KeyRepeatPace>()
     let session = session(heard: heard)
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [])))
     let down = try #require(Key(code: 51, down: true, modifiers: []))
