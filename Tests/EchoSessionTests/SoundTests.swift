@@ -23,11 +23,14 @@ struct SoundTests {
     // The outputs there, and the default: 1 the headphones, 2 the speaker beside them.
     let outputs = Mutex<(there: Set<UInt32>, current: UInt32)>(([1, 2], 1))
     private let pulling = Mutex<(pull: SoundOutput.Pull, channels: Int)?>(nil)
+    // What the speaker open now tells as it follows a new output.
+    private let following = Mutex<(@Sendable (OutputMark) -> Void)?>(nil)
 
     var output: SoundOutput {
       SoundOutput(
-        open: { channels, pull, _ in
+        open: { channels, pull, _, moved in
           self.counts.withLock { $0.opened += 1 }
+          self.following.withLock { $0 = moved }
           if let opening = self.opening.withLock({ $0 }) {
             await opening()
           }
@@ -37,14 +40,25 @@ struct SoundTests {
             self.counts.withLock { $0.stopped += 1 }
           }
         },
-        mark: { OutputMark(device: self.outputs.withLock { $0.current }) },
-        lost: { mark in mark.gone(losses: 0) { id in self.outputs.withLock { $0.there.contains(id) } } }
+        mark: { OutputMark(output: .device(OutputMark.Device(self.outputs.withLock { $0.current }))) },
+        lost: { mark in mark.gone(losses: 0) { device in self.outputs.withLock { $0.there.contains(device.id) } } }
       )
     }
 
     // The headphones taken out: the speaker beside them takes over.
     func headphonesOut() {
       outputs.withLock { $0 = ([2], 2) }
+    }
+
+    // The default output moves to this device, the one before still there, and the speaker open follows it.
+    func follow(to id: UInt32) {
+      outputs.withLock { $0 = ($0.there.union([id]), id) }
+      following.withLock { $0 }?(OutputMark(output: .device(OutputMark.Device(id))))
+    }
+
+    // A device goes, and the default moves to another.
+    func remove(_ id: UInt32, defaultTo next: UInt32) {
+      outputs.withLock { $0 = ($0.there.subtracting([id]), next) }
     }
 
     // Plays one 10 ms chunk, as the speaker's clock would.

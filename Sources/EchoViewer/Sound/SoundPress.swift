@@ -6,8 +6,8 @@
 struct SoundPress: Equatable {
   private var replaced: ClosedRange<UInt32>?
   private var movedFrom: Set<UInt32> = []
-  /// The output the person pressed on.
-  let mark: OutputMark
+  /// The output the press plays on: the one the person pressed on, until its speaker followed a new one.
+  private(set) var mark: OutputMark
 
   /// The person pressed.
   ///
@@ -24,6 +24,13 @@ struct SoundPress: Equatable {
   mutating func moved(from newest: UInt32, setups epochs: [UInt32]) {
     replaced = (replaced?.lowerBound ?? newest)...newest
     movedFrom.formUnion(epochs)
+  }
+
+  /// The press's speaker went on to a new output, the one before still there: the press plays on it from now.
+  ///
+  /// - Parameter mark: The new output.
+  mutating func moved(to mark: OutputMark) {
+    self.mark = mark
   }
 
   /// Whether a change of profile replaced this ask.

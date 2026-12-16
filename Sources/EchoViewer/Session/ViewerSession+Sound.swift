@@ -89,7 +89,12 @@ extension ViewerSession {
       }
       if let setup = steps.prepare {
         let request = ask.request
-        let ready = await hearing.prepare(setup, on: ask.outputMark) { line.yield(.outputEnded(epoch: setup.epoch)) }
+        let ready = await hearing.prepare(
+          setup,
+          on: ask.outputMark,
+          moved: { line.yield(.outputMoved(epoch: setup.epoch, to: $0)) },
+          ended: { line.yield(.outputEnded(epoch: setup.epoch)) }
+        )
         line.yield(.prepared(request: request, epoch: setup.epoch, ready: ready))
       }
       if let errand = steps.errand {

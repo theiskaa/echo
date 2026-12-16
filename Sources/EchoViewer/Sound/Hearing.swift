@@ -20,8 +20,9 @@ final class Hearing: Sendable {
   // What the datagram reader works with: the queue, the decoder and the measure of the network.
   private struct Playing {
     let epoch: UInt32
-    // The output its press was made on, and what is told should that go before it plays.
-    let mark: OutputMark
+    // The output its press plays on, moved on as the speaker follows a new one, and what is told should that go before
+    // it plays.
+    var mark: OutputMark
     let ended: @Sendable () -> Void
     var queue: SoundQueue
     let decoder: SoundDecoder
@@ -109,12 +110,14 @@ final class Hearing: Sendable {
   /// - Parameters:
   ///   - setup: The setup.
   ///   - mark: The output its press was made on.
+  ///   - moved: Called with the output the speaker goes on to each time it follows a new one.
   ///   - ended: Called once if the speaker's output changes under it, or the output pressed on goes before it plays,
   ///     after what played is silenced.
   /// - Returns: Whether it is ready.
   func prepare(
     _ setup: SoundSetup,
     on mark: OutputMark = OutputMark(),
+    moved: @escaping @Sendable (OutputMark) -> Void = { _ in },
     ended: @escaping @Sendable () -> Void
   ) async -> Bool {
     await stop()
@@ -139,17 +142,27 @@ final class Hearing: Sendable {
     guard made else {
       return false
     }
-    let opened = await output.open(setup.profile.channels) { [weak self] chunk, frames in
+    let pull: SoundOutput.Pull = { [weak self] chunk, frames in
       // Once nothing plays here the speaker plays silence, never what it played before.
       guard let self else {
         Self.silent(&chunk)
         return
       }
       self.pull(epoch, into: &chunk, frames: frames)
-    } _: { [weak self] in
+    }
+    let gone: @Sendable () -> Void = { [weak self] in
       self?.silence(epoch)
       ended()
     }
+    let followed: @Sendable (OutputMark) -> Void = { [weak self] mark in
+      self?.playing.withLock { playing in
+        if playing?.epoch == epoch {
+          playing?.mark = mark
+        }
+      }
+      moved(mark)
+    }
+    let opened = await output.open(setup.profile.channels, pull, gone, followed)
     guard let opened else {
       playing.withLock { playing in
         playing = nil

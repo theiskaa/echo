@@ -19,7 +19,7 @@ struct SoundAskTests {
   private static func asked(_ profile: SoundProfile = .poorPath, on device: UInt32? = nil) -> SoundAsk {
     var ask = SoundAsk()
     _ = ask.take(.welcomed)
-    _ = ask.take(.pressedOn(OutputMark(device: device)), asking: profile)
+    _ = ask.take(.pressedOn(device.map { .on($0) } ?? OutputMark()), asking: profile)
     _ = ask.take(.opened(true))
     return ask
   }
@@ -343,7 +343,7 @@ struct SoundAskTests {
 
   // Headphones, the output 1, taken out.
   private static func headphonesOut(_ mark: OutputMark) -> Bool {
-    mark.gone(losses: 0) { $0 != 1 }
+    mark.gone(losses: 0) { $0.id != 1 }
   }
 
   @Test("headphones out between a change of network's two speakers stop the press as its new speaker is made ready")
@@ -362,7 +362,7 @@ struct SoundAskTests {
     #expect(ask.standing == .off)
     // Pressed again on the speaker beside the person, the headphones gone before the press are no part of it.
     var pressedAfter = Self.asked(.tailnet, on: 2)
-    #expect(pressedAfter.outputMark == OutputMark(device: 2))
+    #expect(pressedAfter.outputMark == .on(2))
     _ = pressedAfter.take(try Self.state(1, .configured(tailnet)))
     let first = pressedAfter.take(.prepared(request: 1, epoch: 4, ready: true), lost: Self.headphonesOut)
     #expect(first.errand == .ready(.soundReady(try #require(SoundReady(request: 1, epoch: 4))), epoch: 4))

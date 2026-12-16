@@ -4,11 +4,19 @@
 public struct SoundOutput: Sendable {
   /// Fills the first `frames` frames of a chunk to play, interleaved; the chunk holds at least that many.
   public typealias Pull = @Sendable (_ chunk: inout [Float], _ frames: Int) -> Void
+  /// Opens a speaker; nil when it can't.
+  typealias Open =
+    @Sendable (
+      _ channels: Int,
+      _ pull: @escaping Pull,
+      _ ended: @escaping @Sendable () -> Void,
+      _ moved: @escaping @Sendable (OutputMark) -> Void
+    ) async -> SoundSink?
 
-  /// Opens the speaker for sound of this many channels at 48 kHz, which pulls each chunk it plays and calls `ended`
-  /// once if the output changes under it and it stops; nil when it can't.
-  let open:
-    @Sendable (_ channels: Int, _ pull: @escaping Pull, _ ended: @escaping @Sendable () -> Void) async -> SoundSink?
+  /// Opens the speaker for sound of this many channels at 48 kHz, which pulls each chunk it plays, calls `ended` once
+  /// if the output changes under it and it stops, and `moved` with the output it goes on to when it follows a new one;
+  /// nil when it can't.
+  let open: Open
   /// Where the device's output stands now, read as the person presses.
   let mark: @Sendable () -> OutputMark
   /// Whether the output a press was made on went away since, as headphones taken out: read from the device as it is
@@ -23,7 +31,8 @@ public struct SoundOutput: Sendable {
       @escaping @Sendable (_ channels: Int, _ pull: @escaping Pull, _ ended: @escaping @Sendable () -> Void) async
       -> SoundSink?
   ) {
-    self.init(open: open, mark: { OutputMark() }, lost: { _ in false })
+    let opens: Open = { channels, pull, ended, _ in await open(channels, pull, ended) }
+    self.init(open: opens, mark: { OutputMark() }, lost: { _ in false })
   }
 
   /// An output from its open, and how it tells its going away.
@@ -33,9 +42,7 @@ public struct SoundOutput: Sendable {
   ///   - mark: Where the output stands now.
   ///   - lost: Whether the output a press was made on went away since.
   init(
-    open:
-      @escaping @Sendable (_ channels: Int, _ pull: @escaping Pull, _ ended: @escaping @Sendable () -> Void) async
-      -> SoundSink?,
+    open: @escaping Open,
     mark: @escaping @Sendable () -> OutputMark,
     lost: @escaping @Sendable (OutputMark) -> Bool
   ) {

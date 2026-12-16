@@ -79,6 +79,8 @@ struct SoundAsk: Sendable, Equatable {
     case .answered(let state): answered(state)
     case .prepared(let request, let epoch, let ready):
       prepared(SoundPreparing(request: request, epoch: epoch), ready, lost: lost)
+    case .outputMoved(let epoch, let mark):
+      epoch == self.epoch || epoch == preparing?.epoch ? moved(to: mark) : SoundSteps()
     case .outputEnded(let epoch):
       epoch == self.epoch || epoch == preparing?.epoch || press?.movedFrom(epoch) == true ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
@@ -271,6 +273,12 @@ struct SoundAsk: Sendable, Equatable {
     var steps = SoundSteps()
     steps.silence = true
     return steps
+  }
+
+  // The speaker followed a new output: the press names the one that plays from now.
+  private mutating func moved(to mark: OutputMark) -> SoundSteps {
+    press?.moved(to: mark)
+    return SoundSteps()
   }
 
   // What the press carried goes with it, so nothing of an earlier press ends a later state.

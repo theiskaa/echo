@@ -7,6 +7,9 @@ enum SoundEvent: Sendable {
   case pressedOn(OutputMark)
   /// The person asked to stop.
   case pressedOff
+  /// The speaker of this setup went on to a new output, as the default output moved while the one before stayed:
+  /// the press plays on it from now.
+  case outputMoved(epoch: UInt32, to: OutputMark)
   /// The shared Mac welcomed this viewer again, so it reads the ask.
   case welcomed
   /// The shared Mac's session said its first word without welcoming again: it reads no ask.
