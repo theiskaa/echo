@@ -35,8 +35,23 @@ struct HostSession: Sendable {
   ///
   /// - Throws: ``LinkError/closed`` when the viewer leaves, ``LinkError/garbled`` when it sends what only this Mac may.
   func run() async throws(LinkError) {
-    // Whether input is posted now: set once a second by `followAccessibility`, read for every event.
-    let wires = Wires(gate: InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil))
+    try await run(Wires(gate: startingGate()))
+  }
+
+  /// What of input goes as the session starts: control as Accessibility says now, set once a second after by
+  /// `followAccessibility`; waiting while the session replaced lets go; and the lock as posting knows it at once, so
+  /// nothing is taken up across a lock the lock watch hasn't told yet.
+  ///
+  /// - Returns: The session's gate.
+  func startingGate() -> InputGate {
+    InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil, lock: posting.lockNotice())
+  }
+
+  /// Serves the viewer until the link ends, as ``run()`` does, on wires a test may look at.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: As ``run()`` does.
+  func run(_ wires: Wires) async throws(LinkError) {
     ties.soundGrant.tell(wires.soundGuard)
     let arrivals = Arrivals(
       viewer: link.peer,
@@ -69,12 +84,20 @@ struct HostSession: Sendable {
         }
         group.addTask { await arrivals.take(wires.arriving) }
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }
-        // The keys still queued are dropped first, as nothing waited for below may hold them back.
-        defer {
-          stopTaking(wires)
-          group.cancelAll()
+        var failure: (any Error)?
+        do {
+          while try await group.next() != nil {}
+        } catch {
+          failure = error
         }
-        while try await group.next() != nil {}
+        // Input stops and every key held is let go of first, as nothing the group still waits for, as sound's stop,
+        // may hold them back.
+        stopTaking(wires)
+        group.cancelAll()
+        await releaseInput(wires)
+        if let failure {
+          throw failure
+        }
       }
       why = .closed
     } catch let error as LinkError {
@@ -141,12 +164,16 @@ struct HostSession: Sendable {
     group.addTask { try await sayLocks(wires) }
   }
 
-  // The end from here, and the gate opening once the session this one replaced has let go.
+  // The end from here, and the gate opening once the session this one replaced has let go: never for a wait cut
+  // short as the session is cancelled, as the one before may still hold a key.
   private func addEnding(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await end(wires) }
     if let after = ties.after {
       group.addTask {
         await after()
+        guard !Task.isCancelled else {
+          return
+        }
         wires.gate.open()
         wires.follow.yield(.gate)
       }

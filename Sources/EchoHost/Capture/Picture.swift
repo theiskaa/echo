@@ -38,7 +38,7 @@ actor Picture {
   var wake: (at: UInt64, task: Task<Void, Never>)?
   // The stream whose start is waited on, by its number, and the wait.
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
-  // The streams whose start hasn't returned.
+  /// The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
 
   /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
@@ -81,6 +81,11 @@ actor Picture {
     last?.notices.finish()
     last?.restarts.finish()
     return (frames, notices, restarts)
+  }
+
+  /// The session the picture's ends go to now, by its frames; nil while none, as once the picture was kept.
+  nonisolated var attached: ObjectIdentifier? {
+    outputs.withLock { $0.map { ObjectIdentifier($0.frames) } }
   }
 
   /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
@@ -132,29 +137,39 @@ actor Picture {
     }
     listen()
     line.schedule.viewerShows()
-    if let resized = await resize(for: viewport) {
+    if let resized = try await resize(for: viewport) {
       return resized
     }
-    // Finished or cancelled while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
+    // Finished or cancelled while resizing: nothing starts, and no watcher outlives the picture.
     guard !life.isFinished, !Task.isCancelled else {
       throw .captureFailed
     }
     watchHidden()
     // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
     let old = change { $0.startBegan() }
-    defer { change { $0.startEnded() } }
+    let begun = life.begun
+    defer {
+      if change({ $0.startEnded(noneRequired: hidden.allows([])) }) {
+        mayRestart()
+      }
+    }
     await letGo(old)
-    guard !life.isFinished else {
+    // Finished or overtaken by a newer start or resize, as at any later wait: nothing starts, and the newer one's
+    // stream is left alone, as is what it found.
+    guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
     let hiding = read()
     let listing = try await streaming.list(hiding)
+    guard !life.isFinished, life.begun == begun else {
+      throw .captureFailed
+    }
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
     guard hidden.allows(listing.hidden) else {
       change { $0.missedWindow() }
       throw .captureFailed
     }
-    guard !life.isFinished, let display = listing.display(viewport.display) else {
+    guard let display = listing.display(viewport.display) else {
       throw .captureFailed
     }
     let size = Self.size(of: display, for: viewport)
@@ -170,14 +185,22 @@ actor Picture {
     // Failed, finished meanwhile, or given up by a filter that couldn't be set: this start's own stream stops and
     // goes, as the picture may no longer hold it, and no picture is reported.
     let succeeded = if case .success = ran { true } else { false }
-    guard change({ $0.startReturned(id, succeeded: succeeded) }) else {
-      await letGo((id, running))
+    let returned = change { $0.startReturned(id, succeeded: succeeded) }
+    guard returned.runs else {
+      await letGo(returned.stopping)
       try ran.get()
       throw .captureFailed
     }
     change { $0.tookFilter(listing.hidden, on: id) }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
-    guard await settled(id, hiding: hiding), life.holds(id) else {
+    let settled = await settled(id, hiding: hiding)
+    guard life.begun == begun else {
+      throw .captureFailed
+    }
+    // A stream still the picture's that can't leave out what it must stops, so nothing captures on with no picture
+    // reported.
+    guard settled, life.holds(id) else {
+      await letGo(change { $0.holds(id) ? $0.gaveUp(missedWindow: true) : nil })
       throw .captureFailed
     }
     let started = runs(on: display, size: size, for: viewport, with: encoder)
@@ -303,8 +326,9 @@ actor Picture {
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
   // new one starts. Its frames start over as a new generation, with a key frame at the new size. The new size is set
   // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped.
-  // Nil when it can't, and a whole new stream starts instead.
-  private func resize(for viewport: Viewport) async -> StreamStarted? {
+  // Nil when it can't, and a whole new stream starts instead. Overtaken by a newer start or resize while it waits, it
+  // gives way: the newer one has the stream, at its own size.
+  private func resize(for viewport: Viewport) async throws(HostError) -> StreamStarted? {
     guard let (id, running) = life.held, running.display.id == viewport.display, !life.isChanging else {
       return nil
     }
@@ -325,13 +349,21 @@ actor Picture {
     }
     forgetFrames()
     line.prepare(size, converter: converter)
-    change { $0.resizeBegan(id) }
+    let begun = change { $0.resizeBegan(id) }
     let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
-    guard change({ $0.resizeReturned(id, succeeded: resized) }) else {
+    let returned = change { $0.resizeReturned(id, succeeded: resized) }
+    guard life.begun == begun else {
+      throw .captureFailed
+    }
+    guard returned else {
       return nil
     }
     // Any filter update owed is applied before a frame can go.
-    guard await settled(id, hiding: hiding), life.holds(id) else {
+    let settled = await settled(id, hiding: hiding)
+    guard life.begun == begun else {
+      throw .captureFailed
+    }
+    guard settled, life.holds(id) else {
       return nil
     }
     let started = runs(on: running.display, size: size, for: viewport, with: encoder)

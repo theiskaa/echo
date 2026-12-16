@@ -2,8 +2,9 @@ import EchoWire
 
 /// What the Mac's sound owner does next, from the newest news and what it holds, the first that is owed in this
 /// order: a setup no longer admitted, or whose capture or sending failed, stops first; then an ask waiting for the
-/// person here is settled once they answered, or it ended or was replaced; then the newest ask not yet taken up is
-/// taken up, once the lock is read for one that asks for sound; then a ready that names the setup waiting starts its
+/// person here is settled once they answered, or it ended or was replaced; then a stop the viewer is owed word of is
+/// told; then the newest ask not yet taken up is taken up, once the lock is read for one that asks for sound, or
+/// passed over when it only carries on a press over for good; then a ready that names the setup waiting starts its
 /// capture. The owner reads the news afresh after each, as anything may come while it acts.
 enum SoundDuty: Equatable {
   /// What the owner serves: the ask it answers, its setup's epoch, and whether its capture started.
@@ -30,6 +31,11 @@ enum SoundDuty: Equatable {
   case wait
   /// What is served stops; then its ask is answered so, when it is still the newest.
   case stop(answer: SoundAnswer?)
+  /// What is served stops, if anything is, as the press it carried was over for good, as by Stop Sound, and only an
+  /// ask the viewer made before it could hear so, as a change of network makes, came after; or the ask was stopped
+  /// itself before it was taken up: that ask and every one up to it are over and passed over, and the viewer is told
+  /// it stopped, which stops its press.
+  case stopOver(passing: UInt32)
   /// The ask waiting for the person here waits no more: the grant is told nobody is asked when they never answered,
   /// then what follows, if the ask is still the newest.
   case unask(askedNoMore: Bool, then: Settled?)
@@ -51,8 +57,12 @@ enum SoundDuty: Equatable {
       return .end
     }
     if let served, !news.admits(served.request) || news.failed?.epoch == served.epoch {
-      // A newer ask replaced it, and is answered itself; otherwise the viewer hears why it stopped.
-      guard news.wanted?.request == served.request else {
+      // A newer ask replaced it, and is answered itself, unless it only asked again for what was over; otherwise the
+      // viewer hears why it stopped.
+      guard let wanted = news.wanted, wanted.request == served.request else {
+        if let wanted = news.wanted, news.isOver(served.request), news.carriesOn(wanted) {
+          return .stopOver(passing: wanted.request)
+        }
         return .stop(answer: nil)
       }
       let failed = news.failed.flatMap { $0.epoch == served.epoch ? $0.answer : nil }
@@ -67,7 +77,18 @@ enum SoundDuty: Equatable {
       }
       return .unask(askedNoMore: news.leave == nil, then: then)
     }
+    if news.owesStop {
+      // Stop Sound the viewer wasn't told of yet, however the owner was busy as it came: told now, which ends its
+      // press, before anything after it is taken up; a newer ask that only carries that press on is passed over too.
+      let carried = news.wanted.flatMap { $0.request > news.stoppedAt && news.carriesOn($0) ? $0.request : nil }
+      return .stopOver(passing: max(news.stoppedAt, carried ?? 0))
+    }
     if let wanted = news.wanted, wanted.request > taken {
+      // An ask over for good before it was taken up was never answered: a newer one that only carries its press on
+      // is passed over too.
+      if taken < news.overThrough, news.overThrough < wanted.request, news.carriesOn(wanted) {
+        return .stopOver(passing: wanted.request)
+      }
       // An ask for sound waits for the lock to be read.
       return wanted.profile == nil || news.locked != nil ? .take(wanted) : .wait
     }

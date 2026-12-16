@@ -107,5 +107,20 @@ public struct Datagrams: Sendable {
         }
       )
     }
+
+    /// The same datagrams, each open of their channel going on only once `wait` returns: a slow open made on purpose.
+    ///
+    /// - Parameter wait: Waited for before each open.
+    /// - Returns: The datagrams.
+    func opening(after wait: @escaping @Sendable () async -> Void) -> Datagrams {
+      Datagrams(
+        open: { [openChannel] in
+          await wait()
+          return await openChannel()
+        },
+        send: sendBytes,
+        receive: receiveBytes
+      )
+    }
   }
 #endif

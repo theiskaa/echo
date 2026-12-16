@@ -9,11 +9,13 @@ import Testing
 @testable import EchoHost
 
 extension ArrivalsTests {
-  // One session on the shared Mac's end with `drops` held across sessions, run while `body` plays the viewer, handed
-  // its end of the link and a call that cuts the link under both. Returns once the session has ended.
+  // One session on the shared Mac's end with `drops` held across sessions, posting only once `after` returns, run
+  // while `body` plays the viewer, handed its end of the link and a call that cuts the link under both. Returns once
+  // the session has ended.
   func session<Value: Sendable>(
     drops: HeldTransfers<HeldDrop>,
     landing: FakeLanding,
+    after: (@Sendable () async -> Void)? = nil,
     _ body: @Sendable (Link, @escaping @Sendable () -> Void) async throws -> Value
   ) async throws -> Value {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -28,7 +30,8 @@ extension ArrivalsTests {
       ended: AsyncStream { _ in },
       told: { _ in },
       landing: landing.landing,
-      drops: drops
+      drops: drops,
+      after: after
     )
     try await viewer.control.send(.clockProbe(ClockProbe(id: 1, sent: 42)))
     while true {
@@ -121,6 +124,25 @@ extension ArrivalsTests {
     #expect(landing.tree.node("/arriving/big") == .file(Self.big, runs: false))
     let reopened = landing.tree.events.first { $0.hasPrefix("reopen /arriving/big at ") }
     #expect(reopened != nil && reopened != "reopen /arriving/big at 0")
+  }
+
+  @Test(
+    "a drop the link cut is taken up while the session before still lets go of what it held, and posted once it has"
+  )
+  func resumedWhileLettingGo() async throws {
+    let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
+    let landing = FakeLanding()
+    #expect(try await session(drops: drops, landing: landing) { try await Self.cutDrop($0, $1) } == .cut)
+    let before = Ending()
+    defer { before.finish() }
+    // The session before lets go once the drop arrived whole, as it is kept, before it is put anywhere.
+    landing.keeping.withLock { $0 = { before.finish() } }
+    let resuming: @Sendable (Link, @escaping @Sendable () -> Void) async throws -> FileEnd = { viewer, _ in
+      try await Self.resumeDrop(viewer)
+    }
+    let resumed = try await session(drops: drops, landing: landing, after: { await before.wait() }, resuming)
+    #expect(resumed == .landed(FileLanding(outcome: .dropped, name: "big")))
+    #expect(landing.tree.node("/arriving/big") == .file(Self.big, runs: false))
   }
 
   @Test("a resume of a drop that had landed answers its landing, and nothing comes twice")

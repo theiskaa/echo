@@ -61,8 +61,9 @@ final class PostedDrop {
   /// - Parameters:
   ///   - files: The files.
   ///   - point: In global points from the top left.
+  ///   - goes: Whether the drop still goes, asked once its panel shows, just before the press is posted.
   /// - Returns: Whether the place there took them.
-  func drop(_ files: [URL], at point: CGPoint) async -> Bool {
+  func drop(_ files: [URL], at point: CGPoint, while goes: @Sendable () -> Bool) async -> Bool {
     guard CGPreflightPostEventAccess(), let source = CGEventSource(stateID: .privateState) else {
       Log.files.notice("The drop wasn't posted: Echo may not post events here")
       return false
@@ -96,6 +97,11 @@ final class PostedDrop {
     }
     guard FrontWindow.at(point, in: ScreenWindows.listed())?.number == UInt32(window) else {
       Log.files.notice("The drop's panel wasn't at the point in \(self.since(ordered), privacy: .public)")
+      return false
+    }
+    // Cut while the panel came, as the session ended or the screen locked: no press goes after that.
+    guard goes() else {
+      Log.files.notice("The drop wasn't posted: it was cut as its panel came")
       return false
     }
     let start = elapsed()

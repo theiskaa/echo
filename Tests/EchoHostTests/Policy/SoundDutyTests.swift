@@ -155,4 +155,115 @@ struct SoundDutyTests {
     #expect(Self.next(all, asking: 2, taken: 2) == .unask(askedNoMore: false, then: nil))
     #expect(Self.next(all, taken: 2) == .take(try Self.wanted(3)))
   }
+
+  @Test("an ask over for good that one in another profile replaced is told it stopped, and the newer one passed over")
+  func overThenAskedAgain() throws {
+    let served = Served(request: 1, epoch: 4, started: true)
+    let stoppedFirst = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, .cellular))
+    }
+    #expect(Self.next(stoppedFirst, served: served, taken: 1) == .stopOver(passing: 2))
+    let askedFirst = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+    }
+    #expect(Self.next(askedFirst, served: served, taken: 1) == .stopOver(passing: 2))
+    // Only replaced, the newer ask is answered itself; muted, the mute is.
+    let replaced = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+    }
+    #expect(Self.next(replaced, served: served, taken: 1) == .stop(answer: nil))
+    let muted = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+    }
+    #expect(Self.next(muted, served: served, taken: 1) == .stop(answer: nil))
+    // Muted and pressed again, the press is the viewer's own: what is served stops, and the press is taken up.
+    let pressedAgain = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+      $0.asked(try Self.wanted(3))
+    }
+    #expect(Self.next(pressedAgain, served: served, taken: 1) == .stop(answer: nil))
+    #expect(Self.next(pressedAgain, served: nil, taken: 1) == .take(try Self.wanted(3)))
+  }
+
+  @Test("an ask over for good before it was taken up passes over a newer one that only carries its press on")
+  func overBeforeTaken() throws {
+    let stopped = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, .poorPath))
+    }
+    #expect(Self.next(stopped, served: nil, taken: 1) == .stopOver(passing: 3))
+    // Stopped as it came, the ask itself is told it stopped, which ends the press before any ask after it comes;
+    // muted and pressed again, the press is the viewer's own.
+    let endedAsItCame = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+    }
+    #expect(Self.next(endedAsItCame, served: nil, taken: 1) == .stopOver(passing: 2))
+    // Muted and pressed again, the press is the viewer's own: its mute ended the press stopped, told or not.
+    let pressedAgain = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, nil))
+      $0.asked(try Self.wanted(4))
+    }
+    #expect(Self.next(pressedAgain, served: nil, taken: 1) == .take(try Self.wanted(4)))
+    let toldThenPressed = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.answered(try #require(SoundState(request: 2, answer: .stopped)))
+      $0.asked(try Self.wanted(3, nil))
+      $0.asked(try Self.wanted(4))
+    }
+    #expect(!toldThenPressed.owesStop)
+    #expect(Self.next(toldThenPressed, served: nil, taken: 2) == .take(try Self.wanted(4)))
+  }
+
+  @Test("a stop the viewer wasn't told of stays owed whatever is taken up meanwhile, and is told before anything after")
+  func stopOwed() throws {
+    // Stopped while the owner took the ask up and waited on its setup: still owed though it was taken.
+    let stoppedWhileTaken = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, .poorPath))
+    }
+    #expect(stoppedWhileTaken.owesStop)
+    #expect(Self.next(stoppedWhileTaken, served: nil, taken: 2) == .stopOver(passing: 3))
+    // Told once, nothing more is owed.
+    let told = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.answered(try #require(SoundState(request: 2, answer: .stopped)))
+    }
+    #expect(!told.owesStop)
+    #expect(Self.next(told, served: nil, taken: 2) == .wait)
+  }
+
+  @Test("a press after the Mac ended the one before, its end said back, is taken up though Stop Sound came late")
+  func retryAfterEnd() throws {
+    let retried = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.answered(try #require(SoundState(request: 1, answer: .unavailable)))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+      $0.asked(try Self.wanted(3))
+    }
+    #expect(!retried.owesStop)
+    #expect(Self.next(retried, served: nil, taken: 1) == .take(try Self.wanted(3)))
+  }
 }

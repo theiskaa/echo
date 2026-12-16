@@ -19,12 +19,12 @@ actor InputPoster {
     case layout(LayoutTable)
     case lock(Bool)
     case letGo
-    case drop([URL], CGPoint, CheckedContinuation<Bool, Never>)
+    case drop([URL], CGPoint, WaitingRepeats.Ticket, CheckedContinuation<Bool, Never>)
   }
 
   private let source: CGEventSource
   private let clipboard: Clipboard
-  private let dropping: @Sendable ([URL], CGPoint) async -> Bool
+  private let dropping: @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool
   private let opening: SystemOpening
   private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
@@ -49,7 +49,8 @@ actor InputPoster {
   ///   - opening: Opens the app a system action is.
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
-  ///   - dropping: Drops files at a point, as a person's drag would; whether the place there took them.
+  ///   - dropping: Drops files at a point, as a person's drag would, only while it still goes as its press is posted;
+  ///     whether the place there took them.
   ///   - clock: What repeats are spaced on.
   ///   - send: Posts one event: to the session event tap.
   init?(
@@ -57,7 +58,7 @@ actor InputPoster {
     opening: SystemOpening,
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
-    dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool,
+    dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool,
     clock: any Clock<Duration> = ContinuousClock(),
     send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
   ) {
@@ -135,7 +136,8 @@ actor InputPoster {
   /// - Returns: Whether the place there took them.
   nonisolated func drop(_ files: [URL], at point: CGPoint) async -> Bool {
     await withCheckedContinuation { taken in
-      if case .terminated = orders.yield(.drop(files, point, taken)) {
+      let ticket = waiting.withLock { $0.queueOther() }
+      if case .terminated = orders.yield(.drop(files, point, ticket, taken)) {
         taken.resume(returning: false)
       }
     }
@@ -203,15 +205,17 @@ actor InputPoster {
       }
     case .letGo:
       release()
-    case .drop(let files, let point, let taken):
+    case .drop(let files, let point, let ticket, let taken):
       // The very place that was checked, and only while it is still on the display shown: a switch since would put
-      // the drop somewhere nobody looked.
+      // the drop somewhere nobody looked. A let go, the end of the session or a lock since it was queued cuts it, as
+      // it cuts what else waits, and asked again as its press goes, after the drop's own waits.
       let shown = CGDisplayBounds(display)
-      guard !locked, state.held.buttons.isEmpty, shown.contains(point) else {
+      let goes: @Sendable () -> Bool = { [weak self] in self?.goes(ticket) ?? false }
+      guard goes(), !locked, state.held.buttons.isEmpty, shown.contains(point) else {
         taken.resume(returning: false)
         return
       }
-      let took = await dropping(files, point)
+      let took = await dropping(files, point, goes)
       // The drop left the pointer there; the viewer's next move takes it back.
       at = point
       taken.resume(returning: took)
@@ -250,6 +254,11 @@ actor InputPoster {
 
   // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
   // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
+  // Whether something queued with this ticket still goes: nothing cut it since, and the screen isn't locked.
+  private nonisolated func goes(_ ticket: WaitingRepeats.Ticket) -> Bool {
+    waiting.withLock { !$0.locked && !$0.isStale(ticket) }
+  }
+
   private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
     guard case .key(let key) = message else {
       return !waiting.withLock { $0.isStale(ticket) }

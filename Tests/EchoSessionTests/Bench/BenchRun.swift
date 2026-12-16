@@ -274,7 +274,7 @@
         blocked: { picture.hear(.blocked(at: $0)) },
         sideSent: { picture.hear(.sideSent($0, at: $1)) },
         keyFrame: { picture.hear(.keyFrame($0)) },
-        cap: { picture.hear(.cap($0)) },
+        cap: { [frames = streams.frames] in picture.hear(.cap($0, from: ObjectIdentifier(frames))) },
         finish: { await picture.finish() },
         frames: streams.frames,
         notices: streams.notices,
@@ -286,8 +286,8 @@
 
     private static func posting(_ scene: BenchScene, _ ledger: BenchLedger) -> Posting {
       // Unlocked from the start, as sound waits until the lock is read.
-      let (locks, told) = AsyncStream<Bool>.makeStream()
-      told.yield(false)
+      let (locks, told) = AsyncStream<LockNotice>.makeStream()
+      told.yield(LockNotice(locked: false, number: 1))
       return Posting(
         post: { message in
           if case .key(let key) = message, key.down {
@@ -301,7 +301,7 @@
         drop: { _, _ in false },
         copied: { nil },
         again: {},
-        copy: { _ in false },
+        copy: { _, _ in false },
         drags: .still,
         locks: locks,
         finish: {}

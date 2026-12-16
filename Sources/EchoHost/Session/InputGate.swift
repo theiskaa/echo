@@ -1,23 +1,47 @@
+import EchoLink
 import Synchronization
 
-/// Whether a session's input is posted now: set once a second by the session's Accessibility check, read for every
-/// event without asking macOS again, shut until the session it replaced has let go of everything, and withdrawn for
-/// good when the session is ended from this Mac. It also follows the lock, for files dropped. What it lets through is
+/// What of a session's input goes now, read from one state: the session's ``InputPhase``, whether the viewer may
+/// control this Mac, set once a second by the session's Accessibility check, and whether the screen is locked, known
+/// from the start. Each use asks it as ``InputUse`` names it, without asking macOS again. What it lets through is
 /// posted under its lock, and so is the let go as Accessibility shuts it, so no key goes down after that let go. A
 /// class, as its `Mutex` can't be copied.
 final class InputGate: Sendable {
+  /// The state every read comes from.
+  struct State {
+    /// Where the session stands.
+    var phase: InputPhase
+    /// Whether the viewer may control this Mac.
+    var allowed: Bool
+    /// Whether the screen is locked.
+    var locked: Bool
+    /// The newest lock notice it holds.
+    var lockNumber: UInt64
+    /// How many times input stopped being taken.
+    var stops = 0
+  }
+
   // Internal, not private, so a test can see that posting holds it.
-  let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, stops: Int)>
+  let state: Mutex<State>
   // Told once each time input stops being taken, by their tokens, as a fetch waiting on the viewer is.
   private let stopping = Mutex<(next: Int, told: [Int: @Sendable () -> Void])>((0, [:]))
+  // Ends once the session it replaced let go, or this one ends first. Internal, not private, so a test can see a
+  // placement waits on it.
+  let release = Ending()
 
   /// Creates the gate.
   ///
   /// - Parameters:
-  ///   - allowed: Whether input is posted to begin with.
-  ///   - waiting: Whether it stays shut until ``open()``, as while the session replaced lets go.
-  init(_ allowed: Bool, waiting: Bool = false) {
-    state = Mutex((allowed, false, false, waiting, 0))
+  ///   - allowed: Whether the viewer may control this Mac to begin with.
+  ///   - waiting: Whether input waits until ``open()``, as while the session replaced lets go.
+  ///   - lock: The lock to begin with, as posting knows it at once, and the notice that told it.
+  init(_ allowed: Bool, waiting: Bool = false, lock: LockNotice = .none) {
+    state = Mutex(
+      State(phase: waiting ? .waiting : .open, allowed: allowed, locked: lock.locked, lockNumber: lock.number)
+    )
+    if !waiting {
+      release.finish()
+    }
   }
 
   /// How many times input stopped being taken, by losing control, the lock or the end from here: a press noted before
@@ -26,9 +50,9 @@ final class InputGate: Sendable {
     state.withLock { $0.stops }
   }
 
-  /// The session replaced has let go of everything: input may be posted from now.
-  func open() {
-    state.withLock { $0.waiting = false }
+  /// Where the session stands.
+  var phase: InputPhase {
+    state.withLock { $0.phase }
   }
 
   /// Whether the screen is locked.
@@ -36,28 +60,116 @@ final class InputGate: Sendable {
     state.withLock { $0.locked }
   }
 
-  /// The screen locked or unlocked.
+  /// The newest lock notice the gate holds; 0 while none.
+  var lockNumber: UInt64 {
+    state.withLock { $0.lockNumber }
+  }
+
+  /// Whether the session was ended from here, or handed over, or its tasks are ending: no new picture starts.
+  var isShut: Bool {
+    phase == .closed || phase == .withdrawn
+  }
+
+  /// Whether a use goes in the phase the session is in, before the viewer's control and the lock are asked: one that
+  /// doesn't is left as it is, as a transfer held to take up is for the next session.
   ///
-  /// - Parameter locked: Whether it is locked.
-  func lock(_ locked: Bool) {
+  /// - Parameter use: The use.
+  /// - Returns: Whether it does.
+  func permits(_ use: InputUse) -> Bool {
+    use.goes(in: phase)
+  }
+
+  /// Whether a use goes in this phase while the viewer may control this Mac, the lock aside.
+  ///
+  /// - Parameter use: The use.
+  /// - Returns: Whether it does.
+  func may(_ use: InputUse) -> Bool {
+    state.withLock { use.goes(in: $0.phase) && $0.allowed }
+  }
+
+  /// Whether a use goes now: in this phase, while the viewer may control this Mac and the screen is unlocked.
+  ///
+  /// - Parameter use: The use.
+  /// - Returns: Whether it does.
+  func allows(_ use: InputUse) -> Bool {
+    state.withLock { use.goes(in: $0.phase) && $0.allowed && !$0.locked }
+  }
+
+  /// Whether what began since input had stopped `stops` times still goes as this use: only while it never stopped
+  /// since, and the use goes now.
+  ///
+  /// - Parameters:
+  ///   - use: The use.
+  ///   - stops: ``stops`` as it began.
+  /// - Returns: Whether it goes.
+  func goes(_ use: InputUse, since stops: Int) -> Bool {
+    state.withLock { $0.stops == stops && use.goes(in: $0.phase) && $0.allowed && !$0.locked }
+  }
+
+  /// Waits until the session replaced has let go, or this one ends first; at once when nothing waits.
+  func released() async {
+    await release.wait()
+  }
+
+  /// The session replaced has let go of everything: input may be posted from now, unless the gate was closed first.
+  func open() {
+    state.withLock { state in
+      if state.phase == .waiting {
+        state.phase = .open
+      }
+    }
+    release.finish()
+  }
+
+  /// Closes it as the session is handed over or its tasks end: nothing new begins, as a key read late must not go
+  /// after the let go. Unlike ``withdraw()`` it is no stop: a transfer the link cut is kept to be taken up again, not
+  /// cancelled.
+  func close() {
+    state.withLock { state in
+      if state.phase != .withdrawn {
+        state.phase = .closed
+      }
+    }
+    release.finish()
+  }
+
+  /// Withdraws it for the rest of the session: nothing more goes, whatever Accessibility says.
+  func withdraw() {
     let stopped = state.withLock { state in
-      let stopped = locked && !state.locked
+      let stopped = state.phase != .withdrawn
       state.stops += stopped ? 1 : 0
-      state.locked = locked
+      state.phase = .withdrawn
       return stopped
     }
+    release.finish()
     told(if: stopped)
   }
 
-  /// Whether input is posted.
-  var isAllowed: Bool {
-    state.withLock { $0.allowed && !$0.withdrawn && !$0.waiting }
+  /// The screen locked or unlocked, as a notice told: one no newer than the notice the gate holds is dropped, as what
+  /// it holds already says more.
+  ///
+  /// - Parameter notice: The notice.
+  /// - Returns: Whether it was newer, and taken.
+  @discardableResult
+  func lock(_ notice: LockNotice) -> Bool {
+    let (newer, stopped) = state.withLock { state in
+      guard notice.number > state.lockNumber else {
+        return (false, false)
+      }
+      let stopped = notice.locked && !state.locked
+      state.stops += stopped ? 1 : 0
+      state.locked = notice.locked
+      state.lockNumber = notice.number
+      return (true, stopped)
+    }
+    told(if: stopped)
+    return newer
   }
 
-  /// Changes it; once withdrawn, input stays shut whatever is set.
+  /// Changes whether the viewer may control this Mac.
   ///
   /// - Parameters:
-  ///   - allowed: Whether input is posted.
+  ///   - allowed: Whether it may.
   ///   - letGo: Lets go of everything posted, run as it goes from allowed to not, before any input after it.
   func set(_ allowed: Bool, letGo: () -> Void = {}) {
     let stopped = state.withLock { state in
@@ -72,43 +184,19 @@ final class InputGate: Sendable {
     told(if: stopped)
   }
 
-  /// Posts input only while it is posted, under the gate's lock, so it never lands after the let go that shut it.
+  /// Posts a key or click only while keys go, under the gate's lock, so it never lands after the let go that shut it.
+  /// The lock is posting's own to follow.
   ///
   /// - Parameter post: Posts it, and says whether it did.
   /// - Returns: The ``stops`` as it went, so what it asks for stops at any stop after; nil while shut, or when `post`
   ///   held it back.
   func admit(_ post: () -> Bool) -> Int? {
     state.withLock { state in
-      guard state.allowed, !state.withdrawn, !state.waiting, post() else {
+      guard InputUse.keys.goes(in: state.phase), state.allowed, post() else {
         return nil
       }
       return state.stops
     }
-  }
-
-  /// Whether what was offered, or is being sent, since input had stopped `stops` times still goes, as
-  /// ``OfferGate/goes(since:stops:mayControl:locked:)`` says.
-  ///
-  /// - Parameter stops: ``stops`` as it was offered.
-  /// - Returns: Whether it goes.
-  func offerGoes(since stops: Int) -> Bool {
-    OfferGate.goes(since: stops, stops: self.stops, mayControl: isAllowed, locked: isLocked)
-  }
-
-  /// Whether the session was ended from this Mac.
-  var isWithdrawn: Bool {
-    state.withLock { $0.withdrawn }
-  }
-
-  /// Withdraws it for the rest of the session: nothing more is posted, whatever Accessibility says.
-  func withdraw() {
-    let stopped = state.withLock { state in
-      let stopped = !state.withdrawn
-      state.stops += stopped ? 1 : 0
-      state.withdrawn = true
-      return stopped
-    }
-    told(if: stopped)
   }
 
   /// Calls `stopped` each time input stops being taken from now, until ``forget(_:)``.

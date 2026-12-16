@@ -15,6 +15,8 @@ final class InputPosterKeyTests {
   private let clock = ManualClock()
   private let events = Recorder<String>()
   private let dropping = Recorder<Void>()
+  // Whether each drop still went once the test let it go on, as its press would be posted.
+  private let stillGoes = Recorder<Bool>()
   private let (opened, open) = AsyncStream<Void>.makeStream()
 
   // Each test runs on its own instance: the pasteboard goes with it, even when a check fails partway.
@@ -143,20 +145,39 @@ final class InputPosterKeyTests {
     #expect(events.all == ["51 down", "51 up"])
   }
 
+  @Test(
+    "a drop under way as the session ends posts no press after, its panel's wait over",
+    .enabled(if: hasDisplay)
+  )
+  func dropCut() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try startDrop(poster)
+    await eventually { self.dropping.all.count == 1 }
+    poster.cut()
+    open.yield()
+    #expect(await dropped.value == false)
+    #expect(stillGoes.all == [false])
+    poster.finish()
+    await working
+  }
+
   private func poster() throws -> InputPoster {
     let events = events
     let dropping = dropping
+    let stillGoes = stillGoes
     let opened = opened
     let poster = InputPoster(
       clipboard: Clipboard(pasteboard) { .ask },
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },
-      dropping: { _, _ in
+      dropping: { _, _, goes in
         dropping.record(())
         for await _ in opened {
           break
         }
+        stillGoes.record(goes())
         return false
       },
       clock: clock,

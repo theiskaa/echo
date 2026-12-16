@@ -18,20 +18,8 @@ struct SoundAsk: Sendable, Equatable {
     case never
   }
 
-  private enum Channel: Equatable {
-    case closed
-    case opening
-    case open
-    case gone
-  }
-
-  private struct Preparing: Equatable {
-    let request: UInt32
-    let epoch: UInt32
-  }
-
   private var welcome = Welcome.unknown
-  private var channel = Channel.closed
+  private var channel = SoundChannel.closed
   // The newest request sent; 0 before the first.
   private var newest: UInt32 = 0
   // The profile the newest request asked for.
@@ -45,10 +33,14 @@ struct SoundAsk: Sendable, Equatable {
   // A profile wanted and not asked for yet, while the welcome or the channel is awaited.
   private var held: SoundProfile?
   // The setup being made ready, once configured.
-  private var preparing: Preparing?
-  // The asks a change of profile replaced since the person last pressed: the Mac stopping any of them stops the press
-  // they carry on, so the newer ask a change of network made is never heard in its place.
-  private var replaced: ClosedRange<UInt32>?
+  private var preparing: SoundPreparing?
+  // The press under way, and what it carries across a change of profile; nil while none is.
+  private var press: SoundPress?
+
+  /// The output the press under way was made on; where it stands now while none is.
+  var outputMark: OutputMark {
+    press?.mark ?? OutputMark()
+  }
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
@@ -71,17 +63,26 @@ struct SoundAsk: Sendable, Equatable {
   /// - Parameters:
   ///   - event: What happened.
   ///   - profile: The profile an ask asks for.
+  ///   - lost: Whether the output a press was made on went away since.
   /// - Returns: What to do.
-  mutating func take(_ event: SoundEvent, asking profile: SoundProfile = .poorPath) -> SoundSteps {
+  mutating func take(
+    _ event: SoundEvent,
+    asking profile: SoundProfile = .poorPath,
+    lost: (OutputMark) -> Bool = { _ in false }
+  ) -> SoundSteps {
     switch event {
-    case .pressed(true): want(profile)
-    case .pressed(false): stop()
+    case .pressedOn(let mark): want(profile, on: mark)
+    case .pressedOff: stop()
     case .welcomed: welcomed()
     case .spoke: spoke()
     case .opened(let opened): opened ? channelOpened() : unheard()
     case .answered(let state): answered(state)
-    case .prepared(let request, let epoch, let ready): prepared(Preparing(request: request, epoch: epoch), ready)
-    case .outputEnded(let epoch): epoch == self.epoch || epoch == preparing?.epoch ? stop() : SoundSteps()
+    case .prepared(let request, let epoch, let ready):
+      prepared(SoundPreparing(request: request, epoch: epoch), ready, lost: lost)
+    case .outputMoved(let epoch, let mark):
+      epoch == self.epoch || epoch == preparing?.epoch ? moved(to: mark) : SoundSteps()
+    case .outputEnded(let epoch):
+      epoch == self.epoch || epoch == preparing?.epoch || press?.movedFrom(epoch) == true ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
     case .unheard: unheard()
     case .rerouted: reroute(profile)
@@ -99,16 +100,16 @@ struct SoundAsk: Sendable, Equatable {
       return SoundSteps()
     }
     standing = .starting
+    press?.moved(from: newest, setups: [epoch, preparing?.epoch].compactMap { $0 })
     preparing = nil
     epoch = nil
     self.profile = nil
-    replaced = (replaced?.lowerBound ?? newest)...newest
     var steps = ask(profile)
     steps.silence = true
     return steps
   }
 
-  private mutating func want(_ profile: SoundProfile) -> SoundSteps {
+  private mutating func want(_ profile: SoundProfile, on mark: OutputMark) -> SoundSteps {
     guard !standing.isActive else {
       return SoundSteps()
     }
@@ -122,7 +123,7 @@ struct SoundAsk: Sendable, Equatable {
     }
     standing = .starting
     held = profile
-    replaced = nil
+    press = SoundPress(on: mark)
     return advance()
   }
 
@@ -169,7 +170,7 @@ struct SoundAsk: Sendable, Equatable {
     let told = outstanding
     self.standing = standing
     held = nil
-    preparing = nil
+    pressEnded()
     epoch = nil
     profile = nil
     waitingOn = nil
@@ -214,7 +215,7 @@ struct SoundAsk: Sendable, Equatable {
   }
 
   private mutating func answered(_ state: SoundState) -> SoundSteps {
-    if case .stopped = state.answer, replaced?.contains(state.request) == true, standing != .off {
+    if case .stopped = state.answer, press?.replaced(state.request) == true, standing != .off {
       return stop()
     }
     guard state.request == newest, outstanding else {
@@ -238,7 +239,7 @@ struct SoundAsk: Sendable, Equatable {
         return stop(as: .unavailable)
       }
       highestEpoch = setup.epoch
-      preparing = Preparing(request: newest, epoch: setup.epoch)
+      preparing = SoundPreparing(request: newest, epoch: setup.epoch)
       standing = .starting
       profile = setup.profile
       waitingOn = nil
@@ -261,27 +262,42 @@ struct SoundAsk: Sendable, Equatable {
     }
   }
 
-  // The Mac ended the ask itself: what plays stops, and nothing more is said to it.
+  // The Mac ended the ask itself: what plays stops, and the press is said to be over with an ask for no sound, so the
+  // Mac reads the next press as the person's own, never as one carrying this one on.
   private mutating func ended(as standing: SoundStanding) -> SoundSteps {
     self.standing = standing
-    outstanding = false
-    preparing = nil
+    pressEnded()
     epoch = nil
     profile = nil
-    waitingOn = nil
-    var steps = SoundSteps()
+    var steps = ask(nil)
     steps.silence = true
     return steps
   }
 
+  // The speaker followed a new output: the press names the one that plays from now.
+  private mutating func moved(to mark: OutputMark) -> SoundSteps {
+    press?.moved(to: mark)
+    return SoundSteps()
+  }
+
+  // What the press carried goes with it, so nothing of an earlier press ends a later state.
+  private mutating func pressEnded() {
+    preparing = nil
+    press = nil
+  }
+
   // Only the setup being made ready is readied; one stopped or replaced meanwhile is let go by the stop itself.
-  private mutating func prepared(_ made: Preparing, _ ready: Bool) -> SoundSteps {
+  private mutating func prepared(_ made: SoundPreparing, _ ready: Bool, lost: (OutputMark) -> Bool) -> SoundSteps {
     guard made == preparing, made.request == newest, standing == .starting else {
       return SoundSteps()
     }
     preparing = nil
     guard ready, let message = SoundReady(request: made.request, epoch: made.epoch) else {
       return stop(as: .unavailable)
+    }
+    // The output went away since the press, while no speaker of it was open to hear: as that speaker would have.
+    if let press, lost(press.mark) {
+      return stop()
     }
     epoch = made.epoch
     waitingOn = nextWait()

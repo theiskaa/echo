@@ -16,12 +16,15 @@ final class FakeLanding: Sendable {
   let saved = Mutex<[(items: [URL], folder: URL)]>([])
   let revealed = Mutex<[[URL]]>([])
   let cleared = Mutex(0)
+  /// Runs as files are kept, while they move.
+  let keeping = Mutex<@Sendable () -> Void>({})
 
   var landing: Landing {
     let folder = ArrivalFolder(
       room: { self.room.withLock { $0 } },
       arrival: { (self.tree.store(at: "/arriving"), URL(filePath: "/arriving")) },
       keep: { items in
+        self.keeping.withLock { $0 }()
         self.kept.withLock { $0.append(items) }
         let folder = URL(filePath: "/kept")
         return items.map { folder.appending(path: $0.lastPathComponent) }

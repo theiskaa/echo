@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -98,5 +99,29 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
     #expect(landing.tree.paths.isEmpty)
     #expect(landing.kept.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste that arrives once the session's tasks ended never goes on the clipboard, as a newer copy may be there")
+  func pasteAfterClose() async throws {
+    let hands = FakeHands()
+    let gate = InputGate(true)
+    // The session's tasks end while the paste is still arriving.
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: FakeLanding(), gate: gate) {
+      gate.close()
+    }
+    #expect(end == .failed(.cancelled))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste whose session closes while its files are kept never goes on the clipboard: asked again as it goes on")
+  func pasteClosedWhileKept() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    landing.keeping.withLock { $0 = { gate.close() } }
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
+    #expect(end == .failed(.cancelled))
+    #expect(landing.kept.withLock { $0.count } == 1)
+    #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

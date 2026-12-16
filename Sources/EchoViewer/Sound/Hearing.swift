@@ -20,6 +20,10 @@ final class Hearing: Sendable {
   // What the datagram reader works with: the queue, the decoder and the measure of the network.
   private struct Playing {
     let epoch: UInt32
+    // The output its press plays on, moved on as the speaker follows a new one, and what is told should that go before
+    // it plays.
+    var mark: OutputMark
+    let ended: @Sendable () -> Void
     var queue: SoundQueue
     let decoder: SoundDecoder
     var jitter: SoundJitter
@@ -73,6 +77,19 @@ final class Hearing: Sendable {
     (woken, wake) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
+  /// Where the device's output stands now.
+  var outputMark: OutputMark {
+    output.mark()
+  }
+
+  /// Whether the output a press was made on went away since.
+  ///
+  /// - Parameter mark: The output as it stood at the press.
+  /// - Returns: Whether it went.
+  @Sendable func lost(_ mark: OutputMark) -> Bool {
+    output.lost(mark)
+  }
+
   /// The time since this device started, as the queue's waits are timed.
   @Sendable static func uptime() -> Duration {
     .nanoseconds(Int64(clamping: DispatchTime.now().uptimeNanoseconds))
@@ -92,9 +109,17 @@ final class Hearing: Sendable {
   ///
   /// - Parameters:
   ///   - setup: The setup.
-  ///   - ended: Called once if the speaker's output changes under it, after what played is silenced.
+  ///   - mark: The output its press was made on.
+  ///   - moved: Called with the output the speaker goes on to each time it follows a new one.
+  ///   - ended: Called once if the speaker's output changes under it, or the output pressed on goes before it plays,
+  ///     after what played is silenced.
   /// - Returns: Whether it is ready.
-  func prepare(_ setup: SoundSetup, ended: @escaping @Sendable () -> Void) async -> Bool {
+  func prepare(
+    _ setup: SoundSetup,
+    on mark: OutputMark = OutputMark(),
+    moved: @escaping @Sendable (OutputMark) -> Void = { _ in },
+    ended: @escaping @Sendable () -> Void
+  ) async -> Bool {
     await stop()
     let epoch = setup.epoch
     let made = playing.withLock { playing in
@@ -104,6 +129,8 @@ final class Hearing: Sendable {
       let jitter = SoundJitter(packetFrames: setup.profile.samplesPerPacket)
       playing = Playing(
         epoch: epoch,
+        mark: mark,
+        ended: ended,
         queue: SoundQueue(epoch: epoch, depth: Self.depth(for: setup.profile), reorderWait: Self.reorderWait),
         decoder: decoder,
         jitter: jitter
@@ -115,17 +142,27 @@ final class Hearing: Sendable {
     guard made else {
       return false
     }
-    let opened = await output.open(setup.profile.channels) { [weak self] chunk, frames in
+    let pull: SoundOutput.Pull = { [weak self] chunk, frames in
       // Once nothing plays here the speaker plays silence, never what it played before.
       guard let self else {
         Self.silent(&chunk)
         return
       }
       self.pull(epoch, into: &chunk, frames: frames)
-    } _: { [weak self] in
+    }
+    let gone: @Sendable () -> Void = { [weak self] in
       self?.silence(epoch)
       ended()
     }
+    let followed: @Sendable (OutputMark) -> Void = { [weak self] mark in
+      self?.playing.withLock { playing in
+        if playing?.epoch == epoch {
+          playing?.mark = mark
+        }
+      }
+      moved(mark)
+    }
+    let opened = await output.open(setup.profile.channels, pull, gone, followed)
     guard let opened else {
       playing.withLock { playing in
         playing = nil
@@ -154,12 +191,24 @@ final class Hearing: Sendable {
     return true
   }
 
-  /// Plays what arrives for a prepared setup from now, unless it was silenced or replaced.
+  /// Plays what arrives for a prepared setup from now, unless it was silenced or replaced, or the output its press was
+  /// made on went away meanwhile, however late that was told: then it ends as its speaker would have.
   ///
   /// - Parameter epoch: The setup's epoch.
   /// - Returns: Whether it is the setup prepared now, which plays.
   func play(_ epoch: UInt32) -> Bool {
-    playing.withLock { playing in
+    let prepared = playing.withLock { playing in
+      playing.flatMap { $0.epoch == epoch ? ($0.mark, $0.ended) : nil }
+    }
+    guard let (mark, ended) = prepared else {
+      return false
+    }
+    guard !output.lost(mark) else {
+      silence(epoch)
+      ended()
+      return false
+    }
+    return playing.withLock { playing in
       guard playing?.epoch == epoch else {
         return false
       }

@@ -88,7 +88,9 @@ extension ViewerSessionTests {
     _ = await connect
   }
 
-  @Test("a session hands its silent link over, closing it from here rather than keeping it, and returns the standby")
+  @Test(
+    "a session hands its silent link over, closing it from here rather than keeping it, and returns the standby, keeping none"
+  )
   func connectHandsOver() async throws {
     let quieted = Mutex(0)
     let (viewer, host, close) = Link.memoryPair(
@@ -125,6 +127,7 @@ extension ViewerSessionTests {
       return
     }
     #expect(next.peer == standbyKey)
+    #expect(await session.inHand == nil)
     #expect(quieted.withLock { $0 } == 0)
     close()
     closeStandby()
@@ -240,5 +243,35 @@ extension ViewerSessionTests {
     await standbyHost.untilClosed()
     close()
     closeStandby()
+  }
+
+  @Test("a standby in hand as the Mac says goodbye is let go, and held no longer, as the session ends as the Mac said")
+  func standbyLetGoAtGoodbye() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (standby, standbyHost, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let session = try makeSession { _ in }
+    try await host.control.send(.notice(.ended))
+    await #expect(throws: LinkError.closed) {
+      try await session.run(viewer, name: "work")
+    }
+    // A standby took over just as the goodbye was read.
+    let end = await Self.ended(.failure(.closed), holding: standby, in: session)
+    if case .handedOver = end {
+      Issue.record("handed over to a standby once the Mac said goodbye")
+    }
+    #expect(await session.inHand == nil)
+    await standbyHost.untilClosed()
+    close()
+    closeStandby()
+  }
+
+  // How the session ends with `standby` in hand.
+  private static func ended(
+    _ visited: Result<Void, LinkError>,
+    holding standby: Link,
+    in session: isolated ViewerSession
+  ) -> SessionEnd {
+    session.inHand = standby
+    return session.ended(visited)
   }
 }

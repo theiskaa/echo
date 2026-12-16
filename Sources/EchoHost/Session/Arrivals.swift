@@ -39,10 +39,7 @@ struct Arrivals {
     for await (stream, opening) in openings {
       switch opening {
       case .offer(let offer):
-        // A new transfer from the viewer drops what it left, before the room is judged.
-        let ticket = await keeper.begin(viewer)
-        let kept = await take(offer, on: stream)
-        await keeper.end(ticket, keeping: kept.map { ($0, offer) })
+        await begin(offer, on: stream)
       case .resume(let resume):
         await self.resume(resume, on: stream)
       }
@@ -50,10 +47,22 @@ struct Arrivals {
     }
   }
 
+  // A new transfer from the viewer drops what it left, before the room is judged. Nothing new begins once the session
+  // is handed over or ending, asked as the keeper begins it, so what is held stays as it is for the next.
+  private func begin(_ offer: FileOffer, on stream: SideStream<FileMessage>) async {
+    guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.drops) }) else {
+      Log.files.notice("A transfer was refused: the session isn't taking new ones")
+      try? await stream.send(.refuse(.notAllowed))
+      return
+    }
+    let kept = await take(offer, on: stream)
+    await keeper.end(ticket, keeping: kept.map { ($0, offer) })
+  }
+
   private func take(_ offer: FileOffer, on stream: SideStream<FileMessage>) async -> HeldDrop? {
     // A picture is held in memory: no folder is made for it, and the disk's room isn't its limit.
     let room = offer.purpose == .pastedPicture ? nil : landing.folder.room()
-    if let refusal = DropGate.refusal(for: offer, mayDrop: gate.isAllowed, locked: gate.isLocked, room: room) {
+    if let refusal = DropGate.refusal(for: offer, mayDrop: gate.may(.drops), locked: gate.isLocked, room: room) {
       Log.files.notice("A transfer was refused: \(String(describing: refusal), privacy: .public)")
       try? await stream.send(.refuse(refusal))
       return nil
@@ -91,6 +100,11 @@ struct Arrivals {
 
   // Takes up the drop held for this viewer that began with the resume's offer.
   private func resume(_ resume: FileResume, on stream: SideStream<FileMessage>) async {
+    // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
+    guard gate.permits(.resumes) else {
+      Log.files.notice("A resume was left for the next session")
+      return
+    }
     guard let (held, ticket) = await keeper.take(viewer, offer: resume.offer) else {
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
@@ -119,12 +133,18 @@ struct Arrivals {
     case .partial(let partial, let folder, let point, let spot):
       let refusal = DropGate.refusal(
         for: offer,
-        mayDrop: gate.isAllowed,
+        mayDrop: gate.may(.resumes),
         locked: gate.isLocked,
         room: landing.folder.room(),
         written: partial.written
       )
       guard refusal == nil, let adopted = landing.adopt(folder) else {
+        // Handed over or ending while the keeper gave it, or since: it goes back untouched, for the next session.
+        // Asked after the refusal, as a session that is shut never opens again.
+        guard gate.permits(.resumes) else {
+          Log.files.notice("A resume was left for the next session")
+          return held
+        }
         let refused = refusal.flatMap { resume.allows($0) ? $0 : nil } ?? .gone
         Log.files.notice("A resume was refused: \(String(describing: refused), privacy: .public)")
         try? await stream.send(.refuse(refused))
@@ -198,8 +218,9 @@ struct Arrivals {
       Log.files.notice("A paste ended before it arrived")
       return
     }
-    // As at the offer: a viewer that may no longer control this Mac, or a screen locked since, takes nothing here.
-    guard gate.isAllowed, !gate.isLocked else {
+    // As at the offer: a viewer that may no longer control this Mac, a screen locked since, or a session whose tasks
+    // ended meanwhile, takes nothing here, as a late paste could overwrite a newer copy.
+    guard gate.allows(.pastes) else {
       store.discard()
       try? await stream.send(.failed(.cancelled))
       return
@@ -209,9 +230,12 @@ struct Arrivals {
       try? await stream.send(.failed(.badEntry))
       return
     }
-    guard await posting.copy(pasted) else {
-      Log.files.error("A paste couldn't go on the clipboard")
-      try? await stream.send(.failed(.couldntWrite))
+    // Asked again as it is written, after the files were kept, which takes its time.
+    let gate = gate
+    guard await posting.copy(pasted, { gate.allows(.pastes) }) else {
+      let goes = gate.allows(.pastes)
+      Log.files.error("A paste couldn't go on the clipboard, input still going: \(goes, privacy: .public)")
+      try? await stream.send(.failed(goes ? .couldntWrite : .cancelled))
       return
     }
     Log.files.notice("A paste is on the clipboard")
@@ -237,7 +261,8 @@ struct Arrivals {
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.
   private func place(_ items: [URL], _ first: String, spot: DropSpot?, point: CGPoint?) async -> (FileOutcome, String) {
-    let controlling = gate.isAllowed && !gate.isLocked
+    await gate.released()
+    let controlling = gate.allows(.placing)
     let now = point.map(landing.spot)
     var placement = Placement.first(at: spot, now: now, controlling: controlling)
     let still = now == spot

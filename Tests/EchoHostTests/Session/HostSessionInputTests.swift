@@ -175,13 +175,13 @@ struct HostSessionInputTests {
   func locks() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void = SessionFixture.run(host, hands: hands)
     hands.lock(true)
-    hands.lock(false)
+    async let session: Void = SessionFixture.run(host, hands: hands)
     var notices: [Notice] = []
     while notices.count < 2 {
       if case .notice(let notice) = try await viewer.control.receive() {
         notices.append(notice)
+        hands.lock(false)
       }
     }
     #expect(notices == [.locked, .unlocked])

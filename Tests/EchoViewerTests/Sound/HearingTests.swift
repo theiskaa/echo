@@ -11,25 +11,34 @@ struct HearingTests {
   // A speaker the test plays a chunk at a time, counting the frames of sound, not silence, it played, and saying each
   // time it stops.
   private final class Speaker: Sendable {
+    // The outputs there: 1 the headphones, 2 the speaker beside them.
+    let there = Mutex<Set<UInt32>>([1, 2])
     let counts = Mutex((opened: 0, sounding: 0, stopped: 0))
     let stops: AsyncStream<Void>
     private let stopped: AsyncStream<Void>.Continuation
     private let pulling = Mutex<SoundOutput.Pull?>(nil)
+    // What the speaker open now tells as it follows a new output.
+    let following = Mutex<(@Sendable (OutputMark) -> Void)?>(nil)
 
     init() {
       (stops, stopped) = AsyncStream.makeStream()
     }
 
     var output: SoundOutput {
-      SoundOutput { _, pull, _ in
-        self.counts.withLock { $0.opened += 1 }
-        self.pulling.withLock { $0 = pull }
-        return SoundSink {
-          self.pulling.withLock { $0 = nil }
-          self.counts.withLock { $0.stopped += 1 }
-          self.stopped.yield()
-        }
-      }
+      SoundOutput(
+        open: { _, pull, _, moved in
+          self.counts.withLock { $0.opened += 1 }
+          self.pulling.withLock { $0 = pull }
+          self.following.withLock { $0 = moved }
+          return SoundSink {
+            self.pulling.withLock { $0 = nil }
+            self.counts.withLock { $0.stopped += 1 }
+            self.stopped.yield()
+          }
+        },
+        mark: { .on(1) },
+        lost: { mark in mark.gone(losses: 0) { device in self.there.withLock { $0.contains(device.id) } } }
+      )
     }
 
     // Plays chunks of 10 ms, stereo, and says how many frames of them were sound.
@@ -140,5 +149,40 @@ struct HearingTests {
     await hearing.stop()
     #expect(clock.sleeping == 0)
     #expect(speaker.counts.withLock { $0.stopped } == 2)
+  }
+
+  @Test("the output pressed on gone after the setup was made, before it plays, ends it as its speaker would have")
+  func outputGoneBeforePlay() async throws {
+    let speaker = Speaker()
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: ManualClock.never)
+    let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
+    let ended = Mutex(0)
+    #expect(await hearing.prepare(setup, on: .on(1)) { ended.withLock { $0 += 1 } })
+    speaker.there.withLock { $0 = [2] }
+    #expect(!hearing.play(7))
+    #expect(ended.withLock { $0 } == 1)
+    var stops = speaker.stops.makeAsyncIterator()
+    await stops.next()
+    #expect(speaker.counts.withLock { $0.stopped } == 1)
+    // A setup whose press was made on the speaker that took over plays.
+    let next = try #require(SoundSetup(epoch: 8, profile: .local, cookie: Self.cookie))
+    #expect(await hearing.prepare(next, on: .on(2)) {})
+    #expect(hearing.play(8))
+    await hearing.stop()
+  }
+
+  @Test("a setup whose speaker followed a new output plays as long as that one is there, whatever became of the first")
+  func playsOnTheOutputFollowed() async throws {
+    let speaker = Speaker()
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: ManualClock.never)
+    let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
+    let moved = Mutex<[OutputMark]>([])
+    let followed: @Sendable (OutputMark) -> Void = { mark in moved.withLock { $0.append(mark) } }
+    #expect(await hearing.prepare(setup, on: .on(1), moved: followed, ended: {}))
+    speaker.following.withLock { $0 }?(.on(2))
+    #expect(moved.withLock { $0 } == [.on(2)])
+    speaker.there.withLock { $0 = [2] }
+    #expect(hearing.play(7))
+    await hearing.stop()
   }
 }

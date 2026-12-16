@@ -13,9 +13,9 @@ extension Posting {
   }
 
   private static func still(unlocked: Bool) -> Posting {
-    let (locks, unlock) = AsyncStream<Bool>.makeStream()
+    let (locks, unlock) = AsyncStream<LockNotice>.makeStream()
     if unlocked {
-      unlock.yield(false)
+      unlock.yield(LockNotice(locked: false, number: 1))
     }
     return Posting(
       post: { _ in },
@@ -25,7 +25,7 @@ extension Posting {
       drop: { _, _ in false },
       copied: { nil },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { unlock.finish() }

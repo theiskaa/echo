@@ -7,6 +7,7 @@ import Testing
 
 @testable import EchoHost
 
+@Suite(.timeLimit(.minutes(1)))
 struct HeldTransfersTests {
   private static let viewer = KeyHash.sample("viewer")
   private static let other = KeyHash.sample("other")
@@ -68,6 +69,24 @@ struct HeldTransfersTests {
     await Self.hold("first", in: keeper, offer: try Self.offer())
     _ = await keeper.begin(Self.viewer)
     #expect(discarded.all == ["first"])
+  }
+
+  @Test("a transfer that may no longer start as it begins drops nothing held, and gets no ticket")
+  func beginRefused() async throws {
+    let discarded = Recorder<String>()
+    // A take waits for nothing under way, so one begun by mistake is found at once.
+    let keeper = HeldTransfers<String>(
+      pause: { duration in
+        if duration != HeldTransfers<String>.settling {
+          try await ManualClock.never(duration)
+        }
+      },
+      discard: { discarded.record($0) }
+    )
+    await Self.hold("first", in: keeper, offer: try Self.offer())
+    #expect(await keeper.begin(Self.viewer, while: { false }) == nil)
+    #expect(discarded.all.isEmpty)
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer())?.held == "first")
   }
 
   @Test("a hand-over older than a transfer begun since is thrown away")

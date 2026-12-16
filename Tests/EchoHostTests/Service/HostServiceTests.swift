@@ -155,6 +155,7 @@ struct HostServiceTests {
   func make(
     hands: FakeHands = FakeHands(),
     screen: FakeScreen? = nil,
+    screens: Recorder<FakeScreen>? = nil,
     sounding: Sounding = .none,
     tailnet: Tailnet? = nil,
     full: Ending = Ending(),
@@ -180,7 +181,11 @@ struct HostServiceTests {
       tailnet: tailnet,
       clock: clock,
       machine: HostService.Machine(
-        capturing: { _ in (screen ?? FakeScreen()).capturing },
+        capturing: { _ in
+          let made = screen ?? FakeScreen()
+          screens?.record(made)
+          return made.capturing
+        },
         posting: {
           await beforePosting()
           return hands.posting

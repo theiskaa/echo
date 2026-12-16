@@ -75,6 +75,17 @@ actor HeldTransfers<Held: Sendable> {
     return Ticket(key: key, count: slot.count)
   }
 
+  /// A transfer that way from this Mac starts only while `starts` says so as it begins, asked here, in turn with what
+  /// else the keeper is told, so a session handed over before it began never throws away what is held for the next.
+  ///
+  /// - Parameters:
+  ///   - key: The Mac's key.
+  ///   - starts: Whether the transfer may still start.
+  /// - Returns: The ticket its end is handed over with; nil when it doesn't start, and what was kept stays.
+  func begin(_ key: KeyHash, while starts: @Sendable () -> Bool) -> Ticket? {
+    starts() ? begin(key) : nil
+  }
+
   /// Takes up the transfer kept for this Mac when it began with this offer, waiting at most ``settling`` for one still
   /// under way to be handed over.
   ///

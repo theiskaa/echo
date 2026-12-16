@@ -13,27 +13,52 @@ import Testing
 /// new link starts silent.
 @Suite(.timeLimit(.minutes(1)))
 struct SoundTests {
-  private let seal = TestSeal.make()
+  let seal = TestSeal.make()
 
   // A speaker that counts what it was opened for and stopped, and the frames of sound it played, not silence, when
-  // the test plays a chunk; it waits as it opens when told to.
-  private final class Speaker: Sendable {
+  // the test plays a chunk; it waits as it opens when told to, and its output goes away when the test says.
+  final class Speaker: Sendable {
     let counts = Mutex((opened: 0, frames: 0, stopped: 0))
     let opening = Mutex<(@Sendable () async -> Void)?>(nil)
+    // The outputs there, and the default: 1 the headphones, 2 the speaker beside them.
+    let outputs = Mutex<(there: Set<UInt32>, current: UInt32)>(([1, 2], 1))
     private let pulling = Mutex<(pull: SoundOutput.Pull, channels: Int)?>(nil)
+    // What the speaker open now tells as it follows a new output.
+    private let following = Mutex<(@Sendable (OutputMark) -> Void)?>(nil)
 
     var output: SoundOutput {
-      SoundOutput { channels, pull, _ in
-        self.counts.withLock { $0.opened += 1 }
-        if let opening = self.opening.withLock({ $0 }) {
-          await opening()
-        }
-        self.pulling.withLock { $0 = (pull, channels) }
-        return SoundSink {
-          self.pulling.withLock { $0 = nil }
-          self.counts.withLock { $0.stopped += 1 }
-        }
-      }
+      SoundOutput(
+        open: { channels, pull, _, moved in
+          self.counts.withLock { $0.opened += 1 }
+          self.following.withLock { $0 = moved }
+          if let opening = self.opening.withLock({ $0 }) {
+            await opening()
+          }
+          self.pulling.withLock { $0 = (pull, channels) }
+          return SoundSink {
+            self.pulling.withLock { $0 = nil }
+            self.counts.withLock { $0.stopped += 1 }
+          }
+        },
+        mark: { OutputMark(output: .device(OutputMark.Device(self.outputs.withLock { $0.current }))) },
+        lost: { mark in mark.gone(losses: 0) { device in self.outputs.withLock { $0.there.contains(device.id) } } }
+      )
+    }
+
+    // The headphones taken out: the speaker beside them takes over.
+    func headphonesOut() {
+      outputs.withLock { $0 = ([2], 2) }
+    }
+
+    // The default output moves to this device, the one before still there, and the speaker open follows it.
+    func follow(to id: UInt32) {
+      outputs.withLock { $0 = ($0.there.union([id]), id) }
+      following.withLock { $0 }?(OutputMark(output: .device(OutputMark.Device(id))))
+    }
+
+    // A device goes, and the default moves to another.
+    func remove(_ id: UInt32, defaultTo next: UInt32) {
+      outputs.withLock { $0 = ($0.there.subtracting([id]), next) }
     }
 
     // Plays one 10 ms chunk, as the speaker's clock would.
@@ -51,7 +76,7 @@ struct SoundTests {
   }
 
   // The shared Mac's sound: Apple's encoder for the profile, playing what the test hands `tone`.
-  private final class Mac: Sendable {
+  final class Mac: Sendable {
     let carry = Mutex<(@Sendable ([Float]) -> Void)?>(nil)
     let started = Mutex(0)
 
@@ -94,7 +119,7 @@ struct SoundTests {
     }
   }
 
-  private func session(_ speaker: Speaker, states: Recorder<ViewerState>) -> ViewerSession {
+  func session(_ speaker: Speaker, states: Recorder<ViewerState>) -> ViewerSession {
     ViewerSession(
       identity: Identity.sample("iPhone"),
       name: "iPhone",
@@ -108,14 +133,14 @@ struct SoundTests {
     )
   }
 
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
+  static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
     _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
       true
     }
     try await session.run(link, name: "work")
   }
 
-  private static func serve(_ link: Link, sounding: Sounding, ended: AsyncStream<Closing>) async throws(LinkError) {
+  static func serve(_ link: Link, sounding: Sounding, ended: AsyncStream<Closing>) async throws(LinkError) {
     let known = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
     _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
     try await HostSession.run(
@@ -131,14 +156,14 @@ struct SoundTests {
   }
 
   // Whether the session has a display's picture, beside which sound may be asked.
-  private static func picturing(_ states: Recorder<ViewerState>) -> Bool {
+  static func picturing(_ states: Recorder<ViewerState>) -> Bool {
     guard case .connected(let watching) = states.last else {
       return false
     }
     return watching.soundMayPlay
   }
 
-  private static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
+  static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
     guard case .connected(let watching) = states.last else {
       return nil
     }
@@ -228,6 +253,43 @@ struct SoundTests {
     await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
     await settle()
     #expect(mac.started.withLock { $0 } == 0)
+    end.yield(.goodbye)
+    _ = await watching
+    close()
+    _ = await shared
+  }
+
+  @Test("headphones out while a change of network moves the sound to a new speaker stop the press there")
+  func outputLostWhileRerouted() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
+    let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
+    let session = session(speaker, states: states)
+    let (ended, end) = AsyncStream<Closing>.makeStream()
+    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
+    await eventually { Self.sound(states) == .off && Self.picturing(states) }
+    session.wantSound(true)
+    await eventually { Self.sound(states) == .on }
+    // The new speaker is held as it opens, and the output goes away meanwhile, with no speaker open to hear of it.
+    let (held, release) = AsyncStream<Void>.makeStream()
+    let (entered, enter) = AsyncStream<Void>.makeStream()
+    speaker.opening.withLock {
+      $0 = {
+        enter.yield()
+        for await _ in held {
+          break
+        }
+      }
+    }
+    session.soundNetwork(SoundNetwork(metered: true))
+    for await _ in entered {
+      break
+    }
+    speaker.headphonesOut()
+    release.finish()
+    await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } == 2 }
+    #expect(Self.sound(states) == .off)
+    #expect(speaker.counts.withLock { $0.opened } == 2)
     end.yield(.goodbye)
     _ = await watching
     close()

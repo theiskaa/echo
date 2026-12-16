@@ -227,6 +227,14 @@ final class ClipboardTests {
     #expect(clipboard.copied(asking: true, files: true) == nil)
   }
 
+  @Test("a paste that no longer goes as it would be written leaves the clipboard as it was, a newer copy there kept")
+  func writeNoLongerGoes() {
+    let clipboard = clipboard()
+    copy("newer here")
+    #expect(!clipboard.write(.files([URL(filePath: "/tmp/a.pdf")]), while: { false }))
+    #expect(pasteboard.string(forType: .string) == "newer here")
+  }
+
   @Test("files whose paste never arrived go again with the next look, unless something newer was looked at since")
   func again() throws {
     let clipboard = clipboard()

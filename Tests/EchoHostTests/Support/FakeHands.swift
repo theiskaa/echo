@@ -45,8 +45,10 @@ final class FakeHands: Sendable {
   let repeating = Mutex((now: KeyRepeatPace.standard, reads: 0))
   private let readsShape: Bool
   private let readsRepeat: Bool
-  private let report: AsyncStream<Bool>.Continuation
-  private let locks: AsyncStream<Bool>
+  private let report: AsyncStream<LockNotice>.Continuation
+  private let locks: AsyncStream<LockNotice>
+  /// The newest notice of the lock told, as posting would number it.
+  let told = Mutex(LockNotice.none)
   private let focused: AsyncStream<Focus>.Continuation
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
@@ -63,6 +65,8 @@ final class FakeHands: Sendable {
   private let followsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times the input queued was cut, and how many times letting go had begun at the first.
   let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
+  /// Run as the input queued is cut, as the cut happens.
+  let cutting = Mutex<(@Sendable () -> Void)?>(nil)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
   private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
@@ -76,6 +80,16 @@ final class FakeHands: Sendable {
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
+  }
+
+  /// How many lettings go wait, held, for ``letFinish()``.
+  var waitingFinishes: Int {
+    held.withLock { $0.waiting.count }
+  }
+
+  /// Lets every letting go after now finish at once, while one already waiting stays held until ``letFinish()``.
+  func passLaterFinishes() {
+    held.withLock { $0.on = false }
   }
 
   /// Lets every letting go waiting, and any later, finish.
@@ -119,7 +133,10 @@ final class FakeHands: Sendable {
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       again: { self.handedBack.withLock { $0 += 1 } },
-      copy: { pasted in
+      copy: { pasted, goes in
+        guard goes() else {
+          return false
+        }
         self.pasted.withLock { $0.append(pasted) }
         return self.takesPastes.withLock { $0 }
       },
@@ -153,12 +170,14 @@ final class FakeHands: Sendable {
       focuses: focuses,
       refusals: refusals,
       lockState: { self.lockState.withLock { $0 } },
+      lockNotice: { self.told.withLock { $0 } },
       cut: {
         let finishing = self.finishing.withLock { $0 }
         self.cuts.withLock { cuts in
           cuts.count += 1
           cuts.finishingAtFirst = cuts.finishingAtFirst ?? finishing
         }
+        self.cutting.withLock { $0 }?()
       },
       release: {
         self.finishing.withLock { $0 += 1 }
@@ -218,7 +237,10 @@ final class FakeHands: Sendable {
       state.locks += locked && !state.locked ? 1 : 0
       state.locked = locked
     }
-    report.yield(locked)
+    told.withLock { told in
+      told = LockNotice(locked: locked, number: told.number + 1)
+      report.yield(told)
+    }
   }
 
   @Sendable private func readShape() -> PointerShape {

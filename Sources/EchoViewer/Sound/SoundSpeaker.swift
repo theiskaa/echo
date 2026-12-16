@@ -13,12 +13,13 @@ import EchoWire
 /// itself, once, when the output changes under it,
 /// as when headphones are taken out, another app interrupts or the media services restart: it watches for that before
 /// it starts. On a Mac only the device it played on going away ends it; a new output carries the sound on, as
-/// ``OutputChange`` says.
+/// ``OutputChange`` says, and the press is told the output it plays on from then.
 actor SoundSpeaker {
   private let engine = AVAudioEngine()
   private let source: AVAudioSourceNode
   private let format: AVAudioFormat
   private let ended: @Sendable () -> Void
+  private let moved: @Sendable (OutputMark) -> Void
   // The audio session it shares with the app's other speakers; none on a Mac, which has none.
   private let session: SpeakerSession?
   private var endedSaid = false
@@ -28,8 +29,8 @@ actor SoundSpeaker {
     // How long a change of output settles before what it did is looked at: a device leaving and the default output
     // moving to another may come as two changes, a moment apart. Not measured: a guess.
     private static let settle = Duration.milliseconds(250)
-    // The device the engine plays on, as it last started; nil when it couldn't be told.
-    private var device: AudioObjectID?
+    // The output the engine plays on, as it last started.
+    private var playsOn = OutputMark(output: .unknown)
     // When the engine last started again on a new output.
     private var restarted: Duration?
     // Whether a change of output is being looked at: changes meanwhile are part of it.
@@ -43,11 +44,13 @@ actor SoundSpeaker {
   ///   - pull: Fills each chunk it plays.
   ///   - session: The audio session it shares with the app's other speakers; none on a Mac.
   ///   - ended: Called once the output changed under it and it stopped, on no particular thread.
+  ///   - moved: Called with the output it plays on each time it goes on to a new one, from then.
   init?(
     channels: Int,
     pull: @escaping SoundOutput.Pull,
     session: SpeakerSession?,
-    ended: @escaping @Sendable () -> Void
+    ended: @escaping @Sendable () -> Void,
+    moved: @escaping @Sendable (OutputMark) -> Void = { _ in }
   ) {
     guard
       let format = AVAudioFormat(
@@ -60,6 +63,7 @@ actor SoundSpeaker {
     self.format = format
     self.session = session
     self.ended = ended
+    self.moved = moved
     source = SoundSpeaker.speakerSource(format, playing: SoundFeed(channels: channels, pull: pull))
   }
 
@@ -103,7 +107,7 @@ actor SoundSpeaker {
       engine.prepare()
       try engine.start()
       #if os(macOS)
-        device = engine.outputNode.auAudioUnit.deviceID
+        playsOn = MacOutputs.mark(of: engine.outputNode.auAudioUnit.deviceID)
       #endif
       return true
     } catch {
@@ -193,7 +197,7 @@ actor SoundSpeaker {
         return
       }
       // A device that can't be told counts as gone: muting is the safe way.
-      let gone = device.map { !Self.isAlive($0) } ?? true
+      let gone = playsOn.gone(losses: 0, isThere: MacOutputs.isThere)
       switch OutputChange.after(deviceGone: gone, restarted: restarted, now: Hearing.uptime()) {
       case .end:
         end()
@@ -215,18 +219,14 @@ actor SoundSpeaker {
       engine.prepare()
       do {
         try engine.start()
-        device = engine.outputNode.auAudioUnit.deviceID
+        playsOn = MacOutputs.mark(of: engine.outputNode.auAudioUnit.deviceID)
+        // Told as the engine follows it, so the press names the output that plays, not the one it began on.
+        moved(playsOn)
         Log.sound.info("The speaker went on to a new output")
       } catch {
         Log.sound.error("The speaker didn't start again: \(error, privacy: .public)")
         end()
       }
-    }
-
-    // Whether a device is still on this Mac and alive.
-    private static func isAlive(_ id: AudioObjectID) -> Bool {
-      let devices = (try? AudioHardwareSystem.shared.devices) ?? []
-      return devices.contains { $0.id == id } && (try? AudioHardwareDevice(id: id).isAlive) == true
     }
   #endif
 }

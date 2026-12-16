@@ -12,6 +12,13 @@ struct PictureLeftOutTests {
   private let streams = FakeStreams()
   private let hidden = HiddenWindows(pause: ManualClock.never)
 
+  // The streams stopped so far, in order.
+  private var stops: [Int] {
+    streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+  }
+
   private func picture() -> Picture {
     Picture(hiding: hidden, showingPointer: false, streaming: streams.streaming)
   }
@@ -130,7 +137,7 @@ struct PictureLeftOutTests {
   }
 
   @Test(
-    "a stream that started while an update for the one before was still out reports no picture when it doesn't leave out a window that came to be required meanwhile"
+    "a stream that started while an update for the one before was still out stops and reports no picture when it doesn't leave out a window that came to be required meanwhile"
   )
   func startedUnderAnUpdateStillOut() async throws {
     let picture = picture()
@@ -158,10 +165,12 @@ struct PictureLeftOutTests {
     #expect(throws: HostError.captureFailed) {
       try outcome.get()
     }
+    #expect(stops == [1, 2])
     let sent = streams.encodes
     await streams.capture(from: 2)
     #expect(streams.encodes == sent)
     await picture.finish()
+    #expect(stops == [1, 2])
     update?.open()
     hidden.unwatch(listener)
     _ = await leftOut
@@ -302,11 +311,33 @@ struct PictureLeftOutTests {
     streams.letThrough(.hide)
     _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     hide?.open()
+    // Once the late update ended, nothing of it is left to stop anything.
+    await eventually { await !picture.isUpdating }
+    #expect(stops == [1])
     await picture.finish()
-    let stops = streams.asked.compactMap { event in
-      if case .stopped(let stream) = event { stream } else { nil }
-    }
     #expect(stops == [1, 2])
+  }
+
+  @Test("a window hidden while an update for the display before still reads goes on to the new display's stream")
+  func updateAfterDisplaySwitch() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.list)
+    hidden.hide(7)
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    // A sheet opens on the new display while the update for the one before still owns the filter.
+    hidden.hide(8)
+    await eventually { await picture.owesUpdate }
+    listing?.open()
+    await eventually {
+      streams.asked.contains { event in
+        if case .hid(2, let windows) = event { windows.contains(8) } else { false }
+      }
+    }
+    #expect(await hidden.whenLeftOut(8))
+    await picture.finish()
   }
 
   @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
@@ -325,5 +356,105 @@ struct PictureLeftOutTests {
       if case .stopped(let stream) = event { stream } else { nil }
     }
     #expect(stops == [1, 2])
+  }
+
+  @Test("a window let back while a start that couldn't leave it out stops its stream lets the picture run again")
+  func letBackWhileGivingUp() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    streams.hold(.start)
+    async let started = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    // A window that must reach no viewer comes while the stream starts, and is never listed.
+    streams.unlisted.withLock { $0 = [42] }
+    hidden.hide(42)
+    async let leftOut = hidden.whenLeftOut(42)
+    await eventually { !hidden.allows([]) }
+    streams.hold(.stop)
+    start?.open()
+    for _ in 0...FilterTries.looksAgain {
+      await streams.sleeping(FilterTries.lookEvery)?
+        .open()
+    }
+    // The window goes while the start stops its stream.
+    let stop = await streams.waiting(.stop)
+    hidden.unhide(42)
+    stop?.open()
+    #expect(await started == .failure(.captureFailed))
+    _ = await leftOut
+    #expect(await restarts.next() != nil)
+    await picture.finish()
+  }
+
+  @Test("a window let back as the running picture's last look for it waits lets the picture run again once it stops")
+  func letBackAtLastLook() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    // A window that must reach no viewer comes while the picture runs, and is never listed.
+    streams.unlisted.withLock { $0 = [42] }
+    hidden.hide(42)
+    async let leftOut = hidden.whenLeftOut(42)
+    for _ in 0..<FilterTries.looksAgain {
+      await streams.sleeping(FilterTries.lookEvery)?
+        .open()
+    }
+    let last = await streams.sleeping(FilterTries.lookEvery)
+    // The window goes during the last wait, which the update running owes, then gives up: heard as the third change,
+    // after it was hidden and required, whichever of those the picture heard first.
+    hidden.unhide(42)
+    await eventually { await picture.windowChanges == 3 }
+    #expect(await picture.owesUpdate)
+    last?.open()
+    #expect(await restarts.next() != nil)
+    _ = await leftOut
+    await picture.finish()
+  }
+
+  @Test("a start that fails for another reason after one refused over a window never runs the picture again")
+  func refusedThenFailed() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    hidden.hide(42)
+    #expect(await hidden.whenLeftOut(42))
+    streams.unlisted.withLock { $0 = [42] }
+    await #expect(throws: HostError.captureFailed) { try await picture.start(for: viewport) }
+    #expect(await picture.stoppedForWindow)
+    // Listed now, the window goes while the next start's stream starts, and that start fails on its own.
+    streams.unlisted.withLock { $0 = [] }
+    streams.starts.withLock { $0 = .captureFailed }
+    streams.hold(.start)
+    async let started = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    hidden.unhide(42)
+    await eventually { hidden.allows([]) }
+    start?.open()
+    #expect(await started == .failure(.captureFailed))
+    await picture.finish()
+    #expect(await restarts.next() == nil)
+  }
+
+  @Test("a start whose listing a newer start overtook marks nothing on the newer one, which runs on")
+  func overtakenListing() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    hidden.hide(42)
+    #expect(await hidden.whenLeftOut(42))
+    streams.hold(.list)
+    async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let list = await streams.waiting(.list)
+    streams.letThrough(.list)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    // The older listing comes back without the window.
+    streams.unlisted.withLock { $0 = [42] }
+    list?.open()
+    #expect(await first == .failure(.captureFailed))
+    #expect(await !picture.stoppedForWindow)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    await picture.finish()
   }
 }

@@ -50,7 +50,7 @@ struct ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },
@@ -59,7 +59,7 @@ struct ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { copies.withLock { $0.popLast() } },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }
@@ -128,7 +128,7 @@ struct ViewerAndSharedMacTests {
       notices: notices,
       displayChanges: AsyncStream { $0.finish() }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },
@@ -137,7 +137,7 @@ struct ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { nil },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }
@@ -245,7 +245,7 @@ struct ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },
@@ -254,7 +254,7 @@ struct ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { nil },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }
@@ -360,7 +360,7 @@ struct ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },
@@ -369,7 +369,7 @@ struct ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { copies.withLock { $0.popLast() } },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }
@@ -423,7 +423,7 @@ struct ViewerAndSharedMacTests {
   private static func stillScreen() -> (capturing: Capturing, posting: Posting) {
     let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
       start: { StreamStarted(generation: 1, display: $0.display, width: $0.width, height: $0.height) },
@@ -449,7 +449,7 @@ struct ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { nil },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }

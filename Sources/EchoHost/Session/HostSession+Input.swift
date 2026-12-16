@@ -97,13 +97,14 @@ extension HostSession {
           named = await looking.named()
         }
         let pressed = press.pressed(stops: gate.stops)
-        guard let files = DragGate.offered(named, pressed: pressed, mayControl: gate.isAllowed, locked: gate.isLocked)
+        guard
+          let files = DragGate.offered(named, pressed: pressed, mayControl: gate.may(.offers), locked: gate.isLocked)
         else {
           continue
         }
         press.offered()
         guard let message = await offers.stand(drag: files),
-          OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked),
+          gate.allows(.offers),
           posting.mayControl()
         else {
           await offers.withdraw()
@@ -130,7 +131,7 @@ extension HostSession {
     var saidUnreadable = false
     for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
-      let goes = { gate.offerGoes(since: stops) }
+      let goes = { gate.goes(.offers, since: stops) }
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
@@ -204,13 +205,13 @@ extension HostSession {
 
   /// The gate and the sound follow the lock at once, from the one reader of it, and the viewer is told in order
   /// beside it, so a slow notice never holds up a lock behind it. Locking lets go of every key held here, and nothing
-  /// sent while locked is posted, so none counts as held for when this Mac's key repeat is read again.
+  /// sent while locked is posted, so none counts as held for when this Mac's key repeat is read again. A notice older
+  /// than the lock the gate started from is dropped: what the session read at once already says more.
   ///
   /// - Parameter wires: What the session's tasks share.
   func locks(_ wires: Wires) async {
     var last: Bool?
-    for await locked in posting.locks where locked != last {
-      wires.gate.lock(locked)
+    let follow = { (locked: Bool) in
       wires.follow.yield(.gate)
       wires.soundGuard.lock(locked)
       // An unlocked screen at the start is the usual case, and says nothing.
@@ -218,6 +219,13 @@ extension HostSession {
         wires.noticeLock.yield(locked)
       }
       last = locked
+    }
+    // The lock the gate started from, when posting had been told one, is followed first.
+    if wires.gate.lockNumber > 0 {
+      follow(wires.gate.isLocked)
+    }
+    for await notice in posting.locks where wires.gate.lock(notice) && notice.locked != last {
+      follow(notice.locked)
     }
   }
 

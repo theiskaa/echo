@@ -130,15 +130,29 @@ actor Offers {
     for await (stream, opening) in openings {
       switch opening {
       case .fetch(let fetch):
-        // A new fetch from the viewer drops what it left; only a copy is kept to take up.
-        let ticket = await keeper.begin(viewer)
-        let cut = await serve(fetch, on: stream, sent: sent)
-        await keeper.end(ticket, keeping: cut?.held.purpose == .dragged ? nil : cut)
+        await begin(fetch, on: stream, sent: sent)
       case .resume(let resume):
         await self.resume(resume, on: stream, sent: sent)
       }
       await stream.end()
     }
+  }
+
+  // A new fetch from the viewer drops what it left; only a copy is kept to take up. Nothing new begins before the
+  // session replaced let go, or once this one is handed over or ending, asked as the keeper begins it, so what is held
+  // stays as it is for the next.
+  private func begin(
+    _ fetch: FileFetch,
+    on stream: SideStream<FileMessage>,
+    sent: @Sendable (String, Int) async -> Void
+  ) async {
+    guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.fetches) }) else {
+      Log.files.notice("A fetch was refused: the session isn't taking new ones")
+      try? await stream.send(.refuse(.notAllowed))
+      return
+    }
+    let cut = await serve(fetch, on: stream, sent: sent)
+    await keeper.end(ticket, keeping: cut?.held.purpose == .dragged ? nil : cut)
   }
 
   // Sends what the fetch names; what was sent and the offer it went as when its stream ended before its last word.
@@ -151,7 +165,7 @@ actor Offers {
     let refusal = OfferGate.refusal(
       for: fetch,
       standing: standing?.id,
-      mayControl: gate.isAllowed,
+      mayControl: gate.may(.fetches),
       locked: gate.isLocked
     )
     let taken = fetch.id == standing?.id ? standing?.offer : nil
@@ -207,12 +221,25 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     let stops = gate.stops
+    // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
+    guard gate.permits(.resumes) else {
+      Log.files.notice("A resume was left for the next session")
+      return
+    }
     guard let (offered, ticket) = await keeper.take(viewer, offer: resume.offer) else {
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
       return
     }
-    if let refusal = OfferGate.refusal(mayControl: gate.isAllowed, locked: gate.isLocked) {
+    let refusal = OfferGate.refusal(mayControl: gate.may(.resumes), locked: gate.isLocked)
+    // Handed over or ending while the keeper gave it, or since: it goes back untouched, for the next session. Asked
+    // after the refusal, as a session that is shut never opens again, so a refusal for that is never told.
+    guard gate.permits(.resumes) else {
+      Log.files.notice("A resume was left for the next session")
+      await keeper.end(ticket, keeping: (offered, resume.offer))
+      return
+    }
+    if let refusal {
       Log.files.notice("A resume was refused: \(String(describing: refusal), privacy: .public)")
       try? await stream.send(.refuse(refusal))
       await keeper.end(ticket, keeping: nil)
@@ -246,7 +273,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     guard case .landed = end else {
-      let stopped = !gate.offerGoes(since: stops)
+      let stopped = !gate.goes(.sends, since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
@@ -274,7 +301,7 @@ actor Offers {
     let (pause, sideSent, gate, elapsed) = (pause, sideSent, gate, elapsed)
     var pace = pacing.begin(
       pause: wait,
-      cancelled: { !gate.offerGoes(since: stops) },
+      cancelled: { !gate.goes(.sends, since: stops) },
       elapsed: elapsed,
       quiet: quiet
     )

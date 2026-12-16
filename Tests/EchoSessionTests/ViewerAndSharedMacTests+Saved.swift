@@ -70,7 +70,7 @@ extension ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<Bool>.makeStream()
+    let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let posting = Posting(
       post: { _ in },
       show: { _ in },
@@ -79,7 +79,7 @@ extension ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { copies.withLock { $0.popLast() } },
       again: {},
-      copy: { _ in false },
+      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }

@@ -10,7 +10,7 @@ struct StreamLifeTests {
     let id = life.opened(stream)
     _ = life.startReturned(id, succeeded: true)
     life.runs()
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     return (life, id)
   }
 
@@ -25,13 +25,13 @@ struct StreamLifeTests {
     let id = life.opened("first")
     _ = life.startReturned(id, succeeded: true)
     life.tookFilter([7], on: id)
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     #expect(life.told == [7])
     let replaced = life.startBegan()
     #expect(replaced?.stream == "first")
     #expect(replaced?.id == id)
     #expect(life.told == [])
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     #expect(life.told == nil)
   }
 
@@ -41,8 +41,9 @@ struct StreamLifeTests {
     _ = life.startBegan()
     let id = life.opened("first")
     let halts = life.halts
-    let runs = life.startReturned(id, succeeded: false)
-    #expect(!runs)
+    let returned = life.startReturned(id, succeeded: false)
+    #expect(!returned.runs)
+    #expect(returned.stopping?.stream == "first")
     #expect(life.held == nil)
     #expect(life.halts == halts &+ 1)
     #expect(!life.isChanging)
@@ -54,12 +55,13 @@ struct StreamLifeTests {
     _ = life.startBegan()
     let id = life.opened("first")
     let stopped = life.finish()
-    let runs = life.startReturned(id, succeeded: true)
+    let returned = life.startReturned(id, succeeded: true)
     #expect(stopped?.stream == "first")
     #expect(stopped?.id == id)
-    #expect(!runs)
+    #expect(!returned.runs)
+    #expect(returned.stopping == nil)
     #expect(life.isFinished)
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     #expect(life.told == nil)
   }
 
@@ -73,18 +75,18 @@ struct StreamLifeTests {
     let replaced = life.startBegan()
     let second = life.opened("second")
     let halts = life.halts
-    let firstRuns = life.startReturned(first, succeeded: true)
-    life.startEnded()
+    let firstReturned = life.startReturned(first, succeeded: true)
+    _ = life.startEnded(noneRequired: false)
     let changed = life.windowsChanged(noneRequired: true)
     #expect(replaced?.stream == "first")
     #expect(replaced?.id == first)
-    #expect(!firstRuns)
+    #expect(!firstReturned.runs)
+    #expect(firstReturned.stopping == nil)
     #expect(life.holds(second))
     #expect(life.halts == halts)
     #expect(life.isChanging)
     #expect(!changed.updates)
-    let secondRuns = life.startReturned(second, succeeded: true)
-    #expect(secondRuns)
+    #expect(life.startReturned(second, succeeded: true).runs)
     #expect(!life.isChanging)
   }
 
@@ -97,12 +99,13 @@ struct StreamLifeTests {
     let second = life.opened("second")
     _ = life.startReturned(second, succeeded: true)
     life.runs()
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     let changed = life.windowsChanged(noneRequired: true)
     #expect(!life.isChanging)
     #expect(changed.updates)
-    let firstRuns = life.startReturned(first, succeeded: true)
-    #expect(!firstRuns)
+    let firstReturned = life.startReturned(first, succeeded: true)
+    #expect(!firstReturned.runs)
+    #expect(firstReturned.stopping == nil)
     #expect(life.holds(second))
   }
 
@@ -118,12 +121,13 @@ struct StreamLifeTests {
     #expect(life.leftOut == [9])
   }
 
-  @Test("a change of size neither halts the picture nor lets its stream go, so what is left out stays left out")
+  @Test("a change of size counts as a change begun, and neither halts the picture nor lets its stream go")
   func resizeKeeps() {
     var (life, id) = Self.running()
     life.tookFilter([7], on: id)
     let halts = life.halts
-    life.resizeBegan(id)
+    let begun = life.begun
+    #expect(life.resizeBegan(id) == begun + 1)
     #expect(life.isChanging)
     let resized = life.resizeReturned(id, succeeded: false)
     #expect(!resized)
@@ -160,7 +164,7 @@ struct StreamLifeTests {
     let owedAgain = life.takeOwed()
     #expect(owed)
     #expect(!owedAgain)
-    life.updateEnded(applied: true)
+    _ = life.updateEnded(applied: true, noneRequired: true)
     let later = life.windowsChanged(noneRequired: true)
     #expect(later.updates)
   }
@@ -180,12 +184,12 @@ struct StreamLifeTests {
     var (life, _) = Self.running()
     _ = life.windowsChanged(noneRequired: true)
     _ = life.takeOwed()
-    life.updateEnded(applied: false)
+    _ = life.updateEnded(applied: false, noneRequired: true)
     #expect(life.owesUpdate)
     _ = life.windowsChanged(noneRequired: true)
     _ = life.takeOwed()
     _ = life.stop()
-    life.updateEnded(applied: false)
+    _ = life.updateEnded(applied: false, noneRequired: true)
     #expect(!life.owesUpdate)
   }
 
@@ -213,10 +217,23 @@ struct StreamLifeTests {
     _ = life.startBegan()
     life.missedWindow()
     let midStart = life.windowsChanged(noneRequired: true)
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     let after = life.windowsChanged(noneRequired: true)
     #expect(!midStart.restarts)
     #expect(after.restarts)
+  }
+
+  @Test("a window let back while a refused start was still under way lets the picture run again as that start ends")
+  func letBackMidStart() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    life.missedWindow()
+    let midStart = life.windowsChanged(noneRequired: true)
+    let ended = life.startEnded(noneRequired: true)
+    let again = life.windowsChanged(noneRequired: true)
+    #expect(!midStart.restarts)
+    #expect(ended)
+    #expect(!again.restarts)
   }
 
   @Test("a stream that runs clears what stopped the picture before, so a later change starts nothing again")
@@ -224,14 +241,45 @@ struct StreamLifeTests {
     var life = StreamLife<String>()
     _ = life.startBegan()
     life.missedWindow()
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     _ = life.startBegan()
     let id = life.opened("first")
     _ = life.startReturned(id, succeeded: true)
     life.runs()
-    life.startEnded()
+    _ = life.startEnded(noneRequired: false)
     _ = life.stop()
     let changed = life.windowsChanged(noneRequired: true)
+    #expect(!changed.restarts)
+  }
+
+  @Test("an update that gave up over a window which went as it gave up lets the picture run again, once")
+  func gaveUpLetBack() {
+    var (life, _) = Self.running()
+    _ = life.windowsChanged(noneRequired: false)
+    _ = life.takeOwed()
+    // The window goes while the update still runs: owed, and nothing restarts while the stream is held.
+    let letBack = life.windowsChanged(noneRequired: true)
+    _ = life.gaveUp(missedWindow: true)
+    let ended = life.updateEnded(applied: false, noneRequired: true)
+    #expect(!life.owesUpdate)
+    let again = life.windowsChanged(noneRequired: true)
+    #expect(!letBack.restarts)
+    #expect(ended)
+    #expect(!again.restarts)
+  }
+
+  @Test("a start that fails for another reason after one refused over a window never runs the picture again")
+  func refusedThenFailed() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    life.missedWindow()
+    _ = life.startEnded(noneRequired: false)
+    _ = life.startBegan()
+    let id = life.opened("first")
+    _ = life.startReturned(id, succeeded: false)
+    let ended = life.startEnded(noneRequired: true)
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(!ended)
     #expect(!changed.restarts)
   }
 }

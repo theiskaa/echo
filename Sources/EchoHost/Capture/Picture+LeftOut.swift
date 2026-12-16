@@ -17,6 +17,27 @@ extension Picture {
     return true
   }
 
+  /// Whether a filter update runs now.
+  var isUpdating: Bool {
+    life.updating
+  }
+
+  /// Whether a filter update is owed, as the windows to leave out changed while one ran.
+  var owesUpdate: Bool {
+    life.owesUpdate
+  }
+
+  /// How many times the windows to leave out changed, as the picture heard them, in whatever order they came.
+  var windowChanges: Int {
+    life.changesHeard
+  }
+
+  /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none is
+  /// left.
+  var stoppedForWindow: Bool {
+    life.stoppedForWindow
+  }
+
   /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
   /// applies the newest set before it stops, so an older set never lands last. A start under way checks the set
   /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further.
@@ -27,16 +48,30 @@ extension Picture {
     if restarts {
       mayRestart()
     }
-    guard updates else {
+    var goes = updates
+    while goes {
+      let ranFor = life.held?.id
+      guard await applyOwed() else {
+        // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
+        if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
+          mayRestart()
+        }
+        goes = change { $0.takesOver(from: ranFor) }
+        continue
+      }
+      _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
       return
     }
+  }
+
+  // Applies the newest set for as long as one is owed: false once one couldn't be.
+  private func applyOwed() async -> Bool {
     while change({ $0.takeOwed() }) {
       guard await applyHidden() else {
-        change { $0.updateEnded(applied: false) }
-        return
+        return false
       }
     }
-    change { $0.updateEnded(applied: true) }
+    return true
   }
 
   // Brings the stream's filter up to the windows hidden now, as ``FilterTries`` says how often. False when the

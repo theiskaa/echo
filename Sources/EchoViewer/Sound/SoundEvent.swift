@@ -2,9 +2,14 @@ import EchoWire
 
 /// What the session's sound hears, in the order it came.
 enum SoundEvent: Sendable {
-  /// The person asked to hear the Mac, or to stop: what the speaker they pressed offered, never a toggle, so a press
-  /// on a speaker drawn for an earlier link can only stop.
-  case pressed(Bool)
+  /// The person asked to hear the Mac, the output as it stood when they pressed: what the speaker they pressed
+  /// offered, never a toggle, so a press on a speaker drawn for an earlier link can only stop.
+  case pressedOn(OutputMark)
+  /// The person asked to stop.
+  case pressedOff
+  /// The speaker of this setup went on to a new output, as the default output moved while the one before stayed:
+  /// the press plays on it from now.
+  case outputMoved(epoch: UInt32, to: OutputMark)
   /// The shared Mac welcomed this viewer again, so it reads the ask.
   case welcomed
   /// The shared Mac's session said its first word without welcoming again: it reads no ask.

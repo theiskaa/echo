@@ -6,7 +6,7 @@ import Testing
 // control and the screen is unlocked.
 extension InputGateTests {
   private static func goes(_ gate: InputGate, since stops: Int) -> Bool {
-    gate.offerGoes(since: stops)
+    gate.goes(.offers, since: stops)
   }
 
   @Test(

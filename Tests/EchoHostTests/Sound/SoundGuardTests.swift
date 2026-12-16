@@ -64,4 +64,17 @@ struct SoundGuardTests {
     guarded.asked(try Self.wanted(3))
     #expect(guarded.news.admits(3))
   }
+
+  @Test("passing over asks up to one leaves a newer ask standing, as a press made since the owner chose to")
+  func expiredThrough() throws {
+    let guarded = SoundGuard()
+    guarded.leave(true)
+    guarded.lock(false)
+    guarded.asked(try Self.wanted(2))
+    guarded.asked(try #require(SoundWanted(request: 3, profile: nil)))
+    guarded.asked(try Self.wanted(4))
+    guarded.expire(through: 2)
+    #expect(guarded.news.isOver(2) && !guarded.news.isOver(4))
+    #expect(guarded.news.admits(4))
+  }
 }
