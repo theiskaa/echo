@@ -45,7 +45,7 @@ extension PicturePane {
       return
     }
     let points = PictureFit.frame(display: picture.shape, in: room).size
-    let pixels = convertToBacking(NSRect(origin: .zero, size: points)).size
+    let pixels = picture.scale.pixels(points)
     let viewport = Viewport(display: display.id, width: UInt32(pixels.width), height: UInt32(pixels.height))
     if let told = report.ahead(viewport) {
       events.resized(told)

@@ -171,7 +171,21 @@ final class PictureView: NSView {
 
   /// The view's size in pixels.
   var pixels: CGSize {
-    convertToBacking(bounds).size
+    scale.pixels(bounds.size)
+  }
+
+  /// This Mac's pixels for each of its points here: its window's screen's, or the one set in its place.
+  var scale: PixelScale {
+    PixelScale(setScale ?? convertToBacking(NSSize(width: 1, height: 1)).width)
+  }
+
+  /// The pixels for each point the view takes in place of its screen's, as a test sets them so nothing it lays out
+  /// depends on which screen is main; nil for its screen's.
+  var setScale: CGFloat? {
+    didSet {
+      metalLayer.contentsScale = scale.factor
+      needsLayout = true
+    }
   }
 
   override var acceptsFirstResponder: Bool {
@@ -185,7 +199,7 @@ final class PictureView: NSView {
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    metalLayer.contentsScale = convertToBacking(NSSize(width: 1, height: 1)).width
+    metalLayer.contentsScale = scale.factor
     placeLayer()
   }
 
@@ -197,13 +211,13 @@ final class PictureView: NSView {
     guard let region else {
       return bounds
     }
-    let whole = convertToBacking(bounds).size
+    let whole = scale.pixels(bounds.size)
     let left = round(CGFloat(Pointer.share(region.x)) * whole.width)
     let right = round(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
     let top = round(CGFloat(Pointer.share(region.y)) * whole.height)
     let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
     let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
-    return convertFromBacking(pixels)
+    return scale.points(pixels)
   }
 
   // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,

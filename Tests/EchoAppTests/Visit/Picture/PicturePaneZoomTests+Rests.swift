@@ -28,9 +28,9 @@ extension PicturePaneZoomTests {
     return CGPoint(x: (point.x + offset.x) / size.width, y: (point.y + offset.y) / size.height)
   }
 
-  @Test("a pinch let go slowly past 100% where Fit is near it rests where it was let go")
-  func pinchRestsPastActual() throws {
-    let pane = pane(showing: Self.near)
+  @Test("a pinch let go slowly past 100% where Fit is near it rests where it was let go", arguments: [1, 2])
+  func pinchRestsPastActual(scale: CGFloat) throws {
+    let pane = pane(showing: Self.near.scaled(by: scale), scale: scale)
     defer { pane.end() }
     let fit = try #require(pane.fitValue)
     #expect(fit > 0.85 && fit < 1)
@@ -42,9 +42,10 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.zoom.value(fit: fit) == value)
   }
 
-  @Test("100% reached from a zoom near it asks the other Mac afresh at its own pixels")
-  func actualAsksFullPixels() throws {
-    let pane = pane()
+  @Test("100% reached from a zoom near it asks the other Mac afresh at its own pixels", arguments: [1, 2])
+  func actualAsksFullPixels(scale: CGFloat) throws {
+    let display = display.scaled(by: scale)
+    let pane = pane(showing: display, scale: scale)
     defer { pane.end() }
     pane.zoom(to: .zoomed(0.9), about: nil)
     pane.zoom(to: .zoomed(1), about: nil)
@@ -72,21 +73,12 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
-  @Test("Actual Size from a zoom past a Fit above 100% comes to 100% in one press")
-  func actualUnderFitInOnePress() throws {
-    let pane = pane()
+  @Test("Actual Size from a zoom past a Fit above 100% comes to 100% in one press", arguments: [1, 2])
+  func actualUnderFitInOnePress(scale: CGFloat) throws {
+    // A display of 800 by 450 of this Mac's points, so Fit is a little above 100%.
+    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
+    let pane = pane(showing: small.scaled(by: scale), scale: scale)
     defer { pane.end() }
-    // A display of 800 by 450 of this Mac's points, whatever its screen's scale, so Fit is a little above 100%.
-    let pixels = pane.convertToBacking(NSRect(x: 0, y: 0, width: 800, height: 450)).size
-    let small = DisplayInfo(
-      id: 4,
-      name: "Small",
-      pixelWidth: UInt32(pixels.width),
-      pixelHeight: UInt32(pixels.height),
-      pointWidth: 800,
-      pointHeight: 450
-    )
-    pane.show(display: small)
     let fit = try #require(pane.fitValue)
     #expect(fit > 1 && fit * 1.2 < StageZoom.most)
     pane.zoom(to: .zoomed(fit * 1.2), about: nil)
@@ -255,9 +247,13 @@ extension PicturePaneZoomTests {
     #expect(told.count == before + 2)
   }
 
-  @Test("a glide at the edge asks only where what shows leaves what is drawn, and again where it stops")
-  func glideAsksOnce() async throws {
-    let pane = pane()
+  @Test(
+    "a glide at the edge asks only where what shows leaves what is drawn, and again where it stops",
+    arguments: [1, 2]
+  )
+  func glideAsksOnce(scale: CGFloat) async throws {
+    let display = display.scaled(by: scale)
+    let pane = pane(showing: display, scale: scale)
     defer { pane.end() }
     pane.show(scale: .actual)
     let region = try #require(told.last?.region)
@@ -353,9 +349,9 @@ extension PicturePaneZoomTests {
     #expect(reshaped.last == other)
   }
 
-  @Test("after the room grows to the screen, a pinch keeps the place under the pointer where it is")
-  func pinchAnchorsAfterFullScreen() {
-    let pane = pane()
+  @Test("after the room grows to the screen, a pinch keeps the place under the pointer where it is", arguments: [1, 2])
+  func pinchAnchorsAfterFullScreen(scale: CGFloat) {
+    let pane = pane(showing: display.scaled(by: scale), scale: scale)
     defer { pane.end() }
     pane.show(scale: .actual)
     pane.frame = NSRect(x: 0, y: 0, width: 1512, height: 950)

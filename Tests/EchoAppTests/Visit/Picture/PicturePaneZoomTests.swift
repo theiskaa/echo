@@ -44,8 +44,9 @@ final class PicturePaneZoomTests {
     pasteboard.releaseGlobally()
   }
 
-  // A pane showing `display`, at Fit unless a zoom is kept for it, telling the test what it asks and keeps.
-  func pane(reduceMotion: Bool = true, showing display: DisplayInfo? = nil) -> PicturePane {
+  // A pane showing `display`, at Fit unless a zoom is kept for it, telling the test what it asks and keeps, at `scale`
+  // of this Mac's pixels for each point whichever screen is main.
+  func pane(reduceMotion: Bool = true, showing display: DisplayInfo? = nil, scale: CGFloat = 1) -> PicturePane {
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.zoomed = { [weak self] in self?.standings.append($0) }
@@ -61,6 +62,7 @@ final class PicturePaneZoomTests {
       catchesKeys: { false }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
+    pane.picture.setScale = scale
     pane.keptZoom = { [weak self] in self?.kept[$0] }
     pane.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })

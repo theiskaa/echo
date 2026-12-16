@@ -14,7 +14,7 @@ extension PicturePane {
     guard let display else {
       return nil
     }
-    return convertFromBacking(NSSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight)))
+    return picture.scale.points(NSSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight)))
   }
 
   /// At Fit, and while a zoom leaves it no larger than what shows, the picture is rounded itself, on the card's ground;
@@ -88,8 +88,9 @@ extension PicturePane {
     guard let actualSize else {
       return nil
     }
-    let pixels = convertToBacking(NSSize(width: actualSize.width * value, height: actualSize.height * value))
-    let size = convertFromBacking(NSSize(width: round(pixels.width), height: round(pixels.height)))
+    let scale = picture.scale
+    let pixels = scale.pixels(NSSize(width: actualSize.width * value, height: actualSize.height * value))
+    let size = scale.points(NSSize(width: round(pixels.width), height: round(pixels.height)))
     let room = zoomRoom
     let margin = CGSize(
       width: max(.zero, (room.width - size.width) / 2),
@@ -288,7 +289,7 @@ extension PicturePane {
     let share = min(value, 1)
     let whole = CGSize(width: round(picture.shape.width * share), height: round(picture.shape.height * share))
     let fitted = PictureFit.frame(display: picture.shape, in: zoomRoom).size
-    let fit = convertToBacking(NSRect(origin: .zero, size: fitted)).size
+    let fit = picture.scale.pixels(fitted)
     zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : whole)
     tellAsked()
   }

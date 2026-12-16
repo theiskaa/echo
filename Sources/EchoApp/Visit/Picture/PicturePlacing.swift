@@ -178,7 +178,7 @@ final class PicturePlacing {
     place()
     placings &+= 1
     startAwaited = nil
-    let spans = picture.convertToBacking(picture.frame(of: part?.region)).width
+    let spans = picture.scale.pixels(picture.frame(of: part?.region).size).width
     let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
     awaitPictures(of: started.generation, showing: started.region, overSharp: overSharp)
     return true
