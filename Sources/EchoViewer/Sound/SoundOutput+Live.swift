@@ -17,14 +17,21 @@ extension SoundOutput {
       )
     }
   #else
-    /// This Mac's speaker. A Mac has no audio session to share.
-    public static let live = SoundOutput(open: { channels, pull, ended in
-      guard let speaker = SoundSpeaker(channels: channels, pull: pull, session: nil, ended: ended),
-        await speaker.start()
-      else {
-        return nil
-      }
-      return SoundSink { await speaker.stop() }
-    })
+    /// This Mac's speaker. A Mac has no audio session to share; each time its default output goes away is counted
+    /// from when this is first used.
+    public static let live: SoundOutput = {
+      let losses = OutputLosses.live
+      return SoundOutput(
+        open: { channels, pull, ended in
+          guard let speaker = SoundSpeaker(channels: channels, pull: pull, session: nil, ended: ended),
+            await speaker.start()
+          else {
+            return nil
+          }
+          return SoundSink { await speaker.stop() }
+        },
+        losses: { losses.count }
+      )
+    }()
   #endif
 }
