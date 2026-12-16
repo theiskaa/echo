@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreVideo
+import EchoFront
 import EchoViewer
 import Synchronization
 import VideoToolbox
@@ -11,9 +12,9 @@ import VideoToolbox
 /// place (``StillSwap``). It holds one picture at a time, never writes one anywhere, and lets it go as the visit ends.
 /// A still is made of the picture outside the lock the render queue takes, as a decoded picture is never written
 /// after the decoder hands it over. It counts the pictures drawn, so whoever makes a small still of the one held makes
-/// none while nothing new was drawn. On a Mac only that small still is made of it, for the open Mac's page.
-package final class DrawnPicture: Sendable {
-  private struct Kept {
+/// none while nothing new was drawn.
+nonisolated final class DrawnPicture: Sendable {
+  private nonisolated struct Kept {
     var picture: CVPixelBuffer?
     var image: CGImage?
     var keeping = PictureKeeping()
@@ -23,15 +24,12 @@ package final class DrawnPicture: Sendable {
 
   private let kept = Mutex(Kept())
 
-  /// Creates the keeper, holding no picture until one is drawn.
-  package init() {}
-
   /// A picture reached the layer: it is the one kept now, and a new frame of the generation awaited is counted.
   ///
   /// - Parameters:
   ///   - picture: The picture.
   ///   - tag: The frame it is.
-  package func drew(_ picture: CVPixelBuffer, _ tag: PictureTag) {
+  func drew(_ picture: CVPixelBuffer, _ tag: PictureTag) {
     keep(tag) { kept in
       kept.picture = picture
       kept.image = nil
@@ -44,7 +42,7 @@ package final class DrawnPicture: Sendable {
     /// - Parameters:
     ///   - image: The picture.
     ///   - tag: The frame it stands for.
-    package func drew(_ image: CGImage, _ tag: PictureTag) {
+    func drew(_ image: CGImage, _ tag: PictureTag) {
       keep(tag) { kept in
         kept.image = image
         kept.picture = nil
@@ -90,7 +88,7 @@ package final class DrawnPicture: Sendable {
   ///     redraw brings again, and every frame before it, which may land late; nil for none.
   ///   - first: Told as the first is drawn, if it may not take the still's place.
   ///   - drawn: Told once one may.
-  package func await(
+  func await(
     _ generation: UInt32,
     overSharp: Bool,
     stale: UInt32? = nil,
@@ -109,7 +107,7 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Parameter generation: The generation.
   /// - Returns: What to tell now, if it is due.
-  package func enough(_ generation: UInt32) -> (@MainActor @Sendable () -> Void)? {
+  func enough(_ generation: UInt32) -> (@MainActor @Sendable () -> Void)? {
     kept.withLock { kept in
       kept.keeping.enough(generation) ? Self.told(&kept) : nil
     }
@@ -119,7 +117,7 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Parameter generation: The generation.
   /// - Returns: Whether its first picture is still to come.
-  package func awaitsFirst(of generation: UInt32) -> Bool {
+  func awaitsFirst(of generation: UInt32) -> Bool {
     kept.withLock { $0.keeping.awaitsFirst(of: generation) }
   }
 
@@ -136,7 +134,7 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Returns: The still, and the generation it is of.
   @concurrent
-  package func still() async -> (image: CGImage, generation: UInt32)? {
+  func still() async -> (image: CGImage, generation: UInt32)? {
     let (picture, image, kept) = kept.withLock { ($0.picture, $0.image, $0.keeping.tag?.generation) }
     guard let generation = kept else {
       return nil
@@ -162,14 +160,14 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Returns: The decoded picture, or a sample's stand-in for one, if either is held, its generation, and the
   ///   count.
-  package func last() -> (picture: CVPixelBuffer?, image: CGImage?, generation: UInt32?, count: Int) {
+  func last() -> (picture: CVPixelBuffer?, image: CGImage?, generation: UInt32?, count: Int) {
     kept.withLock { ($0.picture, $0.image, $0.keeping.tag?.generation, $0.keeping.count) }
   }
 
   /// The frame last drawn, and the generation awaited, as a display's new size asks of them.
   ///
   /// - Returns: The frame, and the generation.
-  package func now() -> (tag: PictureTag?, awaited: UInt32?) {
+  func now() -> (tag: PictureTag?, awaited: UInt32?) {
     kept.withLock { ($0.keeping.tag, $0.keeping.awaited) }
   }
 
@@ -178,20 +176,20 @@ package final class DrawnPicture: Sendable {
   ///
   /// - Parameter generation: The generation.
   /// - Returns: The frame.
-  package func lastFrame(of generation: UInt32) -> UInt32? {
+  func lastFrame(of generation: UInt32) -> UInt32? {
     kept.withLock { $0.keeping.lastFrame(of: generation) }
   }
 
   /// A new session began, whose Mac may number its generations and frames afresh: its frames are kept whatever the
   /// session before drew, and the picture kept stays for the still that stands until its first one shows.
-  package func newSession() {
+  func newSession() {
     kept.withLock { $0.keeping.newSession() }
   }
 
   /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows. The count
   /// of pictures drawn goes on, so a picture drawn after never counts as one already seen, and so does the newest
   /// frame of the session, so one that lands late never counts as new.
-  package func forget() {
+  func forget() {
     kept.withLock { kept in
       var keeping = kept.keeping
       keeping.forget()

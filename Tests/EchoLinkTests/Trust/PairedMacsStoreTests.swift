@@ -469,4 +469,17 @@ struct PairedMacsStoreTests {
     let signer = signer ?? seal
     try macs.save(to: .unsaved(), copyingTo: ListFile(url), seal: signer, after: signer.latest ?? 0)
   }
+
+  @Test("a Mac this one opened is put back by a link that got in only while it still opens it, and a new one always is")
+  func rememberOpenedBefore() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    let opened = PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false)
+    try await store.remember(opened)
+    try await store.stopOpening(work.key)
+    #expect(try await !store.remember(opened, openedBefore: true))
+    #expect(await store.mac(with: work.key) == nil)
+    #expect(try await store.remember(opened, openedBefore: false))
+    #expect(await store.mac(with: work.key)?.address == "work")
+    #expect(try await store.remember(opened, openedBefore: true))
+  }
 }

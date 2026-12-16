@@ -1,13 +1,11 @@
 import SwiftUI
 
 /// The main window's content: the sidebar on the window's ground beside the card, which shows a Mac's page, a visit's
-/// message or its picture. The picture is the caller's view, framed at ``MainState/pictureRoom``, and so is the small
-/// still of it on the open Mac's page.
-public struct MainView<Picture: View, Still: View>: View {
+/// message or its picture. The picture is the caller's view, framed at ``MainState/pictureRoom``.
+public struct MainView<Picture: View>: View {
   let state: MainState
   let send: (MainEvent) -> Void
   let picture: Picture
-  let still: Still
 
   /// Creates the window's content.
   ///
@@ -15,18 +13,10 @@ public struct MainView<Picture: View, Still: View>: View {
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
   ///   - picture: The other Mac's picture, shown while the stage has it.
-  ///   - still: The small still of the other Mac's picture, on the open Mac's page while it says one shows; it draws
-  ///     nothing while there is none.
-  public init(
-    state: MainState,
-    send: @escaping (MainEvent) -> Void,
-    @ViewBuilder picture: () -> Picture,
-    @ViewBuilder still: () -> Still
-  ) {
+  public init(state: MainState, send: @escaping (MainEvent) -> Void, @ViewBuilder picture: () -> Picture) {
     self.state = state
     self.send = send
     self.picture = picture()
-    self.still = still()
   }
 
   /// The view's content.
@@ -44,25 +34,11 @@ public struct MainView<Picture: View, Still: View>: View {
       // Shown over the card, the editor is that copy's alone (``SidebarState/besideCard``).
       Sidebar(state: overCard ? state.sidebar : state.sidebar.besideCard, send: send)
     } card: { slide in
-      Card(state: state, slide: slide, send: send, picture: picture, still: still)
+      Card(state: state, slide: slide, send: send, picture: picture)
     }
     .background(Palette.groundRecessed)
     .environment(\.hoverPaused, state.isResizing)
     .ignoresSafeArea()
-  }
-}
-
-extension MainView where Still == EmptyView {
-  /// Creates the window's content, with no still on the open Mac's page.
-  ///
-  /// - Parameters:
-  ///   - state: What it draws.
-  ///   - send: Receives what the person does.
-  ///   - picture: The other Mac's picture, shown while the stage has it.
-  public init(state: MainState, send: @escaping (MainEvent) -> Void, @ViewBuilder picture: () -> Picture) {
-    self.init(state: state, send: send, picture: picture) {
-      EmptyView()
-    }
   }
 }
 

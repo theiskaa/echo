@@ -148,7 +148,23 @@ public actor PairedMacsStore {
   /// - Returns: Whether it was, or was already listed so; false when `stands` said no, and nothing changed.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
   public func remember(_ mac: PairedMac, while stands: @Sendable () -> Bool) async throws(LinkError) -> Bool {
-    try await change(while: stands) { $0.remember(mac) }
+    try await change(while: { _ in stands() }, { $0.remember(mac) })
+  }
+
+  /// Adds or updates a Mac as a link to it gets in, and saves the list. A Mac this one opened when the link began is
+  /// saved only while this one still opens it, as the list is saved: a Forget made while the link was getting in
+  /// stands, and the Mac is never put back.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac.
+  ///   - opened: Whether this Mac opened it as paired when the link began.
+  /// - Returns: Whether it was, or was already listed so; false when it was forgotten since, and nothing changed.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func remember(_ mac: PairedMac, openedBefore opened: Bool) async throws(LinkError) -> Bool {
+    try await change(
+      while: { !opened || $0.mac(with: mac.key)?.address != nil },
+      { $0.remember(mac) }
+    )
   }
 
   /// The Mac with this key may no longer open this one without asking; saves the list.
@@ -205,14 +221,14 @@ public actor PairedMacsStore {
   // the Keychain couldn't confirm.
   @discardableResult
   private func change(
-    while stands: () -> Bool = { true },
+    while stands: (PairedMacs) -> Bool = { _ in true },
     _ apply: (inout PairedMacs) -> Void
   ) async throws(LinkError) -> Bool {
     try await lock.holding { held throws(LinkError) in
       guard held, reread(saving: true, whole: true), let serial else {
         throw .pairedMacsUnsaved
       }
-      guard stands() else {
+      guard stands(list) else {
         return false
       }
       var next = list

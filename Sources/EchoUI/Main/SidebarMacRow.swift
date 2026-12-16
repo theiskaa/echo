@@ -23,7 +23,7 @@ struct SidebarMacRow: View {
         Button(editLook) { send(.edit(target, .onRow)) }
         if let forget {
           Divider()
-          Button(forget.title) { forgetting = forget.mac }
+          Button(forget.title, role: .destructive) { forgetting = forget.mac }
         }
       }
       .macEditor(editor, for: target, at: .onRow, arrowEdge: .trailing) { send(.editor($0)) }

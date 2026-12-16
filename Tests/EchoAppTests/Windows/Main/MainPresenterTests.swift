@@ -481,14 +481,6 @@ struct MainPresenterTests {
     return (mac, [mac.id: paired])
   }
 
-  // The open Mac's page as its row is chosen with the picture away, as the still shows on it.
-  private func openPage(_ facts: MainFacts) -> MacPageState? {
-    guard case .mac(let page) = MainPresenter.page(.mac("isswork"), facts, editor: nil).1 else {
-      return nil
-    }
-    return page
-  }
-
   @Test("a Mac opened from here offers Forget… last on its page and in its row's menu, asking with Settings' words")
   func forgetOffered() throws {
     let (mac, paired) = openedIsswork
@@ -517,61 +509,5 @@ struct MainPresenterTests {
     #expect(detail == MainWords.leavesFirst("isswork", then: SettingsWords.forgetOpenedDetail))
     let ended = facts(macs: [mac], openedHere: paired, visit: shown(.ended(.stopped), onStage: false))
     #expect(MainPresenter.forget(mac, ended)?.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
-  }
-
-  @Test("the open Mac's page shows the still while its visit has a picture, and no other page ever does")
-  func showsStill() throws {
-    let (mac, paired) = openedIsswork
-    let macs = [mac, listed("Studio")]
-    let open = facts(macs: macs, openedHere: paired, visiting: "isswork", visit: shown(onStage: false))
-    #expect(openPage(open)?.showsStill == true)
-    guard case .mac(let other) = MainPresenter.page(.mac("Studio"), open, editor: nil).1 else {
-      Issue.record("Studio's page is not shown")
-      return
-    }
-    #expect(!other.showsStill)
-    let connecting = facts(macs: macs, openedHere: paired, visit: shown(.connecting, onStage: false))
-    #expect(openPage(connecting)?.showsStill == false)
-    let ended = facts(macs: macs, openedHere: paired, visit: shown(.ended(.stopped), onStage: false))
-    #expect(openPage(ended)?.showsStill == false)
-  }
-
-  // The window on the open Mac's page, its still showing.
-  private var stillShowing: MainState {
-    let (mac, paired) = openedIsswork
-    let facts = facts(macs: [mac], openedHere: paired, visiting: "isswork", visit: shown(onStage: false))
-    var state = MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false)))
-    if let page = openPage(facts) {
-      state.stage = .mac(page)
-    }
-    return state
-  }
-
-  @Test("the still is made each second while its page and the window show, three times slower while saving energy")
-  func stillBeat() {
-    let visit = shown(onStage: false)
-    #expect(MainPresenter.still(stillShowing, visit: visit, isVisible: true) == .fresh(every: HomeLive.beat))
-    var saving = visit
-    saving.chrome.saving = SavingMarkState(symbol: "leaf.fill", tone: .chosen, label: "", value: "", hint: "")
-    #expect(MainPresenter.still(stillShowing, visit: saving, isVisible: true) == .fresh(every: HomeLive.savingBeat))
-  }
-
-  @Test("the last still is kept, none made, while the window is out of sight, asks, or shows the picture instead")
-  func stillHeld() {
-    let visit = shown(onStage: false)
-    #expect(MainPresenter.still(stillShowing, visit: visit, isVisible: false) == .held)
-    var asking = stillShowing
-    asking.prompt = SwitchPromptState(title: "Leave isswork for Studio?", line: "", stay: "Stay", confirm: "Switch")
-    #expect(MainPresenter.still(asking, visit: visit, isVisible: true) == .held)
-    let onStage = shown(onStage: true)
-    let picture = state(macs: [listed("isswork")], visit: onStage)
-    #expect(MainPresenter.still(picture, visit: onStage, isVisible: true) == .held)
-  }
-
-  @Test("no still is kept once the visit ended, or with no visit")
-  func stillGone() {
-    let ended = shown(.ended(.stopped), onStage: false)
-    #expect(MainPresenter.still(stillShowing, visit: ended, isVisible: true) == .gone)
-    #expect(MainPresenter.still(stillShowing, visit: nil, isVisible: true) == .gone)
   }
 }

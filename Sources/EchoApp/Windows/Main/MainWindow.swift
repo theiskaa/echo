@@ -17,12 +17,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   let controller: MainController
   /// The picture a visit shows on the card.
   let pane: PicturePane
-  private let hosting: NSHostingView<MainView<PictureStage, PageStillTile?>>
+  private let hosting: NSHostingView<MainView<PictureStage>>
   private let updates: UpdateController
   private let updateCard = CornerCardView()
   private var updateFollowing: Following?
   private let stage: PictureStage
-  private let still: PageStillTile?
   // Kept in every layout: taken off for full screen, it would leave a plain title bar after leaving.
   private let bar = NSToolbar()
   // In full screen with a picture taking the screen, the header and the toggle ride in the title bar.
@@ -69,16 +68,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     self.pane = pane
     let stage = PictureStage(pane: pane)
     self.stage = stage
-    // None without this Mac's key, when nothing can be opened.
-    let still = controller.still.map(PageStillTile.init)
-    self.still = still
     let state = controller.state
     hosting = NSHostingView(
       rootView: MainView(state: state) { _ in
       } picture: {
         stage
-      } still: {
-        still
       }
     )
     super.init(
@@ -263,8 +257,6 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     let send: (MainEvent) -> Void = { [weak controller] in controller?.send($0) }
     hosting.rootView = MainView(state: state, send: send) { [stage] in
       stage
-    } still: { [still] in
-      still
     }
     pane.takeScreen(state.layout.stageTakesScreen)
     // While the stage takes the screen the window is dark, so the title bar's ground, the band round the window buttons

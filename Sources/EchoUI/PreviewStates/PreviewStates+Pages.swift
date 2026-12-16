@@ -3,12 +3,12 @@
 
   extension PreviewStates {
     static let sharingPage = MacPageState(
-      id: "isswork",
+      id: "macbook-air",
       symbol: "laptopcomputer",
       badge: ViewerBadge(symbol: "checkmark", tone: .ready),
-      name: "isswork",
+      name: "MacBook Air",
       line: "Reached over Tailscale",
-      open: "Open isswork",
+      open: "Open MacBook Air",
       canOpen: true,
       isDimmed: false,
       note: nil,
@@ -29,19 +29,19 @@
     static var neverPairedPage: MacPageState {
       var page = sharingPage
       page.line = "On this network"
-      page.note = "Opening it asks isswork to allow this Mac."
+      page.note = "Opening it asks MacBook Air to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
       return page
     }
 
-    /// When isswork was last opened and where it is reached; and a Mac reached at a long name, shortened in its
+    /// When MacBook Air was last opened and where it is reached; and a Mac reached at a long name, shortened in its
     /// middle.
     static let macPageFacts = [
       MacPageFactsState(
         lastOpened: "Last opened",
         opened: "Today at 20:47",
         address: "Address",
-        reachedAt: "isswork.example.ts.net"
+        reachedAt: "macbook-air.example.ts.net"
       ),
       MacPageFactsState(
         lastOpened: "Last opened",
@@ -51,33 +51,25 @@
       ),
     ]
 
-    /// Forget… for isswork, asking with Settings' words.
-    static let macForget = MacForgetState(
-      title: "Forget…",
-      confirm: "Forget",
-      mac: RememberedMac(
-        id: "isswork",
-        name: "isswork",
-        detail: "isswork.example.ts.net",
-        symbol: "laptopcomputer",
-        forgetQuestion: "Forget isswork?",
-        forgetDetail:
-          "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
-        forgetEvent: .forgetOpened("isswork")
-      )
-    )
+    /// Forget… for MacBook Air, asking with Settings' words.
+    static let macForget = forgetting("MacBook Air", id: "macbook-air", at: "macbook-air.example.ts.net")
 
-    /// Studio open here and controlled, its page showing a still of its screen in place of the Mac drawn large.
-    static var openPage: MacPageState {
-      var page = sharingPage
-      page.id = "studio"
-      page.name = "Studio"
-      page.symbol = "macstudio"
-      page.open = "Show Studio"
-      page.facts?.opened = "Today at 11:02"
-      page.facts?.reachedAt = "studio.local"
-      page.showsStill = true
-      return page
+    /// Forget… for a Mac opened from here, asking with Settings' words.
+    static func forgetting(_ name: String, id: String, at address: String) -> MacForgetState {
+      MacForgetState(
+        title: "Forget…",
+        confirm: "Forget",
+        mac: RememberedMac(
+          id: id,
+          name: name,
+          detail: address,
+          symbol: "laptopcomputer",
+          forgetQuestion: "Forget \(name)?",
+          forgetDetail: "If Echo was installed again there, opening it pairs again with a code. "
+            + "Otherwise forget this Mac there too.",
+          forgetEvent: .forgetOpened(id)
+        )
+      )
     }
 
     static let offlinePage = MacPageState(
@@ -97,7 +89,7 @@
         address: "Address",
         reachedAt: "old-macbook-air.local"
       ),
-      forget: macForget
+      forget: forgetting("Old MacBook Air", id: "air", at: "old-macbook-air.local")
     )
 
     static var cantReachPage: MacPageState {
@@ -133,20 +125,20 @@
       edit: "Edit Name and Icon…"
     )
 
-    /// isswork's page while its name and icon are being changed from it.
+    /// MacBook Air's page while its name and icon are being changed from it.
     static var editingPage: MacPageState {
       var page = sharingPage
       page.name = editorNamed.name
       page.symbol = editorNamed.icon.symbol
       page.editor = editorNamed
       page.editor?.place = .onPage
-      page.editor?.target = .mac("isswork")
+      page.editor?.target = .mac("macbook-air")
       return page
     }
 
     static let macPages = [
       sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, cantReachPage, notSharingPage,
-      notPairedPage, openPage,
+      notPairedPage,
     ]
 
     static let noMacsPage = EmptyPageState(
@@ -175,7 +167,7 @@
     /// Connecting, in the card, with Cancel under it.
     static let connecting = ViewerMessage(
       isBusy: true,
-      title: "Connecting to isswork",
+      title: "Connecting to MacBook Air",
       body: "This takes a moment the first time.",
       secondary: ViewerAction(title: "Cancel", event: .leave)
     )
@@ -183,13 +175,13 @@
     /// Connecting that has lasted, saying what to check.
     static let stillConnecting = ViewerMessage(
       isBusy: true,
-      title: "Still connecting to isswork",
-      body: "Make sure isswork is awake and online.",
+      title: "Still connecting to MacBook Air",
+      body: "Make sure MacBook Air is awake and online.",
       secondary: ViewerAction(title: "Cancel", event: .leave)
     )
 
     static let switchPrompt = SwitchPromptState(
-      title: "Leave Studio for isswork?",
+      title: "Leave Studio for MacBook Air?",
       line: "One Mac at a time: Studio is told you left.",
       stay: "Stay",
       confirm: "Switch"
@@ -198,7 +190,7 @@
     static let hint = ControlHintState(keys: "⌘ Esc", words: "takes control", visit: 1)
 
     static let headerHome = HeaderState(
-      name: "isswork",
+      name: "MacBook Air",
       status: "Sharing",
       dot: .live,
       controls: nil,

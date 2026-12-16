@@ -81,24 +81,4 @@ struct HomeLiveTests {
     }
     #expect(every >= .seconds(1))
   }
-
-  @Test("a visit has a picture for a still only once the Mac let it in and until it ends")
-  func visitLetIn() {
-    let visit = { (letIn: Bool, ended: Bool) in
-      VisitShown(
-        address: "work",
-        choiceID: "work",
-        serial: 1,
-        chrome: chrome(.connected(.sample())),
-        letIn: letIn,
-        ended: ended,
-        onStage: true,
-        pulse: 0
-      )
-    }
-    #expect(HomeLive.picture(of: visit(true, false)) == .live)
-    #expect(HomeLive.picture(of: visit(false, false)) == nil)
-    #expect(HomeLive.picture(of: visit(true, true)) == nil)
-    #expect(HomeLive.picture(of: nil) == nil)
-  }
 }

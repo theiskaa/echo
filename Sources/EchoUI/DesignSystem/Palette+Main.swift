@@ -60,8 +60,6 @@ extension Palette {
   static let raisedShadow = adaptive(light: .black.withAlphaComponent(0.16), dark: .black.withAlphaComponent(0.5))
   /// The shadow under a picture that is a card on the page's ground, in either appearance.
   static let cardShadow = Color.black.opacity(0.13)
-  /// Under the open Mac's still on its page.
-  static let stillShadow = Color.black.opacity(0.12)
   /// Over the card's stage while the switch prompt asks.
   static let scrim = Color.black.opacity(0.3)
   /// The note under the button on a Mac's page: quiet on the Mac, and on iOS as strong as the line under the name, so

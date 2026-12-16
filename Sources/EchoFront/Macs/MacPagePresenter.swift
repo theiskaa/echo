@@ -77,14 +77,14 @@ package enum MacPagePresenter {
     return page
   }
 
-  // When a Mac opened from here was last opened, and where it is reached: where it answers now, else the address it
-  // was opened at.
+  // When a Mac opened from here was last opened, and where it is reached: where its key answered, else the address it
+  // was opened at; never where it is only listed, nor a route it told.
   private static func facts(_ mac: ListedMac, paired: PairedMac, facts: PageFacts) -> MacPageFactsState {
     MacPageFactsState(
       lastOpened: MacWords.lastOpened,
       opened: LastOpenedWords.value(facts.opened(mac), now: facts.now, calendar: facts.calendar),
       address: MacWords.address,
-      reachedAt: mac.address ?? paired.address ?? ""
+      reachedAt: facts.shownAddresses[mac.id] ?? paired.address ?? ""
     )
   }
 

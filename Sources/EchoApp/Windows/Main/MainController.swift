@@ -28,8 +28,6 @@ final class MainController {
   /// the window's state, as nothing draws from it.
   @ObservationIgnored var proposedScreenOptions: NSApplication.PresentationOptions = []
   @ObservationIgnored private var visitFollowing: Following?
-  // What makes the open Mac's still, or keeps it, or lets it go, as the window, its page and the visit change.
-  @ObservationIgnored private var stillFollowing: Following?
 
   /// Creates the controller, with the sidebar as the person last left it.
   ///
@@ -59,11 +57,6 @@ final class MainController {
       echo.viewer?.visit.shown
     } apply: { [weak self] in
       self?.visitChanged($0)
-    }
-    stillFollowing = follow { [weak self] in
-      self.map { MainPresenter.still($0.state, visit: $0.visit, isVisible: $0.session.isVisible) } ?? .gone
-    } apply: { [echo] in
-      echo.viewer?.still.want($0)
     }
   }
 
@@ -98,11 +91,6 @@ final class MainController {
   /// The visit open, as it shows, if any.
   var visit: VisitShown? {
     echo.viewer?.visit.shown
-  }
-
-  /// The small still of the visit's picture on the open Mac's page; none without this Mac's key.
-  var still: LiveStill? {
-    echo.viewer?.still
   }
 
   /// Whether a visit's picture has the card.

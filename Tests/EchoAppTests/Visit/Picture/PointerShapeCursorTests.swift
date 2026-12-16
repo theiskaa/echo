@@ -1,6 +1,5 @@
 import AppKit
 import EchoFront
-import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Testing
@@ -44,8 +43,7 @@ struct PointerShapeCursorTests {
   @Test("the shape the visit hears reaches the pane, and the arrow comes back as the visit ends and the next begins")
   func paneKeepsTheVisitsShape() throws {
     let pane = PicturePane.bare(Preferences(PreferenceStore.inMemory()))
-    let drawn = DrawnPicture()
-    let surface = VisitSurface.pane(pane, keeping: drawn, still: LiveStill(of: drawn, clock: ManualClock()))
+    let surface = VisitSurface.pane(pane)
     let input = VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in }
     surface.begin(input)
     let shapes = try #require(surface.pointerShape)

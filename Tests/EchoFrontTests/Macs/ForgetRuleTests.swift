@@ -88,4 +88,44 @@ struct ForgetRuleTests {
     #expect(!ForgetRule.endsVisit(mini, visit: visit(false)))
     #expect(!ForgetRule.endsVisit(mac, visit: nil))
   }
+
+  @Test("forgetting a Mac of the same name with another key, at the open Mac's address, leaves the visit")
+  func reusedAddress() {
+    let other = PairedMac(name: "work", address: "work.local", key: .sample("other"), mayConnectHere: false)
+    let listed = { (key: KeyHash?, address: String) in
+      ListedMac(
+        id: address,
+        name: "work",
+        address: address,
+        online: true,
+        sharing: true,
+        otherKey: false,
+        pairedKey: key
+      )
+    }
+    let visit = VisitShown(
+      address: "work.local",
+      choiceID: work.choiceID,
+      serial: 1,
+      chrome: ChromeFacts.chrome(.connected(.sample())),
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(!ForgetRule.endsVisit(listed(other.key, "work.local"), visit: visit))
+    #expect(ForgetRule.endsVisit(listed(work.key, "work.ts.net"), visit: visit))
+    #expect(ForgetRule.endsVisit(listed(nil, "work.local"), visit: visit))
+    let keyless = VisitShown(
+      address: "work.local",
+      choiceID: "work.local",
+      serial: 1,
+      chrome: ChromeFacts.chrome(.connected(.sample())),
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(ForgetRule.endsVisit(listed(other.key, "work.local"), visit: keyless))
+  }
 }

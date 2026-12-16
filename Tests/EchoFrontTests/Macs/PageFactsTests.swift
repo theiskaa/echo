@@ -34,4 +34,27 @@ struct PageFactsTests {
     let facts = PageFacts(here: .mac, directory: directory, listed: listed, lastOpened: [:])
     #expect(facts.openedHere == ["studio.local": studio])
   }
+
+  @Test("a Mac opened from here is said to be where its key answered, else where it was opened, never by name alone")
+  func shownAddresses() {
+    let studio = PairedMac(
+      name: "Studio",
+      address: "studio.example.ts.net",
+      key: .sample("Studio"),
+      mayConnectHere: false
+    )
+    let air = PairedMac(name: "MacBook Air", address: "air.example.ts.net", key: .sample("Air"), mayConnectHere: false)
+    var directory = MacDirectory(
+      paired: [studio, air],
+      onNetwork: [
+        FoundMac(name: "Studio", address: "studio.local", online: true),
+        FoundMac(name: "MacBook Air", address: "air.local", online: true),
+      ]
+    )
+    directory.answered("studio.local", with: studio.key)
+    let facts = PageFacts(here: .mac, directory: directory, listed: directory.listed, lastOpened: [:])
+    let byName = Dictionary(directory.listed.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
+    #expect(facts.shownAddresses[byName["Studio"] ?? ""] == "studio.local")
+    #expect(facts.shownAddresses[byName["MacBook Air"] ?? ""] == "air.example.ts.net")
+  }
 }

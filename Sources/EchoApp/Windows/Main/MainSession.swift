@@ -23,8 +23,6 @@ struct MainSession: Equatable {
   var switching: SwitchAsk?
   /// A Mac's name and icon while the person changes them here.
   var editing: MacEdit?
-  /// Whether any of the window is on screen, as macOS last said: not while minimised or wholly covered.
-  var isVisible = false
 
   /// Whether something is over the picture or the window is moving under it, when nothing goes to the other Mac: the
   /// sidebar shown over the card, the question before switching, or the window on its way into full screen or out of

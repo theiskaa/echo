@@ -4,8 +4,7 @@ import EchoUI
 
 extension MainPresenter {
   /// The card for the row chosen: the Mac's page with its name and state in the header; the page for adding a Mac;
-  /// or, with no Mac listed, what to do on the other Mac. A Mac opened from here offers Forget… last on its page, and
-  /// the open Mac's page shows a still of its screen while its visit shows a picture.
+  /// or, with no Mac listed, what to do on the other Mac. A Mac opened from here offers Forget… last on its page.
   ///
   /// - Parameters:
   ///   - selected: The row chosen.
@@ -46,7 +45,6 @@ extension MainPresenter {
       editor: editor
     )
     page.forget = forget(mac, facts)
-    page.showsStill = facts.visit.map { $0.visits(mac) && HomeLive.picture(of: $0) != nil } ?? false
     return (header, .mac(page))
   }
 

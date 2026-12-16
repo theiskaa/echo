@@ -11,8 +11,6 @@ enum Elevation {
   case card
   /// Settings' sidebar floating over its pane: 0 4 14.
   case floating
-  /// The open Mac's still on its page, just off the card: 0 2 12.
-  case still
 
   var color: Color {
     switch self {
@@ -20,7 +18,6 @@ enum Elevation {
     case .raised: Palette.raisedShadow
     case .card: Palette.cardShadow
     case .floating: Palette.settingsSidebarShadow
-    case .still: Palette.stillShadow
     }
   }
 
@@ -30,7 +27,6 @@ enum Elevation {
     case .raised: 14
     case .card: 10
     case .floating: 7
-    case .still: 6
     }
   }
 
@@ -40,7 +36,6 @@ enum Elevation {
     case .raised: 14
     case .card: 6
     case .floating: 4
-    case .still: 2
     }
   }
 }
