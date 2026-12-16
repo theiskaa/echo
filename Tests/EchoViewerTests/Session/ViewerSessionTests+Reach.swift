@@ -26,6 +26,23 @@ extension ViewerSessionTests {
     #expect(await store.macs.isEmpty)
   }
 
+  @Test("a session cancelled as it reaches the Mac ends the link there, though nothing has read it yet")
+  func cancelledAsReachedEndsLink() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let session = try makeSession(
+      dial: { _, _, _, _, _ in
+        // The task that dials is the session's own, cancelled as the link comes, as a visit paused then is.
+        withUnsafeCurrentTask { $0?.cancel() }
+        return viewer
+      },
+      report: { _ in }
+    )
+    async let connect = session.connect(to: "work", called: "work", expecting: nil) { _ in true }
+    _ = await connect
+    #expect(host.hasEnded)
+  }
+
   @Test("a Mac paired under one address is known under another, by the key its handshake proved")
   func knownByKey() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

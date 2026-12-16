@@ -48,6 +48,15 @@ struct EndingTests {
     #expect(viewer.letGo(endedHere: false) == EndedConnections.forGood)
   }
 
+  @Test("a link this Mac ended ends for the other Mac as it is let go, though nothing reads it; one kept goes on")
+  func endedHereEndsAtOnce() {
+    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    #expect(!viewer.letGo(endedHere: false, to: KeptParts(most: .max, forGood: false)))
+    #expect(!host.hasEnded)
+    viewer.letGo(endedHere: true)
+    #expect(host.hasEnded)
+  }
+
   // A stream in memory that says when it goes.
   private final class Piece: Sendable {
     private let gone: Told<Int>
