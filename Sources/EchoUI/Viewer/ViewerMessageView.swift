@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What fills the stage when there is no picture: the Mac it is about with what happened on its corner, the title and
-/// one line under it, then a code, a quiet wait or the buttons that lead on, and sometimes a help line. While
+/// What fills the stage when there is no picture: the Mac it is about with what happened on its corner, then the
+/// message's words (``MessageWords``). While
 /// connecting, Echo's mark swaps its parts instead of a Mac.
 struct ViewerMessageView: View {
   let message: ViewerMessage
@@ -12,16 +12,7 @@ struct ViewerMessageView: View {
   var body: some View {
     VStack(spacing: 0) {
       figure
-      Text(message.title)
-        .font(Typography.stateTitle)
-        .contentTransition(.opacity)
-      Text(message.body)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .contentTransition(.opacity)
-        .padding(.top, ViewerLayout.bodyGap)
-      MessageTail(message: message, send: send)
+      MessageWords(message: message, send: send)
     }
     .multilineTextAlignment(.center)
     .animation(Motion.strong(Motion.crossFade), value: message)

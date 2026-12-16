@@ -43,7 +43,7 @@ struct TypingField: View {
         } action: { height in
           wordsHeight = height
         }
-      Text(verbatim: String(repeating: "\n", count: TypingRowLayout.mostLines - 1))
+      Text(verbatim: TypingRowLayout.ruler)
         .font(Typography.body)
         .hidden()
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -62,7 +62,7 @@ struct TypingField: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(state.hasText ? String(typed.characters) : state.placeholder)
+    .accessibilityLabel(state.spoken)
     .accessibilityActions {
       if state.line, state.hasText {
         Button(state.discard) { send(.discard) }
@@ -78,22 +78,20 @@ struct TypingField: View {
   // What waits with the caret in it, or the placeholder with the caret before it.
   @ViewBuilder private var label: some View {
     if state.hasText {
-      marked(typed, secondary: false)
+      marked(state.composed, secondary: false)
     } else {
       marked(AttributedString(state.placeholder), secondary: true)
         .lineLimit(1)
     }
   }
 
-  // `words` with the caret's character marked where the state has one: the one before the caret, or at the start the
-  // first, before which it stands.
+  // `words` with the caret's character marked where the state has one (``TypingStripState/caretMark(in:)``).
   private func marked(_ words: AttributedString, secondary: Bool) -> Text {
     let characters = words.characters
-    guard let caret = state.caret, !characters.isEmpty else {
+    guard let (index, after) = state.caretMark(in: characters.count) else {
       return ink(Text(words), secondary: secondary)
     }
-    let after = caret > .zero
-    let start = characters.index(characters.startIndex, offsetBy: after ? min(caret, characters.count) - 1 : .zero)
+    let start = characters.index(characters.startIndex, offsetBy: index)
     let end = characters.index(after: start)
     let before = ink(Text(AttributedString(words[words.startIndex..<start])), secondary: secondary)
     let mark = ink(Text(AttributedString(words[start..<end])), secondary: secondary)
@@ -104,13 +102,6 @@ struct TypingField: View {
 
   private func ink(_ text: Text, secondary: Bool) -> Text {
     secondary ? text.foregroundStyle(.secondary) : text
-  }
-
-  // What waits, with what an input method composes in its place, underlined as the system marks it.
-  private var typed: AttributedString {
-    var composing = AttributedString(state.composing)
-    composing.underlineStyle = .single
-    return AttributedString(state.waiting) + composing + AttributedString(state.after)
   }
 
   // Insert and Return, then Insert, where Messages sends: grey until something can go.

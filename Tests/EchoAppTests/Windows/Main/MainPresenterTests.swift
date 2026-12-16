@@ -1,6 +1,7 @@
 import EchoFront
 import EchoHost
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -43,6 +44,7 @@ struct MainPresenterTests {
     macs: [ListedMac] = [],
     unpaired: Set<String> = [],
     routes: [String: MacRoute] = [:],
+    openedHere: [String: PairedMac] = [:],
     sharing: Bool = true,
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
@@ -53,6 +55,37 @@ struct MainPresenterTests {
     looks: MacLooks = MacLooks(),
     session: MainSession = MainSession(sidebar: SidebarFit(hidden: false))
   ) -> MainState {
+    let facts = facts(
+      macs: macs,
+      unpaired: unpaired,
+      routes: routes,
+      openedHere: openedHere,
+      sharing: sharing,
+      host: host,
+      permissions: permissions,
+      looking: looking,
+      opening: opening,
+      visiting: visiting,
+      visit: visit,
+      looks: looks
+    )
+    return MainPresenter.state(facts, session: session)
+  }
+
+  private func facts(
+    macs: [ListedMac] = [],
+    unpaired: Set<String> = [],
+    routes: [String: MacRoute] = [:],
+    openedHere: [String: PairedMac] = [:],
+    sharing: Bool = true,
+    host: HostState = HostState(),
+    permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
+    looking: Bool = false,
+    opening: String? = nil,
+    visiting: String? = nil,
+    visit: VisitShown? = nil,
+    looks: MacLooks = MacLooks()
+  ) -> MainFacts {
     let panel = PanelPresenter.state(
       PanelFacts(
         sharing: sharing,
@@ -67,10 +100,10 @@ struct MainPresenterTests {
         now: .now
       )
     )
-    let facts = MainFacts(
+    return MainFacts(
       panel: panel,
       macs: macs,
-      pages: PageFacts(here: .mac, unpaired: unpaired, routes: routes),
+      pages: PageFacts(here: .mac, unpaired: unpaired, routes: routes, openedHere: openedHere),
       name: looks.thisDevice.shownName(own: "MacBook Pro"),
       icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
@@ -81,7 +114,6 @@ struct MainPresenterTests {
       visiting: visiting,
       visit: visit
     )
-    return MainPresenter.state(facts, session: session)
   }
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
@@ -440,5 +472,42 @@ struct MainPresenterTests {
     #expect(hint?.keys == visit.chrome.controlNote.keys)
     let connecting = shown(.connecting, onStage: false)
     #expect(state(macs: [listed("isswork")], visiting: "isswork", visit: connecting).hint == nil)
+  }
+
+  // isswork, opened from here at isswork.local and listed there.
+  private var openedIsswork: (mac: ListedMac, paired: [String: PairedMac]) {
+    let mac = listed("isswork", key: .sample("isswork"))
+    let paired = PairedMac(name: "isswork", address: "isswork.local", key: .sample("isswork"), mayConnectHere: false)
+    return (mac, [mac.id: paired])
+  }
+
+  @Test("a Mac opened from here offers Forget… last on its page and in its row's menu, asking with Settings' words")
+  func forgetOffered() throws {
+    let (mac, paired) = openedIsswork
+    let shown = state(macs: [mac, listed("Studio")], openedHere: paired)
+    let forget = try #require(page(shown)?.forget)
+    #expect(forget.title == MacWords.forgetAsking)
+    #expect(forget.confirm == MacWords.forget)
+    #expect(forget.mac.forgetQuestion == MacWords.forgetQuestion("isswork"))
+    #expect(forget.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
+    #expect(forget.mac.forgetEvent == .forgetOpened(try #require(paired[mac.id]).rowID))
+    #expect(shown.sidebar.forgets == [mac.id: forget])
+  }
+
+  @Test("a Mac found but never opened from here offers no Forget…, on its page or in its row's menu")
+  func forgetNotOffered() {
+    let shown = state(macs: [listed("isswork")], unpaired: ["isswork"])
+    #expect(page(shown)?.forget == nil)
+    #expect(shown.sidebar.forgets.isEmpty)
+  }
+
+  @Test("forgetting the Mac open here says it is left first, and forgetting it once the visit ended does not")
+  func forgetOpenMac() throws {
+    let (mac, paired) = openedIsswork
+    let open = facts(macs: [mac], openedHere: paired, visit: shown(onStage: true))
+    let detail = try #require(MainPresenter.forget(mac, open)).mac.forgetDetail
+    #expect(detail == MainWords.leavesFirst("isswork", then: SettingsWords.forgetOpenedDetail))
+    let ended = facts(macs: [mac], openedHere: paired, visit: shown(.ended(.stopped), onStage: false))
+    #expect(MainPresenter.forget(mac, ended)?.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
   }
 }

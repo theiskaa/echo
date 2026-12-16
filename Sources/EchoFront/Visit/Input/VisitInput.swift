@@ -21,6 +21,7 @@ package final class VisitInput {
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let missed: (PasteMiss) -> Void
   private let send: (InputMessage) -> Void
+  private let lettingGo: (Bool) -> Void
   private let sendRepeat: (Key) -> Void
   private let endMoves: () -> Void
   private let held: () -> Modifiers
@@ -48,6 +49,8 @@ package final class VisitInput {
   ///     unless said.
   ///   - endMoves: Sends the move waiting for the screen's next refresh now, as the pointer's motion ended; nothing
   ///     unless said.
+  ///   - lettingGo: Told just before each let go goes, whether the person asked for what the shared Mac copied with
+  ///     it (``bring()``); nobody unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
@@ -56,6 +59,7 @@ package final class VisitInput {
     held: @escaping () -> Modifiers = { [] },
     sendRepeat: ((Key) -> Void)? = nil,
     endMoves: @escaping () -> Void = {},
+    lettingGo: @escaping (Bool) -> Void = { _ in },
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
@@ -64,6 +68,7 @@ package final class VisitInput {
     self.held = held
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.endMoves = endMoves
+    self.lettingGo = lettingGo
     self.send = send
   }
 
@@ -118,9 +123,15 @@ package final class VisitInput {
     }
   }
 
+  /// The person asked for what the shared Mac copied: a let go goes now, so it offers its copy, which then comes
+  /// without Bring (``BringRule``).
+  package func bring() {
+    letGo(asked: true)
+  }
+
   // The let go goes at once, and the ⌘V being read, with the input behind it, never goes, nor one waiting for a late
   // paste.
-  private func letGo() {
+  private func letGo(asked: Bool = false) {
     late.drop()
     unsentPaste = nil
     if waiting != nil {
@@ -131,6 +142,7 @@ package final class VisitInput {
       released = clipboard.count()
     }
     rule.wentOut()
+    lettingGo(asked)
     send(.letGo(LetGo()))
   }
 

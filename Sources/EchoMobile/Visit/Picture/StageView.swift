@@ -242,6 +242,13 @@
         shapes: { [weak self] shape in
           self?.pane?.input.shaped(shape, at: .seconds(CACurrentMediaTime()))
           self?.marks.look(shape)
+        },
+        share: { [weak self] items in
+          if let self {
+            ShareFiles.present(items, over: self) { [weak self] up in
+              self?.pane?.sharing(up)
+            }
+          }
         }
       )
       follow(pane?.input)

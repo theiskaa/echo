@@ -205,10 +205,13 @@ extension Fetches {
     switch (arrival, into) {
     case (.arrived(let roots), .memory(let held)):
       return await land(picture: held.bytes, named: roots.first ?? offer.name, since: wanted.since, on: stream)
-    case (.arrived(let roots), .folder(_, let folder)):
+    case (.arrived(let roots), .folder(let store, let folder)):
       let files = roots.map { folder.appending(path: $0) }
       if case .dragged(let drag, let delivery) = wanted.taken {
         return await place(files, roots: roots, of: drag, by: delivery, on: stream)
+      }
+      guard bringing.alone.putsFilesOnClipboard else {
+        return await save(files, arrivedIn: store, on: stream)
       }
       return await land(files: files, named: roots.first ?? offer.name, since: wanted.since, on: stream)
     case (.failed(let failure), _):
@@ -296,9 +299,9 @@ extension Fetches {
     return left
   }
 
-  // Takes the clipboard for the fetch under way, just before it is written: false once the person cancelled it or a
-  // newer copy took its place, and from then on a cancel comes too late.
-  private nonisolated var claim: @Sendable () -> Bool {
+  /// Takes the clipboard for the fetch under way, or the folder it is saved in, just before it is written there: false
+  /// once the person cancelled it or a newer copy took its place, and from then on a cancel comes too late.
+  nonisolated var claim: @Sendable () -> Bool {
     { [weak self] in self?.queue.withLock { $0.claim() } ?? false }
   }
 

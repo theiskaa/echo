@@ -101,7 +101,7 @@ enum MobileSettingsPresenter {
         add: MacWords.addMac,
         edit: MacEditorWords.edit,
         editor: editor(editing, paired: macs, here: here),
-        address: MobileSettingsWords.address,
+        address: MacWords.address,
         pointing: Dictionary(uniqueKeysWithValues: pointingMenus),
         pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,

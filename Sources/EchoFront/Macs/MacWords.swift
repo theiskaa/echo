@@ -71,6 +71,18 @@ package enum MacWords {
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
 
   package static let forget = String(localized: "Forget", comment: "Forgets a Mac, after asking")
+  package static let forgetAsking = String(
+    localized: "Forget…",
+    comment: "A Mac's page on the Mac, and its row's menu in the sidebar: forgets the Mac, after asking"
+  )
+  package static let lastOpened = String(
+    localized: "Last opened",
+    comment: "A paired Mac's page: before when it was last opened from this device"
+  )
+  package static let address = String(
+    localized: "Address",
+    comment: "A paired Mac's page, and its page in Settings on iOS: before the name or address the Mac is reached at"
+  )
 
   package static func forgetQuestion(_ name: String) -> String {
     String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac's")

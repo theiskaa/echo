@@ -128,7 +128,7 @@
 
     /// A key of the row as it comes, by its key.
     static func keyRowCap(_ key: KeyRowKey) -> KeyRowCap {
-      keyRow.caps([key]).first ?? KeyRowCap(key: key, face: .word(""), name: "")
+      keyRow.cap(for: key) ?? KeyRowCap(key: key, face: .word(""), name: "")
     }
 
     static let keyRows = [

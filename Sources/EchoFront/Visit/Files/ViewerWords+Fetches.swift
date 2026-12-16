@@ -105,14 +105,17 @@ extension ViewerWords {
     }
   }
 
-  static func filesNotKept(here: Here) -> String {
+  static let share = String(
+    localized: "Share…",
+    comment: "Viewer: opens the system's share sheet with the files brought here and saved"
+  )
+
+  static func inFiles(_ folder: String) -> String {
     String(
-      localized: "Files can't be saved on \(here.named) yet.",
-      comment: "Viewer: files copied on the other Mac were offered to an iPhone or iPad, which can't keep files yet"
+      localized: "Files › Echo › \(folder)",
+      comment: "Viewer: where files brought to an iPhone or iPad are saved, as Files shows it; the name is the Mac's"
     )
   }
-
-  static let putAway = String(localized: "Close", comment: "Viewer: puts away the card about files offered here")
 
   static func clipboardAway(from name: String, here: Here) -> String {
     String(

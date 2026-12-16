@@ -112,6 +112,9 @@ final class StagePane {
   /// its foot; at Fit the stage is the picture, standing above the row as it fits and risen by the lift, so only a
   /// keyboard that reaches it covers its foot, and the bar its top once it has risen under it.
   private(set) var covered: (top: CGFloat, bottom: CGFloat) = (0, 0)
+  // Whether one of Echo's own sheets or lists is over the picture, and whether the system's share sheet is.
+  private var overPicture = false
+  private var sharingFiles = false
   /// Where the picture stands on the stage at its zoom (``stands(at:)``), as the room is now; nil until the room and
   /// the display's shape are known. Told as it changes, so a room that moves the picture without covering more of it,
   /// as a keyboard coming over the trackpad's room past Fit, still lands a zoom under way where the picture now rests.
@@ -554,7 +557,17 @@ final class StagePane {
   ///
   /// - Parameter covered: Whether it is.
   func cover(_ covered: Bool) {
-    input.cover(covered)
+    overPicture = covered
+    input.cover(overPicture || sharingFiles)
+  }
+
+  /// Whether the system's share sheet is up over the stage, which covers the picture as Echo's own sheets do, apart
+  /// from them: one shut while the sheet is up still leaves the picture covered.
+  ///
+  /// - Parameter up: Whether it is.
+  func sharing(_ up: Bool) {
+    sharingFiles = up
+    input.cover(overPicture || sharingFiles)
   }
 
   // The focus settled: the keyboard comes or goes, unless it stopped following the Mac's fields meanwhile.

@@ -25,32 +25,7 @@ extension SideStream<FileMessage> {
   /// - Returns: How it ended; dropped when the fetch asked for was another.
   /// - Throws: When the offer can't be made.
   public func sendPicture(_ png: Data, as offered: FilesOffered) async throws -> FileEnd {
-    guard case .fetch(let fetch) = try await next(), fetch.id == offered.id else {
-      return .dropped
-    }
     let url = URL(filePath: "/Picture.png")
-    let source = FileSource.bytes(png, at: url)
-    let offer = try #require(
-      FileOffer(purpose: offered.purpose, items: offered.items, bytes: offered.bytes, name: offered.name)
-    )
-    let pace = FileSending.Pace(
-      piece: { FileData.longest },
-      sent: { _ in 0 },
-      wait: { _ in },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
-    let end = await FileSending.send(
-      FileWalk([url], source: source),
-      as: offer,
-      on: self,
-      source: source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: { try? await ManualClock.never(.seconds(1)) },
-      progress: { _ in }
-    )
-    await self.end()
-    return end
+    return try await sendFiles([url], from: .bytes(png, at: url), as: offered)
   }
 }

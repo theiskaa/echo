@@ -89,12 +89,11 @@ extension Visit {
     case .cancelTransfer:
       files?.cancel()
     case .bringFiles:
-      // Files are brought only where they can be kept, so the other Mac's offer stays for a device that can.
-      let picture = files?.shown.fetch?.purpose == .pastedPicture
-      guard picture || state.macs(front.facts()).here.keepsFiles else {
-        return
-      }
       files?.bring(since: input?.count ?? 0)
+    case .shareFiles:
+      if case .saved(let items, _) = files?.shown.fetch?.stage {
+        front.share?(items)
+      }
     case .wantSound(let wanted):
       session?.wantSound(wanted)
     }

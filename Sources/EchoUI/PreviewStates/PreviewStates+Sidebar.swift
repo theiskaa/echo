@@ -101,6 +101,7 @@
       editor: nil,
       rename: "Rename",
       editLook: "Edit Name and Icon…",
+      forgets: ["isswork": macForget],
       toggle: sidebarToggle
     )
 

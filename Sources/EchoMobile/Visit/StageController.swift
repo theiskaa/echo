@@ -8,10 +8,10 @@ import SwiftUI
 import os
 
 /// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
-/// person's choices, with this device's clipboard for text; brought files have nowhere to land. The control shortcut
-/// and the remaps are read afresh each time. As the scene moves between phases it does as ``SceneRule`` says. Nothing
-/// watches the device's heat, power and network through a pause, the background or with no visit, and the heat step
-/// held cools by that time at the next reading (``HeatSteps``).
+/// person's choices, with this device's clipboard and its folders for brought files, which Share… hands on. The
+/// control shortcut and the remaps are read afresh each time. As the scene moves between phases it does as
+/// ``SceneRule`` says. Nothing watches the device's heat, power and network through a pause, the background or with no
+/// visit, and the heat step held cools by that time at the next reading (``HeatSteps``).
 @Observable
 final class StageController {
   // What Instruments calls the interval from a visit beginning to its first picture.
@@ -121,7 +121,7 @@ final class StageController {
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),
         clipboard: { clipboard.reader() },
-        arriving: { MobileArrivals.folder() },
+        arriving: { [arrivals = seams.arrivals] mac in arrivals.folder(mac) },
         bringAlone: MobileArrivals.alone,
         surface: .stage(pane),
         present: {},
@@ -136,7 +136,8 @@ final class StageController {
           preferences.tailnets.heard(macs, from: key, at: .now)
           heardTailnet()
         },
-        soundOutput: seams.soundOutput
+        soundOutput: seams.soundOutput,
+        share: { [pane] items in pane.stage.share(items) }
       ),
       clock: clock
     )

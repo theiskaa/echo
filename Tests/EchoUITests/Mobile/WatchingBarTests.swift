@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct WatchingBarTests {
-  // The standard row's cards, as taking control shows them.
+  // A row of one key on the left, six in the middle, More, the arrows and the Keyboard key, with no shortcut page.
   private let cards = KeyRowCards(
     left: [.escape],
     middle: [.command, .shift, .option, .control, .tab, .paste],

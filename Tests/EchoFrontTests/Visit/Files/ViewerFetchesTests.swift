@@ -13,7 +13,7 @@ struct ViewerFetchesTests {
   // The offer's size as this device's language writes it.
   private static let size = ByteCountFormatter.string(fromByteCount: 1_200_000_000, countStyle: .file)
 
-  private static func report(_ stage: FetchReport.Stage, picture: Bool = false) throws -> FetchReport {
+  static func report(_ stage: FetchReport.Stage, picture: Bool = false) throws -> FetchReport {
     let offered = try #require(
       picture
         ? FilesOffered(id: 1, purpose: .pastedPicture, items: 1, bytes: 9, name: "Picture.png")
@@ -22,7 +22,7 @@ struct ViewerFetchesTests {
     return FetchReport(offered, stage: stage)
   }
 
-  private static func card(
+  static func card(
     _ report: FetchReport,
     here: Here = .mac,
     control: ControlLeave = .allowed
@@ -88,14 +88,14 @@ struct ViewerFetchesTests {
     #expect(card.cancel == ViewerWords.cancelTransfer)
   }
 
-  @Test("files offered to an iPhone or iPad say they can't be saved there yet, with no Bring, and can be put away")
-  func filesNotKeptHere() throws {
+  @Test("files offered to an iPhone or iPad wait for Bring with their size, as on a Mac")
+  func filesBroughtHere() throws {
     for here in [Here.iPhone, .iPad] {
       let card = Self.card(try Self.report(.asking), here: here)
-      #expect(card.line == "Files can't be saved on \(here.named) yet.", "\(here)")
-      #expect(card.detail == nil)
-      #expect(card.action == nil)
-      #expect(card.cancel != nil)
+      #expect(card.line == ViewerWords.bringHere("a.mov", items: 1), "\(here)")
+      #expect(card.detail == ViewerWords.offeredSize(Self.size, on: "work"))
+      #expect(card.action == ViewerWords.bring)
+      #expect(card.cancel == ViewerWords.cancelTransfer)
     }
   }
 

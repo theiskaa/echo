@@ -27,4 +27,7 @@ public enum MainEvent: Equatable, Sendable {
   case edit(EditTarget, EditPlace)
   /// Something the person does while changing a Mac's name and icon.
   case editor(MacEditorEvent)
+  /// Forgets a Mac opened from this device, from its page or its row's menu, once the person said Forget to the
+  /// question: what the question's Forget sends, as in Settings.
+  case forget(SettingsEvent)
 }

@@ -24,7 +24,6 @@ struct KeyRail: View {
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
   @State private var arrowsHeld = false
   // How far down the rail's room the keys' card's foot stands, which the panel of the Mac's commands stands on.
   @State private var cardFoot: CGFloat = .infinity
@@ -190,33 +189,23 @@ struct KeyRail: View {
     }
   }
 
-  // A key in a cell, `height` tall, its press waiting where `waiting` takes its touch; All Keys opens the list of every
-  // key from itself.
-  @ViewBuilder private func key(
+  // A key in a cell, `height` tall, its press waiting where `waiting` takes its touch.
+  private func key(
     _ key: KeyRowKey,
     width: CGFloat,
     height: CGFloat,
     waiting: KeyRowWaiting? = nil
   ) -> some View {
-    if let cap = state.caps([key])
-      .first
-    {
-      face(cap, width: width, height: height, waiting: waiting)
-        .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
-        .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
-        .modifier(KeyRowDot(shows: key == .more && state.marksMore))
-    }
-  }
-
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, height: CGFloat, waiting: KeyRowWaiting?)
-    -> some View
-  {
-    switch cap.face {
-    case .arrows:
-      ArrowJoystickFace(cap: cap, width: width, height: height, lit: beat?.lit, send: send)
-    case .word, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(cap: cap, width: width, height: height, full: square, waiting: waiting, send: send)
-    }
+    KeyRowFixedKey(
+      state: state,
+      key: key,
+      width: width,
+      height: height,
+      full: square,
+      waiting: waiting,
+      arrowsHeld: arrowsHeld,
+      send: send
+    )
   }
 
   // Where the keys of lines that scroll tell their touches, each key's its own; no line is ever cut at the edge.
@@ -247,10 +236,7 @@ struct KeyRail: View {
   }
 
   private var panelMotion: AnyTransition {
-    let fade = AnyTransition(OpacityTransition())
-    let anchor: UnitPoint = side == .leading ? .bottomLeading : .bottomTrailing
-    return reduceMotion
-      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.panelScale, anchor: anchor)))
+    .keyRowPanel(from: side == .leading ? .bottomLeading : .bottomTrailing, reduceMotion: reduceMotion)
   }
 
   // How the keys' card's lines share the rail's room, `height` tall.
