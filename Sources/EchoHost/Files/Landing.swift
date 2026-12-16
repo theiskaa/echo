@@ -19,4 +19,7 @@ struct Landing: Sendable {
   /// Moves a held drop's folder into the session's folder, to go on there as one of its own: the store that writes
   /// there now and where it is, or nil when it couldn't be moved.
   var adopt: @Sendable (URL) -> (store: FileStore, folder: URL)?
+  /// Throws away items kept that were never handed over, and the folder of Echo's kept folder they were moved into,
+  /// so nothing waits out its time there for nobody.
+  var forget: @Sendable ([URL]) -> Void
 }

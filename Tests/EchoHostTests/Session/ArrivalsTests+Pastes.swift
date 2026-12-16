@@ -172,6 +172,50 @@ extension ArrivalsTests {
     let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
     #expect(end == .failed(.cancelled))
     #expect(landing.kept.withLock { $0.count } == 1)
+    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
     #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste the clipboard won't take leaves none of its files kept")
+  func pasteNotTakenForgotten() async throws {
+    let hands = FakeHands()
+    hands.takesPastes.withLock { $0 = false }
+    let landing = FakeLanding()
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: InputGate(true))
+    #expect(end == .failed(.couldntWrite))
+    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
+  }
+
+  @Test("a paste across a lock and an unlock while it arrives never goes on the clipboard, though it would go now")
+  func pasteAcrossALock() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate) {
+      gate.lock(true)
+      gate.lock(false)
+    }
+    #expect(end == .failed(.cancelled))
+    #expect(gate.allows(.pastes))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(landing.kept.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste whose control goes and comes back while its files are kept never goes on the clipboard")
+  func pasteControlBackWhileKept() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    landing.keeping.withLock {
+      $0 = {
+        gate.set(false)
+        gate.set(true)
+      }
+    }
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
+    #expect(end == .failed(.cancelled))
+    #expect(gate.allows(.pastes))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
   }
 }

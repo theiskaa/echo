@@ -23,6 +23,24 @@ public enum KeptFolder {
     }
   }
 
+  /// Throws away items ``keep(_:in:now:)`` moved that were never handed over, and the folder it made for them once
+  /// nothing else is in it, so they never wait out their time there. An item anywhere else is left as it is.
+  ///
+  /// - Parameters:
+  ///   - items: Where ``keep(_:in:now:)`` said each item is.
+  ///   - root: The kept folder.
+  public static func forget(_ items: [URL], in root: URL) {
+    let manager = FileManager.default
+    let kept = items.filter { place(of: $0.deletingLastPathComponent().deletingLastPathComponent()) == place(of: root) }
+    for item in kept {
+      try? manager.removeItem(at: item)
+    }
+    for folder in Set(kept.map { $0.deletingLastPathComponent() })
+    where (try? manager.contentsOfDirectory(atPath: folder.path(percentEncoded: false)))?.isEmpty == true {
+      try? manager.removeItem(at: folder)
+    }
+  }
+
   /// Throws away the folders ``Keeping`` says are stale.
   ///
   /// - Parameters:
@@ -43,6 +61,12 @@ public enum KeptFolder {
     for name in Keeping.stale(kept, now: now) {
       try? FileManager.default.removeItem(at: root.appending(path: name, directoryHint: .isDirectory))
     }
+  }
+
+  // A folder's path as one string, whichever way its URL was made, to tell whether two name one folder.
+  private static func place(of folder: URL) -> String {
+    let path = folder.standardizedFileURL.path(percentEncoded: false)
+    return path.hasSuffix("/") ? String(path.dropLast()) : path
   }
 
   // A new folder named for the moment, numbered as Finder numbers a copy when one of that name is there.

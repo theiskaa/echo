@@ -225,7 +225,8 @@ struct ViewerAndSharedMacTests {
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
       hold: { _ in nil },
-      adopt: { _ in nil }
+      adopt: { _ in nil },
+      forget: { _ in }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     let transfers = Transfers(
@@ -506,7 +507,8 @@ struct ViewerAndSharedMacTests {
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
       hold: { move($0, "/held") },
-      adopt: { move($0, "/in") }
+      adopt: { move($0, "/in") },
+      forget: { _ in }
     )
   }
 

@@ -7,12 +7,13 @@ import Synchronization
 @testable import EchoHost
 
 /// Where files land in memory: they arrive in a tree, are kept under `/kept`, a drop the link cut waits under `/held`,
-/// the point shows whatever spot the test sets, and keeping, saving, showing and clearing are recorded.
+/// the point shows whatever spot the test sets, and keeping, forgetting, saving, showing and clearing are recorded.
 final class FakeLanding: Sendable {
   let tree = FileTree()
   let room = Mutex<Int64?>(Int64.max)
   let under = Mutex(DropSpot(window: 7))
   let kept = Mutex<[[URL]]>([])
+  let forgotten = Mutex<[[URL]]>([])
   let saved = Mutex<[(items: [URL], folder: URL)]>([])
   let revealed = Mutex<[[URL]]>([])
   let cleared = Mutex(0)
@@ -40,7 +41,8 @@ final class FakeLanding: Sendable {
         return items.first?.lastPathComponent
       },
       hold: { self.move($0, to: "/held") },
-      adopt: { self.move($0, to: "/arriving") }
+      adopt: { self.move($0, to: "/arriving") },
+      forget: { items in self.forgotten.withLock { $0.append(items) } }
     )
   }
 

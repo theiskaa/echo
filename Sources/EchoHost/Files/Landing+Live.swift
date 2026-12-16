@@ -20,7 +20,8 @@ extension Landing {
       spot: { spot(at: $0) },
       save: { save($0, into: $1) },
       hold: { move($0, into: held) },
-      adopt: { move($0, into: folder) }
+      adopt: { move($0, into: folder) },
+      forget: { KeptFolder.forget($0, in: kept) }
     )
   }
 
