@@ -131,7 +131,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
         self?.draw($0)
       }
       updateFollowing = follow { [updates] in
-        UpdatePresenter.card(updates.phase)
+        UpdatePresenter.card(updates.phase, warning: updates.warning)
       } apply: { [weak self] card in
         guard let self else { return }
         updateCard.show(card, primary: updates.primary, cancel: updates.dismiss)

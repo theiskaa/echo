@@ -268,7 +268,7 @@ final class UpdateControllerTests {
     step.finish()
   }
 
-  @Test("an update never installs while the person is away, even if they leave while Echo closes")
+  @Test("an update never installs while the person is away from an unshared Mac, even if they leave as it closes")
   func waitsForThePerson() async throws {
     let sessions = FakeSessions()
     sessions.present = false
@@ -286,6 +286,105 @@ final class UpdateControllerTests {
     sessions.closing = {}
     sessions.present = true
     await eventually { installed == 1 }
+  }
+
+  @Test("on a shared Mac nobody has touched for a while, a downloaded update installs with nobody at it, then quits")
+  func installsAlone() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched
+    var installed = 0
+    var quits = 0
+    let staged = try staged()
+    let card = try controller(
+      sessions,
+      prepare: { staged },
+      install: { _, _, _ in installed += 1 },
+      quit: { quits += 1 }
+    )
+    await update(card)
+    await eventually { quits == 1 }
+    #expect(installed == 1)
+    #expect(sessions.closes == 1)
+    #expect(sessions.resumes == 0)
+  }
+
+  @Test("a shared Mac touched a while ago waits out the rest before it installs with nobody at it")
+  func waitsOutTheRest() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched - .seconds(60)
+    let (waits, waited) = AsyncStream<Duration>.makeStream()
+    let (steps, step) = AsyncStream<Void>.makeStream()
+    let clock = AppClock(
+      now: { Date(timeIntervalSinceReferenceDate: 1_000_000) },
+      pause: { duration in
+        waited.yield(duration)
+        for await _ in steps { return }
+      }
+    )
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    await update(card)
+    var asked = waits.makeAsyncIterator()
+    #expect(await asked.next() == .seconds(60))
+    #expect(card.phase == .waiting)
+    #expect(sessions.closes == 0)
+    sessions.untouched = SelfUpdateRule.untouched
+    step.yield()
+    await eventually { installed == 1 }
+    step.finish()
+  }
+
+  @Test("with automatic updates off, a shared Mac waits for the person, and turning them on installs at once")
+  func automaticOff() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched
+    let preferences = try preferences()
+    preferences.checksForUpdates = false
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(
+      sessions,
+      preferences: preferences,
+      prepare: { staged },
+      install: { _, _, _ in installed += 1 }
+    )
+    await update(card)
+    await eventually { card.phase == .waiting }
+    #expect(sessions.closes == 0)
+    preferences.checksForUpdates = true
+    await eventually { installed == 1 }
+  }
+
+  @Test("someone using a shared Mac as Echo closes for an update alone gives it back, and it waits again")
+  func touchedWhileClosing() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched
+    sessions.closing = { sessions.untouched = .zero }
+    let (steps, step) = AsyncStream<Void>.makeStream()
+    let clock = AppClock(
+      now: { Date(timeIntervalSinceReferenceDate: 1_000_000) },
+      pause: { _ in
+        for await _ in steps { return }
+      }
+    )
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    await update(card)
+    await eventually { sessions.resumes == 1 }
+    #expect(installed == 0)
+    #expect(card.phase == .waiting)
+    card.dismiss()
+    step.finish()
   }
 
   @Test("Retry after another account ran Echo installs the copy it kept, without downloading again")

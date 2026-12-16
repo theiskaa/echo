@@ -84,7 +84,7 @@ final class ViewerController {
             saving: Self.shown(saving.shown)
           )
         },
-        opened: { [preferences] in preferences.lastOpened[$0] = now() },
+        opened: { [preferences] in preferences.shared.opened($0, at: now()) },
         dial: dialling,
         rule: ReconnectRule(),
         awake: .activities,

@@ -11,6 +11,10 @@ final class FakeSessions {
   var idle = true
   /// Whether the person is at this Mac.
   var present = true
+  /// Whether this Mac is shared.
+  var sharing = false
+  /// How long since anyone last touched this Mac.
+  @ObservationIgnored var untouched = Duration.zero
   /// What closing answers.
   var answer = IdleAnswer.closed
   /// How many times Echo was closed, and opened again.
@@ -23,6 +27,8 @@ final class FakeSessions {
     SessionGate(
       isIdle: { self.idle },
       isPresent: { self.present },
+      isSharing: { self.sharing },
+      untouchedFor: { self.untouched },
       close: {
         self.closes += 1
         await self.closing()

@@ -82,11 +82,21 @@ final class AppContainer {
       gate: SessionGate(
         isIdle: { echo.isIdle },
         isPresent: { !presence.isAway },
+        isSharing: { echo.sharing },
+        untouchedFor: SystemIdle.untouchedFor,
         close: echo.closeIfIdle,
         resume: echo.resumeAfterUpdate
       ),
       steps: .live(configuration, transport: .live()),
-      quit: { NSApplication.shared.terminate(nil) }
+      quit: { NSApplication.shared.terminate(nil) },
+      warning: { release in
+        UpdateWarning.line(
+          wire: release.wire,
+          paired: echo.macs,
+          looks: preferences.looks,
+          heard: preferences.shared.wireVersions
+        )
+      }
     )
   }
 }

@@ -1,8 +1,8 @@
 import EchoHost
 
 /// One install of a staged copy, from waiting to handing over: it waits until no session is open here or from here and
-/// the person is at this Mac, closes Echo to new sessions, swaps the copy in, and gives the Mac back whenever it
-/// doesn't hand over.
+/// the person is at this Mac, or, on a shared Mac, until nobody has used it for a while (``SelfUpdateRule``), closes
+/// Echo to new sessions, swaps the copy in, and gives the Mac back whenever it doesn't hand over.
 struct UpdateInstall {
   /// How an install ended.
   enum Outcome: Equatable {
@@ -22,6 +22,8 @@ struct UpdateInstall {
   let clock: AppClock
   /// Whether Echo quits, which ends sharing for good, so nothing is given back.
   let quitting: () -> Bool
+  /// Whether the person leaves updates on by themselves, so one installs with nobody at a shared Mac. Observable.
+  let automatic: () -> Bool
   /// Shows where the install stands.
   let show: (UpdatePhase) -> Void
 
@@ -35,18 +37,34 @@ struct UpdateInstall {
   /// - Returns: How it ended.
   func run(_ staged: StagedUpdate, release: UpdateRelease, from source: UpdateSource) async -> Outcome {
     while !Task.isCancelled {
-      guard gate.isIdle(), gate.isPresent() else {
+      guard gate.isIdle() else {
         show(.waiting)
-        await until { gate.isIdle() && gate.isPresent() }
+        await until { gate.isIdle() }
         continue
+      }
+      let sharing = gate.isSharing()
+      if !gate.isPresent() {
+        switch alone(sharing: sharing, sessionsIdle: true) {
+        case .install:
+          break
+        case .after(let wait):
+          show(.waiting)
+          try? await clock.pause(wait)
+          continue
+        case .no:
+          show(.waiting)
+          await until { gate.isPresent() || alone(sharing: gate.isSharing(), sessionsIdle: gate.isIdle()) != .no }
+          continue
+        }
       }
       switch await gate.close() {
       case .retry(let after):
         show(.waiting)
         try? await clock.pause(after)
       case .closed:
-        // Closing waits for sessions to let go: the person may have left meanwhile, or the card been put away.
-        guard !Task.isCancelled, gate.isPresent() else {
+        // Closing waits for sessions to let go: the person may have come or left meanwhile, or the card been put away.
+        // Closed, Echo is neither idle nor sharing as the rule asks, so it is asked as it stood before.
+        guard !Task.isCancelled, gate.isPresent() || alone(sharing: sharing, sessionsIdle: true) == .install else {
           giveBack()
           continue
         }
@@ -54,6 +72,17 @@ struct UpdateInstall {
       }
     }
     return .cancelled
+  }
+
+  // Whether the staged copy installs with nobody at this Mac; it passed every check before it was staged.
+  private func alone(sharing: Bool, sessionsIdle: Bool) -> SelfUpdateRule.Answer {
+    SelfUpdateRule.answer(
+      sharing: sharing,
+      sessionsIdle: sessionsIdle,
+      verified: true,
+      automatic: automatic(),
+      untouchedFor: gate.untouchedFor()
+    )
   }
 
   private func install(_ staged: StagedUpdate, release: UpdateRelease, from source: UpdateSource) async -> Outcome {

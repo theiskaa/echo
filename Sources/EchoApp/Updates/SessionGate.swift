@@ -8,6 +8,10 @@ struct SessionGate {
   let isIdle: () -> Bool
   /// Whether the person is at this Mac: its screen unlocked and awake, and this account in front. Observable.
   let isPresent: () -> Bool
+  /// Whether this Mac is shared. Observable.
+  let isSharing: () -> Bool
+  /// How long since anyone last used this Mac's own keyboard, mouse or trackpad.
+  let untouchedFor: () -> Duration
   /// Closes Echo to new sessions if it is still idle, or says when to ask again.
   let close: () async -> IdleAnswer
   /// Opens Echo to sessions again, with sharing as the person left it.

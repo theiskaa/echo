@@ -24,4 +24,13 @@ struct UpdatePresenterTests {
     #expect(UpdatePresenter.card(.idle) == nil)
     #expect(UpdatePresenter.card(.quietCheck) == nil)
   }
+
+  @Test("a newer version that leaves Macs behind says which before Update, and one that doesn't only that it reopens")
+  func warning() throws {
+    let warned = try #require(UpdatePresenter.card(.available(release), warning: "Studio needs this update too."))
+    #expect(warned.detail == UpdateWords.reopensAfter(warning: "Studio needs this update too."))
+    #expect(warned.detail?.hasPrefix("Studio needs this update too.") == true)
+    let plain = try #require(UpdatePresenter.card(.available(release)))
+    #expect(plain.detail == UpdateWords.reopensAfter)
+  }
 }

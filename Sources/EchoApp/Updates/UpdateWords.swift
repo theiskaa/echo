@@ -25,6 +25,13 @@ enum UpdateWords {
     String(localized: "Echo \(version)", comment: "Update card: the newer version offered")
   }
 
+  static func reopensAfter(warning: String) -> String {
+    String(
+      localized: "\(warning) Reopens after updating.",
+      comment: "Update card: under a newer version, which Macs need it too, then what Update does"
+    )
+  }
+
   static func verifying(_ version: String) -> String {
     String(
       localized: "Verifying Echo \(version)…",

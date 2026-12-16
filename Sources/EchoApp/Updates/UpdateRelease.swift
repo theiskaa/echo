@@ -1,11 +1,13 @@
 import CryptoKit
 import Foundation
 
-/// A release the feed announces, as we signed it: the version and build, the Macs it runs on, and its
-/// image's path, size and SHA-256.
+/// A release the feed announces, as we signed it: the version and build, the Macs it runs on, its image's path, size
+/// and SHA-256, and the version of Echo's wire it speaks, once the feed says.
 nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
   private static let versionFields = 3
   private static let digestLength = 64
+  // The wire's versions, as it carries them in two bytes.
+  private static let wires = 1...Int(UInt16.max)
 
   let schema: Int
   let bundleID: String
@@ -17,6 +19,8 @@ nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
   let size: Int
   let sha256: String
   let notes: String
+  /// The version of the wire between Echo devices it speaks; nil from a feed that doesn't say.
+  let wire: Int?
 
   private struct Envelope: Decodable {
     let payload: Data
@@ -42,7 +46,8 @@ nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
         validVersion(release.minimumMacOS, components: 1...Self.versionFields),
         release.size > 0, release.sha256.count == Self.digestLength,
         release.sha256.allSatisfy({ $0.isASCII && $0.isHexDigit && !$0.isUppercase }),
-        !release.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !release.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        release.wire.map({ Self.wires.contains($0) }) ?? true
       else { throw UpdateFailure.invalid }
       return release
     } catch {

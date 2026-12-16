@@ -1,9 +1,9 @@
 import Foundation
 
 /// Checks for a newer Echo, downloads and verifies it, and installs it once no session is open and the person is at
-/// this Mac, then reopens Echo: what the update card in the main window's corner follows. It decides what runs next
-/// and keeps what the card shows; ``UpdateCheck`` checks, ``UpdateSteps`` stages, and ``UpdateInstall`` waits and
-/// hands over.
+/// this Mac, or nobody has used a shared Mac for a while, then reopens Echo: what the update card in the main window's
+/// corner follows. It decides what runs next and keeps what the card shows; ``UpdateCheck`` checks, ``UpdateSteps``
+/// stages, and ``UpdateInstall`` waits and hands over.
 @Observable
 final class UpdateController {
   /// Where the check, download or install stands.
@@ -20,6 +20,7 @@ final class UpdateController {
   private let steps: UpdateSteps
   private let quit: () -> Void
   private let clock: AppClock
+  private let warns: (UpdateRelease) -> String?
   @ObservationIgnored private var work: Task<Void, Never>?
   @ObservationIgnored private var quitting = false
   // A failure no update may start past (``UpdateFailure/blocksUpdates``), which a check shows instead.
@@ -37,13 +38,15 @@ final class UpdateController {
   ///   - steps: Checks, stages and installs, and settles an install whose new copy wouldn't let go.
   ///   - quit: Quits this copy, once the new one took over.
   ///   - clock: The time, and waits on it.
+  ///   - warning: What a release warns of before it installs (``UpdateWarning``), if anything.
   init(
     configuration: Configuration,
     preferences: Preferences,
     gate: SessionGate,
     steps: UpdateSteps,
     quit: @escaping () -> Void,
-    clock: AppClock = .live
+    clock: AppClock = .live,
+    warning: @escaping (UpdateRelease) -> String? = { _ in nil }
   ) {
     source = configuration.updateSource
     build = Int(configuration.build)
@@ -54,6 +57,16 @@ final class UpdateController {
     self.steps = steps
     self.quit = quit
     self.clock = clock
+    warns = warning
+  }
+
+  /// What the card says before the newer version offered installs, when it changes how Echo devices talk to each
+  /// other: the Macs opened from here need it too. Observable as what it reads is.
+  var warning: String? {
+    guard case .available(let release) = phase else {
+      return nil
+    }
+    return warns(release)
   }
 
   /// Recovery at launch couldn't finish an update: the card says what to do.
@@ -184,6 +197,8 @@ final class UpdateController {
     let previous = work
     let install = UpdateInstall(gate: gate, steps: steps, clock: clock) {
       self.quitting
+    } automatic: {
+      self.preferences.checksForUpdates
     } show: {
       self.phase = $0
     }

@@ -5,9 +5,11 @@ import EchoUI
 enum UpdatePresenter {
   /// The card for `phase`.
   ///
-  /// - Parameter phase: Where the update stands.
+  /// - Parameters:
+  ///   - phase: Where the update stands.
+  ///   - warning: What a newer version offered warns of before it installs, if anything.
   /// - Returns: The card, or nil while nothing shows.
-  static func card(_ phase: UpdatePhase) -> CornerCardState? {
+  static func card(_ phase: UpdatePhase, warning: String? = nil) -> CornerCardState? {
     switch phase {
     case .idle, .quietCheck:
       nil
@@ -18,7 +20,7 @@ enum UpdatePresenter {
     case .available(let release):
       CornerCardState(
         line: UpdateWords.available(release.version),
-        detail: UpdateWords.reopensAfter,
+        detail: warning.map(UpdateWords.reopensAfter(warning:)) ?? UpdateWords.reopensAfter,
         action: UpdateWords.update,
         cancel: UpdateWords.dismiss,
         mark: .offered

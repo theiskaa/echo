@@ -94,4 +94,16 @@ struct SharedPreferencesTests {
     #expect(kept.looks == looks)
     #expect(kept.lastOpened == ["key c3R1ZGlv": opened])
   }
+
+  @Test("a Mac opened is kept with the wire version it spoke, and read back at the next launch")
+  func openedKeepsWire() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let opened = Date(timeIntervalSinceReferenceDate: 786_000_000)
+    SharedPreferences(store, defaults: Self.firsts)
+      .opened("key c3R1ZGlv", at: opened)
+    let again = SharedPreferences(store, defaults: Self.firsts)
+    #expect(again.lastOpened == ["key c3R1ZGlv": opened])
+    #expect(again.wireVersions == ["key c3R1ZGlv": Int(WireVersion.current)])
+  }
 }
