@@ -1,7 +1,9 @@
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
+import Testing
 
 @testable import EchoHost
 
@@ -23,6 +25,9 @@ final class FakeScreen: Sendable {
   /// How many times the picture was kept for a next session, and how many sessions took it over.
   let kept = Mutex(0)
   let handedOver = Mutex(0)
+  /// Each stop of a kept picture, told as it begins; held until `keptStops` opens, when given.
+  let keptStopping = Told<Void>()
+  private let keptStops: Release?
   private let keeps: Bool
   /// How many listings of the displays fail, as a busy capture service may, before they work.
   let failedListings = Mutex(0)
@@ -37,9 +42,11 @@ final class FakeScreen: Sendable {
   private let restarts: AsyncStream<Void>
   private let restart: AsyncStream<Void>.Continuation
 
-  /// A screen, whose picture can be kept for the next session when `keeps`.
-  init(keeps: Bool = false) {
+  /// A screen, whose picture can be kept for the next session when `keeps`; stopping a kept picture waits for
+  /// `keptStops` to open, when given, as a slow stream's stop does.
+  init(keeps: Bool = false, keptStops: Release? = nil) {
     self.keeps = keeps
+    self.keptStops = keptStops
     (notices, notify) = AsyncStream.makeStream()
     (changes, change) = AsyncStream.makeStream()
     (restarts, restart) = AsyncStream.makeStream()
@@ -114,7 +121,11 @@ final class FakeScreen: Sendable {
     {
       self.kept.withLock { $0 += 1 }
       return Kept(
-        finish: { self.finished.withLock { $0 = true } },
+        finish: {
+          self.keptStopping.record(())
+          await self.keptStops?.wait()
+          self.finished.withLock { $0 = true }
+        },
         handOver: {
           self.handedOver.withLock { $0 += 1 }
           return self.capturing

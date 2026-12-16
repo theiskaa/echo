@@ -70,15 +70,32 @@ extension HostService {
         for await _ in previous.done {}
       }
     }
-    // Ended from here while it waited: it never starts, and ends as a session that ran does, so Stop and updates go on.
-    guard ending[number] == nil else {
-      await seat.posting.close()
-      await HostSession.sayGoodbye(on: link, pause: pause)
-      over(number)
+    guard await !endedBeforeStart(seat) else {
       return
     }
-    await run(seat)
+    // A picture kept that doesn't fit this session stops before it starts: one ended from here meanwhile never starts
+    // either. One that fits is taken only after that last wait, so nothing waits between it and the start.
+    let (taken, unfit) = warm.take(for: link.peer, showingPointer: seat.showingPointer)
+    if let unfit {
+      await unfit.finish()
+      guard await !endedBeforeStart(seat) else {
+        return
+      }
+    }
+    await run(seat, kept: taken)
     over(number)
+  }
+
+  // Whether the session was ended from here while it waited to start: then it never starts, and ends as a session that
+  // ran does, so Stop and updates go on.
+  private func endedBeforeStart(_ seat: Seat) async -> Bool {
+    guard ending[seat.number] != nil else {
+      return false
+    }
+    await seat.posting.close()
+    await HostSession.sayGoodbye(on: seat.link, pause: pause)
+    over(seat.number)
+    return true
   }
 
   // Lets the Mac in, by its place among the paired Macs or by the person's answer; nil when it wasn't, once it was
@@ -239,9 +256,7 @@ extension HostService {
   // Runs the session on the picture kept for it, or a new one, until it ends. Stop, Forget, a newer session or sharing
   // turned off ends it from here, through `ended`: the session stops posting and showing at once and tells the
   // viewer, so it ends the visit rather than connecting again.
-  private func run(_ seat: Seat) async {
-    let (taken, unfit) = warm.take(for: seat.link.peer, showingPointer: seat.showingPointer)
-    await unfit?.finish()
+  private func run(_ seat: Seat, kept taken: Kept?) async {
     let kept = taken?.handOver()
     let capturing = kept ?? machine.capturing(seat.showingPointer)
     Log.sharing.notice("A session started\(kept == nil ? "" : ", its picture kept running", privacy: .public)")

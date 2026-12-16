@@ -124,6 +124,38 @@ extension HostServiceTests {
     await service.stop()
   }
 
+  @Test("Stop clicked while a session waits for another viewer's kept picture to stop ends it before it starts")
+  func stopWhileUnfitStops() async throws {
+    let keptStops = Release()
+    let screen = FakeScreen(keeps: true, keptStops: keptStops)
+    let screens = Recorder<FakeScreen>()
+    let (service, store, _, states) = try make(screen: screen, screens: screens)
+    let otherKey = KeyHash.sample("other")
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
+    let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedOlder: Void = service.serve(older.host)
+    _ = try await Self.enter(older.viewer)
+    await eventually { states.last?.viewer != nil }
+    // Left without a goodbye: its picture is kept for it.
+    older.close()
+    await servedOlder
+    #expect(screen.kept.withLock { $0 } == 1)
+    let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
+    async let servedNewer: Void = service.serve(newer.host)
+    _ = try await Self.enter(newer.viewer, as: "Studio")
+    // The other viewer's picture doesn't fit, so the new session waits for it to stop, and Stop is clicked meanwhile.
+    await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
+    await service.stopSession()
+    keptStops.open()
+    let ended = try await SessionFixture.next(on: newer.viewer) { if case .notice(let notice) = $0 { notice } else { nil } }
+    newer.close()
+    await servedNewer
+    #expect(ended == .ended)
+    #expect(screens.all.count == 1)
+    #expect(screen.handedOver.withLock { $0 } == 0)
+  }
+
   @Test("turning sharing off stops a picture kept for a viewer that may yet come back")
   func sharingOffStopsKept() async throws {
     let screen = FakeScreen(keeps: true)
