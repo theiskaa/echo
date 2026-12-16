@@ -86,4 +86,40 @@ struct KeptFolderTests {
     #expect(kept.urls == [missing])
     #expect(listed(self.kept).isEmpty)
   }
+
+  @Test("a folder kept with something put inside it since keeps that, and its own folders that hold it, when forgotten")
+  func forgetLeavesWhatCameInside() throws {
+    defer { try? manager.removeItem(at: root) }
+    let project = arrived.appending(path: "Project", directoryHint: .isDirectory)
+    try manager.createDirectory(at: project.appending(path: "inner"), withIntermediateDirectories: true)
+    try Data("a".utf8)
+      .write(to: project.appending(path: "a.txt"))
+    try Data("b".utf8)
+      .write(to: project.appending(path: "inner/b.txt"))
+    try Data("c".utf8)
+      .write(to: project.appending(path: "c.txt"))
+    let first = KeptFolder.keep([project], in: kept, now: now)
+    let moved = first.urls[0]
+    try Data("notes".utf8)
+      .write(to: moved.appending(path: "inner/notes.txt"))
+    KeptFolder.forget(first)
+    #expect(listed(moved) == ["inner"])
+    #expect(listed(moved.appending(path: "inner")) == ["notes.txt"])
+  }
+
+  @Test("an item whose contents can't be read where it arrived stays there, and no folder is left for it")
+  func keepUnreadableStays() throws {
+    let locked = arrived.appending(path: "locked", directoryHint: .isDirectory)
+    defer {
+      try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path(percentEncoded: false))
+      try? manager.removeItem(at: root)
+    }
+    try manager.createDirectory(at: locked, withIntermediateDirectories: true)
+    try Data("a".utf8)
+      .write(to: locked.appending(path: "a.txt"))
+    try manager.setAttributes([.posixPermissions: 0o300], ofItemAtPath: locked.path(percentEncoded: false))
+    let kept = KeptFolder.keep([locked], in: kept, now: now)
+    #expect(kept.urls == [locked])
+    #expect(listed(self.kept).isEmpty)
+  }
 }

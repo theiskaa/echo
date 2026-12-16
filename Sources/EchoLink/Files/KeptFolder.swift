@@ -16,39 +16,50 @@ public enum KeptFolder {
   /// - Returns: Where each item is now, in the kept folder or where it arrived if it couldn't be moved, and what was
   ///   moved, for ``forget(_:)``.
   public static func keep(_ items: [URL], in root: URL, now: Date) -> KeptItems {
-    guard let folder = folder(in: root, for: now), let made = KeptItems.Place.at(folder) else {
+    guard let folder = folder(in: root, for: now) else {
+      return KeptItems(unmoved: items)
+    }
+    guard let made = KeptItems.Place.at(folder) else {
+      LoneRemoval.emptyFolder(folder)
       return KeptItems(unmoved: items)
     }
     var moved: [KeptItems.Place] = []
     let urls = items.map { item in
       let place = folder.appending(path: item.lastPathComponent)
-      guard (try? FileManager.default.moveItem(at: item, to: place)) != nil else {
+      // What it holds is read where it arrived, before any other app can reach it; an item that can't be read whole
+      // stays there.
+      guard let tree = KeptItems.Place.tree(item, as: place),
+        (try? FileManager.default.moveItem(at: item, to: place)) != nil
+      else {
         return item
       }
-      if let kept = KeptItems.Place.at(place) {
-        moved.append(kept)
-      }
+      moved += tree
       return place
     }
     guard !moved.isEmpty else {
-      EmptyFolder.remove(folder)
+      LoneRemoval.emptyFolder(folder)
       return KeptItems(urls: urls, folder: nil, moved: [])
     }
     return KeptItems(urls: urls, folder: made, moved: moved)
   }
 
   /// Throws away items ``keep(_:in:now:)`` moved that were never handed over, and the folder it made for them while
-  /// nothing else is in it, so they never wait out their time there. Only what is still the very item moved, or the
-  /// very folder made, by its device and file number, goes: whatever has taken a name of theirs since stays, and so
-  /// does anything put in the folder meanwhile.
+  /// nothing else is in it, so they never wait out their time there. Never a whole folder at once: each file that is
+  /// still the very one moved, by its device and file number, goes, then each folder moved, and the one made, only
+  /// while empty. Whatever has taken a name of theirs since stays, and so does anything put anywhere in them meanwhile,
+  /// with the folders that hold it.
   ///
   /// - Parameter kept: What ``keep(_:in:now:)`` said.
   public static func forget(_ kept: KeptItems) {
     for item in kept.moved where KeptItems.Place.at(item.url) == item {
-      try? FileManager.default.removeItem(at: item.url)
+      if item.isFolder {
+        LoneRemoval.emptyFolder(item.url)
+      } else {
+        LoneRemoval.file(item.url)
+      }
     }
     if let folder = kept.folder, KeptItems.Place.at(folder.url) == folder {
-      EmptyFolder.remove(folder.url)
+      LoneRemoval.emptyFolder(folder.url)
     }
   }
 
