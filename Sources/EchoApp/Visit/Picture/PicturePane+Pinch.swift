@@ -85,6 +85,8 @@ extension PicturePane {
   func beginPinch(at point: CGPoint, time: TimeInterval) {
     settleLink?.invalidate()
     settleLink = nil
+    zooms.settleHeld?.cancel()
+    zooms.settleHeld = nil
     caretScroll.stop()
     typing.handMoved()
     zooms.phase = .following(pinch(about: point))
@@ -162,6 +164,8 @@ extension PicturePane {
     )
     settleLink?.invalidate()
     settleLink = nil
+    zooms.settleHeld?.cancel()
+    zooms.settleHeld = nil
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
@@ -170,10 +174,33 @@ extension PicturePane {
       rest(at: landed, by: mover)
       return
     }
+    // Out past the pictures drawn, with no picture of the whole display under them, the spring waits a moment for
+    // the picture asked for, so the edges it opens never show empty.
+    let opens = target == .fit ? Self.whole : landed.part.rect
+    let covered = MoveAsk.covers(opens, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
+    guard target.value(fit: fit) >= pinch.laidOut || covered else {
+      zooms.settleHeld = after(Motion.zoomOutHold) { pane in
+        pane.startSettle()
+      }
+      return
+    }
+    startSettle()
+  }
+
+  /// A settle under way starts moving, if it is still to: at once, or once the picture it waited for shows.
+  func startSettle() {
+    guard case .settling = zooms.phase, settleLink == nil else {
+      return
+    }
+    zooms.settleHeld?.cancel()
+    zooms.settleHeld = nil
     let link = displayLink(target: self, selector: #selector(stepSettle(_:)))
     link.add(to: .main, forMode: .common)
     settleLink = link
   }
+
+  // All of the display, as shares of it.
+  private static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
 
   @objc private func stepSettle(_ link: CADisplayLink) {
     stepSettle(at: link.targetTimestamp, after: link.timestamp)

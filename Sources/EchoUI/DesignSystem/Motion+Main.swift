@@ -34,6 +34,9 @@ extension Motion {
   /// the picture again, which it starts with a key frame: well past the time a Mac takes to answer a new part, so a
   /// part still waiting then lost its first picture on the way, or the picture never drew.
   public static let firstPictureWait = Duration.milliseconds(1500)
+  /// The most a zoom out on the Mac past the pictures drawn, with no picture of the whole display under them, waits for
+  /// the picture it asked for before its spring starts, so the edges it opens never show empty.
+  public static let zoomOutHold = Duration.milliseconds(400)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
   /// A visit switching between watching and controlling on iOS, as one move: the bar's button morphing to the other

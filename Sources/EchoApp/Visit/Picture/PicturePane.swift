@@ -212,6 +212,9 @@ final class PicturePane: NSView {
     placing.noPicture = { [events] in
       events.noPicture()
     }
+    placing.revealed = { [weak self] in
+      self?.startSettle()
+    }
     followTyping()
     followZoom()
   }

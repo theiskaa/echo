@@ -121,7 +121,7 @@ extension PicturePane {
   }
 
   // Acts on the pane after `wait` on its clock, unless cancelled first or the pane is gone.
-  private func after(_ wait: Duration, then: @escaping @MainActor (PicturePane) -> Void) -> Task<Void, Never> {
+  func after(_ wait: Duration, then: @escaping @MainActor (PicturePane) -> Void) -> Task<Void, Never> {
     // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
     Task { [weak self, clock] in
       guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {

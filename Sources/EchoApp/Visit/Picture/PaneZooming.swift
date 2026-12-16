@@ -31,6 +31,8 @@ nonisolated struct PaneZooming {
   var settlesFrom: CGFloat = 1
   /// The zoom a settle under way comes to rest at.
   var settlesTo = StageZoom.fit
+  /// The wait before a settle that zooms out past what is drawn starts moving; nil while none waits.
+  var settleHeld: Task<Void, Never>?
   // The zoom the part asked was asked at; nil at Fit, or before anything was asked.
   private var askedAt: CGFloat?
 

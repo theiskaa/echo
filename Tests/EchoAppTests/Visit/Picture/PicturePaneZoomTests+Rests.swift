@@ -1,5 +1,7 @@
 import AppKit
 import EchoFront
+import EchoTestSupport
+import EchoViewer
 import EchoWire
 import Testing
 
@@ -97,6 +99,51 @@ extension PicturePaneZoomTests {
       Issue.record("no settle under way")
       return
     }
+  }
+
+  @Test("opened zoomed, a click on the map holds its spring until the whole display's picture shows")
+  func reopenedHoldsSpring() async throws {
+    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    let crop = try #require(told.last?.region)
+    let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
+    #expect(await pane.started(first))
+    pane.map.clicked()
+    #expect(pane.settleLink == nil)
+    let whole = try #require(told.last)
+    let started = StreamStarted(generation: 2, display: display.id, width: whole.width, height: whole.height)
+    #expect(await pane.started(started))
+    #expect(pane.settleLink == nil)
+    let context = try #require(
+      CGContext(
+        data: nil,
+        width: 8,
+        height: 8,
+        bitsPerComponent: 8,
+        bytesPerRow: .zero,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+      )
+    )
+    let image = try #require(context.makeImage())
+    pane.placing.drawn.drew(image, PictureTag(generation: 2, frame: 1, qp: 22))
+    await eventually { pane.settleLink != nil }
+  }
+
+  @Test("a zoom out past what is drawn whose picture never comes springs after a moment all the same")
+  func heldSpringStarts() async throws {
+    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    let crop = try #require(told.last?.region)
+    let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
+    #expect(await pane.started(first))
+    pane.map.clicked()
+    #expect(pane.settleLink == nil)
+    await clock.until(asleep: Motion.zoomOutHold)
+    clock.advance(by: Motion.zoomOutHold)
+    await eventually { pane.settleLink != nil }
   }
 
   @Test("a drag across the map asks for a part only where it leaves what is drawn, once, and where it rests")

@@ -202,6 +202,8 @@ extension PicturePane {
   func stopZooming() {
     settleLink?.invalidate()
     settleLink = nil
+    zooms.settleHeld?.cancel()
+    zooms.settleHeld = nil
     zooms.phase = .idle
     zooms.pinch = nil
   }
