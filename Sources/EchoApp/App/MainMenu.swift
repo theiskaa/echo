@@ -12,12 +12,13 @@ enum MainMenu {
   /// - Parameter actions: What the menus' own items read and do.
   /// - Returns: The main menu.
   static func make(_ actions: MainMenuActions) -> NSMenu {
-    let menu = MainMenuBar(hold: ZoomKeyHold(viewer: actions.viewer))
+    let hold = ZoomKeyHold(viewer: actions.viewer)
+    let menu = MainMenuBar(hold: hold)
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
     menu.addItem(
       submenu(MenuBarWords.view) { view in
-        fillVisit(view, actions)
+        fillVisit(view, actions, hold: hold)
         view.addItem(.separator())
         fillWindowView(view, actions)
       }
@@ -94,7 +95,7 @@ enum MainMenu {
 
   // A visit's own items: control, stats, sound and the picture's scale, each saying whether it applies as the menu
   // opens: enabled only while choosing it acts. Sound has no key, as keys go to the other Mac while controlling.
-  private static func fillVisit(_ view: NSMenu, _ actions: MainMenuActions) {
+  private static func fillVisit(_ view: NSMenu, _ actions: MainMenuActions, hold: ZoomKeyHold) {
     let controlItem = MenuAction.item(
       MenuBarWords.takeControl,
       chord: nil,
@@ -137,7 +138,7 @@ enum MainMenu {
       )
     )
     view.addItem(.separator())
-    fillZoom(view, actions)
+    hold.items = fillZoom(view, actions)
     view.addItem(
       MenuAction.item(
         MenuBarWords.fit,
@@ -161,27 +162,26 @@ enum MainMenu {
   }
 
   // Zoom In and Zoom Out, a step each, above Fit: Zoom In answers ⌘= as well as ⌘+, through a hidden twin, as ⌘+ is
-  // typed with Shift on most keyboards. Zoom Out is greyed at Fit, Zoom In at the most.
-  private static func fillZoom(_ view: NSMenu, _ actions: MainMenuActions) {
+  // typed with Shift on most keyboards. Zoom Out is greyed at Fit, Zoom In at the most. Returns the three items.
+  private static func fillZoom(_ view: NSMenu, _ actions: MainMenuActions) -> [NSMenuItem] {
     let zoomsIn = {
       let now = actions.viewer()
       return MenuAction.Look(enabled: now?.scales == true && now?.zoom.zoomsIn == true)
     }
-    view.addItem(MenuAction.item(MenuBarWords.zoomIn, chord: MenuKeys.zoomIn, look: zoomsIn) { actions.zoom(true) })
+    let zoomIn = MenuAction.item(MenuBarWords.zoomIn, chord: MenuKeys.zoomIn, look: zoomsIn) { actions.zoom(true) }
     let twin = MenuAction.item(MenuBarWords.zoomIn, chord: MenuKeys.zoomInEqual, look: zoomsIn) { actions.zoom(true) }
     twin.isHidden = true
     twin.allowsKeyEquivalentWhenHidden = true
-    view.addItem(twin)
-    view.addItem(
-      MenuAction.item(
-        MenuBarWords.zoomOut,
-        chord: MenuKeys.zoomOut,
-        look: {
-          let now = actions.viewer()
-          return MenuAction.Look(enabled: now?.scales == true && now?.zoom.zoomsOut == true)
-        }
-      ) { actions.zoom(false) }
-    )
+    let zoomsOut = {
+      let now = actions.viewer()
+      return MenuAction.Look(enabled: now?.scales == true && now?.zoom.zoomsOut == true)
+    }
+    let zoomOut = MenuAction.item(MenuBarWords.zoomOut, chord: MenuKeys.zoomOut, look: zoomsOut) { actions.zoom(false) }
+    let items = [zoomIn, twin, zoomOut]
+    for item in items {
+      view.addItem(item)
+    }
+    return items
   }
 
   // The window's own items in View: the sidebar and full screen.

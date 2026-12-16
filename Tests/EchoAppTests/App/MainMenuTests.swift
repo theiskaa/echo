@@ -120,6 +120,26 @@ struct MainMenuTests {
     #expect(zooms == [false, true, false])
   }
 
+  @Test("while Control is chosen, a key the person set for Zoom Out in System Settings never zooms the picture here")
+  func remappedZoomKeyHeld() throws {
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: true, showsStats: false, scale: .fit)
+    viewer.scales = true
+    viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
+    var zooms: [Bool] = []
+    let menu = MainMenu.make(actions(viewer: { viewer }, zoom: { zooms.append($0) }))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let zoomOut = try #require(view.items.first { $0.title == MenuBarWords.zoomOut })
+    // As App Shortcuts sets ⌘J for it.
+    zoomOut.keyEquivalent = "j"
+    zoomOut.keyEquivalentModifierMask = .command
+    let remapped = try Self.command("j", shift: false, code: 38)
+    #expect(!menu.performKeyEquivalent(with: remapped))
+    #expect(zooms.isEmpty)
+    viewer.controlling = false
+    #expect(menu.performKeyEquivalent(with: remapped))
+    #expect(zooms == [false])
+  }
+
   // A key typed with Command, and Shift where `shift` says.
   private static func command(_ key: String, shift: Bool, code: UInt16) throws -> NSEvent {
     try #require(
