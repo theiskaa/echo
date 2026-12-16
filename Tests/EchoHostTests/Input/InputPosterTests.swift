@@ -34,7 +34,7 @@ final class InputPosterTests {
         return lists.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       refused: { refusals.record($0) },
-      dropping: { _, _ in false }
+      dropping: { _, _, _ in false }
     )
     return try #require(poster)
   }

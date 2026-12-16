@@ -55,6 +55,15 @@ struct WaitingRepeats: Equatable {
     }
   }
 
+  /// Notes something other than a message as it is queued, as a drop of files, which a let go, the end of the session
+  /// or a lock queued after it cuts as it cuts a message.
+  ///
+  /// - Returns: Its ticket, for ``isStale(_:of:)`` at its turn and as it goes on.
+  mutating func queueOther() -> Ticket {
+    queued += 1
+    return Ticket(number: queued, isRepeat: false)
+  }
+
   /// The screen locked or unlocked, as queued: locking lets go of everything queued before it.
   ///
   /// - Parameter locked: Whether it is locked.

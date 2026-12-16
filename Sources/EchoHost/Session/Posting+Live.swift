@@ -27,7 +27,7 @@ extension Posting {
       opening: .live,
       shortcuts: .live,
       refused: { refuse.yield($0) },
-      dropping: { files, point in await dropper.drop(files, at: point) }
+      dropping: { files, point, goes in await dropper.drop(files, at: point, while: goes) }
     )
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }

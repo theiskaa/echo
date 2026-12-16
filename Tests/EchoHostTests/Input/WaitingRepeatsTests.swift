@@ -48,4 +48,17 @@ struct WaitingRepeatsTests {
     let fresh = try #require(queuedFresh)
     #expect(!fresh.isRepeat)
   }
+
+  @Test("a drop queued before the session ends, a let go or a lock is cut with everything else, and one after isn't")
+  func dropsCut() {
+    for cut in [{ (waiting: inout WaitingRepeats) in waiting.cut() }, { $0.lock(true) }] {
+      var waiting = WaitingRepeats()
+      let queued = waiting.queueOther()
+      #expect(!waiting.isStale(queued))
+      cut(&waiting)
+      #expect(waiting.isStale(queued))
+      waiting.lock(false)
+      #expect(!waiting.isStale(waiting.queueOther()))
+    }
+  }
 }
