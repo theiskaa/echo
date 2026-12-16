@@ -49,10 +49,11 @@ extension HostSession {
   }
 
   /// A drag here is offered as the viewer's pointer leaves the picture, once a press, only when it began under that
-  /// press: the poster hands each exit on in turn with the press it posted and still holds, and its drag pasteboard
-  /// count as it went down (``HeldPress``, ``DragGate``). One not begun yet is looked for again a moment later. The
-  /// press is asked after again at each look, and by the offers as the offer stands, so one let go of meanwhile, or
-  /// input stopping, never offers, nor withdraws an offer newer than its own.
+  /// press: the poster hands each exit on in turn with the press it posted and still holds, its drag pasteboard count
+  /// as it went down, and whether a move of its own dragged it since (``HeldPress``, ``DragGate``). One not begun yet is
+  /// looked for again a moment later. The press is asked after again at each look, and by the offers as the offer
+  /// stands, so one let go of meanwhile, one someone at this Mac pressed too, or input stopping, never offers, nor
+  /// withdraws an offer newer than its own.
   ///
   /// - Parameters:
   ///   - wires: What the session's tasks share.
@@ -64,7 +65,7 @@ extension HostSession {
     let looking = posting.drags
     var offered: Int?
     for await exit in posting.exits {
-      guard let press = exit, press.number != offered else {
+      guard let press = exit, press.dragged, press.number != offered else {
         continue
       }
       let stops = gate.stops

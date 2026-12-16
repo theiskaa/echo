@@ -9,11 +9,14 @@ import Testing
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
 extension OffersTests {
-  // Presses the primary button and waits for the press to be noted, as the drag pasteboard's count is read.
-  static func press(_ viewer: Link, hands: FakeHands) async throws {
-    let noted = hands.dragCounts.withLock { $0 }
+  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for both to be posted.
+  static func press(_ viewer: Link, hands: FakeHands, moving: Bool = true) async throws {
+    let posted = hands.posted.withLock { $0.count }
     try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
-    await eventually { hands.dragCounts.withLock { $0 } > noted }
+    if moving {
+      try await viewer.input.send(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
+    }
+    await eventually { hands.posted.withLock { $0.count } >= posted + (moving ? 2 : 1) }
   }
 
   // Whether the shared Mac offered no drag before the next one, of `next`, which it offers: exits are taken in turn,
@@ -125,6 +128,18 @@ extension OffersTests {
       hands.letRead()
       // Copies are read one after another, so an offer of the first would come before the next's.
       #expect(try await Self.offered(viewer).name == "notes")
+    }
+  }
+
+  @Test("a drag under a press no move of its own dragged is never offered")
+  func dragNotMovedUnderThePress() async throws {
+    let hands = FakeHands()
+    try await session(copies: [], hands: hands) { viewer in
+      try await Self.press(viewer, hands: hands, moving: false)
+      let dragged = [URL(filePath: "/d/report.pdf")]
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
     }
   }
 

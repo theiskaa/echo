@@ -118,14 +118,20 @@ final class FakeHands: Sendable {
     Posting(
       post: { message in
         self.posted.withLock { $0.append(message) }
-        // The drag pasteboard's count is read as a press goes down, and an exit is handed on with the press held, in
-        // turn, as the poster does.
-        let count = Self.isPress(message) ? self.dragCount() : 0
+        // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
+        // on with the press held, in turn, as the poster does.
+        let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
         let exit = self.press.withLock { press -> HeldPress?? in
           switch message {
           case .click(let click) where click.button == Click.primary && click.down:
             press.taken += 1
-            press.held = press.refuses ? press.held : HeldPress(number: press.taken, count: count)
+            press.held = press.refuses ? nil : HeldPress(number: press.taken, count: count)
+          case .pointer(let pointer) where pointer.buttons.contains(.left) && press.held?.dragged == false:
+            if press.held?.count == count {
+              press.held?.dragged = true
+            } else {
+              press.held = nil
+            }
           case .click(let click) where click.button == Click.primary:
             press.held = nil
           case .letGo:
@@ -251,6 +257,14 @@ final class FakeHands: Sendable {
   @Sendable private func dragCount() -> Int {
     dragCounts.withLock { $0 += 1 }
     return drag.withLock { $0.count }
+  }
+
+  // Whether a message is the first move dragging the press held.
+  private func dragsFirst(_ message: InputMessage) -> Bool {
+    guard case .pointer(let pointer) = message, pointer.buttons.contains(.left) else {
+      return false
+    }
+    return press.withLock { $0.held?.dragged == false }
   }
 
   // Whether a message is the primary button going down.

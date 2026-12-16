@@ -36,6 +36,7 @@ actor InputPoster {
   private let bounds: @Sendable (UInt32) -> CGRect
   private let dragCount: @Sendable () async -> Int
   private let exited: @Sendable (HeldPress?) -> Void
+  private let button: @Sendable () -> (session: Bool, hardware: Bool)
   private var spacing = RepeatSpacing()
   private var state = InputState()
   private var display: UInt32 = 0
@@ -48,9 +49,9 @@ actor InputPoster {
   private var aim: (x: UInt16, y: UInt16)?
   private var remainder: (x: Double, y: Double) = (0, 0)
   private var scrolls = ScrollSequences()
-  // How many primary presses were taken off the queue, and the one posted and still held.
+  // How many primary presses were taken off the queue, and the one posted and still held, with its place in the queue.
   private var presses = 0
-  private let pressing = Mutex<HeldPress?>(nil)
+  private let pressing = Mutex<(press: HeldPress, ticket: WaitingRepeats.Ticket)?>(nil)
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -63,9 +64,12 @@ actor InputPoster {
   ///     whether it moved the pointer there, and whether the place there took them.
   ///   - clock: What repeats are spaced on.
   ///   - bounds: Where a display is now, in global points; empty for one that isn't there.
-  ///   - dragCount: The drag pasteboard's change count now, read just before each primary press is posted.
+  ///   - dragCount: The drag pasteboard's change count now, read just before each primary press is posted, and before
+  ///     the first move that drags it.
   ///   - exited: Told, in turn with the input before it, each time the viewer carried its pointer out of the picture:
   ///     the press posted and still held then; nil when none is.
+  ///   - button: Whether the primary button is down now: in the session, as everything posted there left it, and on
+  ///     this Mac's own mouse.
   ///   - send: Posts one event: to the session event tap.
   init?(
     clipboard: Clipboard,
@@ -77,6 +81,7 @@ actor InputPoster {
     bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
     dragCount: @escaping @Sendable () async -> Int = { 0 },
     exited: @escaping @Sendable (HeldPress?) -> Void = { _ in },
+    button: @escaping @Sendable () -> (session: Bool, hardware: Bool) = { (true, false) },
     send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
   ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
@@ -93,6 +98,7 @@ actor InputPoster {
     self.bounds = bounds
     self.dragCount = dragCount
     self.exited = exited
+    self.button = button
     self.send = send
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
@@ -111,9 +117,19 @@ actor InputPoster {
 
   /// The viewer's primary press posted here and still held, numbered by every primary press taken off the queue, from
   /// 1, with the drag pasteboard's count as it went down; nil when none is: one refused, let go of, or released here as
-  /// the display shown changed, the screen locked or everything was let go.
+  /// the display shown changed, the screen locked or everything was let go. Nil for good from the moment a let go, a
+  /// lock or the end is queued after it, before its release has its turn, and once the button isn't as Echo left it:
+  /// up in the session, or down on this Mac's own mouse, as someone here pressed it too.
   nonisolated var pressed: HeldPress? {
-    pressing.withLock { $0 }
+    pressing.withLock { held in
+      if let ticket = held?.ticket {
+        let button = button()
+        if !goes(ticket) || !button.session || button.hardware {
+          held = nil
+        }
+      }
+      return held?.press
+    }
   }
 
   /// Posts one message, after those before it.
@@ -204,8 +220,10 @@ actor InputPoster {
     switch order {
     case .post(let message, let ticket):
       let press = Self.primaryDown(message)
+      // A new press ends what the last one held could begin, even when it is refused: its button still comes up.
       if press {
         presses += 1
+        pressing.withLock { $0 = nil }
       }
       guard !locked else {
         return
@@ -224,19 +242,19 @@ actor InputPoster {
         await carryOut(request.action, ticket)
       case .draggedOut:
         // In turn: the press and the moves before it went, or didn't, by now.
-        exited(pressing.withLock { $0 })
+        exited(pressed)
       default:
-        guard press else {
+        guard press || dragsFirst(message) else {
           deliver(message)
           return
         }
-        // Read just before the press goes, after everything before it, so a drag that came and went meanwhile is
-        // never taken for one begun under it; asked again after the read.
+        // Read just before the press goes, and again before its first drag move, after everything before each, so a
+        // drag that came and went meanwhile is never taken for one begun under it; asked again after the read.
         let count = await dragCount()
         if let ticket, !goes(ticket) {
           return
         }
-        deliver(message, pressCount: count)
+        deliver(message, counted: count, ticket: ticket)
       }
     case .pace(let pace):
       spacing.pace = pace
@@ -353,6 +371,14 @@ actor InputPoster {
     }
   }
 
+  // Whether a message is the first move dragging the viewer's primary press held here.
+  private func dragsFirst(_ message: InputMessage) -> Bool {
+    guard case .pointer(let pointer) = message, pointer.buttons.contains(.left) else {
+      return false
+    }
+    return pressing.withLock { $0.map { !$0.press.dragged } ?? false }
+  }
+
   // Whether a message is the primary button going down.
   private static func primaryDown(_ message: InputMessage) -> Bool {
     guard case .click(let click) = message else {
@@ -361,8 +387,9 @@ actor InputPoster {
     return click.button == Click.primary && click.down
   }
 
-  // Posts a message; a primary press with the drag pasteboard's count read just before it.
-  private func deliver(_ message: InputMessage, pressCount: Int? = nil) {
+  // Posts a message; a primary press, and its first drag move, with the drag pasteboard's count read just before it,
+  // and its place in the queue.
+  private func deliver(_ message: InputMessage, counted: Int? = nil, ticket: WaitingRepeats.Ticket? = nil) {
     let bounds = bounds(display)
     let event: CGEvent?
     switch message {
@@ -386,6 +413,9 @@ actor InputPoster {
         modifiers: state.modifiers,
         source: source
       )
+      if let counted, event != nil, buttons.contains(.left) {
+        dragged(counted)
+      }
     case .click(let click):
       // A release whose display went comes up at the last point there, so no button stays down; one of a button not
       // held, which came up already, goes nowhere.
@@ -404,7 +434,10 @@ actor InputPoster {
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
       if click.button == Click.primary {
-        let held = click.down && event != nil ? pressCount.map { HeldPress(number: presses, count: $0) } : nil
+        var held: (press: HeldPress, ticket: WaitingRepeats.Ticket)?
+        if click.down, event != nil, let counted, let ticket {
+          held = (HeldPress(number: presses, count: counted), ticket)
+        }
         pressing.withLock { $0 = held }
       }
     case .scroll(let scroll):
@@ -440,6 +473,21 @@ actor InputPoster {
     }
     if let event {
       send(event)
+    }
+  }
+
+  // The press held was dragged by a move posted now: only while the drag pasteboard's count is still as it went down,
+  // read just before, as a drag that began before its press moved was never begun by it.
+  private func dragged(_ counted: Int) {
+    pressing.withLock { held in
+      guard held?.press.dragged == false else {
+        return
+      }
+      if held?.press.count == counted {
+        held?.press.dragged = true
+      } else {
+        held = nil
+      }
     }
   }
 

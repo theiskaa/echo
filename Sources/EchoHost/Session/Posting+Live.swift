@@ -32,7 +32,13 @@ extension Posting {
       refused: { refuse.yield($0) },
       dropping: { files, point, goes in await dropper.drop(files, at: point, while: goes) },
       dragCount: { await drags.count() },
-      exited: { exit.yield($0) }
+      exited: { exit.yield($0) },
+      button: {
+        (
+          session: CGEventSource.buttonState(.combinedSessionState, button: .left),
+          hardware: CGEventSource.buttonState(.hidSystemState, button: .left)
+        )
+      }
     )
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }

@@ -14,6 +14,9 @@ import Testing
 final class InputPosterDragTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   private let exits = Recorder<HeldPress?>()
+  // The primary button as the session and this Mac's own mouse have it, the newest last; down only in the session,
+  // as Echo pressed it, before any.
+  private let button = Recorder<(session: Bool, hardware: Bool)>()
 
   // Each test runs on its own instance: the pasteboard goes with it, even when a check fails partway.
   isolated deinit {
@@ -56,6 +59,82 @@ final class InputPosterDragTests {
     #expect(exits.all == [nil, nil, HeldPress(number: 2, count: count), nil])
   }
 
+  @Test("a press counts as dragged only once a move of its own drags it, with the count as it went down until then")
+  func draggedByItsOwnMove() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(1)
+    poster.post(try Self.press(down: true, at: 0))
+    poster.post(.draggedOut(DraggedOut()))
+    poster.post(try Self.drag())
+    poster.post(.draggedOut(DraggedOut()))
+    poster.post(try Self.press(down: false, at: 0))
+    poster.post(try Self.press(down: true, at: 0))
+    // A drag that began between the press and its first move was never begun by it.
+    poster.post(.clipboard(try #require(ClipboardText("copied meanwhile"))))
+    poster.post(try Self.drag())
+    poster.post(.draggedOut(DraggedOut()))
+    await settle(poster)
+    poster.finish()
+    await working
+    let first = try #require(exits.all.first ?? nil)
+    #expect(!first.dragged)
+    #expect(exits.all == [first, HeldPress(number: 1, count: first.count, dragged: true), nil])
+  }
+
+  @Test("a press is no longer the viewer's from the moment everything queued is cut, before its release has its turn")
+  func cutEndsThePress() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(1)
+    poster.post(try Self.press(down: true, at: 0))
+    await settle(poster)
+    #expect(poster.pressed?.number == 1)
+    poster.cut()
+    #expect(poster.pressed == nil)
+    poster.finish()
+    await working
+  }
+
+  @Test("a press someone at this Mac pressed too, or let go of, is never the viewer's again")
+  func pressedHereToo() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(1)
+    poster.post(try Self.press(down: true, at: 0))
+    await settle(poster)
+    #expect(poster.pressed?.number == 1)
+    button.record((session: false, hardware: false))
+    #expect(poster.pressed == nil)
+    button.record((session: true, hardware: false))
+    #expect(poster.pressed == nil)
+    poster.post(try Self.press(down: false, at: 0))
+    poster.post(try Self.press(down: true, at: 0))
+    await settle(poster)
+    #expect(poster.pressed?.number == 2)
+    button.record((session: true, hardware: true))
+    #expect(poster.pressed == nil)
+    button.record((session: true, hardware: false))
+    #expect(poster.pressed == nil)
+    poster.finish()
+    await working
+  }
+
+  @Test("a second press refused ends what the first could begin, though the first is still down")
+  func refusedPressEndsTheLast() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(1)
+    poster.post(try Self.press(down: true, at: 0))
+    poster.post(try Self.drag())
+    poster.post(try Self.press(down: true, at: 5))
+    poster.post(.draggedOut(DraggedOut()))
+    await settle(poster)
+    poster.finish()
+    await working
+    #expect(exits.all == [nil])
+  }
+
   // Waits until everything posted so far has had its turn, as an empty drop off every display goes after it.
   private func settle(_ poster: InputPoster) async {
     _ = await poster.drop([], at: CGPoint(x: -1, y: -1))
@@ -74,9 +153,16 @@ final class InputPosterDragTests {
       bounds: { display in display == 1 ? CGRect(x: 0, y: 0, width: 1000, height: 1000) : .null },
       dragCount: { await MainActor.run { NSPasteboard(name: name).changeCount } },
       exited: { exits.record($0) },
+      button: { [button] in button.last ?? (session: true, hardware: false) },
       send: { _ in }
     )
     return try #require(poster)
+  }
+
+  // A move holding the primary button, aimed at the place shown.
+  private static func drag() throws -> InputMessage {
+    InputMessage.pointer(try #require(Pointer(x: 200, y: 200, buttons: [.left])))
+      .placed(0)
   }
 
   // The primary button going down or up, aimed at `place`.
