@@ -99,13 +99,16 @@ extension MacDirectory {
       !listed.contains(mac.address) && !pinned.contains { same($0, mac) } && isSharing(mac.address) == true
     }
     .map { mac in
-      ListedMac(
+      // A device remembered here by the key it answered with keeps the kind it said it is, though it isn't opened.
+      let remembered = key(at: mac.address).flatMap { answered in paired.first { $0.key == answered } }
+      return ListedMac(
         id: mac.address,
         name: mac.name,
         address: mac.address,
         online: mac.online,
         sharing: true,
-        otherKey: false
+        otherKey: false,
+        device: remembered?.device
       )
     }
   }

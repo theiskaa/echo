@@ -60,12 +60,25 @@ struct MacDirectoryShownTests {
   }
 
   @Test("a paired Mac is listed with the kind it said it is, found or not, and one only found with none")
-  func kind() {
+  func kind() throws {
     var named = studio
     named.device = .mac
     let found = FoundMac(name: "Other", address: "other.local", online: true)
-    let directory = MacDirectory(paired: [named], onNetwork: [found])
+    var directory = MacDirectory(paired: [named], onNetwork: [found])
+    directory.answered("other.local", with: KeyHash(bytes: Data(repeating: 6, count: 32)))
     #expect(directory.listed.first { $0.pairedKey == studioKey }?.device == .mac)
-    #expect(directory.listed.first { $0.pairedKey == nil }?.device == nil)
+    #expect(try #require(directory.listed.first { $0.pairedKey == nil }).device == nil)
+  }
+
+  @Test("a Mac remembered as one that connects here, found sharing under its key, is listed as the kind it said it is")
+  func foundKind() throws {
+    var remembered = PairedMac(name: "Studio's iPad", address: nil, key: studioKey, mayConnectHere: true)
+    remembered.device = .mac
+    let found = FoundMac(name: "Studio's iPad", address: "studio.local", online: true)
+    var directory = MacDirectory(paired: [remembered], onNetwork: [found])
+    directory.answered("studio.local", with: studioKey)
+    let row = try #require(directory.listed.first { $0.address == "studio.local" })
+    #expect(row.device == .mac)
+    #expect(row.pairedKey == nil)
   }
 }
