@@ -4,7 +4,8 @@ import SwiftUI
 /// message, with the Mac and what happened on its corner; under either the message's words (``MessageWords``), its
 /// title a heading. It is one note in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again
 /// brings connecting back, the figure changes in its room, the words cross-fade, and what is under them fades in or out
-/// below, all on one move, so nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room.
+/// below, all on one move, so nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is
+/// taller than its room.
 struct VisitNotePage: View {
   let note: ViewerMessage
   /// What it stands on, which the badge's ring is drawn in.
