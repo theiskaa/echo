@@ -35,8 +35,8 @@ extension Admission {
     guard case .hello(let hello) = first else {
       throw .garbled
     }
-    // A Mac that gives no name is still named in the prompt, the banner and the list.
-    let viewer = Self.named(hello.name)
+    // A device that gives no name is still named, by what it is, in the prompt, the banner and the list.
+    let viewer = Self.named(hello.name, device: hello.device)
     let said = Hello(name: viewer, device: hello.device)
     try await say(.welcome(Welcome(name: name, paired: paired)), on: link, pause: pause)
     guard !paired else {

@@ -554,8 +554,8 @@ struct AdmissionTests {
 
   @Test("a Mac that gives no name, or only spaces, is called A Mac, as nothing would show")
   func unnamed() {
-    #expect(Admission.named("") == Admission.unnamed)
-    #expect(Admission.named("   ") == Admission.unnamed)
+    #expect(Admission.named("") == "A Mac")
+    #expect(Admission.named("   ") == "A Mac")
     #expect(Admission.named("work") == "work")
   }
 }

@@ -9,18 +9,28 @@ public enum Admission {
   public static let decisionWindow = Duration.seconds(60)
   // Every answer but the person's decision is immediate, so this only bounds a Mac that has gone quiet.
   static let answerLimit = Duration.seconds(5)
-  // What a viewer that gives no name is called.
-  static let unnamed = String(localized: "A Mac", comment: "The name of a Mac that gave none")
   // A hello or a pairing message fits in a few hundred bytes; nothing longer is read from a Mac not yet trusted.
   static let unpairedLongest = 512
 
-  /// The name a Mac gave, or "A Mac" when it gave none, or only spaces, which would show as nothing.
+  /// The name a device gave, or what it is, as "An iPad", when it gave none, or only spaces, which would show as
+  /// nothing. A shared Mac is always a Mac.
   ///
-  /// - Parameter name: The name it gave.
+  /// - Parameters:
+  ///   - name: The name it gave.
+  ///   - device: What kind of device it said it is.
   /// - Returns: The name to show.
-  static func named(_ name: String) -> String {
-    name.trimmingCharacters(in: .whitespacesAndNewlines)
-      .isEmpty ? unnamed : name
+  static func named(_ name: String, device: ViewerKind = .mac) -> String {
+    guard
+      name.trimmingCharacters(in: .whitespacesAndNewlines)
+        .isEmpty
+    else {
+      return name
+    }
+    return switch device {
+    case .mac: String(localized: "A Mac", comment: "The name of a Mac that gave none")
+    case .iPhone: String(localized: "An iPhone", comment: "The name of an iPhone that gave none")
+    case .iPad: String(localized: "An iPad", comment: "The name of an iPad that gave none")
+    }
   }
 
   // Sends one admission message, given as long as an answer is: a send that never leaves ends the exchange.
