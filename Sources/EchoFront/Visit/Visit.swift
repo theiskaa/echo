@@ -73,6 +73,8 @@ package final class Visit {
   @ObservationIgnored var input: VisitInput?
   /// The visit's sessions, one after another, until it ends by itself or is left.
   @ObservationIgnored var sessions: Task<Void, Never>?
+  /// The last Try Again on its way, from the session to the window.
+  @ObservationIgnored var pictureAsked: Task<Void, Never>?
   /// What says the visit's waits have lasted, and takes a passing note away: each cancelled by the next of its kind,
   /// and all as the visit lets go of the Mac.
   @ObservationIgnored var connectingLasts: Task<Void, Never>?

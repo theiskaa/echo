@@ -72,7 +72,7 @@ struct VisitClockTests {
     await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
     visit.send(.retryPicture)
     visit.disconnect()
-    await settle()
+    await visit.pictureAsked?.value
     let ended = try #require(front.calls.lastIndex(of: .end))
     #expect(!front.calls[ended...].contains(.askForPicture))
   }
