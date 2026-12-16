@@ -203,13 +203,16 @@ struct SoundDutyTests {
       $0.asked(try Self.wanted(3, .poorPath))
     }
     #expect(Self.next(stopped, served: nil, taken: 1) == .stopOver(passing: 3))
-    // Ended as it came, the ask itself is answered; muted and pressed again, the press is the viewer's own.
+    // Stopped as it came, the ask itself is told it stopped, which ends the press before any ask after it comes;
+    // muted and pressed again, the press is the viewer's own.
     let endedAsItCame = try Self.news {
       $0.asked(try Self.wanted(1))
       $0.asked(try Self.wanted(2, .cellular))
       $0.expire()
     }
-    #expect(Self.next(endedAsItCame, served: nil, taken: 1) == .take(try Self.wanted(2, .cellular)))
+    #expect(Self.next(endedAsItCame, served: nil, taken: 1) == .stopOver(passing: 2))
+    // Stopped once it was answered, a newer ask is answered itself: the viewer heard its press stopped first.
+    #expect(Self.next(endedAsItCame, served: nil, taken: 2) == .wait)
     let pressedAgain = try Self.news {
       $0.asked(try Self.wanted(1))
       $0.asked(try Self.wanted(2, .cellular))

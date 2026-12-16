@@ -31,6 +31,8 @@ final class SoundGuard: Sendable {
     fileprivate(set) var overThrough: UInt32 = 0
     /// The newest ask for no sound, as the viewer stopping its press sends; 0 before the first.
     fileprivate(set) var mutedAt: UInt32 = 0
+    /// The newest ask stopped as it stood, by Stop Sound or the picture beside it failing; 0 before the first.
+    fileprivate(set) var stoppedAt: UInt32 = 0
 
     /// Whether the setup for this ask may start or go on: it is the newest, and nothing ended it.
     ///
@@ -158,9 +160,24 @@ final class SoundGuard: Sendable {
     }
   }
 
-  /// The ask served now is over for good, as when the picture beside it failed.
+  /// The newest ask is over for good, as Stop Sound or the picture beside it failing leaves it: the viewer is told it
+  /// stopped, whether or not it was taken up yet.
   func expire() {
-    tell { Self.end(asked: &$0) }
+    tell { state in
+      state.news.stoppedAt = max(state.news.stoppedAt, state.news.wanted?.request ?? 0)
+      Self.end(asked: &state)
+    }
+  }
+
+  /// Every ask up to this one is over for good, as the owner passes over asks that only carry on a press that was:
+  /// a newer ask, which may have come since the owner chose to, still stands.
+  ///
+  /// - Parameter request: The newest ask it passes over.
+  func expire(through request: UInt32) {
+    tell { state in
+      state.news.overThrough = max(state.news.overThrough, request)
+      Self.shut(&state)
+    }
   }
 
   /// The session is ending: nothing is sent from now on, and the owner hears of nothing after.

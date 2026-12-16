@@ -155,6 +155,7 @@ struct HostSessionSoundLeaveTests {
     hands.lock(false)
     // The owner is held as it says the viewer hears, so the stop and the new ask both wait for it.
     let (held, letGo) = AsyncStream<Void>.makeStream()
+    defer { letGo.finish() }
     let grant = SoundGrant(
       leave: true,
       hearing: { on in
@@ -189,6 +190,7 @@ struct HostSessionSoundLeaveTests {
     hands.lock(false)
     // The owner is held as it stops what it served, so Stop Sound and the next ask both come while it stops.
     let (held, letStop) = AsyncStream<Void>.makeStream()
+    defer { letStop.finish() }
     sound.stopping.withLock {
       $0 = {
         for await _ in held {
@@ -222,6 +224,7 @@ struct HostSessionSoundLeaveTests {
     hands.lock(false)
     // The owner is held as it says the viewer hears, so the stop, the mute and the new press all wait for it.
     let (held, letGo) = AsyncStream<Void>.makeStream()
+    defer { letGo.finish() }
     let grant = SoundGrant(
       leave: true,
       hearing: { on in
@@ -244,6 +247,35 @@ struct HostSessionSoundLeaveTests {
     let setup = try #require(SoundSetup(epoch: 2, profile: .local, cookie: FakeSound.cookie))
     #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 3, answer: .configured(setup)))
     #expect(sound.counts.withLock { $0 } == (prepared: 2, started: 1, stopped: 1))
+    close()
+    _ = await session
+  }
+
+  @Test("Stop Sound while the press stops for a change of network ends the press, though no ask came after it yet")
+  func stopBeforeReplaced() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    // The owner is held as it stops what it served, so Stop Sound comes while it stops.
+    let (held, letStop) = AsyncStream<Void>.makeStream()
+    defer { letStop.finish() }
+    sound.stopping.withLock {
+      $0 = {
+        for await _ in held {
+          break
+        }
+      }
+    }
+    let grant = SoundGrant(leave: true)
+    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
+    try await SoundViewer.listen(1, epoch: 1, on: viewer)
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+    try await SoundViewer.want(2, .cellular, on: viewer)
+    await eventually { sound.counts.withLock { $0.stopped } == 1 }
+    grant.stop()
+    letStop.finish()
+    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .stopped))
+    #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
     close()
     _ = await session
   }

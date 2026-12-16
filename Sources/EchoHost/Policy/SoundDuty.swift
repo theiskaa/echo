@@ -32,8 +32,9 @@ enum SoundDuty: Equatable {
   /// What is served stops; then its ask is answered so, when it is still the newest.
   case stop(answer: SoundAnswer?)
   /// What is served stops, if anything is, as the press it carried was over for good, as by Stop Sound, and only an
-  /// ask the viewer made before it could hear so, as a change of network makes, came after: that ask and every one
-  /// up to it are over too and passed over, and the viewer is told it stopped, which stops its press.
+  /// ask the viewer made before it could hear so, as a change of network makes, came after; or the ask was stopped
+  /// itself before it was taken up: that ask and every one up to it are over and passed over, and the viewer is told
+  /// it stopped, which stops its press.
   case stopOver(passing: UInt32)
   /// The ask waiting for the person here waits no more: the grant is told nobody is asked when they never answered,
   /// then what follows, if the ask is still the newest.
@@ -77,8 +78,12 @@ enum SoundDuty: Equatable {
       return .unask(askedNoMore: news.leave == nil, then: then)
     }
     if let wanted = news.wanted, wanted.request > taken {
-      // An ask over for good before it was taken up was never answered: a newer one that only carries its press on
-      // is passed over too.
+      // An ask for sound stopped before it was taken up is told it stopped, which ends the viewer's press, as one
+      // served would be. An ask over for good before it was taken up was never answered: a newer one that only
+      // carries its press on is passed over too.
+      if wanted.profile != nil, wanted.request <= news.stoppedAt {
+        return .stopOver(passing: wanted.request)
+      }
       if taken < news.overThrough, news.overThrough < wanted.request, news.carriesOn(wanted) {
         return .stopOver(passing: wanted.request)
       }
