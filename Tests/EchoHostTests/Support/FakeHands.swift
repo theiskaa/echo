@@ -10,6 +10,8 @@ import Synchronization
 final class FakeHands: Sendable {
   let posted = Mutex<[InputMessage]>([])
   let shown = Mutex<[UInt32]>([])
+  /// The place of each display shown, in turn.
+  let places = Mutex<[UInt32]>([])
   let finished = Mutex(false)
   let allowed: Mutex<Bool>
   /// Answers to whether Echo may post here, each used once in turn before `allowed` answers.
@@ -107,7 +109,10 @@ final class FakeHands: Sendable {
   var posting: Posting {
     Posting(
       post: { message in self.posted.withLock { $0.append(message) } },
-      show: { display in self.shown.withLock { $0.append(display) } },
+      show: { display, place in
+        self.shown.withLock { $0.append(display) }
+        self.places.withLock { $0.append(place) }
+      },
       mayControl: {
         self.answers.withLock { $0.isEmpty ? nil : $0.removeFirst() } ?? self.allowed.withLock { $0 }
       },

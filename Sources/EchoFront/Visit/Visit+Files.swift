@@ -65,24 +65,27 @@ extension Visit {
         }
         fetches.letGo(since: input.count, asked: asked)
       },
+      aim: { [weak self] message in self?.aim(message) },
       send: { [weak self] message in
-        guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
+        guard let self, self.state.sends(input: made) else {
           return
         }
-        // Aimed at the start whose picture it was placed on, which the Mac posts only while it shows that start.
-        self.session?.send(message.asked(self.state.watched?.stream?.answers ?? 0))
+        self.session?.send(message)
       }
     )
   }
 
-  // Whether a message lands at a place on the display shown: a move, a scroll or a press. A release goes always, so
-  // nothing stays held there.
-  private static func lands(_ message: InputMessage) -> Bool {
-    switch message {
-    case .pointer, .scroll: true
-    case .click(let click): click.down
-    default: false
+  // A move, a click or a scroll is aimed at the place of the picture shown, which the Mac posts only while its input
+  // goes there; one that lands goes only while it lands on a picture of the display asked for. What lets go, a button
+  // going up or a scroll or its coasting ending, goes always, so nothing stays held there.
+  private func aim(_ message: InputMessage) -> InputMessage? {
+    guard message.place != nil else {
+      return message
     }
+    guard message.releases || state.placesInput else {
+      return nil
+    }
+    return message.placed(state.watched?.stream?.place ?? 0)
   }
 
   /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,

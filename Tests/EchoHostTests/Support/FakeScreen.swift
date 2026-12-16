@@ -16,6 +16,10 @@ final class FakeScreen: Sendable {
   let keyFrames = Mutex<[UInt32]>([])
   let caps = Mutex<[FrameCap]>([])
   let starts = Mutex(0)
+  /// The viewports the picture was started for, as the session hands them over.
+  let started = Mutex<[Viewport]>([])
+  /// The displays a start captures in place of the one asked, as capture picks another when it is gone, in turn.
+  let picks = Mutex<[UInt32: UInt32]>([:])
   /// How many times the picture was kept for a next session, and how many sessions took it over.
   let kept = Mutex(0)
   let handedOver = Mutex(0)
@@ -66,9 +70,10 @@ final class FakeScreen: Sendable {
       },
       start: { viewport in
         self.starts.withLock { $0 += 1 }
+        self.started.withLock { $0.append(viewport) }
         return StreamStarted(
           generation: 1,
-          display: viewport.display,
+          display: self.picks.withLock { $0[viewport.display] } ?? viewport.display,
           width: viewport.width,
           height: viewport.height,
           region: viewport.region

@@ -15,7 +15,7 @@ actor InputPoster {
   private enum Order {
     case post(InputMessage, ticket: WaitingRepeats.Ticket?)
     case pace(KeyRepeatPace)
-    case show(UInt32)
+    case show(UInt32, place: UInt32)
     case layout(LayoutTable)
     case lock(Bool)
     case letGo
@@ -36,6 +36,7 @@ actor InputPoster {
   private var spacing = RepeatSpacing()
   private var state = InputState()
   private var display: UInt32 = 0
+  private var place: UInt32 = 0
   private var table = LayoutTable()
   private var locked = false
   private var at: CGPoint?
@@ -97,9 +98,14 @@ actor InputPoster {
     }
   }
 
-  /// The picture now shows `display`, which positions are fractions of.
-  nonisolated func show(_ display: UInt32) {
-    orders.yield(.show(display))
+  /// The picture now shows `display`, which positions are fractions of, at `place`: a move, a click or a scroll aimed
+  /// at another place, taken off the queue after this, goes nowhere.
+  ///
+  /// - Parameters:
+  ///   - display: The display shown.
+  ///   - place: Its place, as the picture's start says.
+  nonisolated func show(_ display: UInt32, place: UInt32 = 0) {
+    orders.yield(.show(display, place: place))
   }
 
   /// This Mac's keyboard layout is now `table`, which one character typed with a modifier held is looked up in.
@@ -174,6 +180,10 @@ actor InputPoster {
       guard !locked else {
         return
       }
+      // Aimed at a place shown before, it would land on another display; a release still goes, so nothing stays down.
+      if let aimed = message.place, aimed != place, !message.releases {
+        return
+      }
       if let ticket, !goes(message, ticket) {
         return
       }
@@ -187,7 +197,7 @@ actor InputPoster {
       }
     case .pace(let pace):
       spacing.pace = pace
-    case .show(let display):
+    case .show(let display, let place):
       // Another display: a button held and what scrolled on the one before end there, and nothing is posted at its
       // last point again.
       if display != self.display {
@@ -196,6 +206,7 @@ actor InputPoster {
         at = nil
       }
       self.display = display
+      self.place = place
     case .layout(let table):
       self.table = table
     case .lock(let locked):
@@ -303,7 +314,9 @@ actor InputPoster {
         return
       }
       at = point
-      event = InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
+      // Only a button whose press went here drags, so a move never drags with one this Mac never saw go down.
+      let buttons = state.posted(pointer.buttons)
+      event = InputEvents.move(to: point, buttons: buttons, modifiers: state.modifiers, source: source)
     case .click(let click):
       // A release whose display went comes up at the last point there, so no button stays down; one of a button not
       // held, which came up already, goes nowhere.

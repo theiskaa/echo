@@ -43,9 +43,6 @@ extension HostSession {
     /// What decides whether the focus there is followed, in order.
     let follows: AsyncStream<Follow>
     let follow: AsyncStream<Follow>.Continuation
-    /// The viewport number the picture's last start answers, set as input goes to its display: a move, a click or a
-    /// scroll aimed at another start lands nowhere.
-    let answering = Mutex<UInt32>(0)
     /// Whether the focus is followed now, read for every input posted, which brings a look only then.
     let following = Mutex(false)
     /// The focus last sent; nil since following last started or stopped, so the first focus after always goes.

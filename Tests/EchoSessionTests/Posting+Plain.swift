@@ -23,7 +23,7 @@ extension Posting {
   ) {
     self.init(
       post: post,
-      show: show,
+      show: { display, _ in show(display) },
       mayControl: mayControl,
       point: point,
       drop: drop,

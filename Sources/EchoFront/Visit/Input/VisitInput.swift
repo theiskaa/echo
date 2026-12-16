@@ -20,6 +20,7 @@ package final class VisitInput {
   private let clipboard: ClipboardSeam
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let missed: (PasteMiss) -> Void
+  private let aim: (InputMessage) -> InputMessage?
   private let send: (InputMessage) -> Void
   private let lettingGo: (Bool) -> Void
   private let sendRepeat: (Key) -> Void
@@ -51,6 +52,8 @@ package final class VisitInput {
   ///     unless said.
   ///   - lettingGo: Told just before each let go goes, whether the person asked for what the shared Mac copied with
   ///     it (``bring()``); nobody unless said.
+  ///   - aim: Aims a message at the picture shown as it comes, before any wait, or drops it when it would land on no
+  ///     picture of the display asked for; as it is unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
@@ -60,6 +63,7 @@ package final class VisitInput {
     sendRepeat: ((Key) -> Void)? = nil,
     endMoves: @escaping () -> Void = {},
     lettingGo: @escaping (Bool) -> Void = { _ in },
+    aim: @escaping (InputMessage) -> InputMessage? = { $0 },
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
@@ -69,6 +73,7 @@ package final class VisitInput {
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.endMoves = endMoves
     self.lettingGo = lettingGo
+    self.aim = aim
     self.send = send
   }
 
@@ -86,10 +91,14 @@ package final class VisitInput {
       if Self.movesOn(message) {
         late.drop()
       }
+      // Aimed as it comes, so what waits behind a paste keeps the picture it was made on.
+      guard let aimed = aim(message) else {
+        return
+      }
       if waiting == nil {
-        send(message)
+        send(aimed)
       } else {
-        waiting?.append(.input(message))
+        waiting?.append(.input(aimed))
       }
       return
     }

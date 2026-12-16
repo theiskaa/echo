@@ -34,6 +34,24 @@ struct InputState: Equatable {
     }
   }
 
+  /// What of `buttons` a pointer move carries: only those whose press was posted here.
+  ///
+  /// - Parameter buttons: The buttons the viewer says it holds.
+  /// - Returns: Those held here too.
+  func posted(_ buttons: PointerButtons) -> PointerButtons {
+    var held: PointerButtons = []
+    if self.buttons.contains(Click.primary) {
+      held.insert(.left)
+    }
+    if self.buttons.contains(Click.secondary) {
+      held.insert(.right)
+    }
+    if self.buttons.contains(where: { $0 >= Click.middle }) {
+      held.insert(.other)
+    }
+    return buttons.intersection(held)
+  }
+
   /// Every button held came up.
   mutating func buttonsUp() {
     buttons = []

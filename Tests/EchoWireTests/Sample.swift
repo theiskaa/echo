@@ -38,7 +38,9 @@ struct Sample: Sendable, CustomTestStringConvertible {
       return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle, ask: 3))
     },
     Sample("control-stream-started") {
-      ControlMessage.streamStarted(StreamStarted(generation: 7, display: 1, width: 3024, height: 1964, answers: 3))
+      ControlMessage.streamStarted(
+        StreamStarted(generation: 7, display: 1, width: 3024, height: 1964, answers: 3, place: 2)
+      )
     },
     Sample("control-key-frame-request") { ControlMessage.keyFrameRequest(KeyFrameRequest(generation: 7)) },
     Sample("control-notice") { ControlMessage.notice(.locked) },
@@ -137,17 +139,17 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("input-pointer") {
       InputMessage.pointer(try #require(Pointer(x: 32768, y: 16384, buttons: .left)))
         .stamped(7_000_000_002)
-        .asked(3)
+        .placed(2)
     },
     Sample("input-click") {
       InputMessage.click(try #require(Click(button: 1, down: true, count: 2, x: 100, y: 65535)))
         .stamped(7_000_000_003)
-        .asked(3)
+        .placed(2)
     },
     Sample("input-scroll") {
       InputMessage.scroll(Scroll(dx: -250, dy: 1200, lines: false, phase: .changed, momentum: .none))
         .stamped(7_000_000_004)
-        .asked(3)
+        .placed(2)
     },
     Sample("input-let-go") { InputMessage.letGo(LetGo()) },
     Sample("input-dragged-out") { InputMessage.draggedOut(DraggedOut()) },

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// A stream started says the generation, then the very fields of the viewport it answers, in the same order, its ask
-/// last as the ask it answers.
+/// as the ask it answers, then its place.
 struct ViewportFieldsTests {
   // A body as the reader sees it: the message's bytes past its header.
   private static func body(_ message: ControlMessage) -> Data {
@@ -11,18 +11,22 @@ struct ViewportFieldsTests {
     return Data(bytes.dropFirst(Framing.headerSize))
   }
 
-  @Test("a stream started is its generation followed by the bytes of the viewport it answers, part shown or not")
+  @Test("a stream started is its generation, the bytes of the viewport it answers, part shown or not, then its place")
   func sharedFields() throws {
     let middle = try #require(Region(x: 16_384, y: 16_384, width: 32_768, height: 32_768))
     for region in [nil, middle] {
       let viewport = Self.body(.viewport(Viewport(display: 3, width: 1179, height: 2556, region: region, ask: 12)))
       let started = Self.body(
         .streamStarted(
-          StreamStarted(generation: 9, display: 3, width: 1179, height: 2556, region: region, answers: 12)
+          StreamStarted(generation: 9, display: 3, width: 1179, height: 2556, region: region, answers: 12, place: 5)
         )
       )
       #expect(started.prefix(4) == Data([9, 0, 0, 0]))
-      #expect(started.dropFirst(4) == viewport)
+      #expect(
+        started.dropFirst(4)
+          .dropLast(4) == viewport
+      )
+      #expect(started.suffix(4) == Data([5, 0, 0, 0]))
     }
   }
 

@@ -7,8 +7,9 @@ import Foundation
 struct Posting: Sendable {
   /// Posts one message from the viewer, after those before it; never waits.
   let post: @Sendable (InputMessage) -> Void
-  /// The picture now shows this display, which positions are fractions of.
-  let show: @Sendable (_ display: UInt32) -> Void
+  /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
+  /// place lands nowhere.
+  let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void
   /// Whether Echo may control this Mac.
   let mayControl: @Sendable () -> Bool
   /// Where a point the viewer sent is on this Mac's screen, on the display shown; nil when none is.

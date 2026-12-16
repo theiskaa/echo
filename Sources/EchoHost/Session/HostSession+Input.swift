@@ -46,11 +46,6 @@ extension HostSession {
       default:
         break
       }
-      // A move, a click or a scroll aimed at a start this Mac has since gone on from would land on another picture; a
-      // release still goes, so nothing stays down.
-      if let ask = message.ask, !message.releases, ask != wires.answering.withLock({ $0 }) {
-        continue
-      }
       let posted = wires.gate.admit {
         guard freshness.admits(message, arrived: arrived) else {
           return false

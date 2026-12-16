@@ -47,7 +47,7 @@ extension Posting {
     let focus = FocusWatch(source: .live) { focused.yield($0) }
     return Posting(
       post: { poster?.post($0) },
-      show: { poster?.show($0) },
+      show: { poster?.show($0, place: $1) },
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },
       drop: { files, point in await poster?.drop(files, at: point) ?? false },

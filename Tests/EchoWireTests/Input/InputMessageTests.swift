@@ -7,7 +7,7 @@ private func timed(_ fields: [UInt8]) -> Data {
   Data(fields + [UInt8](repeating: 0, count: 8))
 }
 
-// A timed input message's body that lands at a place: its fields, its send time, then the number it was aimed at.
+// A timed input message's body that lands at a place: its fields, its send time, then the place it was aimed at.
 private func aimed(_ fields: [UInt8]) -> Data {
   timed(fields) + Data(repeating: 0, count: 4)
 }
@@ -48,22 +48,22 @@ struct InputMessageTests {
     #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == .scroll(scroll))
   }
 
-  @Test("a move, a click or a scroll carries the number of the start it was aimed at, and reads back with it")
-  func aimedAt() throws {
+  @Test("a move, a click or a scroll carries the place of the picture it was aimed at, and reads back with it")
+  func placed() throws {
     let aimed: [InputMessage] = [
       .pointer(try #require(Pointer(x: 1, y: 2, buttons: .left))),
       .click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2))),
       .scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none)),
     ]
     for message in aimed {
-      let asked = message.asked(7)
-      #expect(asked.ask == 7)
-      let bytes = asked.encoded()
-      #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == asked)
+      let placed = message.placed(7)
+      #expect(placed.place == 7)
+      let bytes = placed.encoded()
+      #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == placed)
     }
     let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
-    #expect(key.asked(7) == key)
-    #expect(key.ask == nil)
+    #expect(key.placed(7) == key)
+    #expect(key.place == nil)
   }
 
   @Test(

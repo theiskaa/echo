@@ -53,19 +53,27 @@ extension HostSession {
   /// its focus is followed, so no focus comes ahead of the picture it belongs to, and names the viewport it was started
   /// for, which input is placed on from then: the viewer places none on a picture it sees until the start of its
   /// newest viewport. The picture is made for the viewport whatever its number, so the same one told again is the
-  /// same picture, asked for again.
+  /// same picture, asked for again. Each start names its place too, one more each time it captures another display
+  /// than the start before, as capture found it, which input goes to with it: input aimed at another place lands
+  /// nowhere.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func start(_ wires: Wires) async throws(LinkError) {
+    var place: UInt32 = 0
+    var placed: UInt32?
     for await viewport in wires.viewports where !wires.gate.isShut {
       var picture = viewport
       picture.ask = 0
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(picture) }) {
       case .success(var started):
         started.answers = viewport.ask
-        wires.answering.withLock { $0 = viewport.ask }
-        posting.show(started.display)
+        if started.display != placed {
+          place &+= 1
+          placed = started.display
+        }
+        started.place = place
+        posting.show(started.display, place)
         try await link.control.send(.streamStarted(started))
         wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))
       case .failure(let error):
