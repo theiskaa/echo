@@ -19,14 +19,8 @@ final class PaneZoomMap: NSView {
   private(set) var shows = false
   // Whether the press on it has moved, so it is a drag rather than a click.
   private var moved = false
-  // Whether the person asked for more contrast, so its lines and part are drawn stronger.
-  private let increaseContrast: () -> Bool
-
   /// Creates the map, hidden.
-  ///
-  /// - Parameter increaseContrast: Whether the person asked for more contrast.
-  init(increaseContrast: @escaping () -> Bool) {
-    self.increaseContrast = increaseContrast
+  init() {
     super.init(frame: .zero)
     wantsLayer = true
     alphaValue = .zero
@@ -125,9 +119,19 @@ final class PaneZoomMap: NSView {
     needsDisplay = true
   }
 
+  // The appearances of more contrast, and the plain ones they are told from.
+  private static let strongAppearances: [NSAppearance.Name] = [
+    .accessibilityHighContrastAqua,
+    .accessibilityHighContrastDarkAqua,
+  ]
+  private static let appearances: [NSAppearance.Name] = [.aqua, .darkAqua] + strongAppearances
+
   // Its colours in the appearance and contrast shown.
   private func colour() {
-    let strong = increaseContrast()
+    // More contrast, as the person asked, shows in the appearance the map is drawn in.
+    let strong =
+      effectiveAppearance.bestMatch(from: Self.appearances)
+      .map(Self.strongAppearances.contains) == true
     let ink = NSColor(ZoomHintLook.ink)
     effectiveAppearance.performAsCurrentDrawingAppearance {
       layer?.backgroundColor = NSColor(ZoomHintLook.ground).cgColor

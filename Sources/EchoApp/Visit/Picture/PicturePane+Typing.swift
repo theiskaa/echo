@@ -67,7 +67,12 @@ extension PicturePane {
       self?.caretScroll.stop()
       self?.typing.scrolledThere()
     }
-    for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification] {
+    let names = [
+      NSScrollView.willStartLiveScrollNotification,
+      NSScrollView.didLiveScrollNotification,
+      NSScrollView.didEndLiveScrollNotification,
+    ]
+    for name in names {
       NotificationCenter.default.addObserver(self, selector: #selector(liveScrolled), name: name, object: scroller)
     }
   }
@@ -237,7 +242,14 @@ extension PicturePane {
     typing.handMoved()
   }
 
+  // The person scrolls the view by hand: what follows the caret stops, and what the other Mac is asked for waits for
+  // the scroll to end.
   @objc private func liveScrolled(_ notification: Notification) {
+    guard notification.name != NSScrollView.didEndLiveScrollNotification else {
+      viewRests()
+      return
+    }
+    scrollsLive = true
     handMoved()
   }
 }

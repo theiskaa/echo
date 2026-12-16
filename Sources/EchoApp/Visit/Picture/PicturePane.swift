@@ -19,7 +19,7 @@ final class PicturePane: NSView {
   private let card = CornerCardView()
   private let speaker = SoundButtonView()
   /// The map of the display in the corner while zoomed.
-  let map: PaneZoomMap
+  let map = PaneZoomMap()
   /// The zoom hint at the top while the zoom changes.
   let hint = PaneZoomHint()
   /// The stills that stand for pictures no longer drawn while zoomed.
@@ -163,8 +163,6 @@ final class PicturePane: NSView {
   ///   - noteHold: Waits out the time the control note holds.
   ///   - clock: What typing is timed on; the real clock unless a test says otherwise.
   ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
-  ///   - increaseContrast: Whether the person asked for more contrast; the system's setting unless a test says
-  ///     otherwise.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on,
   ///     unless a test says otherwise.
   init(
@@ -175,7 +173,6 @@ final class PicturePane: NSView {
     noteHold: Hold = Hold(),
     clock: any Clock<Duration> = ContinuousClock(),
     reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
-    increaseContrast: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast },
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() }
   ) {
     self.leftOut = LeftOutWindow(leftOut)
@@ -185,7 +182,6 @@ final class PicturePane: NSView {
     elapsed = clock.elapsed()
     self.clock = clock
     self.reduceMotion = reduceMotion
-    map = PaneZoomMap(increaseContrast: increaseContrast)
     let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: window.window)
     self.picture = picture
     input = PaneInput(
