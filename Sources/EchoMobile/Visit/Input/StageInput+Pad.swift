@@ -33,6 +33,7 @@ extension StageInput {
   ) -> [PadSign] {
     padStroke = stroke
     padLocks = locks
+    padPractised = practising
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -68,7 +69,8 @@ extension StageInput {
   ///   - room: How it moves the pointer.
   /// - Returns: What the stage shows of it.
   func padLifted(_ sample: FingerSample, cancelled: Bool, in room: PadTravel) -> [PadSign] {
-    var signs = overdue(at: sample.time, in: room)
+    // A cancel decides nothing that was due before it: a hold whose wake came late never presses as its touch goes.
+    var signs = cancelled ? [] : overdue(at: sample.time, in: room)
     signs += carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
     measure { $0.rested(wobbling: oneFinger.wobble) }
     let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
@@ -206,7 +208,11 @@ extension StageInput {
 
   private func carryPointer(_ step: OneFinger.Step, button: UInt8, in room: PadTravel, at time: Duration) -> [PadSign] {
     let picture = room.picture
+    // A stroke that landed as practice presses and clicks nothing once the lesson ended under it.
+    let practiceOver = padPractised && !practising
     switch step {
+    case .tap where practiceOver, .press where practiceOver, .committed where practiceOver:
+      return []
     case .preview(let motion):
       return [.pointer(pointerPreviewed(room.step(motion), in: picture))]
     case .withdraw:

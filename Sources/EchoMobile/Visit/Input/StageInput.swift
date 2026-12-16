@@ -164,6 +164,11 @@ final class StageInput {
       return touch.mode
     }
     set {
+      // The way to point changing while controlling settles the old gestures first: a button they hold comes up, and
+      // a stroke still deciding is forgotten, so nothing of it lands by the new way.
+      if controlling, newValue != touch.mode {
+        letGoOfPointer()
+      }
       withMutation(keyPath: \.touchMode) {
         touch.mode = newValue
       }
@@ -243,6 +248,9 @@ final class StageInput {
   /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
   @ObservationIgnored var oneFinger = OneFinger()
   @ObservationIgnored var padStroke = FingerStroke.pointer(Click.primary)
+  /// Whether the pad's stroke under way landed as the lesson's practice: once the lesson ends, what it would still
+  /// press or click goes nowhere.
+  @ObservationIgnored var padPractised = false
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
   /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
@@ -795,12 +803,13 @@ final class StageInput {
   // A picture one point each way, in which a place on it is its own share of the display.
   private static let unit = CGSize(width: 1, height: 1)
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click, and where practice
-  // moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised press still held
-  // sends it there as it comes up.
+  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms the next drag,
+  // and where practice moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised
+  // press still held sends it there as it comes up.
   private func lessonOver() {
     lessonEnded = true
     pointer.startOver()
+    padDrag.disarm()
     if practice.pointerToTell() {
       send(pointer.move(to: touch.cursor.place, in: Self.unit))
     }
