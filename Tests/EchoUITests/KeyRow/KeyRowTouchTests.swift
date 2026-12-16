@@ -188,4 +188,20 @@ struct KeyRowTouchTests {
     _ = touch.slide(.command, .lifted(.zero))
     #expect(!touch.slides)
   }
+
+  @Test("on the rail's lines that scroll, a swipe over Undo presses nothing, rested or not, and a tap presses it once")
+  func railSwipeAndTap() {
+    let undo = KeyRowKey.macCommand(.undo)
+    var touch = KeyRowTouch()
+    var sent = touch.land(undo, moving: false, cut: false)
+    sent += touch.stayed(undo)
+    sent += touch.end(undo)
+    sent += touch.land(undo, moving: false, cut: false)
+    sent += touch.end(undo)
+    #expect(!sent.contains(.press(undo)))
+    #expect(!sent.contains(.lift(undo)))
+    _ = touch.land(undo, moving: false, cut: false)
+    #expect(touch.lift(undo, moving: false, cut: false).events == [.press(undo), .lift(undo)])
+    #expect(touch.end(undo).isEmpty)
+  }
 }

@@ -5,7 +5,9 @@ extension KeyRowFit {
   /// lines share the room as the row's cells share its width: a key's height each where they all fit so, else the room
   /// shared among them, never shorter than a row's cell is across. Where even that leaves too little room, the lines
   /// above More's scroll, as many whole as the room holds at that least, sharing it, so no key ever shows cut at the
-  /// card's edge; More's line stays in view under them.
+  /// card's edge; More's line stays in view under them. Where not even one line and More's fit at that least, as at
+  /// the largest text in a short room, the two share what there is, shorter than a cell, so More and the tools' card
+  /// under them stay in the room.
   ///
   /// - Parameters:
   ///   - height: The rail's room for its keys: the keys' card and, under it, the tools' card.
@@ -20,7 +22,7 @@ extension KeyRowFit {
     let still = pinned ? 1 : .zero
     let count = lines + still
     let toolsCard = tools ? key + KeyRowLayout.padding * 2 + RailLayout.spacing : .zero
-    let room = height - toolsCard - KeyRowLayout.padding * 2
+    let room = max(height - toolsCard - KeyRowLayout.padding * 2, .zero)
     guard lines > .zero, CGFloat(count) * key > room else {
       return RailLines(line: key)
     }
@@ -28,12 +30,11 @@ extension KeyRowFit {
       return RailLines(line: room / CGFloat(count))
     }
     let across = room / least
-    let fits = max(Int(across.rounded(.down)), still + 1)
-    let shown = fits - still
-    // Too little room for even one line scrolling above More's: every line stands at the least, as tall as it must.
-    guard shown < lines else {
-      return RailLines(line: least)
+    let shown = Int(across.rounded(.down)) - still
+    guard shown >= 1 else {
+      // Not even one line and More's at a cell each: they share the room, the rest scrolling.
+      return lines == 1 ? RailLines(line: room / CGFloat(count)) : RailLines(line: room / CGFloat(1 + still), shown: 1)
     }
-    return RailLines(line: max(min(room / CGFloat(shown + still), key), least), shown: shown)
+    return RailLines(line: min(room / CGFloat(shown + still), key), shown: shown)
   }
 }
