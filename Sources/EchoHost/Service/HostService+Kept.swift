@@ -3,11 +3,10 @@ import EchoWire
 
 extension HostService {
   // A picture its session left running is kept a moment for the same viewer, unless sharing is stopping, the viewer
-  // was stopped or forgotten, or it can't be kept; whatever it took the place of, or whatever is still kept when its
-  // time runs out, stops. Asked again once it is ready to keep, as Stop, sharing turned off or a Forget meanwhile
-  // cleared what was kept already: then it stops instead.
-  func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool) async {
-    let revoked = revocations.count(of: key)
+  // was stopped, or forgotten since `revoked`, as it said hello, or it can't be kept; whatever it took the place of,
+  // or whatever is still kept when its time runs out, stops. Asked again once it is ready to keep, as Stop, sharing
+  // turned off or a Forget meanwhile cleared what was kept already: then it stops instead.
+  func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool, since revoked: Int) async {
     let allowed = await store.mac(with: key)?.mayConnectHere == true
     guard keeps(key, since: revoked), allowed, let keeping = capturing.keep else {
       await capturing.finish()

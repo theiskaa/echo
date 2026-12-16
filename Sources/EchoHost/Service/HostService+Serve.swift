@@ -30,6 +30,9 @@ extension HostService {
     // Whether the viewer was let in as a paired Mac, and how many asks of Tailscale had started as it was seated.
     let paired: Bool
     let asksBefore: Int
+    // How many times its key had been taken back here as it said hello: a Forget begun since keeps its picture from
+    // being kept as it ends.
+    let revocations: Int
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
     let ended: AsyncStream<Closing>
@@ -244,6 +247,7 @@ extension HostService {
       showingPointer: showingPointer,
       paired: guest.paired,
       asksBefore: tailnetAsks,
+      revocations: guest.revocations,
       posting: posting,
       ended: ended,
       soundGrant: soundGrant,
@@ -286,7 +290,7 @@ extension HostService {
   // What ties the session to this service: its end from here, what it reports, and its picture kept as it ends.
   private func ties(of seat: Seat) -> HostSession.Ties {
     let (number, key, showingPointer) = (seat.number, seat.link.peer, seat.showingPointer)
-    let (paired, asksBefore) = (seat.paired, seat.asksBefore)
+    let (paired, asksBefore, revocations) = (seat.paired, seat.asksBefore, seat.revocations)
     return HostSession.Ties(
       ended: seat.ended,
       after: seat.lettingGo.before.map { before in { @Sendable in await before.wait() } },
@@ -295,7 +299,7 @@ extension HostService {
           await capturing.finish()
           return
         }
-        await self.keep(capturing, for: key, showingPointer: showingPointer)
+        await self.keep(capturing, for: key, showingPointer: showingPointer, since: revocations)
       },
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
