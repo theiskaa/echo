@@ -1,0 +1,69 @@
+import CoreGraphics
+import EchoFront
+import EchoTestClock
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+/// Input the visit lets land nowhere, as in the moment between a new start and its first picture, leaves nothing on
+/// the stage as though the Mac had it: the Mac is told where the pointer is drawn again before the next gesture acts
+/// there, and the drawn pointer stays where the Mac's last went.
+@MainActor
+struct StageInputLandsTests {
+  private let picture = CGSize(width: 1000, height: 500)
+  private let landed = CGPoint(x: 100, y: 100)
+
+  @Test("in Trackpad mode a pointer put down where it landed nowhere is told again as the next scroll begins")
+  func scrollTellsTheMoveAgain() throws {
+    let (input, sent, lands) = Self.stage()
+    input.touchMode = .trackpad
+    scroll(input)
+    lands.record(false)
+    let hovered = CGPoint(x: 800, y: 400)
+    input.pointerPlaced(at: hovered, in: picture)
+    lands.record(true)
+    let before = sent.all.count
+    scroll(input)
+    let (x, y) = StagePointer.position(hovered, in: picture)
+    let began = Scroll(dx: 0, dy: -1_000, lines: false, phase: .began, momentum: .none)
+    let ended = Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none)
+    let told = InputMessage.pointer(try #require(Pointer(x: x, y: y, buttons: [])))
+    #expect(Array(sent.all.dropFirst(before)) == [told, .scroll(began), .scroll(ended)])
+  }
+
+  @Test("a tap that landed nowhere leaves the drawn pointer where the Mac's last went, for Trackpad mode")
+  func tapNowhereKeepsThePointer() {
+    let (input, _, lands) = Self.stage()
+    input.tap(Click.primary, at: CGPoint(x: 250, y: 400), in: picture, time: .zero)
+    lands.record(false)
+    input.tap(Click.primary, at: CGPoint(x: 700, y: 100), in: picture, time: .seconds(10))
+    input.touchMode = .trackpad
+    let point = input.pointerPoint(in: picture)
+    #expect(abs(point.x - 250) < 0.1 && abs(point.y - 400) < 0.1)
+  }
+
+  // Two fingers scroll a little where they landed, then lift.
+  private func scroll(_ input: StageInput) {
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
+    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+  }
+
+  // Input controlling Studio over a visit that lets what lands at a place through only while the last told says so,
+  // and what it sent.
+  private static func stage() -> (StageInput, Recorder<InputMessage>, Recorder<Bool>) {
+    let clipboard = MobileClipboard(.empty)
+    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
+    let sent = Recorder<InputMessage>()
+    let lands = Recorder<Bool>()
+    let visit = VisitInput(
+      clipboard: clipboard.reader(),
+      aim: { message in message.place == nil || lands.last != false ? message : nil },
+      send: { sent.record($0) }
+    )
+    input.begin(visit)
+    input.show(.controlling)
+    return (input, sent, lands)
+  }
+}

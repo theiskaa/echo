@@ -831,7 +831,9 @@ final class StageInput {
   }
 
   /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
-  /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``).
+  /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``). Only one the visit
+  /// lets go is noted as gone: after one that went nowhere, the Mac is told where the pointer is again before the next
+  /// gesture acts there.
   func send(_ message: InputMessage?) {
     guard controlling, let message, practice.passes(message, practising: practising),
       let message = fence.admit(message)
@@ -842,8 +844,11 @@ final class StageInput {
     case .pointer: break
     default: keys.endDelete()
     }
+    guard visit?.input(message) == true else {
+      touch.pointerTold = false
+      return
+    }
     noted(message)
-    visit?.input(message)
   }
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and

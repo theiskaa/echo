@@ -80,11 +80,15 @@ package final class VisitInput {
   /// Sends a message, after a paste being read. A let go given here goes at once, whatever ``LetGoRule`` says, as a
   /// front end lets go of what may be held there while control goes on; the ⌘V being read, with the input behind it,
   /// never goes, nor one waiting for a late paste: nothing stays held there and nothing reaches a later session.
-  package func input(_ message: InputMessage) {
+  ///
+  /// - Parameter message: The message.
+  /// - Returns: Whether it goes, now or after the paste: false for one that lands nowhere.
+  @discardableResult
+  package func input(_ message: InputMessage) -> Bool {
     // The up of a V whose paste sent nothing goes nowhere, as its down never went.
     if case .key(let key) = message, !key.down, key.code == unsentPaste {
       unsentPaste = nil
-      return
+      return false
     }
     guard case .letGo = message else {
       if Self.movesOn(message) {
@@ -93,7 +97,7 @@ package final class VisitInput {
       // Aimed as it comes, so what waits behind a paste keeps the picture it was made on; only what goes counts as
       // sent.
       guard let aimed = aim(message) else {
-        return
+        return false
       }
       rule.sent()
       if waiting == nil {
@@ -101,9 +105,10 @@ package final class VisitInput {
       } else {
         waiting?.append(.input(aimed))
       }
-      return
+      return true
     }
     letGo()
+    return true
   }
 
   /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,
