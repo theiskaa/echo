@@ -41,30 +41,38 @@ struct SoundSpeakerBuffersTests {
     #expect(try engine.renderOffline(AVAudioFrameCount(frames), to: buffer) == .success)
     #expect(Int(buffer.frameLength) == frames)
     let planes = try #require(buffer.floatChannelData)
-    return (0..<channels).map { channel in
-      (0..<frames).map { planes[channel][$0] }
+    let channelIndices = 0..<channels
+    let frameIndices = 0..<frames
+    return channelIndices.map { channel in
+      frameIndices.map { planes[channel][$0] }
     }
+  }
+
+  // The first `frames` counting numbers, each times `scale`, as the feed hands them over.
+  private static func ramp(_ frames: Int, by scale: Float = 1) -> [Float] {
+    let numbers = 1...frames
+    return numbers.map { scale * Float($0) }
   }
 
   @Test("a mono speaker plays each frame the feed hands it once, in order")
   func mono() throws {
     let planes = try Self.render(channels: 1, frames: 480)
-    #expect(planes == [(1...480).map(Float.init)])
+    #expect(planes == [Self.ramp(480)])
   }
 
   @Test("a stereo speaker plays the left channel on its first plane and the right on its second")
   func stereo() throws {
     let planes = try Self.render(channels: 2, frames: 480)
-    #expect(planes[0] == (1...480).map(Float.init))
-    #expect(planes[1] == (1...480).map { -2 * Float($0) })
+    #expect(planes[0] == Self.ramp(480))
+    #expect(planes[1] == Self.ramp(480, by: -2))
   }
 
   @Test("a speaker asking for more than one pull holds gets every frame, stretch after stretch")
   func inStretches() throws {
     let frames = SoundFeed.mostFrames + 904
     let planes = try Self.render(channels: 2, frames: frames)
-    #expect(planes[0] == (1...frames).map(Float.init))
-    #expect(planes[1] == (1...frames).map { -2 * Float($0) })
+    #expect(planes[0] == Self.ramp(frames))
+    #expect(planes[1] == Self.ramp(frames, by: -2))
   }
 
   @Test("silence from the feed plays as silence")
