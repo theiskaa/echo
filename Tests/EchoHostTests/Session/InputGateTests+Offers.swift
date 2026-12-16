@@ -61,7 +61,7 @@ extension InputGateTests {
     let gate = InputGate(true)
     #expect(gate.isOpen)
     gate.close()
-    #expect(!gate.isOpen)
+    #expect(!gate.isOpen && gate.isShut && !gate.isWithdrawn)
     #expect(gate.mayControl && gate.sendGoes(since: gate.stops))
   }
 }

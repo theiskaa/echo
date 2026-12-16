@@ -127,6 +127,11 @@ final class InputGate: Sendable {
     state.withLock { $0.withdrawn }
   }
 
+  /// Whether the session was ended from this Mac, or handed over, or its tasks are ending.
+  var isShut: Bool {
+    state.withLock { $0.withdrawn || $0.closed }
+  }
+
   /// Withdraws it for the rest of the session: nothing more is posted, whatever Accessibility says.
   func withdraw() {
     let stopped = state.withLock { state in
