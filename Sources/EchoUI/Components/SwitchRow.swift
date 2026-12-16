@@ -11,6 +11,7 @@ struct SwitchRow: View {
         .toggleStyle(.switch)
         .controlSize(.small)
         .labelsHidden()
+        .disabled(!row.isEnabled)
     }
   }
 }

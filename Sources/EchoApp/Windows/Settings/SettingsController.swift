@@ -290,6 +290,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       openAtLoginWaits: handler.loginItem.waits,
       problem: echo.problem,
       reopening: echo.reopening,
+      handingOver: echo.handingOver,
       version: (handler.configuration.version, handler.configuration.build),
       updates: handler.configuration.updateSource != nil,
       macOS: handler.configuration.macOS,

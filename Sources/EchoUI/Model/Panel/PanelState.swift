@@ -8,6 +8,8 @@ public struct PanelState: Equatable, Sendable {
   public var shareDetail: String
   /// Whether this Mac is shared.
   public var isSharing: Bool
+  /// Whether the person may switch sharing now: not while an update hands it over.
+  public var canShare: Bool
   /// A problem with a way forward, such as sharing failing to start, if any.
   public var callout: PanelCallout?
   /// A problem with no button, such as this Mac's key failing to read, said in one line.
@@ -72,9 +74,11 @@ public struct PanelState: Equatable, Sendable {
     quit: String,
     quitKeys: String,
     quitKey: KeyEquivalent,
-    pairCode: String? = nil
+    pairCode: String? = nil,
+    canShare: Bool = true
   ) {
     self.pairCode = pairCode
+    self.canShare = canShare
     self.shareTitle = shareTitle
     self.shareDetail = shareDetail
     self.isSharing = isSharing

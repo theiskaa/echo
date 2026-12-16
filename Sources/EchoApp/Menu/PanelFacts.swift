@@ -25,4 +25,6 @@ struct PanelFacts {
   var looks = MacLooks()
   /// The time now, for when the Mac using this one came in if not known.
   var now: Date
+  /// Whether an install holds the sharing switch as it hands sharing over.
+  var handingOver = false
 }

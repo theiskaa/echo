@@ -56,7 +56,8 @@ extension EchoController {
         looking: isLooking,
         visiting: viewer?.visit.visiting,
         looks: looks,
-        now: now()
+        now: now(),
+        handingOver: handingOver
       )
     )
   }

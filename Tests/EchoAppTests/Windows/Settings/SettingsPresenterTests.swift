@@ -52,25 +52,25 @@ struct SettingsPresenterTests {
   private func sharing(
     problem: Problem? = nil,
     openAtLoginFailed: Bool = false,
-    openAtLoginWaits: Bool = false
+    openAtLoginWaits: Bool = false,
+    handingOver: Bool = false
   ) -> SharingPageState {
-    SettingsPresenter.sharingPage(
-      SettingsFacts(
-        sharing: true,
-        name: "Home",
-        macs: [],
-        preferences: preferences,
-        permissions: [:],
-        openAtLogin: false,
-        openAtLoginFailed: openAtLoginFailed,
-        openAtLoginWaits: openAtLoginWaits,
-        problem: problem,
-        version: ("1.0", "1"),
-        updates: false,
-        macOS: macOS
-      ),
-      editing: nil
+    var facts = SettingsFacts(
+      sharing: true,
+      name: "Home",
+      macs: [],
+      preferences: preferences,
+      permissions: [:],
+      openAtLogin: false,
+      openAtLoginFailed: openAtLoginFailed,
+      openAtLoginWaits: openAtLoginWaits,
+      problem: problem,
+      version: ("1.0", "1"),
+      updates: false,
+      macOS: macOS
     )
+    facts.handingOver = handingOver
+    return SettingsPresenter.sharingPage(facts, editing: nil)
   }
 
   private func keyboard(
@@ -89,6 +89,15 @@ struct SettingsPresenterTests {
       accessibility: accessibility,
       macOS: macOS ?? self.macOS
     )
+  }
+
+  @Test("while an install hands sharing over, Settings' switch can't be changed and says Echo is updating")
+  func handingOver() {
+    #expect(sharing().share.isEnabled)
+    let share = sharing(handingOver: true).share
+    #expect(!share.isEnabled)
+    #expect(share.isOn)
+    #expect(share.detail == UpdateWords.reopening)
   }
 
   @Test(

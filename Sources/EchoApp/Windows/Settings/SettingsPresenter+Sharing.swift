@@ -22,10 +22,11 @@ extension SettingsPresenter {
       sharingTitle: SettingsWords.sharing,
       share: SwitchRowState(
         title: SettingLabelWords.shareThisMac,
-        detail: SettingsWords.shareDetail,
+        detail: facts.handingOver ? UpdateWords.reopening : SettingsWords.shareDetail,
         isOn: facts.sharing,
         symbol: "rectangle.on.rectangle",
-        tint: .green
+        tint: .green,
+        isEnabled: !facts.handingOver
       ),
       shareProblem: shareProblem(facts.problem),
       newMacs: NewMacsRowState(

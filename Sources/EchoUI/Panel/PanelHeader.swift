@@ -5,6 +5,7 @@ struct PanelHeader: View {
   let title: String
   let detail: String
   let isOn: Bool
+  let isEnabled: Bool
   let share: (Bool) -> Void
 
   var body: some View {
@@ -21,6 +22,7 @@ struct PanelHeader: View {
         .toggleStyle(.switch)
         .controlSize(.small)
         .labelsHidden()
+        .disabled(!isEnabled)
     }
     .padding(.vertical, PanelLayout.headerPadding)
     .padding(.horizontal, PanelLayout.rowPadding)
@@ -30,7 +32,7 @@ struct PanelHeader: View {
 #if DEBUG
   #Preview("On") {
     let panel = PreviewStates.panelInUse
-    PanelHeader(title: panel.shareTitle, detail: panel.shareDetail, isOn: panel.isSharing) { _ in }
+    PanelHeader(title: panel.shareTitle, detail: panel.shareDetail, isOn: panel.isSharing, isEnabled: true) { _ in }
       .frame(width: PanelLayout.width)
   }
 #endif

@@ -79,7 +79,12 @@ public struct PanelView: View {
   // Sharing and its switch, then what stands under them while there is something to say: a callout, a problem's line
   // and the person here.
   @ViewBuilder private var sharing: some View {
-    PanelHeader(title: state.shareTitle, detail: state.shareDetail, isOn: state.isSharing) {
+    PanelHeader(
+      title: state.shareTitle,
+      detail: state.shareDetail,
+      isOn: state.isSharing,
+      isEnabled: state.canShare
+    ) {
       send(.share($0))
     }
     if let callout = state.callout {
