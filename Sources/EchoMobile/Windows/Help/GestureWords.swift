@@ -74,12 +74,12 @@ nonisolated enum GestureWords {
   )
   static let trackpad = String(
     localized: """
-      In Trackpad mode, a finger on the pad moves the pointer and a tap only clicks. On iPhone the picture works \
-      like the pad; on iPad, a touch on the picture puts the pointer there
+      In Trackpad mode, a finger on the pad moves the pointer and a tap only clicks. On iPhone, and on iPad held \
+      sideways, the picture works like the pad; on an upright iPad, a touch on the picture puts the pointer there
       """,
     comment: """
       Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks; the picture \
-      is part of the pad on a phone, and places the pointer on an iPad
+      is part of the pad on a phone and on an iPad held sideways, and places the pointer on an upright iPad
       """
   )
   static let notOnGlass = String(

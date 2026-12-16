@@ -32,12 +32,12 @@ struct GestureListPresenterTests {
     #expect(GestureWords.tapDrag.contains("Lift and touch again within a moment"))
   }
 
-  @Test("Help › Gestures says the picture works like the pad on iPhone and puts the pointer there on iPad")
+  @Test("Help › Gestures says the picture is the pad on iPhone and a sideways iPad, and places on an upright one")
   func pictureByDevice() {
     let lines = GestureListPresenter.state(KeyboardChoice()).lines
     let words = lines.map(\.words)
     #expect(words.contains(GestureWords.trackpad))
-    #expect(GestureWords.trackpad.contains("On iPhone the picture works like the pad"))
-    #expect(GestureWords.trackpad.contains("on iPad, a touch on the picture puts the pointer there"))
+    #expect(GestureWords.trackpad.contains("On iPhone, and on iPad held sideways, the picture works like the pad"))
+    #expect(GestureWords.trackpad.contains("on an upright iPad, a touch on the picture puts the pointer there"))
   }
 }
