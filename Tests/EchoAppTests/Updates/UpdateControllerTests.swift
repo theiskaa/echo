@@ -316,27 +316,20 @@ final class UpdateControllerTests {
     sessions.present = false
     sessions.sharing = true
     sessions.untouched = SelfUpdateRule.untouched - .seconds(60)
-    let (waits, waited) = AsyncStream<Duration>.makeStream()
-    let (steps, step) = AsyncStream<Void>.makeStream()
-    let clock = AppClock(
-      now: { Date(timeIntervalSinceReferenceDate: 1_000_000) },
-      pause: { duration in
-        waited.yield(duration)
-        for await _ in steps { return }
-      }
-    )
+    let pauses = HeldPauses()
+    let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
     await update(card)
-    var asked = waits.makeAsyncIterator()
-    #expect(await asked.next() == .seconds(60))
+    await eventually { pauses.holding(.seconds(60)) == 1 }
     #expect(card.phase == .waiting)
     #expect(sessions.closes == 0)
     sessions.untouched = SelfUpdateRule.untouched
-    step.yield()
+    pauses.end(.seconds(60))
     await eventually { installed == 1 }
-    step.finish()
+    card.dismiss()
+    pauses.cancelAll()
   }
 
   @Test("with automatic updates off, a shared Mac waits for the person, and turning them on installs at once")
