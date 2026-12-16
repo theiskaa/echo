@@ -10,7 +10,7 @@ enum DragGate {
   ///
   /// - Parameters:
   ///   - named: What the drag pasteboard names now.
-  ///   - pressed: Its change count at the viewer's press, as ``DragPress`` keeps it; nil when there is none.
+  ///   - pressed: Its change count as the viewer's press went down, as ``HeldPress`` keeps it; nil when there is none.
   ///   - mayControl: Whether the viewer may control this Mac now: never after the session was ended from here.
   ///   - locked: Whether the screen is locked.
   /// - Returns: The files, 1 to ``DragOffered/mostItems``; nil to say nothing.

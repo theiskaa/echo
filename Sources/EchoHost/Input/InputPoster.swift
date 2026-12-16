@@ -34,6 +34,8 @@ actor InputPoster {
   private let send: @Sendable (CGEvent) -> Void
   private let elapsed: @Sendable () -> Duration
   private let bounds: @Sendable (UInt32) -> CGRect
+  private let dragCount: @Sendable () async -> Int
+  private let exited: @Sendable (HeldPress?) -> Void
   private var spacing = RepeatSpacing()
   private var state = InputState()
   private var display: UInt32 = 0
@@ -46,9 +48,9 @@ actor InputPoster {
   private var aim: (x: UInt16, y: UInt16)?
   private var remainder: (x: Double, y: Double) = (0, 0)
   private var scrolls = ScrollSequences()
-  // How many primary presses were taken off the queue, and the number of the one posted and still held.
+  // How many primary presses were taken off the queue, and the one posted and still held.
   private var presses = 0
-  private let pressing = Mutex<Int?>(nil)
+  private let pressing = Mutex<HeldPress?>(nil)
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -61,6 +63,9 @@ actor InputPoster {
   ///     whether the place there took them.
   ///   - clock: What repeats are spaced on.
   ///   - bounds: Where a display is now, in global points; empty for one that isn't there.
+  ///   - dragCount: The drag pasteboard's change count now, read just before each primary press is posted.
+  ///   - exited: Told, in turn with the input before it, each time the viewer carried its pointer out of the picture:
+  ///     the press posted and still held then; nil when none is.
   ///   - send: Posts one event: to the session event tap.
   init?(
     clipboard: Clipboard,
@@ -70,6 +75,8 @@ actor InputPoster {
     dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool,
     clock: any Clock<Duration> = ContinuousClock(),
     bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
+    dragCount: @escaping @Sendable () async -> Int = { 0 },
+    exited: @escaping @Sendable (HeldPress?) -> Void = { _ in },
     send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
   ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
@@ -84,6 +91,8 @@ actor InputPoster {
     self.dropping = dropping
     elapsed = clock.elapsed()
     self.bounds = bounds
+    self.dragCount = dragCount
+    self.exited = exited
     self.send = send
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
@@ -101,9 +110,9 @@ actor InputPoster {
   }
 
   /// The viewer's primary press posted here and still held, numbered by every primary press taken off the queue, from
-  /// 1; nil when none is: one refused, let go of, or released here as the display shown changed, the screen locked or
-  /// everything was let go.
-  nonisolated var pressed: Int? {
+  /// 1, with the drag pasteboard's count as it went down; nil when none is: one refused, let go of, or released here as
+  /// the display shown changed, the screen locked or everything was let go.
+  nonisolated var pressed: HeldPress? {
     pressing.withLock { $0 }
   }
 
@@ -194,7 +203,8 @@ actor InputPoster {
   private func run(_ order: Order) async {
     switch order {
     case .post(let message, let ticket):
-      if case .click(let click) = message, click.button == Click.primary, click.down {
+      let press = Self.primaryDown(message)
+      if press {
         presses += 1
       }
       guard !locked else {
@@ -212,8 +222,21 @@ actor InputPoster {
         await clipboard.write(text)
       case .systemAction(let request):
         await carryOut(request.action, ticket)
+      case .draggedOut:
+        // In turn: the press and the moves before it went, or didn't, by now.
+        exited(pressing.withLock { $0 })
       default:
-        deliver(message)
+        guard press else {
+          deliver(message)
+          return
+        }
+        // Read just before the press goes, after everything before it, so a drag that came and went meanwhile is
+        // never taken for one begun under it; asked again after the read.
+        let count = await dragCount()
+        if let ticket, !goes(ticket) {
+          return
+        }
+        deliver(message, pressCount: count)
       }
     case .pace(let pace):
       spacing.pace = pace
@@ -325,7 +348,16 @@ actor InputPoster {
     }
   }
 
-  private func deliver(_ message: InputMessage) {
+  // Whether a message is the primary button going down.
+  private static func primaryDown(_ message: InputMessage) -> Bool {
+    guard case .click(let click) = message else {
+      return false
+    }
+    return click.button == Click.primary && click.down
+  }
+
+  // Posts a message; a primary press with the drag pasteboard's count read just before it.
+  private func deliver(_ message: InputMessage, pressCount: Int? = nil) {
     let bounds = bounds(display)
     let event: CGEvent?
     switch message {
@@ -365,7 +397,8 @@ actor InputPoster {
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
       if click.button == Click.primary {
-        pressing.withLock { $0 = click.down && event != nil ? presses : nil }
+        let held = click.down && event != nil ? pressCount.map { HeldPress(number: presses, count: $0) } : nil
+        pressing.withLock { $0 = held }
       }
     case .scroll(let scroll):
       guard scrolls.admits(scroll) else {

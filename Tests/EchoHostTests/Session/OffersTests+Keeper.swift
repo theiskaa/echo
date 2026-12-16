@@ -94,7 +94,7 @@ extension OffersTests {
   }
 
   // A session on `host` whose fetches `fetches` holds; never run.
-  private static func made(_ host: Link, fetches: HeldTransfers<Offered>) -> HostSession {
+  static func made(_ host: Link, fetches: HeldTransfers<Offered>) -> HostSession {
     HostSession(
       link: host,
       capturing: FakeScreen().capturing,

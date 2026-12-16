@@ -37,7 +37,9 @@ final class FakeHands: Sendable {
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
   /// The primary presses posted, counted in turn; the one posted and still held; and whether presses are refused, as
   /// the poster refuses one aimed at a place gone.
-  let press = Mutex((taken: 0, held: Int?.none, refuses: false))
+  let press = Mutex((taken: 0, held: HeldPress?.none, refuses: false))
+  /// Run once, at the next look at what the drag pasteboard names, then forgotten.
+  let atNextLook = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
@@ -58,6 +60,8 @@ final class FakeHands: Sendable {
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
   private let refusals: AsyncStream<SystemAction>
+  private let exited: AsyncStream<HeldPress?>.Continuation
+  private let exits: AsyncStream<HeldPress?>
   /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
   let lockState = Mutex((locked: false, locks: 0))
   /// How many times letting go began.
@@ -85,6 +89,7 @@ final class FakeHands: Sendable {
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
+    (exits, exited) = AsyncStream.makeStream()
   }
 
   /// How many lettings go wait, held, for ``letFinish()``.
@@ -113,18 +118,27 @@ final class FakeHands: Sendable {
     Posting(
       post: { message in
         self.posted.withLock { $0.append(message) }
-        self.press.withLock { press in
+        // The drag pasteboard's count is read as a press goes down, and an exit is handed on with the press held, in
+        // turn, as the poster does.
+        let count = Self.isPress(message) ? self.dragCount() : 0
+        let exit = self.press.withLock { press -> HeldPress?? in
           switch message {
           case .click(let click) where click.button == Click.primary && click.down:
             press.taken += 1
-            press.held = press.refuses ? press.held : press.taken
+            press.held = press.refuses ? press.held : HeldPress(number: press.taken, count: count)
           case .click(let click) where click.button == Click.primary:
             press.held = nil
           case .letGo:
             press.held = nil
+          case .draggedOut:
+            return .some(press.held)
           default:
             break
           }
+          return nil
+        }
+        if let exit {
+          self.exited.yield(exit)
         }
       },
       show: { display, place in
@@ -164,11 +178,15 @@ final class FakeHands: Sendable {
         return self.takesPastes.withLock { $0 }
       },
       drags: DragLook(
-        count: {
-          self.dragCounts.withLock { $0 += 1 }
-          return self.drag.withLock { $0.count }
-        },
-        named: { self.drag.withLock { $0 } }
+        count: { self.dragCount() },
+        named: {
+          let look = self.atNextLook.withLock { look in
+            defer { look = nil }
+            return look
+          }
+          look?()
+          return self.drag.withLock { $0 }
+        }
       ),
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
@@ -193,6 +211,7 @@ final class FakeHands: Sendable {
       focuses: focuses,
       refusals: refusals,
       pressed: { self.press.withLock { $0.held } },
+      exits: exits,
       lockState: { self.lockState.withLock { $0 } },
       lockNotice: { self.told.withLock { $0 } },
       cut: {
@@ -223,8 +242,23 @@ final class FakeHands: Sendable {
         self.cleanups.withLock { $0 += 1 }
         self.watchesFocus.withLock { $0 = false }
         self.report.finish()
+        self.exited.finish()
       }
     )
+  }
+
+  // The drag pasteboard's count now, counting the read.
+  @Sendable private func dragCount() -> Int {
+    dragCounts.withLock { $0 += 1 }
+    return drag.withLock { $0.count }
+  }
+
+  // Whether a message is the primary button going down.
+  private static func isPress(_ message: InputMessage) -> Bool {
+    guard case .click(let click) = message else {
+      return false
+    }
+    return click.button == Click.primary && click.down
   }
 
   /// Lets go of the press held, as the poster does itself as the display shown changes.
