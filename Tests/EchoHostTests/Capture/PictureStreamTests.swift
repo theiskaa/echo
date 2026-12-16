@@ -449,7 +449,8 @@ struct PictureStreamTests {
   @Test("a start that waited on the displays while a newer one ran gives way to it, and the newer stream goes on")
   func overlappingStarts() async throws {
     let picture = picture()
-    var frames = picture.attach().frames.makeAsyncIterator()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
     streams.hold(.list)
     async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
     let list = await streams.waiting(.list)
