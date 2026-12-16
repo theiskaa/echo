@@ -133,9 +133,10 @@ extension ArrivalsTests {
     #expect(try await session(drops: drops, landing: landing) { try await Self.cutDrop($0, $1) } == .cut)
     let before = Ending()
     defer { before.finish() }
-    let resumed = try await session(drops: drops, landing: landing, after: { await before.wait() }) { viewer, _ in
+    let resuming: @Sendable (Link, @escaping @Sendable () -> Void) async throws -> FileEnd = { viewer, _ in
       try await Self.resumeDrop(viewer)
     }
+    let resumed = try await session(drops: drops, landing: landing, after: { await before.wait() }, resuming)
     guard case .landed = resumed else {
       Issue.record("the drop wasn't taken up: \(resumed)")
       return

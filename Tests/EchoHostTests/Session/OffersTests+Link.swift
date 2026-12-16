@@ -133,9 +133,10 @@ extension OffersTests {
   func resumedWhileLettingGo() async throws {
     let before = Ending()
     defer { before.finish() }
-    try await resumed(after: { await before.wait() }) { viewer, _ in
+    let ending: @Sendable (Link, AsyncStream<Closing>.Continuation) async throws -> Void = { viewer, _ in
       try await viewer.control.send(.notice(.ended))
     }
+    try await resumed(after: { await before.wait() }, ending: ending)
   }
 
   // A fetch the first session sends until the viewer took part of it and the sender waits out its pace, when `ending`
