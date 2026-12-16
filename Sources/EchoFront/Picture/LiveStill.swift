@@ -6,14 +6,15 @@ import VideoToolbox
 
 /// The small still of the open visit's picture, on the home's card on iOS and on the open Mac's page on a Mac: the
 /// picture last drawn (``DrawnPicture``), scaled down to fill its tile's pixels off the main actor and outside the lock
-/// the render queue takes, in a layer of its own, which each front end's view hosts. One is made as it is first wanted and again at each beat, and only
-/// when a new picture was drawn since the last, so a Mac whose screen is still costs nothing; nothing is timed while
-/// none is wanted. It holds only the small one, in its layer alone: nothing of it is ever written to a file, a cache,
-/// the pasteboard or the preferences. As the scene hides, its layer is emptied in the call that hides the stage's,
-/// before the system takes the app's snapshot, and stays empty until the scene is back; one being made meanwhile is
-/// dropped. It goes as the visit ends and as another display shows, and is made only of pictures of the generation
-/// the stage shows, so a picture of the display or the visit before, drawn late, never comes back; where the picture's
-/// layer shows every generation as it comes, as a Mac's does, of whichever was drawn last.
+/// the render queue takes, in a layer of its own, which each front end's view hosts. One is made as it is first wanted
+/// and again at each beat, and only when a new picture was drawn since the last, so a Mac whose screen is still costs
+/// nothing; nothing is timed while none is wanted. It holds only the small one, in its layer alone: nothing of it is
+/// ever written to a file, a cache, the pasteboard or the preferences. As the scene hides, its layer is emptied in the
+/// call that hides the stage's, before the system takes the app's snapshot, and stays empty until the scene is back;
+/// one being made meanwhile is dropped. It goes as the visit ends and as another display shows, and is made only of
+/// pictures of the generation the stage shows, so a picture of the display or the visit before, drawn late, never
+/// comes back; where the picture's layer shows every generation as it comes, as a Mac's does, of whichever was drawn
+/// last.
 @MainActor
 package final class LiveStill {
   // The generations a still is made of: the one the stage shows, or every one, as the picture's layer shows them.

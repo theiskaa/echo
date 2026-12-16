@@ -541,7 +541,9 @@ struct MainPresenterTests {
     let (mac, paired) = openedIsswork
     let facts = facts(macs: [mac], openedHere: paired, visiting: "isswork", visit: shown(onStage: false))
     var state = MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false)))
-    state.stage = openPage(facts).map(StageState.mac) ?? .picture
+    if let page = openPage(facts) {
+      state.stage = .mac(page)
+    }
     return state
   }
 

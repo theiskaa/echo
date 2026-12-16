@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import EchoUI
   import EchoWire
   import UIKit

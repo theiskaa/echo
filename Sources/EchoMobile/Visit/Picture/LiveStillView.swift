@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import SwiftUI
 
   /// The home's card's view of the open visit's still (``LiveStill``): it hosts the still's layer over the picture's

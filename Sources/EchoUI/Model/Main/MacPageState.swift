@@ -1,5 +1,5 @@
-/// A Mac's page in the card: the Mac drawn large with its state on its corner, or the open Mac's still, its name, how it
-/// is reached, the button that opens it, a note under it, its facts and Forget….
+/// A Mac's page in the card: the Mac drawn large with its state on its corner, or the open Mac's still, its name, how
+/// it is reached, the button that opens it, a note under it, its facts and Forget….
 public struct MacPageState: Equatable, Sendable {
   /// Its id, which Open sends.
   public var id: String
