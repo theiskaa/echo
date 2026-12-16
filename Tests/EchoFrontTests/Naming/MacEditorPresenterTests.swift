@@ -21,7 +21,7 @@ struct MacEditorPresenterTests {
 
   @Test("another Mac's name is only this Mac's, and anything chosen can be reset")
   func otherMac() {
-    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "isswork", look: MacLook(icon: .display))
+    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "Office", look: MacLook(icon: .display))
     let state = MacEditorPresenter.state(edit, target: .mac("a"), here: .mac)
     #expect(state.note == "Only this Mac uses this name.")
     #expect(state.canReset)
@@ -52,7 +52,7 @@ struct MacEditorPresenterTests {
 
   @Test("on an iPad a Mac's name is only this iPad's")
   func onAnIPad() {
-    let edit = MacEdit(.other(id: "a"), place: .onPage, own: "isswork", look: MacLook())
+    let edit = MacEdit(.other(id: "a"), place: .onPage, own: "Office", look: MacLook())
     let state = MacEditorPresenter.state(edit, target: .mac("a"), here: .iPad)
     #expect(state.note == "Only this iPad uses this name.")
   }

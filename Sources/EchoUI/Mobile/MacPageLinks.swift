@@ -39,7 +39,7 @@ struct MacPageLinks: View {
 #if DEBUG
   #Preview("Rename… and Forget, light and dark") {
     LightAndDark {
-      MacPageLinks(links: PreviewStates.macLinks, id: "isswork", editor: nil) { _ in }
+      MacPageLinks(links: PreviewStates.macLinks, id: "Office", editor: nil) { _ in }
         .padding()
         .background(Palette.listGround)
     }

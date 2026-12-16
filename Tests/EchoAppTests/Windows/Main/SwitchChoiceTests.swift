@@ -8,12 +8,12 @@ import Testing
 struct SwitchChoiceTests {
   private func visit(letIn: Bool, ended: Bool = false) -> VisitShown {
     VisitShown(
-      address: "isswork",
-      choiceID: "isswork",
+      address: "Office",
+      choiceID: "Office",
       serial: 1,
       chrome: ViewerPresenter.chrome(
         ChromeFacts(
-          macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+          macs: VisitMacs(own: "Office", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
           phase: .connecting,
           mode: .watching,
           scale: .fit,
@@ -55,7 +55,7 @@ struct SwitchChoiceTests {
 
   @Test("picking the Mac open does nothing, nor Add a Mac while a Mac let us in")
   func stays() {
-    #expect(SwitchChoice.of(.mac(choiceID: "isswork"), isVisited: true, visit: visit(letIn: true)) == .stay)
+    #expect(SwitchChoice.of(.mac(choiceID: "Office"), isVisited: true, visit: visit(letIn: true)) == .stay)
     #expect(SwitchChoice.of(.add, isVisited: false, visit: visit(letIn: true)) == .stay)
   }
 }

@@ -1,6 +1,6 @@
 /// The question asked before leaving the Mac shown for another.
 public struct SwitchPromptState: Equatable, Sendable {
-  /// "Leave Studio for isswork?".
+  /// "Leave Studio for Office?".
   public var title: String
   /// "One Mac at a time: Studio is told you left.".
   public var line: String

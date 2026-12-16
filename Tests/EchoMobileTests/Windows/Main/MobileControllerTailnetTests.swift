@@ -62,7 +62,7 @@ struct MobileControllerTailnetTests {
   @Test("a forgotten Mac takes its list with it, and another Mac's stays")
   func forgottenTakesItsList() async throws {
     let kept = MobilePreferences(suite.defaults, kind: .iPhone)
-    kept.tailnets.heard([try mac("isswork", 2)], from: studio.key, at: .now)
+    kept.tailnets.heard([try mac("Office", 2)], from: studio.key, at: .now)
     kept.tailnets.heard([try mac("desk", 3)], from: work.key, at: .now)
     let controller = try await controller(paired: [work, studio])
     controller.enter(.active)
@@ -79,7 +79,7 @@ struct MobileControllerTailnetTests {
   @Test("with no tunnel up, no tailnet address is dialed, kept or a paired Mac's, while this network's Macs still are")
   func onlyWithTunnel() async throws {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
-    preferences.tailnets.heard([try mac("isswork", 2)], from: work.key, at: .now)
+    preferences.tailnets.heard([try mac("Office", 2)], from: work.key, at: .now)
     let atRoute = PairedMac(name: "Studio", address: "100.64.0.3", key: studio.key, mayConnectHere: false)
     let asked = Recorder<String>()
     let controller = try await controller(
@@ -94,21 +94,21 @@ struct MobileControllerTailnetTests {
     await eventually { asked.all.contains("Work.local") }
     await settle()
     #expect(asked.all == ["Work.local"])
-    #expect(!controller.state.home.everyMac.contains { $0.summary.name == "isswork" })
+    #expect(!controller.state.home.everyMac.contains { $0.summary.name == "Office" })
   }
 
   @Test("a kept tailnet Mac that answers is listed nearby, not paired, with Pair")
   func keptMacListed() async throws {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
-    preferences.tailnets.heard([try mac("isswork", 2)], from: work.key, at: .now)
-    let isswork = KeyHash.sample("isswork")
+    preferences.tailnets.heard([try mac("Office", 2)], from: work.key, at: .now)
+    let office = KeyHash.sample("Office")
     let controller = try await controller(
       paired: [work],
-      ask: { address, _, _ in address == "100.64.0.2" ? .sharing(isswork) : .noAnswer }
+      ask: { address, _, _ in address == "100.64.0.2" ? .sharing(office) : .noAnswer }
     )
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 2 }
-    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "isswork" })
+    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "Office" })
     #expect(row.summary.line == "Not paired")
   }
 
@@ -127,7 +127,7 @@ struct MobileControllerTailnetTests {
 
   @Test("a Mac paired just now hands over its tailnet's Macs, kept and listed with Pair while the visit goes on")
   func listedDuringVisit() async throws {
-    let isswork = KeyHash.sample("isswork")
+    let office = KeyHash.sample("Office")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }
     let controller = try await controller(
@@ -136,7 +136,7 @@ struct MobileControllerTailnetTests {
       ask: { [studio] address, _, _ in
         switch address {
         case "Studio.local": .sharing(studio.key)
-        case "100.64.0.2": .sharing(isswork)
+        case "100.64.0.2": .sharing(office)
         default: .noAnswer
         }
       },
@@ -156,15 +156,15 @@ struct MobileControllerTailnetTests {
       }
     }
     try await host.control.send(.routes(Routes(firstOf: [try mac("studio", 1).route])))
-    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("isswork", 2)])))
-    await eventually { controller.state.home.everyMac.contains { $0.summary.name == "isswork" } }
-    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "isswork" })
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("Office", 2)])))
+    await eventually { controller.state.home.everyMac.contains { $0.summary.name == "Office" } }
+    let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "Office" })
     #expect(row.summary.line == "Not paired")
     #expect(row.action == .pair(MobileWords.pair, opens: true))
     #expect(controller.stage?.visit.shown?.ended == false)
     let stored = MobilePreferences(suite.defaults, kind: .iPhone)
     let kept = stored.tailnets.macs(at: .now)
-    #expect(kept.map(\.name) == ["isswork"])
+    #expect(kept.map(\.name) == ["Office"])
   }
 
   @Test("a list a paired Mac hands over in place of its last takes the old one's waiting Macs off the look under way")
@@ -221,14 +221,14 @@ struct MobileControllerTailnetTests {
   @Test("forgetting a Mac takes the Macs only its list had off the list at once, with no look to wait for")
   func forgottenRowsGo() async throws {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
-    preferences.tailnets.heard([try mac("isswork", 2)], from: studio.key, at: .now)
-    let isswork = KeyHash.sample("isswork")
+    preferences.tailnets.heard([try mac("Office", 2)], from: studio.key, at: .now)
+    let office = KeyHash.sample("Office")
     let asks = Recorder<String>()
     let controller = try await controller(
       paired: [work, studio],
       ask: { address, _, _ in
         asks.record(address)
-        return address == "100.64.0.2" ? .sharing(isswork) : .noAnswer
+        return address == "100.64.0.2" ? .sharing(office) : .noAnswer
       }
     )
     controller.enter(.active)

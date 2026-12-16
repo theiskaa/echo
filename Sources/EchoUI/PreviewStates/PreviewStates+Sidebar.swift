@@ -22,11 +22,11 @@
       return row
     }
 
-    /// isswork controlling this Mac.
+    /// Office controlling this Mac.
     static var thisMacUsed: ThisMacState {
       var row = thisMacShared
       row.person = PanelPerson(
-        name: "isswork",
+        name: "Office",
         symbol: "laptopcomputer",
         detail: "Controlling · since 20:47",
         stop: "Stop"
@@ -57,11 +57,11 @@
       return row
     }
 
-    /// The other Macs, isswork chosen, with an offline one.
+    /// The other Macs, Office chosen, with an offline one.
     static let sidebarMacs = [
       PanelMac(
-        id: "isswork",
-        name: "isswork",
+        id: "Office",
+        name: "Office",
         detail: "Sharing",
         symbol: "laptopcomputer",
         dot: .live,
@@ -93,7 +93,7 @@
       thisMac: thisMacShared,
       macsHeading: "Your Macs",
       macs: sidebarMacs,
-      selected: .mac("isswork"),
+      selected: .mac("Office"),
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
       add: "Add a Mac…",
@@ -101,16 +101,16 @@
       editor: nil,
       rename: "Rename",
       editLook: "Edit Name and Icon…",
-      forgets: ["isswork": macForget],
+      forgets: ["Office": macForget],
       toggle: sidebarToggle
     )
 
-    /// isswork renamed in place in its row.
+    /// Office renamed in place in its row.
     static var sidebarRenaming: SidebarState {
       var state = sidebarHome
       state.editor = editorNamed
       state.editor?.place = .inPlace
-      state.editor?.target = .mac("isswork")
+      state.editor?.target = .mac("Office")
       return state
     }
 
@@ -177,9 +177,9 @@
     }
 
     static let sidebars = [
-      PreviewSample(name: "Shared, isswork chosen", state: sidebarHome),
+      PreviewSample(name: "Shared, Office chosen", state: sidebarHome),
       PreviewSample(name: "Studio open here", state: sidebarVisiting),
-      PreviewSample(name: "isswork renamed in place", state: sidebarRenaming),
+      PreviewSample(name: "Office renamed in place", state: sidebarRenaming),
       PreviewSample(name: "This Mac's name and icon", state: sidebarEditingThisMac),
       PreviewSample(name: "Someone using this Mac", state: sidebarInUse),
       PreviewSample(name: "Needs Screen Recording", state: sidebarNeedsRecording),

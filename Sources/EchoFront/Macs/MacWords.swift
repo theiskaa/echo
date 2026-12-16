@@ -122,7 +122,7 @@ package enum MacWords {
   /// - Parameters:
   ///   - name: The Mac's name, in a sentence.
   ///   - here: This device.
-  /// - Returns: "Opening it asks isswork to allow this iPhone. Click Allow on isswork when you're there."
+  /// - Returns: "Opening it asks Office to allow this iPhone. Click Allow on Office when you're there."
   static func asksToAllowThere(_ name: String, here: Here) -> String {
     String(
       localized: "Opening it asks \(name) to allow \(here.named). Click Allow on \(name) when you're there.",

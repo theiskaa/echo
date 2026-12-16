@@ -8,7 +8,7 @@ struct SettingsContentNamesTests {
     let names = SettingsContent.sharing(PreviewStates.settingsSharing).names
     #expect(
       names == [
-        "issBook", "Share this Mac", "New Macs can", "Open at login", "Permissions",
+        "Workshop", "Share this Mac", "New Macs can", "Open at login", "Permissions",
         "Screen & System Audio Recording", "Accessibility",
       ]
     )
@@ -19,7 +19,7 @@ struct SettingsContentNamesTests {
     let names = SettingsContent.macs(PreviewStates.settingsMacs).names
     #expect(
       names == [
-        "Allowed to open this Mac", "isswork", "Studio", "Opened from this Mac", "isswork", "Other Macs",
+        "Allowed to open this Mac", "Office", "Studio", "Opened from this Mac", "Office", "Other Macs",
         "Work MacBook", "Sound",
       ]
     )
