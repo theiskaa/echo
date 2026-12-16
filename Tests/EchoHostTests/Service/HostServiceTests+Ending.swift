@@ -131,6 +131,23 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.request == nil })
   }
 
+  @Test("a no the person gave keeps sharing open for an update until its Mac has read it, or the wait for that ends")
+  func declineDelivered() async throws {
+    let (service, _, clock, states) = try make()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    let code = try await waitForRequest(states)
+    await service.decide(false, id: code, control: false, remember: false)
+    _ = await entered
+    // The Mac read the no but hasn't let go: sharing waits for it to.
+    await clock.until(asleep: HostSession.goodbye)
+    #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
+    close()
+    await served
+    #expect(await service.closeIfIdle() == .closed)
+  }
+
   @Test("turning sharing off ends the session for good: the viewer is told, and stop returns once it is over")
   func sharingOff() async throws {
     let (service, store, _, states) = try make()

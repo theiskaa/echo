@@ -123,10 +123,11 @@ extension HostService {
         pause: pause
       )
     } catch {
-      endExchange(number)
       pending[number] = nil
       Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
+      // An exchange that began stays this Mac's until its answer is read, so an update doesn't cut the reading short.
       await sendAway(link)
+      endExchange(number)
       return nil
     }
     endExchange(number)
