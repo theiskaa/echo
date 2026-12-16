@@ -33,7 +33,8 @@ extension PaneEvents {
         files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) }
       },
       watchingInput: { tell { $0.watchingInput() } },
-      zoomed: { standing in tell { $0.zoomed(standing) } }
+      zoomed: { standing in tell { $0.zoomed(standing) } },
+      noPicture: { tell { $0.pictureNeverDrew() } }
     )
   }
 }

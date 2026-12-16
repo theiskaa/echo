@@ -13,7 +13,7 @@ extension VisitSurface {
     VisitSurface(
       renderer: {
         var renderer = PictureRenderer(layer: pane.metalLayer)
-        renderer?.drew = { [drawn = pane.lastDrawn] in drawn.drew($0, $1) }
+        renderer?.drew = { [drawn = pane.placing.drawn] in drawn.drew($0, $1) }
         return renderer
       },
       begin: { pane.begin($0) },
@@ -23,7 +23,7 @@ extension VisitSurface {
       scale: { pane.show(scale: $0) },
       cover: { pane.cover($0) },
       held: { InputMapping.modifiers(NSEvent.modifierFlags) },
-      askForPicture: { pane.askForPicture() },
+      askForPicture: { pane.askAgain() },
       draw: { pane.apply($0) },
       endDrag: { pane.endDrag() },
       dragOut: { pane.drag($0, start: $1) },

@@ -9,6 +9,28 @@ extension PicturePane {
     scroller.contentSize
   }
 
+  /// The picture's size at 100%: one of the other Mac's pixels per pixel here.
+  var actualSize: NSSize? {
+    guard let display else {
+      return nil
+    }
+    return convertFromBacking(NSSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight)))
+  }
+
+  /// At Fit, and while a zoom leaves it no larger than what shows, the picture is rounded itself, on the card's ground;
+  /// larger, the scroll view it moves in is, on black. While the stage takes the screen, both stand on black.
+  func roundCorners() {
+    let room = zoomRoom
+    let size = picture.frame.size
+    let fits = laysOutFit || (size.width <= room.width && size.height <= room.height)
+    picture.layer?.cornerRadius = fits ? corner : .zero
+    picture.layer?.masksToBounds = fits
+    scroller.layer?.cornerRadius = fits ? .zero : corner
+    scroller.layer?.masksToBounds = !fits
+    scroller.drawsBackground = takesScreen || !fits
+    scroller.backgroundColor = .black
+  }
+
   /// Fit, in this Mac's pixels for each of the other Mac's: the picture's width at Fit over its width at 100%; nil
   /// before a display shows.
   var fitValue: CGFloat? {
@@ -167,40 +189,32 @@ extension PicturePane {
     }
   }
 
-  /// A visit begins: no zoom, no pinch or settle, no stills, map or hint, nothing asked of a part.
+  /// A visit begins: no zoom, no pinch or settle, map or hint, nothing asked of a part.
   func zoomStartsOver() {
     stopZooming()
-    let placings = zooms.placings &+ 1
     zooms = PaneZooming()
-    zooms.placings = placings
-    swapTimer?.cancel()
     hintTimer?.cancel()
-    lastDrawn.forget()
-    stills.forget(over: metalLayer, shows: false)
-    picture.part = nil
     hint.hide()
     map.hide()
   }
 
-  /// Stops any pinch or settle under way where it shows: the picture's drawable follows it again.
+  /// Stops any pinch or settle under way where it shows.
   func stopZooming() {
     settleLink?.invalidate()
     settleLink = nil
     zooms.phase = .idle
     zooms.pinch = nil
-    picture.holdsDrawable = false
   }
 
-  /// Another display shows: every picture of the one before goes, with what was asked of it.
+  /// Another display shows: what was asked of the one before goes, and its map with it until the new display's zoom
+  /// shows one.
   func otherDisplay() {
     stopZooming()
-    zooms.placings &+= 1
-    zooms.parts = []
-    zooms.ask.forget()
-    swapTimer?.cancel()
-    lastDrawn.forget()
-    stills.forget(over: metalLayer, shows: leftOutDone)
-    picture.part = nil
+    zooms.forgetAsk()
+    zooms.moving = MoveAsk()
+    zooms.handMoves = false
+    map.hide()
+    dropStats(false)
   }
 
   /// Takes the zoom kept for `display`, or Fit where none is: it opens about the middle it was left at.
@@ -246,6 +260,7 @@ extension PicturePane {
       relayZoom()
     }
     showMap()
+    tellZoom()
   }
 
   /// Keeps the zoom for the display shown, about the middle of what shows, or forgets it at Fit.
@@ -259,28 +274,21 @@ extension PicturePane {
 
   /// The stills stand where they show in the picture as laid out now.
   func placeStills() {
-    stills.place(picture.frame(of:), region: picture.part?.region)
+    placing.place()
   }
 
-  /// Asks the other Mac for `shown` of the display at `value`, or all of it at Fit, as a zoom comes to rest there.
+  /// Asks the other Mac for `shown` of the display at `value`, or all of it at Fit, as a zoom is let go to rest there,
+  /// so its picture is on its way while the zoom settles: at Fit at the pixels Fit lays the picture out at.
   ///
   /// - Parameters:
   ///   - shown: What will show, as shares of the display; nil at Fit.
   ///   - value: The zoom it rests at.
   func ask(shown: CGRect?, value: CGFloat) {
-    guard let display, shown != nil else {
-      return
-    }
     let share = min(value, 1)
-    let pixels = CGSize(width: round(picture.shape.width * share), height: round(picture.shape.height * share))
-    zooms.ask.ask(shown: shown, zoom: value, picture: pixels)
-    let asked = zooms.ask.pixels
-    let viewport = Viewport(
-      display: display.id,
-      width: UInt32(asked.width),
-      height: UInt32(asked.height),
-      region: zooms.ask.region
-    )
-    tell(viewport)
+    let whole = CGSize(width: round(picture.shape.width * share), height: round(picture.shape.height * share))
+    let fitted = PictureFit.frame(display: picture.shape, in: zoomRoom).size
+    let fit = convertToBacking(NSRect(origin: .zero, size: fitted)).size
+    zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : whole)
+    tellAsked()
   }
 }

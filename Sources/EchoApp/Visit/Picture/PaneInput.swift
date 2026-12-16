@@ -229,6 +229,7 @@ final class PaneInput {
     chrome = nil
     input = nil
     picture.input = nil
+    picture.controlChosen = false
     if wasControlling {
       controlChanged()
       routed()
@@ -243,6 +244,7 @@ final class PaneInput {
   func route(_ chrome: ViewerChromeState, covered: Bool) {
     self.chrome = chrome
     self.covered = covered
+    picture.controlChosen = chrome.chosen == .controlling
     route()
   }
 

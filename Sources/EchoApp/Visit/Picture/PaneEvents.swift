@@ -23,4 +23,6 @@ struct PaneEvents {
   var watchingInput: () -> Void
   /// The picture's own zoom moved, by a pinch, a step or a zoom kept for the display shown: where it stands now.
   var zoomed: (ZoomStanding) -> Void = { _ in }
+  /// No picture drew though the other Mac was asked for it again, a few times.
+  var noPicture: () -> Void = {}
 }

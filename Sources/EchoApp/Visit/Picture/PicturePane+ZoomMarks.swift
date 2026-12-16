@@ -73,28 +73,61 @@ extension PicturePane {
     }
     caretScroll.stop()
     typing.handMoved()
-    scrollsLive = true
+    zooms.handMoves = true
     let offset = ShownPart.offset(middle: middle, room: zoomRoom, picture: scroll.size)
     scrollPicture(to: scroll.offset(offset, room: zoomRoom))
   }
 
   /// The view came to rest after the person moved it: the other Mac is asked for what shows, and the display keeps it.
   func viewRests() {
-    scrollsLive = false
+    zooms.handMoves = false
+    zooms.moving.rests()
     reportViewport()
     keepShownZoom()
   }
 
-  // The view scrolled, by hand or by the pane.
+  // The view scrolled, by hand or by the pane: while the person moves it, the other Mac is asked only where what shows
+  // leaves what is drawn, once until it starts that part (``MoveAsk``); else for what shows, as ``RegionAsk`` says.
   func viewMoved() {
     guard !laysOutFit else {
       return
     }
     placeStills()
     showMap()
-    // The other Mac is asked for what shows as it rests, and while the view moves only as it nears the part's edge.
-    if zooms.phase.isIdle {
+    guard zooms.phase.isIdle else {
+      return
+    }
+    if zooms.handMoves {
+      moveAsks()
+    } else {
       reportViewport()
+    }
+  }
+
+  // The view moves by hand and shows a part not yet at rest: it is only the part wanted, asked for where what shows
+  // leaves both the pictures drawn now and the last picture of the whole display under them.
+  private func moveAsks() {
+    guard let value = zooms.laidOut, let shown = shownPart?.rect else {
+      return
+    }
+    let want = MoveAsk.Want(shown: shown, zoom: value, picture: wholePixels)
+    let whole = placing.stills.cover.whole != nil
+    let covered = MoveAsk.covers(shown, drawn: placing.drawnShare, whole: whole)
+    guard zooms.moving.moved(want, covered: covered), zooms.ask(shown: shown, zoom: value, picture: wholePixels) else {
+      return
+    }
+    zooms.moving.asked()
+    tellAsked()
+  }
+
+  // Acts on the pane after `wait` on its clock, unless cancelled first or the pane is gone.
+  private func after(_ wait: Duration, then: @escaping @MainActor (PicturePane) -> Void) -> Task<Void, Never> {
+    // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
+    Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
+        return
+      }
+      then(self)
     }
   }
 }

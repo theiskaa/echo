@@ -249,7 +249,7 @@ extension PicturePane {
       viewRests()
       return
     }
-    scrollsLive = true
+    zooms.handMoves = true
     handMoved()
   }
 }

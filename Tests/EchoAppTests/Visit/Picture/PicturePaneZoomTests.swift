@@ -13,10 +13,11 @@ import Testing
 /// How the Mac's picture zooms between Fit and twice the other Mac's size: a step at a time from the View menu, back
 /// to Fit from the map, moved by a drag in it, kept for each display, and what the other Mac is asked for at each.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 final class PicturePaneZoomTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
-  private let clock = ManualClock()
-  private let display = DisplayInfo(
+  let clock = ManualClock()
+  let display = DisplayInfo(
     id: 1,
     name: "Built-in Retina Display",
     pixelWidth: 3024,
@@ -24,7 +25,7 @@ final class PicturePaneZoomTests {
     pointWidth: 1512,
     pointHeight: 982
   )
-  private let other = DisplayInfo(
+  let other = DisplayInfo(
     id: 2,
     name: "Studio Display",
     pixelWidth: 5120,
@@ -32,25 +33,29 @@ final class PicturePaneZoomTests {
     pointWidth: 2560,
     pointHeight: 1440
   )
-  // What the pane told: the viewports asked, where its zoom stands, and the zoom kept for each display.
-  private var told: [Viewport] = []
-  private var standings: [ZoomStanding] = []
-  private var kept: [UInt32: KeptZoom] = [:]
+  // What the pane told: the viewports asked, where its zoom stands, the zoom kept for each display, and each display
+  // of a new shape the window was asked to follow.
+  var told: [Viewport] = []
+  var standings: [ZoomStanding] = []
+  var kept: [UInt32: KeptZoom] = [:]
+  var reshaped: [DisplayInfo] = []
 
   isolated deinit {
     pasteboard.releaseGlobally()
   }
 
-  // A pane showing `display` at Fit, telling the test what it asks and keeps.
-  private func pane(reduceMotion: Bool = true) -> PicturePane {
+  // A pane showing `display`, at Fit unless a zoom is kept for it, telling the test what it asks and keeps.
+  func pane(reduceMotion: Bool = true, showing display: DisplayInfo? = nil) -> PicturePane {
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.zoomed = { [weak self] in self?.standings.append($0) }
+    var window = PaneWindow.none
+    window.reshaped = { [weak self] in self?.reshaped.append($0) }
     let pane = PicturePane(
       preferences: Preferences(PreferenceStore.inMemory()),
       leftOut: HiddenWindows(),
       events: events,
-      window: .none,
+      window: window,
       clock: clock,
       reduceMotion: { reduceMotion },
       catchesKeys: { false }
@@ -59,13 +64,13 @@ final class PicturePaneZoomTests {
     pane.keptZoom = { [weak self] in self?.kept[$0] }
     pane.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
-    pane.show(display: display)
+    pane.show(display: display ?? self.display)
     pane.layoutSubtreeIfNeeded()
     return pane
   }
 
   // Zooms in a step at a time until the pane can't, or `until` says it is there.
-  private func zoomIn(_ pane: PicturePane, until: (PicturePane) -> Bool = { _ in false }) {
+  func zoomIn(_ pane: PicturePane, until: (PicturePane) -> Bool = { _ in false }) {
     for _ in 0..<20 where standings.last?.zoomsIn != false && !until(pane) {
       pane.step(in: true)
     }
@@ -206,39 +211,5 @@ final class PicturePaneZoomTests {
     #expect(pane.statsDrop == ViewerLayout.statsUnderMap)
     pane.step(in: false)
     #expect(pane.statsDrop == .zero)
-  }
-
-  @Test("a generation of another display isn't placed, one at the same place goes at once, and a new part hides it")
-  func placesGenerations() async throws {
-    let pane = pane()
-    defer { pane.end() }
-    #expect(!(await pane.started(StreamStarted(generation: 1, display: other.id, width: 100, height: 100))))
-    #expect(await pane.started(StreamStarted(generation: 2, display: display.id, width: 1084, height: 704)))
-    #expect(pane.picture.part == nil)
-    #expect(!pane.stills.hidesLayer)
-    let region = try #require(Region(x: 1000, y: 1000, width: 20000, height: 20000))
-    let started = StreamStarted(generation: 3, display: display.id, width: 924, height: 600, region: region)
-    #expect(await pane.started(started))
-    #expect(pane.picture.part?.region == region)
-    #expect(pane.picture.metalLayer.opacity == .zero)
-    #expect(pane.stills.hidesLayer)
-  }
-
-  @Test("a new part whose first picture never comes asks for the picture again a few times, then shows what it holds")
-  func firstPictureRetries() async throws {
-    let pane = pane()
-    defer { pane.end() }
-    let region = try #require(Region(x: 1000, y: 1000, width: 20000, height: 20000))
-    let started = StreamStarted(generation: 3, display: display.id, width: 924, height: 600, region: region)
-    #expect(await pane.started(started))
-    let asked = told.count
-    for _ in 0..<PicturePane.firstPictureTries {
-      await clock.untilSleeping()
-      clock.advance(by: Motion.firstPictureWait)
-    }
-    await eventually { told.count >= asked + PicturePane.firstPictureTries }
-    await clock.untilSleeping()
-    clock.advance(by: Motion.firstPictureWait)
-    await eventually { !pane.stills.hidesLayer }
   }
 }

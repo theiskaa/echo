@@ -62,39 +62,45 @@ extension PicturePane {
   ///
   /// - Parameter event: The pinch's step.
   func pinched(_ event: NSEvent) {
-    guard let fit = fitValue else {
-      return
-    }
     switch event.phase {
     case .began:
-      beginPinch(event)
+      beginPinch(at: roomPoint(of: event), time: event.timestamp)
     case .changed:
       if zooms.pinch == nil {
-        beginPinch(event)
+        beginPinch(at: roomPoint(of: event), time: event.timestamp)
       }
-      movePinch(event, fit: fit)
+      movePinch(event.magnification, time: event.timestamp)
     case .ended, .cancelled:
-      endPinch(event, fit: fit)
+      endPinch(time: event.timestamp)
     default:
       break
     }
   }
 
-  private func beginPinch(_ event: NSEvent) {
+  /// The fingers land, the pointer at `point`, from the top left of what shows, at `time`, in seconds.
+  ///
+  /// - Parameters:
+  ///   - point: Where the pointer is.
+  ///   - time: When.
+  func beginPinch(at point: CGPoint, time: TimeInterval) {
     settleLink?.invalidate()
     settleLink = nil
     caretScroll.stop()
     typing.handMoved()
-    zooms.phase = .following(pinch(about: roomPoint(of: event)))
-    zooms.pinch = PinchReading(at: event.timestamp)
-    picture.holdsDrawable = true
+    zooms.phase = .following(pinch(about: point))
+    zooms.pinch = PinchReading(at: time)
   }
 
-  private func movePinch(_ event: NSEvent, fit: CGFloat) {
-    guard case .following(var pinch) = zooms.phase, var reading = zooms.pinch else {
+  /// A step of the pinch, growing it by `magnification`, at `time`, in seconds.
+  ///
+  /// - Parameters:
+  ///   - magnification: The share the step grows the spread by.
+  ///   - time: When.
+  func movePinch(_ magnification: CGFloat, time: TimeInterval) {
+    guard let fit = fitValue, case .following(var pinch) = zooms.phase, var reading = zooms.pinch else {
       return
     }
-    reading.step(event.magnification, at: event.timestamp)
+    reading.step(magnification, at: time)
     zooms.pinch = reading
     pinch.shown = StageZoom.shown(pinch.asked(at: reading.spread), fit: fit, gives: !reduceMotion())
     zooms.phase = .following(pinch)
@@ -102,13 +108,17 @@ extension PicturePane {
     zoomMoved(by: .hand)
   }
 
-  private func endPinch(_ event: NSEvent, fit: CGFloat) {
-    guard case .following(let pinch) = zooms.phase, let reading = zooms.pinch else {
+  /// The fingers lift at `time`, in seconds: the zoom is carried on by its speed to where it rests, which on a Mac may
+  /// be between Fit and 100% however near the two are, and settles there.
+  ///
+  /// - Parameter time: When.
+  func endPinch(time: TimeInterval) {
+    guard let fit = fitValue, case .following(let pinch) = zooms.phase, let reading = zooms.pinch else {
       return
     }
-    let speed = reduceMotion() ? .zero : reading.speed(liftedAt: event.timestamp)
+    let speed = reduceMotion() ? .zero : reading.speed(liftedAt: time)
     zooms.pinch = nil
-    let landing = StageZoom.landing(pinch.shown, speed: speed, fit: fit)
+    let landing = StageZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
   }
 
@@ -155,7 +165,6 @@ extension PicturePane {
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
-    picture.holdsDrawable = true
     ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
     guard !reduceMotion(), pinch.laidOut > 0 else {
       rest(at: landed, by: mover)

@@ -4,8 +4,7 @@ import EchoWire
 
 /// What the pane keeps of the picture's zoom: the zoom it rests at, the size it is laid out at past Fit, which a pinch
 /// or a settle moves through, the pinch or settle under way, what the other Mac is asked for of the display and while
-/// the view moves, when the zoom hint shows, and the part each generation of the picture showed. Each visit starts it
-/// afresh.
+/// the view moves, and when the zoom hint shows. Each visit starts it afresh.
 nonisolated struct PaneZooming {
   /// The zoom it rests at, in this Mac's pixels for each of the other Mac's.
   var zoom = StageZoom.fit
@@ -16,15 +15,14 @@ nonisolated struct PaneZooming {
   /// The pinch under way, as the trackpad's steps tell it.
   var pinch: PinchReading?
   /// What the other Mac is asked for of the display.
-  var ask = RegionAsk()
+  private(set) var ask = RegionAsk()
   /// What it is asked for while the view moves and hasn't come to rest.
   var moving = MoveAsk()
+  /// Whether the person moves the view, scrolling it or dragging in the map, so what is asked waits for it to rest but
+  /// where what shows leaves what is drawn.
+  var handMoves = false
   /// When the zoom hint shows.
   var hint = ZoomHint()
-  /// The part of the display each recent generation of the picture showed, by its generation and display.
-  var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
-  /// Counts each generation placed, each display and each visit, so a wait for one acts only while it is the latest.
-  var placings = 0
   /// Where the zoom stood as the visit was last told.
   var told: ZoomStanding?
   /// What the scroll view showed of the picture as last laid out, in points.
@@ -33,31 +31,32 @@ nonisolated struct PaneZooming {
   var settlesFrom: CGFloat = 1
   /// The zoom a settle under way comes to rest at.
   var settlesTo = StageZoom.fit
+  // The zoom the part asked was asked at; nil at Fit, or before anything was asked.
+  private var askedAt: CGFloat?
 
-  /// How many generations' parts are kept.
-  static let partsKept = 4
   /// The middle of the display, as shares of it.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
-  /// A generation started, showing `region` of `display`: kept, the oldest let go.
+  /// Asks afresh as ``RegionAsk`` says for what shows at `zoom`, and always as the zoom comes to 100% from another,
+  /// whose pixels the rule's drift would otherwise keep below the other Mac's own.
   ///
   /// - Parameters:
-  ///   - generation: The generation.
-  ///   - display: Its display.
-  ///   - region: The part it shows; nil for all of the display.
-  mutating func started(_ generation: UInt32, display: UInt32, region: Region?) {
-    parts.append((generation, display, region))
-    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
+  ///   - shown: What shows, as shares of the display; nil at Fit.
+  ///   - zoom: The zoom.
+  ///   - picture: The pixels all of the display takes at that zoom.
+  /// - Returns: Whether the ask changed.
+  @discardableResult
+  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize) -> Bool {
+    if shown != nil, zoom == 1, askedAt != 1 {
+      ask.forget()
+    }
+    askedAt = shown == nil ? nil : zoom
+    return ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture)
   }
 
-  /// The part a generation of `display` showed, if it is kept.
-  ///
-  /// - Parameters:
-  ///   - generation: The generation.
-  ///   - display: Its display.
-  /// - Returns: The part, nil inside for all of the display; nil where it isn't kept.
-  func part(of generation: UInt32, display: UInt32) -> Region?? {
-    parts.last { $0.generation == generation && $0.display == display }
-      .map(\.region)
+  /// Forgets what was asked, as for another display: the next ask goes whatever it is.
+  mutating func forgetAsk() {
+    ask.forget()
+    askedAt = nil
   }
 }

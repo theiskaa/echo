@@ -27,20 +27,18 @@ final class PictureView: NSView {
   /// Receives each step of a pinch on the trackpad over the picture, which zooms it here and never goes to the other
   /// Mac.
   var onPinch: (NSEvent) -> Void = { _ in }
-  /// Whether a pinch or a settle moves the picture: the drawable keeps its size meanwhile, the layer scaling what it
-  /// holds, and takes the view's pixels again once it rests.
-  var holdsDrawable = false {
+  /// The generation of the picture placed last: the part of the display its pictures show, nil for all of it, and
+  /// their pixels; nil before one is placed. The layer stands over that part, on whole pixels, its drawables at those
+  /// pixels whatever the view's size, so each of the generation's pictures goes through a gate that checks the size
+  /// it was drawn at, and the layer scales it as the view grows or shrinks under a zoom.
+  var placed: (region: Region?, pixels: CGSize)? {
     didSet {
       needsLayout = true
     }
   }
-  /// The part of the display the pictures drawn now show, and their pixels; nil for all of it. The layer stands over
-  /// that part, on whole pixels.
-  var part: (region: Region, pixels: CGSize)? {
-    didSet {
-      needsLayout = true
-    }
-  }
+  /// Whether control is chosen, so ⌘+ and ⌘- reach no menu while input waits, as under the sidebar: they are the other
+  /// Mac's keys then.
+  var controlChosen = false
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -204,21 +202,13 @@ final class PictureView: NSView {
     return convertFromBacking(pixels)
   }
 
-  // The layer stands over the part the pictures show, its drawable at their pixels; over all of the view for all of
-  // the display, at the view's pixels, but never more than the display's own while zoomed, as the Mac never sends more.
+  // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,
+  // over all of the view at its pixels.
   private func placeLayer() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    metalLayer.frame = frame(of: part?.region)
-    if holdsDrawable {
-      // Kept as it is while the zoom moves.
-    } else if let part {
-      metalLayer.drawableSize = part.pixels
-    } else if isScrolling, pixels.width > shape.width, shape.width > 0 {
-      metalLayer.drawableSize = shape
-    } else {
-      metalLayer.drawableSize = pixels
-    }
+    metalLayer.frame = frame(of: placed?.region)
+    metalLayer.drawableSize = placed?.pixels ?? pixels
     CATransaction.commit()
   }
 
@@ -402,7 +392,7 @@ final class PictureView: NSView {
       return true
     }
     guard isTakingInput else {
-      return false
+      return controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
     }
     // This Mac's own repeats: the other Mac's pace makes them there.
     guard !event.isARepeat else {

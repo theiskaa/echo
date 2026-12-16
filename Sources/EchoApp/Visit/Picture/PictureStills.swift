@@ -3,15 +3,18 @@ import EchoUI
 import EchoWire
 import QuartzCore
 
-/// The stills the picture's view shows of pictures no longer drawn while it is zoomed: as a new generation of the
-/// picture shows another part of the display, the part shown before stands where it showed while the layer waits
+/// The stills the picture's view shows of pictures no longer drawn: as a new generation of the picture starts, at
+/// another size or showing another part of the display, the picture before stands where it showed while the layer waits
 /// behind it, hidden, for the new generation's first picture, which then fades in over it; and the last picture of the
 /// whole display lies under the layer, soft, while the other Mac sends only a part, so a quick scroll or zoom past the
 /// sharp part shows it rather than an empty edge (``StillCover``). Neither is ever written anywhere, and both go with
-/// their display and the visit.
+/// their display and the visit. Like the layer, neither shows until the window is left out of the picture this Mac
+/// shares, as both hold the other Mac's pixels.
 final class PictureStills {
   /// What covers the picture now.
   private(set) var cover = StillCover<CGImage>()
+  /// Whether the window is left out of the picture this Mac shares, so the layer and the stills may show.
+  private(set) var mayShow = false
   // The part shown before the new generation, over that part.
   private let before = CALayer()
   // The last picture of the whole display.
@@ -38,8 +41,8 @@ final class PictureStills {
     }
   }
 
-  /// A new generation shows another part: the picture before stands where it showed, if a still of it could be made,
-  /// and the layer hides behind the stills until the new generation's first picture is drawn.
+  /// A new generation started: the picture before stands where it showed, if a still of it could be made, and the
+  /// layer hides behind the stills until the new generation's first picture is drawn.
   ///
   /// - Parameters:
   ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
@@ -60,14 +63,14 @@ final class PictureStills {
   }
 
   /// The new generation's first picture is drawn: the layer fades in over the stills, and once it shows fully the
-  /// still before goes, and the whole picture with it where the layer shows all of the display. Where the layer may not
-  /// show yet, as while the window isn't left out of the picture this Mac shares, the stills go and it stays hidden.
+  /// still before goes, and the whole picture with it where the layer shows all of the display. Where nothing may show
+  /// yet, the cover moves on at once and the layer stays hidden until it may.
   ///
   /// - Parameters:
   ///   - picture: The layer the pictures are drawn in.
-  ///   - shows: Whether the layer may show now.
   ///   - reduceMotion: Whether the person asked for less motion, so the layer shows at once.
-  func firstDrawn(in picture: CALayer, shows: Bool, reduceMotion: Bool) {
+  func firstDrawn(in picture: CALayer, reduceMotion: Bool) {
+    let shows = mayShow
     let stood = cover.firstDrawn()
     let done = { [weak self] in
       guard let self else {
@@ -129,28 +132,59 @@ final class PictureStills {
     cover.carryOn()
   }
 
-  /// Lets go of both stills, as their display or visit goes, and shows the layer where it may show.
+  /// The window is left out of the picture this Mac shares, or a visit begins or ends and it waits to be: the layer
+  /// and the stills that stand show from now, the layer only once no first picture is awaited, or hide.
   ///
   /// - Parameters:
+  ///   - shows: Whether they may show.
   ///   - picture: The layer the pictures are drawn in.
-  ///   - shows: Whether the layer may show now.
-  func forget(over picture: CALayer, shows: Bool) {
-    cover.forget()
+  func leftOut(_ shows: Bool, over picture: CALayer) {
+    mayShow = shows
     Self.atOnce {
       show()
-      picture.removeAnimation(forKey: Self.fadeIn)
-      if shows {
-        picture.opacity = 1
+      if !shows || cover.live == .shown {
+        picture.removeAnimation(forKey: Self.fadeIn)
+        picture.opacity = shows ? 1 : .zero
       }
     }
   }
 
-  // Each still holds what covers the picture now, and shows while it does.
+  /// Lets go of both stills, as another display shows, and hides the layer, which holds a picture of the display
+  /// before, until the next generation's first picture is drawn.
+  ///
+  /// - Parameter picture: The layer the pictures are drawn in.
+  func blank(over picture: CALayer) {
+    cover.blank()
+    Self.atOnce {
+      show()
+      picture.removeAnimation(forKey: Self.fadeIn)
+      picture.opacity = .zero
+    }
+  }
+
+  /// Lets go of both stills, as their visit goes, and shows the layer where it may show.
+  ///
+  /// - Parameter picture: The layer the pictures are drawn in.
+  func forget(over picture: CALayer) {
+    cover.forget()
+    Self.atOnce {
+      show()
+      picture.removeAnimation(forKey: Self.fadeIn)
+      picture.opacity = mayShow ? 1 : .zero
+    }
+  }
+
+  /// Whether a still shows now: the part before, or the whole picture.
+  var shows: Bool {
+    !before.isHidden || !whole.isHidden
+  }
+
+  // Each still holds what covers the picture now, and shows while it does and may.
   private func show() {
     before.contents = cover.before?.still
     whole.contents = cover.whole
-    before.isHidden = cover.before == nil
-    whole.isHidden = !cover.showsWhole
+    before.isHidden = !mayShow || cover.before == nil
+    whole.isHidden = !mayShow || !cover.showsWhole
   }
 
   // Changes layers at once, without the implicit animations a layer's changes get.
