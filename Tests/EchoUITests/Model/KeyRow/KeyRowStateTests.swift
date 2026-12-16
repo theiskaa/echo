@@ -39,4 +39,16 @@ struct KeyRowStateTests {
     let state = KeyRowState(caps: [option, tab], left: [], middle: [], right: [])
     #expect(state.latches == [.option: .locked])
   }
+
+  @Test("a key's cap is the first it has for it, and none for a key it has no cap for")
+  func capForKey() {
+    let first = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option")
+    let second = KeyRowCap(key: .option, face: .word("opt"), name: "Option again")
+    let shift = KeyRowCap(key: .shift, face: .symbol(KeyRowSymbols.shift), name: "Shift")
+    let state = KeyRowState(caps: [first, shift, second], left: [], middle: [], right: [])
+    #expect(state.cap(for: .option) == first)
+    #expect(state.cap(for: .shift) == shift)
+    #expect(state.cap(for: .tab) == nil)
+    #expect(state.caps([.option]) == [first])
+  }
 }

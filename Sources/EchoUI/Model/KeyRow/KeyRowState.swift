@@ -74,10 +74,18 @@ public struct KeyRowState: Equatable, Sendable {
     return swapped && latched
   }
 
+  /// The cap of `key`: the first it has for it; nil where it has none.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: Its cap.
+  public func cap(for key: KeyRowKey) -> KeyRowCap? {
+    caps.first { $0.key == key }
+  }
+
   /// The caps of `keys`, in their order, leaving out any it doesn't have.
   ///
   /// - Returns: Their caps.
   public func caps(_ keys: [KeyRowKey]) -> [KeyRowCap] {
-    keys.compactMap { key in caps.first { $0.key == key } }
+    keys.compactMap(cap(for:))
   }
 }
