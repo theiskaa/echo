@@ -80,12 +80,12 @@
         "iPhone upright": moves,
         "iPhone sideways": isPad,
         "iPad upright": places,
-        "iPad sideways": moves,
-        "13-inch iPad sideways, a 16:9 Mac": places,
+        "iPad sideways": isPad,
+        "13-inch iPad sideways, a 16:9 Mac": moves,
         "folded Duo upright": moves,
         "folded Duo sideways": isPad,
         "open Duo upright": places,
-        "open Duo sideways": moves,
+        "open Duo sideways": isPad,
       ]
       for room in Self.rooms {
         let picture = try picture(in: room, .trackpad)

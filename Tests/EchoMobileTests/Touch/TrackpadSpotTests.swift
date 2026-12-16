@@ -8,9 +8,11 @@ import Testing
 struct TrackpadSpotTests {
   private let picture = CGRect(x: 16, y: 0, width: 370, height: 240)
   private let pad = CGRect(x: 16, y: 252, width: 370, height: 400)
-  // An upright iPad Air 11-inch's full window, and the open Duo's, in points.
+  // An iPad Air 11-inch's full window and the open Duo's, upright and sideways, in points.
   private let iPad = CGSize(width: 820, height: 1180)
-  private let openDuo = CGSize(width: 951, height: 669)
+  private let openDuo = CGSize(width: 669, height: 951)
+  private let sidewaysIPad = CGSize(width: 1180, height: 820)
+  private let sidewaysDuo = CGSize(width: 951, height: 669)
   // An upright iPhone 18 Pro's window, and the folded Duo's, in points.
   private let phone = CGSize(width: 402, height: 874)
   private let foldedDuo = CGSize(width: 466, height: 1000)
@@ -37,7 +39,7 @@ struct TrackpadSpotTests {
     }
   }
 
-  @Test("an iPad's or the open Duo's picture over a pad places the pointer, from a shorter side of 600 points")
+  @Test("an upright iPad's or open Duo's picture over a pad places the pointer, from a shorter side of 600 points")
   func roomyPicturePlaces() {
     let places = PadPlaces(pad: pad, leftHanded: false)
     let onPicture = CGPoint(x: 200, y: 120)
@@ -46,6 +48,27 @@ struct TrackpadSpotTests {
     }
     let underLine = CGSize(width: 599, height: 900)
     #expect(TrackpadSpot.of(onPicture, picture: picture, places: places, room: underLine) == .pad)
+  }
+
+  @Test("held sideways, an iPad's or the open Duo's picture over a pad moves the pointer as on the pad")
+  func sidewaysPictureIsPad() {
+    let places = PadPlaces(pad: pad, leftHanded: false)
+    for room in [sidewaysIPad, sidewaysDuo, CGSize(width: 900, height: 600), CGSize(width: 900, height: 900)] {
+      #expect(TrackpadSpot.of(CGPoint(x: 200, y: 120), picture: picture, places: places, room: room) == .pad)
+    }
+  }
+
+  @Test("on an iPad held sideways, where the picture is the pad, its outer foot corner right-clicks for either hand")
+  func sidewaysCorner() {
+    for leftHanded in [false, true] {
+      let places = PadPlaces(pad: picture, leftHanded: leftHanded)
+      let outer = leftHanded ? picture.minX + 4 : picture.maxX - 4
+      let corner = CGPoint(x: outer, y: picture.maxY - 4)
+      let inner = CGPoint(x: leftHanded ? picture.maxX - 4 : picture.minX + 4, y: picture.maxY - 4)
+      #expect(TrackpadSpot.of(corner, picture: picture, places: places, room: sidewaysIPad) == .corner)
+      #expect(TrackpadSpot.of(inner, picture: picture, places: places, room: sidewaysIPad) == .pad)
+      #expect(TrackpadSpot.of(corner, picture: picture, places: places, room: iPad) == .picture)
+    }
   }
 
   @Test("beside the rail, where the picture is the pad, its outer edge moves the pointer, and the corner is its own")
@@ -62,7 +85,7 @@ struct TrackpadSpotTests {
     }
   }
 
-  @Test("where no pad shows, as zoomed or held sideways, a finger anywhere moves the pointer, the picture too")
+  @Test("where no pad shows, as with a keyboard over it, a finger anywhere moves the pointer, the picture too")
   func noPad() {
     let corner = CGPoint(x: pad.maxX - 8, y: pad.maxY - 8)
     for room in [iPad, phone] {

@@ -31,7 +31,7 @@ struct CornerCardPlacementTests {
   func clearOfThePadCorner() {
     let wide = CGSize(width: 400, height: 402)
     for leftHanded in [false, true] {
-      let placed = CornerCardPlacement.place(picture: wide, besideRail: true, leftHanded: leftHanded, padCorner: true)
+      let placed = CornerCardPlacement.place(picture: wide, padOnPicture: true, leftHanded: leftHanded, padCorner: true)
       let corner = TouchLayout.padCornerPlace.width + CornerCardLayout.inset
       #expect(placed.side == (leftHanded ? .trailing : .leading))
       #expect(placed.room.width == wide.width - CornerCardLayout.inset * 2 - corner)
@@ -42,14 +42,14 @@ struct CornerCardPlacementTests {
   @Test("on a picture wide enough for it beside the pad's corner, it keeps its whole width")
   func wideBesideThePadCorner() {
     let wide = CGSize(width: 640, height: 360)
-    let placed = CornerCardPlacement.place(picture: wide, besideRail: true, padCorner: true)
+    let placed = CornerCardPlacement.place(picture: wide, padOnPicture: true, padCorner: true)
     #expect(placed.room.width == CornerCardLayout.width)
     #expect(placed.raise == .zero)
   }
 
   @Test("beside the rail on a picture too narrow for it beside the pad's corner, it stands over the corner instead")
   func overThePadCorner() {
-    let placed = CornerCardPlacement.place(picture: portraitBesideRail, besideRail: true, padCorner: true)
+    let placed = CornerCardPlacement.place(picture: portraitBesideRail, padOnPicture: true, padCorner: true)
     let raise = TouchLayout.padCornerPlace.height + CornerCardLayout.inset
     #expect(placed.room.width == portraitBesideRail.width - CornerCardLayout.inset * 2)
     #expect(placed.raise == raise)
@@ -70,7 +70,7 @@ struct CornerCardPlacementTests {
   func statsElsewhere() {
     let wide = CGSize(width: 700, height: 241)
     let stats = CGRect(x: 500, y: 110, width: 188, height: 60)
-    let placed = CornerCardPlacement.place(picture: wide, besideRail: true, stats: stats)
+    let placed = CornerCardPlacement.place(picture: wide, padOnPicture: true, stats: stats)
     #expect(placed.side == .leading)
     #expect(placed.room.height == wide.height - CornerCardLayout.inset - ViewerLayout.soundFoot)
   }
@@ -94,7 +94,7 @@ struct CornerCardPlacementTests {
 
   @Test("a picture too small for any card leaves it no room, never less than none")
   func noRoom() {
-    let placed = CornerCardPlacement.place(picture: CGSize(width: 20, height: 20), besideRail: true, padCorner: true)
+    let placed = CornerCardPlacement.place(picture: CGSize(width: 20, height: 20), padOnPicture: true, padCorner: true)
     #expect(placed.room == .zero)
   }
 }
