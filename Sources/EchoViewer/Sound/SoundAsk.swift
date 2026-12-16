@@ -136,7 +136,7 @@ struct SoundAsk: Sendable, Equatable {
     case .closed:
       channel = .opening
       var steps = SoundSteps()
-      steps.open = true
+      steps.errand = .openChannel
       return steps
     case .opening, .gone:
       return SoundSteps()
@@ -154,7 +154,7 @@ struct SoundAsk: Sendable, Equatable {
     waitLasts = SoundWaits.answer
     var steps = SoundSteps()
     if let wanted = SoundWanted(request: newest, profile: profile) {
-      steps.send = .soundWanted(wanted)
+      steps.errand = .say(.soundWanted(wanted))
     }
     return steps
   }
@@ -287,8 +287,7 @@ struct SoundAsk: Sendable, Equatable {
     waitingOn = nextWait()
     waitLasts = SoundWaits.captureStart + SoundWaits.answer
     var steps = SoundSteps()
-    steps.play = made.epoch
-    steps.send = .soundReady(message)
+    steps.errand = .ready(.soundReady(message), epoch: made.epoch)
     return steps
   }
 }

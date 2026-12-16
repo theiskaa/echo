@@ -87,13 +87,8 @@ extension ViewerSession {
         let ready = await hearing.prepare(setup) { line.yield(.outputEnded(epoch: setup.epoch)) }
         line.yield(.prepared(request: request, epoch: setup.epoch, ready: ready))
       }
-      if steps.open {
-        outgoing.yield(.openChannel)
-      }
-      if let epoch = steps.play, let message = steps.send {
-        outgoing.yield(.ready(message, epoch: epoch))
-      } else if let message = steps.send {
-        outgoing.yield(.say(message))
+      if let errand = steps.errand {
+        outgoing.yield(errand)
       }
       await soundStood(ask.standing, profile: ask.profile)
     }
