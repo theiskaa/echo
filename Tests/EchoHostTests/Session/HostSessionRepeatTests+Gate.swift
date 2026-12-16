@@ -67,7 +67,9 @@ extension HostSessionRepeatTests {
     try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { try await session.keyRepeat(read, wires) }
       if held > 1 {
-        let first = try await SessionFixture.next(on: viewer) { if case .keyRepeatPace(let pace) = $0 { pace } else { nil } }
+        let first = try await SessionFixture.next(on: viewer) { message in
+          if case .keyRepeatPace(let pace) = message { pace } else { nil }
+        }
         #expect(first == .standard)
         wires.checkRepeat.yield()
       }

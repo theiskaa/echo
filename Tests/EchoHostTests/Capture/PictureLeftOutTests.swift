@@ -369,7 +369,9 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  @Test("a stream settling while an update for it reads waits for that update, and goes on once it leaves the window out")
+  @Test(
+    "a stream settling while an update for it reads waits for that update, and goes on once it leaves the window out"
+  )
   func settlesAfterItsOwnUpdate() async throws {
     let picture = picture()
     _ = try await picture.start(for: viewport)

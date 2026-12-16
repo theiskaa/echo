@@ -87,7 +87,7 @@ extension PictureStreamTests {
   @Test("each session attached is numbered after the one before, so no number is ever the same as one that went")
   func attachmentsNumbered() async throws {
     let picture = picture()
-    let numbers = (1...4).map { _ in picture.attach().number }
+    let numbers = [1, 2, 3, 4].map { _ in picture.attach().number }
     #expect(numbers == numbers.sorted())
     #expect(Set(numbers).count == numbers.count)
     await picture.finish()
