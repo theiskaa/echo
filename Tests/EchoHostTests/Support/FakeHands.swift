@@ -63,6 +63,8 @@ final class FakeHands: Sendable {
   private let followsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times the input queued was cut, and how many times letting go had begun at the first.
   let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
+  /// Run as the input queued is cut, as the cut happens.
+  let cutting = Mutex<(@Sendable () -> Void)?>(nil)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
   private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
@@ -76,6 +78,11 @@ final class FakeHands: Sendable {
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
+  }
+
+  /// How many lettings go wait, held, for ``letFinish()``.
+  var waitingFinishes: Int {
+    held.withLock { $0.waiting.count }
   }
 
   /// Lets every letting go after now finish at once, while one already waiting stays held until ``letFinish()``.
@@ -164,6 +171,7 @@ final class FakeHands: Sendable {
           cuts.count += 1
           cuts.finishingAtFirst = cuts.finishingAtFirst ?? finishing
         }
+        self.cutting.withLock { $0 }?()
       },
       release: {
         self.finishing.withLock { $0 += 1 }

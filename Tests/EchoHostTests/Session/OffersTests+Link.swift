@@ -126,9 +126,16 @@ extension OffersTests {
     let target = FileTree()
     let hands = FakeHands()
     hands.copies.withLock { $0 = [.files([URL(filePath: "/c/big")])] }
-    // The first session: the viewer takes part of the copy, then the link is cut under both.
+    // The first session: the viewer takes part of the copy, the sender then waits out its pace, and the session ends
+    // under it while it waits, as a lost link noticed on the control lane first ends it.
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let first: Void = Self.serve(host, hands: hands, fetches: fetches, files: files)
+    let (passed, waiting) = (Ending(), Ending())
+    async let first: Void = Self.serve(host, hands: hands, fetches: fetches, files: files) { _ in
+      if passed.hasEnded {
+        waiting.finish()
+        try await ManualClock.never(.zero)
+      }
+    }
     _ = try await Self.answered(on: viewer)
     let offered = try await Self.offered(viewer)
     let stream = try await viewer.openFileStream()
@@ -138,14 +145,17 @@ extension OffersTests {
       return
     }
     try await stream.send(.accept)
-    let breaking = Self.cutting(target.store(at: "/in"), past: 300_000, by: close)
-    guard case .cut(let partial) = await FileReceiving.receive(offer, on: stream, into: breaking) else {
+    let marked = Self.marking(target.store(at: "/in"), past: 300_000) { passed.finish() }
+    async let received = FileReceiving.receive(offer, on: stream, into: marked)
+    await waiting.wait()
+    try await viewer.control.send(.notice(.ended))
+    _ = await first
+    close()
+    guard case .cut(let partial) = await received else {
       Issue.record("the fetch wasn't cut")
       return
     }
     await stream.end()
-    close()
-    _ = await first
     // The next session: the viewer takes it up where it stands.
     let (next, nextHost, closeNext) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     async let second: Void = Self.serve(nextHost, hands: hands, fetches: fetches, files: files)
@@ -163,12 +173,14 @@ extension OffersTests {
     _ = await second
   }
 
-  // A session that may control, offering `files` copied here and holding the fetches the link cuts in `fetches`.
+  // A session that may control, offering `files` copied here and holding the fetches the link cuts in `fetches`, its
+  // sends paced by `paceWait`.
   private static func serve(
     _ host: Link,
     hands: FakeHands,
     fetches: HeldTransfers<Offered>,
-    files: FileTree
+    files: FileTree,
+    paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in }
   ) async {
     _ = try? await HostSession.run(
       host,
@@ -180,20 +192,20 @@ extension OffersTests {
       told: { _ in },
       fetches: fetches,
       files: files.source,
-      paceWait: { _ in }
+      paceWait: paceWait
     )
   }
 
-  // A store that cuts the link with `close` once more than `bytes` were written through it, and writes on.
-  private static func cutting(
+  // A store that calls `passed` once more than `bytes` were written through it, and writes on.
+  private static func marking(
     _ store: FileStore,
     past bytes: Int,
-    by close: @escaping @Sendable () -> Void
+    passed: @escaping @Sendable () -> Void
   ) -> FileStore {
-    var cutting = store
+    var marking = store
     let file = store.file
     let written = Mutex(0)
-    cutting.file = { path in
+    marking.file = { path in
       file(path)
         .map { opened in
           FileWrite(
@@ -202,7 +214,7 @@ extension OffersTests {
                 count += chunk.count
                 return count > bytes
               }) {
-                close()
+                passed()
               }
               return opened.write(chunk)
             },
@@ -210,6 +222,6 @@ extension OffersTests {
           )
         }
     }
-    return cutting
+    return marking
   }
 }

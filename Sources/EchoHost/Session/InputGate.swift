@@ -1,13 +1,13 @@
 import Synchronization
 
 /// Whether a session's input is posted now: set once a second by the session's Accessibility check, read for every
-/// event without asking macOS again, shut until the session it replaced has let go of everything, and withdrawn for
-/// good when the session is ended from this Mac. It also follows the lock, for files dropped. What it lets through is
-/// posted under its lock, and so is the let go as Accessibility shuts it, so no key goes down after that let go. A
-/// class, as its `Mutex` can't be copied.
+/// event without asking macOS again, shut until the session it replaced has let go of everything, withdrawn for good
+/// when the session is ended from this Mac, and closed for good as the session's tasks end. It also follows the lock,
+/// for files dropped. What it lets through is posted under its lock, and so is the let go as Accessibility shuts it,
+/// so no key goes down after that let go. A class, as its `Mutex` can't be copied.
 final class InputGate: Sendable {
   // Internal, not private, so a test can see that posting holds it.
-  let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, stops: Int)>
+  let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, closed: Bool, stops: Int)>
   // Told once each time input stops being taken, by their tokens, as a fetch waiting on the viewer is.
   private let stopping = Mutex<(next: Int, told: [Int: @Sendable () -> Void])>((0, [:]))
 
@@ -17,7 +17,7 @@ final class InputGate: Sendable {
   ///   - allowed: Whether input is posted to begin with.
   ///   - waiting: Whether it stays shut until ``open()``, as while the session replaced lets go.
   init(_ allowed: Bool, waiting: Bool = false) {
-    state = Mutex((allowed, false, false, waiting, 0))
+    state = Mutex((allowed, false, false, waiting, false, 0))
   }
 
   /// How many times input stopped being taken, by losing control, the lock or the end from here: a press noted before
@@ -26,9 +26,15 @@ final class InputGate: Sendable {
     state.withLock { $0.stops }
   }
 
-  /// The session replaced has let go of everything: input may be posted from now.
+  /// The session replaced has let go of everything: input may be posted from now, unless the gate was closed first.
   func open() {
     state.withLock { $0.waiting = false }
+  }
+
+  /// Closes it as the session's tasks end: nothing more is posted, as a key read late must not go after the let go.
+  /// Unlike ``withdraw()`` it is no stop: a transfer the link cut is kept to be taken up again, not cancelled.
+  func close() {
+    state.withLock { $0.closed = true }
   }
 
   /// Whether the screen is locked.
@@ -79,7 +85,7 @@ final class InputGate: Sendable {
   ///   held it back.
   func admit(_ post: () -> Bool) -> Int? {
     state.withLock { state in
-      guard state.allowed, !state.withdrawn, !state.waiting, post() else {
+      guard state.allowed, !state.withdrawn, !state.waiting, !state.closed, post() else {
         return nil
       }
       return state.stops

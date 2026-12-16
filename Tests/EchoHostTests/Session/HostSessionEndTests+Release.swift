@@ -2,50 +2,42 @@ import EchoLink
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
+import Synchronization
 import Testing
 
 @testable import EchoHost
 
 extension HostSessionEndTests {
-  @Test("as the session's tasks end, the input is shut as its queue is cut, so no key read late is posted")
+  @Test("as the session's tasks end, the input is shut before its queue is cut, and no transfer counts it a stop")
   func shutAtCut() {
     let (_, host, _) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    let session = HostSession(
-      link: host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      sounding: .none,
-      mayControl: true,
-      waits: HostSession.Waits(
-        pause: ManualClock.never,
-        pace: ManualClock.never,
-        quiet: ManualClock.never,
-        elapsed: { .zero },
-        drag: ManualClock.never
-      ),
-      ties: HostSession.Ties(
-        ended: AsyncStream { _ in },
-        after: nil,
-        retire: { _ in },
-        told: { _ in },
-        arrived: { _, _ in },
-        sent: { _, _ in },
-        routes: nil,
-        tailnetMacs: nil,
-        soundGrant: SoundGrant(leave: true)
-      ),
-      files: HostSession.Files(
-        landing: .refusing,
-        drops: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
-        fetches: HeldTransfers(pause: ManualClock.never),
-        source: .disk
-      )
-    )
+    let session = Self.made(host, hands: hands, after: nil)
     let wires = HostSession.Wires(gate: InputGate(true))
+    let shutAtCut = Mutex<Bool?>(nil)
+    hands.cutting.withLock { $0 = { shutAtCut.withLock { $0 = wires.gate.admit { true } == nil } } }
     session.stopTaking(wires)
     #expect(hands.cuts.withLock { $0.count } == 1)
+    #expect(shutAtCut.withLock { $0 } == true)
     #expect(wires.gate.admit { true } == nil)
+    #expect(wires.gate.stops == 0)
+    #expect(!wires.gate.isWithdrawn)
+  }
+
+  @Test("a session cancelled while the one it replaced still holds on never opens its input")
+  func cancelledWhileWaiting() async {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let before = Ending()
+    let session = Self.made(host, hands: hands) { await before.wait() }
+    let wires = HostSession.Wires(gate: InputGate(true, waiting: true))
+    // Unstructured: the test cancels the session as its parent task would be.
+    let running = Task { try? await session.run(wires) }
+    running.cancel()
+    await running.value
+    #expect(wires.gate.state.withLock { $0.waiting })
+    #expect(!before.hasEnded)
+    close()
   }
 
   @Test("a session the viewer left lets go of every key held while its sound is still stopping")
@@ -77,5 +69,44 @@ extension HostSessionEndTests {
     letStop.yield()
     await session.value
     #expect(hands.cleanups.withLock { $0 } == 1)
+  }
+
+  // A session on `host` posting through `hands`, which waits for `after` before it posts, when given.
+  private static func made(
+    _ host: Link,
+    hands: FakeHands,
+    after: (@Sendable () async -> Void)?
+  ) -> HostSession {
+    HostSession(
+      link: host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      sounding: .none,
+      mayControl: true,
+      waits: HostSession.Waits(
+        pause: ManualClock.never,
+        pace: ManualClock.never,
+        quiet: ManualClock.never,
+        elapsed: { .zero },
+        drag: ManualClock.never
+      ),
+      ties: HostSession.Ties(
+        ended: AsyncStream { _ in },
+        after: after,
+        retire: { _ in },
+        told: { _ in },
+        arrived: { _, _ in },
+        sent: { _, _ in },
+        routes: nil,
+        tailnetMacs: nil,
+        soundGrant: SoundGrant(leave: true)
+      ),
+      files: HostSession.Files(
+        landing: .refusing,
+        drops: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
+        fetches: HeldTransfers(pause: ManualClock.never),
+        source: .disk
+      )
+    )
   }
 }

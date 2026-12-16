@@ -25,8 +25,9 @@ extension HostSession {
     guard !Task.isCancelled else {
       return
     }
-    // Before anything waits: a key already queued never goes while every key held is let go of, and nothing more of
-    // the Mac's sound goes, its capture stopping, while the goodbye is said.
+    // Before anything waits: input is withdrawn for good, a key already queued never goes while every key held is let
+    // go of, and nothing more of the Mac's sound goes, its capture stopping, while the goodbye is said.
+    wires.gate.withdraw()
     stopTaking(wires)
     await releaseInput(wires)
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
@@ -43,11 +44,12 @@ extension HostSession {
   }
 
   /// As the session's tasks end, before anything waits on them: no more input is taken, every key still queued is
-  /// dropped, and nothing more of the Mac's sound goes.
+  /// dropped, and nothing more of the Mac's sound goes. A transfer still going is not cancelled by it: one the link
+  /// cut is kept to be taken up again.
   ///
   /// - Parameter wires: What the session's tasks share.
   func stopTaking(_ wires: Wires) {
-    wires.gate.withdraw()
+    wires.gate.close()
     cutInput(wires)
     wires.soundGuard.end()
   }
@@ -67,10 +69,14 @@ extension HostSession {
     files.landing.folder.clear()
   }
 
-  // Every key still queued is dropped at once, once: claimed before the cut, so an end from here and the session's
-  // tasks ending together never both cut.
+  // Every key still queued is dropped at once, once: cut while the claim is held, so an end from here and the
+  // session's tasks ending together never both cut, and neither lets go before the cut is over.
   private func cutInput(_ wires: Wires) {
-    if Self.claim(wires.inputCut) {
+    wires.inputCut.withLock { cut in
+      guard !cut else {
+        return
+      }
+      cut = true
       posting.cut()
     }
   }
