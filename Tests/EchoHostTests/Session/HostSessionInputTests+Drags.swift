@@ -139,7 +139,7 @@ extension HostSessionInputTests {
     }
   }
 
-  @Test("a copy whose offer may no longer stand as it is made leaves the drag offered before it standing, still fetched")
+  @Test("a copy whose offer may no longer stand as it is made leaves the drag offered before it standing, fetched")
   func staleCopyLeavesDrag() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
