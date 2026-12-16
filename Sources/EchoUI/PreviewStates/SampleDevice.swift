@@ -24,7 +24,9 @@
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
       trackpad: false,
-      automatically: "Trackpad when this iPad is upright, Touch when it's sideways"
+      automatically: """
+        Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad
+        """
     )
     /// An iPhone.
     public static let iPhone = SampleDevice(

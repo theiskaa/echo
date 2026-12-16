@@ -12,19 +12,27 @@
 
   /// A device in Trackpad mode turned with a finger on its picture, on a real stage in a window: the way to point
   /// stays, the stroke keeps what it landed as, and the touch the system cancels as the screen turns ends it cleanly.
-  /// An iPad turns as an iPhone does.
+  /// An iPad turns as an iPhone does, whether the person chose Trackpad or left it to Echo with Automatically.
   @MainActor
   struct StageViewTrackpadTurnTests {
-    // A device's picture room upright and turned, beside the rail where it stands there.
+    // A device's picture room upright and turned, beside the rail where it stands there, and the way to point chosen
+    // in Settings, nil for Automatically.
     private struct Turn {
       var name: String
       var upright: CGSize
       var sideways: CGSize
       var rail: StageStand.Side?
+      var preferred: TouchMode? = .trackpad
     }
 
     private static let turns = [
       Turn(name: "iPad", upright: CGSize(width: 820, height: 1180), sideways: CGSize(width: 1180, height: 820)),
+      Turn(
+        name: "iPad, Automatically",
+        upright: CGSize(width: 820, height: 1180),
+        sideways: CGSize(width: 1180, height: 820),
+        preferred: nil
+      ),
       Turn(
         name: "iPhone",
         upright: CGSize(width: 402, height: 874),
@@ -109,8 +117,8 @@
       }
     }
 
-    // A controlled stage upright, fingers pointing in Trackpad mode as the person chose in Settings, the Mac's picture
-    // at Fit where its card stands and the trackpad's deck under it.
+    // A controlled stage upright, fingers pointing in Trackpad mode as the person chose in Settings or as Automatically
+    // says, the Mac's picture at Fit where its card stands and the trackpad's deck under it.
     private func onStage(
       _ turn: Turn,
       _ body: (StageView, StagePane, Recorder<InputMessage>) throws -> Void
@@ -118,7 +126,7 @@
       try UIWindow.test { window in
         let sent = Recorder<InputMessage>()
         let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
-        pane.preferred = { .trackpad }
+        pane.preferred = { turn.preferred }
         pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
         pane.input.keyChanged(true, for: pane)
         pane.input.activeChanged(true)

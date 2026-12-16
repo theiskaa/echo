@@ -95,17 +95,16 @@
 
     @Test("with Automatically a finger on the picture slides in Touch or points in Trackpad as its room says")
     func automatically() throws {
-      let scrolls = Picture(middle: .scroll, corner: .scroll, lit: false)
       let wanted: [String: Picture] = [
         "iPhone upright": moves,
         "iPhone sideways": isPad,
         "iPad upright": places,
-        "iPad sideways": scrolls,
-        "13-inch iPad sideways, a 16:9 Mac": scrolls,
+        "iPad sideways": isPad,
+        "13-inch iPad sideways, a 16:9 Mac": moves,
         "folded Duo upright": moves,
         "folded Duo sideways": isPad,
         "open Duo upright": places,
-        "open Duo sideways": scrolls,
+        "open Duo sideways": isPad,
       ]
       for room in Self.rooms {
         let picture = try picture(in: room, nil)

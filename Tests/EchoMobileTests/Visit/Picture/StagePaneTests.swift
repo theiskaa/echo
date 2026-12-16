@@ -29,6 +29,15 @@ struct StagePaneTests {
     pointWidth: 1920,
     pointHeight: 1200
   )
+  // A Mac screen taller than wide, leaving no room for the trackpad under its picture in an upright window.
+  private let tall = DisplayInfo(
+    id: 2,
+    name: "",
+    pixelWidth: 1800,
+    pixelHeight: 2880,
+    pointWidth: 900,
+    pointHeight: 1440
+  )
 
   @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
   func controlNoteOncePerVisit() async {
@@ -465,13 +474,14 @@ struct StagePaneTests {
     #expect(told.all.last == Viewport(display: 2, width: 1146, height: 716))
   }
 
-  @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")
+  @Test("control first had upright with no room for the pad points by touch if roomy, as a trackpad if narrow")
   func pointingByRoom() {
     let pane = controllablePane()
-    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
+    pane.room(PictureRoom(whole: CGSize(width: 700, height: 1000)))
     pane.draw(.studio(.controlling))
+    pane.show(display: tall)
     #expect(pane.input.touchMode == .touch)
-    pane.room(PictureRoom(whole: CGSize(width: 560, height: 400)))
+    pane.room(PictureRoom(whole: CGSize(width: 400, height: 560)))
     #expect(pane.input.touchMode == .touch)
     pane.end()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
@@ -479,17 +489,30 @@ struct StagePaneTests {
     #expect(pane.input.touchMode == .trackpad)
   }
 
-  @Test("a roomy window points as a trackpad upright and by touch sideways, switching as the device turns")
-  func pointingByTurn() {
+  @Test("a roomy window points as a trackpad either way up with a wide Mac's screen")
+  func pointingEitherWay() {
     let pane = controllablePane()
     pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
     pane.draw(.studio(.controlling))
     pane.show(display: studio)
     #expect(pane.input.touchMode == .trackpad)
     pane.room(PictureRoom(whole: CGSize(width: 1180, height: 820)))
-    #expect(pane.input.touchMode == .touch)
+    #expect(pane.input.touchMode == .trackpad)
     pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
     #expect(pane.input.touchMode == .trackpad)
+  }
+
+  @Test("a roomy window points by touch upright where a tall Mac leaves no room for the pad and as a trackpad sideways")
+  func pointingByTurn() {
+    let pane = controllablePane()
+    pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
+    pane.draw(.studio(.controlling))
+    pane.show(display: tall)
+    #expect(pane.input.touchMode == .touch)
+    pane.room(PictureRoom(whole: CGSize(width: 1180, height: 820)))
+    #expect(pane.input.touchMode == .trackpad)
+    pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
+    #expect(pane.input.touchMode == .touch)
   }
 
   @Test("the person's pick for the Mac holds as the device turns")
@@ -505,18 +528,18 @@ struct StagePaneTests {
 
   @Test("the person's pick for the Mac wins over the room")
   func pointingPicked() {
-    let pane = controllablePane(picked: .trackpad)
+    let pane = controllablePane(picked: .touch)
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
-    #expect(pane.input.touchMode == .trackpad)
+    #expect(pane.input.touchMode == .touch)
   }
 
   @Test("a Mac with no pick points as Settings › Touch says, whatever the room")
   func pointingPreferred() {
-    let pane = controllablePane(preferred: .trackpad)
+    let pane = controllablePane(preferred: .touch)
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
-    #expect(pane.input.touchMode == .trackpad)
+    #expect(pane.input.touchMode == .touch)
   }
 
   @Test("a way to point chosen in Settings during a visit applies as the visit is next drawn")
@@ -526,11 +549,11 @@ struct StagePaneTests {
     pane.preferred = { preferred }
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
-    #expect(pane.input.touchMode == .touch)
-    preferred = .trackpad
-    #expect(pane.input.touchMode == .touch)
-    pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .trackpad)
+    preferred = .touch
+    #expect(pane.input.touchMode == .trackpad)
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .touch)
   }
 
   @Test("the gesture tip waits for the control note to fade, shows for as long, and is told as shown only then")

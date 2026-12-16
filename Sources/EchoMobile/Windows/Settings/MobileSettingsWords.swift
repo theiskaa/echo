@@ -129,13 +129,19 @@ enum MobileSettingsWords {
   )
 
   /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
-  /// Trackpad upright and Touch sideways.
+  /// Trackpad either way up, but Touch upright where the Mac's screen leaves no room for the trackpad under it.
   static func pointingAutomaticallyLine(_ here: Here) -> String {
     switch here {
     case .mac, .iPad:
       String(
-        localized: "Automatically: Trackpad when this iPad is upright, Touch when it's sideways.",
-        comment: "Settings › Touch: under Pointing's choices, what Automatically picks on this iPad, held each way"
+        localized: """
+          Automatically: Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for \
+          the trackpad.
+          """,
+        comment: """
+          Settings › Touch: under Pointing's choices, what Automatically picks on this iPad: Trackpad held either way, \
+          and Touch only upright when the Mac's screen is too tall for the trackpad under its picture
+          """
       )
     case .iPhone:
       String(

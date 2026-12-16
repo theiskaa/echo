@@ -3,18 +3,18 @@ import EchoUI
 
 /// The way a finger points on a Mac the person never picked one for: the way they chose for every such Mac in Settings,
 /// Trackpad until they choose (``TouchMode/preferred(kept:)``), or, while they leave it to Echo with Automatically, the
-/// way the picture's room says. A room taller than wide with room for the trackpad under the picture at Fit
-/// (``DeckRule``) opens in Trackpad, so an upright iPad has the phone's pad under the picture; any other room opens in
-/// Touch where it is roomy (``RoomyRoom``), and in Trackpad where it isn't. What the
-/// room says is worked out the first time a visit asks with the room that way up, and kept for the visit while it
-/// stays that way up, so a keys row coming or going or a window resized never changes it, while a turn does. It asks
-/// the room, never the device, so every iPad's full window comes out Trackpad upright and Touch sideways, a phone's and
-/// a folded Duo's Trackpad either way, and a window made very small in Stage Manager Trackpad, as its targets are small
-/// too. The person's pick for the Mac always wins. Pure.
+/// way the picture's room says. A room wider than tall opens in Trackpad, its picture the pad (``PicturePad``), as a
+/// phone's beside the rail and an iPad's held sideways. A room taller than wide with room for the trackpad under the
+/// picture at Fit (``DeckRule``) opens in Trackpad too, so an upright iPad has the phone's pad under the picture; one
+/// without that room opens in Touch where it is roomy (``RoomyRoom``), and in Trackpad where it isn't. What an upright
+/// room says is worked out the first time a visit asks with the room upright, and kept for the visit while it stays
+/// upright, so a keys row coming or going or a window resized never changes it. It asks the room, never the device, so
+/// every iPad's full window, a phone's and the Duo's come out Trackpad either way up, but for an upright room whose
+/// Mac's screen leaves no room for the trackpad under it, and a window made very small in Stage Manager Trackpad, as
+/// its targets are small too. The person's pick for the Mac always wins. Pure.
 nonisolated struct TouchModeDefault {
-  // What the room said upright, and sideways, as each was first worked out in the visit.
+  // What the room said upright, as it was first worked out in the visit.
   private var upright: TouchMode?
-  private var sideways: TouchMode?
 
   /// The mode for this visit, in its room as it is now.
   ///
@@ -34,9 +34,7 @@ nonisolated struct TouchModeDefault {
     }
     let whole = room.whole
     guard whole.height > whole.width else {
-      let mode = sideways ?? Self.byTargets(whole)
-      sideways = mode
-      return mode
+      return .trackpad
     }
     if let upright {
       return upright

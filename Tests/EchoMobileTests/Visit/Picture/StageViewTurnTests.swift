@@ -15,16 +15,19 @@
     // An iPad's full window, upright and sideways.
     private let upright = CGSize(width: 820, height: 1180)
     private let sideways = CGSize(width: 1180, height: 820)
-    private let studio = DisplayInfo(
+    // A Mac screen taller than wide, leaving no room for the trackpad under its picture in the upright window.
+    private let tall = DisplayInfo(
       id: 1,
       name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
+      pixelWidth: 1800,
+      pixelHeight: 2880,
+      pointWidth: 900,
+      pointHeight: 1440
     )
 
-    @Test("an upright iPad turned sideways mid-drag goes to Touch and lets the drag's button up once")
+    @Test(
+      "a sideways iPad turned upright mid-drag, a tall Mac leaving no room for the pad, goes to Touch, lets up once"
+    )
     func turnMidDragLetsUpOnce() throws {
       try UIWindow.test { window in
         let sent = Recorder<InputMessage>()
@@ -32,11 +35,11 @@
         pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
         pane.input.keyChanged(true, for: pane)
         pane.input.activeChanged(true)
-        pane.room(PictureRoom(whole: upright))
-        pane.show(display: studio)
+        pane.room(PictureRoom(whole: sideways))
+        pane.show(display: tall)
         pane.draw(.studio(.controlling))
         let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: upright)
+        stage.frame = CGRect(origin: .zero, size: sideways)
         window.addSubview(stage)
         window.isHidden = false
         defer { window.isHidden = true }
@@ -45,8 +48,8 @@
         try #require(pane.input.touchMode == .trackpad)
         drag(pane.input)
         try #require(pane.input.padHolds)
-        pane.room(PictureRoom(whole: sideways))
-        stage.frame = CGRect(origin: .zero, size: sideways)
+        pane.room(PictureRoom(whole: upright))
+        stage.frame = CGRect(origin: .zero, size: upright)
         stage.update()
         stage.layoutIfNeeded()
         let ups = sent.all.filter { if case .click(let click) = $0 { !click.down } else { false } }
