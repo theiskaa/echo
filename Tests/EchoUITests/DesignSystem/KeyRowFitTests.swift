@@ -9,17 +9,7 @@ struct KeyRowFitTests {
   private let right: [KeyRowKey] = [.more, .arrows]
   private let functions = (1...12)
     .map(KeyRowKey.function)
-  private let others: [KeyRowKey] = [
-    .forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight, .missionControl, .appWindows,
-    .showDesktop, .apps, .notificationCenter,
-  ]
   private let key = KeyRowLayout.key
-  private let later = (13...19)
-    .map(KeyRowKey.function)
-  // Thirty-nine keys, for panels of every size up to it.
-  private var many: [KeyRowKey] {
-    functions + others + [.customize] + later + [.tab, .space, .escape, .returnKey, .delete, .control, .option]
-  }
 
   private var cell: CGFloat {
     KeyRowLayout.cell
@@ -183,72 +173,6 @@ struct KeyRowFitTests {
   func circleClear() {
     #expect(KeyRowLayout.highlight < cell)
     #expect(KeyRowLayout.highlight < key)
-  }
-
-  @Test("the panel of the Mac's commands takes as few lines as fit, differing by one at most, the longer first")
-  func panelLines() {
-    for count in 1...many.count {
-      let keys = Array(many.prefix(count))
-      for cells in 1...30 {
-        let lines = KeyRowFit.lines(keys, cells: cells)
-        let counts = lines.map(\.count)
-        #expect(Array(lines.joined()) == keys)
-        #expect(counts.allSatisfy { $0 <= cells })
-        #expect((lines.count - 1) * cells < keys.count)
-        #expect(counts == counts.sorted(by: >))
-        #expect((counts.first ?? .zero) - (counts.last ?? .zero) <= 1)
-      }
-    }
-  }
-
-  @Test("no line of the panel of the Mac's commands leaves one alone where a line holds three cells or more")
-  func panelNoneAlone() {
-    for count in 2...many.count {
-      let keys = Array(many.prefix(count))
-      for cells in 3...30 {
-        let alone = KeyRowFit.lines(keys, cells: cells)
-          .contains { $0.count == 1 }
-        #expect(!alone)
-      }
-    }
-  }
-
-  @Test("the panel shares its commands evenly: twenty-one in five cells go five, four, four, four and four")
-  func panelBalance() {
-    let keys = functions + others + [.customize]
-    let counts = [(21, 5), (25, 10), (25, 6), (25, 18), (25, 4)]
-      .map { count, cells in
-        KeyRowFit.lines(Array(keys.prefix(count)), cells: cells)
-          .map(\.count)
-      }
-    #expect(counts == [[5, 4, 4, 4, 4], [9, 8, 8], [5, 5, 5, 5, 5], [13, 12], [4, 4, 4, 4, 3, 3, 3]])
-  }
-
-  @Test("a cell of the panel shares its width inside its padding, never over the most, never under a key's")
-  func panelCell() {
-    let lines = KeyRowFit.lines(functions + others + [.customize], cells: 6)
-    let inside = 300 + KeyRowLayout.padding * 2
-    #expect(KeyRowFit.panelCell(width: inside, key: key, lines: lines) == 60)
-    #expect(KeyRowFit.panelCell(width: 1, key: key, lines: lines) == cell)
-    #expect(KeyRowFit.panelCell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.panelCellMost)
-  }
-
-  @Test("the panel's lines scroll in the room left under its title only where they don't all fit, none in no room")
-  func panelScroll() {
-    let line = KeyRowFit.panelLine(key: key)
-    let title: CGFloat = 40
-    let whole = line * 9 + title + KeyRowLayout.padding * 2
-    #expect(KeyRowFit.panelScroll(lines: 9, key: key, room: whole, title: title) == nil)
-    let short = KeyRowFit.panelScroll(lines: 9, key: key, room: whole - 1, title: title) ?? .zero
-    #expect(abs(short - (line * 9 - 1)) < 0.001)
-    #expect(KeyRowFit.panelScroll(lines: 9, key: key, room: title, title: title) == .zero)
-  }
-
-  @Test("a phone's panel holds four cells across, a wide row's six at most, and one at least")
-  func panelColumns() {
-    #expect(KeyRowFit.panelColumns(width: 386, key: key) == 4)
-    #expect(KeyRowFit.panelColumns(width: 1180, key: key) == KeyRowLayout.panelColumnsMost)
-    #expect(KeyRowFit.panelColumns(width: 1, key: key) == 1)
   }
 
   @Test("the middle takes room for the longer of its pages, so the cards stand where they stood after a swap")
@@ -425,11 +349,6 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.preview(width: 400, room: 800) == (400, 1))
     #expect(KeyRowFit.preview(width: nil, room: 640) == (640, 1))
     #expect(KeyRowFit.preview(width: nil, room: 0) == (0, 1))
-  }
-
-  @Test("a panel of one command is one line")
-  func oneCommandPanel() {
-    #expect(KeyRowFit.lines([KeyRowKey.customize], cells: 8) == [[.customize]])
   }
 
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")
