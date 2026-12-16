@@ -245,27 +245,20 @@ final class UpdateControllerTests {
   func asksAgainWhenSharingSays() async throws {
     let sessions = FakeSessions()
     sessions.answer = .retry(after: .seconds(7))
-    let (waits, waited) = AsyncStream<Duration>.makeStream()
-    let (steps, step) = AsyncStream<Void>.makeStream()
-    let clock = AppClock(
-      now: { Date(timeIntervalSinceReferenceDate: 1_000_000) },
-      pause: { duration in
-        waited.yield(duration)
-        for await _ in steps { return }
-      }
-    )
+    let pauses = HeldPauses()
+    let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
     await update(card)
-    var asked = waits.makeAsyncIterator()
-    #expect(await asked.next() == .seconds(7))
+    await eventually { pauses.holding(.seconds(7)) == 1 }
     #expect(card.phase == .waiting)
     sessions.answer = .closed
-    step.yield()
+    pauses.end(.seconds(7))
     await eventually { installed == 1 }
     #expect(sessions.closes == 2)
-    step.finish()
+    card.dismiss()
+    pauses.cancelAll()
   }
 
   @Test("an update never installs while the person is away from an unshared Mac, even if they leave as it closes")
