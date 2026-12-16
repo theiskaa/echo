@@ -1,0 +1,52 @@
+import CoreGraphics
+import EchoFront
+import Testing
+
+@testable import EchoMobile
+
+struct ZoomPhaseTests {
+  private let pinch = StagePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 0.5, laidOut: 0.5, shown: 0.5, at: .zero)
+
+  // A settle from half to whole, starting at the speed given.
+  private func settle(speed: CGFloat) -> ZoomSettle {
+    ZoomSettle(fromScale: 1, toScale: 2, fromOffset: .zero, toOffset: .zero, speed: speed, response: 0.4)
+  }
+
+  // A landing at twice the scale, about the middle.
+  private var landing: ZoomLanding {
+    ZoomLanding(
+      pinch,
+      at: 1,
+      stands: (frame: CGRect(x: 0, y: 0, width: 400, height: 300), shown: CGSize(width: 400, height: 300)),
+      scroll: PictureScroll(size: CGSize(width: 800, height: 600), margin: .zero),
+      picture: CGSize(width: 400, height: 300),
+      coverTop: .zero,
+      middle: nil
+    )
+  }
+
+  @Test("only no zoom is idle, and it has no speed")
+  func idle() {
+    #expect(ZoomPhase.idle.isIdle)
+    #expect(ZoomPhase.idle.speed(at: 3) == .zero)
+    #expect(!ZoomPhase.following(pinch).isIdle)
+    #expect(ZoomPhase.following(pinch).speed(at: 3) == .zero)
+  }
+
+  @Test("a settle no refresh has stepped goes at the speed it starts at, whenever it is asked")
+  func unstepped() {
+    let motion = settle(speed: 1)
+    let phase = ZoomPhase.settling(landing, motion, began: nil, by: .hand)
+    #expect(!phase.isIdle)
+    #expect(phase.speed(at: 10) == motion.speed(at: .zero))
+    #expect(phase.speed(at: 10) > .zero)
+  }
+
+  @Test("a settle under way goes at its spring's speed for the time since it began")
+  func stepped() {
+    let motion = settle(speed: 1)
+    let phase = ZoomPhase.settling(landing, motion, began: 5, by: .typing)
+    #expect(abs(phase.speed(at: 5.1) - motion.speed(at: 0.1)) < 1e-9)
+    #expect(phase.speed(at: 5.1) != phase.speed(at: 5))
+  }
+}
