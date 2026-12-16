@@ -373,19 +373,21 @@ final class PicturePane: NSView {
     caretScroll.stop()
     stopZooming()
     let from = zooms.zoom
+    let laidOut = zooms.laidOut
     if scale == .fit {
       zooms.zoom = .fit
       zooms.laidOut = nil
     } else if from == .fit {
       // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is.
       lay(at: 1, topLeft: .zero)
-    } else if from != target, let fit = fitValue {
+    } else if let fit = fitValue, from != target || laidOut != target.value(fit: fit) {
+      // A spring stopped on its way shows a zoom it never came to rest at: 100% is laid out again.
       lay(at: 1, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
     }
     picture.isScrolling = !laysOutFit
     relayOut()
     tellFocus()
-    if from != zooms.zoom {
+    if from != zooms.zoom || laidOut != zooms.laidOut {
       zoomMoved(by: choosingScale ? .typing : .hand)
     }
     tellZoom()

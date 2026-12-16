@@ -52,6 +52,24 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
+  @Test("100% chosen while a spring away from it shows another zoom lays 100% out again and asks for its pixels")
+  func actualAfterInterruptedSpring() throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    pane.show(scale: .actual)
+    pane.zoom(to: .zoomed(0.9), about: nil)
+    pane.stepSettle(at: 0.05, after: 0.04)
+    let between = try #require(pane.zooms.laidOut)
+    #expect(between < 1)
+    pane.show(scale: .actual)
+    #expect(pane.zooms.laidOut == 1)
+    #expect(pane.zooms.zoom == .zoomed(1))
+    let asked = try #require(told.last)
+    let region = try #require(asked.region)
+    let full = round(CGFloat(display.pixelWidth) * CGFloat(Pointer.share(region.width)))
+    #expect(abs(CGFloat(asked.width) - full) <= 2)
+  }
+
   @Test("opened at a zoom kept for the display, a click on the map asks at once for all of it at Fit")
   func reopenedAsksWholeAtOnce() throws {
     kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
