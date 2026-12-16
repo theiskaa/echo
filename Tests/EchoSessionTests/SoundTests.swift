@@ -13,14 +13,15 @@ import Testing
 /// new link starts silent.
 @Suite(.timeLimit(.minutes(1)))
 struct SoundTests {
-  private let seal = TestSeal.make()
+  let seal = TestSeal.make()
 
   // A speaker that counts what it was opened for and stopped, and the frames of sound it played, not silence, when
   // the test plays a chunk; it waits as it opens when told to, and its output goes away when the test says.
-  private final class Speaker: Sendable {
+  final class Speaker: Sendable {
     let counts = Mutex((opened: 0, frames: 0, stopped: 0))
     let opening = Mutex<(@Sendable () async -> Void)?>(nil)
-    let losses = Mutex<UInt64>(0)
+    // The outputs there, and the default: 1 the headphones, 2 the speaker beside them.
+    let outputs = Mutex<(there: Set<UInt32>, current: UInt32)>(([1, 2], 1))
     private let pulling = Mutex<(pull: SoundOutput.Pull, channels: Int)?>(nil)
 
     var output: SoundOutput {
@@ -36,8 +37,14 @@ struct SoundTests {
             self.counts.withLock { $0.stopped += 1 }
           }
         },
-        losses: { self.losses.withLock { $0 } }
+        mark: { OutputMark(device: self.outputs.withLock { $0.current }) },
+        lost: { mark in mark.gone(losses: 0) { id in self.outputs.withLock { $0.there.contains(id) } } }
       )
+    }
+
+    // The headphones taken out: the speaker beside them takes over.
+    func headphonesOut() {
+      outputs.withLock { $0 = ([2], 2) }
     }
 
     // Plays one 10 ms chunk, as the speaker's clock would.
@@ -55,7 +62,7 @@ struct SoundTests {
   }
 
   // The shared Mac's sound: Apple's encoder for the profile, playing what the test hands `tone`.
-  private final class Mac: Sendable {
+  final class Mac: Sendable {
     let carry = Mutex<(@Sendable ([Float]) -> Void)?>(nil)
     let started = Mutex(0)
 
@@ -98,7 +105,7 @@ struct SoundTests {
     }
   }
 
-  private func session(_ speaker: Speaker, states: Recorder<ViewerState>) -> ViewerSession {
+  func session(_ speaker: Speaker, states: Recorder<ViewerState>) -> ViewerSession {
     ViewerSession(
       identity: Identity.sample("iPhone"),
       name: "iPhone",
@@ -112,14 +119,14 @@ struct SoundTests {
     )
   }
 
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
+  static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
     _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
       true
     }
     try await session.run(link, name: "work")
   }
 
-  private static func serve(_ link: Link, sounding: Sounding, ended: AsyncStream<Closing>) async throws(LinkError) {
+  static func serve(_ link: Link, sounding: Sounding, ended: AsyncStream<Closing>) async throws(LinkError) {
     let known = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
     _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
     try await HostSession.run(
@@ -135,14 +142,14 @@ struct SoundTests {
   }
 
   // Whether the session has a display's picture, beside which sound may be asked.
-  private static func picturing(_ states: Recorder<ViewerState>) -> Bool {
+  static func picturing(_ states: Recorder<ViewerState>) -> Bool {
     guard case .connected(let watching) = states.last else {
       return false
     }
     return watching.soundMayPlay
   }
 
-  private static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
+  static func sound(_ states: Recorder<ViewerState>) -> SoundStanding? {
     guard case .connected(let watching) = states.last else {
       return nil
     }
@@ -264,7 +271,7 @@ struct SoundTests {
     for await _ in entered {
       break
     }
-    speaker.losses.withLock { $0 += 1 }
+    speaker.headphonesOut()
     release.finish()
     await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } == 2 }
     #expect(Self.sound(states) == .off)

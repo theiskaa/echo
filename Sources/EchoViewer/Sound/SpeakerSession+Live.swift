@@ -1,3 +1,5 @@
+import Foundation
+
 #if os(iOS)
   import AVFAudio
   import EchoWire
@@ -27,12 +29,13 @@ extension SpeakerSession {
             try AVAudioSession.sharedInstance()
               .setActive(false, options: .notifyOthersOnDeactivation)
           }
-        )
+        ),
+        center: .default
       )
       session.countLosses()
       return session
     #else
-      SpeakerSession(switching: Switch(prepare: {}, activate: {}, deactivate: {}))
+      SpeakerSession(switching: Switch(prepare: {}, activate: {}, deactivate: {}), center: .default)
     #endif
   }
 

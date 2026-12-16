@@ -1,18 +1,19 @@
-/// What one press of Sound carries across a change of profile: the asks and the setups a change replaced, and how many
-/// times the device's output had gone away as the person pressed. The Mac stopping one of those asks, the output of
-/// one of those setups ending, as headphones taken out, or the output going away since the press, while no speaker of
-/// the press was open to hear of it, stops the press, so the newer ask a change of network made is never heard in its
-/// place. It goes with the press, so nothing of an earlier press ends a later state.
+/// What one press of Sound carries across a change of profile: the asks and the setups a change replaced, and the
+/// output the person pressed on. The Mac stopping one of those asks, the output of one of those setups ending, as
+/// headphones taken out, or the output pressed on going away, while no speaker of the press was open to hear of it,
+/// stops the press, so the newer ask a change of network made is never heard in its place. It goes with the press, so
+/// nothing of an earlier press ends a later state.
 struct SoundPress: Equatable {
   private var replaced: ClosedRange<UInt32>?
   private var movedFrom: Set<UInt32> = []
-  private let lossesAtPress: UInt64
+  /// The output the person pressed on.
+  let mark: OutputMark
 
   /// The person pressed.
   ///
-  /// - Parameter losses: How many times the device's output had gone away by then.
-  init(losses: UInt64) {
-    lossesAtPress = losses
+  /// - Parameter mark: The output as it stood then.
+  init(on mark: OutputMark) {
+    self.mark = mark
   }
 
   /// A change of profile replaced every ask of the press up to `newest`, and the setups `epochs`.
@@ -39,13 +40,5 @@ struct SoundPress: Equatable {
   /// - Returns: Whether it did.
   func movedFrom(_ epoch: UInt32) -> Bool {
     movedFrom.contains(epoch)
-  }
-
-  /// Whether the device's output went away since the press.
-  ///
-  /// - Parameter losses: How many times it has gone away now.
-  /// - Returns: Whether it did.
-  func lost(by losses: UInt64) -> Bool {
-    losses > lossesAtPress
   }
 }

@@ -13,15 +13,15 @@ extension SoundOutput {
           }
           return SoundSink { await speaker.stop() }
         },
-        losses: { session.losses }
+        mark: { OutputMark(losses: session.losses) },
+        lost: { mark in mark.gone(losses: session.losses) { _ in true } }
       )
     }
   #else
-    /// This Mac's speaker. A Mac has no audio session to share; each time its default output goes away is counted
-    /// from when this is first used.
-    public static let live: SoundOutput = {
-      let losses = OutputLosses.live
-      return SoundOutput(
+    /// This Mac's speaker. A Mac has no audio session to share: a press marks the default output it was made on, and
+    /// that device no longer there is its going away.
+    public static let live =
+      SoundOutput(
         open: { channels, pull, ended in
           guard let speaker = SoundSpeaker(channels: channels, pull: pull, session: nil, ended: ended),
             await speaker.start()
@@ -30,8 +30,8 @@ extension SoundOutput {
           }
           return SoundSink { await speaker.stop() }
         },
-        losses: { losses.count }
+        mark: { OutputMark(device: MacOutputs.current()) },
+        lost: { mark in mark.gone(losses: 0, isThere: MacOutputs.isThere) }
       )
-    }()
   #endif
 }

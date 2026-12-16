@@ -55,7 +55,7 @@ struct SpeakerSessionTests {
   @Test("a speaker sets the session up and turns it on, and its stop turns it off once")
   func takeAndLetGo() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let speaker = Speaker()
     try session.take(for: speaker.id)
     #expect(recorder.taken() == [.prepare, .activate])
@@ -68,7 +68,7 @@ struct SpeakerSessionTests {
   @Test("a replaced speaker's late stop leaves its replacement playing, and the replacement's stop turns it off")
   func lateStopOfReplaced() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let (first, second) = (Speaker(), Speaker())
     try session.take(for: first.id)
     try session.take(for: second.id)
@@ -82,7 +82,7 @@ struct SpeakerSessionTests {
   @Test("a speaker whose session wouldn't turn on still holds it, so its stop turns it off")
   func activationFails() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let speaker = Speaker()
     recorder.failing.withLock { $0 = [.activate] }
     #expect(throws: Failed.self) { try session.take(for: speaker.id) }
@@ -94,7 +94,7 @@ struct SpeakerSessionTests {
   @Test("a speaker whose session couldn't be set up never holds it, so its stop leaves the one holding it playing")
   func preparationFails() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let (playing, failing) = (Speaker(), Speaker())
     try session.take(for: playing.id)
     recorder.failing.withLock { $0 = [.prepare] }
@@ -111,7 +111,7 @@ struct SpeakerSessionTests {
   )
   func endedThenReopened() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let (ended, reopened) = (Speaker(), Speaker())
     try session.take(for: ended.id)
     session.letGo(for: ended.id)
@@ -125,7 +125,7 @@ struct SpeakerSessionTests {
   @Test("a session that won't turn off is let go all the same, so a later stop of the same speaker does nothing")
   func deactivationFails() throws {
     let recorder = Recorder()
-    let session = SpeakerSession(switching: recorder.switching)
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
     let speaker = Speaker()
     try session.take(for: speaker.id)
     recorder.failing.withLock { $0 = [.deactivate] }
@@ -137,7 +137,7 @@ struct SpeakerSessionTests {
 
   @Test("each time the output goes away it is counted, whether or not a speaker holds the session")
   func lossesCounted() {
-    let session = SpeakerSession(switching: Recorder().switching)
+    let session = SpeakerSession(switching: Recorder().switching, center: NotificationCenter())
     #expect(session.losses == 0)
     session.outputLost()
     session.outputLost()
@@ -147,16 +147,17 @@ struct SpeakerSessionTests {
   @Test("what the session watches the output by goes with it, so a session made and dropped leaves no watch behind")
   func watchesRemoved() {
     let name = Notification.Name("SpeakerSessionTests.\(UUID())")
+    let center = NotificationCenter()
     let heard = OSAllocatedUnfairLock(initialState: 0)
     do {
-      let session = SpeakerSession(switching: Recorder().switching)
+      let session = SpeakerSession(switching: Recorder().switching, center: center)
       session.watch(name) { _ in
         heard.withLock { $0 += 1 }
       }
-      NotificationCenter.default.post(name: name, object: nil)
+      center.post(name: name, object: nil)
       #expect(heard.withLock { $0 } == 1)
     }
-    NotificationCenter.default.post(name: name, object: nil)
+    center.post(name: name, object: nil)
     #expect(heard.withLock { $0 } == 1)
   }
 }

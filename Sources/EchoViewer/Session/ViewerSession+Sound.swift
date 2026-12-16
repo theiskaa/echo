@@ -15,11 +15,16 @@ extension ViewerSession {
     guard !wanted || soundMayPlay.withLock({ $0 }) else {
       return
     }
-    let held = sound.withLock { $0 }
-    if !wanted {
-      held?.hearing.silence()
+    guard let held = sound.withLock({ $0 }) else {
+      return
     }
-    held?.line.yield(.pressed(wanted))
+    guard wanted else {
+      held.hearing.silence()
+      held.line.yield(.pressedOff)
+      return
+    }
+    // The output is read as the person presses, not when the press is taken in, which may be after it went away.
+    held.line.yield(.pressedOn(held.hearing.outputMark))
   }
 
   /// The device's network changed: what is asked or heard now is asked again in the profile that suits it, and every
@@ -74,7 +79,7 @@ extension ViewerSession {
       let waited = ask.waitingOn
       let network = self.network.withLock { $0 }
       let profile = SoundRoute.profile(interface: interface, overTailnet: overTailnet, network: network)
-      let steps = ask.take(event, asking: profile, losses: hearing.outputLosses)
+      let steps = ask.take(event, asking: profile, lost: hearing.lost)
       if steps.silence {
         await hearing.stop()
       }
@@ -84,7 +89,7 @@ extension ViewerSession {
       }
       if let setup = steps.prepare {
         let request = ask.request
-        let ready = await hearing.prepare(setup) { line.yield(.outputEnded(epoch: setup.epoch)) }
+        let ready = await hearing.prepare(setup, on: ask.outputMark) { line.yield(.outputEnded(epoch: setup.epoch)) }
         line.yield(.prepared(request: request, epoch: setup.epoch, ready: ready))
       }
       if let errand = steps.errand {

@@ -17,36 +17,41 @@ public final class SpeakerSession: Sendable {
   }
 
   private let switching: Switch
+  // Where it watches the output from: the app's notification center, live.
+  private let center: NotificationCenter
   // The speaker holding the session; nil while none does.
   private let holder = Mutex<ObjectIdentifier?>(nil)
-  // What it watches the output by, on the app's notification center, removed as it goes.
+  // What it watches the output by, removed as it goes.
   private let watches = Mutex<[any NSObjectProtocol]>([])
   private let lost = Mutex<UInt64>(0)
 
   /// A session turned on and off by `switching`.
   ///
-  /// - Parameter switching: What turns the device's audio session on and off.
-  init(switching: Switch) {
+  /// - Parameters:
+  ///   - switching: What turns the device's audio session on and off.
+  ///   - center: Where it watches the output from.
+  init(switching: Switch, center: NotificationCenter) {
     self.switching = switching
+    self.center = center
   }
 
   deinit {
     watches.withLock { watches in
       for watch in watches {
-        NotificationCenter.default.removeObserver(watch)
+        center.removeObserver(watch)
       }
       watches = []
     }
   }
 
-  /// Watches the app's notification center for as long as the session lasts.
+  /// Watches its notification center for as long as the session lasts.
   ///
   /// - Parameters:
   ///   - name: What it watches for.
   ///   - heard: Told each one, on the thread that posted it.
   func watch(_ name: Notification.Name, _ heard: @escaping @Sendable (Notification) -> Void) {
     watches.withLock { watches in
-      watches.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil, using: heard))
+      watches.append(center.addObserver(forName: name, object: nil, queue: nil, using: heard))
     }
   }
 
