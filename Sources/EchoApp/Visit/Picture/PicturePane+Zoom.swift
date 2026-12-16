@@ -203,7 +203,7 @@ extension PicturePane {
   func stopZooming() {
     settleLink?.invalidate()
     settleLink = nil
-    zooms.settleHold = nil
+    zooms.dropHold()
     zooms.phase = .idle
     zooms.pinch = nil
   }
@@ -285,12 +285,14 @@ extension PicturePane {
   /// - Parameters:
   ///   - shown: What will show, as shares of the display; nil at Fit.
   ///   - value: The zoom it rests at.
-  func ask(shown: CGRect?, value: CGFloat) {
+  /// - Returns: Whether the other Mac was told now.
+  @discardableResult
+  func ask(shown: CGRect?, value: CGFloat) -> Bool {
     let share = min(value, 1)
     let whole = CGSize(width: round(picture.shape.width * share), height: round(picture.shape.height * share))
     let fitted = PictureFit.frame(display: picture.shape, in: zoomRoom).size
     let fit = picture.scale.pixels(fitted)
     zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : whole)
-    tellAsked()
+    return tellAsked()
   }
 }

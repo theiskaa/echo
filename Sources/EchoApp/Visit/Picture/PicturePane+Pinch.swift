@@ -85,7 +85,7 @@ extension PicturePane {
   func beginPinch(at point: CGPoint, time: TimeInterval) {
     settleLink?.invalidate()
     settleLink = nil
-    zooms.settleHold = nil
+    zooms.dropHold()
     caretScroll.stop()
     typing.handMoved()
     zooms.phase = .following(pinch(about: point))
@@ -163,33 +163,43 @@ extension PicturePane {
     )
     settleLink?.invalidate()
     settleLink = nil
-    zooms.settleHold = nil
+    zooms.dropHold()
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
-    ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
+    let told = ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
     guard pinch.laidOut > 0 else {
       rest(at: landed, by: mover)
       return
     }
-    // Out past the picture showing, with no picture of the whole display under it, the settle waits for the
-    // picture asked for to show, moving or with Reduce Motion, so the edges it opens never show empty: until then the
-    // picture showing stays over the room. Another zoom, display or visit ends the wait.
+    // Out past the picture showing, with no picture of the whole display under it, the settle waits for a picture
+    // of the part asked for to show, moving or with Reduce Motion, so the edges it opens never show empty: until then
+    // the picture showing stays over the room. It waits only for one on its way, as the ask went now or a generation
+    // of the part waits for its first picture, and never past ``Motion/zoomOutHold``; a new session, another zoom,
+    // display or visit ends the wait.
     let opens = target == .fit ? Self.whole : landed.part.rect
     let covered = MoveAsk.covers(opens, drawn: placing.shownShare, whole: placing.stills.cover.whole != nil)
     let asked = zooms.ask.region
-    guard target.value(fit: fit) < pinch.laidOut, !covered, let shown = placing.shown, shown.region != asked else {
+    let awaited = placing.awaitedPart
+    guard target.value(fit: fit) < pinch.laidOut, !covered, let shown = placing.shown, shown.region != asked,
+      told || awaited.map({ $0.region == asked }) == true
+    else {
       startSettle()
       return
     }
-    zooms.settleHold = SettleHold(asked: asked, placed: placing.awaitedPart)
+    let cap = after(Motion.zoomOutHold) { pane in
+      pane.startSettle()
+    }
+    zooms.hold(SettleHold(asked: asked, placed: awaited), cap: cap)
   }
 
-  /// A generation's pictures show: a settle held for them starts.
+  /// A generation's pictures show: a settle held for a picture of their part starts.
   ///
-  /// - Parameter generation: The generation.
-  func revealed(_ generation: UInt32) {
-    if zooms.settleHold?.releases(generation) == true {
+  /// - Parameters:
+  ///   - generation: The generation.
+  ///   - region: The part of the display they show; nil for all of it.
+  func revealed(_ generation: UInt32, showing region: Region?) {
+    if zooms.settleHold?.releases(generation, showing: region) == true {
       startSettle()
     }
   }
@@ -200,7 +210,7 @@ extension PicturePane {
     guard case .settling(let landed, _, _, let mover) = zooms.phase, settleLink == nil else {
       return
     }
-    zooms.settleHold = nil
+    zooms.dropHold()
     guard !reduceMotion() else {
       rest(at: landed, by: mover)
       return

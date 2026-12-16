@@ -207,14 +207,13 @@ final class PicturePane: NSView {
       guard let self else {
         return false
       }
-      // A settle held for its picture asks again while that picture doesn't come.
-      return report.isHeld || zoomHoldsViewport && zooms.settleHold == nil
+      return report.isHeld || zoomHoldsViewport
     }
     placing.noPicture = { [events] in
       events.noPicture()
     }
-    placing.revealed = { [weak self] generation in
-      self?.revealed(generation)
+    placing.revealed = { [weak self] generation, region in
+      self?.revealed(generation, showing: region)
     }
     followTyping()
     followZoom()
@@ -440,6 +439,10 @@ final class PicturePane: NSView {
   func newSession() {
     report.newSession()
     placing.newSession()
+    // Its generations are numbered afresh: a settle held for one of the session before's starts.
+    if zooms.settleHold != nil {
+      startSettle()
+    }
   }
 
   /// A new generation of the picture started: placed where it shows unless it is of another display, and a part asked
@@ -452,7 +455,7 @@ final class PicturePane: NSView {
     guard await placing.started(started) else {
       return false
     }
-    zooms.settleHold?.placed(started)
+    zooms.placed(started)
     return true
   }
 

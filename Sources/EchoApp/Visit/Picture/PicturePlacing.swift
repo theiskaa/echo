@@ -19,8 +19,8 @@ final class PicturePlacing {
   var isHeld: () -> Bool = { false }
   /// Tells the visit no picture drew though the other Mac was asked for it again.
   var noPicture: () -> Void = {}
-  /// Told with a generation as its pictures take the place of what stood for the picture before.
-  var revealed: (UInt32) -> Void = { _ in }
+  /// Told with a generation and the part it shows as its pictures take the place of what stood for the picture before.
+  var revealed: (UInt32, Region?) -> Void = { _, _ in }
   /// How many times the other Mac is asked for the picture again while a first picture, or a start, doesn't come.
   static let firstPictureTries = 3
   // All of the display, as shares of it.
@@ -202,7 +202,7 @@ final class PicturePlacing {
       swapTimer?.cancel()
       stills.firstDrawn(in: picture.metalLayer, reduceMotion: reduceMotion())
       shown = (generation, region)
-      revealed(generation)
+      revealed(generation, region)
     }
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }

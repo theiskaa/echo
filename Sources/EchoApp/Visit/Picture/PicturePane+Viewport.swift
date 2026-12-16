@@ -54,15 +54,15 @@ extension PicturePane {
 
   /// Tells the other Mac the picture's viewport, if it is to be told now: at Fit all of the display at the picture's
   /// pixels; zoomed and at rest, the part that shows with a margin, or all of it, as ``RegionAsk`` says, at this Mac's
-  /// pixels but never more than the display's own; nothing while a pinch or a settle moves it, but what a settle held
-  /// for its picture asked, again.
+  /// pixels but never more than the display's own; nothing while a pinch or a settle moves it.
   func reportViewport() {
     if laysOutFit {
       zooms.ask(shown: nil, zoom: .zero, picture: picture.pixels)
-    } else if !zoomHoldsViewport, let value = zooms.laidOut {
+    } else {
+      guard !zoomHoldsViewport, let value = zooms.laidOut else {
+        return
+      }
       zooms.ask(shown: shownPart?.rect, zoom: value, picture: wholePixels)
-    } else if zooms.settleHold == nil {
-      return
     }
     tellAsked()
   }
@@ -73,9 +73,12 @@ extension PicturePane {
   }
 
   /// Tells the other Mac what is asked of the display shown now, if it is to be told now.
-  func tellAsked() {
+  ///
+  /// - Returns: Whether it was told now.
+  @discardableResult
+  func tellAsked() -> Bool {
     guard let display else {
-      return
+      return false
     }
     let pixels = zooms.ask.pixels
     let viewport = Viewport(
@@ -84,15 +87,19 @@ extension PicturePane {
       height: UInt32(pixels.height),
       region: zooms.ask.region
     )
-    tell(viewport)
+    return tell(viewport)
   }
 
   /// Tells the other Mac `viewport`, if it is to be told now.
   ///
   /// - Parameter viewport: The viewport.
-  func tell(_ viewport: Viewport) {
-    if let told = report.next(viewport) {
-      events.resized(told)
+  /// - Returns: Whether it was told now: not while held, nor when it is the one told last.
+  @discardableResult
+  func tell(_ viewport: Viewport) -> Bool {
+    guard let told = report.next(viewport) else {
+      return false
     }
+    events.resized(told)
+    return true
   }
 }

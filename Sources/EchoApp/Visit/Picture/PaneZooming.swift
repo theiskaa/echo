@@ -34,7 +34,9 @@ nonisolated struct PaneZooming {
   /// The display whose view a glide under way moves; nil while none glides.
   var glides: UInt32?
   /// A settle out past the picture showing, held until the picture it asked for shows; nil while none is.
-  var settleHold: SettleHold?
+  private(set) var settleHold: SettleHold?
+  // The wait after which a held settle starts anyway.
+  private var settleCap: Task<Void, Never>?
   // The zoom the part asked was asked at; nil at Fit, or before anything was asked.
   private var askedAt: CGFloat?
 
@@ -56,6 +58,31 @@ nonisolated struct PaneZooming {
     }
     askedAt = shown == nil ? nil : zoom
     return ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture)
+  }
+
+  /// Holds the settle under way, until `cap` starts it anyway.
+  ///
+  /// - Parameters:
+  ///   - hold: The hold.
+  ///   - cap: The wait after which the settle starts anyway.
+  mutating func hold(_ hold: SettleHold, cap: Task<Void, Never>) {
+    dropHold()
+    settleHold = hold
+    settleCap = cap
+  }
+
+  /// A generation was placed: a held settle learns which may answer it.
+  ///
+  /// - Parameter started: The generation.
+  mutating func placed(_ started: StreamStarted) {
+    settleHold?.placed(started)
+  }
+
+  /// Lets a held settle go, and its wait with it.
+  mutating func dropHold() {
+    settleHold = nil
+    settleCap?.cancel()
+    settleCap = nil
   }
 
   /// Forgets what was asked, as for another display: the next ask goes whatever it is.

@@ -178,30 +178,67 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.zoom == .fit)
   }
 
-  @Test("a held spring whose picture doesn't come asks the other Mac for it again, the view kept where it shows")
-  func heldSpringAsksAgain() async throws {
+  @Test("a held spring whose picture never comes starts all the same once it has waited its most, and not before")
+  func heldSpringCapped() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
     let laidOut = pane.zooms.laidOut
     pane.map.clicked()
-    #expect(await pane.started(try wholeStarted(generation: 2)))
-    let asked = told.count
-    await clock.until(asleep: Motion.firstPictureWait)
-    clock.advance(by: Motion.firstPictureWait)
-    await eventually { told.count > asked }
-    #expect(told.last?.region == nil)
+    await clock.until(asleep: Motion.zoomOutHold)
+    clock.advance(by: Motion.zoomOutHold - .milliseconds(1))
     #expect(pane.settleLink == nil)
     #expect(pane.zooms.laidOut == laidOut)
+    clock.advance(by: .milliseconds(1))
+    await eventually { pane.settleLink != nil }
+  }
+
+  @Test("a held spring starts as a newer generation of the part it asked for shows, the one it learned never drawn")
+  func newerGenerationReleases() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    pane.map.clicked()
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    // As a second Zoom Out asks for all of it again at other pixels, before the first's picture draws.
+    #expect(await pane.started(try wholeStarted(generation: 3)))
+    try draw(3, on: pane)
+    await eventually { pane.settleLink != nil }
+  }
+
+  @Test("a held spring starts as a new session begins, whose generations are numbered afresh")
+  func newSessionReleases() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    pane.map.clicked()
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    #expect(pane.settleLink == nil)
+    pane.newSession()
+    #expect(pane.settleLink != nil)
+  }
+
+  @Test("a second click on the map once the whole display's coarse picture drew, nothing more asked, starts at once")
+  func nothingAskedSettlesAtOnce() async throws {
+    // The part's picture as sharp as the screen, so the whole display's coarse first picture waits to sharpen.
+    let pane = try await reopenedShowingCrop(reduceMotion: false, width: 4096)
+    defer { pane.end() }
+    pane.map.clicked()
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    try draw(2, on: pane, qp: 40)
+    await eventually { !pane.placing.drawn.awaitsFirst(of: 2) }
+    #expect(pane.placing.shown?.generation == 1)
+    let asked = told.count
+    pane.map.clicked()
+    #expect(told.count == asked)
+    #expect(pane.settleLink != nil)
   }
 
   // A pane opened at the zoom kept for its display, 2x, whose first picture, of a part, shows.
-  private func reopenedShowingCrop(reduceMotion: Bool) async throws -> PicturePane {
+  private func reopenedShowingCrop(reduceMotion: Bool, width: Int = 8) async throws -> PicturePane {
     kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
     let pane = pane(reduceMotion: reduceMotion)
     let crop = try #require(told.last?.region)
     let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
     #expect(await pane.started(first))
-    try draw(1, on: pane)
+    try draw(1, on: pane, width: width)
     await eventually { pane.placing.shown?.generation == 1 }
     return pane
   }
@@ -214,11 +251,11 @@ extension PicturePaneZoomTests {
   }
 
   // Draws a picture of `generation` in the pane.
-  private func draw(_ generation: UInt32, on pane: PicturePane) throws {
+  private func draw(_ generation: UInt32, on pane: PicturePane, width: Int = 8, qp: UInt8 = 22) throws {
     let context = try #require(
       CGContext(
         data: nil,
-        width: 8,
+        width: width,
         height: 8,
         bitsPerComponent: 8,
         bytesPerRow: .zero,
@@ -227,7 +264,7 @@ extension PicturePaneZoomTests {
       )
     )
     let image = try #require(context.makeImage())
-    pane.placing.drawn.drew(image, PictureTag(generation: generation, frame: 1, qp: 22))
+    pane.placing.drawn.drew(image, PictureTag(generation: generation, frame: 1, qp: qp))
   }
 
   @Test("a drag across the map asks for a part only where it leaves what is drawn, once, and where it rests")
