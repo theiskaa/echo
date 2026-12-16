@@ -35,8 +35,16 @@ struct HostSession: Sendable {
   ///
   /// - Throws: ``LinkError/closed`` when the viewer leaves, ``LinkError/garbled`` when it sends what only this Mac may.
   func run() async throws(LinkError) {
-    // Whether input is posted now: set once a second by `followAccessibility`, read for every event.
-    try await run(Wires(gate: InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil)))
+    try await run(Wires(gate: startingGate()))
+  }
+
+  /// What of input goes as the session starts: control as Accessibility says now, set once a second after by
+  /// `followAccessibility`; waiting while the session replaced lets go; and the lock as posting knows it at once, so
+  /// nothing is taken up across a lock the lock watch hasn't told yet.
+  ///
+  /// - Returns: The session's gate.
+  func startingGate() -> InputGate {
+    InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil, locked: posting.lockState().locked)
   }
 
   /// Serves the viewer until the link ends, as ``run()`` does, on wires a test may look at.

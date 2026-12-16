@@ -103,53 +103,25 @@ extension ArrivalsTests {
 
   @Test("a paste that arrives once the session's tasks ended never goes on the clipboard, as a newer copy may be there")
   func pasteAfterClose() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     let gate = InputGate(true)
-    let arrivals = Arrivals(
-      viewer: keys.viewer,
-      keeper: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
-      landing: FakeLanding().landing,
-      posting: hands.posting,
-      gate: gate,
-      arrived: { _, _ in },
-      elapsed: { .zero }
-    )
-    let (arriving, arrive) = AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.makeStream()
-    let streams = host.fileStreams()
-    async let taken: Void = arrivals.take(arriving)
-    let source = Self.tree().source
-    let walk = FileWalk([URL(filePath: "/d/report.pdf")], source: source)
-    let offer = try #require(
-      FileOffer(purpose: .pastedFiles, items: UInt32(walk.items.count), bytes: walk.bytes, name: "report.pdf")
-    )
-    let stream = try await viewer.openFileStream()
-    // Handed to the paste's taker as the session's door hands it on, once its offer is read.
-    async let sorted: Void = {
-      for await arrived in streams {
-        if case .offer(let offer) = try? await arrived.next() {
-          arrive.yield((arrived, .offer(offer)))
-        }
-        arrive.finish()
-        return
-      }
-    }()
     // The session's tasks end while the paste is still arriving.
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: source,
-      pace: Self.pace(once: { _ in gate.close() }, viewer),
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: FakeLanding(), gate: gate) {
+      gate.close()
+    }
     #expect(end == .failed(.cancelled))
     #expect(hands.pasted.withLock { $0.isEmpty })
-    await stream.end()
-    close()
-    _ = await sorted
-    _ = await taken
+  }
+
+  @Test("a paste whose session closes while its files are kept never goes on the clipboard: asked again as it goes on")
+  func pasteClosedWhileKept() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    landing.keeping.withLock { $0 = { gate.close() } }
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
+    #expect(end == .failed(.cancelled))
+    #expect(landing.kept.withLock { $0.count } == 1)
+    #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

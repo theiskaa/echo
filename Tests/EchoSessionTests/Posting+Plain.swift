@@ -16,7 +16,7 @@ extension Posting {
     drop: @escaping @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool,
     copied: @escaping @Sendable () async -> ClipboardCopy?,
     again: @escaping @Sendable () async -> Void,
-    copy: @escaping @Sendable (ClipboardFiles) async -> Bool,
+    copy: @escaping @Sendable (ClipboardFiles, @escaping @Sendable () -> Bool) async -> Bool,
     drags: DragLook,
     locks: AsyncStream<Bool>,
     finish: @escaping @Sendable () async -> Void

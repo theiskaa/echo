@@ -46,7 +46,7 @@ extension HostSession {
     var said: PointerShape?
     var beat = Self.pointerBeat
     while (try? await waits.pause(beat)) != nil {
-      guard gate.isAllowed, !gate.isLocked else {
+      guard gate.allows(.keys) else {
         said = nil
         beat = Self.recheck
         continue
@@ -82,7 +82,7 @@ extension HostSession {
         break
       }
       let now = shown.flatMap { shown in
-        gate.isAllowed && !gate.isLocked && (wanted || shown.part) ? shown.display : nil
+        gate.allows(.keys) && (wanted || shown.part) ? shown.display : nil
       }
       let asking = now != nil && wanted
       guard now != followed else {
@@ -127,7 +127,7 @@ extension HostSession {
   /// - Throws: ``LinkError`` when the link ends.
   func focus(_ wires: Wires) async throws(LinkError) {
     for await focus in posting.focuses
-    where wires.gate.isAllowed && !wires.gate.isLocked && wires.following.withLock({ $0 }) {
+    where wires.gate.allows(.keys) && wires.following.withLock({ $0 }) {
       let new = wires.focusSent.withLock { sent in
         defer { sent = focus }
         return sent != focus
@@ -147,7 +147,7 @@ extension HostSession {
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func refusals(_ wires: Wires) async throws(LinkError) {
-    for await action in posting.refusals where wires.gate.isAllowed && !wires.gate.isLocked {
+    for await action in posting.refusals where wires.gate.allows(.keys) {
       try await link.control.send(.actionOff(ActionOff(action)))
     }
   }

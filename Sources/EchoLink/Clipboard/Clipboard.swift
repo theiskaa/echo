@@ -69,9 +69,15 @@
     /// Finder pastes the files, a terminal their paths, and an app that takes files attaches them; a picture as PNG,
     /// which macOS also hands as TIFF to an app that asks for that. What is written here is never handed out.
     ///
-    /// - Parameter files: The files, on this Mac, or the picture's PNG bytes.
+    /// - Parameters:
+    ///   - files: The files, on this Mac, or the picture's PNG bytes.
+    ///   - goes: Whether they may still go on, asked just before they are written: when not, nothing on the clipboard
+    ///     changes.
     /// - Returns: Whether they went on.
-    public func write(_ files: ClipboardFiles) -> Bool {
+    public func write(_ files: ClipboardFiles, while goes: () -> Bool = { true }) -> Bool {
+      guard goes() else {
+        return false
+      }
       pasteboard.clearContents()
       let written =
         switch files {

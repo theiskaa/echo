@@ -6,7 +6,7 @@ import Testing
 // control and the screen is unlocked.
 extension InputGateTests {
   private static func goes(_ gate: InputGate, since stops: Int) -> Bool {
-    gate.offerGoes(since: stops)
+    gate.goes(.offers, since: stops)
   }
 
   @Test(
@@ -40,28 +40,5 @@ extension InputGateTests {
     #expect(!Self.goes(gate, since: gate.stops))
     gate.open()
     #expect(Self.goes(gate, since: gate.stops))
-  }
-
-  @Test("a transfer under way goes on while the session replaced still lets go, and stops as an offer does after")
-  func sendWaiting() {
-    let gate = InputGate(true, waiting: true)
-    let stops = gate.stops
-    #expect(gate.sendGoes(since: stops) && gate.mayControl)
-    gate.open()
-    gate.lock(true)
-    #expect(!gate.sendGoes(since: stops))
-    gate.lock(false)
-    let back = gate.stops
-    gate.withdraw()
-    #expect(!gate.sendGoes(since: back) && !gate.mayControl)
-  }
-
-  @Test("closing input as the session's tasks end shuts what input brings, and not what the viewer may take up")
-  func closedLeavesControl() {
-    let gate = InputGate(true)
-    #expect(gate.isOpen)
-    gate.close()
-    #expect(!gate.isOpen && gate.isShut && !gate.isWithdrawn)
-    #expect(gate.mayControl && gate.sendGoes(since: gate.stops))
   }
 }

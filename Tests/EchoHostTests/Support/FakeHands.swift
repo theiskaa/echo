@@ -131,7 +131,10 @@ final class FakeHands: Sendable {
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       again: { self.handedBack.withLock { $0 += 1 } },
-      copy: { pasted in
+      copy: { pasted, goes in
+        guard goes() else {
+          return false
+        }
         self.pasted.withLock { $0.append(pasted) }
         return self.takesPastes.withLock { $0 }
       },

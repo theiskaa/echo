@@ -21,8 +21,9 @@ struct Posting: Sendable {
   /// The files or picture handed out last go again at the next look, as they never reached the viewer; unless a newer
   /// copy was looked at since.
   let again: @Sendable () async -> Void
-  /// Puts what the viewer pasted on this Mac's clipboard, for the ⌘V that follows: whether it went on.
-  let copy: @Sendable (ClipboardFiles) async -> Bool
+  /// Puts what the viewer pasted on this Mac's clipboard, for the ⌘V that follows, only if it still goes as it is
+  /// written: whether it went on.
+  let copy: @Sendable (_ pasted: ClipboardFiles, _ goes: @escaping @Sendable () -> Bool) async -> Bool
   /// What a drag on this Mac carries.
   let drags: DragLook
   /// Whether the screen is locked: now, then on every change.

@@ -97,13 +97,14 @@ extension HostSession {
           named = await looking.named()
         }
         let pressed = press.pressed(stops: gate.stops)
-        guard let files = DragGate.offered(named, pressed: pressed, mayControl: gate.isAllowed, locked: gate.isLocked)
+        guard
+          let files = DragGate.offered(named, pressed: pressed, mayControl: gate.may(.offers), locked: gate.isLocked)
         else {
           continue
         }
         press.offered()
         guard let message = await offers.stand(drag: files),
-          OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked),
+          gate.allows(.offers),
           posting.mayControl()
         else {
           await offers.withdraw()
@@ -130,7 +131,7 @@ extension HostSession {
     var saidUnreadable = false
     for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
-      let goes = { gate.offerGoes(since: stops) }
+      let goes = { gate.goes(.offers, since: stops) }
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }

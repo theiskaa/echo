@@ -126,21 +126,22 @@ extension ArrivalsTests {
     #expect(reopened != nil && reopened != "reopen /arriving/big at 0")
   }
 
-  @Test("a drop the link cut is taken up while the session before still lets go of what it held, as input waits")
+  @Test(
+    "a drop the link cut is taken up while the session before still lets go of what it held, and posted once it has"
+  )
   func resumedWhileLettingGo() async throws {
     let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
     let landing = FakeLanding()
     #expect(try await session(drops: drops, landing: landing) { try await Self.cutDrop($0, $1) } == .cut)
     let before = Ending()
     defer { before.finish() }
+    // The session before lets go once the drop arrived whole, as it is kept, before it is put anywhere.
+    landing.keeping.withLock { $0 = { before.finish() } }
     let resuming: @Sendable (Link, @escaping @Sendable () -> Void) async throws -> FileEnd = { viewer, _ in
       try await Self.resumeDrop(viewer)
     }
     let resumed = try await session(drops: drops, landing: landing, after: { await before.wait() }, resuming)
-    guard case .landed = resumed else {
-      Issue.record("the drop wasn't taken up: \(resumed)")
-      return
-    }
+    #expect(resumed == .landed(FileLanding(outcome: .dropped, name: "big")))
     #expect(landing.tree.node("/arriving/big") == .file(Self.big, runs: false))
   }
 

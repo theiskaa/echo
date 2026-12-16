@@ -21,7 +21,18 @@ extension HostSessionEndTests {
     #expect(shutAtCut.withLock { $0 } == true)
     #expect(wires.gate.admit { true } == nil)
     #expect(wires.gate.stops == 0)
-    #expect(!wires.gate.isWithdrawn)
+    #expect(wires.gate.phase == .closed)
+  }
+
+  @Test("a session starts knowing the lock as posting knows it, before the lock watch tells it, so nothing is taken up")
+  func startsLocked() {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    hands.lock(true)
+    let gate = Self.made(host, hands: hands, after: {}).startingGate()
+    #expect(gate.isLocked)
+    #expect(!gate.allows(.resumes) && gate.phase == .waiting)
+    close()
   }
 
   @Test("a session cancelled while the one it replaced still holds on never opens its input")
@@ -35,7 +46,7 @@ extension HostSessionEndTests {
     let running = Task { try? await session.run(wires) }
     running.cancel()
     await running.value
-    #expect(wires.gate.state.withLock { $0.waiting })
+    #expect(wires.gate.phase != .open)
     #expect(!before.hasEnded)
     close()
   }
