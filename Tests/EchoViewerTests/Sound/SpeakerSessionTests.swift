@@ -1,5 +1,7 @@
+import Foundation
 import Synchronization
 import Testing
+import os
 
 @testable import EchoViewer
 
@@ -140,5 +142,21 @@ struct SpeakerSessionTests {
     session.outputLost()
     session.outputLost()
     #expect(session.losses == 2)
+  }
+
+  @Test("what the session watches the output by goes with it, so a session made and dropped leaves no watch behind")
+  func watchesRemoved() {
+    let name = Notification.Name("SpeakerSessionTests.\(UUID())")
+    let heard = OSAllocatedUnfairLock(initialState: 0)
+    do {
+      let session = SpeakerSession(switching: Recorder().switching)
+      session.watch(name) { _ in
+        heard.withLock { $0 += 1 }
+      }
+      NotificationCenter.default.post(name: name, object: nil)
+      #expect(heard.withLock { $0 } == 1)
+    }
+    NotificationCenter.default.post(name: name, object: nil)
+    #expect(heard.withLock { $0 } == 1)
   }
 }

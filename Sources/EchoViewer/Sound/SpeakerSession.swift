@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 /// The audio session this device's speakers share, for the app's life: made once as the app is put together and
@@ -18,6 +19,8 @@ public final class SpeakerSession: Sendable {
   private let switching: Switch
   // The speaker holding the session; nil while none does.
   private let holder = Mutex<ObjectIdentifier?>(nil)
+  // What it watches the output by, on the app's notification center, removed as it goes.
+  private let watches = Mutex<[any NSObjectProtocol]>([])
   private let lost = Mutex<UInt64>(0)
 
   /// A session turned on and off by `switching`.
@@ -25,6 +28,26 @@ public final class SpeakerSession: Sendable {
   /// - Parameter switching: What turns the device's audio session on and off.
   init(switching: Switch) {
     self.switching = switching
+  }
+
+  deinit {
+    watches.withLock { watches in
+      for watch in watches {
+        NotificationCenter.default.removeObserver(watch)
+      }
+      watches = []
+    }
+  }
+
+  /// Watches the app's notification center for as long as the session lasts.
+  ///
+  /// - Parameters:
+  ///   - name: What it watches for.
+  ///   - heard: Told each one, on the thread that posted it.
+  func watch(_ name: Notification.Name, _ heard: @escaping @Sendable (Notification) -> Void) {
+    watches.withLock { watches in
+      watches.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil, using: heard))
+    }
   }
 
   /// Sets the session up and turns it on for a speaker, which holds it from then, even when turning it on fails, so its
