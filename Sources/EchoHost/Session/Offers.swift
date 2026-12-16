@@ -146,6 +146,15 @@ actor Offers {
     }
   }
 
+  /// Withdraws an offer that went stale as it was made, only while it is still the one standing: one made since stays.
+  ///
+  /// - Parameter id: The offer's number.
+  func withdraw(_ id: UInt32) {
+    if standing?.id == id {
+      standing = nil
+    }
+  }
+
   /// Serves each fetch the viewer opens or resumes, one at a time, until the session stops taking them.
   ///
   /// - Parameters:

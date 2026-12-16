@@ -73,6 +73,12 @@ extension HostSession {
     let soundOut: AsyncStream<SoundBatch>
     let sendSound: AsyncStream<SoundBatch>.Continuation
 
+    /// A press ended, by its up or a let go: counted now, and told in turn.
+    func pressEnded() {
+      pressEnds.withLock { $0 += 1 }
+      press.yield(.up)
+    }
+
     init(gate: InputGate) {
       self.gate = gate
       (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
