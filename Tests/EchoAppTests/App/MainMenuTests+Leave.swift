@@ -145,27 +145,12 @@ extension MainMenuTests {
 
   // The main menu's own items, bound to the main window's controller as the app binds them.
   private func bound(_ main: MainController) -> MainMenuActions {
-    let echo = main.echo
-    let pane = main.pane
-    return MainMenuActions(
-      settings: {},
+    MainMenuActions(
+      main: main,
+      settings: SettingsController(handler: .bare(main.preferences)),
+      mainIsKey: { true },
       checkUpdates: {},
-      viewer: { echo.viewer?.visit.menu },
-      controlShortcut: { main.preferences.controlShortcut },
-      control: { echo.viewer?.visit.toggleControl() },
-      stats: { echo.viewer?.visit.toggleStats() },
-      sound: { echo.viewer?.visit.toggleSound() },
-      scale: { echo.viewer?.visit.show(scale: $0) },
-      zoom: { pane.step(in: $0) },
-      sidebarShown: { main.sidebarShown },
-      toggleSidebar: { main.toggleSidebar() },
-      showWindow: {},
-      macName: { echo.viewer?.visit.macMenuName },
-      macAvailability: { echo.viewer?.visit.macAvailability(reaches: pane.isControlling, holding: pane.holdsKeys) },
-      run: { pane.run($0) },
-      spotlight: { pane.spotlight() },
-      leaveTitle: { echo.viewer?.visit.leaveTitle },
-      leave: { echo.viewer?.visit.send(.leave) }
+      showWindow: {}
     )
   }
 }

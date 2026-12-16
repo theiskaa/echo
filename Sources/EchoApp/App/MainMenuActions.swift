@@ -11,14 +11,10 @@ struct MainMenuActions {
   var viewer: () -> ViewerMenuState?
   /// The shortcut that takes control and gives it back, as the person has it now.
   var controlShortcut: @MainActor () -> ControlShortcut
-  /// Takes control of the other Mac, or gives it back.
-  var control: () -> Void
-  /// Shows or hides the visit's stats.
-  var stats: () -> Void
+  /// Gives the visit one of the menu's commands: Take Control, Stats, a scale or the way out.
+  var send: (ViewerEvent) -> Void
   /// Hears the visited Mac's sound, or mutes it, as the speaker over the picture does.
   var sound: () -> Void
-  /// Shows the picture at a scale.
-  var scale: (ViewerScale) -> Void
   /// Zooms the picture a step: in, or out.
   var zoom: (Bool) -> Void
   /// Whether the sidebar shows, in Settings or the main window, whichever is key; nil when neither is.
@@ -37,6 +33,4 @@ struct MainMenuActions {
   var spotlight: () -> Void
   /// "Disconnect", or "Cancel" before the Mac let this one in.
   var leaveTitle: () -> String?
-  /// Ends the visit.
-  var leave: () -> Void
 }

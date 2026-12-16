@@ -20,7 +20,8 @@ final class MainController {
   /// The picture a visit shows on the card, which the window's own changes reach directly.
   @ObservationIgnored let pane: PicturePane
   @ObservationIgnored private let router: PanelRouter
-  @ObservationIgnored private let toggleFullScreen: () -> Void
+  /// Enters or leaves full screen, which is the window's own.
+  @ObservationIgnored let toggleFullScreen: () -> Void
   // The visit as last seen, as the sidebar and the control hint saw it, and the following that sees it change.
   @ObservationIgnored private var lastSeen: VisitShown?
   @ObservationIgnored private var hintMoment: HintMoment?
@@ -128,11 +129,7 @@ final class MainController {
     case .lookAgain:
       echo.lookForMacs()
     case .viewer(let event):
-      let leaves = session.leavesFullScreen(on: event, onStage: onStage)
-      echo.viewer?.visit.send(event)
-      if leaves {
-        toggleFullScreen()
-      }
+      handle(event, from: .window)
     case .toggleFullScreen:
       toggleFullScreen()
     case .stay:
