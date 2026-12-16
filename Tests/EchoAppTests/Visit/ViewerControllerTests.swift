@@ -50,7 +50,11 @@ final class ViewerControllerTests {
     await eventually { controller.visit.shown?.chrome.controlNote.keys == keys }
   }
 
-  @Test("a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning")
+  @Test(
+    "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
   func keepsWireVersion() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: KeyHash.sample("Studio"))
     defer { close() }
