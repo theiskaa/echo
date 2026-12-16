@@ -7,7 +7,7 @@ struct UpdateRecoveryTests {
   @Test("a crash before the swap leaves the installed version in place")
   func interruptedBeforeSwap() async throws {
     try await InstallFixture.withInstall { staged in
-      _ = try UpdateTransaction.begin(staged)
+      _ = try UpdateTransaction.begin(staged, sharing: nil)
       #expect(try await !UpdateRecovery.recover(at: staged.installed) { _ in true })
       #expect(try InstallFixture.build(at: staged.installed) == "10")
       #expect(!FileManager.default.fileExists(atPath: UpdateFiles.pending(for: staged.installed).path))
@@ -17,7 +17,7 @@ struct UpdateRecoveryTests {
   @Test("a fresh launch restores an interrupted swap exactly once")
   func interruptedAfterSwap() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       #expect(try await UpdateRecovery.recover(at: staged.installed) { _ in true })
       #expect(try InstallFixture.build(at: staged.installed) == "10")
@@ -31,7 +31,7 @@ struct UpdateRecoveryTests {
   func reinstalledAfterSwap() async throws {
     try await InstallFixture.withInstall { staged in
       let manager = FileManager.default
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       let displaced = staged.installed.deletingLastPathComponent()
         .appending(path: "Displaced.app")
@@ -48,7 +48,7 @@ struct UpdateRecoveryTests {
         attributes: [.posixPermissions: 0o700]
       )
       try manager.copyItem(at: staged.installed, to: staged.candidate)
-      _ = try UpdateTransaction.begin(staged)
+      _ = try UpdateTransaction.begin(staged, sharing: nil)
     }
   }
 
@@ -57,7 +57,7 @@ struct UpdateRecoveryTests {
     try await InstallFixture.withInstall { staged in
       let lock = try FolderLock(for: staged.installed)
       defer { lock.release() }
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       await #expect(throws: UpdateFailure.busy) {
         try await UpdateRecovery.recover(at: staged.installed) { _ in true }
@@ -87,7 +87,7 @@ struct UpdateRecoveryTests {
       #expect(try await !UpdateRecovery.recover(at: staged.installed) { _ in false })
       #expect(try InstallFixture.build(at: staged.installed) == "10")
       #expect(try InstallFixture.build(at: InstallFixture.preservedBackup(beside: staged.installed)) == "11")
-      _ = try UpdateTransaction.begin(staged)
+      _ = try UpdateTransaction.begin(staged, sharing: nil)
     }
   }
 
@@ -108,7 +108,7 @@ struct UpdateRecoveryTests {
   @Test("recovery preserves an acknowledged build even if the old app died during cleanup")
   func readyBeforeCleanup() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       try transaction.handshake.register(pid: 42)
       try transaction.handshake.confirm(pid: 42)
@@ -120,7 +120,7 @@ struct UpdateRecoveryTests {
   @Test("recovery refuses an unverified backup")
   func refusesDifferentCode() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       await #expect(throws: UpdateFailure.restore) {
         try await UpdateRecovery.recover(at: staged.installed) { $0 == staged.installed }

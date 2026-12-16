@@ -15,7 +15,7 @@ struct UpdateLaunchTests {
   @Test("the copy opened for the install under way registers, then confirms")
   func thisInstall() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       guard
         case .handingOver(let handshake) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
@@ -31,7 +31,7 @@ struct UpdateLaunchTests {
   @Test("a new copy that lost the choice to share the old copy had never says it is ready, so the old one takes over")
   func notSharingAsChosen() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: HandoffSharing(chosen: true, serving: true))
       try transaction.exchange()
       guard
         case .handingOver(let handshake) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
@@ -39,12 +39,11 @@ struct UpdateLaunchTests {
         Issue.record("The new copy didn't register")
         return
       }
-      try transaction.handshake.expect(sharing: true)
       let missing = FileManager.default.temporaryDirectory
         .appending(path: UUID().uuidString)
         .appendingPathExtension("plist")
       let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory(), saved: missing))
-      #expect(!UpdateLaunch.confirm(handshake, takesOver: echo.takesOver(sharing:)))
+      #expect(!UpdateLaunch.confirm(handshake, takesOver: echo.takesOver))
       #expect(!transaction.handshake.acknowledged)
     }
   }
@@ -57,7 +56,7 @@ struct UpdateLaunchTests {
         return
       }
       // The new copy took over, and the old one ended before it retired the install.
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       try transaction.handshake.register(pid: 42)
       try transaction.handshake.confirm(pid: 42)
@@ -73,7 +72,7 @@ struct UpdateLaunchTests {
   @Test("a launch that finds Echo's folder held by another install starts, leaving the install to whoever holds it")
   func recoveryWhileBusy() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       let lock = try FolderLock(for: staged.installed)
       defer { lock.release() }
@@ -85,7 +84,7 @@ struct UpdateLaunchTests {
   @Test("a build that names no signature can't trust either copy of an unfinished update")
   func unsigned() async throws {
     try await InstallFixture.withInstall { staged in
-      _ = try UpdateTransaction.begin(staged)
+      _ = try UpdateTransaction.begin(staged, sharing: nil)
       var configuration = try configuration(staged, launching: nil)
       configuration.updateSource = nil
       #expect(await UpdateLaunch.recover(configuration) == .start(.restore))

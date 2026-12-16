@@ -13,7 +13,12 @@ struct HandoffLaunchTests {
     launch: (UpdateTransaction) async throws(UpdateFailure) -> Void
   ) async throws(UpdateFailure) {
     let checks = HandoffChecks(isRunning: { _ in true }, verify: { _ in }, othersRunning: { _ in false })
-    try await UpdateHandoff.install(staged, checks: checks, launch: launch)
+    try await UpdateHandoff.install(
+      staged,
+      checks: checks,
+      sharing: { HandoffSharing(chosen: false, serving: false) },
+      launch: launch
+    )
   }
 
   @Test("the replacement is opened at the installed path, as a new copy given the install's identifier")
@@ -21,7 +26,7 @@ struct HandoffLaunchTests {
     let signer = try UpdateSource.fixture()
       .signer
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try await HandoffLaunch.open(staged.installed, transaction: transaction, signer: signer) { url, arguments in
         #expect(url == staged.installed)
         #expect(arguments == [Configuration.updateArgument, transaction.id.uuidString])

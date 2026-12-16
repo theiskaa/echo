@@ -7,7 +7,7 @@ struct UpdateHandshakeTests {
   @Test("a late replacement cannot acknowledge a withdrawn launch")
   func expiredLaunch() async throws {
     try await InstallFixture.withInstall { staged in
-      let transaction = try UpdateTransaction.begin(staged)
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.handshake.register(pid: 42)
       try transaction.handshake.withdraw()
       #expect(throws: UpdateFailure.launch) { try transaction.handshake.confirm(pid: 42) }
@@ -21,7 +21,7 @@ struct UpdateHandshakeTests {
   @Test("only the process that said it is launching can say it is ready")
   func onlyTheLauncherConfirms() async throws {
     try await InstallFixture.withInstall { staged in
-      let handshake = try UpdateTransaction.begin(staged)
+      let handshake = try UpdateTransaction.begin(staged, sharing: nil)
         .handshake
       try handshake.register(pid: 42)
       #expect(throws: UpdateFailure.launch) { try handshake.confirm(pid: 43) }
@@ -34,7 +34,7 @@ struct UpdateHandshakeTests {
   @Test("a launch withdrawn after it said it was ready is no longer acknowledged")
   func withdrawnAfterReady() async throws {
     try await InstallFixture.withInstall { staged in
-      let handshake = try UpdateTransaction.begin(staged)
+      let handshake = try UpdateTransaction.begin(staged, sharing: nil)
         .handshake
       try handshake.register(pid: 42)
       try handshake.confirm(pid: 42)
@@ -46,7 +46,7 @@ struct UpdateHandshakeTests {
   @Test("records left by another install name no process")
   func otherInstall() async throws {
     try await InstallFixture.withInstall { staged in
-      let handshake = try UpdateTransaction.begin(staged)
+      let handshake = try UpdateTransaction.begin(staged, sharing: nil)
         .handshake
       let stale = Data("\(UUID().uuidString) 42".utf8)
       try stale.write(to: handshake.folder.appending(path: UpdateFiles.launching))
@@ -56,18 +56,24 @@ struct UpdateHandshakeTests {
     }
   }
 
-  @Test("the new copy reads the sharing choice the old one said for this install, and none from another or unsaid")
-  func expectedSharing() async throws {
+  @Test("the new copy reads the sharing the journal keeps; an older journal says none, an unreadable one is unknown")
+  func handed() async throws {
     try await InstallFixture.withInstall { staged in
-      let handshake = try UpdateTransaction.begin(staged)
+      let sharing = HandoffSharing(chosen: true, serving: false)
+      let handshake = try UpdateTransaction.begin(staged, sharing: sharing)
         .handshake
-      #expect(handshake.expectedSharing == nil)
-      try handshake.expect(sharing: true)
-      #expect(handshake.expectedSharing == true)
-      try handshake.expect(sharing: false)
-      #expect(handshake.expectedSharing == false)
-      let other = UpdateHandshake(id: UUID(), folder: handshake.folder)
-      #expect(other.expectedSharing == nil)
+      #expect(handshake.handed == .said(sharing))
+      #expect(UpdateHandshake(id: UUID(), folder: handshake.folder).handed == .unreadable)
+      let journal = handshake.folder.appending(path: UpdateFiles.journal)
+      let older: [String: Any] = ["id": handshake.id.uuidString, "original": 1, "replacement": 2]
+      try JSONSerialization.data(withJSONObject: older)
+        .write(to: journal)
+      #expect(handshake.handed == .unsaid)
+      try Data("{".utf8)
+        .write(to: journal)
+      #expect(handshake.handed == .unreadable)
+      try FileManager.default.removeItem(at: journal)
+      #expect(handshake.handed == .unreadable)
     }
   }
 }

@@ -20,6 +20,8 @@ final class FakeSessions {
   /// How many times Echo was closed, and opened again.
   private(set) var closes = 0
   private(set) var resumes = 0
+  /// What was handed over, each time an install committed.
+  private(set) var handedOver: [HandoffSharing] = []
   @ObservationIgnored var closing: () async -> Void = {}
 
   /// The gate over these sessions.
@@ -34,7 +36,12 @@ final class FakeSessions {
         await self.closing()
         return self.answer
       },
-      resume: { self.resumes += 1 }
+      resume: { self.resumes += 1 },
+      handOver: {
+        let handed = HandoffSharing(chosen: self.sharing, serving: self.sharing)
+        self.handedOver.append(handed)
+        return handed
+      }
     )
   }
 }

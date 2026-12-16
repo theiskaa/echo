@@ -14,6 +14,9 @@ struct SessionGate {
   let untouchedFor: () -> Duration
   /// Closes Echo to new sessions if it is still idle, or says when to ask again.
   let close: () async -> IdleAnswer
-  /// Opens Echo to sessions again, with sharing as the person left it.
+  /// Opens Echo to sessions again, with sharing as the person left it, and gives the person back its switch.
   let resume: () -> Void
+  /// Holds the person's sharing switch as it is until Echo quits or ``resume`` opens it again, and says where sharing
+  /// stands: what an install hands the new copy as it commits.
+  let handOver: () -> HandoffSharing
 }

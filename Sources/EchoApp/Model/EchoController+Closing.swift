@@ -38,13 +38,27 @@ extension EchoController {
   /// - Returns: Whether it closed, or when to ask again.
   func closeIfIdle() async -> IdleAnswer {
     let service = service
-    return await Self.close(
+    let answer = await Self.close(
       idle: isIdle,
       shut: { self.shutForUpdate(true) },
       sharing: { await service?.closeIfIdle() ?? .closed },
       letGo: letGoForReopen,
       reopen: resumeAfterUpdate
     )
+    if answer == .closed {
+      sharedAsClosed = service != nil
+    }
+    return answer
+  }
+
+  /// An install commits: the person's sharing switch holds as it is until Echo quits or opens again, and what it stands
+  /// at is handed to the new copy (``HandoffSharing``).
+  ///
+  /// - Returns: The person's choice, and whether this copy shared by it as it closed.
+  func handOver() -> HandoffSharing {
+    handingOver = true
+    let chosen = preferences.shareThisMac
+    return HandoffSharing(chosen: chosen, serving: chosen && sharedAsClosed)
   }
 
   /// Closes Echo for an update: shut before sharing is asked, so nothing starts while it answers; open again when
@@ -80,6 +94,7 @@ extension EchoController {
 
   /// An update that closed Echo didn't install: sessions open again, and sharing comes back as the person left it.
   func resumeAfterUpdate() {
+    handingOver = false
     shutForUpdate(false)
     resumeSharing()
   }

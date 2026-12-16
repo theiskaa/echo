@@ -51,6 +51,10 @@ final class EchoController {
   private(set) var reopening = false
   /// Whether Echo is closed to sessions for an update, until it opens again or quits.
   private(set) var closedForUpdate = false
+  /// Whether an install has taken this Mac's sharing as it stood, so its switch holds until Echo quits or opens again.
+  var handingOver = false
+  /// Whether this Mac was shared as Echo last closed for an update.
+  var sharedAsClosed = false
 
   /// Whether Echo is closed to sessions: reopening, or closed for an update.
   var isClosed: Bool {
@@ -167,6 +171,8 @@ final class EchoController {
   func send(_ action: EchoAction) {
     switch action {
     case .share(let on):
+      // An install has handed sharing as it stood to the new copy: it changes only once that copy is in charge.
+      guard !handingOver else { return }
       // Without this Mac's key nothing can be shared, and saying so stays.
       if thisMac != nil {
         failure = nil

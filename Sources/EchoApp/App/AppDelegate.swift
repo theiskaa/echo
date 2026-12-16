@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       router: router(container, settings: settings, setup: setup) { controller.open($0) }
     )
     open(container.preferences)
-    if let handoff, !UpdateLaunch.confirm(handoff, takesOver: container.echo.takesOver(sharing:)) {
+    if let handoff, !UpdateLaunch.confirm(handoff, takesOver: container.echo.takesOver) {
       NSApplication.shared.terminate(nil)
       return
     }

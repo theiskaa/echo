@@ -11,7 +11,7 @@ struct UpdateTransactionTests {
         at: staged.folder.appending(path: "transaction.json"),
         withIntermediateDirectories: false
       )
-      #expect(throws: UpdateFailure.save) { try UpdateTransaction.begin(staged) }
+      #expect(throws: UpdateFailure.save) { try UpdateTransaction.begin(staged, sharing: nil) }
       #expect(try InstallFixture.build(at: staged.installed) == "10")
     }
   }
@@ -23,7 +23,7 @@ struct UpdateTransactionTests {
         at: UpdateFiles.pending(for: staged.installed),
         withIntermediateDirectories: false
       )
-      #expect(throws: UpdateFailure.unfinished) { try UpdateTransaction.begin(staged) }
+      #expect(throws: UpdateFailure.unfinished) { try UpdateTransaction.begin(staged, sharing: nil) }
     }
   }
 }

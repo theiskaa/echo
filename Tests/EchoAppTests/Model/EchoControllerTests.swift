@@ -109,7 +109,7 @@ struct EchoControllerTests {
     let incoming = Preferences(PreferenceStore.inMemory(), saved: missing)
     #expect(!incoming.choicesUnread)
     let echo = try keyless(incoming)
-    #expect(!echo.takesOver(sharing: outgoing.shareThisMac))
+    #expect(!echo.takesOver(.said(HandoffSharing(chosen: outgoing.shareThisMac, serving: true))))
   }
 
   @Test("a new copy that still reads sharing on takes nothing over from a copy whose person turned it off")
@@ -119,21 +119,62 @@ struct EchoControllerTests {
     let incoming = Preferences(PreferenceStore.inMemory())
     incoming.shareThisMac = true
     let echo = try keyless(incoming)
-    #expect(!echo.takesOver(sharing: outgoing.shareThisMac))
+    #expect(!echo.takesOver(.said(HandoffSharing(chosen: outgoing.shareThisMac, serving: false))))
   }
 
-  @Test("a new copy that recovered the old one's choice takes over; with no word from it, only if it shares as chosen")
+  @Test("a new copy that can't share takes nothing over from one that shared, only from one that couldn't either")
+  func keylessAfterSharing() throws {
+    let on = Preferences(PreferenceStore.inMemory())
+    on.shareThisMac = true
+    let echo = try keyless(on)
+    #expect(!echo.takesOver(.said(HandoffSharing(chosen: true, serving: true))))
+    #expect(echo.takesOver(.said(HandoffSharing(chosen: true, serving: false))))
+  }
+
+  @Test("a new copy takes over with the same choice; with no word from an older copy, only if it shares as chosen")
   func sameChoiceTakesOver() throws {
     let off = Preferences(PreferenceStore.inMemory())
     let echoOff = try keyless(off)
-    #expect(echoOff.takesOver(sharing: false))
-    #expect(echoOff.takesOver(sharing: nil))
+    #expect(echoOff.takesOver(.said(HandoffSharing(chosen: false, serving: false))))
+    #expect(echoOff.takesOver(.unsaid))
     let on = Preferences(PreferenceStore.inMemory())
     on.shareThisMac = true
-    // Without this Mac's key neither copy could share: the new one is no worse off.
-    let echoOn = try keyless(on)
-    #expect(echoOn.takesOver(sharing: true))
-    #expect(!echoOn.takesOver(sharing: nil))
+    #expect(!(try keyless(on)).takesOver(.unsaid))
+  }
+
+  @Test("a new copy that can't read what the copy before said of sharing takes nothing over, whatever it chose")
+  func unreadableTakesNothing() throws {
+    let echo = try keyless(Preferences(PreferenceStore.inMemory()))
+    #expect(echo.sharesAsChosen)
+    #expect(!echo.takesOver(.unreadable))
+  }
+
+  @Test("an install hands over that this copy shared only when sharing was on and ran as Echo closed for it")
+  func handsOverServing() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shareThisMac = true
+    let echo = try keyless(preferences)
+    echo.sharedAsClosed = true
+    #expect(echo.handOver() == HandoffSharing(chosen: true, serving: true))
+    #expect(await echo.closeIfIdle() == .closed)
+    #expect(echo.handOver() == HandoffSharing(chosen: true, serving: false))
+    echo.sharedAsClosed = true
+    echo.resumeAfterUpdate()
+    echo.send(.share(false))
+    #expect(echo.handOver() == HandoffSharing(chosen: false, serving: false))
+  }
+
+  @Test("as an install commits the sharing switch holds as it was, and comes back as Echo opens again")
+  func handOverHolds() throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shareThisMac = true
+    let echo = try keyless(preferences)
+    #expect(echo.handOver() == HandoffSharing(chosen: true, serving: false))
+    echo.send(.share(false))
+    #expect(preferences.shareThisMac)
+    echo.resumeAfterUpdate()
+    echo.send(.share(false))
+    #expect(!preferences.shareThisMac)
   }
 
   @Test("a paired list lost before launch is said as Echo opens")

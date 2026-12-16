@@ -15,7 +15,7 @@ import Testing
 final class UpdateControllerTests {
   private typealias Prepare = () async throws(UpdateFailure) -> StagedUpdate
   private typealias Install =
-    (StagedUpdate, UpdateRelease, UpdateSource, HandoffSharing) async throws(UpdateFailure) -> Void
+    (StagedUpdate, UpdateRelease, UpdateSource, () -> HandoffSharing) async throws(UpdateFailure) -> Void
 
   private let release = UpdateRelease.fixture()
   // A fixed moment: the controller reads the time only through its clock.
@@ -253,27 +253,25 @@ final class UpdateControllerTests {
     #expect(card.handedOff)
   }
 
-  @Test("an install hands the new copy the person's choice to share as it stands, which they may still change")
+  @Test("an install hands over sharing through the gate as it commits, never while the update only waits")
   func handsOverSharing() async throws {
     let sessions = FakeSessions()
-    sessions.present = true
-    let preferences = try preferences()
-    preferences.shareThisMac = true
-    var handed: [Bool] = []
+    sessions.sharing = true
+    sessions.idle = false
+    var handed: [HandoffSharing] = []
     let staged = try staged()
     let card = try controller(
       sessions,
-      preferences: preferences,
       prepare: { staged },
-      install: { _, _, _, sharing in
-        handed.append(sharing.chosen())
-        preferences.shareThisMac = false
-        handed.append(sharing.chosen())
-      }
+      install: { _, _, _, handOver in handed.append(handOver()) }
     )
     await update(card)
+    await eventually { card.phase == .waiting(.sessions) }
+    #expect(sessions.handedOver.isEmpty)
+    sessions.idle = true
     await eventually { card.handedOff }
-    #expect(handed == [true, false])
+    #expect(handed == [HandoffSharing(chosen: true, serving: true)])
+    #expect(sessions.handedOver == handed)
   }
 
   @Test("an update sharing isn't ready for waits as long as sharing says, then asks again")

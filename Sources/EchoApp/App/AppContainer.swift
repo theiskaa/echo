@@ -85,7 +85,8 @@ final class AppContainer {
         isSharing: { echo.sharing },
         untouchedFor: SystemIdle.untouchedFor,
         close: echo.closeIfIdle,
-        resume: echo.resumeAfterUpdate
+        resume: echo.resumeAfterUpdate,
+        handOver: echo.handOver
       ),
       steps: .live(configuration, transport: .live()),
       quit: { NSApplication.shared.terminate(nil) },

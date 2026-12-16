@@ -105,12 +105,12 @@ enum UpdateLaunch {
   ///
   /// - Parameters:
   ///   - handshake: The update's handshake, which it registered with.
-  ///   - takesOver: Whether it may, given the choice the copy before it said it had
-  ///     (``EchoController/takesOver(sharing:)``).
+  ///   - takesOver: Whether it may, given what the copy before it said of its sharing
+  ///     (``EchoController/takesOver(_:)``).
   /// - Returns: Whether it goes on; one that doesn't share as the copy before it did, or whose update gave up on it
   ///   meanwhile, quits.
-  static func confirm(_ handshake: UpdateHandshake, takesOver: (Bool?) -> Bool) -> Bool {
-    guard takesOver(handshake.expectedSharing) else {
+  static func confirm(_ handshake: UpdateHandshake, takesOver: (HandedSharing) -> Bool) -> Bool {
+    guard takesOver(handshake.handed) else {
       Log.updates.notice("This copy can't share as chosen, so it leaves the update to the copy before it")
       return false
     }
