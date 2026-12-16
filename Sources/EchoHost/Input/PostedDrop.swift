@@ -62,11 +62,11 @@ final class PostedDrop {
   ///   - files: The files.
   ///   - point: In global points from the top left.
   ///   - goes: Whether the drop still goes, asked once its panel shows, just before the press is posted.
-  /// - Returns: Whether the place there took them.
-  func drop(_ files: [URL], at point: CGPoint, while goes: @Sendable () -> Bool) async -> Bool {
+  /// - Returns: Whether its press was posted there, and whether the place there took them.
+  func drop(_ files: [URL], at point: CGPoint, while goes: @Sendable () -> Bool) async -> DropOutcome {
     guard CGPreflightPostEventAccess(), let source = CGEventSource(stateID: .privateState) else {
       Log.files.notice("The drop wasn't posted: Echo may not post events here")
-      return false
+      return .notPosted
     }
     began = false
     operation = nil
@@ -97,23 +97,27 @@ final class PostedDrop {
     }
     guard FrontWindow.at(point, in: ScreenWindows.listed())?.number == UInt32(window) else {
       Log.files.notice("The drop's panel wasn't at the point in \(self.since(ordered), privacy: .public)")
-      return false
+      return .notPosted
     }
     // Cut while the panel came, as the session ended or the screen locked: no press goes after that.
     guard goes() else {
       Log.files.notice("The drop wasn't posted: it was cut as its panel came")
-      return false
+      return .notPosted
     }
     let start = elapsed()
     let deadline = start + .nanoseconds(Int64(DropOpening.longest))
     opening.open(area, window: window)
-    Self.post(.leftMouseDown, at: point, source)
+    // A press that couldn't be made posted nothing, and left the pointer where it was.
+    guard Self.post(.leftMouseDown, at: point, source) else {
+      Log.files.notice("The drop wasn't posted: its press couldn't be made")
+      return DropOutcome(pressed: false, taken: nil)
+    }
     await wait(until: start + Self.toBegin) { self.began }
     opening.pressed(window: window)
     guard began else {
       Self.post(.leftMouseUp, at: point, source)
       Log.files.notice("The drop's drag didn't begin in \(self.since(start), privacy: .public)")
-      return false
+      return DropOutcome(pressed: true, taken: nil)
     }
     // Out from under the point, so the place there gets the drop, not the panel.
     panel.setFrameOrigin(Self.aside(from: point))
@@ -126,7 +130,7 @@ final class PostedDrop {
     await wait(until: deadline) { self.operation != nil }
     let ended = operation.map { "ended taking \($0.rawValue)" } ?? "had no end"
     Log.files.notice("The drop's drag \(ended, privacy: .public) after \(self.since(start), privacy: .public)")
-    return operation.map { !$0.isEmpty } ?? false
+    return DropOutcome(pressed: true, taken: operation.map { !$0.isEmpty })
   }
 
   // How long since the press, in whole milliseconds, for the log.
@@ -158,11 +162,18 @@ final class PostedDrop {
     return panel
   }
 
-  // Each event carries Echo's tag, so the guard knows it as Echo's and lets only the drop's own through.
-  private static func post(_ type: CGEventType, at point: CGPoint, _ source: CGEventSource) {
-    let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-    event?.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
-    event?.post(tap: .cgSessionEventTap)
+  // Each event carries Echo's tag, so the guard knows it as Echo's and lets only the drop's own through. Whether it
+  // was made and posted.
+  @discardableResult
+  private static func post(_ type: CGEventType, at point: CGPoint, _ source: CGEventSource) -> Bool {
+    guard
+      let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+    else {
+      return false
+    }
+    event.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
+    event.post(tap: .cgSessionEventTap)
+    return true
   }
 
   // A place in AppKit's coordinates, from the bottom left of the first screen.

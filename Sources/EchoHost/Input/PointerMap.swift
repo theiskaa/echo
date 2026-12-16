@@ -26,6 +26,22 @@ enum PointerMap {
     )
   }
 
+  /// Where a point on screen is across and down a display, as the viewer's pointer says it: the way back from
+  /// ``point(x:y:on:)``.
+  ///
+  /// - Parameters:
+  ///   - point: The point, in global points.
+  ///   - display: The display's bounds in global points.
+  /// - Returns: The position, 0 to 65,535 each way; nil for a point off the display, or a display that isn't there.
+  static func position(of point: CGPoint, on display: CGRect) -> (x: UInt16, y: UInt16)? {
+    guard !display.isEmpty, display.contains(point) else {
+      return nil
+    }
+    let x = Pointer.position((point.x - display.minX) / display.width)
+    let y = Pointer.position((point.y - display.minY) / display.height)
+    return (x, y)
+  }
+
   /// Where the pointer goes so it is on the display shown: its last place there, or the display's middle.
   ///
   /// - Parameters:

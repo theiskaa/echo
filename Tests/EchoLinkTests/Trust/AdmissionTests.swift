@@ -25,11 +25,12 @@ struct AdmissionTests {
       viewer,
       calling: "work",
       as: "Home",
+      device: .mac,
       knowsMac: true,
       pause: ManualClock.never
     ) { _ in true }
     #expect(hostName == "work")
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
   }
 
   @Test("a Mac that says it is paired with a viewer that doesn't know it isn't trusted without a code")
@@ -43,7 +44,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.forgotten("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -62,7 +70,7 @@ struct AdmissionTests {
         asked.withLock { $0 = request }
         return true
       },
-      remember: { name in saved.withLock { $0 = name } }
+      remember: { viewer in saved.withLock { $0 = viewer.name } }
     )
     async let viewerName = Admission.admit(
       host,
@@ -71,12 +79,19 @@ struct AdmissionTests {
       approval: approval,
       pause: ManualClock.never
     )
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: false,
+      pause: ManualClock.never
+    ) {
       code in
       shown.withLock { $0 = code }
       return true
     }
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(asked.withLock { $0?.code } == shown.withLock { $0 })
     #expect(saved.withLock { $0 } == "Home")
   }
@@ -95,10 +110,17 @@ struct AdmissionTests {
       approval: .allowing,
       pause: ManualClock.never
     )
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: paired, pause: ManualClock.never) {
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: paired,
+      pause: ManualClock.never
+    ) {
       _ in true
     }
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(try await viewer.control.receive() == .welcome(Welcome(name: "work", paired: true)))
   }
 
@@ -113,10 +135,17 @@ struct AdmissionTests {
       approval: .allowing,
       pause: ManualClock.never
     )
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: false,
+      pause: ManualClock.never
+    ) {
       _ in true
     }
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(!reads.all.isEmpty)
     #expect(reads.all.allSatisfy { $0 <= Admission.unpairedLongest })
   }
@@ -132,7 +161,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -151,7 +187,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in false
       }
     }
@@ -171,7 +214,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -192,7 +242,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -207,7 +264,7 @@ struct AdmissionTests {
         try await Admission.admit(host, as: "work", paired: false, approval: .allowing, pause: ManualClock.never)
       }
     }()
-    try await viewer.control.send(.hello(Hello(name: "Home")))
+    try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
     _ = try await viewer.control.receive()
     try await viewer.control.send(.pairCommit(PairCommit(commitment: PairingCode.commitment(to: .random()))))
     _ = try await viewer.control.receive()
@@ -225,7 +282,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.closed) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in
         close()
         return true
@@ -239,7 +303,14 @@ struct AdmissionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let withdrawn = Mutex(false)
     async let entered = Result { () async throws(LinkError) -> String in
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in
         let answer = await Self.untilCancelled()
         withdrawn.withLock { $0 = true }
@@ -269,6 +340,7 @@ struct AdmissionTests {
         viewer,
         calling: "work",
         as: "Home",
+        device: .mac,
         knowsMac: false,
         pause: { try await clock.sleep(for: $0) }
       ) { _ in await Self.untilCancelled() }
@@ -307,6 +379,7 @@ struct AdmissionTests {
         viewer,
         calling: "work",
         as: "Home",
+        device: .mac,
         knowsMac: true,
         pause: { try await clock.sleep(for: $0) }
       ) { _ in true }
@@ -325,7 +398,7 @@ struct AdmissionTests {
   )
   func valueNeverLeaves() async throws {
     let other = Link.memoryPair(viewer: viewerKey, host: hostKey).host
-    let hello = ControlMessage.hello(Hello(name: "Home"))
+    let hello = ControlMessage.hello(Hello(name: "Home", device: .mac))
       .encoded()
     let commit = ControlMessage.pairCommit(PairCommit(commitment: PairingCode.commitment(to: .random())))
       .encoded()
@@ -358,7 +431,7 @@ struct AdmissionTests {
     let clock = ManualClock()
     let ended = Mutex(false)
     let approval = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
-    async let admitted = Result { () async throws(LinkError) -> String in
+    async let admitted = Result { () async throws(LinkError) -> Hello in
       defer { ended.withLock { $0 = true } }
       return try await Admission.admit(
         host,
@@ -386,7 +459,7 @@ struct AdmissionTests {
 
   @Test("a viewer of another version is welcomed with this version, so it can say which Mac to update")
   func otherVersion() async {
-    var bytes = ControlMessage.hello(Hello(name: "Home"))
+    var bytes = ControlMessage.hello(Hello(name: "Home", device: .mac))
       .encoded()
     bytes[Framing.headerSize + 4] = UInt8(WireVersion.current + 1)
     let hello = bytes
@@ -424,7 +497,7 @@ struct AdmissionTests {
   func quietTurnedAway() async {
     let (_, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let clock = ManualClock()
-    async let admitted = Result { () async throws(LinkError) -> String in
+    async let admitted = Result { () async throws(LinkError) -> Hello in
       try await Admission.admit(
         host,
         as: "work",
@@ -465,7 +538,14 @@ struct AdmissionTests {
       approval: approval,
       pause: ManualClock.never
     )
-    _ = try? await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: paired, pause: ManualClock.never) {
+    _ = try? await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: paired,
+      pause: ManualClock.never
+    ) {
       _ in true
     }
     _ = await hostSide
@@ -474,8 +554,8 @@ struct AdmissionTests {
 
   @Test("a Mac that gives no name, or only spaces, is called A Mac, as nothing would show")
   func unnamed() {
-    #expect(Admission.named("") == Admission.unnamed)
-    #expect(Admission.named("   ") == Admission.unnamed)
+    #expect(Admission.named("") == "A Mac")
+    #expect(Admission.named("   ") == "A Mac")
     #expect(Admission.named("work") == "work")
   }
 }

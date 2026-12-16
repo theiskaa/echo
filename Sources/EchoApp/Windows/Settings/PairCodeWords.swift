@@ -1,4 +1,5 @@
 import EchoFront
+import EchoWire
 import Foundation
 
 /// The words of the sheet that pairs an iPhone or iPad, and of the rows that open it.
@@ -49,10 +50,23 @@ enum PairCodeWords {
     String(localized: "Allow \(name)?", comment: "Pairing sheet, after a scan: title")
   }
 
-  static func scanned(_ name: String) -> String {
-    String(
-      localized: "\(name) scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
-      comment: "Pairing sheet, after a scan: the name is whatever the device asking chose"
-    )
+  static func scanned(_ name: String, device: ViewerKind) -> String {
+    switch device {
+    case .iPad:
+      String(
+        localized: "\(name) scanned the code on this Mac. Allow it only if your iPad says Click Allow.",
+        comment: "Pairing sheet, after an iPad's scan: the name is whatever the iPad chose"
+      )
+    case .iPhone:
+      String(
+        localized: "\(name) scanned the code on this Mac. Allow it only if your iPhone says Click Allow.",
+        comment: "Pairing sheet, after an iPhone's scan: the name is whatever the iPhone chose"
+      )
+    case .mac:
+      String(
+        localized: "\(name) scanned the code on this Mac. Allow it only if your other Mac says Click Allow.",
+        comment: "Pairing sheet, after a Mac took the code: the name is whatever that Mac chose"
+      )
+    }
   }
 }

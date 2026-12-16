@@ -42,11 +42,11 @@ extension HostService {
         return await self.spend(proof, on: link, number)
       },
       ask: { [weak self] request in await self?.ask(request, number, from: link.peer) ?? false },
-      remember: { [weak self] name async throws(LinkError) in
+      remember: { [weak self] viewer async throws(LinkError) in
         guard let self else {
           throw .closed
         }
-        try await self.remember(name, key: link.peer, number)
+        try await self.remember(viewer, key: link.peer, number)
       }
     )
   }
@@ -96,11 +96,18 @@ extension HostService {
 
   // Saves the Mac as the person chose, unless a Forget of it began since they were asked, or one is under way, or this
   // Mac now keeps too much: asked as it is saved, so neither can come between. Then it isn't let in.
-  func remember(_ viewer: String, key: KeyHash, _ number: Int) async throws(LinkError) {
+  func remember(_ viewer: Hello, key: KeyHash, _ number: Int) async throws(LinkError) {
     guard let choice = pending[number]?.choice, choice.remember else {
       return
     }
-    let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
+    let mac = PairedMac(
+      name: viewer.name,
+      address: nil,
+      key: key,
+      mayConnectHere: true,
+      mayControl: choice.control,
+      device: viewer.device
+    )
     let saved: Bool
     do {
       saved = try await store.remember(mac) { [revocations, full] in
@@ -111,7 +118,7 @@ extension HostService {
       throw error
     }
     guard saved else {
-      throw full.hasEnded ? .overfull : .declined(viewer)
+      throw full.hasEnded ? .overfull : .declined(viewer.name)
     }
     pending[number]?.saved = true
   }

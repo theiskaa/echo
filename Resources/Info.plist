@@ -22,6 +22,8 @@
   <string>1</string>
   <key>EchoTeamIdentifier</key>
   <string>A474HM679A</string>
+  <key>EchoWireVersion</key>
+  <integer>5</integer>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key>

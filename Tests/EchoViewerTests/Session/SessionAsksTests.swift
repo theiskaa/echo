@@ -7,38 +7,68 @@ struct SessionAsksTests {
   private static let small = Viewport(display: 1, width: 800, height: 600)
   private static let large = Viewport(display: 1, width: 1180, height: 820)
 
+  // A viewport as it goes out, with its number in the session.
+  private static func numbered(_ viewport: Viewport, _ ask: UInt32) -> ControlMessage {
+    var numbered = viewport
+    numbered.ask = ask
+    return .viewport(numbered)
+  }
+
   @Test("a cap and focus wanted leave before the viewport, whichever was asked first")
   func capBeforeViewport() {
     var asks = SessionAsks()
     asks.resize(Self.large)
     asks.wantFocus(true)
     asks.cap(.thirty)
-    #expect(Self.told(&asks) == [.frameCap(.thirty), .focusWanted(FocusWanted(true)), .viewport(Self.large)])
+    #expect(Self.told(&asks) == [.frameCap(.thirty), .focusWanted(FocusWanted(true)), Self.numbered(Self.large, 1)])
     #expect(Self.told(&asks).isEmpty)
   }
 
-  @Test("only the newest viewport is told, once, and the same size asked again is told again")
+  @Test("only the newest viewport is told, once, and the same size asked again is told again, at its own number")
   func newestViewport() {
     var asks = SessionAsks()
     asks.resize(Self.small)
     asks.resize(Self.large)
-    #expect(Self.told(&asks) == [.viewport(Self.large)])
-    asks.resize(Self.large)
-    #expect(Self.told(&asks) == [.viewport(Self.large)])
+    #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
+    #expect(asks.resize(Self.large) == 2)
+    #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
   }
 
-  @Test("the picture asked for again tells the last viewport again, unless a newer one waits, and none before one")
+  @Test("a viewport given again while it waits keeps its number, and one back to an earlier size gets a new one")
+  func sameAgain() {
+    var asks = SessionAsks()
+    asks.resize(Self.small)
+    #expect(asks.resize(Self.small) == 1)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 1)])
+    asks.resize(Self.large)
+    #expect(asks.resize(Self.small) == 3)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 3)])
+  }
+
+  @Test("each viewport given is numbered one higher than the one before, which the Mac's start for it says")
+  func numbers() {
+    var asks = SessionAsks()
+    #expect(asks.resize(Self.small) == 1)
+    #expect(asks.resize(Self.large) == 2)
+    #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
+    #expect(asks.resize(Self.small) == 3)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 3)])
+  }
+
+  @Test(
+    "the picture asked for again tells the last viewport again, its number too, unless a newer one waits, and none before one"
+  )
   func askAgain() {
     var asks = SessionAsks()
     asks.askAgain()
     #expect(Self.told(&asks).isEmpty)
     asks.resize(Self.small)
-    #expect(Self.told(&asks) == [.viewport(Self.small)])
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 1)])
     asks.askAgain()
-    #expect(Self.told(&asks) == [.viewport(Self.small)])
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 1)])
     asks.resize(Self.large)
     asks.askAgain()
-    #expect(Self.told(&asks) == [.viewport(Self.large)])
+    #expect(Self.told(&asks) == [Self.numbered(Self.large, 2)])
   }
 
   @Test("a viewport given while the cap is on its way leaves in place of the one that waited")
@@ -48,7 +78,7 @@ struct SessionAsksTests {
     asks.cap(.thirty)
     #expect(asks.next() == .frameCap(.thirty))
     asks.resize(Self.large)
-    #expect(asks.next() == .viewport(Self.large))
+    #expect(asks.next() == Self.numbered(Self.large, 2))
     #expect(asks.next() == nil)
   }
 

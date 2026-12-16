@@ -14,6 +14,12 @@ nonisolated struct StagePointer {
   // Where the row of clicks being counted began, with a tap or a press: a counted tap clicks there.
   private var rowStart = CGPoint.zero
 
+  /// The row of clicks being counted, and where it began: put back as it was after a tap that clicked nothing.
+  var row: (clicks: ClickCount, start: CGPoint) {
+    get { (clicks, rowStart) }
+    set { (clicks, rowStart) = newValue }
+  }
+
   /// Whether a button is held.
   var holds: Bool {
     !buttons.isEmpty

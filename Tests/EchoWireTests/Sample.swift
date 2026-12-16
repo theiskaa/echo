@@ -5,7 +5,7 @@ import Testing
 /// One message and the fixture file it must be, for any lane.
 struct Sample: Sendable, CustomTestStringConvertible {
   static let all: [Sample] = [
-    Sample("control-hello") { ControlMessage.hello(Hello(name: "Studio’s MacBook")) },
+    Sample("control-hello") { ControlMessage.hello(Hello(name: "Studio’s MacBook", device: .mac)) },
     Sample("control-welcome") { ControlMessage.welcome(Welcome(name: "Studio’s iMac", paired: true)) },
     Sample("control-pair-commit") { ControlMessage.pairCommit(PairCommit(commitment: bytes(0))) },
     Sample("control-pair-value") { ControlMessage.pairValue(PairValue(value: bytes(32))) },
@@ -35,10 +35,12 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("control-viewport") {
       let middle = try #require(Region(x: 16384, y: 16384, width: 32768, height: 32768))
-      return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle))
+      return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle, ask: 3))
     },
     Sample("control-stream-started") {
-      ControlMessage.streamStarted(StreamStarted(generation: 7, display: 1, width: 3024, height: 1964))
+      ControlMessage.streamStarted(
+        StreamStarted(generation: 7, display: 1, width: 3024, height: 1964, answers: 3, place: 2)
+      )
     },
     Sample("control-key-frame-request") { ControlMessage.keyFrameRequest(KeyFrameRequest(generation: 7)) },
     Sample("control-notice") { ControlMessage.notice(.locked) },
@@ -137,14 +139,17 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("input-pointer") {
       InputMessage.pointer(try #require(Pointer(x: 32768, y: 16384, buttons: .left)))
         .stamped(7_000_000_002)
+        .placed(2)
     },
     Sample("input-click") {
       InputMessage.click(try #require(Click(button: 1, down: true, count: 2, x: 100, y: 65535)))
         .stamped(7_000_000_003)
+        .placed(2)
     },
     Sample("input-scroll") {
       InputMessage.scroll(Scroll(dx: -250, dy: 1200, lines: false, phase: .changed, momentum: .none))
         .stamped(7_000_000_004)
+        .placed(2)
     },
     Sample("input-let-go") { InputMessage.letGo(LetGo()) },
     Sample("input-dragged-out") { InputMessage.draggedOut(DraggedOut()) },

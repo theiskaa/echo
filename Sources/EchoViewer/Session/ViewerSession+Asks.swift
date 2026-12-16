@@ -79,12 +79,16 @@ extension ViewerSession {
     publish()
   }
 
-  /// The window's size changed; the newest size is sent, in order.
+  /// The window's size changed; the newest size is sent, in order, numbered one higher than the one before in this
+  /// session, so the Mac's start for it says it answers it.
   ///
   /// - Parameter viewport: The display and the pixels the window now shows it in.
-  public nonisolated func resize(_ viewport: Viewport) {
-    asks.withLock { $0.resize(viewport) }
+  /// - Returns: Its number, which the Mac's start for it says.
+  @discardableResult
+  public nonisolated func resize(_ viewport: Viewport) -> UInt32 {
+    let ask = asks.withLock { $0.resize(viewport) }
     asked.say()
+    return ask
   }
 
   /// Asks the shared Mac for at most this many new pictures a second from now on, as when this device runs warm or

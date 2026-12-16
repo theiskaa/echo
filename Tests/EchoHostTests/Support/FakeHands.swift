@@ -10,6 +10,8 @@ import Synchronization
 final class FakeHands: Sendable {
   let posted = Mutex<[InputMessage]>([])
   let shown = Mutex<[UInt32]>([])
+  /// The place of each display shown, in turn.
+  let places = Mutex<[UInt32]>([])
   let finished = Mutex(false)
   let allowed: Mutex<Bool>
   /// Answers to whether Echo may post here, each used once in turn before `allowed` answers.
@@ -33,6 +35,11 @@ final class FakeHands: Sendable {
   let takesPastes = Mutex(true)
   /// What the drag pasteboard names now: a drag the test begins changes its count.
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
+  /// The primary presses posted, counted in turn; the one posted and still held; and whether presses are refused, as
+  /// the poster refuses one aimed at a place gone.
+  let press = Mutex((taken: 0, held: HeldPress?.none, refuses: false))
+  /// Run once, at the next look at what the drag pasteboard names, then forgotten.
+  let atNextLook = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
@@ -53,6 +60,8 @@ final class FakeHands: Sendable {
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
   private let refusals: AsyncStream<SystemAction>
+  private let exited: AsyncStream<HeldPress?>.Continuation
+  private let exits: AsyncStream<HeldPress?>
   /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
   let lockState = Mutex((locked: false, locks: 0))
   /// How many times letting go began.
@@ -80,6 +89,7 @@ final class FakeHands: Sendable {
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
+    (exits, exited) = AsyncStream.makeStream()
   }
 
   /// How many lettings go wait, held, for ``letFinish()``.
@@ -106,8 +116,41 @@ final class FakeHands: Sendable {
 
   var posting: Posting {
     Posting(
-      post: { message in self.posted.withLock { $0.append(message) } },
-      show: { display in self.shown.withLock { $0.append(display) } },
+      post: { message in
+        self.posted.withLock { $0.append(message) }
+        // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
+        // on with the press held, in turn, as the poster does.
+        let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
+        let exit = self.press.withLock { press -> HeldPress?? in
+          switch message {
+          case .click(let click) where click.button == Click.primary && click.down:
+            press.taken += 1
+            press.held = press.refuses ? nil : HeldPress(number: press.taken, count: count)
+          case .pointer(let pointer) where pointer.buttons.contains(.left) && press.held?.dragged == false:
+            if press.held?.count == count {
+              press.held?.dragged = true
+            } else {
+              press.held = nil
+            }
+          case .click(let click) where click.button == Click.primary:
+            press.held = nil
+          case .letGo:
+            press.held = nil
+          case .draggedOut:
+            return .some(press.held)
+          default:
+            break
+          }
+          return nil
+        }
+        if let exit {
+          self.exited.yield(exit)
+        }
+      },
+      show: { display, place in
+        self.shown.withLock { $0.append(display) }
+        self.places.withLock { $0.append(place) }
+      },
       mayControl: {
         self.answers.withLock { $0.isEmpty ? nil : $0.removeFirst() } ?? self.allowed.withLock { $0 }
       },
@@ -141,11 +184,15 @@ final class FakeHands: Sendable {
         return self.takesPastes.withLock { $0 }
       },
       drags: DragLook(
-        count: {
-          self.dragCounts.withLock { $0 += 1 }
-          return self.drag.withLock { $0.count }
-        },
-        named: { self.drag.withLock { $0 } }
+        count: { self.dragCount() },
+        named: {
+          let look = self.atNextLook.withLock { look in
+            defer { look = nil }
+            return look
+          }
+          look?()
+          return self.drag.withLock { $0 }
+        }
       ),
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
@@ -169,6 +216,8 @@ final class FakeHands: Sendable {
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
+      pressed: { self.press.withLock { $0.held } },
+      exits: exits,
       lockState: { self.lockState.withLock { $0 } },
       lockNotice: { self.told.withLock { $0 } },
       cut: {
@@ -199,8 +248,36 @@ final class FakeHands: Sendable {
         self.cleanups.withLock { $0 += 1 }
         self.watchesFocus.withLock { $0 = false }
         self.report.finish()
+        self.exited.finish()
       }
     )
+  }
+
+  // The drag pasteboard's count now, counting the read.
+  @Sendable private func dragCount() -> Int {
+    dragCounts.withLock { $0 += 1 }
+    return drag.withLock { $0.count }
+  }
+
+  // Whether a message is the first move dragging the press held.
+  private func dragsFirst(_ message: InputMessage) -> Bool {
+    guard case .pointer(let pointer) = message, pointer.buttons.contains(.left) else {
+      return false
+    }
+    return press.withLock { $0.held?.dragged == false }
+  }
+
+  // Whether a message is the primary button going down.
+  private static func isPress(_ message: InputMessage) -> Bool {
+    guard case .click(let click) = message else {
+      return false
+    }
+    return click.button == Click.primary && click.down
+  }
+
+  /// Lets go of the press held, as the poster does itself as the display shown changes.
+  func letGoOfPress() {
+    press.withLock { $0.held = nil }
   }
 
   /// Holds every follow of the focus from now until ``letFollow()``.

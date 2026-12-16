@@ -4,6 +4,7 @@ import EchoWire
 extension HostService {
   func clearViewer() {
     state.viewer = nil
+    state.viewerDevice = nil
     state.viewerKey = nil
     state.viewerMayControl = false
     state.askingToHear = nil

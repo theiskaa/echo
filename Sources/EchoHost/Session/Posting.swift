@@ -7,8 +7,9 @@ import Foundation
 struct Posting: Sendable {
   /// Posts one message from the viewer, after those before it; never waits.
   let post: @Sendable (InputMessage) -> Void
-  /// The picture now shows this display, which positions are fractions of.
-  let show: @Sendable (_ display: UInt32) -> Void
+  /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
+  /// place lands nowhere.
+  let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void
   /// Whether Echo may control this Mac.
   let mayControl: @Sendable () -> Bool
   /// Where a point the viewer sent is on this Mac's screen, on the display shown; nil when none is.
@@ -44,6 +45,14 @@ struct Posting: Sendable {
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
+  /// The viewer's primary press posted here and still held, with the drag pasteboard's count as it went down and
+  /// whether a move of its own dragged it; nil when none is: one refused, let go of, or released by Echo itself, as the
+  /// display shown changed, the screen locked or the viewer let go, from the moment that is queued; and nil for good
+  /// once someone at this Mac pressed the button too.
+  var pressed: @Sendable () -> HeldPress? = { nil }
+  /// Each time the viewer carried its pointer out of the picture, in turn with the input before it: the press posted
+  /// and still held then, nil when none is, so a press still waiting its turn is never taken for one refused.
+  var exits = AsyncStream<HeldPress?> { $0.finish() }
   /// Whether the screen is locked, and how many times it has locked, as posting knows it at once.
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
   /// The newest notice of the lock told so far, read at once, in the order of ``locks``.

@@ -37,6 +37,7 @@ public actor ViewerSession {
 
   let identity: Identity
   let name: String
+  let device: ViewerKind
   let store: PairedMacsStore
   let calls: SessionCalls
   let transfers: Transfers?
@@ -112,7 +113,8 @@ public actor ViewerSession {
   ///
   /// - Parameters:
   ///   - identity: This Mac's certificate.
-  ///   - name: This Mac's name.
+  ///   - name: This device's name.
+  ///   - device: What kind of device this is, which its hello says.
   ///   - store: The paired Macs, where the Mac is remembered once in.
   ///   - clock: What every wait of the session sleeps on, and what its silence is told by; the continuous clock unless
   ///     said.
@@ -141,6 +143,7 @@ public actor ViewerSession {
   public init(
     identity: Identity,
     name: String,
+    device: ViewerKind,
     store: PairedMacsStore,
     clock: any Clock<Duration> = ContinuousClock(),
     copied: @escaping @Sendable (ClipboardText) -> Void,
@@ -160,6 +163,7 @@ public actor ViewerSession {
   ) {
     self.identity = identity
     self.name = name
+    self.device = device
     self.store = store
     self.clock = clock
     elapsed = clock.elapsed()

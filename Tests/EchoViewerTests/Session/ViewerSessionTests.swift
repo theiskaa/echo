@@ -328,6 +328,7 @@ struct ViewerSessionTests {
     return ViewerSession(
       identity: identity,
       name: "Home",
+      device: .mac,
       store: store ?? PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
       copied: { _ in },

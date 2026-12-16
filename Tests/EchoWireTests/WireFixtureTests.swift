@@ -4,7 +4,7 @@ import Testing
 
 struct WireFixtureTests {
   // Written from the wire's description alone, by a second encoder, so the Swift one is checked against it.
-  private static func folder(_ version: String = "v4") throws -> URL {
+  private static func folder(_ version: String = "v5") throws -> URL {
     try #require(Bundle.module.resourceURL)
       .appending(path: "Fixtures/\(version)")
   }
@@ -20,6 +20,39 @@ struct WireFixtureTests {
     let (_, kind) = try Framing.header(bytes.prefix(Framing.headerSize), on: .control)
     #expect(throws: WireError.otherVersion(3)) {
       try ControlMessage.decode(kind: kind, body: bytes.dropFirst(Framing.headerSize))
+    }
+  }
+
+  @Test(
+    "a hello and a welcome from a version 4 device read as another version, so either side can say which to update",
+    arguments: ["control-hello", "control-welcome"]
+  )
+  func versionFour(_ name: String) throws {
+    let folder = try Self.folder("v4")
+    let bytes = try Data(contentsOf: folder.appending(path: "\(name).bin"))
+    let (_, kind) = try Framing.header(bytes.prefix(Framing.headerSize), on: .control)
+    #expect(throws: WireError.otherVersion(4)) {
+      try ControlMessage.decode(kind: kind, body: bytes.dropFirst(Framing.headerSize))
+    }
+  }
+
+  // Version 5 added the device kind to hello, the ask to viewport and the answers to stream started, and nothing else.
+  @Test("every message of version 4 but welcome and the six that gained a field is the same bytes in version 5")
+  func versionFourKept() throws {
+    let four = try Self.folder("v4")
+    let five = try Self.folder()
+    let changed: Set = [
+      "control-hello", "control-welcome", "control-viewport", "control-stream-started", "input-pointer", "input-click",
+      "input-scroll",
+    ]
+    let names = try FileManager.default.contentsOfDirectory(atPath: four.path(percentEncoded: false))
+      .filter { $0.hasSuffix(".bin") }
+      .map { String($0.dropLast(4)) }
+    #expect(changed.isSubset(of: names))
+    for name in names where !changed.contains(name) {
+      let old = try Data(contentsOf: four.appending(path: "\(name).bin"))
+      let new = try Data(contentsOf: five.appending(path: "\(name).bin"))
+      #expect(old == new, "\(name)")
     }
   }
 

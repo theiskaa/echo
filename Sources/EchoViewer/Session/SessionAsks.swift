@@ -3,9 +3,12 @@ import EchoWire
 /// What the front end asked of a session, each set from the app without waiting and read by the session's tasks:
 /// what the shared Mac is still to be told of how this viewer wants its picture, against what the Mac holds, and what
 /// the window shows now. A cap or focus wanted leaves before the viewport given after it, so a capped session's
-/// picture starts capped, and the same one again isn't told twice.
+/// picture starts capped, and the same one again isn't told twice. Each viewport given is numbered, one higher than the
+/// one before, so the Mac's start says which it answers; one asked for again keeps its number.
 struct SessionAsks {
   private var viewport: Viewport?
+  // The number of the last viewport given in this session.
+  private var asked: UInt32 = 0
   // The last viewport the shared Mac was told in this session.
   private var told: Viewport?
   private var cap: FrameCap?
@@ -24,11 +27,26 @@ struct SessionAsks {
   /// How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
   var screenQuiet: Duration?
 
-  /// The window's size changed: the newest stands.
+  /// The window's size changed: the newest stands, numbered one higher than the one before; the same viewport as the
+  /// last given, asked for again, as when its picture is slow to come, keeps that one's number, so its start, whenever
+  /// it comes, still answers it.
   ///
   /// - Parameter viewport: The display and the pixels the window now shows it in.
-  mutating func resize(_ viewport: Viewport) {
-    self.viewport = viewport
+  /// - Returns: Its number, which the Mac's start for it says.
+  @discardableResult
+  mutating func resize(_ viewport: Viewport) -> UInt32 {
+    var numbered = viewport
+    if let last = self.viewport ?? told {
+      numbered.ask = last.ask
+      if numbered == last {
+        self.viewport = last
+        return asked
+      }
+    }
+    asked &+= 1
+    numbered.ask = asked
+    self.viewport = numbered
+    return asked
   }
 
   /// The picture is asked for again: the last viewport told goes again, unless a newer one waits.

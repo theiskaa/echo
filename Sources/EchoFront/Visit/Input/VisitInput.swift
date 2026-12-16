@@ -20,6 +20,7 @@ package final class VisitInput {
   private let clipboard: ClipboardSeam
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let missed: (PasteMiss) -> Void
+  private let aim: (InputMessage) -> InputMessage?
   private let send: (InputMessage) -> Void
   private let lettingGo: (Bool) -> Void
   private let sendRepeat: (Key) -> Void
@@ -51,6 +52,8 @@ package final class VisitInput {
   ///     unless said.
   ///   - lettingGo: Told just before each let go goes, whether the person asked for what the shared Mac copied with
   ///     it (``bring()``); nobody unless said.
+  ///   - aim: Aims a message at the picture shown as it comes, before any wait, or drops it when it would land on no
+  ///     picture of the display asked for; as it is unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
@@ -60,6 +63,7 @@ package final class VisitInput {
     sendRepeat: ((Key) -> Void)? = nil,
     endMoves: @escaping () -> Void = {},
     lettingGo: @escaping (Bool) -> Void = { _ in },
+    aim: @escaping (InputMessage) -> InputMessage? = { $0 },
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
@@ -69,31 +73,42 @@ package final class VisitInput {
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.endMoves = endMoves
     self.lettingGo = lettingGo
+    self.aim = aim
     self.send = send
   }
 
   /// Sends a message, after a paste being read. A let go given here goes at once, whatever ``LetGoRule`` says, as a
   /// front end lets go of what may be held there while control goes on; the ⌘V being read, with the input behind it,
   /// never goes, nor one waiting for a late paste: nothing stays held there and nothing reaches a later session.
-  package func input(_ message: InputMessage) {
+  ///
+  /// - Parameter message: The message.
+  /// - Returns: Whether it goes, now or after the paste: false for one that lands nowhere.
+  @discardableResult
+  package func input(_ message: InputMessage) -> Bool {
     // The up of a V whose paste sent nothing goes nowhere, as its down never went.
     if case .key(let key) = message, !key.down, key.code == unsentPaste {
       unsentPaste = nil
-      return
+      return false
     }
     guard case .letGo = message else {
-      rule.sent()
       if Self.movesOn(message) {
         late.drop()
       }
-      if waiting == nil {
-        send(message)
-      } else {
-        waiting?.append(.input(message))
+      // Aimed as it comes, so what waits behind a paste keeps the picture it was made on; only what goes counts as
+      // sent.
+      guard let aimed = aim(message) else {
+        return false
       }
-      return
+      rule.sent()
+      if waiting == nil {
+        send(aimed)
+      } else {
+        waiting?.append(.input(aimed))
+      }
+      return true
     }
     letGo()
+    return true
   }
 
   /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,

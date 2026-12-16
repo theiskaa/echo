@@ -64,7 +64,8 @@ extension MacDirectory {
             online: false,
             sharing: nil,
             otherKey: false,
-            pairedKey: mac.key
+            pairedKey: mac.key,
+            device: mac.device
           )
         }
         return ListedMac(
@@ -75,7 +76,8 @@ extension MacDirectory {
           online: verified != nil ? true : seen?.online ?? nil,
           sharing: isSharing(shown),
           otherKey: answered.map { $0 != mac.key } ?? false,
-          pairedKey: mac.key
+          pairedKey: mac.key,
+          device: mac.device
         )
       }
     }
@@ -97,13 +99,17 @@ extension MacDirectory {
       !listed.contains(mac.address) && !pinned.contains { same($0, mac) } && isSharing(mac.address) == true
     }
     .map { mac in
-      ListedMac(
+      // A device remembered here by the key it answered with keeps the kind it said it is, though it isn't opened.
+      let answered = key(at: mac.address)
+      let remembered = paired.first { $0.key == answered }
+      return ListedMac(
         id: mac.address,
         name: mac.name,
         address: mac.address,
         online: mac.online,
         sharing: true,
-        otherKey: false
+        otherKey: false,
+        device: remembered?.device
       )
     }
   }

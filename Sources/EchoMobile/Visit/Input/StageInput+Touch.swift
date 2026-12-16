@@ -60,7 +60,7 @@ extension StageInput {
   ///   - time: When.
   ///   - fingers: Whether fingers tapped, rather than the Pencil's squeeze, which passes no step of the lesson.
   ///   - corner: Whether one finger tapped in the pad's corner, which the lesson counts as itself.
-  /// - Returns: Where it clicked; nil while watching or covered.
+  /// - Returns: Where it clicked; nil while watching or covered, and when its press landed nowhere.
   @discardableResult
   func tap(
     _ button: UInt8,
@@ -91,14 +91,22 @@ extension StageInput {
       return place
     case .goes:
       decided(.tap, at: time)
-      let messages = pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach)
-      if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
-        clicked(button, at: place.point, in: picture)
-      }
-      for message in messages {
-        send(message)
+      let row = pointer.row
+      var pressed = false
+      for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
+        let landed = send(message)
+        if case .click(let click) = message, click.down {
+          pressed = landed
+        }
       }
       keys.row { $0.use(held: $1) }
+      // A press that landed nowhere clicked nothing: it counts in no row, so the next tap starts its own, and arms no
+      // drag.
+      guard pressed else {
+        pointer.row = row
+        return nil
+      }
+      clicked(button, at: place.point, in: picture)
       return place
     }
   }
@@ -259,7 +267,7 @@ extension StageInput {
   }
 
   /// Fingers lifted from a scroll: whether it coasts, at the speed they had over the picture, as the stage's
-  /// refreshes then step it.
+  /// refreshes then step it; never one whose beginning landed nowhere.
   ///
   /// - Parameters:
   ///   - velocity: Their speed, in the stage's points a second.
@@ -268,7 +276,7 @@ extension StageInput {
   ///   - now: When, on the refreshes' clock.
   /// - Returns: Whether it coasts.
   func touchLift(_ velocity: CGPoint, picture: CGSize, display: CGSize, at now: Duration) -> Bool {
-    controlling && pointer.touchLift(velocity, picture: picture, display: display, at: now)
+    controlling && !scrollRefused && pointer.touchLift(velocity, picture: picture, display: display, at: now)
   }
 
   /// A finger swiped in from an edge of the picture: the Mac's pointer goes to that edge of its display, with no

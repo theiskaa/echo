@@ -65,16 +65,30 @@ actor Offers {
     files = session.files.source
   }
 
-  /// Makes a copy the offer standing, in place of any before it.
+  /// The number of the last offer made; 0 before the first.
+  var issued: UInt32 {
+    count
+  }
+
+  /// The number of the offer standing; nil when none is.
+  var standingID: UInt32? {
+    standing?.id
+  }
+
+  /// Makes a copy the offer standing, in place of any before it, only while it still goes, asked as it takes the
+  /// place, and only when no offer was made since it was read, as a drag begun while it was walked is newer: one that
+  /// doesn't go leaves what stands as it is.
   ///
-  /// - Parameter offered: The copy, walked.
-  /// - Returns: The message that offers it to the viewer.
-  func stand(_ offered: Offered) -> FilesOffered? {
-    standing = nil
-    count += 1
-    guard let message = offered.message(count) else {
+  /// - Parameters:
+  ///   - offered: The copy, walked.
+  ///   - before: The number of the last offer made, as ``issued`` said before the copy was read.
+  ///   - goes: Whether it still goes.
+  /// - Returns: The message that offers it to the viewer; nil when it doesn't go.
+  func stand(_ offered: Offered, since before: UInt32, while goes: @Sendable () -> Bool) -> FilesOffered? {
+    guard count == before, let message = offered.message(count + 1), goes() else {
       return nil
     }
+    count += 1
     standing = (count, .copied(offered))
     return message
   }
@@ -83,12 +97,26 @@ actor Offers {
   /// send it as, a folder for anything that walks as one, an app or a package among them, as a link at the top is
   /// followed.
   ///
-  /// - Parameter urls: The files at the top of the drag.
-  /// - Returns: The message that offers it to the viewer; nil, with nothing standing, when an item isn't a file or a
-  ///   folder that can be looked at, or has no name that may be sent.
-  func stand(drag urls: [URL]) -> DragOffered? {
-    standing = nil
+  /// Only while the drag still goes, asked as it takes the place: one that no longer goes, as its press was let go of,
+  /// leaves what stands as it is.
+  ///
+  /// - Parameters:
+  ///   - urls: The files at the top of the drag.
+  ///   - goes: Whether the drag still goes.
+  /// - Returns: The message that offers it to the viewer; nil, leaving what stands as it is, when it doesn't go, or
+  ///   when an item isn't a file or a folder that can be looked at, or has no name that may be sent.
+  func stand(drag urls: [URL], while goes: @Sendable () -> Bool) -> DragOffered? {
+    // Looked at first, as that takes time, so the drag is asked after just as it takes the place.
+    guard let items = items(of: urls), let message = DragOffered(id: count + 1, items: items), goes() else {
+      return nil
+    }
     count += 1
+    standing = (count, .dragged(urls))
+    return message
+  }
+
+  // A drag's items, each by the name and the kind its walk will send it as; nil when one can't be offered.
+  private func items(of urls: [URL]) -> [DragItem]? {
     guard let names = FileWalk.names(of: urls) else {
       return nil
     }
@@ -105,16 +133,17 @@ actor Offers {
       }
       items.append(item)
     }
-    guard let message = DragOffered(id: count, items: items) else {
-      return nil
-    }
-    standing = (count, .dragged(urls))
-    return message
+    return items
   }
 
-  /// Withdraws the offer standing, as something newer was copied.
-  func withdraw() {
-    standing = nil
+  /// Withdraws the offer standing when it is `id` or older, as something newer was copied, or as the offer `id` no
+  /// longer goes: a newer one stays.
+  ///
+  /// - Parameter id: The newest offer withdrawn.
+  func withdraw(through id: UInt32) {
+    if let standing, standing.id <= id {
+      self.standing = nil
+    }
   }
 
   /// Serves each fetch the viewer opens or resumes, one at a time, until the session stops taking them.

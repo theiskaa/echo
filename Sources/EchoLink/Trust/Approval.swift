@@ -15,8 +15,8 @@ public struct Approval: Sendable {
   /// Asks the person to allow pairing, comparing the code when the request has one; cancelled if the viewer leaves
   /// first.
   public var ask: @Sendable (PairingRequest) async -> Bool
-  /// Saves the viewer once allowed, before it is told so.
-  public var remember: @Sendable (_ name: String) async throws(LinkError) -> Void
+  /// Saves the viewer once allowed, before it is told so, as its hello said it: its name and its kind of device.
+  public var remember: @Sendable (_ viewer: Hello) async throws(LinkError) -> Void
 
   /// Creates the approval.
   ///
@@ -31,7 +31,7 @@ public struct Approval: Sendable {
     check: @escaping @Sendable (PairingBytes) async -> InviteSpent? = { _ in .ranOut },
     spend: @escaping @Sendable (PairingBytes) async -> InviteSpent? = { _ in .ranOut },
     ask: @escaping @Sendable (PairingRequest) async -> Bool,
-    remember: @escaping @Sendable (_ name: String) async throws(LinkError) -> Void
+    remember: @escaping @Sendable (_ viewer: Hello) async throws(LinkError) -> Void
   ) {
     self.begin = begin
     self.check = check

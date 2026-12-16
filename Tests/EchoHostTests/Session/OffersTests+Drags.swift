@@ -9,29 +9,21 @@ import Testing
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
 extension OffersTests {
-  // Presses the primary button and waits for the press to be noted, as the drag pasteboard's count is read.
-  static func press(_ viewer: Link, hands: FakeHands) async throws {
-    let noted = hands.dragCounts.withLock { $0 }
+  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for both to be posted.
+  static func press(_ viewer: Link, hands: FakeHands, moving: Bool = true) async throws {
+    let posted = hands.posted.withLock { $0.count }
     try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
-    await eventually { hands.dragCounts.withLock { $0 } > noted }
+    if moving {
+      try await viewer.input.send(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
+    }
+    await eventually { hands.posted.withLock { $0.count } >= posted + (moving ? 2 : 1) }
   }
 
-  // Whether the shared Mac offers a drag before it notes the next press: the drag pasteboard is read in turn, so an
-  // offer would have gone before it, and before the answer to a probe sent after it.
-  static func offersNothing(_ viewer: Link, hands: FakeHands) async throws -> Bool {
-    try await press(viewer, hands: hands)
-    let probe = UInt32.random(in: 1...UInt32.max)
-    try await viewer.control.send(.clockProbe(ClockProbe(id: probe, sent: 42)))
-    while true {
-      switch try await viewer.control.receive() {
-      case .dragOffered:
-        return false
-      case .clockReply(let reply) where reply.id == probe:
-        return true
-      default:
-        continue
-      }
-    }
+  // Whether the shared Mac offered no drag before the next one, of `next`, which it offers: exits are taken in turn,
+  // so an offer of anything before would have come first.
+  static func offersNothing(_ viewer: Link, hands: FakeHands, next: URL) async throws -> Bool {
+    let offered = try await dragged([next], from: viewer, hands: hands)
+    return offered.items.map(\.name) == [next.lastPathComponent]
   }
 
   @Test("a drag begun under the press is offered as it leaves the picture, by the names it goes by, then fetched")
@@ -106,7 +98,7 @@ extension OffersTests {
       try await Self.press(viewer, hands: hands)
       hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: [URL(filePath: "/d/gone")], promises: 0) }
       try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
     }
   }
 
@@ -117,9 +109,70 @@ extension OffersTests {
     try await session(copies: [], hands: hands) { viewer in
       hands.drag.withLock { $0 = DragLook.Named(count: 5, files: dragged, promises: 0) }
       try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+      // The drag pasteboard still names the drag before this press.
+      try await Self.press(viewer, hands: hands)
       try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/report.pdf")))
+    }
+  }
+
+  @Test("a copy still being read as a drag is offered isn't offered after it, so the drag stays to fetch")
+  func slowCopyAfterADrag() async throws {
+    let hands = FakeHands()
+    hands.readsHeld.withLock { $0.on = true }
+    try await session(copies: [Self.report, .files([URL(filePath: "/d/notes")])], hands: hands) { viewer in
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.readsHeld.withLock { $0.waiting.count } == 1 }
+      _ = try await Self.dragged([URL(filePath: "/d/notes/a.txt")], from: viewer, hands: hands)
+      hands.letRead()
+      // Copies are read one after another, so an offer of the first would come before the next's.
+      #expect(try await Self.offered(viewer).name == "notes")
+    }
+  }
+
+  @Test("a drag under a press no move of its own dragged is never offered")
+  func dragNotMovedUnderThePress() async throws {
+    let hands = FakeHands()
+    try await session(copies: [], hands: hands) { viewer in
+      try await Self.press(viewer, hands: hands, moving: false)
+      let dragged = [URL(filePath: "/d/report.pdf")]
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+    }
+  }
+
+  @Test("a drag under a press this Mac never posted, or one Echo let go of itself, is never offered")
+  func dragNotUnderAPostedPress() async throws {
+    let hands = FakeHands()
+    let dragged = [URL(filePath: "/d/report.pdf")]
+    try await session(copies: [], hands: hands) { viewer in
+      hands.press.withLock { $0.refuses = true }
+      try await Self.press(viewer, hands: hands)
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      hands.press.withLock { $0.refuses = false }
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+      try await Self.press(viewer, hands: hands)
+      hands.letGoOfPress()
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+    }
+  }
+
+  @Test("a press let go of here after it carried the pointer out, while the drag is looked at, offers nothing")
+  func pressLetGoWhileLooked() async throws {
+    let hands = FakeHands()
+    try await session(copies: [], hands: hands) { viewer in
+      try await Self.press(viewer, hands: hands)
+      let dragged = [URL(filePath: "/d/report.pdf")]
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      hands.atNextLook.withLock { $0 = { hands.letGoOfPress() } }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      await eventually { hands.atNextLook.withLock { $0 == nil } }
+      #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
     }
   }
 

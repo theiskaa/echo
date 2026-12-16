@@ -44,6 +44,7 @@ extension ViewerAndSharedMacTests {
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
@@ -55,7 +56,14 @@ extension ViewerAndSharedMacTests {
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
     async let watching: Void? = try? {
-      _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
+      _ = try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: true,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
       return try await session.run(viewer, name: "work")

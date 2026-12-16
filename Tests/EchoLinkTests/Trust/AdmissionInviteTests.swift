@@ -38,7 +38,7 @@ struct AdmissionInviteTests {
           self.asked.record(request)
           return await answer()
         },
-        remember: { name in self.saved.record(name) }
+        remember: { viewer in self.saved.record(viewer.name) }
       )
     }
 
@@ -73,6 +73,7 @@ struct AdmissionInviteTests {
       viewer,
       calling: "work",
       as: "Home",
+      device: .mac,
       knowsMac: knowsMac,
       invite: invite,
       asking: asking,
@@ -117,7 +118,7 @@ struct AdmissionInviteTests {
       }
     )
     #expect(hostName == "work")
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(door.asked.all.map(\.name) == ["Home"])
     #expect(door.asked.last?.code == nil)
     #expect(door.saved.all == ["Home"])
@@ -185,7 +186,7 @@ struct AdmissionInviteTests {
     #expect(door.asked.all.count == 1)
     answer.yield(true)
     #expect(try await firstEntered == "work")
-    #expect(try await firstAdmitted == "Home")
+    #expect(try await firstAdmitted == Hello(name: "Home", device: .mac))
   }
 
   @Test("a good proof while another exchange waits is answered no, as a code is, and its invite stays good")
@@ -243,7 +244,7 @@ struct AdmissionInviteTests {
     )
     let secret = SymmetricKey(data: invite.secret)
     let others = InviteProof.make(with: secret, mac: hostKey, viewer: KeyHash.sample("the device that scanned"))
-    try await viewer.control.send(.hello(Hello(name: "Home")))
+    try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
     _ = try await viewer.control.receive()
     try await viewer.control.send(.pairInvite(PairInvite(proof: others)))
     #expect(try await viewer.control.receive() == .inviteSpent(.ranOut))
@@ -311,7 +312,7 @@ struct AdmissionInviteTests {
       pause: ManualClock.never
     )
     #expect(try await enter(viewer, knowsMac: true, with: invite) == "work")
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(door.asked.last?.code == nil)
   }
 }

@@ -15,7 +15,7 @@ actor InputPoster {
   private enum Order {
     case post(InputMessage, ticket: WaitingRepeats.Ticket?)
     case pace(KeyRepeatPace)
-    case show(UInt32)
+    case show(UInt32, place: UInt32)
     case layout(LayoutTable)
     case lock(Bool)
     case letGo
@@ -24,7 +24,7 @@ actor InputPoster {
 
   private let source: CGEventSource
   private let clipboard: Clipboard
-  private let dropping: @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool
+  private let dropping: @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome
   private let opening: SystemOpening
   private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
@@ -33,14 +33,25 @@ actor InputPoster {
   private let waiting = Mutex(WaitingRepeats())
   private let send: @Sendable (CGEvent) -> Void
   private let elapsed: @Sendable () -> Duration
+  private let bounds: @Sendable (UInt32) -> CGRect
+  private let dragCount: @Sendable () async -> Int
+  private let exited: @Sendable (HeldPress?) -> Void
+  private let button: @Sendable () -> (session: Bool, hardware: Bool)
   private var spacing = RepeatSpacing()
   private var state = InputState()
   private var display: UInt32 = 0
+  private var place: UInt32 = 0
   private var table = LayoutTable()
   private var locked = false
   private var at: CGPoint?
+  // Where the viewer last put the pointer on the display shown, across and down it, so a scroll lands there on the
+  // display as it is now, wherever it has moved since.
+  private var aim: (x: UInt16, y: UInt16)?
   private var remainder: (x: Double, y: Double) = (0, 0)
   private var scrolls = ScrollSequences()
+  // How many primary presses were taken off the queue, and the one posted and still held, with its place in the queue.
+  private var presses = 0
+  private let pressing = Mutex<(press: HeldPress, ticket: WaitingRepeats.Ticket)?>(nil)
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -50,16 +61,27 @@ actor InputPoster {
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would, only while it still goes as its press is posted;
-  ///     whether the place there took them.
+  ///     whether it moved the pointer there, and whether the place there took them.
   ///   - clock: What repeats are spaced on.
+  ///   - bounds: Where a display is now, in global points; empty for one that isn't there.
+  ///   - dragCount: The drag pasteboard's change count now, read just before each primary press is posted, and before
+  ///     the first move that drags it.
+  ///   - exited: Told, in turn with the input before it, each time the viewer carried its pointer out of the picture:
+  ///     the press posted and still held then; nil when none is.
+  ///   - button: Whether the primary button is down now: in the session, as everything posted there left it, and on
+  ///     this Mac's own mouse.
   ///   - send: Posts one event: to the session event tap.
   init?(
     clipboard: Clipboard,
     opening: SystemOpening,
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
-    dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> Bool,
+    dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome,
     clock: any Clock<Duration> = ContinuousClock(),
+    bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
+    dragCount: @escaping @Sendable () async -> Int = { 0 },
+    exited: @escaping @Sendable (HeldPress?) -> Void = { _ in },
+    button: @escaping @Sendable () -> (session: Bool, hardware: Bool) = { (true, false) },
     send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
   ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
@@ -73,6 +95,10 @@ actor InputPoster {
     self.refused = refused
     self.dropping = dropping
     elapsed = clock.elapsed()
+    self.bounds = bounds
+    self.dragCount = dragCount
+    self.exited = exited
+    self.button = button
     self.send = send
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
@@ -89,6 +115,23 @@ actor InputPoster {
     AXIsProcessTrusted()
   }
 
+  /// The viewer's primary press posted here and still held, numbered by every primary press taken off the queue, from
+  /// 1, with the drag pasteboard's count as it went down; nil when none is: one refused, let go of, or released here as
+  /// the display shown changed, the screen locked or everything was let go. Nil for good from the moment a let go, a
+  /// lock or the end is queued after it, before its release has its turn, and once the button isn't as Echo left it:
+  /// up in the session, or down on this Mac's own mouse, as someone here pressed it too.
+  nonisolated var pressed: HeldPress? {
+    pressing.withLock { held in
+      if let ticket = held?.ticket {
+        let button = button()
+        if !goes(ticket) || !button.session || button.hardware {
+          held = nil
+        }
+      }
+      return held?.press
+    }
+  }
+
   /// Posts one message, after those before it.
   nonisolated func post(_ message: InputMessage) {
     // Noted and queued as one, so the numbers follow the queue's order.
@@ -97,9 +140,14 @@ actor InputPoster {
     }
   }
 
-  /// The picture now shows `display`, which positions are fractions of.
-  nonisolated func show(_ display: UInt32) {
-    orders.yield(.show(display))
+  /// The picture now shows `display`, which positions are fractions of, at `place`: a move, a click or a scroll aimed
+  /// at another place, taken off the queue after this, goes nowhere.
+  ///
+  /// - Parameters:
+  ///   - display: The display shown.
+  ///   - place: Its place, as the picture's start says.
+  nonisolated func show(_ display: UInt32, place: UInt32 = 0) {
+    orders.yield(.show(display, place: place))
   }
 
   /// This Mac's keyboard layout is now `table`, which one character typed with a modifier held is looked up in.
@@ -150,7 +198,7 @@ actor InputPoster {
   ///   - y: Down the display, as a pointer's.
   /// - Returns: The point; nil when no display is shown.
   func point(x: UInt16, y: UInt16) -> CGPoint? {
-    PointerMap.point(x: x, y: y, on: CGDisplayBounds(display))
+    PointerMap.point(x: x, y: y, on: bounds(display))
   }
 
   /// Every key waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted, even
@@ -171,7 +219,17 @@ actor InputPoster {
   private func run(_ order: Order) async {
     switch order {
     case .post(let message, let ticket):
+      let press = Self.primaryDown(message)
+      // A new press ends what the last one held could begin, even when it is refused: its button still comes up.
+      if press {
+        presses += 1
+        pressing.withLock { $0 = nil }
+      }
       guard !locked else {
+        return
+      }
+      // Aimed at a place shown before, it would land on another display; a release still goes, so nothing stays down.
+      if let aimed = message.place, aimed != place, !message.releases {
         return
       }
       if let ticket, !goes(message, ticket) {
@@ -182,20 +240,35 @@ actor InputPoster {
         await clipboard.write(text)
       case .systemAction(let request):
         await carryOut(request.action, ticket)
+      case .draggedOut:
+        // In turn: the press and the moves before it went, or didn't, by now.
+        exited(pressed)
       default:
-        deliver(message)
+        guard press || dragsFirst(message) else {
+          deliver(message)
+          return
+        }
+        // Read just before the press goes, and again before its first drag move, after everything before each, so a
+        // drag that came and went meanwhile is never taken for one begun under it; asked again after the read.
+        let count = await dragCount()
+        if let ticket, !goes(ticket) {
+          return
+        }
+        deliver(message, counted: count, ticket: ticket)
       }
     case .pace(let pace):
       spacing.pace = pace
-    case .show(let display):
+    case .show(let display, let place):
       // Another display: a button held and what scrolled on the one before end there, and nothing is posted at its
       // last point again.
       if display != self.display {
         releaseButtons()
         closeScrolls()
         at = nil
+        aim = nil
       }
       self.display = display
+      self.place = place
     case .layout(let table):
       self.table = table
     case .lock(let locked):
@@ -209,16 +282,19 @@ actor InputPoster {
       // The very place that was checked, and only while it is still on the display shown: a switch since would put
       // the drop somewhere nobody looked. A let go, the end of the session or a lock since it was queued cuts it, as
       // it cuts what else waits, and asked again as its press goes, after the drop's own waits.
-      let shown = CGDisplayBounds(display)
+      let shown = bounds(display)
       let goes: @Sendable () -> Bool = { [weak self] in self?.goes(ticket) ?? false }
       guard goes(), !locked, state.held.buttons.isEmpty, shown.contains(point) else {
         taken.resume(returning: false)
         return
       }
-      let took = await dropping(files, point, goes)
-      // The drop left the pointer there; the viewer's next move takes it back.
-      at = point
-      taken.resume(returning: took)
+      let outcome = await dropping(files, point, goes)
+      // A drop that posted its press left the pointer there; the viewer's next move takes it back.
+      if outcome != .notPosted {
+        at = point
+        aim = PointerMap.position(of: point, on: shown)
+      }
+      taken.resume(returning: outcome == .taken)
     }
   }
 
@@ -279,31 +355,67 @@ actor InputPoster {
 
   // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.
   private func pointerOntoShown() {
+    let shown = bounds(display)
+    // Where the viewer put it on the display as it is now, else where it last went.
     guard let now = CGEvent(source: nil)?.location,
-      let point = PointerMap.onto(CGDisplayBounds(display), from: now, last: at)
+      let point = PointerMap.onto(shown, from: now, last: here ?? at)
     else {
       return
     }
     at = point
+    if aim == nil {
+      aim = PointerMap.position(of: point, on: shown)
+    }
     if let event = InputEvents.move(to: point, buttons: [], modifiers: state.modifiers, source: source) {
       send(event)
     }
   }
 
-  private func deliver(_ message: InputMessage) {
-    let bounds = CGDisplayBounds(display)
+  // Whether a message is the first move dragging the viewer's primary press held here.
+  private func dragsFirst(_ message: InputMessage) -> Bool {
+    guard case .pointer(let pointer) = message, pointer.buttons.contains(.left) else {
+      return false
+    }
+    return pressing.withLock { $0.map { !$0.press.dragged } ?? false }
+  }
+
+  // Whether a message is the primary button going down.
+  private static func primaryDown(_ message: InputMessage) -> Bool {
+    guard case .click(let click) = message else {
+      return false
+    }
+    return click.button == Click.primary && click.down
+  }
+
+  // Posts a message; a primary press, and its first drag move, with the drag pasteboard's count read just before it,
+  // and its place in the queue.
+  private func deliver(_ message: InputMessage, counted: Int? = nil, ticket: WaitingRepeats.Ticket? = nil) {
+    let bounds = bounds(display)
     let event: CGEvent?
     switch message {
     case .key(let key):
       let repeating = state.note(message)
       event = InputEvents.key(key, repeating: repeating, source: source)
     case .pointer(let pointer):
+      // Kept even while the display is away, so a scroll once it is back lands where the viewer put the pointer.
+      aim = (pointer.x, pointer.y)
       // A display that went keeps the last point it had, where a held button still comes up.
       guard let point = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds) else {
         return
       }
       at = point
-      event = InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
+      // Only a button whose press went here drags, so a move never drags with one this Mac never saw go down.
+      let buttons = state.posted(pointer.buttons)
+      event = InputEvents.move(
+        to: point,
+        buttons: buttons,
+        other: state.otherButton,
+        modifiers: state.modifiers,
+        source: source
+      )
+      if let counted, event != nil, buttons.contains(.left) {
+        dragged(counted)
+      }
     case .click(let click):
       // A release whose display went comes up at the last point there, so no button stays down; one of a button not
       // held, which came up already, goes nowhere.
@@ -315,19 +427,35 @@ actor InputPoster {
         return
       }
       at = point
+      // A release at the place shown is where the viewer's pointer is now, even when it comes up at the last point.
+      if mapped != nil || message.place == place {
+        aim = (click.x, click.y)
+      }
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
+      if click.button == Click.primary {
+        var held: (press: HeldPress, ticket: WaitingRepeats.Ticket)?
+        if click.down, event != nil, let counted, let ticket {
+          held = (HeldPress(number: presses, count: counted), ticket)
+        }
+        pressing.withLock { $0 = held }
+      }
     case .scroll(let scroll):
       guard scrolls.admits(scroll) else {
         return
       }
+      // Where the viewer's pointer is on the display shown as it is now: with that display gone, nothing moves, and
+      // what was open closes.
+      guard let point = here else {
+        closeScrolls()
+        return
+      }
+      at = point
       // A new sequence keeps nothing of what the last left short of a whole point.
       if scroll.phase == .began || scroll.phase == .mayBegin {
         remainder = (0, 0)
       }
-      event = at.flatMap {
-        InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
-      }
+      event = InputEvents.scroll(scroll, at: point, modifiers: state.modifiers, remainder: &remainder, source: source)
       if event != nil {
         measured(scrolls.posted(scroll, at: elapsed()))
       }
@@ -348,6 +476,21 @@ actor InputPoster {
     }
   }
 
+  // The press held was dragged by a move posted now: only while the drag pasteboard's count is still as it went down,
+  // read just before, as a drag that began before its press moved was never begun by it.
+  private func dragged(_ counted: Int) {
+    pressing.withLock { held in
+      guard held?.press.dragged == false else {
+        return
+      }
+      if held?.press.count == counted {
+        held?.press.dragged = true
+      } else {
+        held = nil
+      }
+    }
+  }
+
   // A debug build logs what its sequences of scrolls did, so a trial's can be read afterwards.
   private func measured(_ lines: [String]) {
     #if DEBUG
@@ -357,9 +500,10 @@ actor InputPoster {
     #endif
   }
 
-  // Every scroll sequence still open closes where it was posted, once, with nothing left over for the next.
+  // Every scroll sequence still open closes where the pointer is on the display shown, else where it last went, once,
+  // with no movement and nothing left over for the next.
   private func closeScrolls() {
-    if let point = at {
+    if let point = here ?? at {
       for scroll in scrolls.closing {
         if let event = InputEvents.scroll(scroll, at: point, modifiers: [], remainder: &remainder, source: source) {
           send(event)
@@ -369,6 +513,12 @@ actor InputPoster {
     }
     scrolls = ScrollSequences()
     remainder = (0, 0)
+  }
+
+  // Where the viewer last put the pointer, on the display shown as it is now; nil when the viewer put it nowhere yet,
+  // or the display is gone.
+  private var here: CGPoint? {
+    aim.flatMap { PointerMap.point(x: $0.x, y: $0.y, on: bounds(display)) }
   }
 
   // Where a held button comes up when no point of the display shown is known: the last posted, else where the pointer
@@ -403,5 +553,6 @@ actor InputPoster {
       }
     }
     state.buttonsUp()
+    pressing.withLock { $0 = nil }
   }
 }

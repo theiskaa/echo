@@ -18,6 +18,9 @@ public struct PairedMac: Equatable, Sendable, Codable {
   public var mayHear: Bool?
   /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`.
   public var routes: [TailnetRoute] = []
+  /// What kind of device it said it is as it last connected here; nil for one that never did, or was saved before
+  /// devices said.
+  public var device: ViewerKind?
 
   /// Creates a paired Mac.
   ///
@@ -27,17 +30,27 @@ public struct PairedMac: Equatable, Sendable, Codable {
   ///   - key: Its key's hash.
   ///   - mayConnectHere: Whether the person here allowed it to connect.
   ///   - mayControl: Whether it may control this Mac too.
-  public init(name: String, address: String?, key: KeyHash, mayConnectHere: Bool, mayControl: Bool = true) {
+  ///   - device: What kind of device it said it is, if it connected here.
+  public init(
+    name: String,
+    address: String?,
+    key: KeyHash,
+    mayConnectHere: Bool,
+    mayControl: Bool = true,
+    device: ViewerKind? = nil
+  ) {
     self.name = name
     self.address = address
     self.key = key
     self.mayConnectHere = mayConnectHere
     self.mayControl = mayControl
+    self.device = device
   }
 
   /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, one saved
-  /// before sound leaves the person here to answer, and one saved before routes, or with routes that can't be read,
-  /// holds none, which the Mac's next session says again.
+  /// before sound leaves the person here to answer, one saved before routes, or with routes that can't be read,
+  /// holds none, which the Mac's next session says again, and one saved before devices said their kind, or of a kind
+  /// a later version added, holds none, which its next hello here says.
   ///
   /// - Throws: When the saved Mac isn't readable.
   public init(from decoder: any Decoder) throws {
@@ -49,5 +62,6 @@ public struct PairedMac: Equatable, Sendable, Codable {
     mayControl = try values.decodeIfPresent(Bool.self, forKey: .mayControl) ?? true
     mayHear = try values.decodeIfPresent(Bool.self, forKey: .mayHear)
     routes = (try? values.decodeIfPresent([TailnetRoute].self, forKey: .routes)) ?? []
+    device = try? values.decodeIfPresent(ViewerKind.self, forKey: .device)
   }
 }

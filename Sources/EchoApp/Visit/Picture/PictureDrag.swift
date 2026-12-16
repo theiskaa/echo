@@ -5,22 +5,15 @@ import EchoWire
 import UniformTypeIdentifiers
 
 /// A press on the picture carried out of it, and the drag of promised files that takes over here when the shared Mac
-/// offers what its own drag carries: it says once a press when the pointer has left, follows the pointer back over the
-/// picture so the drag there follows too, and as it ends tells the shared Mac what ``DragOut`` says. A drag the window
-/// stops taking input during ends there first, before everything is let go, so nothing is dropped where the pointer
-/// stopped.
+/// offers what its own drag carries: it says when the pointer has left, keeps an offer that comes while the pointer is
+/// back over the picture for when it leaves again (``PressCarry``), follows the pointer back over the picture so the
+/// drag there follows too, and as it ends tells the shared Mac what ``DragOut`` says. A drag the window stops taking
+/// input during ends there first, before everything is let go, so nothing is dropped where the pointer stopped.
 final class PictureDrag: NSObject, NSDraggingSource {
-  // What the press is doing: nothing yet, carried out and waiting for an offer, or carrying a drag here.
-  private enum Phase {
-    case idle
-    case pressed
-    case out(NSEvent)
-    case dragging
-  }
-
   private let send: (InputMessage) -> Void
   private let onPicture: (NSPoint) -> (x: UInt16, y: UInt16)?
-  private var phase = Phase.idle
+  // What the press is doing, and the offer kept for it with what starts its fetch.
+  private var carry = PressCarry<NSEvent, (drag: DragOffered, start: @Sendable (DragDelivery) -> Void)>()
   // The last drag's promises, held past its end, as a place asks to have them kept only after the drop and AppKit
   // holds their delegate weakly; the next drag's take their place.
   private var promises: PromisedFiles?
@@ -41,26 +34,25 @@ final class PictureDrag: NSObject, NSDraggingSource {
   ///
   /// - Parameter onPicture: Whether on the picture itself, where only a press may be carried out.
   func pressed(onPicture: Bool) {
-    phase = onPicture ? .pressed : .idle
+    carry.pressed(onPicture: onPicture)
   }
 
-  /// The pointer moved with the press: each time it leaves the picture the shared Mac is told, and back over it, an
-  /// offer that comes then starts nothing.
+  /// The pointer moved with the press: as it leaves the picture the shared Mac is told, unless an offer came while it
+  /// was back over the picture, whose drag begins now.
   ///
   /// - Parameters:
   ///   - event: The move.
   ///   - point: Where the pointer is, in the view.
   ///   - picture: The part of the picture that can be seen, in the view.
-  func moved(_ event: NSEvent, at point: CGPoint, picture: CGRect) {
-    let out = DragOut.hasLeft(point, picture: picture)
-    switch phase {
-    case .pressed where out:
-      phase = .out(event)
-      send(.draggedOut(DraggedOut()))
-    case .out:
-      phase = out ? .out(event) : .pressed
-    case .idle, .pressed, .dragging:
+  ///   - view: The view the press began in.
+  func moved(_ event: NSEvent, at point: CGPoint, picture: CGRect, in view: NSView) {
+    switch carry.moved(event, out: DragOut.hasLeft(point, picture: picture)) {
+    case .none:
       break
+    case .tellOut:
+      send(.draggedOut(DraggedOut()))
+    case .begin(let kept, let event):
+      begin(kept.drag, at: event, from: view, start: kept.start)
     }
   }
 
@@ -68,24 +60,30 @@ final class PictureDrag: NSObject, NSDraggingSource {
   ///
   /// - Returns: Whether a drag here carries the press, and lets the button go there itself as it ends.
   func released() -> Bool {
-    if case .dragging = phase {
-      return true
-    }
-    phase = .idle
-    return false
+    carry.isDragging || carry.ended()
   }
 
   /// The shared Mac offered what its drag carries: a drag of its promised files begins under the pointer, if the
-  /// press that left the picture is still held and still out of it.
+  /// press that left the picture is still held and still out of it, or once it leaves again.
   ///
   /// - Parameters:
   ///   - drag: The drag offered.
   ///   - view: The view the press began in.
   ///   - start: Starts the fetch once a place takes the drop.
   func offered(_ drag: DragOffered, from view: NSView, start: @escaping @Sendable (DragDelivery) -> Void) {
-    guard case .out(let event) = phase, NSEvent.pressedMouseButtons & 1 == 1 else {
+    guard NSEvent.pressedMouseButtons & 1 == 1, let event = carry.offered((drag, start)) else {
       return
     }
+    begin(drag, at: event, from: view, start: start)
+  }
+
+  // A drag of the offer's promised files begins under the pointer, where the move was.
+  private func begin(
+    _ drag: DragOffered,
+    at event: NSEvent,
+    from view: NSView,
+    start: @escaping @Sendable (DragDelivery) -> Void
+  ) {
     let promises = PromisedFiles(drag, start: start)
     let point = view.convert(event.locationInWindow, from: nil)
     let items = zip(promises.makeProviders(), drag.items)
@@ -98,7 +96,6 @@ final class PictureDrag: NSObject, NSDraggingSource {
         return dragging
       }
     self.promises = promises
-    phase = .dragging
     let session = view.beginDraggingSession(with: items, event: event, source: self)
     session.animatesToStartingPositionsOnCancelOrFail = false
   }
@@ -106,11 +103,9 @@ final class PictureDrag: NSObject, NSDraggingSource {
   /// The window stopped taking input, or the visit is being left: a drag here ends there now, before everything is
   /// let go.
   func interrupt() {
-    guard case .dragging = phase else {
-      phase = .idle
+    guard carry.ended() else {
       return
     }
-    phase = .idle
     DragOut.messages(for: .elsewhere)
       .forEach(send)
   }
@@ -125,7 +120,7 @@ final class PictureDrag: NSObject, NSDraggingSource {
 
   // Back over the picture, the drag there follows the pointer.
   func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-    guard case .dragging = phase, let place = onPicture(screenPoint),
+    guard carry.isDragging, let place = onPicture(screenPoint),
       let pointer = Pointer(x: place.x, y: place.y, buttons: [.left])
     else {
       return
@@ -134,10 +129,9 @@ final class PictureDrag: NSObject, NSDraggingSource {
   }
 
   func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-    guard case .dragging = phase else {
+    guard carry.ended() else {
       return
     }
-    phase = .idle
     // Let go over the picture, it drops there; cancelled here with Escape, the button is still down, and the drag
     // there is cancelled too.
     let letGo = NSEvent.pressedMouseButtons & 1 == 0

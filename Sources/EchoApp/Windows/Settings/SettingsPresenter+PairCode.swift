@@ -58,7 +58,7 @@ extension SettingsPresenter {
       let name = ApprovalPresenter.shown(scan.name)
       state.request = PairAllowState(
         title: PairCodeWords.allow(name),
-        message: PairCodeWords.scanned(name),
+        message: PairCodeWords.scanned(name, device: scan.device),
         countdown: countdown.text,
         urgent: countdown.urgent,
         deny: ApprovalWords.deny,

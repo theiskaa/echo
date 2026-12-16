@@ -29,7 +29,7 @@ package enum RememberedMacPresenter {
       id: id,
       name: shown,
       detail: detail,
-      symbol: look.shownIcon(own: mac.name)
+      symbol: look.shownIcon(own: mac.name, device: mac.device)
         .symbol,
       forgetQuestion: forget.question,
       forgetDetail: forget.detail,

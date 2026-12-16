@@ -18,6 +18,7 @@ struct SoundCompatibilityTests {
     ViewerSession(
       identity: Identity.sample("iPhone"),
       name: "iPhone",
+      device: .iPhone,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
       copied: { _ in },
@@ -28,7 +29,14 @@ struct SoundCompatibilityTests {
   }
 
   private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
+    _ = try await Admission.enter(
+      link,
+      calling: "work",
+      as: "iPhone",
+      device: .iPhone,
+      knowsMac: true,
+      pause: ManualClock.never
+    ) { _ in
       true
     }
     try await session.run(link, name: "work")

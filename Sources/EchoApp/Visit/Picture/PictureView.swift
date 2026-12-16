@@ -307,7 +307,8 @@ final class PictureView: NSView {
   override func mouseDragged(with event: NSEvent) {
     move(event)
     if isTakingInput {
-      drag.moved(event, at: convert(event.locationInWindow, from: nil), picture: area.intersection(visibleRect))
+      let point = convert(event.locationInWindow, from: nil)
+      drag.moved(event, at: point, picture: area.intersection(visibleRect), in: self)
     }
   }
 

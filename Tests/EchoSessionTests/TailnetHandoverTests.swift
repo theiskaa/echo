@@ -19,6 +19,7 @@ struct TailnetHandoverTests {
     ViewerSession(
       identity: Identity.sample("iPhone"),
       name: "iPhone",
+      device: .iPhone,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
@@ -31,7 +32,14 @@ struct TailnetHandoverTests {
 
   // The viewer's side of a visit to a Mac it knows: let in, then its session.
   private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
+    _ = try await Admission.enter(
+      link,
+      calling: "work",
+      as: "iPhone",
+      device: .iPhone,
+      knowsMac: true,
+      pause: ManualClock.never
+    ) { _ in
       true
     }
     try await session.run(link, name: "work")
@@ -170,7 +178,7 @@ struct TailnetHandoverTests {
     let studio = try mac("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
-    try await viewer.control.send(.hello(Hello(name: "iPhone")))
+    try await viewer.control.send(.hello(Hello(name: "iPhone", device: .mac)))
     // Read as that build reads, to the session's end: anything else would be refused here, and the test end on it.
     var heard: [ControlMessage] = []
     while heard.last != .routes(Routes(firstOf: [own.route])) {

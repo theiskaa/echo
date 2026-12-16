@@ -143,7 +143,7 @@ struct HostServiceInviteTests {
     #expect(await approval.spend(sent.proof) == nil)
     await service.endInvites()
     // Unstructured: the ask under test, cancelled below so it never outlives the test.
-    let asking = Task { await approval.ask(PairingRequest(scanned: "iPhone")) }
+    let asking = Task { await approval.ask(PairingRequest(scanned: "iPhone", device: .mac)) }
     await settle()
     #expect(states.all.allSatisfy { $0.request == nil })
     asking.cancel()
@@ -276,6 +276,7 @@ struct HostServiceInviteTests {
       viewer,
       calling: "work",
       as: name,
+      device: .mac,
       knowsMac: false,
       invite: invite,
       pause: ManualClock.never

@@ -110,4 +110,37 @@ final class PicturePaneVisitTests {
     #expect(visit.state.scale == .fit)
     #expect(!visit.focusWanted)
   }
+
+  @Test(
+    "a display switched to whose start is slow is asked again at the same number, so the start that comes answers it"
+  )
+  func retryKeepsItsNumber() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: studio)
+    defer { close() }
+    let (controller, _) = try await controller(preferences, link: link)
+    let visit = controller.visit
+    let mac = AnsweringMac(host)
+    let second = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 1280, pointHeight: 720)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studio)
+    try await mac.letIn()
+    try await host.control.send(.displays(Displays(firstOf: [display, second])))
+    try await host.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 1084, height: 609)))
+    await eventually { visit.shown?.letIn == true && visit.state.watched?.stream != nil }
+    // 0 s: B asked for.
+    visit.send(.showDisplay(second.id))
+    await eventually { mac.viewports.last?.display == second.id }
+    let asked = try #require(mac.viewports.last)
+    let before = mac.viewports.count
+    // 1.5 s: no start yet, so the pane asks for B again.
+    await clock.untilSession(asleepBeside: Motion.firstPictureWait)
+    await clock.pass(Motion.firstPictureWait, answeredBy: mac)
+    await eventually { mac.viewports.count > before }
+    #expect(mac.viewports.last == asked)
+    // 1.6 s: the start of the first ask comes, and answers the switch.
+    let started = StreamStarted(generation: 2, display: 2, width: asked.width, height: asked.height, answers: asked.ask)
+    try await host.control.send(.streamStarted(started))
+    await eventually { visit.state.watched?.stream?.generation == 2 }
+    #expect(visit.state.startedAsked)
+  }
 }

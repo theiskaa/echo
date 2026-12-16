@@ -99,15 +99,17 @@ extension Visit {
     }
   }
 
-  /// The picture's viewport changed: the session tells the other Mac.
+  /// The picture's viewport changed: the session tells the other Mac, only of the display it asked for. Before it asks
+  /// for one, as the paused picture's window resizes during a reconnect, or of another, as the picture before lays out
+  /// once more as a new one is asked for, nothing goes: it would ask for a display over the one this session asks for,
+  /// whose ask reports the viewport anew.
   ///
   /// - Parameter viewport: The viewport shown now.
   package func resize(_ viewport: Viewport) {
-    guard let session else {
+    guard let session, viewport.display == state.requested else {
       return
     }
-    state.toldViewport()
-    session.resize(viewport)
+    state.toldViewport(session.resize(viewport))
   }
 
   /// Mutes the other Mac's sound, as when the app leaves the screen: the person presses the speaker to hear it again.

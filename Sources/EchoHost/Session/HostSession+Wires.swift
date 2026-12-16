@@ -20,9 +20,6 @@ extension HostSession {
     /// stopped being taken as the let go was posted.
     let copies: AsyncStream<Int>
     let copy: AsyncStream<Int>.Continuation
-    /// What the viewer's primary button did, in order.
-    let presses: AsyncStream<Press>
-    let press: AsyncStream<Press>.Continuation
     /// The file lane's streams that bring a drop, and those that ask for a fetch.
     let arriving: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>
     let arrive: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.Continuation
@@ -80,7 +77,6 @@ extension HostSession {
       self.gate = gate
       (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (copies, copy) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
-      (presses, press) = AsyncStream.makeStream()
       (arriving, arrive) = AsyncStream.makeStream()
       (leaving, leave) = AsyncStream.makeStream()
       (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))

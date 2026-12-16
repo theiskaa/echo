@@ -85,6 +85,7 @@
       let viewer = ViewerSession(
         identity: Identity.sample("bench viewer"),
         name: "bench",
+        device: .mac,
         store: PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make()),
         clock: ContinuousClock(),
         copied: { _ in },
@@ -107,7 +108,14 @@
       let link = interface.map { dialledLink.reporting($0) } ?? dialledLink
       if admits {
         let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
-        _ = try await Admission.enter(link, calling: "bench host", as: "bench", knowsMac: true, pause: pause) { _ in
+        _ = try await Admission.enter(
+          link,
+          calling: "bench host",
+          as: "bench",
+          device: .mac,
+          knowsMac: true,
+          pause: pause
+        ) { _ in
           true
         }
       }

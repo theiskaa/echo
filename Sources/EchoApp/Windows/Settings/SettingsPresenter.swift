@@ -158,7 +158,7 @@ enum SettingsPresenter {
           id: mac.allowedRowID,
           name: shown,
           detail: mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch,
-          symbol: look.shownIcon(own: mac.name)
+          symbol: look.shownIcon(own: mac.name, device: mac.device)
             .symbol,
           forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetDetail,

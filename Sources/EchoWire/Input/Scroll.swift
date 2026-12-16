@@ -18,6 +18,9 @@ public struct Scroll: WireMessage {
   /// When the viewer sent it, in nanoseconds of its host time: zero until ``InputMessage/stamped(_:)`` stamps it as
   /// it is queued, so the shared Mac can tell input held up by a stall from input sent now.
   public var sent: UInt64 = 0
+  /// The place of the picture it was aimed at, as its start says: the shared Mac posts it only while its input goes to
+  /// that place, so one aimed at a display it has since gone on from lands nowhere.
+  public var place: UInt32 = 0
 
   /// Creates a scroll.
   ///
@@ -47,6 +50,7 @@ public struct Scroll: WireMessage {
     self.phase = phase
     self.momentum = momentum
     sent = try reader.u64()
+    place = try reader.u32()
   }
 
   func write(to writer: inout ByteWriter) {
@@ -56,5 +60,6 @@ public struct Scroll: WireMessage {
     writer.u8(phase.rawValue)
     writer.u8(momentum.rawValue)
     writer.u64(sent)
+    writer.u32(place)
   }
 }

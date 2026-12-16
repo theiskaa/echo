@@ -69,6 +69,7 @@ struct HeldKeyTests {
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },

@@ -23,12 +23,22 @@ extension Posting {
       elapsed: { origin.duration(to: clock.now) }
     )
     let (refusals, refuse) = AsyncStream<SystemAction>.makeStream()
+    let (exits, exit) = AsyncStream<HeldPress?>.makeStream()
+    let drags = DragLook.live
     let poster = InputPoster(
       clipboard: clipboard,
       opening: .live,
       shortcuts: .live,
       refused: { refuse.yield($0) },
-      dropping: { files, point, goes in await dropper.drop(files, at: point, while: goes) }
+      dropping: { files, point, goes in await dropper.drop(files, at: point, while: goes) },
+      dragCount: { await drags.count() },
+      exited: { exit.yield($0) },
+      button: {
+        (
+          session: CGEventSource.buttonState(.combinedSessionState, button: .left),
+          hardware: CGEventSource.buttonState(.hidSystemState, button: .left)
+        )
+      }
     )
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }
@@ -47,14 +57,14 @@ extension Posting {
     let focus = FocusWatch(source: .live) { focused.yield($0) }
     return Posting(
       post: { poster?.post($0) },
-      show: { poster?.show($0) },
+      show: { poster?.show($0, place: $1) },
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },
       drop: { files, point in await poster?.drop(files, at: point) ?? false },
       copied: { await clipboard.copied(asking: false, files: true) },
       again: { await clipboard.again() },
       copy: { pasted, goes in await clipboard.write(pasted, while: goes) },
-      drags: .live,
+      drags: drags,
       locks: locks,
       pointerShape: { await PointerShapes.current() },
       keyRepeat: {
@@ -66,6 +76,8 @@ extension Posting {
       look: { await focus.look($0) },
       focuses: focuses,
       refusals: refusals,
+      pressed: { poster?.pressed },
+      exits: exits,
       lockState: { poster?.lockState ?? (false, 0) },
       lockNotice: { told.withLock { $0 } },
       cut: { poster?.cut() },
@@ -82,6 +94,7 @@ extension Posting {
         poster?.finish()
         await working.value
         refuse.finish()
+        exit.finish()
       }
     )
   }

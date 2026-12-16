@@ -17,7 +17,7 @@ package enum MacRowPresenter {
       id: mac.id,
       name: name,
       detail: MacWords.looking,
-      symbol: look.shownIcon(own: mac.name).symbol,
+      symbol: look.shownIcon(own: mac.name, device: mac.device).symbol,
       dot: nil,
       hint: nil,
       isDimmed: mac.online == false,

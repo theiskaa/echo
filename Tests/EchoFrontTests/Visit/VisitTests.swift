@@ -738,6 +738,30 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("a start of the same picture for a newer viewport, as for the same size told again, isn't placed again")
+  func samePictureNotPlacedAgain() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    front.placesGenerations = true
+    front.drawsPointer = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letIn()
+    await eventually { visit.shown?.letIn == true }
+    for answers: UInt32 in [1, 2] {
+      try await mac.control.send(
+        .streamStarted(StreamStarted(generation: 1, display: 1, width: 1206, height: 784, answers: answers))
+      )
+    }
+    // Heard after the starts, in the order they came.
+    try await mac.control.send(.pointerShape(.iBeam))
+    await eventually { front.shapes == [.iBeam] }
+    #expect(visit.state.watched?.stream?.answers == 2)
+    #expect(front.placed == [1])
+    visit.disconnect()
+  }
+
   @Test("choosing another display holds the pictures of the one placed until the Mac starts one that is placed")
   func displayChoiceHoldsPictures() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)

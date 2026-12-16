@@ -24,7 +24,7 @@ extension ViewerSessionTests {
         heard.record(message)
       }
     }
-    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     // Counted in turns: a session that waits on its picture before it tells the Mac never tells it while it is held.
     await eventually { heard.all.contains(.viewport(viewport)) }

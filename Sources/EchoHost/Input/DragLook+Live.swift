@@ -14,12 +14,16 @@ extension DragLook {
 
   @MainActor
   private static func named(on pasteboard: NSPasteboard) -> Named {
-    let count = pasteboard.changeCount
-    let items = pasteboard.pasteboardItems ?? []
-    let promises = items.filter { $0.types.contains(promised) }
-      .count
-    let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-    let files = pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
-    return Named(count: count, files: files, promises: promises)
+    read(
+      count: { pasteboard.changeCount },
+      items: {
+        let items = pasteboard.pasteboardItems ?? []
+        let promises = items.filter { $0.types.contains(promised) }
+          .count
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        let files = pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
+        return (files, promises)
+      }
+    )
   }
 }

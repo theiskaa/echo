@@ -20,6 +20,7 @@ struct KeyRepeatAskTests {
     ViewerSession(
       identity: Identity.sample("iPhone"),
       name: "iPhone",
+      device: .iPhone,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
@@ -43,7 +44,14 @@ struct KeyRepeatAskTests {
 
   // The viewer's side of a visit to a Mac it knows: let in, then its session.
   private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
+    _ = try await Admission.enter(
+      link,
+      calling: "work",
+      as: "iPhone",
+      device: .iPhone,
+      knowsMac: true,
+      pause: ManualClock.never
+    ) { _ in
       true
     }
     try await session.run(link, name: "work")
@@ -149,7 +157,7 @@ struct KeyRepeatAskTests {
       reads.withLock { $0 += 1 }
       return pace
     }
-    try await viewer.control.send(.hello(Hello(name: "iPhone")))
+    try await viewer.control.send(.hello(Hello(name: "iPhone", device: .mac)))
     for down in [true, false, true] {
       let key = try #require(Key(code: 51, down: down, modifiers: []))
       try await viewer.input.send(.key(key))

@@ -43,6 +43,7 @@ struct ViewerAndSharedMacTests {
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { copied.record($0) },
@@ -159,6 +160,7 @@ struct ViewerAndSharedMacTests {
     let session = ViewerSession(
       identity: viewerIdentity,
       name: "Home",
+      device: .mac,
       store: viewerStore,
       clock: ManualClock(),
       copied: { _ in },
@@ -175,6 +177,7 @@ struct ViewerAndSharedMacTests {
     session.resize(viewport)
     await eventually { started.withLock { $0 } == [viewport] }
     #expect(await hostStore.mac(with: viewerIdentity.keyHash)?.mayConnectHere == true)
+    #expect(await hostStore.mac(with: viewerIdentity.keyHash)?.device == .mac)
     #expect(await viewerStore.mac(with: hostIdentity.keyHash)?.name == "Desk")
     close()
     await served
@@ -237,6 +240,7 @@ struct ViewerAndSharedMacTests {
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
@@ -351,6 +355,7 @@ struct ViewerAndSharedMacTests {
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
@@ -545,6 +550,7 @@ struct ViewerAndSharedMacTests {
       let session = ViewerSession(
         identity: Identity.sample("Home"),
         name: "Home",
+        device: .mac,
         store: PairedMacsStore(keeping: .unsaved(), seal: seal),
         clock: ManualClock(),
         copied: { _ in },
@@ -629,6 +635,7 @@ struct ViewerAndSharedMacTests {
     let first = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
       copied: { _ in },
@@ -675,6 +682,7 @@ struct ViewerAndSharedMacTests {
     let second = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
+      device: .mac,
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { _ in },
