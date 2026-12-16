@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import EchoUI
   import UIKit
 
@@ -302,9 +303,9 @@
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
       if scrolls.contains(ObjectIdentifier(gestureRecognizer)) {
-        let pan = gestureRecognizer as? UIPanGestureRecognizer
-        let command = pan?.modifierFlags.contains(.command) == true
-        return (controlling || command) && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
+        let flags = (gestureRecognizer as? UIPanGestureRecognizer)?.modifierFlags.rawValue ?? 0
+        let route = ScrollRoute(controlling: controlling, held: ModifierKeys.modifiers(flags))
+        return route != .view && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
       }
       switch kind(of: gestureRecognizer) {
       case .pinch:

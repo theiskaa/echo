@@ -170,10 +170,13 @@ extension PicturePane {
     }
   }
 
-  /// Follows the picture's pinches, the map's clicks and drags, and the scroll view's moves.
+  /// Follows the picture's pinches and scrolls that zoom, the map's clicks and drags, and the scroll view's moves.
   func followZoom() {
     picture.onPinch = { [weak self] event in
       self?.pinched(event)
+    }
+    picture.onScrollZoom = { [weak self] event in
+      self?.scrollZoomed(event)
     }
     map.clicked = { [weak self] in
       self?.mapClicked()

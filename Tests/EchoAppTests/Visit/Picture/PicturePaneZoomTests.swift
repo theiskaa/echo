@@ -33,25 +33,32 @@ final class PicturePaneZoomTests {
     pointWidth: 2560,
     pointHeight: 1440
   )
-  // What the pane told: the viewports asked, where its zoom stands, the zoom kept for each display, and each display
-  // of a new shape the window was asked to follow.
+  // What the pane told: the viewports asked, where its zoom stands, the zoom kept for each display, each display
+  // of a new shape the window was asked to follow, and what went to the other Mac.
   var told: [Viewport] = []
   var standings: [ZoomStanding] = []
   var kept: [UInt32: KeptZoom] = [:]
   var reshaped: [DisplayInfo] = []
+  let sent = Recorder<InputMessage>()
 
   isolated deinit {
     pasteboard.releaseGlobally()
   }
 
   // A pane showing `display`, at Fit unless a zoom is kept for it, telling the test what it asks and keeps, at `scale`
-  // of this Mac's pixels for each point whichever screen is main.
-  func pane(reduceMotion: Bool = true, showing display: DisplayInfo? = nil, scale: CGFloat = 1) -> PicturePane {
+  // of this Mac's pixels for each point whichever screen is main, in `key`, a window that says it is key, if any.
+  func pane(
+    reduceMotion: Bool = true,
+    showing display: DisplayInfo? = nil,
+    scale: CGFloat = 1,
+    in key: KeyWindow? = nil
+  ) -> PicturePane {
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.zoomed = { [weak self] in self?.standings.append($0) }
     var window = PaneWindow.none
     window.reshaped = { [weak self] in self?.reshaped.append($0) }
+    window.window = { key }
     let pane = PicturePane(
       preferences: Preferences(PreferenceStore.inMemory()),
       leftOut: HiddenWindows(),
@@ -65,7 +72,7 @@ final class PicturePaneZoomTests {
     pane.picture.setScale = scale
     pane.keptZoom = { [weak self] in self?.kept[$0] }
     pane.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
-    pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
+    pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { [sent] in sent.record($0) })
     pane.show(display: display ?? self.display)
     pane.layoutSubtreeIfNeeded()
     return pane

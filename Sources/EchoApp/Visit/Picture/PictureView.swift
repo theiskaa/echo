@@ -29,6 +29,9 @@ final class PictureView: NSView {
   /// Receives each step of a pinch on the trackpad over the picture, which zooms it here and never goes to the other
   /// Mac.
   var onPinch: (NSEvent) -> Void = { _ in }
+  /// Receives each step of a scroll that zooms the picture here, as one with ⌘ begun while watching does, from its
+  /// start to its end and the coast after it, whatever control does meanwhile.
+  var onScrollZoom: (NSEvent) -> Void = { _ in }
   /// The generation of the picture placed last: the part of the display its pictures show, nil for all of it, and
   /// their pixels; nil before one is placed. The layer stands over that part, on whole pixels, its drawables at those
   /// pixels whatever the view's size, so each of the generation's pictures goes through a gate that checks the size
@@ -103,6 +106,8 @@ final class PictureView: NSView {
   }
   // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
   private var shortcutPress = ShortcutPress()
+  // Whether the scroll under way zooms the picture, as it began.
+  private var scrollZooms = false
   // A press carried out of the picture, and the drag here that may take over from it.
   private lazy var drag = PictureDrag { [weak self] in
     self?.input?.input($0)
@@ -348,11 +353,32 @@ final class PictureView: NSView {
   }
 
   override func scrollWheel(with event: NSEvent) {
-    // Watching at 100%, the wheel moves the picture here.
-    guard isTakingInput else {
+    switch route(event) {
+    case .zoom:
+      onScrollZoom(event)
+    case .view:
+      // Watching past Fit, the wheel moves the picture here.
       super.scrollWheel(with: event)
-      return
+    case .mac:
+      scrollThere(event)
     }
+  }
+
+  // Where a scroll goes, decided as a trackpad's gesture or a wheel's step begins; one that began zooming zooms to its
+  // end and through its coast, so the zoom always gets its end.
+  private func route(_ event: NSEvent) -> ScrollRoute {
+    let begins = event.phase == .began || event.phase == .mayBegin
+    if begins || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
+      let held = Modifiers(event.modifierFlags)
+      scrollZooms = ScrollRoute(controlling: isTakingInput, held: held) == .zoom
+    }
+    if scrollZooms {
+      return .zoom
+    }
+    return ScrollRoute(controlling: isTakingInput, held: [])
+  }
+
+  private func scrollThere(_ event: NSEvent) {
     // Where the wheel is goes first, as a gesture begins and with each step of a mouse's wheel: the other Mac scrolls
     // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
     if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty) {

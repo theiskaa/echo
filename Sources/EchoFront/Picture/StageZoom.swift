@@ -105,12 +105,21 @@ package enum StageZoom: Equatable {
   // A quarter, in log zoom.
   private static let quarter: CGFloat = log(1.25)
 
-  /// How much a scroll with ⌘ zooms by: a quarter for each ``scrollStep`` points, up zooming in.
+  /// How far a line of a mouse wheel that scrolls in lines counts for a scroll with ⌘, in points: two notches zoom by
+  /// a quarter, as one Zoom In does, and one alone, about 12%, clears a stop's window of 8%, so a notch at a time never
+  /// sticks on Fit or 100%.
+  package static let lineStep: CGFloat = 50
+
+  /// How much a scroll with ⌘ zooms by: a quarter for each ``scrollStep`` points, or two of a wheel's lines, up zooming
+  /// in.
   ///
-  /// - Parameter scrolled: How far it scrolled down, in points.
+  /// - Parameters:
+  ///   - scrolled: How far it scrolled down, in points, or in lines.
+  ///   - lines: Whether it is in lines, as a mouse wheel without fine steps gives them.
   /// - Returns: The factor.
-  package static func scrolled(_ scrolled: CGFloat) -> CGFloat {
-    exp(-scrolled / scrollStep * quarter)
+  package static func scrolled(_ scrolled: CGFloat, lines: Bool = false) -> CGFloat {
+    let points = lines ? scrolled * lineStep : scrolled
+    return exp(-points / scrollStep * quarter)
   }
 
   /// Where a double tap while watching goes from a zoom: from Fit to 100%, or as far as the zoom goes where Fit is

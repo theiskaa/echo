@@ -22,7 +22,7 @@ extension PicturePaneZoomTests {
   )
 
   // The display under `point` of what shows, as shares of it.
-  private func share(under point: CGPoint, in pane: PicturePane) -> CGPoint {
+  func share(under point: CGPoint, in pane: PicturePane) -> CGPoint {
     let offset = pane.scrolledTo
     let size = pane.picture.frame.size
     return CGPoint(x: (point.x + offset.x) / size.width, y: (point.y + offset.y) / size.height)

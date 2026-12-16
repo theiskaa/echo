@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import EchoWire
   import UIKit
 
@@ -87,11 +88,12 @@
       )
     }
 
-    // A scroll that began while watching, as only one with ⌘ reaches the stage then, zooms the picture about the
-    // pointer until it ends, whatever control does meanwhile, so its end always ends the zoom.
+    // A scroll that began with ⌘ while watching, as ``ScrollRoute`` says, zooms the picture about the pointer until it
+    // ends, whatever control does meanwhile, so its end always ends the zoom.
     private func zooms(_ pan: UIPanGestureRecognizer, scrolled: CGFloat, controlling: Bool) -> Bool {
       if pan.state == .began {
-        scrollZooms = !controlling
+        let held = ModifierKeys.modifiers(pan.modifierFlags.rawValue)
+        scrollZooms = ScrollRoute(controlling: controlling, held: held) == .zoom
       }
       guard scrollZooms else {
         return false
