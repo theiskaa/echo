@@ -129,6 +129,12 @@ extension PicturePaneZoomTests {
     let image = try #require(context.makeImage())
     pane.placing.drawn.drew(image, PictureTag(generation: 2, frame: 1, qp: 22))
     await eventually { pane.settleLink != nil }
+    // Every step of the spring shows only what a picture placed covers.
+    for time in [0.05, 0.1, 0.2, 0.4] {
+      pane.stepSettle(at: time, after: .zero)
+      let shown = try #require(pane.shownPart?.rect)
+      #expect(MoveAsk.covers(shown, drawn: pane.placing.drawnShare, whole: pane.placing.stills.cover.whole != nil))
+    }
   }
 
   @Test("a zoom out past what is drawn whose picture never comes springs after a moment all the same")
@@ -222,10 +228,13 @@ extension PicturePaneZoomTests {
     let point = CGPoint(x: 300, y: 200)
     let before = share(under: point, in: pane)
     pane.beginPinch(at: point, time: 0)
-    pane.movePinch(0.3, time: 1)
-    let after = share(under: point, in: pane)
-    #expect(abs(after.x - before.x) < 0.002)
-    #expect(abs(after.y - before.y) < 0.002)
+    // At every step of the pinch, not only its last.
+    for step in 1...4 {
+      pane.movePinch(0.1, time: TimeInterval(step))
+      let after = share(under: point, in: pane)
+      #expect(abs(after.x - before.x) < 0.002)
+      #expect(abs(after.y - before.y) < 0.002)
+    }
   }
 
   @Test("⌘+ and ⌘- reach no menu while control is chosen and the picture takes no input, and do while watching")

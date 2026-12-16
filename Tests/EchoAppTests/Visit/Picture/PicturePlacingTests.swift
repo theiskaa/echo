@@ -36,7 +36,8 @@ final class PicturePlacingTests {
     pointWidth: 2560,
     pointHeight: 1440
   )
-  private let hidden = HiddenWindows()
+  // Its wait for the window to be left out runs on a clock nobody moves, never the real one.
+  private let hidden = HiddenWindows(pause: ManualClock.never)
   private let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
   // What the pane told: the viewports asked, and each time no picture drew.
   private var told: [Viewport] = []
@@ -101,7 +102,7 @@ final class PicturePlacingTests {
 
   // Lets the first picture's wait run out once.
   private func waitOut() async {
-    await clock.untilSleeping()
+    await clock.until(asleep: Motion.firstPictureWait)
     clock.advance(by: Motion.firstPictureWait)
   }
 
@@ -178,7 +179,7 @@ final class PicturePlacingTests {
     for _ in 0...PicturePlacing.firstPictureTries {
       await waitOut()
     }
-    await clock.untilSleeping()
+    await clock.until(asleep: Motion.firstPictureWait)
     #expect(told.count == asked)
     #expect(noPictures == 0)
     pane.releaseReports(.resizing)
@@ -198,7 +199,7 @@ final class PicturePlacingTests {
     for _ in 0...PicturePlacing.firstPictureTries {
       await waitOut()
     }
-    await clock.untilSleeping()
+    await clock.until(asleep: Motion.firstPictureWait)
     #expect(noPictures == 0)
   }
 
