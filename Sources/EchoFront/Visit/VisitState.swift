@@ -25,6 +25,8 @@ struct VisitState {
   var mode = ViewerMode.watching
   /// Fit, or one pixel per pixel.
   private(set) var scale = ViewerScale.fit
+  /// Where the front end's own zoom stands, for one that zooms between Fit and 100% and past it, as it last said.
+  private(set) var zoom = ZoomStanding.fit
   /// Whether the stats show.
   private(set) var showsStats = false
   /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
@@ -341,6 +343,15 @@ struct VisitState {
   /// - Parameter next: The scale.
   mutating func show(scale next: ViewerScale) {
     scale = next
+    zoom = ZoomStanding(scale: next, between: false, zoomsIn: zoom.zoomsIn, zoomsOut: next != .fit)
+  }
+
+  /// The front end's own zoom moved, and stands as said from now on: Fit, 100%, or between them.
+  ///
+  /// - Parameter standing: Where it stands.
+  mutating func zoomed(_ standing: ZoomStanding) {
+    scale = standing.scale
+    zoom = standing
   }
 
   /// Shows the stats, or hides them.

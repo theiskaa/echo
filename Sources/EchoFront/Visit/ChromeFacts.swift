@@ -13,6 +13,8 @@ package struct ChromeFacts {
   package var mode: ViewerMode
   /// Fit or 100%.
   package var scale: ViewerScale
+  /// Whether the front end's own zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
+  package var between = false
   /// Whether the stats show.
   package var showsStats: Bool
   /// Whether connecting has lasted long enough to show.

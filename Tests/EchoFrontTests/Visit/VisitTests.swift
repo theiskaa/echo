@@ -100,6 +100,23 @@ struct VisitTests {
     #expect(front.calls == shown + opening + [.endDrag, .end, .changed])
   }
 
+  @Test("another display asks the surface for 100% again only while the front end's own zoom isn't between the stops")
+  func displayKeepsZoomBetween() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    visit.zoomed(ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true))
+    visit.send(.showDisplay(1))
+    await eventually { front.calls.contains(.display(studioDisplay.id)) }
+    visit.zoomed(ZoomStanding(scale: .actual, between: false, zoomsIn: true, zoomsOut: true))
+    visit.send(.showDisplay(0))
+    await eventually { front.calls.filter { $0 == .display(builtIn.id) }.count == 2 }
+    #expect(front.calls.filter { $0 == .scale(.actual) }.count == 1)
+    #expect(front.calls.last { $0 == .scale(.actual) || $0 == .display(builtIn.id) } == .scale(.actual))
+  }
+
   @Test("a visit that can't get in ends its picture, and begins it again as it is opened again or paired again")
   func orderWhenEnded() async throws {
     let front = try await recordedFront(

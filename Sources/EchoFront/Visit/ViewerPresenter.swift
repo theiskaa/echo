@@ -117,7 +117,7 @@ package enum ViewerPresenter {
   // The chrome before the visit's phase is drawn in: the names, the controls' words and the person's choices, with no
   // picture and nothing said.
   private static func resting(_ facts: ChromeFacts) -> ViewerChromeState {
-    ViewerChromeState(
+    var state = ViewerChromeState(
       name: facts.macs.name,
       status: "",
       screenLabel: ViewerWords.screen(of: facts.macs.name),
@@ -153,6 +153,8 @@ package enum ViewerPresenter {
       ),
       statsLines: []
     )
+    state.between = facts.between
+    return state
   }
 
   // The shortcut is named only while it does something; greyed out, Control says why, as the note does.

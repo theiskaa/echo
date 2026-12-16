@@ -135,6 +135,18 @@ extension Visit {
     redraw()
   }
 
+  /// The front end's own zoom moved, by a pinch, a step or a zoom kept for the display shown: the visit shows where it
+  /// stands, and the surface, which moved it, isn't asked to move it again.
+  ///
+  /// - Parameter standing: Where it stands.
+  package func zoomed(_ standing: ZoomStanding) {
+    guard standing != state.zoom || standing.scale != state.scale else {
+      return
+    }
+    state.zoomed(standing)
+    redraw()
+  }
+
   /// Fit, or one pixel per pixel, for the visit's next picture, as a front end's own zoom ends with the display or the
   /// picture it was of: kept, and drawn with the next chrome, never now, as the display or the picture is changing.
   ///
@@ -301,7 +313,7 @@ extension Visit {
     }
     // 100% again only while the visit still shows it: a surface that keeps a zoom for each display may have taken Fit
     // for this one as it was shown.
-    if ask.actualSize, state.scale == .actual {
+    if ask.actualSize, state.scale == .actual, !state.zoom.between {
       front.surface.scale(.actual)
     }
   }

@@ -77,7 +77,7 @@ extension VisitState {
     carried: @escaping () -> DataCount
   ) -> ChromeFacts {
     let isNew = opened?.key == nil
-    return ChromeFacts(
+    var made = ChromeFacts(
       macs: macs(facts),
       phase: shownPhase,
       mode: chosen,
@@ -97,6 +97,8 @@ extension VisitState {
       saving: facts.saving,
       carried: facts.saving == nil ? nil : carried
     )
+    made.between = zoom.between
+    return made
   }
 
   /// The visit as the main window shows it.
@@ -138,6 +140,7 @@ extension VisitState {
       controlling: chrome.chosen == .controlling,
       showsStats: showsStats,
       scale: scale,
+      zoom: zoom,
       scales: chrome.hasPicture && live,
       sends: live && InputRoute.reaches(chrome),
       soundHears: chrome.sound?.pressHears,
