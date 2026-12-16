@@ -95,10 +95,13 @@
       click(Click.primary, at: convert(here, to: canvas), ring: here)
     }
 
-    // What one finger that landed at `point` of the stage does: while Switch Apps is held, it steps the Mac's
-    // switcher; in Trackpad mode as its spot in the room says, with the pad as it shows then, and otherwise the slide's
-    // scroll, which as a tap clicks.
-    private func stroke(landedAt point: CGPoint) -> FingerStroke {
+    /// What one finger that landed at `point` of the stage does: while Switch Apps is held, it steps the Mac's
+    /// switcher; in Trackpad mode as its spot in the room says, with the pad as it shows then, and otherwise the
+    /// slide's scroll, which as a tap clicks.
+    ///
+    /// - Parameter point: Where it landed, on the stage.
+    /// - Returns: What its stroke does.
+    func stroke(landedAt point: CGPoint) -> FingerStroke {
       if pane?.input.keys.holdsSwitcher == true {
         return .switcher
       }
@@ -108,10 +111,16 @@
       return FingerStroke(spot(of: point))
     }
 
-    // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad, in the pad's
-    // corner, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it over one.
+    // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad in a roomy
+    // room, in the pad's corner, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it
+    // over one.
     private func spot(of point: CGPoint) -> TrackpadSpot {
-      TrackpadSpot.of(point, picture: besideRail ? .null : scroller.frame, places: pad.map(padPlaces))
+      TrackpadSpot.of(
+        point,
+        picture: besideRail ? .null : scroller.frame,
+        places: pad.map(padPlaces),
+        room: pane?.room?.whole ?? .zero
+      )
     }
 
     // The places on the pad as the person has them, on the stage.
@@ -119,7 +128,7 @@
       PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
     }
 
-    // A finger on the picture over a pad puts Trackpad mode's pointer under it, felt once a stroke.
+    // A finger on the picture over a pad in a roomy room puts Trackpad mode's pointer under it, felt once a stroke.
     func place(at point: CGPoint) {
       let size = canvas.bounds.size
       guard let at = pane?.input.pointerPlaced(at: point, in: size) else {
