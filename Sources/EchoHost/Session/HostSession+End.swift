@@ -28,8 +28,8 @@ extension HostSession {
     // Nothing more of the Mac's sound goes, and its capture stops, while the goodbye is said.
     wires.soundGuard.end()
     // Before anything waits: a key already queued never goes while the posting finishes.
-    posting.cut()
-    await posting.finish()
+    cutInput(wires)
+    await finishInput(wires)
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
     async let settled: Void = settlePicture(closing, wires)
     // What other tasks send after it, the viewer ignores: it leaves on the notice.
@@ -41,6 +41,47 @@ extension HostSession {
       await Self.awaitClose(of: link, within: Self.goodbye, pause: waits.pause)
     }
     throw .closed
+  }
+
+  /// As the session's tasks end, before anything waits on them: every key still queued is dropped, and nothing more
+  /// of the Mac's sound goes.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func stopTaking(_ wires: Wires) {
+    cutInput(wires)
+    wires.soundGuard.end()
+  }
+
+  /// The session is over: its own streams end, its input is let go of unless the end from here did so, and unless
+  /// that end dealt with the picture, it is left for the viewer, which may be back on a new link at once.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func close(_ wires: Wires) async {
+    wires.finish()
+    await finishInput(wires)
+    if !wires.pictureSettled.withLock({ $0 }) {
+      await ties.retire(capturing)
+    }
+    files.landing.folder.clear()
+  }
+
+  // Every key still queued is dropped at once, unless the input was let go of already, which dropped them.
+  private func cutInput(_ wires: Wires) {
+    if !wires.inputLetGo.withLock({ $0 }) {
+      posting.cut()
+    }
+  }
+
+  // Everything held is let go of and the posting ends, once: by the end from here before its goodbye, or by the
+  // session's close, whichever comes first.
+  private func finishInput(_ wires: Wires) async {
+    let first = wires.inputLetGo.withLock { letGo in
+      defer { letGo = true }
+      return !letGo
+    }
+    if first {
+      await posting.finish()
+    }
   }
 
   // The end from here stops the picture, or, handing over, leaves it for the same viewer's next session.

@@ -32,6 +32,8 @@ extension HostSession {
     let beat = Mutex<Beat?>(nil)
     /// Whether the end from here stopped the picture or left it to be retired already.
     let pictureSettled = Mutex(false)
+    /// Whether the input was let go of for good, as the end from here does before its goodbye.
+    let inputLetGo = Mutex(false)
     /// What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe
     /// up.
     let healthAsks: AsyncStream<Void>
@@ -116,7 +118,8 @@ extension HostSession {
       wantTailnet.finish()
     }
 
-    /// The session is over: the streams its own tasks read end.
+    /// The session is over: the streams its own tasks read end. The sound guard was ended already, as the session's
+    /// tasks ended.
     func finish() {
       show.finish()
       copy.finish()
@@ -126,7 +129,6 @@ extension HostSession {
       wantRepeat.finish()
       checkRepeat.finish()
       noticeLock.finish()
-      soundGuard.end()
       soundAnswers.finish()
       sendSound.finish()
     }

@@ -71,8 +71,7 @@ struct HostSession: Sendable {
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }
         // The keys still queued are dropped first, as nothing waited for below may hold them back.
         defer {
-          posting.cut()
-          wires.soundGuard.end()
+          stopTaking(wires)
           group.cancelAll()
         }
         while try await group.next() != nil {}
@@ -83,13 +82,7 @@ struct HostSession: Sendable {
     } catch {
       why = .closed
     }
-    wires.finish()
-    await posting.finish()
-    // Unless the end from here dealt with it, the viewer may be back on a new link at once.
-    if !wires.pictureSettled.withLock({ $0 }) {
-      await ties.retire(capturing)
-    }
-    files.landing.folder.clear()
+    await close(wires)
     throw why
   }
 
