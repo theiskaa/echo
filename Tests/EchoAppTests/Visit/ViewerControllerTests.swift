@@ -3,6 +3,8 @@ import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestSupport
+import EchoViewer
+import EchoWire
 import Foundation
 import Testing
 
@@ -48,19 +50,48 @@ final class ViewerControllerTests {
     await eventually { controller.visit.shown?.chrome.controlNote.keys == keys }
   }
 
+  @Test("a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning")
+  func keepsWireVersion() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let preferences = Preferences(choices)
+    let controller = try await reaching(viewer, preferences)
+    controller.visit.connect(to: "Studio.local", called: "Studio", expecting: KeyHash.sample("Studio"))
+    try await host.showPicture()
+    await eventually { controller.visit.shown?.chrome.hasPicture == true }
+    let id = try #require(controller.visit.shown?.choiceID)
+    await eventually { preferences.shared.wireVersions[id] == Int(WireVersion.current) }
+    #expect(preferences.lastOpened[id] != nil)
+  }
+
   // The main window's controller on a real pane, where no Mac is ever reached.
   private func unreachable(_ preferences: Preferences) -> ViewerController {
-    let identity = Identity.sample("home")
-    let thisMac = ThisMac(
-      name: "home",
-      identity: identity,
-      store: PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: Identity.sample("home").seal)
+    return controller(preferences, store: store) { _, name, _, _, _ async throws(LinkError) in
+      throw .unreachable(name)
+    }
+  }
+
+  // The main window's controller on a real pane, paired with Studio, which each dial reaches on `link`.
+  private func reaching(_ link: Link, _ preferences: Preferences) async throws -> ViewerController {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: Identity.sample("home").seal)
+    try await store.remember(
+      PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
     )
+    return controller(preferences, store: store) { _, _, _, _, _ in link }
+  }
+
+  private func controller(
+    _ preferences: Preferences,
+    store: PairedMacsStore,
+    dial: @escaping ViewerSession.Dial
+  ) -> ViewerController {
+    let thisMac = ThisMac(name: "home", identity: Identity.sample("home"), store: store)
     return ViewerController(
       thisMac: thisMac,
       preferences: preferences,
       pane: .bare(preferences),
-      dial: { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
+      dial: dial,
       signals: .coolMac,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
