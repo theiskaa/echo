@@ -70,12 +70,9 @@ final class PicturePlacing {
   /// still standing for it is of; nil while neither shows.
   private(set) var shown: (generation: UInt32, region: Region?)?
 
-  /// The part of the display that shows a picture now, by the layer or the still standing for it, as shares of it;
-  /// nil while none does.
+  /// The part of the display that shows a picture now (``shown``), as shares of it; nil while none does.
   var shownShare: CGRect? {
-    shown.map { shown in
-      shown.region.map(Self.share) ?? Self.all
-    }
+    shown.map { $0.region.map(Self.share) ?? Self.all }
   }
 
   /// The generation placed now and the part it shows, while its first picture is still to draw; nil for none.
