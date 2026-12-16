@@ -224,4 +224,21 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
     #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
   }
+
+  @Test("a paste the clipboard won't take leaves nothing where it arrived, an item that couldn't be kept too")
+  func pasteNotTakenLeavesNothing() async throws {
+    let hands = FakeHands()
+    hands.takesPastes.withLock { $0 = false }
+    let landing = FakeLanding()
+    landing.stays.withLock { $0 = ["report.pdf"] }
+    let end = try await arrived(
+      ["/d/report.pdf"],
+      as: .pastedFiles,
+      hands: hands,
+      landing: landing,
+      gate: InputGate(true)
+    )
+    #expect(end == .failed(.couldntWrite))
+    #expect(landing.tree.paths.isEmpty)
+  }
 }

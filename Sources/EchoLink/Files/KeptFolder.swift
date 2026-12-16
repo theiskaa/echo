@@ -6,41 +6,49 @@ public enum KeptFolder {
   // Only the person here may look in.
   private static let ownerOnly = 0o700
 
-  /// Moves the items that arrived into a new folder of their own in the kept folder.
+  /// Moves the items that arrived into a new folder of their own in the kept folder; a folder none of them moved into
+  /// goes at once.
   ///
   /// - Parameters:
   ///   - items: The items, where they arrived.
   ///   - root: The kept folder.
   ///   - now: Now, which names the new folder.
-  /// - Returns: Where each item is now: in the kept folder, or where it arrived if it couldn't be moved.
-  public static func keep(_ items: [URL], in root: URL, now: Date) -> [URL] {
-    guard let folder = folder(in: root, for: now) else {
-      return items
+  /// - Returns: Where each item is now, in the kept folder or where it arrived if it couldn't be moved, and what was
+  ///   moved, for ``forget(_:)``.
+  public static func keep(_ items: [URL], in root: URL, now: Date) -> KeptItems {
+    guard let folder = folder(in: root, for: now), let made = KeptItems.Place.at(folder) else {
+      return KeptItems(unmoved: items)
     }
-    return items.map { item in
+    var moved: [KeptItems.Place] = []
+    let urls = items.map { item in
       let place = folder.appending(path: item.lastPathComponent)
-      return (try? FileManager.default.moveItem(at: item, to: place)) == nil ? item : place
+      guard (try? FileManager.default.moveItem(at: item, to: place)) != nil else {
+        return item
+      }
+      if let kept = KeptItems.Place.at(place) {
+        moved.append(kept)
+      }
+      return place
     }
+    guard !moved.isEmpty else {
+      EmptyFolder.remove(folder)
+      return KeptItems(urls: urls, folder: nil, moved: [])
+    }
+    return KeptItems(urls: urls, folder: made, moved: moved)
   }
 
-  /// Throws away items ``keep(_:in:now:)`` moved that were never handed over, and the folder it made for them once
-  /// nothing else is in it, so they never wait out their time there. An item anywhere else is left as it is.
+  /// Throws away items ``keep(_:in:now:)`` moved that were never handed over, and the folder it made for them while
+  /// nothing else is in it, so they never wait out their time there. Only what is still the very item moved, or the
+  /// very folder made, by its device and file number, goes: whatever has taken a name of theirs since stays, and so
+  /// does anything put in the folder meanwhile.
   ///
-  /// - Parameters:
-  ///   - items: Where ``keep(_:in:now:)`` said each item is.
-  ///   - root: The kept folder.
-  public static func forget(_ items: [URL], in root: URL) {
-    let manager = FileManager.default
-    let kept = items.filter { item in
-      let folder = item.deletingLastPathComponent()
-      return place(of: folder.deletingLastPathComponent()) == place(of: root)
+  /// - Parameter kept: What ``keep(_:in:now:)`` said.
+  public static func forget(_ kept: KeptItems) {
+    for item in kept.moved where KeptItems.Place.at(item.url) == item {
+      try? FileManager.default.removeItem(at: item.url)
     }
-    for item in kept {
-      try? manager.removeItem(at: item)
-    }
-    for folder in Set(kept.map { $0.deletingLastPathComponent() })
-    where (try? manager.contentsOfDirectory(atPath: folder.path(percentEncoded: false)))?.isEmpty == true {
-      try? manager.removeItem(at: folder)
+    if let folder = kept.folder, KeptItems.Place.at(folder.url) == folder {
+      EmptyFolder.remove(folder.url)
     }
   }
 
@@ -64,12 +72,6 @@ public enum KeptFolder {
     for name in Keeping.stale(kept, now: now) {
       try? FileManager.default.removeItem(at: root.appending(path: name, directoryHint: .isDirectory))
     }
-  }
-
-  // A folder's path as one string, whichever way its URL was made, to tell whether two name one folder.
-  private static func place(of folder: URL) -> String {
-    let path = folder.standardizedFileURL.path(percentEncoded: false)
-    return path.hasSuffix("/") ? String(path.dropLast()) : path
   }
 
   // A new folder named for the moment, numbered as Finder numbers a copy when one of that name is there.

@@ -226,6 +226,7 @@ struct ViewerAndSharedMacTests {
       save: { _, _ in nil },
       hold: { _ in nil },
       adopt: { _ in nil },
+      keep: { KeptItems(unmoved: $0) },
       forget: { _ in }
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
@@ -508,6 +509,7 @@ struct ViewerAndSharedMacTests {
       save: { _, _ in nil },
       hold: { move($0, "/held") },
       adopt: { move($0, "/in") },
+      keep: { KeptItems(unmoved: $0) },
       forget: { _ in }
     )
   }

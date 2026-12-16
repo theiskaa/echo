@@ -182,7 +182,7 @@ struct Arrivals {
         return nil
       }
       // Out of the session's folder before anything is handed over: an app that takes a drop holds only its path.
-      let items = landing.folder.keep(roots.map { folder.appending(path: $0) })
+      let items = landing.keep(roots.map { folder.appending(path: $0) }).urls
       let (outcome, name) = await place(items, first, spot: spot, point: point)
       Log.files.notice("A transfer arrived: \(String(describing: outcome), privacy: .public)")
       let landed = FileLanding(outcome: outcome, name: name)
@@ -257,17 +257,26 @@ struct Arrivals {
   }
 
   // Where a paste is written, and what it is once whole: a picture in memory, nil unless a PNG, or files in a folder
-  // of their own, kept out of the session's folder before they go on the clipboard. Nil when no folder could be made.
-  private func into(_ offer: FileOffer) -> (store: FileStore, pasted: @Sendable ([String]) -> ClipboardFiles?)? {
+  // of their own, kept out of the session's folder before they go on the clipboard, with what was kept. Nil when no
+  // folder could be made.
+  private func into(_ offer: FileOffer) -> (
+    store: FileStore, pasted: @Sendable ([String]) -> (ClipboardFiles, KeptItems?)?
+  )? {
     guard offer.purpose == .pastedFiles else {
       let picture = HeldPicture(expecting: offer.bytes)
-      return (picture.store, { _ in HeldPicture.isPNG(picture.bytes) ? .picture(picture.bytes) : nil })
+      return (picture.store, { _ in HeldPicture.isPNG(picture.bytes) ? (.picture(picture.bytes), nil) : nil })
     }
     guard let arrival = landing.folder.arrival() else {
       return nil
     }
-    let folder = landing.folder
-    return (arrival.store, { roots in .files(folder.keep(roots.map { arrival.folder.appending(path: $0) })) })
+    let keep = landing.keep
+    return (
+      arrival.store,
+      { roots in
+        let kept = keep(roots.map { arrival.folder.appending(path: $0) })
+        return (.files(kept.urls), kept)
+      }
+    )
   }
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.

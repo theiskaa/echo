@@ -19,7 +19,10 @@ struct Landing: Sendable {
   /// Moves a held drop's folder into the session's folder, to go on there as one of its own: the store that writes
   /// there now and where it is, or nil when it couldn't be moved.
   var adopt: @Sendable (URL) -> (store: FileStore, folder: URL)?
+  /// Moves items that arrived whole into a folder of their own in Echo's kept folder, as ``ArrivalFolder/keep`` does,
+  /// saying what was moved, for ``forget``.
+  var keep: @Sendable ([URL]) -> KeptItems
   /// Throws away items kept that were never handed over, and the folder of Echo's kept folder they were moved into,
   /// so nothing waits out its time there for nobody.
-  var forget: @Sendable ([URL]) -> Void
+  var forget: @Sendable (KeptItems) -> Void
 }

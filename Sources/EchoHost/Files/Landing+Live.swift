@@ -21,7 +21,8 @@ extension Landing {
       save: { save($0, into: $1) },
       hold: { move($0, into: held) },
       adopt: { move($0, into: folder) },
-      forget: { KeptFolder.forget($0, in: kept) }
+      keep: { KeptFolder.keep($0, in: kept, now: .now) },
+      forget: { KeptFolder.forget($0) }
     )
   }
 
