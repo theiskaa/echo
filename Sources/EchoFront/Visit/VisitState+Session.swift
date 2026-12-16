@@ -218,7 +218,7 @@ extension VisitState {
     // The display the person chose, while it is there and not yet shown, or else the one a switch on its way waits for
     // in its place, while it is there: nothing else is asked for over it meanwhile, such as an earlier choice confirmed
     // late, or the display of a start the Mac has since gone on from.
-    let pending = displaySwitch.flatMap { $0.answered(by: watching.stream) ? nil : $0.display }
+    let pending = displaySwitch.flatMap { $0.settled(by: watching.stream) ? nil : $0.display }
     let listed = [chosenDisplay, pending].compactMap { id in watching.displays.first { $0.id == id } }
     let awaited = listed.first.flatMap { watching.display == $0 ? nil : $0 }
     if let awaited {

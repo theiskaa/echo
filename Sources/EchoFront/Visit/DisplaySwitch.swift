@@ -40,6 +40,15 @@ package struct DisplaySwitch: Equatable, Sendable {
     return Int32(bitPattern: start.answers &- ask) >= 0
   }
 
+  /// Whether a start of the display asked for answered it: until one does, the switch is still on its way, whatever a
+  /// start of another display answers, as one the Mac made for an earlier viewport that was told after its number.
+  ///
+  /// - Parameter start: The Mac's last start; nil before any.
+  /// - Returns: Whether it did.
+  package func settled(by start: StreamStarted?) -> Bool {
+    start?.display == display && answered(by: start)
+  }
+
   /// Whether it is over: a start of the display asked for answers it, or none of its viewports went out and the
   /// display asked is the one the Mac shows and has drawn.
   ///

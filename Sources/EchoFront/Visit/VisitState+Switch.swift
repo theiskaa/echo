@@ -10,9 +10,9 @@ extension VisitState {
     displaySwitch?.told(ask)
   }
 
-  /// The display switch still on its way: none once the Mac's last start answers it.
+  /// The display switch still on its way: none once a start of its display answers it.
   var pendingSwitch: DisplaySwitch? {
-    displaySwitch.flatMap { $0.answered(by: sessionStart) ? nil : $0 }
+    displaySwitch.flatMap { $0.settled(by: sessionStart) ? nil : $0 }
   }
 
   /// Input waits for a start that answers a switch to `display`, after whatever of the switch before already went out.

@@ -33,6 +33,7 @@ struct VisitStateSwitchTests {
     watching.describe(Displays(firstOf: [first, second]))
     told.heard(state.connected(watching).ask, in: &state)
     #expect(told.displays.last == second.id)
+    #expect(state.displaySwitch?.display == second.id)
     #expect(!state.placesInput)
     Self.start(&watching, generation: 3, on: first, answering: told.last - 1, drawn: true)
     told.heard(state.connected(watching).ask, in: &state)
@@ -40,6 +41,37 @@ struct VisitStateSwitchTests {
     Self.start(&watching, generation: 4, on: second, answering: told.last, drawn: true)
     told.heard(state.connected(watching).ask, in: &state)
     #expect(state.placesInput)
+    #expect(state.displaySwitch == nil)
+  }
+
+  @Test("a display asked in place of one unplugged, its viewport still held, outlasts a start of another that answers")
+  func fallbackHeldOutlastsAnotherStart() {
+    var state = VisitState()
+    var watching = Watching(name: "Studio")
+    watching.describe(Displays(firstOf: [first, second, third]))
+    Self.start(&watching, generation: 1, on: first, answering: 0, drawn: true)
+    _ = state.connected(watching)
+    state.toldViewport(1)
+    // B goes out as 2; then C is chosen while the window holds what it tells, so C's viewport waits.
+    _ = state.choose(display: second.id)
+    state.toldViewport(2)
+    _ = state.choose(display: third.id)
+    // C goes, and the first display is asked in its place, its viewport held too.
+    watching.describe(Displays(firstOf: [first, second]))
+    #expect(state.connected(watching).ask?.display == first)
+    // B's start, answering 2, comes before the window tells anything.
+    Self.start(&watching, generation: 2, on: second, answering: 2, drawn: true)
+    #expect(state.connected(watching).ask == nil)
+    #expect(state.requested == first.id)
+    #expect(state.displaySwitch?.display == first.id)
+    #expect(!state.placesInput)
+    // The window tells the first display's viewport, and its start settles the switch.
+    state.toldViewport(3)
+    Self.start(&watching, generation: 3, on: first, answering: 3, drawn: true)
+    _ = state.connected(watching)
+    #expect(state.requested == first.id)
+    #expect(state.placesInput)
+    #expect(state.displaySwitch == nil)
   }
 
   @Test("a display asked for in place of one unplugged holds while starts the Mac has gone on from come, and settles")
