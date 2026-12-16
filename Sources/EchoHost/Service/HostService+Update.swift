@@ -22,4 +22,14 @@ extension HostService {
       await HostSession.sayGoodbye(on: link, pause: pause)
     }
   }
+
+  // A Mac that wasn't let in is given a moment to read its refusal, the last thing sent, before its link goes; at once
+  // once sharing closed for an app update, which sends none.
+  func sendAway(_ link: Link) async {
+    if closedForUpdate {
+      link.letGo(endedHere: true)
+    } else {
+      await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
+    }
+  }
 }

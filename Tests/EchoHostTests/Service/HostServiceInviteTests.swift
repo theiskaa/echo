@@ -1,4 +1,4 @@
-import EchoLink
+import CryptoKit
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
@@ -7,6 +7,7 @@ import Synchronization
 import Testing
 
 @testable import EchoHost
+@testable import EchoLink
 
 struct HostServiceInviteTests {
   private let phone = KeyHash.sample("iPhone")
@@ -56,6 +57,28 @@ struct HostServiceInviteTests {
     #expect(saved?.mayControl == true)
     close()
     await served
+  }
+
+  @Test("a scan welcomed just before sharing closed for an update is let go without a word, never told it ran out")
+  func scanAfterClosing() async throws {
+    let (service, _, _, states, _) = try make()
+    let invite = try #require(await service.newInvite())
+    let (viewer, host, close) = Link.memoryPair(viewer: phone, host: invite.keyHash)
+    async let served: Void = service.serve(host)
+    try await viewer.control.send(.hello(Hello(name: "iPhone")))
+    guard case .welcome(let welcome) = try await viewer.control.receive(), !welcome.paired else {
+      Issue.record("The device wasn't welcomed as a new one")
+      return
+    }
+    #expect(await service.closeIfIdle() == .closed)
+    let proof = InviteProof.make(with: SymmetricKey(data: invite.secret), mac: viewer.peer, viewer: viewer.local)
+    try await viewer.control.send(.pairInvite(PairInvite(proof: proof)))
+    await #expect(throws: LinkError.closed) {
+      try await viewer.control.receive()
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.request == nil })
   }
 
   @Test("spending a good proof ends every invite: the used one reads as used, another as ran out, while Allow waits")

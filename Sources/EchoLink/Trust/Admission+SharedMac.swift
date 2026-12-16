@@ -16,7 +16,8 @@ extension Admission {
   /// - Returns: The viewer's hello: its name, named when it gave none, and the kind of device it is.
   /// - Throws: ``LinkError/declined(_:)`` when pairing isn't allowed, ``LinkError/inviteSpent(_:used:)`` when the code
   ///   the viewer scanned is good no more, ``LinkError/otherVersion(newer:)``, ``LinkError/garbled`` or
-  ///   ``LinkError/closed`` when the viewer can't be let in, ``LinkError/pairedMacsUnsaved`` when it was allowed but
+  ///   ``LinkError/closed`` when the viewer can't be let in, the last also, without a word to it, when this Mac
+  ///   closed for an app update (``Approval/closed``), ``LinkError/pairedMacsUnsaved`` when it was allowed but
   ///   couldn't be saved, and was told no.
   public static func admit(
     _ link: Link,
@@ -110,11 +111,11 @@ extension Admission {
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> PairingRequest {
     if let spent = await approval.check(proof) {
-      try await turnAway(viewer.name, spent, on: link, pause: pause)
+      try await turnAway(viewer.name, spent, on: link, approval: approval, pause: pause)
     }
     try await begin(approval, with: viewer.name, on: link, pause: pause)
     if let spent = await approval.spend(proof) {
-      try await turnAway(viewer.name, spent, on: link, pause: pause)
+      try await turnAway(viewer.name, spent, on: link, approval: approval, pause: pause)
     }
     return PairingRequest(scanned: viewer.name, device: viewer.device)
   }
@@ -126,6 +127,9 @@ extension Admission {
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) {
     guard await approval.begin() else {
+      guard await !approval.closed() else {
+        throw .closed
+      }
       try await say(.pairResult(PairResult(allowed: false)), on: link, pause: pause)
       throw .declined(viewer)
     }
@@ -133,12 +137,17 @@ extension Admission {
     link.cleared()
   }
 
+  // Every invite ends as this Mac closes for an update, which is no answer for a code that was good.
   private static func turnAway(
     _ viewer: String,
     _ spent: InviteSpent,
     on link: Link,
+    approval: Approval,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> Never {
+    guard await !approval.closed() else {
+      throw .closed
+    }
     try await say(.inviteSpent(spent), on: link, pause: pause)
     throw .inviteSpent(viewer, used: spent == .used)
   }

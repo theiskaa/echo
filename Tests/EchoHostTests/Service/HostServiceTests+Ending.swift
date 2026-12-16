@@ -68,6 +68,50 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 
+  @Test("a paired Mac whose hello comes once sharing closed for an update is let in, then let go without a word")
+  func helloAfterClosing() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    #expect(await service.closeIfIdle() == .closed)
+    #expect(try await Self.enter(viewer) == "work")
+    var told = false
+    do {
+      while !told {
+        if case .notice(let notice) = try await viewer.control.receive() {
+          told = notice == .ended
+        }
+      }
+    } catch {}
+    #expect(!told)
+    close()
+    await served
+    await service.stop()
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test("a Mac not paired here, welcomed just before sharing closed for an update, is let go without being told no")
+  func pairingAfterClosing() async throws {
+    let (service, _, _, states) = try make()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    try await viewer.control.send(.hello(Hello(name: "Home")))
+    guard case .welcome(let welcome) = try await viewer.control.receive(), !welcome.paired else {
+      Issue.record("The Mac wasn't welcomed as a new one")
+      return
+    }
+    #expect(await service.closeIfIdle() == .closed)
+    let commitment = PairingCode.commitment(to: PairingBytes(InlineArray(repeating: 7)))
+    try await viewer.control.send(.pairCommit(PairCommit(commitment: commitment)))
+    await #expect(throws: LinkError.closed) {
+      try await viewer.control.receive()
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.request == nil })
+  }
+
   @Test("turning sharing off ends the session for good: the viewer is told, and stop returns once it is over")
   func sharingOff() async throws {
     let (service, store, _, states) = try make()

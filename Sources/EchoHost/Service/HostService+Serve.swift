@@ -126,8 +126,7 @@ extension HostService {
       endExchange(number)
       pending[number] = nil
       Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
-      // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
-      await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
+      await sendAway(link)
       return nil
     }
     endExchange(number)
