@@ -183,5 +183,40 @@ struct SoundDutyTests {
       $0.asked(try Self.wanted(2, nil))
     }
     #expect(Self.next(muted, served: served, taken: 1) == .stop(answer: nil))
+    // Muted and pressed again, the press is the viewer's own: what is served stops, and the press is taken up.
+    let pressedAgain = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.expire()
+      $0.asked(try Self.wanted(2, nil))
+      $0.asked(try Self.wanted(3))
+    }
+    #expect(Self.next(pressedAgain, served: served, taken: 1) == .stop(answer: nil))
+    #expect(Self.next(pressedAgain, served: nil, taken: 1) == .take(try Self.wanted(3)))
+  }
+
+  @Test("an ask over for good before it was taken up passes over a newer one that only carries its press on")
+  func overBeforeTaken() throws {
+    let stopped = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, .poorPath))
+    }
+    #expect(Self.next(stopped, served: nil, taken: 1) == .stopOver(passing: 3))
+    // Ended as it came, the ask itself is answered; muted and pressed again, the press is the viewer's own.
+    let endedAsItCame = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+    }
+    #expect(Self.next(endedAsItCame, served: nil, taken: 1) == .take(try Self.wanted(2, .cellular)))
+    let pressedAgain = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, nil))
+      $0.asked(try Self.wanted(4))
+    }
+    #expect(Self.next(pressedAgain, served: nil, taken: 1) == .take(try Self.wanted(4)))
   }
 }

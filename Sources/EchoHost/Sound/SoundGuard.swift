@@ -27,8 +27,10 @@ final class SoundGuard: Sendable {
     var ended = false
     /// The setup whose capture or sending failed, and what the viewer is told of it.
     var failed: (epoch: UInt32, answer: SoundAnswer)?
-    // Every ask up to this one is over for good.
-    fileprivate var overThrough: UInt32 = 0
+    /// Every ask up to this one is over for good.
+    fileprivate(set) var overThrough: UInt32 = 0
+    /// The newest ask for no sound, as the viewer stopping its press sends; 0 before the first.
+    fileprivate(set) var mutedAt: UInt32 = 0
 
     /// Whether the setup for this ask may start or go on: it is the newest, and nothing ended it.
     ///
@@ -44,6 +46,15 @@ final class SoundGuard: Sendable {
     /// - Returns: Whether it is.
     func isOver(_ request: UInt32) -> Bool {
       request <= overThrough
+    }
+
+    /// Whether this ask carries on the press of the last ask over for good: it asks for sound, and the viewer never
+    /// stopped its press since, as a change of network asks again before the viewer could hear its press stopped.
+    ///
+    /// - Parameter wanted: The ask.
+    /// - Returns: Whether it does.
+    func carriesOn(_ wanted: SoundWanted) -> Bool {
+      wanted.profile != nil && mutedAt < overThrough
     }
 
     /// Whether this ask is the newest, and nothing ended it yet, though the person here may not have answered.
@@ -91,6 +102,9 @@ final class SoundGuard: Sendable {
         return
       }
       state.news.wanted = wanted
+      if wanted.profile == nil {
+        state.news.mutedAt = wanted.request
+      }
       Self.shut(&state)
       // Asked while it may not be heard: denied, and never heard once that changes.
       if wanted.profile != nil, state.news.locked == true || state.news.withdrawn || state.news.leave == false {

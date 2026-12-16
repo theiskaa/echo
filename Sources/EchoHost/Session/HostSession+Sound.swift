@@ -62,9 +62,7 @@ extension HostSession {
         owned.taken = passing
         wires.soundGuard.expire()
         await stop(&owned.served, wires)
-        if let served {
-          answer(served.request, .stopped, wires)
-        }
+        answer(passing, .stopped, wires)
       case .unask(let askedNoMore, let then):
         owned.asking = nil
         if askedNoMore {
