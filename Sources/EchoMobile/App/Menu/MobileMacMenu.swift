@@ -10,6 +10,8 @@ nonisolated struct MobileMacMenu: Equatable {
   var displays: [String]
   /// Which of `displays` shows, by place.
   var shownDisplay: Int
+  /// The id of each of `displays`, in the same order, which a choice among them names.
+  var displayIDs: [UInt32]
   /// Whether Switch Apps and Spotlight take ⌥Tab and ⌥Space as their keys, as while those are remapped.
   var remapped: Bool
   /// "Disconnect", or "Cancel" before the Mac let this device in.

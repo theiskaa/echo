@@ -123,26 +123,29 @@ extension VisitState {
     }
   }
 
-  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect.
+  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect. It is chosen by
+  /// its id, as the list it was chosen from may be the paused picture's, which a new session may order otherwise or
+  /// not have listed yet.
   ///
-  /// - Parameter index: Its place among the displays the Mac has.
+  /// - Parameter id: The display's id.
   /// - Returns: What to ask of the window, or nil when there is no such display.
-  mutating func choose(display index: Int) -> DisplayAsk? {
-    guard let displays = watched?.displays, displays.indices.contains(index) else {
+  mutating func choose(display id: UInt32) -> DisplayAsk? {
+    let listed = watched?.displays.first { $0.id == id } ?? paused?.picture.displays.first { $0.id == id }
+    guard let chosen = listed else {
       return nil
     }
     // Another display than the one showing, or any while a switch is on its way: input waits for a start that answers
     // it (``DisplaySwitch``), after whatever of the switch before already went out.
     if let watching = watched {
       let pending = displaySwitch.flatMap { $0.answered(by: sessionStarts) ? nil : $0 }
-      if pending != nil || watching.stream?.display != displays[index].id {
-        displaySwitch = DisplaySwitch(to: displays[index].id, toldAt: pending?.toldAt)
+      if pending != nil || watching.stream?.display != chosen.id {
+        displaySwitch = DisplaySwitch(to: chosen.id, toldAt: pending?.toldAt)
       }
     }
-    chosenDisplay = displays[index].id
-    requested = displays[index].id
+    chosenDisplay = chosen.id
+    requested = chosen.id
     endSwitch()
-    return DisplayAsk(display: displays[index], newSession: firstAsk(), actualSize: scale == .actual)
+    return DisplayAsk(display: chosen, newSession: firstAsk(), actualSize: scale == .actual)
   }
 
   /// A new session starts, on the Mac's first display: nothing has been asked of it yet.

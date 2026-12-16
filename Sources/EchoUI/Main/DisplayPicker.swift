@@ -9,7 +9,7 @@ struct DisplayPicker: View {
   let send: (MainEvent) -> Void
 
   var body: some View {
-    Picker(shown, selection: Binding(get: { state.shownDisplay }, set: { send(.viewer(.showDisplay($0))) })) {
+    Picker(shown, selection: Binding(get: { state.shownDisplay }, set: choose)) {
       ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
         Text(name)
           .tag(index)
@@ -17,5 +17,12 @@ struct DisplayPicker: View {
     }
     .pickerStyle(.inline)
     .labelsHidden()
+  }
+
+  // Chooses the display at `index` in the list shown, by its id.
+  private func choose(_ index: Int) {
+    if state.displayIDs.indices.contains(index) {
+      send(.viewer(.showDisplay(state.displayIDs[index])))
+    }
   }
 }

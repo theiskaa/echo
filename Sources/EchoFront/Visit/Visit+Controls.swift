@@ -65,8 +65,8 @@ extension Visit {
       toggleStats()
     case .scale(let next):
       show(scale: next)
-    case .showDisplay(let index):
-      if let ask = state.choose(display: index) {
+    case .showDisplay(let id):
+      if let ask = state.choose(display: id) {
         show(ask)
       }
     case .leave, .close:

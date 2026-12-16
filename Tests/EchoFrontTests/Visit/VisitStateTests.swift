@@ -143,7 +143,7 @@ struct VisitStateTests {
   func chosenDisplayAskedOnce() {
     var state = VisitState()
     _ = state.connected(watching(first))
-    #expect(state.choose(display: 1) == DisplayAsk(display: second, newSession: false, actualSize: false))
+    #expect(state.choose(display: 2) == DisplayAsk(display: second, newSession: false, actualSize: false))
     state.retry(from: watching(second))
     state.startSession()
     #expect(state.connected(watching(first)).ask == DisplayAsk(display: second, newSession: true, actualSize: false))
@@ -156,17 +156,33 @@ struct VisitStateTests {
     _ = state.connected(watching(first))
     state.retry(from: watching(first))
     state.startSession()
-    #expect(state.choose(display: 1) == DisplayAsk(display: second, newSession: true, actualSize: false))
+    #expect(state.choose(display: 2) == DisplayAsk(display: second, newSession: true, actualSize: false))
     #expect(state.connected(watching(first)).ask == nil)
     #expect(state.connected(watching(second)).ask?.newSession == false)
+  }
+
+  @Test("a display chosen from the paused picture's list is the one named, though the new session lists it otherwise")
+  func chosenFromPausedList() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.retry(from: watching(first))
+    state.startSession()
+    var reordered = watching()
+    reordered.displays = [second, first]
+    _ = state.connected(reordered)
+    #expect(state.choose(display: second.id)?.display == second)
+    var unlisted = watching()
+    unlisted.displays = []
+    _ = state.connected(unlisted)
+    #expect(state.choose(display: first.id)?.display == first)
   }
 
   @Test("a display chosen and then changed back is never asked for again as its late confirmation comes")
   func olderChoiceConfirmedLate() {
     var state = VisitState()
     _ = state.connected(watching(first))
+    _ = state.choose(display: 2)
     _ = state.choose(display: 1)
-    _ = state.choose(display: 0)
     #expect(state.connected(watching(second)).ask == nil)
   }
 
@@ -174,7 +190,7 @@ struct VisitStateTests {
   func chosenDisplayGone() {
     var state = VisitState()
     _ = state.connected(watching(first))
-    _ = state.choose(display: 1)
+    _ = state.choose(display: 2)
     var unplugged = watching(first)
     unplugged.displays = [first]
     state.retry(from: watching(second))
@@ -186,7 +202,7 @@ struct VisitStateTests {
   func askedDisplayGoneBeforeShown() {
     var state = VisitState()
     _ = state.connected(watching(first))
-    _ = state.choose(display: 1)
+    _ = state.choose(display: 2)
     var unplugged = watching(first)
     unplugged.displays = [first]
     #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: false, actualSize: false))

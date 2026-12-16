@@ -10,8 +10,8 @@ public enum ViewerEvent: Equatable, Sendable {
   case toggleStats
   /// Fit or 100%.
   case scale(ViewerScale)
-  /// Shows the display at this place in the list.
-  case showDisplay(Int)
+  /// Shows the display with this id, as the list it was chosen from names it.
+  case showDisplay(UInt32)
   /// Disconnect, Cancel or Close.
   case leave
   /// Opens the same Mac again after the visit ended: Open Again, Try Again, Ask Again.
