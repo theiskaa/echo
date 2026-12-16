@@ -49,8 +49,8 @@ extension HostSession {
   }
 
   /// The newest viewport wins: a resize that comes while the picture is starting replaces any that waits. Once the
-  /// session is ended from here or handed over, none starts the picture again. Each picture started is told before its focus is
-  /// followed, so no focus comes ahead of the picture it belongs to.
+  /// session is ended from here or handed over, none starts the picture again. Each picture started is told before
+  /// its focus is followed, so no focus comes ahead of the picture it belongs to.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.

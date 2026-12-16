@@ -402,8 +402,9 @@ struct SoundAskTests {
 
   @Test("a stopped answer for an ask a change of network replaced, after the link's sound was lost, leaves it lost")
   func stoppedAfterLost() throws {
+    let setup = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
     var ask = Self.asked(.tailnet)
-    _ = ask.take(try Self.state(1, .configured(try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1]))))))
+    _ = ask.take(try Self.state(1, .configured(setup)))
     _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
     _ = ask.take(.rerouted, asking: .cellular)
     _ = ask.take(.unheard)
