@@ -16,7 +16,8 @@ nonisolated enum MobileMenuPresenter {
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
-  ///   Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
+  ///   Echo's own items without their keys while the keys go to the Mac, as they don't while something covers its
+  ///   picture, and off while a shortcut is recorded.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -27,7 +28,8 @@ nonisolated enum MobileMenuPresenter {
     covered: Bool = false,
     keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
-    let quiet = viewer?.controlling == true || keys.recording
+    // The keys go to the Mac only while it is controlled with nothing over its picture.
+    let quiet = (viewer?.controlling == true && !covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
     let pictureOn = viewer?.connected == true && !keys.recording
     var state = MobileMenuState(

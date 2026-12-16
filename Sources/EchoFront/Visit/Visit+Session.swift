@@ -228,12 +228,18 @@ extension Visit {
       await place(reported, in: hearing)
     case .copied(let text):
       copiesHeard += isCurrent ? 1 : .zero
+      if isCurrent {
+        bringAnswered()
+      }
       guard state.writesCopy(from: hearing.serial) else {
         return
       }
       hearing.input?.write(text)
     case .offered(let offered, let session):
       copiesHeard += isCurrent ? 1 : .zero
+      if isCurrent {
+        bringAnswered()
+      }
       hearing.fetches?.offer(offered, from: session, writes: state.writesCopy(from: hearing.serial))
     case .dragged(let drag, let session):
       // A drag is the person's act under the press they still hold, so it goes only to the visit on screen.

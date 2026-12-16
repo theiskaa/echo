@@ -1,9 +1,12 @@
-/// Whether Bring What … Copied says nothing new was copied on the Mac: a moment after the let go the person asked for,
-/// when no copy or offer came since the palette opened, and no offer or fetch shows in the files card. Pure.
+import EchoViewer
+
+/// Whether Bring What … Copied says nothing new was copied on the Mac: once the Mac's answer to the let go the person
+/// asked for could no longer come, when no copy or offer came since the palette opened, and no offer or fetch shows in
+/// the files card. Until then a line says the Mac is asked. Pure.
 package enum NothingNewRule {
-  /// How long after the let go it waits: a copy made there arrives within half a second, and an offer of a few files
-  /// within a second or so.
-  package static let wait = Duration.seconds(2)
+  /// How long after the let go it waits: as long as an offer is taken after a let go, as a large folder's walk there
+  /// can take seconds before its offer comes (``BringRule/within``).
+  package static let wait = BringRule.within
 
   /// Whether it says so.
   ///

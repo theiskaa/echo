@@ -2,52 +2,72 @@ import EchoViewer
 
 /// The visit as the command palette reads it, and the bring it asks for.
 extension Visit {
-  /// Where the visit stands, as the palette tells which rows run; nil with no visit under way.
+  /// Where the visit stands as its picture shows it, as the palette tells which rows run; nil with no visit under way.
   package var paletteStanding: PaletteStanding? {
-    guard state.opened != nil else {
+    guard state.opened != nil, let shown else {
       return nil
     }
-    switch state.phase {
-    case .connecting, .waiting:
-      return .opening
-    case .reconnecting:
-      return .reconnecting
-    case .ended:
-      return nil
-    case .connected(let watching):
-      if watching.locked {
-        return .locked
-      }
-      switch watching.control {
-      case .watchOnly:
-        return .watchOnly
-      case .needsAccessibility:
-        return .needsAccessibility
-      case .allowed:
-        return state.mode == .controlling ? .controlling : .watching
-      }
-    }
+    return PaletteStanding.of(state.phase, chrome: shown.chrome)
   }
 
-  /// Brings what was copied on the Mac, as the palette's row asks: the let go goes now, and a moment later, if nothing
-  /// was copied there since `since` and no offer shows, the note says so (``NothingNewRule``). Only while controlling.
+  /// Brings what was copied on the Mac, as the palette's row asks. Files the Mac offered already, waiting for Bring as
+  /// the palette's open let go of the Mac, come now, by Bring's own path. Otherwise the let go goes now, and unless a
+  /// copy came since `since`, a line says the Mac is asked until its answer comes, or, once it could no longer come
+  /// (``NothingNewRule``), that nothing new was copied there. Only while controlling.
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
-    guard state.mode == .controlling, let serial = state.opened?.serial else {
+    guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {
+      return
+    }
+    if case .asking = files?.shown.fetch?.stage {
+      send(.bringFiles)
       return
     }
     bringCopied()
     bringWaits?.cancel()
-    // Unstructured: the note waits a moment for what the Mac sends; cancelled by the next bring.
+    bringWaits = nil
+    guard NothingNewRule.says(heard: copiesHeard - since, fetchShows: files?.shown.fetch != nil) else {
+      return
+    }
+    let asking = PaletteWords.asking(name)
+    notePasses?.cancel()
+    state.show(note: asking)
+    redraw()
+    // Unstructured: the line waits as long as the Mac's answer may take; ended by that answer or the next bring.
     bringWaits = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: NothingNewRule.wait)) != nil, let self, self.state.opened?.serial == serial,
-        let name = self.shown?.chrome.name,
-        NothingNewRule.says(heard: self.copiesHeard - since, fetchShows: self.files?.shown.fetch != nil)
+      guard (try? await clock.sleep(for: NothingNewRule.wait)) != nil, let self, self.state.opened?.serial == serial
       else {
         return
       }
-      self.say(PaletteWords.nothingNew(name))
+      self.bringWaits = nil
+      if NothingNewRule.says(heard: self.copiesHeard - since, fetchShows: self.files?.shown.fetch != nil) {
+        self.say(PaletteWords.nothingNew(name))
+      } else {
+        self.stopAsking(asking)
+      }
     }
+    bringNote = asking
+  }
+
+  /// The Mac answered a bring with a copy or an offer: the line saying it is asked goes, the card or the clipboard
+  /// telling the rest.
+  func bringAnswered() {
+    guard let waits = bringWaits, let asking = bringNote else {
+      return
+    }
+    waits.cancel()
+    bringWaits = nil
+    stopAsking(asking)
+  }
+
+  // The line saying the Mac is asked goes, unless another note took its place.
+  private func stopAsking(_ asking: String) {
+    bringNote = nil
+    guard state.passingNote == asking else {
+      return
+    }
+    state.notePassed()
+    redraw()
   }
 }

@@ -59,6 +59,13 @@ package enum PaletteWords {
     String(localized: "Show \(display)", comment: "Command palette: shows another of the Mac's displays, by its name")
   }
 
+  package static func asking(_ name: String) -> String {
+    String(
+      localized: "Asking \(name) for what was copied…",
+      comment: "Viewer: Bring What … Copied waits for the other Mac to send what was copied there"
+    )
+  }
+
   package static func nothingNew(_ name: String) -> String {
     String(
       localized: "Nothing new was copied on \(name).",

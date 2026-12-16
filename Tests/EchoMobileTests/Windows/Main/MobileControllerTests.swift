@@ -881,6 +881,19 @@ struct MobileControllerTests {
     #expect(controller.state.palette?.hints.isEmpty == false)
   }
 
+  @Test(
+    "with the list of Macs in front of a controlled visit, the keys stay here, so Echo's items show theirs and ⌘K opens Actions",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func coveredVisitLeavesTheKeysHere() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    #expect(!controller.menu.showsKeys)
+    controller.send(.goBack)
+    #expect(controller.menu.showsKeys)
+    #expect(PaletteShortcut.chord(showsKeys: controller.menu.showsKeys) == PaletteShortcut.menu)
+  }
+
   @Test("Return in a palette opened by touch runs the row it would light, as the keyboard takes over")
   func returnAfterTouchRunsChosen() async throws {
     let controller = try await controller(nearby: { [] })
