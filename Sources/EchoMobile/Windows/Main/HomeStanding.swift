@@ -65,7 +65,7 @@ struct HomeStanding: Equatable {
     }
     // Asked without being opened or open here, which only the visit says.
     return switch MacAvailability.of(mac) {
-    case .otherKey: HomeStanding(kind: .otherKey, state: HomeWords.notThePairedMac, dot: .caution)
+    case .otherKey: HomeStanding(kind: .otherKey, state: MacWords.otherKey, dot: .caution)
     case .offline: HomeStanding(kind: .offline, state: MacWords.offline, dot: nil)
     case .outOfReach: HomeStanding(kind: .cantReach, state: MacWords.cantReach, dot: nil)
     case .notSharing: HomeStanding(kind: .notSharing, state: HomeWords.sharingOff, dot: nil)

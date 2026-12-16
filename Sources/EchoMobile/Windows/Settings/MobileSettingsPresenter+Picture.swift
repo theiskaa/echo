@@ -17,7 +17,7 @@ extension MobileSettingsPresenter {
       stats: nil,
       saveEnergy: (
         SwitchRowState(
-          title: MobileSettingsWords.saveEnergy,
+          title: SettingLabelWords.saveEnergy,
           detail: saveEnergyWord(saveEnergy),
           isOn: saveEnergy,
           symbol: SettingsRowSymbols.saveEnergy

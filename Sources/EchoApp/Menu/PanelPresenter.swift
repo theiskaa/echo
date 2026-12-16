@@ -14,7 +14,7 @@ enum PanelPresenter {
   static func state(_ facts: PanelFacts) -> PanelState {
     let (sharing, macs, looks, problem) = (facts.sharing, facts.macs, facts.looks, facts.problem)
     return PanelState(
-      shareTitle: MenuWords.share,
+      shareTitle: SettingLabelWords.shareThisMac,
       shareDetail: sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
       isSharing: sharing,
       callout: problem.flatMap(callout),
@@ -87,9 +87,9 @@ enum PanelPresenter {
     // What this Mac can't give, as the banner says it.
     let (detail, fix): (String, String?) =
       if host.pictureBlocked {
-        (MenuWords.connected(since: time), MenuWords.needsScreenRecording)
+        (BannerWords.connected(since: time), BannerWords.needsScreenRecording)
       } else if host.controlBlocked, host.viewerMayControl {
-        (MenuWords.watchingOnly(since: time), MenuWords.needsAccessibility)
+        (BannerWords.watchingOnly(since: time), BannerWords.needsAccessibility)
       } else {
         (host.viewerMayControl ? MenuWords.controlling(since: time) : MenuWords.watching(since: time), nil)
       }

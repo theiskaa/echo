@@ -151,7 +151,7 @@ package enum ViewerWords {
 
   static func cantReachBody(_ name: String) -> String {
     String(
-      localized: "Make sure \(name) is awake, with Echo open and Share this Mac on.",
+      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac) on.",
       comment: "Viewer: under Can't reach"
     )
   }
@@ -438,7 +438,7 @@ package enum ViewerWords {
     )
   }
 
-  static func waitingTitle(_ name: String) -> String {
+  package static func waitingTitle(_ name: String) -> String {
     String(
       localized: "Waiting for \(name)",
       comment: "Viewer: waiting for Allow on the other Mac; also the state while Screen Recording is off there"

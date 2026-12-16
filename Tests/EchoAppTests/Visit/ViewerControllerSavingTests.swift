@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestClock

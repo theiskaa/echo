@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// The main window's words. A Mac's state in the sidebar is the panel's (``MenuWords``), so the two lists agree.
@@ -16,8 +17,8 @@ enum MainWords {
   )
   static let noMacsDetail = String(
     localized: """
-      On your other Mac, open Echo and turn on Share this Mac. It shows up here when both are on Tailscale or the \
-      same network.
+      On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). It shows up here when both are on \
+      Tailscale or the same network.
       """,
     comment: "Main window: what to do on the other Mac, on the page with no Macs and the page for adding one"
   )

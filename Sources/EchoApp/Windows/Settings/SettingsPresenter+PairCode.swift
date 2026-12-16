@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoUI
 import Foundation
@@ -7,7 +8,7 @@ extension SettingsPresenter {
   /// Sharing's row.
   static let pairCodeRow = PairCodeRowState(
     symbol: "qrcode",
-    title: PairCodeWords.title,
+    title: SettingLabelWords.pairIPhoneOrIPad,
     detail: PairCodeWords.rowDetail,
     show: PairCodeWords.showCode
   )
@@ -41,7 +42,7 @@ extension SettingsPresenter {
       return nil
     }
     var state = PairCodeState(
-      title: PairCodeWords.title,
+      title: SettingLabelWords.pairIPhoneOrIPad,
       tile: .empty,
       codeLabel: PairCodeWords.codeLabel,
       line: PairCodeWords.scan,

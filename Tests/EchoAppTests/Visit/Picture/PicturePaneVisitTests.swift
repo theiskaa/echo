@@ -1,5 +1,6 @@
 import AppKit
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestClock
@@ -59,7 +60,7 @@ final class PicturePaneVisitTests {
       preferences: preferences,
       pane: pane,
       dial: { _, _, _, _, _ throws(LinkError) in link },
-      signals: .cool,
+      signals: .coolMac,
       clock: clock,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )

@@ -223,7 +223,7 @@ enum MobilePresenter {
         device: (here.inHand.ownIcon ?? .iPad).symbol,
         title: asks ? MobileWords.clickAllow(name) : MobileWords.connectingTo(name),
         detail: asks ? MobileWords.sheetAsks(here) : nil,
-        waiting: MobileWords.waitingFor(name),
+        waiting: ViewerWords.waitingTitle(name),
         cancel: MobileWords.cancel
       )
     }
@@ -366,7 +366,7 @@ enum MobilePresenter {
     let onTailnet = found.filter { routes[$0.id] == .tailnet }
     let onNetwork = found.filter { routes[$0.id] != .tailnet }
     let groups = [
-      AddMacGroupState(title: MobileWords.nearby, macs: onNetwork),
+      AddMacGroupState(title: MacWords.onThisNetwork, macs: onNetwork),
       AddMacGroupState(title: MobileWords.onTailscale, macs: onTailnet),
     ]
     return groups.filter { !$0.macs.isEmpty }

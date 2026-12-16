@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// Setup's words.
@@ -23,7 +24,7 @@ enum SetupWords {
   static let openTailscale = String(localized: "Open Tailscale", comment: "Setup: opens the Tailscale app")
   static let network = String(localized: "Same network", comment: "Setup: a way of finding Macs")
   static let noneYet = String(
-    localized: "None yet. On the other Mac, open Echo and turn on Share this Mac.",
+    localized: "None yet. On the other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
     comment: "Setup: no Mac sharing on this network"
   )
   static let findingFootnote = String(

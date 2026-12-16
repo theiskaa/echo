@@ -1048,7 +1048,7 @@ struct MobilePresenterTests {
   func watchingBar() throws {
     let cards = KeyRowCards(left: [.escape], middle: [.command, .shift], right: [.more, .keyboard])
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"), rowCards: cards)
-    let bar = WatchingBarState(note: MobileWords.touchesStay, take: MobileWords.takeControl, cards: cards)
+    let bar = WatchingBarState(note: MobileWords.touchesStay, take: MenuBarWords.takeControl, cards: cards)
     #expect(try #require(shown.picture).watching == bar)
   }
 

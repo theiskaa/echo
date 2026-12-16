@@ -1,3 +1,4 @@
+import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
 import EchoUI

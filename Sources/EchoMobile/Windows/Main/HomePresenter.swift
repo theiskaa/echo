@@ -231,6 +231,6 @@ enum HomePresenter {
     guard standing.saysWhenOpened, let opened = facts.opened(mac) else {
       return nil
     }
-    return HomeWords.opened(opened, now: facts.now, calendar: facts.calendar)
+    return LastOpenedWords.short(opened, now: facts.now, calendar: facts.calendar)
   }
 }

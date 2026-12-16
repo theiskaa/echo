@@ -49,6 +49,12 @@ let package = Package(
       path: "Tests/EchoTestSupport",
       swiftSettings: tests
     ),
+    .target(
+      name: "EchoFrontTestSupport",
+      dependencies: ["EchoFront"],
+      path: "Tests/EchoFrontTestSupport",
+      swiftSettings: tests
+    ),
     .testTarget(
       name: "EchoWireTests",
       dependencies: ["EchoWire"],
@@ -82,6 +88,7 @@ let package = Package(
       name: "EchoMobileTests",
       dependencies: [
         "EchoMobile", "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestClock", "EchoTestSupport",
+        "EchoFrontTestSupport",
       ],
       swiftSettings: tests
     ),
@@ -89,7 +96,7 @@ let package = Package(
       name: "EchoAppTests",
       dependencies: [
         "EchoApp", "EchoFront", "EchoLink", "EchoHost", "EchoViewer", "EchoWire", "EchoUI",
-        "EchoTestClock", "EchoTestSupport",
+        "EchoTestClock", "EchoTestSupport", "EchoFrontTestSupport",
       ],
       swiftSettings: tests
     ),

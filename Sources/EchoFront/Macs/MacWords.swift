@@ -162,9 +162,9 @@ package enum MacWords {
     localized: "Yesterday",
     comment: "A Mac's page: beside Last opened, for a Mac last opened the day before"
   )
-  package static let openedTodayShort = String(
-    localized: "opened today",
-    comment: "A Mac's row: after its state and a dot, when it was last opened from this device"
+  package static let openedJustNow = String(
+    localized: "opened just now",
+    comment: "A Mac's row: after its state and a dot, when it was last opened from this device under a minute ago"
   )
   package static let openedYesterdayShort = String(
     localized: "opened yesterday",
@@ -175,6 +175,21 @@ package enum MacWords {
     String(
       localized: "Today at \(time)",
       comment: "A Mac's page: beside Last opened, for a Mac last opened today; the time is today's"
+    )
+  }
+
+  package static func opened(minutesAgo minutes: Int) -> String {
+    String(
+      localized: "opened \(minutes)\u{00A0}min ago",
+      comment: "A Mac's row: after its state and a dot, when it was last opened from this device, this many minutes ago"
+    )
+  }
+
+  package static func opened(hoursAgo hours: Int) -> String {
+    String(
+      localized: "opened \(hours)\u{00A0}h ago",
+      comment:
+        "A Mac's row: after its state and a dot, when it was last opened from this device, this many hours ago today"
     )
   }
 

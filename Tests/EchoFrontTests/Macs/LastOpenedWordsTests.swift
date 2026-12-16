@@ -61,9 +61,11 @@ struct LastOpenedWordsTests {
     #expect(value(hoursAgo: nil) == "Not yet")
   }
 
-  @Test("a row says it in two words")
+  @Test("a row says minutes and hours the same day, then the day, a number never parted from its unit")
   func shortWords() {
-    #expect(short(hoursAgo: 1) == "opened today")
+    #expect(short(hoursAgo: 20.0 / 3600) == "opened just now")
+    #expect(short(hoursAgo: 25.0 / 60) == "opened 25\u{00A0}min ago")
+    #expect(short(hoursAgo: 2 + 10.0 / 60) == "opened 2\u{00A0}h ago")
     #expect(short(hoursAgo: 24) == "opened yesterday")
     #expect(short(hoursAgo: 72) == "opened Tuesday")
     #expect(short(hoursAgo: 24 * 30) == "opened 4 Nov")

@@ -21,7 +21,7 @@ extension SettingsPresenter {
       editor: editing.map { MacEditorPresenter.state($0, target: .thisMac, here: .mac) },
       sharingTitle: SettingsWords.sharing,
       share: SwitchRowState(
-        title: SettingsWords.share,
+        title: SettingLabelWords.shareThisMac,
         detail: SettingsWords.shareDetail,
         isOn: facts.sharing,
         symbol: "rectangle.on.rectangle",

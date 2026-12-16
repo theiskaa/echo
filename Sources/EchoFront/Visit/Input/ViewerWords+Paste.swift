@@ -16,73 +16,58 @@ extension ViewerWords {
     guard here != .mac else {
       return pasteMissed(miss, on: mac)
     }
-    let phone = here == .iPhone
+    let device = here.named
     switch miss {
     case .nothing:
-      return phone
-        ? String(
-          localized: "Nothing copied on this iPhone to paste.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as no text is copied on the iPhone"
-        )
-        : String(
-          localized: "Nothing copied on this iPad to paste.",
-          comment: "Keys row: the tip when Paste sent nothing, as no text is copied on the iPad"
-        )
+      return String(
+        localized: "Nothing copied on \(device) to paste.",
+        comment: "Keys row: the tip when Paste sent nothing, as no text is copied; the device is named as \"this iPad\""
+      )
     case .notText:
-      return phone
-        ? String(
-          localized: "The copy on this iPhone isn't text, so Echo doesn't send it.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as what is copied is a picture or a file"
-        )
-        : String(
-          localized: "The copy on this iPad isn't text, so Echo doesn't send it.",
-          comment: "Keys row: the tip when Paste sent nothing, as what is copied is a picture or a file"
-        )
+      return String(
+        localized: "The copy on \(device) isn't text, so Echo doesn't send it.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as what is copied is a picture or a file; the device is named as \
+          "this iPad"
+          """
+      )
     case .marked:
-      return phone
-        ? String(
-          localized: "Its app marked the copy on this iPhone private, so Echo doesn't send it.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as the copy is a password or marked private"
-        )
-        : String(
-          localized: "Its app marked the copy on this iPad private, so Echo doesn't send it.",
-          comment: "Keys row: the tip when Paste sent nothing, as the copy is a password or marked private"
-        )
+      return String(
+        localized: "Its app marked the copy on \(device) private, so Echo doesn't send it.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as the copy is a password or marked private; the device is named \
+          as "this iPad"
+          """
+      )
     case .several:
-      return phone
-        ? String(
-          localized: "The copy on this iPhone holds several things. Copy one at a time.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as several items are copied at once"
-        )
-        : String(
-          localized: "The copy on this iPad holds several things. Copy one at a time.",
-          comment: "Keys row: the tip when Paste sent nothing, as several items are copied at once"
-        )
+      return String(
+        localized: "The copy on \(device) holds several things. Copy one at a time.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as several items are copied at once; the device is named as \
+          "this iPad"
+          """
+      )
     case .unreadable:
       return String(
         localized: "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo.",
         comment: "Keys row: the tip when Paste sent nothing, as reading the copy wasn't allowed"
       )
     case .tooLong:
-      return phone
-        ? String(
-          localized: "The copy on this iPhone is too long to send. Copy a smaller part.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as the copied text is over the limit"
-        )
-        : String(
-          localized: "The copy on this iPad is too long to send. Copy a smaller part.",
-          comment: "Keys row: the tip when Paste sent nothing, as the copied text is over the limit"
-        )
+      return String(
+        localized: "The copy on \(device) is too long to send. Copy a smaller part.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as the copied text is over the limit; the device is named as \
+          "this iPad"
+          """
+      )
     case .changed:
-      return phone
-        ? String(
-          localized: "The copy on this iPhone changed while Echo read it. Paste again.",
-          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as something new was copied during the read"
-        )
-        : String(
-          localized: "The copy on this iPad changed while Echo read it. Paste again.",
-          comment: "Keys row: the tip when Paste sent nothing, as something new was copied during the read"
-        )
+      return String(
+        localized: "The copy on \(device) changed while Echo read it. Paste again.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as something new was copied during the read; the device is named \
+          as "this iPad"
+          """
+      )
     }
   }
 

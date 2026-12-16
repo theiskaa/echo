@@ -134,7 +134,7 @@ extension MobilePresenterTests {
     picture.zoomMoves = true
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
-      take: MobileWords.takeControl,
+      take: MenuBarWords.takeControl,
       keys: "⌘ /",
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     )
@@ -211,7 +211,7 @@ extension MobilePresenterTests {
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
-      take: MobileWords.takeControl,
+      take: MenuBarWords.takeControl,
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     )
     #expect(shown.picture == picture)
@@ -239,7 +239,7 @@ extension MobilePresenterTests {
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
-      take: MobileWords.takeControl,
+      take: MenuBarWords.takeControl,
       keys: "⌘ /",
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     )
