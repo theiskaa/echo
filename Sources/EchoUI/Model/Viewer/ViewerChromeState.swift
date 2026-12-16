@@ -34,8 +34,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var actual: String
   /// Fit or 100%.
   public var scale: ViewerScale
-  /// Whether the zoom is between Fit and 100%, or past it, so the scale's choices show neither chosen; a Mac's never
-  /// is.
+  /// Whether the zoom is between Fit and 100%, or past it, so the scale's choices show neither chosen.
   public var between = false
   /// The scale's choice as drawn: none between the stops.
   public var shownScale: ViewerScale? {
