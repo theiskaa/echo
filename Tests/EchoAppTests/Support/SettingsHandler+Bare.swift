@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import Foundation
@@ -26,7 +27,7 @@ extension SettingsHandler {
           thisMac: thisMac,
           preferences: preferences,
           pane: pane,
-          signals: .cool,
+          signals: .coolMac,
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },

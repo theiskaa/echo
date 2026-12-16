@@ -1,34 +1,34 @@
 import EchoFront
-import EchoTestSupport
 
-@testable import EchoApp
-
-/// This Mac's signals as a test scripts them: each follow gives the reading as it stands, at once, then each reading
+/// A device's signals as a test scripts them: each follow gives the reading as it stands, at once, then each reading
 /// the test gives, until it stops; how often it was followed and stopped is counted.
 @MainActor
-final class SignalScript {
+package final class SignalScript {
   /// The reading as it stands, which a follow gives first.
-  private(set) var reading = SavingFacts()
+  package private(set) var reading = SavingFacts()
   /// How many times the signals were followed, and how many of those stopped.
-  private(set) var follows = 0
-  private(set) var stops = 0
+  package private(set) var follows = 0
+  package private(set) var stops = 0
   private var told: AsyncStream<SavingFacts>.Continuation?
 
+  /// A script whose reading is a cool device on battery and an unmetered network.
+  package init() {}
+
   /// Whether something follows the signals now.
-  var isFollowed: Bool {
+  package var isFollowed: Bool {
     follows > stops
   }
 
   /// The device says something new.
   ///
   /// - Parameter change: Changes the reading.
-  func say(_ change: (inout SavingFacts) -> Void) {
+  package func say(_ change: (inout SavingFacts) -> Void) {
     change(&reading)
     told?.yield(reading)
   }
 
   /// The signals.
-  var signals: DeviceSignals {
+  package var signals: DeviceSignals {
     DeviceSignals { [self] in
       follows += 1
       let (readings, tell) = AsyncStream<SavingFacts>.makeStream()

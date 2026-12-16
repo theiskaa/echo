@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestSupport
@@ -47,7 +48,7 @@ struct EchoControllerTests {
           thisMac: thisMac,
           preferences: preferences,
           pane: .bare(preferences),
-          signals: .cool,
+          signals: .coolMac,
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },

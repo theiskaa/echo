@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestSupport
@@ -60,7 +61,7 @@ final class ViewerControllerTests {
       preferences: preferences,
       pane: .bare(preferences),
       dial: { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
-      signals: .cool,
+      signals: .coolMac,
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }
