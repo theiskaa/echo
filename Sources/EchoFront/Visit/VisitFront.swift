@@ -1,6 +1,7 @@
 import EchoLink
 import EchoViewer
 import EchoWire
+import Foundation
 
 /// What a front end gives a visit: this device's key and paired Macs, what it reads of the person's choices, how a Mac
 /// is reached, its clipboard, where brought files arrive and what comes by itself, and the surface its picture shows
@@ -24,8 +25,8 @@ package struct VisitFront: Sendable {
   /// Makes a fresh reader of this device's clipboard for each input, so a copy one input sent is sent again by the
   /// next.
   package var clipboard: @MainActor @Sendable () -> ClipboardSeam
-  /// A folder for one visit's brought files, where they arrive and are kept.
-  package var arriving: @MainActor @Sendable () -> ArrivalFolder
+  /// A folder for one visit's brought files, where they arrive and are kept, given the name of the Mac they come from.
+  package var arriving: @MainActor @Sendable (_ mac: String) -> ArrivalFolder
   /// What the other Mac's copy brings here by itself after a let go, as this device takes it.
   package var bringAlone: BringAlone
   /// Where the picture shows.
@@ -43,6 +44,9 @@ package struct VisitFront: Sendable {
   package var tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)?
   /// The speaker the other Mac's sound plays on, once the person asks for it.
   package var soundOutput: SoundOutput
+  /// Opens the system's share sheet with files brought here and saved; nil, as on a Mac, where brought files go on the
+  /// clipboard and none are saved.
+  package var share: (@MainActor @Sendable ([URL]) -> Void)?
 
   /// Creates the front from its parts.
   ///
@@ -55,7 +59,7 @@ package struct VisitFront: Sendable {
   ///   - rule: When a dropped link is tried again.
   ///   - awake: What a visit keeps awake.
   ///   - clipboard: Makes each input's look at the clipboard.
-  ///   - arriving: Makes a folder for one visit's brought files.
+  ///   - arriving: Makes a folder for one visit's brought files, from the Mac's name.
   ///   - bringAlone: What comes here by itself.
   ///   - surface: Where the picture shows.
   ///   - present: Brings the window forward.
@@ -64,6 +68,7 @@ package struct VisitFront: Sendable {
   ///   - firstPicture: Given how long a visit took to its first picture; nil where nothing counts it.
   ///   - tailnetMacs: Keeps the Macs on a Mac's tailnet that it handed over; nil, as on a Mac, for none asked.
   ///   - soundOutput: The speaker the other Mac's sound plays on; none unless said, where nothing is ever heard.
+  ///   - share: Opens the share sheet with files saved here; none unless said.
   package init(
     identity: Identity,
     store: PairedMacsStore,
@@ -73,7 +78,7 @@ package struct VisitFront: Sendable {
     rule: ReconnectRule,
     awake: AwakeRule,
     clipboard: @escaping @MainActor @Sendable () -> ClipboardSeam,
-    arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
+    arriving: @escaping @MainActor @Sendable (_ mac: String) -> ArrivalFolder,
     bringAlone: BringAlone,
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
@@ -81,7 +86,8 @@ package struct VisitFront: Sendable {
     changed: @escaping @MainActor @Sendable () -> Void,
     firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?,
     tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
-    soundOutput: SoundOutput = .none
+    soundOutput: SoundOutput = .none,
+    share: (@MainActor @Sendable ([URL]) -> Void)? = nil
   ) {
     self.identity = identity
     self.store = store
@@ -100,5 +106,6 @@ package struct VisitFront: Sendable {
     self.firstPicture = firstPicture
     self.tailnetMacs = tailnetMacs
     self.soundOutput = soundOutput
+    self.share = share
   }
 }

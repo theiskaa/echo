@@ -13,7 +13,8 @@ extension Visit {
     }
     // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
     let owner = InputOwner()
-    let bringing = Bringing(folder: front.arriving(), alone: front.bringAlone) { [weak self] files, since, claim in
+    let mac = state.macs(front.facts()).name
+    let bringing = Bringing(folder: front.arriving(mac), alone: front.bringAlone) { [weak self] files, since, claim in
       await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
@@ -57,13 +58,16 @@ extension Visit {
         }
         self.session?.movesEnded()
       },
+      lettingGo: { [weak self] asked in
+        // The clipboard's count as each let go goes, which tells a copy made here after it, or between two.
+        guard let self, self.state.sends(input: made), let input = self.input else {
+          return
+        }
+        fetches.letGo(since: input.count, asked: asked)
+      },
       send: { [weak self] message in
         guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
           return
-        }
-        // The clipboard's count as each let go goes, which tells a copy made here after it, or between two.
-        if case .letGo = message, let input = self.input {
-          fetches.letGo(since: input.count)
         }
         self.session?.send(message)
       }
@@ -78,6 +82,12 @@ extension Visit {
     case .click(let click): click.down
     default: false
     }
+  }
+
+  /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
+  /// files and a picture alike, but for a picture larger than one is held.
+  package func bringCopied() {
+    input?.bring()
   }
 
   // The ended visit's files give way to fresh ones as it is opened again, its brought files kept until its last fetch

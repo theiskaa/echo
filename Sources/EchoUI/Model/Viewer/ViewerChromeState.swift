@@ -85,6 +85,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var statsLines: [StatsLine]
   /// Files going to the other Mac, or just gone; nil for none.
   public var transfer: CornerCardState?
+  /// What the card's action sends: Bring for files waiting, Share… for files saved here.
+  public var transferAction = ViewerEvent.bringFiles
   /// Whether files dragged over the picture would go there if let go: the picture's edge lights.
   public var dropping = false
   /// The mark beside the state while the device saves; nil while it saves nothing. A Mac's header draws none.

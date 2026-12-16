@@ -377,7 +377,7 @@ final class PicturePane: NSView {
     }
     drawn = (chrome, note, corner)
     card.show(chrome.transfer) { [weak self] in
-      self?.events.event(.bringFiles)
+      self?.events.event(chrome.transferAction)
     } cancel: { [weak self] in
       self?.events.event(.cancelTransfer)
     }

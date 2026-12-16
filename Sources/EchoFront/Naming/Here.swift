@@ -10,13 +10,6 @@ package enum Here: Equatable, Sendable {
   /// An iPhone, a Duo among them.
   case iPhone
 
-  /// Whether files brought from the other Mac can be kept here: on a Mac; an iPad or an iPhone has no place for them
-  /// yet, so files offered there are only told of, and the Mac's offer is left for another device to take. A picture
-  /// still comes, as it goes on the clipboard.
-  package var keepsFiles: Bool {
-    self == .mac
-  }
-
   /// The device's own icon where it is no Mac, which no Mac's icon is picked for; nil on a Mac, which picks its own.
   package var ownIcon: MacIcon? {
     switch self {

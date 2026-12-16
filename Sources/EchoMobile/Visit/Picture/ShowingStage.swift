@@ -2,6 +2,7 @@ import CoreGraphics
 import EchoFront
 import EchoUI
 import EchoWire
+import Foundation
 
 /// What the stage that shows a pane does for it (``StagePane``), written into the pane as one value as the stage is
 /// made. With no stage nothing is placed, a still spans nothing, and a zoom asked is the pane's to take.
@@ -22,4 +23,6 @@ struct ShowingStage {
   var followCaret: (CGRect) -> Void = { _ in }
   /// Receives the Mac's pointer's shape as it changes.
   var shapes: (PointerShape) -> Void = { _ in }
+  /// Opens the system's share sheet with files brought here and saved, over the stage.
+  var share: ([URL]) -> Void = { _ in }
 }

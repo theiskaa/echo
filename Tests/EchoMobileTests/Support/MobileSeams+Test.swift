@@ -4,11 +4,11 @@ import EchoViewer
 @testable import EchoMobile
 
 extension MobileSeams {
-  /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, a device up since zero, a cool
-  /// device on its own Wi-Fi unless the test scripts its signals, haptics as the test says, none unless it does, played
-  /// where the test hears them, Settings opening as the test records it, a camera that can't scan unless the test gives
-  /// one, version 1.0, build 7, and a path through a tunnel, which only the app's own search asks: a test gives its
-  /// search a tunnel of its own.
+  /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, nowhere for brought files, a
+  /// device up since zero, a cool device on its own Wi-Fi unless the test scripts its signals, haptics as the test
+  /// says, none unless it does, played where the test hears them, Settings opening as the test records it, a camera
+  /// that can't scan unless the test gives one, version 1.0, build 7, and a path through a tunnel, which only the app's
+  /// own search asks: a test gives its search a tunnel of its own.
   ///
   /// - Parameters:
   ///   - system: What the stage asks of the system.
@@ -22,6 +22,7 @@ extension MobileSeams {
   ///   - keyboardChanges: A keyboard being attached or going, as the test says.
   ///   - camera: The camera that scans a Mac's code.
   ///   - pasteboard: What was copied on this device; nothing unless the test copies something.
+  ///   - arrivals: Where brought files go; nowhere unless the test gives a folder of its own.
   /// - Returns: The seams.
   static func test(
     system: StageSystem = .inert,
@@ -34,11 +35,13 @@ extension MobileSeams {
     hardwareKeyboard: Bool = true,
     keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
     camera: ScanCamera = .none,
-    pasteboard: Pasteboard = .empty
+    pasteboard: Pasteboard = .empty,
+    arrivals: MobileArrivals = .refusing
   ) -> MobileSeams {
     MobileSeams(
       system: system,
       pasteboard: pasteboard,
+      arrivals: arrivals,
       clock: clock,
       uptime: { .zero },
       dial: dial,

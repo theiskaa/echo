@@ -1,5 +1,6 @@
 import EchoLink
 import EchoWire
+import Foundation
 
 /// Where the files the other Mac offered, copied or dragged out of the picture, have got to, for the window: waiting
 /// for Bring, coming, or how they came.
@@ -22,6 +23,9 @@ public struct FetchReport: Equatable, Sendable {
     case clipboardAway
     /// Dragged out of the picture, and put where the drop asked, all of it or some.
     case placed(DragPlacement)
+    /// Files came whole to a device that keeps them in a folder for them rather than on its clipboard, and stay there
+    /// until the person deletes them: each item saved, where it is now, which Share… hands over.
+    case saved([URL])
     /// Over.
     case ended(FileEnd)
 
@@ -43,6 +47,7 @@ public struct FetchReport: Equatable, Sendable {
       case .leftOffClipboard: "left off the clipboard"
       case .clipboardAway: "clipboard away"
       case .placed: "placed"
+      case .saved: "saved"
       case .ended(.landed(let landing)): "landed, \(landing.outcome)"
       case .ended(.refused(let refusal)): "refused, \(refusal)"
       case .ended(.failed(let failure)): "failed, \(failure)"
@@ -96,7 +101,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isOver: Bool {
     switch stage {
     case .asking, .getting, .paused: false
-    case .tooBig, .leftOffClipboard, .clipboardAway, .placed, .ended: true
+    case .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: true
     }
   }
 
@@ -104,7 +109,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isCancellable: Bool {
     switch stage {
     case .getting, .paused: true
-    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .placed, .ended: false
+    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: false
     }
   }
 }
