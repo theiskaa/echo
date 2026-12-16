@@ -27,8 +27,8 @@ struct UpdateInstall {
   /// Shows where the install stands.
   let show: (UpdatePhase) -> Void
 
-  /// Installs `staged` once Echo may. Each wait ends on a change to what it waits for, or when sharing said to ask
-  /// again.
+  /// Installs `staged` once Echo may. Each wait ends on a change to what it waits for, or once its time passes, as
+  /// when sharing said to ask again.
   ///
   /// - Parameters:
   ///   - staged: The verified copy.
