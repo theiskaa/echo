@@ -61,6 +61,27 @@ struct StageInputLandsTests {
     #expect(Array(sent.all.dropFirst(before)).first == told)
   }
 
+  @Test("a tap whose press landed nowhere clicked nothing, so the next tap near it soon after is a single click there")
+  func refusedTapCountsInNoRow() throws {
+    let (input, sent, lands) = Self.stage()
+    lands.record(false)
+    #expect(input.tap(Click.primary, at: landed, in: picture, time: .zero) == nil)
+    lands.record(true)
+    let near = CGPoint(x: landed.x + 15, y: landed.y)
+    #expect(input.tap(Click.primary, at: near, in: picture, time: .milliseconds(200)) != nil)
+    let (x, y) = StagePointer.position(near, in: picture)
+    let downs = sent.all.compactMap { message -> Click? in
+      guard case .click(let click) = message, click.down else {
+        return nil
+      }
+      return click
+    }
+    #expect(downs == [try #require(Click(button: Click.primary, down: true, count: 1, x: x, y: y))])
+    input.touchMode = .trackpad
+    lands.record(false)
+    #expect(input.tap(Click.primary, at: .zero, in: picture, time: .seconds(10)) == nil)
+  }
+
   @Test("a scroll whose beginning landed nowhere never coasts after the fingers lift")
   func refusedScrollNeverCoasts() {
     let (input, sent, lands) = Self.stage()

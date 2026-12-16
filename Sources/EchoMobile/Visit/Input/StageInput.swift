@@ -839,14 +839,18 @@ final class StageInput {
   /// lets go is noted as gone: after one that went nowhere, the Mac is told where the pointer is again before the next
   /// gesture acts there. A scroll's beginning counts as gone nowhere until it passes all of that, so one held back on
   /// the way never coasts.
-  func send(_ message: InputMessage?) {
+  ///
+  /// - Parameter message: The message; nil sends nothing.
+  /// - Returns: Whether it landed on the Mac.
+  @discardableResult
+  func send(_ message: InputMessage?) -> Bool {
     if let message, Self.beginsScroll(message) {
       scrollRefused = true
     }
     guard controlling, let message, practice.passes(message, practising: practising),
       let message = fence.admit(message)
     else {
-      return
+      return false
     }
     switch message {
     case .pointer: break
@@ -854,9 +858,10 @@ final class StageInput {
     }
     guard landed(message, went: visit?.input(message) == true) else {
       touch.pointerTold = false
-      return
+      return false
     }
     noted(message)
+    return true
   }
 
   // Whether a message is the fingers' scroll beginning.
