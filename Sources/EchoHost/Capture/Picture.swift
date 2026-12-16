@@ -48,6 +48,8 @@ actor Picture {
   // The listings waited on, by number, and how many were asked for.
   private var listingWaits: [UInt64: CheckedContinuation<Result<Listing, HostError>, Never>] = [:]
   private var listings: UInt64 = 0
+  /// How many filters in a row went unanswered, each retiring its stream; none since one was answered.
+  var filtersUnanswered = 0
   /// The filter update running: the stream it runs for, its task, the picture's own, and its end, which a stream
   /// settling waits for.
   var filterUpdate: (stream: UInt64?, task: Task<Void, Never>, done: Ending)?
@@ -57,6 +59,9 @@ actor Picture {
   static let startLasts = Duration.seconds(10)
   /// How long a stream's resize, filter or stop is waited for before the picture goes on without its answer.
   static let answerLasts = Duration.seconds(2)
+  /// How many filters in a row may go unanswered, each retiring its stream for a new one, before the picture stops
+  /// rather than start again and again.
+  static let unansweredFilters = 3
   /// How long a listing is waited for before it counts as failed: well past the tens of milliseconds one takes. Not
   /// measured on a Mac just woken, where the first may take longer.
   static let listingLasts = Duration.seconds(5)

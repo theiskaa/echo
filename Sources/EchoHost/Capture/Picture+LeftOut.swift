@@ -128,6 +128,7 @@ extension Picture {
           await retire(id, under: halts)
           return false
         }
+        filtersUnanswered = 0
         // A stream replaced while it took the filter says nothing for the one that replaced it.
         guard halts == life.halts, life.holds(id) else {
           return false
@@ -159,9 +160,17 @@ extension Picture {
 
   // A filter the stream didn't answer in time runs on, and may land after any newer one, so what the stream leaves
   // out is no longer known: the stream stops, as nothing of it may go, and the picture runs again on a new one, whose
-  // filter is made from a listing read as it starts. Never a retry on top of it.
+  // filter is made from a listing read as it starts. Never a retry on top of it. After ``unansweredFilters`` in a row,
+  // the picture stops instead, and the viewer is told, rather than start again and again.
   private func retire(_ id: UInt64, under halts: UInt32) async {
     guard halts == life.halts, life.holds(id) else {
+      return
+    }
+    filtersUnanswered += 1
+    guard filtersUnanswered < Self.unansweredFilters else {
+      filtersUnanswered = 0
+      Log.picture.error("Capture filters went unanswered \(Self.unansweredFilters) times in a row; the picture stops")
+      await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: false) }
       return
     }
     Log.picture.error("A capture filter went unanswered for \(Self.answerLasts); the picture starts again")

@@ -469,6 +469,42 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test("filters left unanswered stream after stream start the picture again only a few times, then stop it, told")
+  func unansweredFiltersStop() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    var restarts = ends.restarts.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.hide)
+    // The waits of each filter, and of each stop of a stream retired, in whatever order they come.
+    let deadlines = {
+      streams.asked.compactMap { event in
+        if case .waiting(.sleep, Picture.answerLasts, let gate) = event { gate } else { nil }
+      }
+    }
+    var hides: [FakeStreams.Gate] = []
+    for round in 1...Picture.unansweredFilters {
+      hidden.hide(round)
+      hides += [await streams.waiting(.hide)].compactMap(\.self)
+      await eventually { deadlines().count >= 2 * round - 1 }
+      for deadline in deadlines() {
+        deadline.open()
+      }
+      if round < Picture.unansweredFilters {
+        #expect(await restarts.next() != nil)
+        _ = try await picture.start(for: viewport)
+      }
+    }
+    #expect(await notices.next() == .pictureFailed)
+    await eventually { stops.count == Picture.unansweredFilters }
+    #expect(stops.count == Picture.unansweredFilters)
+    for hide in hides {
+      hide.open()
+    }
+    await picture.finish()
+  }
+
   @Test("an update whose stream was replaced while it set a filter lets a resize of the new one wait for it")
   func replacedWhileFiltering() async throws {
     let picture = picture()
