@@ -64,6 +64,7 @@ struct VisitStateSwitchTests {
     #expect(state.connected(watching).ask == nil)
     #expect(state.requested == first.id)
     #expect(state.displaySwitch?.display == first.id)
+    #expect(state.pendingSwitch?.ask == 2)
     #expect(!state.placesInput)
     // The window tells the first display's viewport, and its start settles the switch.
     state.toldViewport(3)

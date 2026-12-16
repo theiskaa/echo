@@ -97,9 +97,12 @@ struct HostSessionPictureTests {
     }
     #expect(places == [1, 1, 1, 2, 3])
     #expect(hands.places.withLock { $0 } == places)
-    // B goes: asked for again, capture picks A in its place, which is another place, though B was asked.
+    // B goes: asked for again, capture picks A in its place, which is another place, though B was asked; input is
+    // posted on A, the display captured.
     screen.picks.withLock { $0[2] = 1 }
     #expect(try await Self.place(of: asked[4], on: viewer) == 4)
+    #expect(hands.shown.withLock { $0 } == [2, 2, 2, 3, 2, 1])
+    #expect(hands.places.withLock { $0 } == [1, 1, 1, 2, 3, 4])
     let started = screen.started.withLock { $0 }
     #expect(started.allSatisfy { $0.ask == 0 })
     close()

@@ -50,6 +50,27 @@ final class InputPosterPlaceTests {
   }
 
   @Test(
+    "a press and a scroll aimed at a place gone go nowhere though the pointer is there, while a release still goes",
+    .enabled(if: hasDisplay)
+  )
+  func staleAtAKnownPoint() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(Self.display, place: 1)
+    poster.show(Self.other, place: 2)
+    poster.show(Self.display, place: 3)
+    poster.post(try Self.move(to: 100, 100, holding: []).placed(3))
+    poster.post(try Self.press(down: true, at: 1))
+    poster.post(Self.scroll(.began))
+    poster.post(try Self.press(down: true, at: 3))
+    poster.post(try Self.press(down: false, at: 1))
+    await settle(poster)
+    #expect(events.all == ["move", "down", "up"])
+    poster.finish()
+    await working
+  }
+
+  @Test(
     "a new size or part of the display shown keeps its place, so input aimed at it still goes",
     .enabled(if: hasDisplay)
   )
