@@ -11,9 +11,8 @@ extension HostService {
     let viewer: String
     // Its row among the paired Macs, when it was let in without asking.
     let known: PairedMac?
-    // What the person here chose as they let it in, when they were asked.
+    // What the person here chose as they let it in, when they were asked, and whether it was saved as they asked.
     let choice: Choice?
-    // Whether it was saved as they asked.
     let saved: Bool
     // How many times its key had been taken back here as it said hello.
     let revocations: Int

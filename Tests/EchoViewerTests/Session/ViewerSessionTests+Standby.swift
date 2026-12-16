@@ -222,6 +222,7 @@ extension ViewerSessionTests {
     let (standby, standbyHost, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let clock = ManualClock()
     let (session, dials) = try await heldStandby(viewer, standby, clock: clock)
+    // Unstructured: the test cancels the visit itself, as its owner would.
     let connecting = Task { await session.connect(to: "work", called: "work", expecting: hostKey) { _ in true } }
     try await host.welcome(as: "work")
     for _ in 0..<3 {

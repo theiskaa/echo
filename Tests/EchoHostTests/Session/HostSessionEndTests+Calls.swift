@@ -26,6 +26,7 @@ extension HostSessionEndTests {
     let screen = FakeScreen()
     let retired = Mutex(0)
     let (ended, end) = AsyncStream<Closing>.makeStream()
+    // Unstructured: the test cancels the session itself, as its owner would.
     let session = Task {
       _ = try? await HostSession.run(
         host,
