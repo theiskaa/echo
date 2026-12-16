@@ -83,6 +83,53 @@ extension FetchesTests {
     await nextServing.value
   }
 
+  @Test(
+    "a fetch taken up whose stream fails a moment before its connection ends is kept again, for the session after"
+  )
+  func resumedCutAgain() async throws {
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let clock = ManualClock()
+    let waitsForEnd = Told<Void>()
+    let pause: @Sendable (Duration) async throws -> Void = { duration in
+      if duration == Transfers.linkEnding {
+        waitsForEnd.record(())
+      }
+      try await clock.sleep(for: duration)
+    }
+    let fetches = Fetches(bringing: fake.bringing, pause: pause, elapsed: { .zero }, report: reports.record)
+    let (_, offer) = try await cut(fetches, reports)
+    let resume = FileResume(offer: offer)
+    // The second session: the shared Mac's stream fails before the connection is seen to end.
+    let (second, secondHost, closeSecond) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var secondStreams = secondHost.fileStreams()
+      .makeAsyncIterator()
+    let secondServing = Task { await fetches.serve(second, as: fetches.begin()) }
+    let failing = try #require(await secondStreams.next())
+    #expect(try await failing.next() == .resume(resume))
+    await failing.end()
+    await waitsForEnd.until { !waitsForEnd.all.isEmpty }
+    closeSecond()
+    secondServing.cancel()
+    await secondServing.value
+    guard case .paused(let taken, _) = reports.last??.stage else {
+      Issue.record("not waiting for the connection: \(String(describing: reports.last))")
+      return
+    }
+    #expect(taken == 100_000)
+    // The third session takes it up again.
+    let (third, thirdHost, closeThird) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var thirdStreams = thirdHost.fileStreams()
+      .makeAsyncIterator()
+    let thirdServing = Task { await fetches.serve(third, as: fetches.begin()) }
+    let resuming = try #require(await thirdStreams.next())
+    #expect(try await resuming.next() == .resume(resume))
+    await resuming.end()
+    closeThird()
+    thirdServing.cancel()
+    await thirdServing.value
+  }
+
   @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")
   func cancelledWaiting() async throws {
     let fake = FakeBringing()

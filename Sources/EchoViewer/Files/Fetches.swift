@@ -213,11 +213,11 @@ public actor Fetches {
       case .resume(let held):
         begin(held.wanted, from: held.partial.written)
         let ended = await transfer(held, on: link)
-        finish(held.wanted, ended, resumed: true, linkEnded: link.hasEnded)
+        finish(held.wanted, ended, resumed: true, linkEnded: await Self.ended(link, after: ended, pause: pause))
       case .fetch(let wanted):
         begin(wanted, from: 0)
         let ended = await transfer(wanted, on: link)
-        finish(wanted, ended, resumed: false, linkEnded: link.hasEnded)
+        finish(wanted, ended, resumed: false, linkEnded: await Self.ended(link, after: ended, pause: pause))
       case nil:
         _ = await waking.next(isolation: #isolation)
       }
@@ -229,6 +229,19 @@ public actor Fetches {
       }
     }
     settle()
+  }
+
+  // Whether the link went under a fetch its stream cut, given a moment to show it, as the connection's end follows its
+  // streams' failure only by a moment: a fetch taken up whose stream failed first would otherwise be thrown away.
+  private static func ended(
+    _ link: Link,
+    after stage: FetchReport.Stage,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async -> Bool {
+    guard case .paused = stage else {
+      return link.hasEnded
+    }
+    return await link.ends(within: Transfers.linkEnding, pause: pause)
   }
 
   private func begin(_ wanted: FetchWanted, from taken: UInt64) {
