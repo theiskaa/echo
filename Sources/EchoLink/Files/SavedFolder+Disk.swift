@@ -13,20 +13,28 @@ extension SavedFolder {
     save(items, in: folder, moving: .live)
   }
 
-  /// Moves items into the folder as ``save(_:in:)`` does, each move made by `moving`.
+  /// Moves items into the folder as ``save(_:in:)`` does, each move made by `moving`. Where the saved items are is
+  /// read from the folder held, once they moved: one moved or swapped for another meanwhile still says where they
+  /// are, and when that can't be told for sure, they are reported as not saved rather than at a place that may hold
+  /// something else.
   static func save(_ items: [URL], in folder: URL, moving: ExclusiveMove) -> [URL] {
     guard let held = held(folder) else {
       return items
     }
     defer { try? held.close() }
-    return items.map { item in
-      saved(item, into: held, at: folder, moving: moving) ?? item
+    let names = items.map { saved($0, into: held, moving: moving) }
+    guard names.contains(where: { $0 != nil }), let place = moving.place(held) else {
+      return items
     }
+    return zip(items, names)
+      .map { item, name in
+        name.map { place.appending(path: $0, directoryHint: .notDirectory) } ?? item
+      }
   }
 
-  // Moves one item in under the first of its names that is free. The name is taken in the same step as the move, so
-  // one made by another writer since is passed over for the next, and nothing there is ever replaced.
-  private static func saved(_ item: URL, into held: FileDescriptor, at folder: URL, moving: ExclusiveMove) -> URL? {
+  // Moves one item in under the first of its names that is free, and says which. The name is taken in the same step as
+  // the move, so one made by another writer since is passed over for the next, and nothing there is ever replaced.
+  private static func saved(_ item: URL, into held: FileDescriptor, moving: ExclusiveMove) -> String? {
     let name = item.lastPathComponent
     guard isPlain(name), let source = opened(item.deletingLastPathComponent(), [.directory, .closeOnExec]) else {
       return nil
@@ -36,7 +44,7 @@ extension SavedFolder {
       let candidate = number == 1 ? name : FreeName.numbered(name, number)
       switch moving.move(name, source, candidate, held) {
       case .moved:
-        return folder.appending(path: candidate, directoryHint: .notDirectory)
+        return candidate
       case .taken:
         continue
       case .failed:
