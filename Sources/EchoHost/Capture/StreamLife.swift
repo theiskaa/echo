@@ -36,6 +36,8 @@ struct StreamLife<Stream> {
   /// while the stream changed.
   private(set) var updating = false
   private(set) var owesUpdate = false
+  /// How many times the windows to leave out changed, as the picture heard them.
+  private(set) var changesHeard = 0
 
   /// What the picture leaves out now, for those waiting on a window: nil while no stream runs and none starts, as
   /// nothing of it can go then.
@@ -181,6 +183,7 @@ struct StreamLife<Stream> {
   /// - Returns: Whether the picture may run again, and whether an update starts now.
   mutating func windowsChanged(noneRequired: Bool) -> (restarts: Bool, updates: Bool) {
     let restarts = mayRestart(noneRequired: noneRequired)
+    changesHeard += 1
     owesUpdate = true
     let updates = !updating && !isChanging
     updating = updating || updates
@@ -221,6 +224,17 @@ struct StreamLife<Stream> {
     }
     owesUpdate = held != nil
     return mayRestart(noneRequired: noneRequired)
+  }
+
+  /// An update that ended unapplied, as the stream it ran for was replaced, goes on for the stream that replaced it
+  /// when that one settled meanwhile: no start or resize is left to apply what is owed, and nothing else would.
+  ///
+  /// - Parameter id: The stream the update ran for.
+  /// - Returns: Whether the update goes on, running from now.
+  mutating func takesOver(from id: UInt64?) -> Bool {
+    let goes = owesUpdate && !updating && !isChanging && held.map { $0.id != id } == true
+    updating = updating || goes
+    return goes
   }
 
   /// The filter couldn't be brought up to date, so the picture stops rather than show what it must leave out.

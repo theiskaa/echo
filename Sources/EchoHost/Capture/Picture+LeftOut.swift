@@ -27,6 +27,11 @@ extension Picture {
     life.owesUpdate
   }
 
+  /// How many times the windows to leave out changed, as the picture heard them, in whatever order they came.
+  var windowChanges: Int {
+    life.changesHeard
+  }
+
   /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none is
   /// left.
   var stoppedForWindow: Bool {
@@ -43,19 +48,30 @@ extension Picture {
     if restarts {
       mayRestart()
     }
-    guard updates else {
-      return
-    }
-    while change({ $0.takeOwed() }) {
-      guard await applyHidden() else {
+    var goes = updates
+    while goes {
+      let ranFor = life.held?.id
+      guard await applyOwed() else {
         // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
         if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
           mayRestart()
         }
-        return
+        goes = change { $0.takesOver(from: ranFor) }
+        continue
+      }
+      _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
+      return
+    }
+  }
+
+  // Applies the newest set for as long as one is owed: false once one couldn't be.
+  private func applyOwed() async -> Bool {
+    while change({ $0.takeOwed() }) {
+      guard await applyHidden() else {
+        return false
       }
     }
-    _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
+    return true
   }
 
   // Brings the stream's filter up to the windows hidden now, as ``FilterTries`` says how often. False when the

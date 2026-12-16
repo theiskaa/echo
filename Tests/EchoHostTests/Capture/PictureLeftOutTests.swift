@@ -318,6 +318,28 @@ struct PictureLeftOutTests {
     #expect(stops == [1, 2])
   }
 
+  @Test("a window hidden while an update for the display before still reads goes on to the new display's stream")
+  func updateAfterDisplaySwitch() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.list)
+    hidden.hide(7)
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    // A sheet opens on the new display while the update for the one before still owns the filter.
+    hidden.hide(8)
+    await eventually { await picture.owesUpdate }
+    listing?.open()
+    await eventually {
+      streams.asked.contains { event in
+        if case .hid(2, let windows) = event { windows.contains(8) } else { false }
+      }
+    }
+    #expect(await hidden.whenLeftOut(8))
+    await picture.finish()
+  }
+
   @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
   func givenUp() async throws {
     let picture = picture()
@@ -380,9 +402,11 @@ struct PictureLeftOutTests {
         .open()
     }
     let last = await streams.sleeping(FilterTries.lookEvery)
-    // The window goes during the last wait, which the update running owes, then gives up.
+    // The window goes during the last wait, which the update running owes, then gives up: heard as the third change,
+    // after it was hidden and required, whichever of those the picture heard first.
     hidden.unhide(42)
-    await eventually { await picture.owesUpdate }
+    await eventually { await picture.windowChanges == 3 }
+    #expect(await picture.owesUpdate)
     last?.open()
     #expect(await restarts.next() != nil)
     _ = await leftOut
