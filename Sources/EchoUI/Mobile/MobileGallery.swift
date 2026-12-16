@@ -39,6 +39,8 @@
     private let mode: (ViewerMode) -> Void
     // Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key does.
     private let keyboard: () -> Void
+    // Told what the keys row does, so a sample's keys can be watched.
+    private let keys: (KeyRowEvent) -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -109,6 +111,7 @@
     ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - keyboard: Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key asks.
+    ///   - keys: Told what the keys row does, so a sample's keys can be watched.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -133,6 +136,7 @@
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
       keyboard: @escaping () -> Void = {},
+      keys: @escaping (KeyRowEvent) -> Void = { _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
@@ -152,6 +156,7 @@
       self.ask = ask
       self.mode = mode
       self.keyboard = keyboard
+      self.keys = keys
       self.room = room
       self.width = width
       self.compact = compact
@@ -254,8 +259,11 @@
         }
       case .skipLesson:
         skip()
-      case .keys(.press(.keyboard)), .keys(.activate(.keyboard)):
-        keyboard()
+      case .keys(let key):
+        keys(key)
+        if key == .press(.keyboard) || key == .activate(.keyboard) {
+          keyboard()
+        }
         sample?.answer(event)
       default:
         sample?.answer(event)
