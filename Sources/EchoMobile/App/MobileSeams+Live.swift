@@ -6,14 +6,15 @@
   import UIKit
 
   extension MobileSeams {
-    /// The app's own: the system, the general pasteboard, the real clock, Echo's port at each Mac's address, the
-    /// device's own signals, its own haptics, as its hardware tells, played by UIKit, Echo's page in the system's
-    /// Settings, the hardware keyboards GameController sees come and go, the device's camera, the version and build in
-    /// the app's bundle, and the path's interfaces as Network first gives them, where a tunnel shows as one of type
-    /// `other`.
+    /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
+    /// Echo's port at each Mac's address, the device's own signals, its own haptics, as its hardware tells, played by
+    /// UIKit, Echo's page in the system's Settings, the hardware keyboards GameController sees come and go, the
+    /// device's camera, the version and build in the app's bundle, and the path's interfaces as Network first gives
+    /// them, where a tunnel shows as one of type `other`.
     static let live = MobileSeams(
       system: .live,
       pasteboard: .live,
+      arrivals: .live,
       clock: ContinuousClock(),
       uptime: { .seconds(ProcessInfo.processInfo.systemUptime) },
       dial: ViewerSession.dialDirectly,

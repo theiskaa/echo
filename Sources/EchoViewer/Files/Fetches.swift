@@ -83,10 +83,12 @@ public actor Fetches {
 
   /// This Mac let go of the other: an offer may follow.
   ///
-  /// - Parameter since: This Mac's clipboard's change count now, which tells a copy made here after.
-  public nonisolated func letGo(since: Int) {
+  /// - Parameters:
+  ///   - since: This Mac's clipboard's change count now, which tells a copy made here after.
+  ///   - asked: Whether the person asked for what the other Mac copied, which then comes without Bring.
+  public nonisolated func letGo(since: Int, asked: Bool = false) {
     let now = elapsed()
-    queue.withLock { $0.letGo(at: now, since: since) }
+    queue.withLock { $0.letGo(at: now, since: since, asked: asked) }
   }
 
   /// The other Mac offered what was copied there: fetched now, shown with Bring, or left, as ``BringRule`` says. One
@@ -238,7 +240,7 @@ public actor Fetches {
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
     Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
-    let (dropped, superseded) = queue.withLock {
+    let (dropped, superseded, cancelled) = queue.withLock {
       $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding)
     }
     dropped?.store.discard()
@@ -247,7 +249,8 @@ public actor Fetches {
     }
     // One a newer copy took the place of ends unseen: the newer one's card follows at once.
     if !superseded {
-      report(wanted.report(dropped == nil ? ended : .ended(.dropped)))
+      let shown: FetchReport.Stage = cancelled ? .ended(.failed(.cancelled)) : dropped == nil ? ended : .ended(.dropped)
+      report(wanted.report(shown))
     }
     settle()
   }

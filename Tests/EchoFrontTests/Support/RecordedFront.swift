@@ -154,7 +154,7 @@ final class RecordedFront {
       rule: ReconnectRule(),
       awake: awake,
       clipboard: { [clipboard] in clipboard.seam },
-      arriving: { [self] in arrives ? arrivalFolder : .refusing },
+      arriving: { [self] _ in arrives ? arrivalFolder : .refusing },
       bringAlone: .anything,
       surface: VisitSurface(
         renderer: { [self] in

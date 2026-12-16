@@ -34,6 +34,8 @@ public enum ViewerEvent: Equatable, Sendable {
   case cancelTransfer
   /// Asks for the files waiting, copied on the other Mac.
   case bringFiles
+  /// Opens the system's share sheet with the files brought here and saved, from the card that says where they are.
+  case shareFiles
   /// Plays the other Mac's sound here (true), or mutes it (false), as the speaker pressed offered.
   case wantSound(Bool)
 }

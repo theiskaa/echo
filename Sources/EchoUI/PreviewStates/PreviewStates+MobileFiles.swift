@@ -13,8 +13,8 @@
       mark: .going
     )
 
-    /// The files card while files copied on Studio wait for Bring, as they never come to a phone or a tablet by
-    /// themselves.
+    /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
+    /// person asks.
     static let mobileBring = CornerCardState(
       line: "Bring 3 items here?",
       detail: "18 MB on Studio",
@@ -29,12 +29,30 @@
       CornerCardState(line: "Copied from Studio to this \(SampleDevice.current.name)'s clipboard.", mark: .done)
     }
 
-    /// The files card as files copied on Studio are offered to a phone or a tablet, which can't keep them yet.
-    static var mobileNotKept: CornerCardState {
+    /// The files card while three items copied on Studio come, Bring pressed.
+    static let mobileComing = CornerCardState(
+      line: "Getting 3 items from Studio…",
+      progress: 0.4,
+      percent: "40%",
+      widestPercent: "100%",
+      cancel: "Cancel",
+      mark: .going
+    )
+
+    /// The files card once three items copied on Studio are saved in its folder in Files, with Share….
+    static let mobileSaved = CornerCardState(
+      line: "3 items are in Files › Echo › Studio.",
+      action: "Share…",
+      mark: .done
+    )
+
+    /// The files card when the files copied on Studio don't fit on the device, in the words of the device the samples
+    /// are made for.
+    static var mobileNoRoom: CornerCardState {
       CornerCardState(
-        line: "Files can't be saved on this \(SampleDevice.current.name) yet.",
-        cancel: "Close",
-        mark: .offered
+        line: "This \(SampleDevice.current.name) has no room for 18 MB. Nothing was brought.",
+        lineLimit: nil,
+        mark: .problem
       )
     }
 
@@ -46,14 +64,17 @@
     )
 
     /// Studio's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
-    /// ended, failed. The control note shows over the card while files go, as it may as control begins.
+    /// coming, saved with Share…, ended, failed, and failed for no room. The control note shows over the card while
+    /// files go, as it may as control begins.
     static var mobileFilesCards: [PreviewSample<MobilePictureState>] {
       [
         PreviewSample(name: "files-sending", state: mobileFiles(mobileSending, controlNote: true)),
         PreviewSample(name: "files-bring", state: mobileFiles(mobileBring)),
         PreviewSample(name: "files-copied", state: mobileFiles(mobileCopied)),
         PreviewSample(name: "files-failed", state: mobileFiles(mobileFailed)),
-        PreviewSample(name: "files-not-kept", state: mobileFiles(mobileNotKept)),
+        PreviewSample(name: "files-coming", state: mobileFiles(mobileComing)),
+        PreviewSample(name: "files-saved", state: mobileFiles(mobileSaved)),
+        PreviewSample(name: "files-no-room", state: mobileFiles(mobileNoRoom)),
       ]
     }
 
