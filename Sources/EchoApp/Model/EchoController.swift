@@ -29,10 +29,6 @@ final class EchoController {
   var directory: MacDirectory {
     search.directory
   }
-  /// The paired Macs once read, or nil while they are being read or can't be: none known is not none paired.
-  var knownMacs: [PairedMac]? {
-    macsKnown ? macs : nil
-  }
   /// Whether the last read of the paired Macs could say which they are.
   var macsKnown = false
   /// What went wrong last, until the person acts again.

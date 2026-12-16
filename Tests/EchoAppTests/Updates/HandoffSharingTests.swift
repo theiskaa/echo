@@ -29,6 +29,7 @@ struct HandoffSharingTests {
       sessions.sharing = true
       let sharing = HandoffSharing { sessions.sharing }
       let (opens, open) = AsyncStream<Void>.makeStream()
+      // Unstructured: the launch waits for the copy to open while the test changes sharing under it.
       let launching = Task {
         try await sharing.launch(transaction) { _ throws(UpdateFailure) in
           for await _ in opens {}
@@ -53,7 +54,6 @@ struct HandoffSharingTests {
       try await sharing.launch(transaction) { _ throws(UpdateFailure) in }
       #expect(transaction.handshake.expectedSharing == false)
       sessions.sharing = true
-      await Task.yield()
       #expect(transaction.handshake.acceptsLaunch)
     }
   }

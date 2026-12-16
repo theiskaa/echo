@@ -2,6 +2,11 @@ import EchoFront
 import EchoLink
 
 extension EchoController {
+  /// The paired Macs once read, or nil while they are being read or can't be: none known is not none paired.
+  var knownMacs: [PairedMac]? {
+    macsKnown ? macs : nil
+  }
+
   /// Stops letting a paired Mac in, and forgets it once it is paired neither way.
   ///
   /// - Parameter id: Its row.

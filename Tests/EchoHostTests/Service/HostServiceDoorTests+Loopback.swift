@@ -104,8 +104,8 @@
       #expect(try await Self.enter(as: home, port: port) == "work")
     }
 
-    // A viewer's dial and its side of getting in, as a Mac that knows this one unless said; the first dial waits for the
-    // listener.
+    // A viewer's dial and its side of getting in, as a Mac that knows this one unless said; the first dial waits for
+    // the listener.
     private static func enter(as viewer: Identity, port: UInt16, knowsMac: Bool = true) async throws -> String {
       let link = try await LinkDialer.dial(
         "127.0.0.1",

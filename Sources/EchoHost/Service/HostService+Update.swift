@@ -1,6 +1,32 @@
 import EchoLink
 
 extension HostService {
+  /// Closes the service for an app update if it is idle (``IdleRule``): no Mac is let in from then on, and sharing ends
+  /// with the app.
+  ///
+  /// - Returns: Whether it closed, or when to ask again.
+  public func closeIfIdle() async -> IdleAnswer {
+    let dropsHeld = await !drops.isEmpty
+    let fetchesHeld = await !fetches.isEmpty
+    // Read after the waits above, with nothing between the check and closing.
+    let busy = waiting != nil || exchanging != nil || current != nil || letIn > 0
+    let stopsEnd = stopped.values.max()
+      .map { $0 + Self.stopHolds }
+    let answer = IdleRule.answer(
+      busy: busy,
+      holding: dropsHeld || fetchesHeld,
+      lastEnded: lastEnded,
+      stopsEnd: stopsEnd,
+      now: elapsed()
+    )
+    if answer == .closed {
+      sharingStops = true
+      closedForUpdate = true
+      endInvites()
+    }
+    return answer
+  }
+
   /// A Mac connected: it is served, unless sharing closed for an app update, when it is turned away before a word.
   ///
   /// - Parameter link: The new link.
