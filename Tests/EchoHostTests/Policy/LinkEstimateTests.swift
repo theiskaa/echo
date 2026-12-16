@@ -565,4 +565,86 @@ struct LinkEstimateTests {
     }
     #expect(link.delivered == 50_000)
   }
+
+  // Whether frames held 60 ms after twelve on time leave room, once probes from `base` have swung by `by` over
+  // `count` probes and then `steady` more came on the path's own delay.
+  private static func roomAfter(probes count: UInt64, by: UInt64, steady: UInt64 = 0, base: UInt64 = path) -> Bool {
+    var link = LinkEstimate()
+    for index: UInt64 in 0..<count {
+      link.probed(oneWay: base &+ (index % 5 == 0 ? 0 : by), at: index * 250 * millisecond)
+    }
+    for index: UInt64 in count..<(count + steady) {
+      link.probed(oneWay: base, at: index * 250 * millisecond)
+    }
+    let start = (count + steady) * 250 * millisecond
+    for index: UInt64 in 0..<16 {
+      let sent = start + index * 16 * millisecond
+      let delay = index < 12 ? base : base &+ 60 * millisecond
+      link.add(frame(1_000, delay: delay, trip: 2 * path, ahead: 5_000), at: sent + 2 * path)
+    }
+    return link.hasRoom
+  }
+
+  @Test("the probes' swing is read once five have come, never from four")
+  func swingFromFive() {
+    #expect(!Self.roomAfter(probes: 4, by: 100 * Self.millisecond))
+    #expect(Self.roomAfter(probes: 5, by: 100 * Self.millisecond))
+  }
+
+  @Test("the probes' swing is read from the last twenty: older spikes fall out")
+  func swingRollsOver() {
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 12))
+    #expect(!Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 16))
+  }
+
+  @Test("the probes' swing is read from their differences, so it holds across delays that wrap around zero")
+  func swingAcrossWrap() {
+    let below = UInt64.max - 50 * Self.millisecond
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond, base: below))
+    #expect(!Self.roomAfter(probes: 20, by: 0, base: below))
+  }
+
+  @Test("rare probe spikes leave no swing; frequent ones, as Wi-Fi's, make one")
+  func swingSpikes() {
+    #expect(!Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 16))
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond))
+  }
+
+  @Test("a replayed run of probes, frames, holds and a stall paces the same at every step")
+  func replayed() {
+    var link = LinkEstimate()
+    // Each step's rate, room, probing and cuts, a run of equal steps as one entry with its count.
+    var trace: [(String, Int)] = []
+    func note() {
+      let step = "\(link.bytesPerSecond)/\(link.hasRoom ? 1 : 0)/\(link.isProbing ? 1 : 0)/\(link.cuts)"
+      if trace.last?.0 == step {
+        trace[trace.count - 1].1 += 1
+      } else {
+        trace.append((step, 1))
+      }
+    }
+    let base = UInt64.max - 30 * Self.millisecond
+    for step: UInt64 in 0..<60 {
+      let at = step * 40 * Self.millisecond
+      if step % 6 == 0 {
+        link.probed(oneWay: base &+ (step % 4 == 0 ? 0 : 40 * Self.millisecond), at: at)
+      }
+      if step == 30 {
+        link.blocked(at: at)
+      }
+      let held: UInt64 = step >= 20 && step < 28 ? 90 : step % 7 == 0 ? 25 : 0
+      let bytes = step % 15 == 0 ? 60_000 : 8_000 + Int(step) * 100
+      let delay = base &+ held * Self.millisecond
+      link.add(Self.frame(bytes, delay: delay, trip: 20 * Self.millisecond, ahead: 9_000), at: at)
+      note()
+    }
+    let runs = trace.map { "\($0.0)*\($0.1)" }
+    #expect(
+      runs == [
+        "800000/1/0/0*15", "824062/1/1/0*1", "827812/1/1/0*1", "831562/1/1/0*6", "554375/1/0/0*1", "498937/0/0/0*2",
+        "374202/0/0/1*2", "374202/1/0/1*1", "396765/1/0/1*3", "420689/1/0/1*3", "446055/1/0/1*3", "472950/1/0/1*3",
+        "501467/1/0/1*3", "531704/1/0/1*3", "563763/1/0/1*3", "597756/1/0/1*3", "613125/1/0/1*7",
+      ]
+    )
+  }
 }

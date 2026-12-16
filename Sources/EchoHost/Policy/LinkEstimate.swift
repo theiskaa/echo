@@ -86,9 +86,6 @@ struct LinkEstimate {
   private static let longestHold: UInt64 = 250_000_000
   // The least path delay is forgotten after ten seconds, so a path that moves (relayed to direct) is followed.
   private static let pathMemory: UInt64 = 10_000_000_000
-  // The path's swing is read from the last five seconds of probes, which it hears four times a second, as the round
-  // trip's.
-  private static let swingCount = 20
   // Late this long in a row is a slower path, not a queue.
   private static let lateFor: UInt64 = 1_000_000_000
   // A queue cuts the rate by a quarter, at most once in this long, roughly a round trip on a bad link.
@@ -140,8 +137,8 @@ struct LinkEstimate {
   // expires.
   private var quickestMeanwhile: UInt64?
   private var lateSince: UInt64?
-  // The last few seconds of probes' one-way delays, for how much the path swings by itself.
-  private var probeDelays: [UInt64] = []
+  // The last few seconds of probes' one-way delays, for how much the path swings by itself, as the round trip's.
+  private var probeDelays = ProbeHistory(.oneWay)
   // The probe under way: when it ends, and what was delivered as it began.
   private var probe: (until: UInt64, from: Int)?
   private var nextProbe: UInt64 = 0
@@ -215,13 +212,7 @@ struct LinkEstimate {
   // holds, about twice as much: judging a queue over that long left a modelled Wi-Fi whose rate fell tenfold up to
   // 2.7 s behind over sixteen runs, against 2.3 s, and 0.18 s at the median one to three seconds on, against 0.12 s.
   private var swing: UInt64 {
-    guard probeDelays.count >= Self.swingCount / 4, let first = probeDelays.first else {
-      return 0
-    }
-    let sorted =
-      probeDelays.map { Int64(bitPattern: $0 &- first) }
-      .sorted()
-    return UInt64(sorted[(sorted.count - 1) * 4 / 5] - sorted[0])
+    probeDelays.swing
   }
 
   /// One frame the viewer received.
@@ -298,10 +289,7 @@ struct LinkEstimate {
   ///   - oneWay: From when it left, on this Mac's clock, to when it arrived, on the viewer's.
   ///   - at: When it came back, in host time.
   mutating func probed(oneWay: UInt64, at: UInt64) {
-    probeDelays.append(oneWay)
-    if probeDelays.count > Self.swingCount {
-      probeDelays.removeFirst()
-    }
+    probeDelays.add(oneWay)
     _ = heard(oneWay, at: at)
   }
 
@@ -418,7 +406,7 @@ struct LinkEstimate {
     }
     // The least of the probes too: a path judged slower after a second of late frames may have kept some of their wire
     // time, as a rate believed too high takes too little off.
-    let path = probeDelays.reduce(quickest.delay) { Int64(bitPattern: $1 &- $0) < 0 ? $1 : $0 }
+    let path = probeDelays.samples.reduce(quickest.delay) { Int64(bitPattern: $1 &- $0) < 0 ? $1 : $0 }
     let beyond = Int64(bitPattern: frame.delay &- path)
     guard beyond > 0 else {
       return nil
