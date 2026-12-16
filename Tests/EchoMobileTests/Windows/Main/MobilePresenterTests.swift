@@ -11,7 +11,7 @@ import Testing
 
 @MainActor
 struct MobilePresenterTests {
-  private let studio = ListedMac(
+  let studio = ListedMac(
     id: "Studio.local",
     name: "Studio",
     address: "Studio.local",
@@ -22,11 +22,11 @@ struct MobilePresenterTests {
 
   private let studioKey = KeyHash(bytes: Data("Studio".utf8))
   // Studio's row, chosen.
-  private var chosen: Chosen {
+  var chosen: Chosen {
     .mac(choiceID: studio.choiceID)
   }
 
-  private let display = DisplayInfo(
+  let display = DisplayInfo(
     id: 1,
     name: "",
     pixelWidth: 3456,
@@ -127,7 +127,7 @@ struct MobilePresenterTests {
 
   // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
   // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
-  private func visit(
+  func visit(
     _ phase: VisitPhase,
     serial: Int = 1,
     onStage: Bool? = nil,
@@ -184,7 +184,7 @@ struct MobilePresenterTests {
   }
 
   // What Studio shows once it let the visit in and its picture has drawn.
-  private var watching: Watching {
+  var watching: Watching {
     var watching = Watching(name: "Studio")
     watching.display = display
     watching.pictureShown = true
