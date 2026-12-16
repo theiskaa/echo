@@ -110,7 +110,9 @@ struct FrameSchedule {
   }
 
   /// Starts over for a new stream: its first frame decodes alone and no frame of the old one counts, but what was
-  /// learned of the link and of what frames cost holds, so the new picture starts at the quality the link allows.
+  /// learned of the link and of what frames cost holds, so the new picture starts at the quality the link allows. A
+  /// picture kept for the next session stays held, as a start the session before began may end after it was kept: its
+  /// first frame waits for that session, which then gets it as a key frame.
   ///
   /// - Parameter pixels: The new picture's size in pixels.
   mutating func restart(pixels: Int) {
@@ -120,6 +122,7 @@ struct FrameSchedule {
     next.quality = quality
     next.gap = gap
     next.lastStep = lastStep
+    next.held = held
     self = next
   }
 

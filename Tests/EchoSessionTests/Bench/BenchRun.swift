@@ -274,7 +274,7 @@
         blocked: { picture.hear(.blocked(at: $0)) },
         sideSent: { picture.hear(.sideSent($0, at: $1)) },
         keyFrame: { picture.hear(.keyFrame($0)) },
-        cap: { picture.hear(.cap($0)) },
+        cap: { [frames = streams.frames] in picture.hear(.cap($0, from: ObjectIdentifier(frames))) },
         finish: { await picture.finish() },
         frames: streams.frames,
         notices: streams.notices,

@@ -8,16 +8,16 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct PictureStreamTests {
-  private let viewport = Viewport(display: 1, width: 64, height: 48)
-  private let streams = FakeStreams()
+  let viewport = Viewport(display: 1, width: 64, height: 48)
+  let streams = FakeStreams()
   private let hidden = HiddenWindows(pause: ManualClock.never)
 
-  private func picture() -> Picture {
+  func picture() -> Picture {
     Picture(hiding: hidden, showingPointer: false, streaming: streams.streaming)
   }
 
   // The frame a capture brings, acknowledged as a viewer would.
-  private func frame(
+  func frame(
     of picture: Picture,
     from stream: Int,
     width: Int = FakeStreams.side.width,

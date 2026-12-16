@@ -83,6 +83,11 @@ actor Picture {
     return (frames, notices, restarts)
   }
 
+  /// The session the picture's ends go to now, by its frames; nil while none, as once the picture was kept.
+  nonisolated var attached: ObjectIdentifier? {
+    outputs.withLock { $0.map { ObjectIdentifier($0.frames) } }
+  }
+
   /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
   /// on the capture queue. Events are dealt with in the order they were handed over.
   ///

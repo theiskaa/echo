@@ -17,9 +17,10 @@ extension Picture {
     case sideSent(Int, at: UInt64)
     /// The next frame of this generation decodes alone; a request about an older one is ignored.
     case keyFrame(UInt32)
-    /// The viewer asks for at most this many new pictures a second, from now on; a kept picture's next session starts
-    /// at 60.
-    case cap(FrameCap)
+    /// The viewer asks for at most this many new pictures a second, from now on, through the frames of the session
+    /// that heard it: one heard by a session the picture was kept from, dealt with only after, is dropped, so a kept
+    /// picture's next session starts at 60.
+    case cap(FrameCap, from: ObjectIdentifier)
     /// The session passed a frame on to the link: the next may be made.
     case passedOn
   }
@@ -49,8 +50,10 @@ extension Picture {
         return
       }
       line.schedule.requestKeyFrame()
-    case .cap(let cap):
-      line.schedule.cap(cap)
+    case .cap(let cap, let session):
+      if attached == session {
+        line.schedule.cap(cap)
+      }
     case .passedOn:
       break
     }
