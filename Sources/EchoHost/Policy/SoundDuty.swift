@@ -4,7 +4,8 @@ import EchoWire
 /// order: a setup no longer admitted, or whose capture or sending failed, stops first; then an ask waiting for the
 /// person here is settled once they answered, or it ended or was replaced; then the newest ask not yet taken up is
 /// taken up, once the lock is read for one that asks for sound, or passed over when it only carries on a press over
-/// for good; then a ready that names the setup waiting starts its capture. The owner reads the news afresh after each, as anything may come while it acts.
+/// for good; then a ready that names the setup waiting starts its capture. The owner reads the news afresh after
+/// each, as anything may come while it acts.
 enum SoundDuty: Equatable {
   /// What the owner serves: the ask it answers, its setup's epoch, and whether its capture started.
   struct Served: Equatable {
