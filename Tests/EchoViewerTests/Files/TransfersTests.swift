@@ -23,6 +23,15 @@ struct TransfersTests {
     ])
   }
 
+  // A pause in which the sender's wait for the shared Mac to end its side never runs out, and every shorter one is
+  // over at once: a wait given up at once would close the stream while the shared Mac's end here still reads it, as
+  // the sender's last word or a cancel, and its reads would fail with the connection.
+  static let graceHeld: @Sendable (Duration) async throws -> Void = { duration in
+    if duration >= FileGrace.lingering {
+      try await ManualClock.never(duration)
+    }
+  }
+
   // Takes one transfer on the shared Mac's end: accepts it, gives credit back as it reads, and says it was saved, or
   // what else became of it, once `before` returns.
   static func land(
@@ -103,7 +112,7 @@ struct TransfersTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let tree = Self.tree()
     let reports = Told<TransferReport>()
-    let transfers = Transfers(source: tree.source, pause: { _ in }, report: { reports.record($0) })
+    let transfers = Transfers(source: tree.source, pause: Self.graceHeld, report: { reports.record($0) })
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
@@ -165,14 +174,7 @@ struct TransfersTests {
   func cancelling() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let reports = Told<TransferReport>()
-    // The sender's wait for the shared Mac to end its side never runs out: given up at once, the stream would close
-    // before the shared Mac's end here reads the cancel.
-    let pause: @Sendable (Duration) async throws -> Void = { duration in
-      if duration >= .seconds(1) {
-        try await ManualClock.never(duration)
-      }
-    }
-    let transfers = Transfers(source: Self.tree().source, pause: pause, report: { reports.record($0) })
+    let transfers = Transfers(source: Self.tree().source, pause: Self.graceHeld, report: { reports.record($0) })
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }

@@ -1,8 +1,9 @@
 import Synchronization
 
 /// The first of several outcomes, handed to one waiter: whichever comes first wins, the rest are ignored, and the
-/// waiter never waits for the losers to stop. Settling before the waiter arrives is kept for it. A class, as its
-/// `Mutex` can't be copied, and not an actor, as a cancellation handler settles it and can't wait to.
+/// waiter never waits for the losers to stop. Settling before the waiter arrives is kept for it, and only until it is
+/// handed over: the losers still hold the race as they stop, and nothing the winner made may live on in them. A class,
+/// as its `Mutex` can't be copied, and not an actor, as a cancellation handler settles it and can't wait to.
 final class Race<Value: Sendable>: Sendable {
   private struct State {
     var waiting: CheckedContinuation<Value, Never>?
@@ -18,7 +19,7 @@ final class Race<Value: Sendable>: Sendable {
   /// - Parameter waiting: Resumed once, with the first outcome.
   func wait(_ waiting: CheckedContinuation<Value, Never>) {
     let settled = state.withLock { state -> Value? in
-      guard let settled = state.settled else {
+      guard let settled = state.settled.take() else {
         state.waiting = waiting
         return nil
       }
@@ -56,7 +57,8 @@ final class Race<Value: Sendable>: Sendable {
         return nil
       }
       state.done = true
-      state.settled = value
+      // Kept only for a waiter still to come.
+      state.settled = state.waiting == nil ? value : nil
       defer {
         state.waiting = nil
         state.losers = []

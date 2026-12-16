@@ -284,7 +284,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     guard let mainController, let container else {
       return
     }
-    let window = main ?? MainWindow(controller: mainController, pane: container.pane, updates: container.updates)
+    let window =
+      main
+      ?? MainWindow(
+        controller: mainController,
+        pane: container.pane,
+        updates: container.updates,
+        refreshes: .live,
+        reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+      )
     main = window
     window.present()
     // Not as a visit brings the window forward: a card nobody asked for would sit over the other Mac's picture.

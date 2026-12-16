@@ -3,12 +3,16 @@ import EchoWire
 
 /// The main window's own frames, kept in this one place: the frame from before a visit's picture grew it, given back
 /// as the visit ends; the frame it is moving to, so a frame taken meanwhile is where it comes to rest, never one half
-/// way; and the frame it goes to out of full screen, with the display that frame was chosen for.
+/// way, with the journey that set off for it; and the frame it goes to out of full screen, with the display that frame
+/// was chosen for.
 struct WindowFrames: Equatable {
   /// The frame from before a visit's picture grew the window.
   private(set) var beforeVisit: CGRect?
   /// The frame the window is moving to, while it moves.
   private(set) var moving: CGRect?
+  /// The journey to `moving`: each move sets off on a new one, so the end of one taken over, even to the same frame,
+  /// can't end the one that took over.
+  private(set) var journey = 0
   /// The frame the window goes to out of full screen, from will-exit to landing (``WindowHome``).
   private(set) var exitFrame: CGRect?
   // The display that frame was chosen for.
@@ -30,6 +34,7 @@ struct WindowFrames: Equatable {
   mutating func grow(from frame: CGRect, to target: CGRect) {
     beforeVisit = beforeVisit ?? resting(frame)
     moving = target
+    journey += 1
   }
 
   /// The visit ended: the frame from before it, while that lies whole on the screen, is where the window goes back to.
@@ -46,14 +51,15 @@ struct WindowFrames: Equatable {
       return nil
     }
     moving = before
+    journey += 1
     return before
   }
 
-  /// The window reached `target`.
+  /// The window's move on `journey` ended, there or taken over; only the latest journey's end means it rests.
   ///
-  /// - Parameter target: The frame it moved to.
-  mutating func arrive(at target: CGRect) {
-    if moving == target {
+  /// - Parameter journey: The journey the move set off on.
+  mutating func arrive(from journey: Int) {
+    if journey == self.journey {
       moving = nil
     }
   }

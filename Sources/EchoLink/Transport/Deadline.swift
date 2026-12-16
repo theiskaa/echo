@@ -24,7 +24,8 @@ func withDeadline<Value: Sendable>(
 
 /// Runs `work`, failing with `failure` if it takes longer than `limit`, at once with the first error `early` gives,
 /// or with `cancelled` when the caller is cancelled. Whichever comes second is cancelled and not waited for, so a
-/// deadline returns on time even when the work is slow to stop, or can't.
+/// deadline returns on time even when the work is slow to stop, or can't. Work that wins is waited for to its end, a
+/// moment after it settled the race, so nothing it held, nor its value, lives on in a task once this returns.
 ///
 /// - Parameters:
 ///   - limit: The longest wait.
@@ -45,42 +46,57 @@ public func withDeadline<Value: Sendable, Failure: Error>(
   lost: @escaping @Sendable (Value) -> Void = { _ in },
   _ work: @escaping @Sendable () async throws(Failure) -> Value
 ) async throws(Failure) -> Value {
-  let race = Race<Result<Value, Failure>>()
+  let race = Race<DeadlineOutcome<Value, Failure>>()
+  // The handler is in place before anything starts, so a caller cancelled already settles the race first.
   let outcome = await withTaskCancellationHandler {
-    await withCheckedContinuation { (waiting: CheckedContinuation<Result<Value, Failure>, Never>) in
-      race.wait(waiting)
-      // Unstructured: the work and the timer run on their own, so the first to finish settles the race at once.
-      let working = Task {
-        do throws(Failure) {
-          let value = try await work()
-          if !race.settle(.success(value)) {
-            lost(value)
-          }
-        } catch {
-          race.settle(.failure(error))
+    guard !Task.isCancelled else {
+      return DeadlineOutcome<Value, Failure>.ended(cancelled)
+    }
+    // Unstructured: the work and the timer run on their own, so the first to finish settles the race at once; the
+    // race cancels both as it settles.
+    let working = Task {
+      do throws(Failure) {
+        let value = try await work()
+        if !race.settle(.worked(.success(value))) {
+          lost(value)
         }
-      }
-      // Unstructured: the timer, as above.
-      let timing = Task {
-        if (try? await pause(limit)) != nil {
-          race.settle(.failure(failure))
-        }
-      }
-      // Unstructured: the early ending, as above.
-      let ending = Task {
-        for await error in early {
-          race.settle(.failure(error))
-          return
-        }
-      }
-      race.onSettle {
-        working.cancel()
-        timing.cancel()
-        ending.cancel()
+      } catch {
+        race.settle(.worked(.failure(error)))
       }
     }
+    // Unstructured: the timer, as above.
+    let timing = Task {
+      if (try? await pause(limit)) != nil {
+        race.settle(.ended(failure))
+      }
+    }
+    // Unstructured: the early ending, as above.
+    let ending = Task {
+      for await error in early {
+        race.settle(.ended(error))
+        return
+      }
+    }
+    race.onSettle {
+      working.cancel()
+      timing.cancel()
+      ending.cancel()
+    }
+    let outcome = await withCheckedContinuation {
+      (waiting: CheckedContinuation<DeadlineOutcome<Value, Failure>, Never>) in
+      race.wait(waiting)
+    }
+    if case .worked = outcome {
+      await working.value
+    }
+    return outcome
   } onCancel: {
-    race.settle(.failure(cancelled))
+    race.settle(.ended(cancelled))
   }
-  return try outcome.get()
+  switch outcome {
+  case .worked(let result):
+    return try result.get()
+  case .ended(let error):
+    throw error
+  }
 }

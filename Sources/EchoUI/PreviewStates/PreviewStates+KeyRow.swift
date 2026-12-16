@@ -42,6 +42,16 @@
       return row
     }
 
+    /// The person's longest shortcut, four modifiers and F12, among the usual keys, whose word is the widest a key
+    /// shows.
+    static var keyRowLongShortcut: KeyRowState {
+      var row = keyRow
+      let shortcut = KeyRowKey.shortcut("preview")
+      row.caps.append(KeyRowCap(key: shortcut, face: .word("⌃⌥⇧⌘F12"), name: "Long", value: "⌃⌥⇧⌘F12"))
+      row.middle.insert(shortcut, at: 1)
+      return row
+    }
+
     /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
     static var keyRowHardware: KeyRowState {
       var row = keyRow

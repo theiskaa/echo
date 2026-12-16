@@ -15,8 +15,10 @@ struct KeyRowKeyFace: View {
   let cap: KeyRowCap
   /// Its width: a key's cell.
   let width: CGFloat
-  /// Its height: a key's.
+  /// Its height: a key's, or a line's of the rail, which can be shorter.
   let height: CGFloat
+  /// A key's height where its line is shorter, as on the rail, which its highlight and word keep where they fit.
+  var full: CGFloat?
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
@@ -105,9 +107,9 @@ struct KeyRowKeyFace: View {
       .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn, circle: circle)
   }
 
-  // The round highlight's width: as the key's height grows, so does it.
+  // The round highlight's width: as the key's height grows, so does it; a key's own in a shorter line that holds it.
   private var circle: CGFloat {
-    KeyRowFit.highlight(key: height)
+    KeyRowFit.highlight(key: full ?? height, line: height)
   }
 
   // Where the device's slide meets the key, on ⌘ alone.

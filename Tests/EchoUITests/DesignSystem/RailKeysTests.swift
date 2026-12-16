@@ -77,4 +77,22 @@ struct RailKeysTests {
     #expect(RailKeys.cards(left: [], middle: middle, right: [.more, .arrows], side: .leading).tools == [.arrows])
     #expect(RailKeys.cards(left: [], middle: middle, right: [.more, .keyboard], side: .leading).tools == [.keyboard])
   }
+
+  @Test("each page fills its own lines: the person's seven keys four, the left card's key and two favorites two")
+  func filledLines() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .macCommand(.copy), .allKeys]
+    let cards = RailKeys.cards(left: left, middle: middle, shortcuts: shortcuts, right: right, side: .leading)
+    #expect(cards.filled(swapped: false) == 4)
+    #expect(cards.filled(swapped: true) == 2)
+  }
+
+  @Test("a page swapped in rests where it last did, never past its last line with keys, and at the top the first time")
+  func pageStart() {
+    let fit = RailLines(line: KeyRowLayout.cell, shown: 1)
+    #expect(fit.start(after: 3, filled: 4) == 3)
+    #expect(fit.start(after: 3, filled: 2) == 1)
+    #expect(fit.start(after: nil, filled: 2) == 0)
+    let whole = RailLines(line: KeyRowLayout.key)
+    #expect(whole.start(after: 3, filled: 4) == 0)
+  }
 }

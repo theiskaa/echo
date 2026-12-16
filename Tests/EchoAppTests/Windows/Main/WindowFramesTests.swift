@@ -32,7 +32,7 @@ struct WindowFramesTests {
     frames.grow(from: window, to: grown)
     #expect(frames.beforeVisit == window)
     #expect(frames.resting(CGRect(x: 210, y: 170, width: 1080, height: 650)) == grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     frames.grow(from: grown, to: CGRect(x: 0, y: 0, width: 1512, height: 449))
     #expect(frames.beforeVisit == window)
   }
@@ -41,7 +41,7 @@ struct WindowFramesTests {
   func goBack() {
     var frames = WindowFrames()
     frames.grow(from: window, to: grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     #expect(frames.goBack(within: visible) == window)
     #expect(frames.goBack(within: visible) == nil)
   }
@@ -58,7 +58,7 @@ struct WindowFramesTests {
   func newVisitWhileGoingBack() {
     var frames = WindowFrames()
     frames.grow(from: window, to: grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     _ = frames.goBack(within: visible)
     frames.grow(from: CGRect(x: 210, y: 170, width: 1080, height: 650), to: grown)
     #expect(frames.beforeVisit == window)
@@ -76,7 +76,7 @@ struct WindowFramesTests {
   func refusedExit() {
     var frames = WindowFrames()
     frames.grow(from: CGRect(x: 100, y: 100, width: 800, height: 600), to: grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     let first = frames.chooseExitFrame(given: grown, visible: visible, display: display, hasVisit: true)
     let second = frames.chooseExitFrame(given: grown, visible: visible, display: display, hasVisit: true)
     #expect(first == second)
@@ -110,7 +110,7 @@ struct WindowFramesTests {
   func endedInFullScreen() {
     var frames = WindowFrames()
     frames.grow(from: window, to: grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     let home = frames.chooseExitFrame(given: grown, visible: visible, display: nil, hasVisit: false)
     #expect(home == window)
     #expect(frames.land(isFullScreen: false, display: nil, hasVisit: false) == .stay)
@@ -121,9 +121,22 @@ struct WindowFramesTests {
   func refusedExitKeepsBeforeVisit() {
     var frames = WindowFrames()
     frames.grow(from: window, to: grown)
-    frames.arrive(at: grown)
+    frames.arrive(from: frames.journey)
     _ = frames.chooseExitFrame(given: grown, visible: visible, display: nil, hasVisit: false)
     #expect(frames.land(isFullScreen: true, display: nil, hasVisit: false) == .stay)
     #expect(frames.beforeVisit == window)
+  }
+
+  @Test("a move taken over by one to the same frame ends without ending it: the window still rests where both go")
+  func sameFrameTakenOver() {
+    var frames = WindowFrames()
+    frames.grow(from: window, to: grown)
+    let first = frames.journey
+    frames.grow(from: CGRect(x: 210, y: 170, width: 1080, height: 650), to: grown)
+    frames.arrive(from: first)
+    let halfway = CGRect(x: 220, y: 190, width: 1060, height: 610)
+    #expect(frames.resting(halfway) == grown)
+    frames.arrive(from: frames.journey)
+    #expect(frames.resting(halfway) == halfway)
   }
 }

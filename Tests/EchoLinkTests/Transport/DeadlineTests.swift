@@ -1,3 +1,4 @@
+import Dispatch
 import EchoTestClock
 import EchoTestSupport
 import Synchronization
@@ -71,5 +72,79 @@ struct DeadlineTests {
     end.yield(.otherKey("work"))
     let outcome = await result
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
+  }
+
+  // Something work holds, that says nothing but whether it is still held.
+  private final class Held: Sendable {}
+
+  @Test("work that wins holds nothing once the deadline returns, neither what it held nor its value")
+  func winnerLetGo() async throws {
+    weak var heldGone: Held?
+    weak var valueGone: Held?
+    do {
+      let held = Held()
+      heldGone = held
+      let value = try await withDeadline(.seconds(5), failure: LinkError.closed, pause: ManualClock.never) {
+        () async throws(LinkError) -> Held in
+        _ = held
+        return Held()
+      }
+      valueGone = value
+    }
+    #expect(heldGone == nil)
+    #expect(valueGone == nil)
+  }
+
+  @Test("a caller cancelled before it waits is cancelled, even by work that would be done at once")
+  func cancelledBefore() async {
+    // Unstructured: a caller of its own, which cancels itself before it waits.
+    let dialling = Task { () -> Result<Int, LinkError> in
+      withUnsafeCurrentTask { $0?.cancel() }
+      return await Result { () async throws(LinkError) -> Int in
+        try await withDeadline(.seconds(5), failure: .unreachable("work"), pause: ManualClock.never) {
+          () async throws(LinkError) in 1
+        }
+      }
+    }
+    let outcome = await dialling.value
+    #expect(throws: LinkError.closed) { try outcome.get() }
+  }
+
+  @Test("work that wins is returned only once its task has stopped the timer that lost, however long that takes")
+  func joinsWinner() async throws {
+    // Shut until the test opens it: the timer's stopping, which the winning task does after it settled the race.
+    let stopping = DispatchSemaphore(value: 0)
+    let stopped = Mutex(false)
+    let returned = Mutex(false)
+    let (timing, timerSet) = AsyncStream<Void>.makeStream()
+    let (cleaning, inStopping) = AsyncStream<Void>.makeStream()
+    let pause: @Sendable (Duration) async throws -> Void = { limit in
+      try await withTaskCancellationHandler {
+        timerSet.yield()
+        try await ManualClock.never(limit)
+      } onCancel: {
+        inStopping.yield()
+        stopping.wait()
+        stopped.withLock { $0 = true }
+      }
+    }
+    async let result = Result { () async throws(LinkError) -> Bool in
+      _ = try await withDeadline(.seconds(5), failure: LinkError.closed, pause: pause) {
+        () async throws(LinkError) -> Int in
+        for await _ in timing {
+          break
+        }
+        return 1
+      }
+      returned.withLock { $0 = true }
+      return stopped.withLock { $0 }
+    }
+    for await _ in cleaning {
+      break
+    }
+    #expect(!returned.withLock { $0 })
+    stopping.signal()
+    let stoppedFirst = try await result.get()
+    #expect(stoppedFirst)
   }
 }
