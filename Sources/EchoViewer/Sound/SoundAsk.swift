@@ -46,9 +46,11 @@ struct SoundAsk: Sendable, Equatable {
   private var held: SoundProfile?
   // The setup being made ready, once configured.
   private var preparing: Preparing?
-  // The asks a change of profile replaced since the person last pressed: the Mac stopping any of them stops the press
-  // they carry on, so the newer ask a change of network made is never heard in its place.
+  // The asks and the setups a change of profile replaced since the person last pressed: the Mac stopping one of those
+  // asks, or the output of one of those setups ending, as headphones taken out, stops the press they carry on, so the
+  // newer ask a change of network made is never heard in its place.
   private var replaced: ClosedRange<UInt32>?
+  private var movedFrom: Set<UInt32> = []
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
@@ -81,7 +83,8 @@ struct SoundAsk: Sendable, Equatable {
     case .opened(let opened): opened ? channelOpened() : unheard()
     case .answered(let state): answered(state)
     case .prepared(let request, let epoch, let ready): prepared(Preparing(request: request, epoch: epoch), ready)
-    case .outputEnded(let epoch): epoch == self.epoch || epoch == preparing?.epoch ? stop() : SoundSteps()
+    case .outputEnded(let epoch):
+      epoch == self.epoch || epoch == preparing?.epoch || movedFrom.contains(epoch) ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
     case .unheard: unheard()
     case .rerouted: reroute(profile)
@@ -99,6 +102,7 @@ struct SoundAsk: Sendable, Equatable {
       return SoundSteps()
     }
     standing = .starting
+    movedFrom.formUnion([epoch, preparing?.epoch].compactMap { $0 })
     preparing = nil
     epoch = nil
     self.profile = nil
@@ -123,6 +127,7 @@ struct SoundAsk: Sendable, Equatable {
     standing = .starting
     held = profile
     replaced = nil
+    movedFrom = []
     return advance()
   }
 

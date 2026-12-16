@@ -318,4 +318,26 @@ struct SoundAskTests {
       #expect(ask.take(event, asking: profile) == done, "step \(index)")
     }
   }
+
+  @Test("headphones out as a change of network replaced their setup still stop the press, but not one pressed after")
+  func outputEndedThroughReroute() throws {
+    let setup = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    var ask = Self.asked(.tailnet)
+    _ = ask.take(try Self.state(1, .configured(setup)))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    _ = ask.take(try Self.state(1, .listening))
+    _ = ask.take(.rerouted, asking: .cellular)
+    let steps = ask.take(.outputEnded(epoch: 4))
+    #expect(steps.silence)
+    #expect(steps.errand == (try Self.wanted(3, nil)))
+    #expect(ask.standing == .off)
+    var pressedAgain = Self.asked(.tailnet)
+    _ = pressedAgain.take(try Self.state(1, .configured(setup)))
+    _ = pressedAgain.take(.prepared(request: 1, epoch: 4, ready: true))
+    _ = pressedAgain.take(.rerouted, asking: .cellular)
+    _ = pressedAgain.take(.pressed(false))
+    _ = pressedAgain.take(.pressed(true), asking: .cellular)
+    #expect(pressedAgain.take(.outputEnded(epoch: 4)) == SoundSteps())
+    #expect(pressedAgain.standing == .starting)
+  }
 }
