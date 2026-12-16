@@ -176,25 +176,11 @@ extension ViewerSession {
     }
   }
 
-  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, nor says
-  // none drew, and input that lands at a place goes to the display it is of, once the start of its generation says
-  // which that is.
+  // A frame of this session reached the window, as ``Watching/drew(generation:)`` takes it in.
   func pictureDrawn(_ tag: PictureTag) {
-    let stream = watching?.stream
-    let display = stream?.generation == tag.generation ? stream?.display : nil
-    let unseen = watching?.cantDecode == true
-    watching?.pictureDrew()
-    let seen = unseen && watching?.cantDecode == false
-    guard
-      seen || watching?.pictureShown == false || watching?.drawnGeneration != tag.generation
-        || watching?.drawnDisplay != display
-    else {
-      return
+    if watching?.drew(generation: tag.generation) == true {
+      publish()
     }
-    watching?.pictureShown = true
-    watching?.drawnGeneration = tag.generation
-    watching?.drawnDisplay = display
-    publish()
   }
 
   // How many ticks go between two log lines of the sound playing: one every 5 s.
