@@ -21,6 +21,7 @@ nonisolated struct PickedPhoto: Transferable {
   ///   - file: The file handed over.
   ///   - made: Makes the folder; nil if it can't be made.
   /// - Returns: The copy.
+  /// - Throws: When the folder can't be made or the copy fails.
   static func copied(_ file: URL, into made: () -> URL?) throws -> PickedPhoto {
     guard let folder = made() else {
       throw CocoaError(.fileWriteUnknown)
