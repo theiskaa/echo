@@ -99,19 +99,14 @@ enum MainPresenter {
     return Dictionary(each, uniquingKeysWith: { first, _ in first })
   }
 
-  /// The question before leaving the Mac open for the one picked, while it stands: over the visit it was picked during,
-  /// which let this one in and hasn't ended.
-  ///
-  /// - Parameters:
-  ///   - ask: The Mac picked, if any.
-  ///   - visit: The visit open, if any.
-  ///   - macs: The Macs listed.
-  ///   - looks: The names shown for them.
-  /// - Returns: The question, if it stands.
-  static func prompt(_ ask: SwitchAsk?, visit: VisitShown?, macs: [ListedMac], looks: MacLooks) -> SwitchPromptState? {
-    guard let ask, let visit, ask.visit == visit.serial, visit.letIn, !visit.ended,
-      let other = macs.first(where: { $0.choiceID == ask.choiceID })
-    else {
+  // The question before leaving the Mac open for the one picked, while it shows (``SwitchAsk/prompting(over:in:)``).
+  private static func prompt(
+    _ ask: SwitchAsk?,
+    visit: VisitShown?,
+    macs: [ListedMac],
+    looks: MacLooks
+  ) -> SwitchPromptState? {
+    guard let visit, let other = ask?.prompting(over: visit, in: macs) else {
       return nil
     }
     let open = visit.chrome.name

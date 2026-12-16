@@ -86,7 +86,7 @@ final class MainController {
 
   /// Whether the window asks before leaving the Mac open for another.
   var prompting: Bool {
-    MainPresenter.prompt(session.switching, visit: visit, macs: echo.directory.listed, looks: echo.looks) != nil
+    session.switching?.prompting(over: visit, in: echo.directory.listed) != nil
   }
 
   /// The visit open, as it shows, if any.
@@ -221,9 +221,7 @@ final class MainController {
 
   // Switch opens the Mac picked, while the question is still over the visit it was asked during.
   private func confirmSwitch() {
-    guard let ask = session.switching, ask.visit == visit?.serial,
-      let mac = echo.directory.listed.first(where: { $0.choiceID == ask.choiceID })
-    else {
+    guard let mac = session.switching?.confirming(over: visit, in: echo.directory.listed) else {
       session.switching = nil
       return
     }
@@ -249,7 +247,7 @@ final class MainController {
       next.editing = nil
       keepLook()
     }
-    if let ask = next.switching, !onStage || ask.visit != visit?.serial || visit?.ended != false {
+    if let ask = next.switching, !ask.stays(with: visit) {
       next.switching = nil
     }
     replayHintIfDue(&next)
