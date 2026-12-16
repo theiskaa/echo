@@ -265,6 +265,24 @@ extension PicturePaneZoomTests {
     #expect(standings.last == .fit)
   }
 
+  @Test("a spring out to a zoom the room's Fit grows past on its way rests at Fit, the map hidden and the visit told")
+  func springRestsAtGrownFit() throws {
+    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    let fit = try #require(pane.fitValue)
+    pane.zoom(to: .zoomed(fit * 1.1), about: nil)
+    pane.stepSettle(at: 0.05, after: 0.04)
+    #expect(pane.settleLink != nil)
+    pane.frame = NSRect(x: 0, y: 0, width: 1512, height: 950)
+    pane.layoutSubtreeIfNeeded()
+    pane.stepSettle(at: 10, after: 0.05)
+    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.zoom == .fit)
+    #expect(standings.last == .fit)
+    #expect(!pane.map.shows)
+  }
+
   @Test("another display hides the map of the one before, and one of a new shape at Fit has the window follow it")
   func otherDisplayAtFit() {
     let pane = pane()

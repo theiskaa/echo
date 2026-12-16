@@ -241,7 +241,9 @@ extension PicturePane {
   // A settle came to rest: the picture is laid out at the zoom it rests at, at Fit as Fit lays it out, the other Mac is
   // asked for what shows, and the person's choice is the visit's and the display's to keep.
   private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
-    let target = zooms.settlesTo
+    // As the room's Fit stands now: a screen of another scale or a larger room may have made it overtake the zoom the
+    // settle set out for, which then rests at Fit.
+    let target = fitValue.map { StageZoom(zooms.settlesTo.value(fit: $0), fit: $0) } ?? zooms.settlesTo
     let before = zooms.zoom
     stopZooming()
     if target == .fit {
