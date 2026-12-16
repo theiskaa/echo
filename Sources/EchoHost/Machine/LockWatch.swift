@@ -5,8 +5,8 @@ import CoreGraphics
 /// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back. Another
 /// account coming in front counts as locked too, from the moment this one's session gives way, whether or not the
 /// screen locked first, until it is back in front.
-public final class LockWatch: NSObject, @unchecked Sendable {
-  // Unchecked: `changed` is set once, and the notification center calls in on its own thread.
+public final class LockWatch: NSObject, Sendable {
+  // Set once; the notification center calls in on its own thread.
   private let changed: @Sendable (Bool) -> Void
 
   /// Starts watching; `changed` is called with the current state first.
