@@ -274,11 +274,16 @@ extension Visit {
   }
 
   private func retryPicture() {
+    let serial = state.opened?.serial
     // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
-    // so a quick answer can't land before it.
+    // so a quick answer can't land before it, and only while the visit and the session asked are still the ones on
+    // screen.
     Task { [weak self, session] in
       await session?.retryPicture()
-      self?.front.surface.askForPicture()
+      guard let self, let session, self.session === session, let serial, state.isCurrent(serial) else {
+        return
+      }
+      front.surface.askForPicture()
     }
   }
 

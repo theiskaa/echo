@@ -59,6 +59,24 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
+  @Test("Try Again pressed just as the visit ends never asks the window for the picture after it ended")
+  func retryThenDisconnect() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await AnsweringMac(mac)
+      .letIn()
+    try await mac.control.send(.notice(.pictureFailed))
+    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    visit.send(.retryPicture)
+    visit.disconnect()
+    await settle()
+    let ended = try #require(front.calls.lastIndex(of: .end))
+    #expect(!front.calls[ended...].contains(.askForPicture))
+  }
+
   @Test("a picture that never drew here, asked for again, says this device can't show it, with Try Again")
   func pictureNeverDrew() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
