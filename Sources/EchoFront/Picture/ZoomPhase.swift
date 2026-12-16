@@ -1,9 +1,8 @@
 import CoreGraphics
-import EchoFront
 
 /// The zoom under way on the stage: none; one that fingers or a trackpad move, which the picture follows; or one let
 /// go, or asked for, which settles onto where it comes to rest. Pure.
-nonisolated enum ZoomPhase {
+package enum ZoomPhase {
   /// None: the picture rests as it is laid out.
   case idle
   /// Fingers or a trackpad move it, and the picture follows them.
@@ -18,7 +17,7 @@ nonisolated enum ZoomPhase {
   ///
   /// - Parameter time: When, in seconds.
   /// - Returns: The speed.
-  func speed(at time: Double) -> CGFloat {
+  package func speed(at time: Double) -> CGFloat {
     guard case .settling(_, let motion, let began, _) = self else {
       return .zero
     }
@@ -26,7 +25,7 @@ nonisolated enum ZoomPhase {
   }
 
   /// Whether no zoom is under way.
-  var isIdle: Bool {
+  package var isIdle: Bool {
     if case .idle = self {
       return true
     }

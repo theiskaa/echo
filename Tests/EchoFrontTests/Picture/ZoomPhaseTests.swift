@@ -1,8 +1,7 @@
 import CoreGraphics
-import EchoFront
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct ZoomPhaseTests {
   private let pinch = StagePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 0.5, laidOut: 0.5, shown: 0.5, at: .zero)
@@ -27,10 +26,12 @@ struct ZoomPhaseTests {
 
   @Test("only no zoom is idle, and it has no speed")
   func idle() {
-    #expect(ZoomPhase.idle.isIdle)
-    #expect(ZoomPhase.idle.speed(at: 3) == .zero)
-    #expect(!ZoomPhase.following(pinch).isIdle)
-    #expect(ZoomPhase.following(pinch).speed(at: 3) == .zero)
+    let idle = ZoomPhase.idle
+    let following = ZoomPhase.following(pinch)
+    #expect(idle.isIdle)
+    #expect(idle.speed(at: 3) == .zero)
+    #expect(!following.isIdle)
+    #expect(following.speed(at: 3) == .zero)
   }
 
   @Test("a settle no refresh has stepped goes at the speed it starts at, whenever it is asked")
