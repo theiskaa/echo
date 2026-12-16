@@ -187,8 +187,8 @@ extension StageInput {
   }
 
   // The stroke's steps carried out as its kind says: the pad's move the pointer, preview first, tap, press and drag;
-  // the picture's over a pad place the pointer under the finger; while Switch Apps is held a stroke steps the
-  // switcher.
+  // the picture's over a pad in a roomy room place the pointer under the finger; while Switch Apps is held a stroke
+  // steps the switcher.
   private func carry(_ steps: [OneFinger.Step], in room: PadTravel, at time: Duration) -> [PadSign] {
     steps.flatMap { step -> [PadSign] in
       switch padStroke {

@@ -10,7 +10,7 @@ nonisolated enum FingerStroke: Equatable {
   case pointer(UInt8)
   /// It scrolls the Mac under the finger in Touch mode, coasting after a flick. As a tap it clicks.
   case scroll
-  /// It puts Trackpad mode's pointer under the finger, on the picture over a pad, and clicks nothing.
+  /// It puts Trackpad mode's pointer under the finger, on the picture over a pad in a roomy room, and clicks nothing.
   case place
   /// It steps the Mac's switcher while the keys row's Switch Apps is held, wherever it landed, and as a tap does
   /// nothing.
