@@ -13,6 +13,8 @@ import Testing
 @testable import EchoLink
 @testable import EchoMobile
 
+// A wait for what never comes is cancelled at the time limit, which fails the test that waited.
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct MobileControllerTests {
   private let suite: TestDefaults

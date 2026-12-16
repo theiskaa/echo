@@ -112,7 +112,8 @@ extension Link {
         ending: ending,
         opening: opening,
         kept: EndedConnections.kept,
-        quiet: quiet
+        quiet: quiet,
+        ends: close
       ),
       Link(
         local: host,
@@ -124,7 +125,8 @@ extension Link {
         ending: ending,
         arrivals: arrivals,
         kept: EndedConnections.kept,
-        cleared: cleared
+        cleared: cleared,
+        ends: close
       ),
       close,
       control.toFirst,
