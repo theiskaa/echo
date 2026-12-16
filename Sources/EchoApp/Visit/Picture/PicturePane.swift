@@ -62,8 +62,8 @@ final class PicturePane: NSView {
   }
   // What was drawn last, so an update that changes nothing draws nothing.
   private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
-  // How far the stats stand lower than their own place, clear of the map.
-  private var statsDrop: CGFloat = .zero
+  /// How far the stats stand lower than their own place, clear of the map.
+  private(set) var statsDrop: CGFloat = .zero
   // The control note, which holds a moment and fades: the pane then draws again without it.
   private lazy var note = PaneNote(hold: noteHold) { [weak self] in
     guard let self, let chrome else {

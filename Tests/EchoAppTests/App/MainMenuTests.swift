@@ -62,6 +62,57 @@ struct MainMenuTests {
     #expect(enabled() == [true, true])
   }
 
+  @Test("Zoom In and Zoom Out stand above Fit, ⌘= zooms in too, and each is greyed where the zoom goes no further")
+  func zoomItems() throws {
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
+    viewer.scales = true
+    var zooms: [Bool] = []
+    let menu = MainMenu.make(actions(viewer: { viewer }, zoom: { zooms.append($0) }))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let titles = view.items.map(\.title)
+    let fit = try #require(titles.firstIndex(of: MenuBarWords.fit))
+    #expect(Array(titles[(fit - 3)..<fit]) == [MenuBarWords.zoomIn, MenuBarWords.zoomIn, MenuBarWords.zoomOut])
+    let zoomIn = view.items[fit - 3]
+    let twin = view.items[fit - 2]
+    let zoomOut = view.items[fit - 1]
+    #expect(twin.isHidden)
+    #expect(twin.allowsKeyEquivalentWhenHidden)
+    #expect([zoomIn, twin, zoomOut].map(\.keyEquivalent) == ["+", "=", "-"])
+    let enabled = { (item: NSMenuItem) in
+      let validation = item.target as? NSMenuItemValidation
+      return validation?.validateMenuItem(item) == true
+    }
+    #expect(enabled(zoomIn))
+    #expect(!enabled(zoomOut))
+    viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: false, zoomsOut: true)
+    #expect(!enabled(zoomIn))
+    #expect(enabled(zoomOut))
+    view.performActionForItem(at: fit - 1)
+    view.performActionForItem(at: fit - 2)
+    #expect(zooms == [false, true])
+  }
+
+  @Test("between Fit and 100% neither Fit nor Actual Size is ticked, and at 100% Actual Size is")
+  func zoomTicks() throws {
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
+    viewer.scale = .actual
+    viewer.scales = true
+    viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
+    let menu = MainMenu.make(actions(viewer: { viewer }))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let scaling = view.items.filter { [MenuBarWords.fit, MenuBarWords.actualSize].contains($0.title) }
+    let ticks = {
+      scaling.map { item in
+        let validation = item.target as? NSMenuItemValidation
+        _ = validation?.validateMenuItem(item)
+        return item.state == .on
+      }
+    }
+    #expect(ticks() == [false, false])
+    viewer.zoom = ZoomStanding(scale: .actual, between: false, zoomsIn: true, zoomsOut: true)
+    #expect(ticks() == [false, true])
+  }
+
   @Test("View's sound item says and does what the speaker over the picture does, greyed out while none shows")
   func soundItemMirrorsTheSpeaker() throws {
     var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
@@ -234,6 +285,7 @@ struct MainMenuTests {
     macAvailability: @escaping () -> MacItemsAvailability? = { nil },
     run: @escaping (MacCommand) -> Void = { _ in },
     sound: @escaping () -> Void = {},
+    zoom: @escaping (Bool) -> Void = { _ in },
     leaveTitle: @escaping () -> String? = { nil }
   ) -> MainMenuActions {
     MainMenuActions(
@@ -245,7 +297,7 @@ struct MainMenuTests {
       stats: {},
       sound: sound,
       scale: { _ in },
-      zoom: { _ in },
+      zoom: zoom,
       sidebarShown: { nil },
       toggleSidebar: {},
       showWindow: {},

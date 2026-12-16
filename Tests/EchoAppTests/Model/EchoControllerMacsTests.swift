@@ -81,4 +81,17 @@ struct EchoControllerMacsTests {
     await eventually { echo.macs.isEmpty }
     #expect(preferences.looks == MacLooks())
   }
+
+  @Test("a Mac forgotten every way takes the zooms kept for its displays with it, and its address's, and no other's")
+  func forgetZooms() async throws {
+    let preferences = Preferences(choices)
+    let opened = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
+    preferences.zooms = [opened.choiceID: ["1": kept], "work.local": ["2": kept], "studio.local": ["1": kept]]
+    let echo = try await keyed([opened], preferences)
+    await eventually { echo.macs.count == 1 }
+    echo.send(.forgetOpened(id: opened.rowID))
+    await eventually { echo.macs.isEmpty }
+    #expect(preferences.zooms == ["studio.local": ["1": kept]])
+  }
 }
