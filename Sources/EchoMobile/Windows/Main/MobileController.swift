@@ -57,8 +57,8 @@ final class MobileController {
   var palette = PaletteSession()
   /// Whether a hardware keyboard is attached, with a visit or without one.
   private(set) var hardwareKeyboard = false
-  /// The system's picker a palette row opened, while it is up.
-  var picking: FilePicker?
+  /// The system's picker a palette row opened, while it is up, with the visit and the control it was opened under.
+  var pickRequest: PickRequest?
   // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
   // mark's going has shut it.
   private var savingOpen = false
@@ -400,7 +400,7 @@ final class MobileController {
       keyboard: keyboardItem(covered: covered),
       between: stage?.pane.between ?? false,
       pointing: stage?.pane.input.touchMode,
-      covered: covered || savingOpen,
+      covered: covered || savingOpen || picking != nil,
       keysDown: stage?.pane.input.commandKeysDown ?? []
     )
   }
@@ -1377,12 +1377,25 @@ final class MobileController {
   func pictureCovered(in listed: [ListedMac], palette counts: Bool = true) -> Bool {
     let aside = steppedAside(in: listed)
     return listCoversPicture(steppedAside: aside) || front == .list || aside || settings.isOpen || gesturesOpen
-      || scanSheet.isUp || (counts && palette.isOpen)
+      || scanSheet.isUp || (counts && palette.holds)
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
   private var inputCovered: Bool {
     pictureCovered || savingOpen
+  }
+
+  /// The system's picker a palette row opened, while it is up.
+  var picking: FilePicker? {
+    pickRequest?.picker
+  }
+
+  /// Holds the picture's input, or gives it back, as the palette and a picker it opened stand now: at once, in the
+  /// call that opened or closed them, rather than on the next turn as the window's follow would, so a key in the same
+  /// batch as the palette's open never reaches the Mac. A picker is handed the hold before the palette lets it go.
+  func holdInputNow() {
+    stage?.pane.picker(picking != nil)
+    visit?.cover(inputCovered)
   }
 
   // What decides the still on the home's card: the card in sight, the scene active, no sheet over the home, and

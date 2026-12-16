@@ -159,17 +159,19 @@ package final class VisitFiles {
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
   ///   - y: Where they were let go down it.
+  ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
+  ///     asked as they are let go and again once handed over.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
-  package func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
+  package func drop(x: UInt16, y: UInt16, holds: @escaping () -> Bool = { true }, read: () -> Dropped?) {
     drag(over: false)
-    guard !covered, takesDrops(), let aimed = place() else {
+    guard !covered, takesDrops(), holds(), let aimed = place() else {
       return
     }
     switch read() {
     case .files(let files):
       transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y, at: aimed)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
     case nil:
       break
     }
@@ -215,16 +217,17 @@ package final class VisitFiles {
     fetchEndShown?.cancel()
   }
 
-  // Waits for the app to hand the files over, then sends them, unless the visit ended or the picture stopped taking
-  // them meanwhile, as when control was given back; then the copies go at once. Sent once another display came on
-  // screen, they never go, as their turn comes (``FileDrop/placed``).
+  // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
+  // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
+  // once. Sent once another display came on screen, they never go, as their turn comes (``FileDrop/placed``).
   private func receive(
     _ name: String,
     count: Int,
     _ handOver: @escaping () async -> HandedOver?,
     x: UInt16,
     y: UInt16,
-    at aimed: DisplayPlace
+    at aimed: DisplayPlace,
+    holds: @escaping () -> Bool
   ) {
     getting = name
     changed()
@@ -242,7 +245,7 @@ package final class VisitFiles {
         self.transferred(TransferReport(name: name, count: count, stage: .ended(.failed(.couldntRead))))
         return
       }
-      guard !self.covered, self.takesDrops() else {
+      guard !self.covered, self.takesDrops(), holds() else {
         try? FileManager.default.removeItem(at: received.folder)
         self.changed()
         return

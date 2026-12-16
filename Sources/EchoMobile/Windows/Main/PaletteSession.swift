@@ -1,11 +1,18 @@
 import EchoUI
 
-/// The command palette as the window keeps it: whether it is open, what is typed in it, the row selected with the
+/// The command palette as the window keeps it: open, leaving or gone; what is typed in it, the row selected with the
 /// arrows, whether its field has the keys, and the row run while it leaves, which runs once it is gone, once however
-/// often it was pressed. Pure.
+/// often it was pressed. From its open until it is gone it holds the picture's input, so nothing typed reaches the Mac
+/// while it comes or goes. Pure.
 nonisolated struct PaletteSession: Equatable {
-  /// Whether it is open.
-  private(set) var isOpen = false
+  // Where the palette is: gone, open, or leaving with the row run, if any, waiting for it to be gone.
+  private enum Phase: Equatable {
+    case gone
+    case open
+    case leaving(PaletteRun?)
+  }
+
+  private var phase = Phase.gone
   /// What is typed in it.
   private(set) var query = ""
   /// The row selected with the arrows; nil for the first that runs.
@@ -14,20 +21,32 @@ nonisolated struct PaletteSession: Equatable {
   private(set) var typing = false
   /// How many copies and offers the visit had heard as it opened, so Bring What … Copied tells what came since.
   private(set) var heardAtOpen = 0
-  // The row run, waiting for the palette to finish leaving.
-  private var pending: PaletteAction?
 
-  /// Opens it afresh, or closes it if it is open, as ⌘K does both.
+  /// Whether it is open, and draws.
+  var isOpen: Bool {
+    phase == .open
+  }
+
+  /// Whether it holds the picture's input: from its open until it is gone, leaving included.
+  var holds: Bool {
+    phase != .gone
+  }
+
+  /// Opens it afresh, or closes it if it is open, as ⌘K does both. While it leaves, nothing: it opens again only once
+  /// it is gone, so the row run as it left still runs, and its leaving is never taken for a newer one's.
   ///
   /// - Parameters:
   ///   - typing: Whether its field takes the keys at once, as when the keyboard opened it.
   ///   - heard: How many copies and offers the visit has heard.
   mutating func toggle(typing: Bool, heard: Int) {
-    guard !isOpen else {
+    switch phase {
+    case .open:
       close()
-      return
+    case .leaving:
+      break
+    case .gone:
+      self = PaletteSession(phase: .open, typing: typing, heardAtOpen: heard)
     }
-    self = PaletteSession(isOpen: true, typing: typing, heardAtOpen: heard)
   }
 
   /// What was typed changed: the selection goes back to the first row that runs.
@@ -52,38 +71,40 @@ nonisolated struct PaletteSession: Equatable {
 
   /// Closes it, with nothing to run.
   mutating func close() {
-    isOpen = false
+    if isOpen {
+      phase = .leaving(nil)
+    }
   }
 
   /// A row was run: the palette closes, and the row waits to run until it is gone. Only the first press of an open
   /// palette counts, so a double tap or a repeating Return runs it once.
   ///
-  /// - Parameter action: The row's action, if it runs now.
-  mutating func run(_ action: PaletteAction?) {
-    guard isOpen, let action else {
+  /// - Parameter run: The row's action and what it aims at, if it runs now.
+  mutating func run(_ run: PaletteRun?) {
+    guard isOpen, let run else {
       return
     }
-    pending = action
-    close()
+    phase = .leaving(run)
   }
 
-  /// The palette finished leaving: the row run, if any, runs now, once.
+  /// The palette finished leaving: the row run, if any, runs now, once. Told while it is open, as when it moves from a
+  /// card to a sheet, nothing.
   ///
   /// - Returns: The row to run.
-  mutating func dismissed() -> PaletteAction? {
-    guard !isOpen else {
+  mutating func dismissed() -> PaletteRun? {
+    guard case .leaving(let run) = phase else {
       return nil
     }
-    defer { pending = nil }
-    return pending
+    phase = .gone
+    return run
   }
 
-  private init(isOpen: Bool, typing: Bool, heardAtOpen: Int) {
-    self.isOpen = isOpen
+  private init(phase: Phase, typing: Bool, heardAtOpen: Int) {
+    self.phase = phase
     self.typing = typing
     self.heardAtOpen = heardAtOpen
   }
 
-  /// A palette that is closed.
+  /// A palette that is gone.
   init() {}
 }

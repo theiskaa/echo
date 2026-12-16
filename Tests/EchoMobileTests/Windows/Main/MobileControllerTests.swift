@@ -24,6 +24,12 @@ struct MobileControllerTests {
     suite = try TestDefaults()
   }
 
+  // HID usages and `UIKeyModifierFlags`' bits, as UIKit gives them.
+  private static let aUsage = 0x04
+  private static let kUsage = 0x0E
+  private static let controlFlag = 1 << 18
+  private static let commandFlag = 1 << 20
+
   private func controller(
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
@@ -699,7 +705,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "the palette over a controlled Mac covers its picture, so nothing typed into it goes there, and closing gives it back",
+    "the palette over a controlled Mac covers its picture, so nothing typed into it goes there, and once gone gives it back",
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteCoversPicture() async throws {
@@ -708,7 +714,7 @@ struct MobileControllerTests {
     let input = try #require(controller.stage?.pane.input)
     controller.send(.openPalette(typing: true))
     #expect(controller.state.palette?.typing == true)
-    await eventually { input.covered }
+    #expect(input.covered)
     #expect(!input.controlling)
     #expect(!input.takesKeys)
     controller.send(.palette(.query("send")))
@@ -716,7 +722,26 @@ struct MobileControllerTests {
     controller.send(.palette(.escape))
     controller.send(.palette(.escape))
     #expect(controller.state.palette == nil)
-    await eventually { input.controlling }
+    await settle()
+    #expect(!input.controlling)
+    controller.send(.palette(.dismissed))
+    #expect(input.controlling)
+  }
+
+  @Test(
+    "⌃⌘K holds the picture's input in the same turn, so a key typed right after it goes to the palette and never the Mac",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteHoldsInputAtOnce() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    #expect(!input.began(.test(Self.kUsage, Self.controlFlag | Self.commandFlag, "k")))
+    #expect(controller.state.palette != nil)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    #expect(input.began(.test(Self.aUsage, 0, "a")))
+    #expect(input.ended(.test(Self.aUsage, 0, "a")))
   }
 
   @Test(
@@ -734,6 +759,124 @@ struct MobileControllerTests {
     #expect(controller.picking == .files)
     controller.picked(nil)
     #expect(controller.picking == nil)
+  }
+
+  @Test(
+    "the palette's hold passes straight to its picker, which keeps keys and the Mac's menu items off until it goes, while files may still be dropped",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickerHoldsInput() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    let files = try #require(controller.stage?.visit.files)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendPhotos)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .photos)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    #expect(controller.menu.mac?.items.sends == false)
+    await settle()
+    #expect(!input.controlling)
+    #expect(files.drag(over: true))
+    files.drag(over: false)
+    controller.picked(nil)
+    #expect(input.controlling)
+    #expect(controller.menu.mac?.items.sends == true)
+  }
+
+  @Test(
+    "a row run as the palette leaves doesn't run once it is gone if it no longer can, as Send Files… after control was given back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteRowRevalidates() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == nil)
+  }
+
+  @Test(
+    "files picked go nowhere once control was given back and taken again since the picker opened, and none are asked for",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedAfterControlRetaken() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let asked = Recorder<Int>()
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.main(.viewer(.control)))
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked.record(1)
+        return nil
+      }
+    )
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
+  @Test(
+    "files picked and copied while control was given back and taken again never go, and their copies are removed",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedCopiesDroppedAfterControlRetaken() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let folder = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: "Notes.txt")
+    try Data("notes".utf8)
+      .write(to: file)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) { @MainActor in
+        controller.send(.main(.viewer(.watch)))
+        controller.send(.main(.viewer(.control)))
+        return HandedOver(files: [file], folder: folder, missed: 0)
+      }
+    )
+    await eventually { !FileManager.default.fileExists(atPath: folder.path) }
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
+  @Test(
+    "Send Files… chosen with the list of Macs in front of a controlled visit brings the visit back before its picker",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickingFromTheList() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.goBack)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .files)
+    #expect(controller.state.front == .page)
+  }
+
+  @Test("Return in a palette opened by touch runs the row it would light, as the keyboard takes over")
+  func returnAfterTouchRunsChosen() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.openPalette(typing: false))
+    #expect(controller.state.palette?.lit == nil)
+    let chosen = try #require(controller.state.palette?.chosen)
+    #expect(chosen == .gestures)
+    controller.send(.palette(.runChosen))
+    #expect(controller.state.palette == nil)
+    controller.send(.palette(.dismissed))
+    #expect(controller.state.gestures != nil)
   }
 
   @Test(
