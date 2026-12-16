@@ -17,7 +17,8 @@ extension DragLook {
     read(
       count: { pasteboard.changeCount },
       items: {
-        let promises = (pasteboard.pasteboardItems ?? []).filter { $0.types.contains(promised) }
+        let items = pasteboard.pasteboardItems ?? []
+        let promises = items.filter { $0.types.contains(promised) }
           .count
         let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
         let files = pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
