@@ -88,7 +88,9 @@ extension ViewerSessionTests {
     _ = await connect
   }
 
-  @Test("a session hands its silent link over, closing it from here rather than keeping it, and returns the standby")
+  @Test(
+    "a session hands its silent link over, closing it from here rather than keeping it, and returns the standby, keeping none"
+  )
   func connectHandsOver() async throws {
     let quieted = Mutex(0)
     let (viewer, host, close) = Link.memoryPair(
@@ -125,6 +127,7 @@ extension ViewerSessionTests {
       return
     }
     #expect(next.peer == standbyKey)
+    #expect(await session.inHand == nil)
     #expect(quieted.withLock { $0 } == 0)
     close()
     closeStandby()

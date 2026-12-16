@@ -258,15 +258,17 @@ public actor ViewerSession {
   }
 
   // How the session ended, from how its visit did and what its link came to: the one place the standby in hand is
-  // taken over to or let go.
+  // taken over to or let go, and taken out of hand either way, so the session never keeps its connection.
   private func ended(_ visited: Result<Void, LinkError>) -> SessionEnd {
     let inFor = liveness.inFor
-    if let next = inHand, let inFor, watching?.ended != true {
+    let standby = inHand
+    inHand = nil
+    if let standby, let inFor, watching?.ended != true {
       // A standby in hand takes over even when another task ended the session first; only a goodbye, a Stop or the
       // like there, ends the visit instead.
-      return .handedOver(next, inFor: inFor)
+      return .handedOver(standby, inFor: inFor)
     }
-    inHand?.discard()
+    standby?.discard()
     return switch (visited, inFor) {
     case (.failure(.closed), let inFor?) where liveness.givenUp: .givenUp(inFor: inFor)
     case (.failure(let error), _): .ended(error, inFor: inFor)
