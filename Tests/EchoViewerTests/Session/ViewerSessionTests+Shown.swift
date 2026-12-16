@@ -27,7 +27,7 @@ extension ViewerSessionTests {
       return took
     }
     await session.show(with: sink)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.startPicture()
     try await host.video.send(.picture())
     await draws.until { !draws.all.isEmpty }

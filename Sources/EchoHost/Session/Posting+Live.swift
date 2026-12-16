@@ -62,6 +62,10 @@ extension Posting {
       refusals: refusals,
       lockState: { poster?.lockState ?? (false, 0) },
       cut: { poster?.cut() },
+      release: {
+        poster?.finish()
+        await working.value
+      },
       finish: {
         watch.stop()
         await layouts.stop()

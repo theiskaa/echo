@@ -54,7 +54,7 @@ extension ViewerAndSharedMacTests {
     )
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
-    async let watching: Link?? = try? {
+    async let watching: Void? = try? {
       _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
         _ in true
       }

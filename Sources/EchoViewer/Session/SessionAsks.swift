@@ -15,7 +15,7 @@ struct SessionAsks {
   // Whether the shared Mac was told focus is wanted in this session: none is until it is.
   private var focusTold = false
 
-  /// Whether the stats show: they are summarised, and published, only then.
+  /// Whether the stats show: they are published only then, though they are worked out and logged every second.
   var showsStats = false
   /// Whether the window can be seen: the picture is drawn only while it can.
   private(set) var pictureVisible = true

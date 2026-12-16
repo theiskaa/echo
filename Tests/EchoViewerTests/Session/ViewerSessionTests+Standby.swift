@@ -22,8 +22,8 @@ extension ViewerSessionTests {
       await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))
     }
-    let next = try await run.get()
-    #expect(next?.peer == standbyKey)
+    try await run.get()
+    #expect(await session.inHand?.peer == standbyKey)
     close()
     closeStandby()
   }
@@ -185,5 +185,60 @@ extension ViewerSessionTests {
     closeStandby()
     _ = await connect
     #expect(await store.mac(with: hostKey)?.address == "work.local")
+  }
+
+  // A session on `viewer` whose standby dial waits for the test, then connects `standby`; and the dial waiting.
+  private func heldStandby(
+    _ viewer: Link,
+    _ standby: Link,
+    clock: ManualClock
+  ) async throws -> (ViewerSession, AsyncStream<CheckedContinuation<Void, Never>>) {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+    let dialled = Mutex(0)
+    let session = try makeSession(
+      clock: clock,
+      store: store,
+      dial: { _, _, _, _, _ in
+        let count = dialled.withLock { dialled in
+          dialled += 1
+          return dialled
+        }
+        guard count > 1 else {
+          return viewer
+        }
+        await withCheckedContinuation { dial.yield($0) }
+        return standby
+      },
+      report: { _ in }
+    )
+    return (session, dials)
+  }
+
+  @Test("a standby that connects once the session is cancelled is closed, and the session doesn't hand over")
+  func standbyAfterCancel() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (standby, standbyHost, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let clock = ManualClock()
+    let (session, dials) = try await heldStandby(viewer, standby, clock: clock)
+    // Unstructured: the test cancels the visit itself, as its owner would.
+    let connecting = Task { await session.connect(to: "work", called: "work", expecting: hostKey) { _ in true } }
+    try await host.welcome(as: "work")
+    for _ in 0..<3 {
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(250))
+    }
+    var dialling = dials.makeAsyncIterator()
+    let dialled = await dialling.next()
+    connecting.cancel()
+    dialled?.resume()
+    let end = await connecting.value
+    if case .handedOver = end {
+      Issue.record("handed over a standby that connected after the cancel")
+    }
+    await standbyHost.untilClosed()
+    close()
+    closeStandby()
   }
 }

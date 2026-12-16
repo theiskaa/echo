@@ -32,9 +32,11 @@
 
     /// Plays the tone silently for `seconds` and says what the speaker made of it.
     ///
-    /// - Parameter seconds: How long.
+    /// - Parameters:
+    ///   - seconds: How long.
+    ///   - session: The audio session the app's speakers share.
     /// - Returns: One line of counts.
-    public static func run(for seconds: Int) async -> String {
+    public static func run(for seconds: Int, sharing session: SpeakerSession) async -> String {
       let pulls = Mutex(Pulls())
       let heard = Mutex(Heard())
       let rate = Double(48_000)
@@ -55,7 +57,7 @@
           chunk[frame * 2 + 1] = value
         }
       }
-      guard let speaker = SoundSpeaker(channels: 2, pull: pull, ended: {}) else {
+      guard let speaker = SoundSpeaker(channels: 2, pull: pull, session: session, ended: {}) else {
         return "Speaker probe: no speaker"
       }
       await speaker.probe { buffer in
@@ -92,7 +94,7 @@
     // Reads one buffer's first channel on from the last: silences of a millisecond or more, and steps larger than the
     // tone makes.
     private static func read(_ buffer: AVAudioPCMBuffer, into heard: inout Heard) {
-      let samples = SoundDecoder.firstChannel(of: buffer)
+      let samples = SoundSpeaker.firstChannel(of: buffer)
       heard.buffers += 1
       heard.largestBuffer = max(heard.largestBuffer, samples.count)
       for value in samples {

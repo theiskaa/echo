@@ -36,4 +36,15 @@ struct ProbeBeatTests {
   func noBeat() {
     #expect(!ProbeBeat.rests(beat: nil, sendingSide: false))
   }
+
+  @Test("a slower beat rests only while none of this Mac's sound goes, and rests again once it is muted")
+  func soundEndsTheRest() throws {
+    let quiet = try #require(Beat(every: 200))
+    #expect(!ProbeBeat.rests(beat: quiet, sendingSide: false, hearing: true))
+    #expect(ProbeBeat.rests(beat: quiet, sendingSide: false, hearing: false))
+    #expect(!ProbeBeat.rests(beat: quiet, sendingSide: true, hearing: true))
+    let fastest = try #require(Beat(every: Beat.fastest))
+    #expect(!ProbeBeat.rests(beat: fastest, sendingSide: false, hearing: false))
+    #expect(!ProbeBeat.rests(beat: nil, sendingSide: false, hearing: true))
+  }
 }

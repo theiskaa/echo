@@ -18,7 +18,7 @@ extension ViewerSessionTests {
     let session = try makeSession(clock: clock, transfers: transfers) { _ in }
     let opened = Recorder<Int>()
     async let first = Self.firstMessage(of: host.fileStreams(), counting: opened)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
     await loopsAsleep(on: clock)
     await settle()

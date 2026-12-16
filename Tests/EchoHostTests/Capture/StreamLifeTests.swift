@@ -28,7 +28,8 @@ struct StreamLifeTests {
     life.startEnded()
     #expect(life.told == [7])
     let replaced = life.startBegan()
-    #expect(replaced == "first")
+    #expect(replaced?.stream == "first")
+    #expect(replaced?.id == id)
     #expect(life.told == [])
     life.startEnded()
     #expect(life.told == nil)
@@ -54,7 +55,8 @@ struct StreamLifeTests {
     let id = life.opened("first")
     let stopped = life.finish()
     let runs = life.startReturned(id, succeeded: true)
-    #expect(stopped == "first")
+    #expect(stopped?.stream == "first")
+    #expect(stopped?.id == id)
     #expect(!runs)
     #expect(life.isFinished)
     life.startEnded()
@@ -74,7 +76,8 @@ struct StreamLifeTests {
     let firstRuns = life.startReturned(first, succeeded: true)
     life.startEnded()
     let changed = life.windowsChanged(noneRequired: true)
-    #expect(replaced == "first")
+    #expect(replaced?.stream == "first")
+    #expect(replaced?.id == first)
     #expect(!firstRuns)
     #expect(life.holds(second))
     #expect(life.halts == halts)
@@ -133,13 +136,14 @@ struct StreamLifeTests {
   @Test("every way the picture stops is a halt that lets its stream go, so nothing that stream still delivers counts")
   func stopsHalt() {
     let halts = Self.running().life.halts
-    let ways: [(inout StreamLife<String>) -> String?] = [
+    let ways: [(inout StreamLife<String>) -> StreamLife<String>.Held?] = [
       { $0.stop() }, { $0.finish() }, { $0.startBegan() }, { $0.gaveUp(missedWindow: true) },
     ]
     for stop in ways {
-      var (life, _) = Self.running()
-      let stream = stop(&life)
-      #expect(stream == "first")
+      var (life, id) = Self.running()
+      let stopped = stop(&life)
+      #expect(stopped?.stream == "first")
+      #expect(stopped?.id == id)
       #expect(life.held == nil)
       #expect(life.halts == halts &+ 1)
     }

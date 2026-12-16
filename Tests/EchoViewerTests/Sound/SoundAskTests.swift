@@ -11,8 +11,8 @@ struct SoundAskTests {
     .answered(try #require(SoundState(request: request, answer: answer)))
   }
 
-  private static func wanted(_ request: UInt32, _ profile: SoundProfile?) throws -> ControlMessage {
-    .soundWanted(try #require(SoundWanted(request: request, profile: profile)))
+  private static func wanted(_ request: UInt32, _ profile: SoundProfile?) throws -> SoundErrand {
+    .say(.soundWanted(try #require(SoundWanted(request: request, profile: profile))))
   }
 
   // An ask welcomed again, its channel open, asked once for `profile`.
@@ -30,15 +30,13 @@ struct SoundAskTests {
     #expect(ask.take(.welcomed) == SoundSteps())
     #expect(ask.standing == .off)
     let pressed = ask.take(.pressed(true), asking: .local)
-    #expect(pressed.open)
-    #expect(pressed.send == nil)
+    #expect(pressed.errand == .openChannel)
     #expect(ask.standing == .starting)
-    #expect(ask.take(.opened(true)).send == (try Self.wanted(1, .local)))
+    #expect(ask.take(.opened(true)).errand == (try Self.wanted(1, .local)))
     #expect(ask.waitingOn == 1)
     _ = ask.take(.pressed(false))
     let again = ask.take(.pressed(true), asking: .local)
-    #expect(!again.open)
-    #expect(again.send == (try Self.wanted(3, .local)))
+    #expect(again.errand == (try Self.wanted(3, .local)))
   }
 
   @Test("a press before the second welcome waits for it, and opens the channel only then")
@@ -46,8 +44,8 @@ struct SoundAskTests {
     var ask = SoundAsk()
     #expect(ask.take(.pressed(true), asking: .local) == SoundSteps())
     #expect(ask.standing == .starting)
-    #expect(ask.take(.welcomed).open)
-    #expect(ask.take(.opened(true)).send == (try Self.wanted(1, .local)))
+    #expect(ask.take(.welcomed).errand == .openChannel)
+    #expect(ask.take(.opened(true)).errand == (try Self.wanted(1, .local)))
   }
 
   @Test("a channel that can't open sends nothing at all, and the link's sound is lost")
@@ -55,7 +53,7 @@ struct SoundAskTests {
     var ask = SoundAsk()
     _ = ask.take(.welcomed)
     _ = ask.take(.pressed(true))
-    #expect(ask.take(.opened(false)).send == nil)
+    #expect(ask.take(.opened(false)).errand == nil)
     #expect(ask.standing == .lost)
     #expect(ask.take(.pressed(true)) == SoundSteps())
     #expect(ask.standing == .lost)
@@ -68,7 +66,7 @@ struct SoundAskTests {
     _ = ask.take(.pressed(true))
     let muted = ask.take(.pressed(false))
     #expect(muted.silence)
-    #expect(muted.send == nil)
+    #expect(muted.errand == nil)
     #expect(ask.take(.opened(true)) == SoundSteps())
     #expect(ask.standing == .off)
   }
@@ -88,8 +86,7 @@ struct SoundAskTests {
     #expect(ask.take(try Self.state(1, .listening)) == SoundSteps())
     #expect(ask.take(try Self.state(1, .configured(setup))).prepare == setup)
     let ready = ask.take(.prepared(request: 1, epoch: 4, ready: true))
-    #expect(ready.send == .soundReady(try #require(SoundReady(request: 1, epoch: 4))))
-    #expect(ready.play == 4)
+    #expect(ready.errand == .ready(.soundReady(try #require(SoundReady(request: 1, epoch: 4))), epoch: 4))
     #expect(ask.standing == .starting)
     _ = ask.take(try Self.state(1, .listening))
     #expect(ask.standing == .on)
@@ -104,7 +101,8 @@ struct SoundAskTests {
     _ = ask.take(try Self.state(1, .configured(first)))
     #expect(ask.take(try Self.state(1, .configured(second))) == SoundSteps())
     #expect(ask.take(.prepared(request: 1, epoch: 5, ready: true)) == SoundSteps())
-    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true)).play == 4)
+    let ready = ControlMessage.soundReady(try #require(SoundReady(request: 1, epoch: 4)))
+    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true)).errand == .ready(ready, epoch: 4))
   }
 
   @Test("a setup made ready after a mute, or for an older request, readies and plays nothing")
@@ -124,7 +122,7 @@ struct SoundAskTests {
     var ask = Self.asked()
     let steps = ask.take(.pressed(false))
     #expect(steps.silence)
-    #expect(steps.send == (try Self.wanted(2, nil)))
+    #expect(steps.errand == (try Self.wanted(2, nil)))
     #expect(ask.take(try Self.state(1, .configured(try #require(Self.setup)))) == SoundSteps())
     #expect(ask.standing == .off)
   }
@@ -135,7 +133,7 @@ struct SoundAskTests {
     #expect(ask.take(.pressed(true)) == SoundSteps())
     _ = ask.take(.pressed(false))
     let again = ask.take(.pressed(false))
-    #expect(again.send == nil)
+    #expect(again.errand == nil)
     #expect(ask.standing == .off)
   }
 
@@ -144,7 +142,7 @@ struct SoundAskTests {
     var ask = Self.asked()
     let steps = ask.take(.noAnswer(1))
     #expect(ask.standing == .unavailable)
-    #expect(steps.send == (try Self.wanted(2, nil)))
+    #expect(steps.errand == (try Self.wanted(2, nil)))
   }
 
   @Test("the Mac stopping or refusing silences, and a decoder that couldn't be made leaves sound unavailable")
@@ -152,7 +150,7 @@ struct SoundAskTests {
     var stopped = Self.asked()
     #expect(stopped.take(try Self.state(1, .stopped)).silence)
     #expect(stopped.standing == .off)
-    #expect(stopped.take(.pressed(false)).send == nil)
+    #expect(stopped.take(.pressed(false)).errand == nil)
     var denied = Self.asked()
     _ = denied.take(try Self.state(1, .denied))
     #expect(denied.standing == .denied)
@@ -233,7 +231,7 @@ struct SoundAskTests {
     #expect(refused.standing == .denied)
     var muted = Self.asked()
     _ = muted.take(try Self.state(1, .asking))
-    #expect(muted.take(.pressed(false)).send == (try Self.wanted(2, nil)))
+    #expect(muted.take(.pressed(false)).errand == (try Self.wanted(2, nil)))
     #expect(muted.standing == .off)
   }
 
@@ -247,13 +245,13 @@ struct SoundAskTests {
     #expect(playing.profile == .tailnet)
     #expect(playing.take(.rerouted, asking: .tailnet) == SoundSteps())
     let steps = playing.take(.rerouted, asking: .cellular)
-    #expect(steps.send == (try Self.wanted(2, .cellular)))
+    #expect(steps.errand == (try Self.wanted(2, .cellular)))
     #expect(steps.silence)
     #expect(playing.standing == .starting)
     #expect(playing.profile == nil)
     var asking = Self.asked(.tailnet)
     _ = asking.take(try Self.state(1, .asking))
-    #expect(asking.take(.rerouted, asking: .lowData).send == (try Self.wanted(2, .lowData)))
+    #expect(asking.take(.rerouted, asking: .lowData).errand == (try Self.wanted(2, .lowData)))
     var off = SoundAsk()
     _ = off.take(.welcomed)
     #expect(off.take(.rerouted, asking: .cellular) == SoundSteps())
@@ -261,7 +259,7 @@ struct SoundAskTests {
     _ = held.take(.pressed(true), asking: .tailnet)
     #expect(held.take(.rerouted, asking: .cellular) == SoundSteps())
     _ = held.take(.welcomed)
-    #expect(held.take(.opened(true)).send == (try Self.wanted(1, .cellular)))
+    #expect(held.take(.opened(true)).errand == (try Self.wanted(1, .cellular)))
   }
 
   @Test(
@@ -285,7 +283,7 @@ struct SoundAskTests {
     _ = ask.take(.rerouted, asking: .cellular)
     let steps = ask.take(try Self.state(1, .stopped))
     #expect(steps.silence)
-    #expect(steps.send == (try Self.wanted(3, nil)))
+    #expect(steps.errand == (try Self.wanted(3, nil)))
     #expect(ask.standing == .off)
     #expect(ask.take(try Self.state(2, .configured(try #require(Self.setup)))) == SoundSteps())
     var pressedAgain = Self.asked(.tailnet)
@@ -294,5 +292,30 @@ struct SoundAskTests {
     _ = pressedAgain.take(.pressed(false))
     _ = pressedAgain.take(.pressed(true), asking: .cellular)
     #expect(pressedAgain.take(try Self.state(1, .stopped)) == SoundSteps())
+  }
+
+  @Test("each step has the link do at most one thing, and a mute while a setup is made leaves its ready unsaid")
+  func everyErrandInOrder() throws {
+    let tailnet = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    let cellular = try #require(SoundSetup(epoch: 5, profile: .cellular, cookie: Data([2])))
+    let ready = ControlMessage.soundReady(try #require(SoundReady(request: 1, epoch: 4)))
+    var ask = SoundAsk()
+    let life: [(SoundEvent, SoundProfile, SoundSteps)] = [
+      (.welcomed, .tailnet, SoundSteps()),
+      (.pressed(true), .tailnet, SoundSteps(errand: .openChannel)),
+      (.opened(true), .tailnet, SoundSteps(errand: try Self.wanted(1, .tailnet))),
+      (try Self.state(1, .asking), .tailnet, SoundSteps()),
+      (try Self.state(1, .configured(tailnet)), .tailnet, SoundSteps(prepare: tailnet)),
+      (.prepared(request: 1, epoch: 4, ready: true), .tailnet, SoundSteps(errand: .ready(ready, epoch: 4))),
+      (try Self.state(1, .listening), .tailnet, SoundSteps()),
+      (.rerouted, .cellular, SoundSteps(errand: try Self.wanted(2, .cellular), silence: true)),
+      (try Self.state(2, .configured(cellular)), .cellular, SoundSteps(prepare: cellular)),
+      (.pressed(false), .cellular, SoundSteps(errand: try Self.wanted(3, nil), silence: true)),
+      (.prepared(request: 2, epoch: 5, ready: true), .cellular, SoundSteps()),
+      (try Self.state(2, .listening), .cellular, SoundSteps()),
+    ]
+    for (index, (event, profile, done)) in life.enumerated() {
+      #expect(ask.take(event, asking: profile) == done, "step \(index)")
+    }
   }
 }

@@ -30,11 +30,11 @@ struct TailnetHandoverTests {
   }
 
   // The viewer's side of a visit to a Mac it knows: let in, then its session.
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) -> Link? {
+  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
     _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
       true
     }
-    return try await session.run(link, name: "work")
+    try await session.run(link, name: "work")
   }
 
   // The shared Mac's side for a viewer it knows: let in, then its session, with these routes and Macs, until `ended`.
@@ -101,7 +101,7 @@ struct TailnetHandoverTests {
     let own = try mac("work", 1)
     let studio = try mac("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
     await eventually { kept.last != nil }
     #expect(kept.all == [[studio]])
@@ -120,7 +120,7 @@ struct TailnetHandoverTests {
       hostReads: OlderBuild.controlKinds
     )
     let session = session { _, _ in }
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
@@ -139,7 +139,7 @@ struct TailnetHandoverTests {
       hostInputReads: OlderBuild.inputKinds
     )
     let session = session { _, _ in }
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
@@ -191,7 +191,7 @@ struct TailnetHandoverTests {
   func macNeverAsks() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: hostKey)
     let session = session(tailnetMacs: nil)
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     try await host.welcomeAgain(as: "work")
     let heard = try await heard(on: host)
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
@@ -211,7 +211,7 @@ struct TailnetHandoverTests {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
     let session = session { _, macs in kept.record(macs) }
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     let early = [try mac("early", 4)]
     let first = [try mac("studio", 2)]
     let later = [try mac("other", 3)]
@@ -236,7 +236,7 @@ struct TailnetHandoverTests {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
     let session = session { _, macs in kept.record(macs) }
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     let own = try mac("work", 1)
     let studio = try mac("studio", 2)
     try await host.welcomeAgain(as: "work")

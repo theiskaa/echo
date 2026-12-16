@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoWire
 import Foundation
 import Synchronization
@@ -5,11 +6,19 @@ import Testing
 
 @testable import EchoViewer
 
+@Suite(.timeLimit(.minutes(1)))
 struct HearingTests {
-  // A speaker the test plays a chunk at a time, counting the frames of sound, not silence, it played.
+  // A speaker the test plays a chunk at a time, counting the frames of sound, not silence, it played, and saying each
+  // time it stops.
   private final class Speaker: Sendable {
     let counts = Mutex((opened: 0, sounding: 0, stopped: 0))
+    let stops: AsyncStream<Void>
+    private let stopped: AsyncStream<Void>.Continuation
     private let pulling = Mutex<SoundOutput.Pull?>(nil)
+
+    init() {
+      (stops, stopped) = AsyncStream.makeStream()
+    }
 
     var output: SoundOutput {
       SoundOutput { _, pull, _ in
@@ -18,6 +27,7 @@ struct HearingTests {
         return SoundSink {
           self.pulling.withLock { $0 = nil }
           self.counts.withLock { $0.stopped += 1 }
+          self.stopped.yield()
         }
       }
     }
@@ -53,9 +63,12 @@ struct HearingTests {
     return packet.datagram()
   }
 
-  @Test("a lost packet is waited for 20 ms at most, and 60 ms waits before sound starts, 150 ms at most")
+  @Test(
+    "a lost packet is waited for 20 ms at most, checked every 10 ms, and 60 ms waits before sound starts, 150 ms at most"
+  )
   func rules() {
     #expect(Hearing.reorderWait == .milliseconds(20))
+    #expect(Hearing.tickEvery == .milliseconds(10))
     #expect(SoundJitter.least == 2_880)
     #expect(SoundJitter.most == 7_200)
     #expect(Hearing.depth(for: .local) == 3)
@@ -64,7 +77,7 @@ struct HearingTests {
 
   @Test("nothing is opened before a setup, and a setup that can't open the speaker isn't ready")
   func noSpeaker() async throws {
-    let hearing = Hearing(output: .none)
+    let hearing = Hearing(output: .none, now: { .zero }, tick: ManualClock.never)
     let setup = try #require(SoundSetup(epoch: 1, profile: .local, cookie: Self.cookie))
     #expect(await hearing.prepare(setup) {} == false)
   }
@@ -72,22 +85,60 @@ struct HearingTests {
   @Test("silencing stops the speaker at once and takes nothing more, while a silence for another setup does nothing")
   func silence() async throws {
     let speaker = Speaker()
-    let hearing = Hearing(output: speaker.output) { .zero }
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: ManualClock.never)
     let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
     #expect(await hearing.prepare(setup) {})
     #expect(hearing.play(7))
     hearing.silence(6)
     #expect(speaker.counts.withLock { $0.stopped } == 0)
     hearing.silence()
-    await eventuallyStopped(speaker)
+    var stops = speaker.stops.makeAsyncIterator()
+    await stops.next()
+    #expect(speaker.counts.withLock { $0.stopped } == 1)
     hearing.take(try Self.datagram(0, opus: Data([0xF0])))
     #expect(speaker.play(chunks: 1) == 0)
+    await hearing.stop()
+    #expect(speaker.counts.withLock { $0.stopped } == 1)
   }
 
-  private func eventuallyStopped(_ speaker: Speaker) async {
-    for _ in 0..<1_000 where speaker.counts.withLock({ $0.stopped }) == 0 {
-      await Task.yield()
-    }
+  @Test("a setup ticks on the clock it was given every 10 ms, and a mute ends the ticking with one stop of the speaker")
+  func ticksUntilMuted() async throws {
+    let speaker = Speaker()
+    let clock = ManualClock()
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: { try await clock.sleep(for: $0) })
+    let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
+    #expect(await hearing.prepare(setup) {})
+    #expect(hearing.play(7))
+    await clock.until(asleep: .milliseconds(10))
+    clock.advance(by: .milliseconds(10))
+    await clock.until(asleep: .milliseconds(10))
+    #expect(clock.sleeping == 1)
+    hearing.silence()
+    #expect(clock.sleeping == 0)
+    await hearing.stop()
     #expect(speaker.counts.withLock { $0.stopped } == 1)
+  }
+
+  @Test("a setup that replaces another ticks alone, and the speaker of the one replaced stops once")
+  func replacedTicksAlone() async throws {
+    let speaker = Speaker()
+    let clock = ManualClock()
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: { try await clock.sleep(for: $0) })
+    let first = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
+    let second = try #require(SoundSetup(epoch: 8, profile: .local, cookie: Self.cookie))
+    #expect(await hearing.prepare(first) {})
+    await clock.until(asleep: .milliseconds(10))
+    #expect(await hearing.prepare(second) {})
+    await clock.until(asleep: .milliseconds(10))
+    #expect(clock.sleeping == 1)
+    #expect(speaker.counts.withLock { $0.stopped } == 1)
+    #expect(!hearing.play(7))
+    #expect(hearing.play(8))
+    clock.advance(by: .milliseconds(10))
+    await clock.until(asleep: .milliseconds(10))
+    #expect(clock.sleeping == 1)
+    await hearing.stop()
+    #expect(clock.sleeping == 0)
+    #expect(speaker.counts.withLock { $0.stopped } == 2)
   }
 }

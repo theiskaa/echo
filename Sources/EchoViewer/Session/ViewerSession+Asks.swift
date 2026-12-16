@@ -71,18 +71,10 @@ extension ViewerSession {
     publish()
   }
 
-  // The picture asked for again had no answer in time, as from a Mac with no display to show: what kept it away shows
-  // again, with its button.
+  // The newest ask for the picture again had no answer in time: what kept it away shows again, with its button.
   private func retryLasted(_ retry: Int, problem: Notice?, cantDecode: Bool) {
-    guard retry == retries, watching?.retrying == true else {
+    guard retry == retries, watching?.retryLapsed(problem: problem, cantDecode: cantDecode) == true else {
       return
-    }
-    watching?.retrying = false
-    if let problem {
-      watching?.note(problem)
-    }
-    if cantDecode {
-      watching?.couldntDecode()
     }
     publish()
   }
@@ -123,7 +115,7 @@ extension ViewerSession {
     asks.withLock { $0.screenQuiet = quiet }
   }
 
-  /// Whether the stats show, so they are summarised only then.
+  /// Whether the stats show, so they are published only then; they are worked out and logged every second either way.
   ///
   /// - Parameter shown: Whether they show.
   public nonisolated func showStats(_ shown: Bool) {

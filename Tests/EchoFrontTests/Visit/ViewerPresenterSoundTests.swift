@@ -20,24 +20,51 @@ struct ViewerPresenterSoundTests {
     #expect(chrome(.off).sound == SoundButtonState(look: .muted, label: "Hear Studio", value: "Off"))
   }
 
-  @Test("asked for or playing, the speaker offers to mute; refused, not available or lost, it says so and asks again")
-  func looks() {
-    #expect(chrome(.starting).sound == SoundButtonState(look: .starting, label: "Mute Studio", value: "Starting"))
-    #expect(chrome(.on).sound == SoundButtonState(look: .playing, label: "Mute Studio", value: "Playing"))
-    #expect(chrome(.unavailable).sound?.look == .unavailable)
-    #expect(chrome(.denied).sound?.look == .refused)
-    #expect(chrome(.lost).sound?.label == "Studio's sound stopped. Reconnect to try again")
-    #expect(chrome(.on).sound?.pressHears == false)
-    #expect(chrome(.starting).sound?.pressHears == false)
-    #expect(chrome(.denied).sound?.pressHears == true)
-  }
-
-  @Test("while the person at the Mac is asked the speaker waits, a press mutes, and a no says not allowed")
-  func asked() {
-    let waiting = chrome(.asking).sound
-    #expect(waiting == SoundButtonState(look: .starting, label: "Waiting for Studio to allow sound", value: "Waiting"))
-    #expect(waiting?.pressHears == false)
-    #expect(chrome(.denied).sound?.value == "Not allowed")
+  @Test("each sound state draws its own speaker, symbol and words, and a press mutes only what is asked for")
+  func everyState() {
+    let table: [(SoundStanding, SoundButtonState, symbol: String, pressHears: Bool)] = [
+      (.off, SoundButtonState(look: .muted, label: "Hear Studio", value: "Off"), "speaker.slash.fill", true),
+      (.starting, SoundButtonState(look: .starting, label: "Mute Studio", value: "Starting"), "speaker.fill", false),
+      (
+        .asking,
+        SoundButtonState(look: .starting, label: "Waiting for Studio to allow sound", value: "Waiting"),
+        "speaker.fill",
+        false
+      ),
+      (.on, SoundButtonState(look: .playing, label: "Mute Studio", value: "Playing"), "speaker.wave.2.fill", false),
+      (
+        .unavailable,
+        SoundButtonState(
+          look: .unavailable,
+          label: "Studio's sound isn't available. Try again",
+          value: "Not available"
+        ),
+        "speaker.badge.exclamationmark",
+        true
+      ),
+      (
+        .denied,
+        SoundButtonState(look: .refused, label: "Studio doesn't allow sound now. Try again", value: "Not allowed"),
+        "speaker.slash",
+        true
+      ),
+      (
+        .lost,
+        SoundButtonState(
+          look: .unavailable,
+          label: "Studio's sound stopped. Reconnect to try again",
+          value: "Not available"
+        ),
+        "speaker.badge.exclamationmark",
+        true
+      ),
+    ]
+    for (standing, button, symbol, pressHears) in table {
+      let drawn = chrome(standing).sound
+      #expect(drawn == button, "\(standing)")
+      #expect(drawn?.symbol == symbol, "\(standing)")
+      #expect(drawn?.pressHears == pressHears, "\(standing)")
+    }
   }
 
   @Test("sound playing shows in the stats what an hour of it costs in data; none while it doesn't play")

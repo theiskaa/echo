@@ -73,7 +73,7 @@ struct ViewerAndSharedMacTests {
       ended: AsyncStream { _ in },
       told: { _ in }
     )
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     for count in 1...3 {
       frames.put(
         EncodedFrame(
@@ -270,7 +270,7 @@ struct ViewerAndSharedMacTests {
       landing: landing,
       arrived: { name, _ in arrived.yield(name) }
     )
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     var sent = 0
     func frame() {
       sent += 1
@@ -385,7 +385,7 @@ struct ViewerAndSharedMacTests {
       files: copiedThere.source,
       paceWait: { _ in }
     )
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     var sent = 0
     func frame() {
       sent += 1
@@ -565,7 +565,7 @@ struct ViewerAndSharedMacTests {
         arrived: { name, _ in arrived.yield(name) },
         drops: drops
       )
-      async let watching: Link?? = try? session.run(viewer, name: "work")
+      async let watching: Void? = try? session.run(viewer, name: "work")
       if leg == 0 {
         transfers.add(FileDrop(files: [URL(filePath: "/d/big")], x: 1, y: 2))
         _ = await shared
@@ -665,8 +665,8 @@ struct ViewerAndSharedMacTests {
     }
     fault.hold()
     transfers.add(FileDrop(files: [URL(filePath: "/d/big")], x: 1, y: 2))
-    let handedOver = try await running.get()
-    #expect(handedOver?.peer == keys.host)
+    try await running.get()
+    #expect(await first.inHand?.peer == keys.host)
     let beforeCut = written.withLock { $0 }
     // The old link goes as the handover closes it, and the shared Mac holds the cut drop for the next session.
     closeSilent()
@@ -696,7 +696,7 @@ struct ViewerAndSharedMacTests {
       arrived: { name, _ in arrived.yield(name) },
       drops: drops
     )
-    async let watching: Link?? = try? second.run(standby, name: "work")
+    async let watching: Void? = try? second.run(standby, name: "work")
     #expect(await landed.next() == "big")
     closeStandby()
     _ = await sharedSecond

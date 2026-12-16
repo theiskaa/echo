@@ -136,7 +136,7 @@ final class StageController {
           preferences.tailnets.heard(macs, from: key, at: .now)
           heardTailnet()
         },
-        soundOutput: .live,
+        soundOutput: seams.soundOutput,
         share: { [pane] items in pane.stage.share(items) }
       ),
       clock: clock

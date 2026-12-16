@@ -74,7 +74,7 @@
         guard let encoder = SoundEncoder(profile: profile) else {
           return nil
         }
-        let held = Mutex((cutter: SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder: encoder))
+        let held = Mutex(SoundCutter(channels: encoder.channels, frames: encoder.frames, codec: SoundCodec(encoder)))
         let channels = encoder.channels
         return Listening(
           cookie: encoder.cookie,
@@ -85,7 +85,7 @@
             self.capturing.withLock { $0 = true }
             let thread = Thread { [self] in
               self.capture(channels: channels) { samples, at in
-                let chunks = held.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
+                let chunks = held.withLock { $0.take(samples, at: at) }
                 if !chunks.isEmpty {
                   carry(chunks)
                 }

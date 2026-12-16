@@ -13,10 +13,9 @@ actor Playback {
   }
 
   // A picture to draw, of its frame, what to tell once the GPU drew it, and what once it reaches the screen, and
-  // whether it is drawn again after the GPU failed it. Unchecked as `Decoded` is.
-  private struct Drawing: @unchecked Sendable {
-    let picture: CVPixelBuffer
-    let tag: PictureTag
+  // whether it is drawn again after the GPU failed it.
+  private struct Drawing: Sendable {
+    let decoded: Decoded
     let drawn: @Sendable (PictureTag) -> Void
     let shown: @Sendable (UInt64) -> Void
     var again = false
@@ -65,7 +64,7 @@ actor Playback {
     guard let last, renderer != nil else {
       return false
     }
-    show(Drawing(picture: last.picture, tag: last.tag, drawn: drawn) { _ in })
+    show(Drawing(decoded: last, drawn: drawn) { _ in })
     return true
   }
 
@@ -91,11 +90,11 @@ actor Playback {
     guard let picture else {
       return false
     }
-    let decoded = now()
-    let tag = PictureTag(frame)
-    last = Decoded(picture: picture, tag: tag)
+    let decodedAt = now()
+    let kept = Decoded(picture: picture, tag: PictureTag(frame))
+    last = kept
     if draws {
-      show(Drawing(picture: picture, tag: tag, drawn: drawn) { presented in shown(decoded, presented) })
+      show(Drawing(decoded: kept, drawn: drawn) { presented in shown(decodedAt, presented) })
     }
     return true
   }
@@ -137,10 +136,10 @@ actor Playback {
       Log.signposter.endInterval("Draw", interval)
     }
     // Told drawn only once the GPU drew it: a picture it failed leaves the screen as it was.
-    let drawn = renderer?.draw(drawing.picture, drawing.tag) { [weak self] presented, drew in
+    let drawn = renderer?.draw(drawing.decoded.picture, drawing.decoded.tag) { [weak self] presented, drew in
       drawing.shown(presented)
       if drew {
-        drawing.drawn(drawing.tag)
+        drawing.drawn(drawing.decoded.tag)
       }
       // Unstructured: Metal says the picture reached the screen on its own thread; the newest that waited is drawn
       // on this actor.
@@ -155,7 +154,7 @@ actor Playback {
   private func reachedScreen(_ landed: UInt64, drawing failed: Drawing?) {
     if let next = pacing.presented(at: now(), landed: landed) {
       draw(next)
-    } else if var failed, !failed.again, last?.tag == failed.tag {
+    } else if var failed, !failed.again, last?.tag == failed.decoded.tag {
       failed.again = true
       show(failed)
     }

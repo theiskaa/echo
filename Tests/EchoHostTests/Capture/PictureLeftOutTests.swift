@@ -291,4 +291,39 @@ struct PictureLeftOutTests {
     #expect(streams.encodes == 0)
     await picture.finish()
   }
+
+  @Test("a filter update that returns once a new stream replaced its own stops nothing, and the end stops the new one")
+  func lateFilter() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.hide)
+    hidden.hide(7)
+    let hide = await streams.waiting(.hide)
+    streams.letThrough(.hide)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    hide?.open()
+    await picture.finish()
+    let stops = streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+    #expect(stops == [1, 2])
+  }
+
+  @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
+  func givenUp() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    streams.takesFilters.withLock { $0 = false }
+    hidden.hide(7)
+    #expect(await notices.next() == .pictureFailed)
+    #expect(await streams.next { if case .stopped(2) = $0 { true } else { nil } } == true)
+    await picture.finish()
+    let stops = streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+    #expect(stops == [1, 2])
+  }
 }

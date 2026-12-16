@@ -20,8 +20,9 @@ public actor ViewerSession {
 
   // One probe every 50 ms while connected: a Wi-Fi radio that idles between packets adds tens of milliseconds to the
   // next one (pings to a Mac on 2.4 GHz Wi-Fi: 869 ms average at one a second, 59 ms at twenty), so the trickle
-  // shortens every frame's and acknowledgement's wait, and keeps the clocks aligned.
-  static let probeInterval = Duration.milliseconds(50)
+  // shortens every frame's and acknowledgement's wait, and keeps the clocks aligned. It is the fastest beat, which
+  // every session starts at.
+  static let probeInterval = Duration.milliseconds(Int(Beat.fastest))
   // The stats overlay counts in whole seconds.
   static let statsInterval = Duration.seconds(1)
   // What QUIC believes of the path is read each stats tick, and logged this often, so the state before any stall is on
@@ -256,8 +257,9 @@ public actor ViewerSession {
     return end
   }
 
-  // How the session ended, from how its visit did and what its link came to.
-  private func ended(_ visited: Result<Link?, LinkError>) -> SessionEnd {
+  // How the session ended, from how its visit did and what its link came to: the one place the standby in hand is
+  // taken over to or let go.
+  private func ended(_ visited: Result<Void, LinkError>) -> SessionEnd {
     let inFor = liveness.inFor
     if let next = inHand, let inFor, watching?.ended != true {
       // A standby in hand takes over even when another task ended the session first; only a goodbye, a Stop or the
@@ -280,7 +282,7 @@ public actor ViewerSession {
     // Sound plays only beside a live picture: a lock, a picture that stopped or a Mac gone quiet mutes it, and only a
     // new press asks again.
     soundMayPlay.withLock { $0 = watching.soundMayPlay }
-    if !watching.soundMayPlay, watching.sound == .starting || watching.sound == .asking || watching.sound == .on {
+    if !watching.soundMayPlay, watching.sound.isActive {
       wantSound(false)
     }
     published = watching

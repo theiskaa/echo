@@ -45,13 +45,20 @@ public actor HostService {
     let revocations: Int
   }
 
+  // A Mac the person here answered for, until it is let in or not: what they chose, and whether it was saved as they
+  // asked.
+  struct Pending {
+    let choice: Choice
+    var saved = false
+  }
+
   // Enough for a mistyped name or a second try, too few to keep trying until the code matches another Mac's, or to
   // keep a prompt in the person's face.
   static let triesPerMinute = 3
   static let minute = Duration.seconds(60)
   /// Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
-  /// turned away rather than let back in: a viewer gives a silent link up within 5 s, starts no try past 120 s from
-  /// then, and a try is let in within its 5 s dial; the rest is room for a slow hello.
+  /// turned away rather than let back in: a viewer gives a silent link up within ``ComeBack/silence``, starts no try
+  /// past ``ComeBack/tries`` from then, and a try is let in within its 5 s dial; the rest is room for a slow hello.
   public static let stopHolds = Duration.seconds(150)
   // Tailscale's answer asked for this recently is used again for a pairing code and by sessions waiting together, so
   // making codes doesn't start Tailscale each time; a session's routes and list come from an ask made after it began.
@@ -103,9 +110,8 @@ public actor HostService {
   var lockWatch: Task<Void, Never>?
   var exchanging: Int?
   var waiting: Waiting?
-  var choices: [Int: Choice] = [:]
-  // The links whose Mac the person allowed and asked to remember, saved, until their session is seated.
-  var remembered: Set<Int> = []
+  // The links whose Mac the person answered for, by number, until admission is over.
+  var pending: [Int: Pending] = [:]
   // How many times each key was taken back here, so a Mac being let in as it is, or remembered as the person chose
   // then, is turned away before its session.
   nonisolated let revocations = Revocations()

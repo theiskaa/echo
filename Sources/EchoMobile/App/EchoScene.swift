@@ -1,9 +1,12 @@
+import EchoViewer
 import SwiftUI
 
 /// Echo on iOS: one window, its Macs in a sidebar beside the page of the one chosen, with Echo's items in the menu
 /// bar.
 public struct EchoScene: Scene {
   private let kind: DeviceKind
+  // The audio session every window's speakers share, made once for the app's life.
+  @State private var speakers = SpeakerSession.live()
 
   /// Creates the scene.
   ///
@@ -15,7 +18,7 @@ public struct EchoScene: Scene {
   /// The scene's content.
   public var body: some Scene {
     WindowGroup {
-      MobileRoot(kind: kind)
+      MobileRoot(kind: kind, speakers: speakers)
     }
     .commands {
       MobileCommands()

@@ -1,3 +1,5 @@
+import EchoLink
+
 /// What a session does while its link is silent, counted from the last clock reply. A connection that met a few
 /// seconds of loss on a busy radio carries a round trip estimate of hundreds of milliseconds and a probe timeout of
 /// seconds, doubling with each probe unanswered, and nothing resets that but a new connection: of nine such stalls, a
@@ -28,8 +30,8 @@ struct StallRule {
   static let pausedAfter = Duration.seconds(1)
   // By now three or four standbys have failed, one a second at most, one at a time and each given a second: the path
   // itself is down. The link is given up, rather than waiting out QUIC's own 30 seconds, and the visit tries every two
-  // seconds.
-  static let givenUpAfter = Duration.seconds(5)
+  // seconds. The shared Mac counts on it to know when a viewer stops coming back (``ComeBack``).
+  static let givenUpAfter = ComeBack.silence
 
   private var dialling = false
   private var lastDial: Duration?
