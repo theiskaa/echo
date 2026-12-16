@@ -26,6 +26,7 @@ struct StageKeysTests {
   private let rightShift = 0xE5
   private let rightCommand = 0xE7
   private let period = 0x37
+  private let k = 0x0E
 
   @Test("the control shortcut takes control while watching, and its up is swallowed")
   func shortcutWhileWatching() {
@@ -61,6 +62,22 @@ struct StageKeysTests {
     #expect(keys.ended(.test(a)) == .handled)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: false)])
     #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
+  }
+
+  @Test("while controlling ⌃⌘K opens the palette and neither its down nor its up reaches the Mac")
+  func paletteWhileControlling() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    #expect(keys.began(.test(k, control | command, "k")) == .palette)
+    #expect(keys.ended(.test(k, control | command, "k")) == .handled)
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("while watching ⌃⌘K goes on to the system, where the menu's ⌘K opens the palette")
+  func paletteWhileWatching() {
+    let (keys, sent) = stage()
+    #expect(keys.began(.test(k, control | command, "k")) == .passOn)
+    #expect(sent.all.isEmpty)
   }
 
   @Test("while controlling only ⌘V goes on to the system, and its paste sends the V with ⌘, its up after")

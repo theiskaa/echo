@@ -26,6 +26,8 @@ final class StageKeys {
     case handled
     /// The control shortcut went down: control is to be taken or given back.
     case toggle
+    /// The palette's key while controlling went down: the command palette is to open.
+    case palette
   }
 
   private let choice: () -> KeyboardChoice
@@ -254,6 +256,12 @@ final class StageKeys {
     }
     guard isControlling else {
       return .passOn
+    }
+    // The palette's own key while controlling, which never reaches the Mac, its up swallowed too.
+    if PaletteShortcut.controlling.matches(read.code, read.modifiers) {
+      repeater.stop()
+      taken.insert(read.code)
+      return .palette
     }
     // Told by the press's own modifiers, as only a ⌘ UIKit sees makes its paste: the row's ⌘ with a hardware V goes
     // to the Mac as its own ⌘V.

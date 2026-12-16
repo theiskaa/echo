@@ -37,6 +37,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var savingCard: SavingCardState?
   /// The sheet that scans a Mac's code, while up.
   public var scan: ScanSheetState?
+  /// The command palette, while open.
+  public var palette: PaletteState?
 
   /// Creates the state.
   public init(
@@ -54,7 +56,8 @@ public struct MobileMainState: Equatable, Sendable {
     windowItems: WindowItemsState? = nil,
     gestures: GestureListState? = nil,
     savingCard: SavingCardState? = nil,
-    scan: ScanSheetState? = nil
+    scan: ScanSheetState? = nil,
+    palette: PaletteState? = nil
   ) {
     self.home = home
     self.selected = selected
@@ -71,5 +74,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.gestures = gestures
     self.savingCard = savingCard
     self.scan = scan
+    self.palette = palette
   }
 }

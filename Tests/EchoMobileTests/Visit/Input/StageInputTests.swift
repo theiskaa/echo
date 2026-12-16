@@ -228,6 +228,26 @@ struct StageInputTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("⌃⌘K while controlling opens the palette, and keys typed while it covers the picture post nothing to the Mac")
+  func paletteTakesTheKeys() {
+    let (input, sent) = made()
+    let opened = Recorder<Int>()
+    var events = StageEvents.none
+    events.palette = { opened.record(opened.all.count) }
+    input.events = events
+    input.show(.controlling)
+    #expect(!input.began(.test(0x0E, 1 << 18 | command, "k")))
+    #expect(opened.all.count == 1)
+    input.cover(true)
+    let before = sent.all.count
+    _ = input.began(.test(0x04, 0, "a"))
+    _ = input.ended(.test(0x04, 0, "a"))
+    input.type("send")
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    #expect(sent.all.count == before)
+  }
+
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
   private let leftCommand = 0xE3
   private let command = 1 << 20

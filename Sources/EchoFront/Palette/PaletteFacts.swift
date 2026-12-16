@@ -1,0 +1,40 @@
+import EchoUI
+
+/// What the command palette is drawn from: the open visit, the window's own items, the keys, what was typed and the
+/// row the person chose.
+package struct PaletteFacts: Equatable {
+  /// The open visit; nil at home, or once it ended.
+  package var visit: PaletteVisit?
+  /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
+  /// point; nil with no visit.
+  package var items: WindowItemsState?
+  /// The control shortcut, Take Control's key.
+  package var shortcut: ControlShortcut
+  /// Whether Echo's own items show their keys: not while the keys go to the Mac.
+  package var showsKeys: Bool
+  /// What the person typed.
+  package var query = ""
+  /// The row the person chose with the arrows, if it still shows and runs.
+  package var chosen: PaletteAction?
+  /// Whether the search field takes the keys as it opens.
+  package var typing = false
+
+  /// Creates the facts.
+  package init(
+    visit: PaletteVisit?,
+    items: WindowItemsState?,
+    shortcut: ControlShortcut,
+    showsKeys: Bool,
+    query: String = "",
+    chosen: PaletteAction? = nil,
+    typing: Bool = false
+  ) {
+    self.visit = visit
+    self.items = items
+    self.shortcut = shortcut
+    self.showsKeys = showsKeys
+    self.query = query
+    self.chosen = chosen
+    self.typing = typing
+  }
+}

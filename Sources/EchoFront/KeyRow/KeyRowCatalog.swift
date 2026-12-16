@@ -5,7 +5,7 @@ import EchoUI
 package enum KeyRowCatalog {
   /// A group of keys, as Add Keys lists them.
   package enum Group: CaseIterable {
-    /// Esc, Tab, Space, Return, Delete and Paste.
+    /// Esc, Tab, Space, Return, Delete, Paste and Actions, which opens the command palette.
     case keys
     /// ⌃, ⌥, ⌘ and ⇧.
     case modifiers
@@ -23,7 +23,7 @@ package enum KeyRowCatalog {
 
   /// The keys of each group but the person's shortcuts, in their order.
   package static let groups: [(group: Group, keys: [KeyRowKey])] = [
-    (.keys, [.escape, .tab, .space, .returnKey, .delete, .paste]),
+    (.keys, [.escape, .tab, .space, .returnKey, .delete, .paste, .palette]),
     (.modifiers, [.control, .option, .command, .shift]),
     (.moving, [.forwardDelete, .home, .end, .pageUp, .pageDown]),
     (.functionKeys, functionKeys),
@@ -70,7 +70,7 @@ package enum KeyRowCatalog {
       .spotlight: "spotlight", .missionControl: "missionControl", .appWindows: "appWindows",
       .showDesktop: "showDesktop", .apps: "apps", .notificationCenter: "notificationCenter",
       .desktopLeft: "desktopLeft", .desktopRight: "desktopRight", .lookUp: "lookUp",
-      .left: "left", .right: "right", .up: "up", .down: "down",
+      .left: "left", .right: "right", .up: "up", .down: "down", .palette: "palette",
     ]
     for number in 1...19 {
       names[.function(number)] = "f\(number)"

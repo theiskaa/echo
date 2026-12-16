@@ -48,7 +48,7 @@ struct KeyRowEditorPresenterTests {
     let choice = KeyRowChoice(shortcuts: [shortcut])
     let groups = state(choice).groups
     #expect(groups.map(\.title) == ["Keys", "Moving", "Function Keys", "Commands", "Mac", "Your Shortcuts"])
-    #expect(groups[0].rows.map(\.key) == [.space, .returnKey, .delete])
+    #expect(groups[0].rows.map(\.key) == [.space, .returnKey, .delete, .palette])
     #expect(groups[0].rows[0].places.map(\.title) == ["Add to Left", "Add to Middle", "Add to Favorites"])
     #expect(
       groups[3].rows.map(\.key)

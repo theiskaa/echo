@@ -32,7 +32,7 @@ package enum KeyRowCodes {
     case .pageDown: KeyCode.pageDown
     case .arrows, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
       .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .character, .macCommand, .allKeys,
-      .customize:
+      .customize, .palette:
       nil
     }
   }

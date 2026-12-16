@@ -80,6 +80,7 @@ extension StageInput {
   /// next click counts one, and the Mac is told where the pointer is again before anything acts at it.
   func forgetPlaces() {
     lastClick = nil
+    pointerPlace = nil
     clickAim.forget()
     pointer.startOver()
     touch.pointerTold = false

@@ -53,6 +53,10 @@ final class MobileController {
   // are changed.
   private var settings = MobileSettingsSession()
   private var gesturesOpen = false
+  /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
+  var palette = PaletteSession()
+  /// The system's picker a palette row opened, while it is up.
+  var picking: FilePicker?
   // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
   // mark's going has shut it.
   private var savingOpen = false
@@ -82,7 +86,7 @@ final class MobileController {
   let recorder: MobileShortcutRecorder
   @ObservationIgnored private let device: Result<ThisDevice, LinkError>
   @ObservationIgnored private let kind: DeviceKind
-  @ObservationIgnored private let search: MacSearch
+  @ObservationIgnored let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
   // Whether the device plays haptics, as its hardware tells once.
   @ObservationIgnored private let playsHaptics: Bool
@@ -182,6 +186,8 @@ final class MobileController {
       heardTailnet: { owner?.lookAgain() }
     )
     owner = self
+    // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
+    stage?.pane.events.palette = { owner?.openPalette(typing: true) }
     follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
@@ -354,7 +360,8 @@ final class MobileController {
         savingOpen: savingOpen,
         keys: keyRow(covered: covered),
         strip: strip(covered: covered),
-        windowItems: windowItems(covered: covered)
+        windowItems: windowItems(covered: covered),
+        palette: paletteState(listed: listed)
       ),
       preferences: PreferenceFacts(
         name: preferences.name,
@@ -381,7 +388,7 @@ final class MobileController {
   }
 
   // What the menu bar shows, with the picture covered or not.
-  private func menu(covered: Bool) -> MobileMenuState {
+  func menu(covered: Bool) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: visit?.menu,
       visit: visit?.shown,
@@ -600,6 +607,12 @@ final class MobileController {
       stage?.switchPointing()
     case .skipLesson:
       stage?.pane.input.skipLesson()
+    case .openPalette(let typing):
+      openPalette(typing: typing)
+    case .palette(let event):
+      answer(event)
+    case .keys(.lift(.palette)), .keys(.activate(.palette)):
+      openPalette(typing: false)
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -895,7 +908,7 @@ final class MobileController {
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose
   // picture has the window now. What the system only says back is not written again, so the window isn't drawn for
   // it.
-  private func keepColumns(_ made: MobileColumns) {
+  func keepColumns(_ made: MobileColumns) {
     let choice = MobileColumnsChoice(made: made, onStage: onStage)
     guard choice != columns else {
       return
@@ -1235,7 +1248,7 @@ final class MobileController {
 
   // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
   // them.
-  private var keysChoice: MobileKeysChoice {
+  var keysChoice: MobileKeysChoice {
     MobileKeysChoice(
       keyboard: preferences.keyboard,
       recording: recorder.isRecording,
@@ -1275,7 +1288,7 @@ final class MobileController {
 
   // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none, with
   // the picture covered or not.
-  private func windowItems(covered: Bool) -> WindowItemsState {
+  func windowItems(covered: Bool) -> WindowItemsState {
     let menu = menu(covered: covered)
     return WindowItems.state(
       keys: menu.keysTitle,
@@ -1356,11 +1369,11 @@ final class MobileController {
     pictureCovered(in: search.directory.listed)
   }
 
-  // ``pictureCovered``, from the Macs listed as the draw read them.
-  private func pictureCovered(in listed: [ListedMac]) -> Bool {
+  // ``pictureCovered``, from the Macs listed as the draw read them, with the command palette or as if it weren't up.
+  func pictureCovered(in listed: [ListedMac], palette counts: Bool = true) -> Bool {
     let aside = steppedAside(in: listed)
     return listCoversPicture(steppedAside: aside) || front == .list || aside || settings.isOpen || gesturesOpen
-      || scanSheet.isUp
+      || scanSheet.isUp || (counts && palette.isOpen)
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
@@ -1382,7 +1395,7 @@ final class MobileController {
   }
 
   // The visit on the stage, while there is one.
-  private var visit: Visit? {
+  var visit: Visit? {
     stage?.visit
   }
 }

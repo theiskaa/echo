@@ -98,6 +98,8 @@ struct MobileRoot: View {
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))
         #if os(iOS)
           .onInteractiveResizeChange { controller.stage?.pane.resizing($0) }
+          .modifier(FilePicking(isPresented: controller.picking == .files) { controller.picked($0) })
+          .modifier(PhotoPicking(isPresented: controller.picking == .photos) { controller.picked($0) })
         #endif
       } else {
         Color.clear

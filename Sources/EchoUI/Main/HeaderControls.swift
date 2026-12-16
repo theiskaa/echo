@@ -6,8 +6,8 @@ import SwiftUI
 /// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
 /// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys;
 /// where that bar has room for Watch and Control too, they stand before the menu as one round button
-/// (``ModeButton``), and the menu leaves them out.
-struct HeaderControls<More: View>: View {
+/// (``ModeButton``), and the menu leaves them out. What the window puts first in that menu stands before them.
+struct HeaderControls<Lead: View, More: View>: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
@@ -18,6 +18,8 @@ struct HeaderControls<More: View>: View {
   /// Watch · Control as theirs.
   var middle = false
   let send: (MainEvent) -> Void
+  /// What the folded menu holds before the controls.
+  @ViewBuilder let lead: Lead
   /// What the folded menu holds after the controls.
   @ViewBuilder let more: More
 
@@ -87,6 +89,7 @@ struct HeaderControls<More: View>: View {
 
   private var menu: some View {
     ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
+      lead
       ControlsMenuItems(state: state, modes: modeSwitch == .menu, send: send)
       more
     }
@@ -149,7 +152,7 @@ struct HeaderControls<More: View>: View {
   }
 }
 
-extension HeaderControls where More == EmptyView {
+extension HeaderControls where Lead == EmptyView, More == EmptyView {
   /// Creates the controls, the folded menu holding them alone.
   ///
   /// - Parameters:
@@ -166,6 +169,8 @@ extension HeaderControls where More == EmptyView {
     send: @escaping (MainEvent) -> Void
   ) {
     self.init(state: state, pulse: pulse, modeSwitch: modeSwitch, middle: middle, send: send) {
+      EmptyView()
+    } more: {
       EmptyView()
     }
   }

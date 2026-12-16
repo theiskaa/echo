@@ -2,7 +2,8 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Take Control, Show Keys or
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Actions, which opens the
+/// command palette with ⌘K, or ⌃⌘K while the keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
 /// named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out under the
@@ -32,6 +33,12 @@ struct MobileCommands: Commands {
         .disabled(menu == nil)
     }
     CommandGroup(after: .sidebar) {
+      Button(PaletteWords.title, systemImage: PaletteSymbols.palette) {
+        menu?.send(.openPalette(typing: true))
+      }
+      .keyboardShortcut(KeyboardShortcut(PaletteShortcut.chord(showsKeys: menu?.state.showsKeys ?? true)))
+      .disabled(menu?.state.settingsOn != true)
+      Divider()
       Button(viewer?.controlTitle ?? MenuBarWords.takeControl) {
         menu?.send(.toggleControl)
       }

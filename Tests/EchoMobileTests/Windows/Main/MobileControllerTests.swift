@@ -699,6 +699,44 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "the palette over a controlled Mac covers its picture, so nothing typed into it goes there, and closing gives it back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteCoversPicture() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: true))
+    #expect(controller.state.palette?.typing == true)
+    await eventually { input.covered }
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    controller.send(.palette(.query("send")))
+    #expect(controller.state.palette?.query == "send")
+    controller.send(.palette(.escape))
+    controller.send(.palette(.escape))
+    #expect(controller.state.palette == nil)
+    await eventually { input.controlling }
+  }
+
+  @Test(
+    "Send Files… in the palette brings up the Files picker only once the palette has gone",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteRunsAfterLeaving() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    #expect(controller.state.palette == nil)
+    #expect(controller.picking == nil)
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .files)
+    controller.picked(nil)
+    #expect(controller.picking == nil)
+  }
+
+  @Test(
     "Take Control with the list of Macs over the picture puts the list away, so input goes where the bar says",
     .enabled(if: Frame.pictureDecodes)
   )

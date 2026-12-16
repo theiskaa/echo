@@ -75,6 +75,9 @@ final class StageInput {
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
   /// any, and once the visit, its session or the display changes. Only the view ever goes back there.
   @ObservationIgnored var lastClick: CGPoint?
+  /// Where the Mac's pointer was last placed from here, by a move or a click, as the wire places it; nil before any,
+  /// and once the visit, its session or the display changes. Files sent from a picker land there.
+  @ObservationIgnored var pointerPlace: PointerPlace?
   /// Where the zoom to type aims while the Mac names no caret: about the last click, once typing starts soon after it.
   @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
@@ -362,6 +365,9 @@ final class StageInput {
     let outcome = keys.began(press)
     if outcome == .toggle {
       events.toggle()
+    }
+    if outcome == .palette {
+      events.palette()
     }
     return outcome == .passOn
   }
@@ -930,6 +936,11 @@ final class StageInput {
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
   /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
+    switch message {
+    case .pointer(let pointer): pointerPlace = PointerPlace(x: pointer.x, y: pointer.y)
+    case .click(let click): pointerPlace = PointerPlace(x: click.x, y: click.y)
+    default: break
+    }
     // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
     padDrag.disarm()
     touch.noted(message)
