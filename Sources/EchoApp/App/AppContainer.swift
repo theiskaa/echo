@@ -89,14 +89,7 @@ final class AppContainer {
       ),
       steps: .live(configuration, transport: .live()),
       quit: { NSApplication.shared.terminate(nil) },
-      warning: { release in
-        UpdateWarning.line(
-          wire: release.wire,
-          paired: echo.macs,
-          looks: preferences.looks,
-          heard: preferences.shared.wireVersions
-        )
-      }
+      warning: UpdateController.warning(paired: { echo.macs }, preferences: preferences)
     )
   }
 }

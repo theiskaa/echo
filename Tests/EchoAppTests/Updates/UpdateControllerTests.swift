@@ -1,6 +1,9 @@
+import CryptoKit
 import EchoFront
 import EchoHost
+import EchoLink
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Testing
 
@@ -34,7 +37,8 @@ final class UpdateControllerTests {
     othersGone: @escaping () async -> Void = {},
     recover: @escaping () async throws(UpdateFailure) -> Bool = { true },
     quit: @escaping () -> Void = {},
-    clock: AppClock? = nil
+    clock: AppClock? = nil,
+    warning: @escaping (UpdateRelease) -> String? = { _ in nil }
   ) throws -> UpdateController {
     let morning = morning
     let release = release
@@ -50,7 +54,8 @@ final class UpdateControllerTests {
         recover: recover
       ),
       quit: quit,
-      clock: clock ?? AppClock(now: { morning }, pause: { _ in })
+      clock: clock ?? AppClock(now: { morning }, pause: { _ in }),
+      warning: warning
     )
   }
 
@@ -438,6 +443,40 @@ final class UpdateControllerTests {
     #expect(card.phase == .waiting(.unused))
     card.dismiss()
     step.finish()
+  }
+
+  @Test("a signed release that speaks a newer wire warns on its card that a Mac opened from here needs it too")
+  func warnsOfMacsBehind() async throws {
+    let key = Curve25519.Signing.PrivateKey()
+    let fields: [String: Any] = [
+      "schema": 1, "bundleID": "dev.theiskaa.echo", "version": "1.2.0", "build": 2, "minimumMacOS": "26",
+      "architectures": ["arm64"], "path": "releases/Echo-1.2.0.dmg", "size": 3,
+      "sha256": String(repeating: "f", count: 64), "notes": "Echo for Mac.", "wire": Int(WireVersion.current) + 1,
+    ]
+    let payload = try JSONSerialization.data(withJSONObject: fields)
+    let envelope = try JSONEncoder()
+      .encode(["payload": payload, "signature": try key.signature(for: payload)])
+    let signed = try UpdateRelease.verified(envelope, key: key.publicKey.rawRepresentation)
+    let studio = PairedMac(
+      name: "Studio",
+      address: "Studio.local",
+      key: KeyHash.sample("Studio"),
+      mayConnectHere: false
+    )
+    let preferences = try preferences()
+    preferences.shared.opened(studio.choiceID, at: morning)
+    let card = try controller(
+      FakeSessions(),
+      preferences: preferences,
+      check: { _ in signed },
+      warning: UpdateController.warning(paired: { [studio] }, preferences: preferences)
+    )
+    card.check()
+    await eventually { card.phase == .available(signed) }
+    let warning = UpdateWarningWords.named(["Studio"])
+    #expect(card.warning == warning)
+    let shown = UpdatePresenter.card(card.phase, warning: card.warning)
+    #expect(shown?.detail == UpdateWords.reopensAfter(warning: warning))
   }
 
   @Test("Retry after another account ran Echo installs the copy it kept, without downloading again")
