@@ -253,7 +253,7 @@ struct HostSessionFocusTests {
     await eventually { hands.posted.withLock { $0.count } == 1 }
     hands.lockState.withLock { $0 = (false, 1) }
     try await viewer.input.send(after.stamped(HostTime.now()))
-    let looked = { hands.focusLooks.withLock { $0 }.contains(.click(x: 5, y: 0)) }
+    let looked = { hands.focusLooks.withLock { $0.contains(.click(x: 5, y: 0)) } }
     // Each look waits its moment in turn: the one for the click after the unlock comes last.
     while !looked() {
       await eventually { clock.sleeping == 3 || looked() }
