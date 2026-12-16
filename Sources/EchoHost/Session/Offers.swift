@@ -212,7 +212,7 @@ actor Offers {
       try? await stream.send(.refuse(.gone))
       return
     }
-    if let refusal = OfferGate.refusal(mayControl: gate.isAllowed, locked: gate.isLocked) {
+    if let refusal = OfferGate.refusal(mayControl: gate.mayControl, locked: gate.isLocked) {
       Log.files.notice("A resume was refused: \(String(describing: refusal), privacy: .public)")
       try? await stream.send(.refuse(refusal))
       await keeper.end(ticket, keeping: nil)
@@ -246,7 +246,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     guard case .landed = end else {
-      let stopped = !gate.offerGoes(since: stops)
+      let stopped = !gate.sendGoes(since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
@@ -274,7 +274,7 @@ actor Offers {
     let (pause, sideSent, gate, elapsed) = (pause, sideSent, gate, elapsed)
     var pace = pacing.begin(
       pause: wait,
-      cancelled: { !gate.offerGoes(since: stops) },
+      cancelled: { !gate.sendGoes(since: stops) },
       elapsed: elapsed,
       quiet: quiet
     )

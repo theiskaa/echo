@@ -60,6 +60,18 @@ final class InputGate: Sendable {
     state.withLock { $0.allowed && !$0.withdrawn && !$0.waiting }
   }
 
+  /// Whether the viewer may control this Mac, whether or not input waits on the session replaced: what it may take
+  /// up again, as a transfer the link cut, goes on while that session lets go.
+  var mayControl: Bool {
+    state.withLock { $0.allowed && !$0.withdrawn }
+  }
+
+  /// Whether what input brings may still change this Mac, as a paste going on the clipboard: only while input is
+  /// posted and the gate wasn't closed as the session's tasks end.
+  var isOpen: Bool {
+    state.withLock { $0.allowed && !$0.withdrawn && !$0.waiting && !$0.closed }
+  }
+
   /// Changes it; once withdrawn, input stays shut whatever is set.
   ///
   /// - Parameters:
@@ -99,6 +111,15 @@ final class InputGate: Sendable {
   /// - Returns: Whether it goes.
   func offerGoes(since stops: Int) -> Bool {
     OfferGate.goes(since: stops, stops: self.stops, mayControl: isAllowed, locked: isLocked)
+  }
+
+  /// Whether what is being sent since input had stopped `stops` times still goes, as ``offerGoes(since:)`` says,
+  /// though input waits on the session replaced: a transfer taken up goes on while that session lets go.
+  ///
+  /// - Parameter stops: ``stops`` as it began.
+  /// - Returns: Whether it goes.
+  func sendGoes(since stops: Int) -> Bool {
+    OfferGate.goes(since: stops, stops: self.stops, mayControl: mayControl, locked: isLocked)
   }
 
   /// Whether the session was ended from this Mac.

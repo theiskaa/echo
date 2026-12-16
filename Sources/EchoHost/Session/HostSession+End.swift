@@ -26,8 +26,11 @@ extension HostSession {
       return
     }
     // Before anything waits: input is withdrawn for good, a key already queued never goes while every key held is let
-    // go of, and nothing more of the Mac's sound goes, its capture stopping, while the goodbye is said.
-    wires.gate.withdraw()
+    // go of, and nothing more of the Mac's sound goes, its capture stopping, while the goodbye is said. Handed over,
+    // input only closes, as a transfer the link cut is taken up by the next session.
+    if closing != .handOver {
+      wires.gate.withdraw()
+    }
     stopTaking(wires)
     await releaseInput(wires)
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.

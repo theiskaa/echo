@@ -119,7 +119,7 @@ struct Arrivals {
     case .partial(let partial, let folder, let point, let spot):
       let refusal = DropGate.refusal(
         for: offer,
-        mayDrop: gate.isAllowed,
+        mayDrop: gate.mayControl,
         locked: gate.isLocked,
         room: landing.folder.room(),
         written: partial.written
@@ -198,8 +198,9 @@ struct Arrivals {
       Log.files.notice("A paste ended before it arrived")
       return
     }
-    // As at the offer: a viewer that may no longer control this Mac, or a screen locked since, takes nothing here.
-    guard gate.isAllowed, !gate.isLocked else {
+    // As at the offer: a viewer that may no longer control this Mac, a screen locked since, or a session whose tasks
+    // ended meanwhile, takes nothing here, as a late paste could overwrite a newer copy.
+    guard gate.isOpen, !gate.isLocked else {
       store.discard()
       try? await stream.send(.failed(.cancelled))
       return
@@ -237,7 +238,7 @@ struct Arrivals {
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.
   private func place(_ items: [URL], _ first: String, spot: DropSpot?, point: CGPoint?) async -> (FileOutcome, String) {
-    let controlling = gate.isAllowed && !gate.isLocked
+    let controlling = gate.isOpen && !gate.isLocked
     let now = point.map(landing.spot)
     var placement = Placement.first(at: spot, now: now, controlling: controlling)
     let still = now == spot
