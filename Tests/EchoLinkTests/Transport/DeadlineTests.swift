@@ -97,6 +97,7 @@ struct DeadlineTests {
 
   @Test("a caller cancelled before it waits is cancelled, even by work that would be done at once")
   func cancelledBefore() async {
+    // Unstructured: a caller of its own, which cancels itself before it waits.
     let dialling = Task { () -> Result<Int, LinkError> in
       withUnsafeCurrentTask { $0?.cancel() }
       return await Result { () async throws(LinkError) -> Int in

@@ -37,4 +37,17 @@ extension KeyRowFit {
     }
     return RailLines(line: min(room / CGFloat(shown + still), key), shown: shown)
   }
+
+  /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than
+  /// a key: a key's own where it still stands in the line, so the key's word has the room it has in the row, else
+  /// the line's.
+  ///
+  /// - Parameters:
+  ///   - key: A key's height.
+  ///   - line: The line's height.
+  /// - Returns: Its width.
+  static func highlight(key: CGFloat, line: CGFloat) -> CGFloat {
+    let own = highlight(key: key)
+    return own <= line ? own : highlight(key: line)
+  }
 }
