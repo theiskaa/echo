@@ -5,14 +5,16 @@ import Foundation
 
 /// The main window's visits: a ``Visit`` on the window's card, given this Mac's name, certificate and paired Macs, the
 /// person's choices, the clipboard and the picture's pane. The app reads and drives the visit itself; what stays here
-/// is what only the Mac has: what this Mac saves while a visit is under way, and in a debug build, the hold on the
-/// links.
+/// is what only the Mac has: what this Mac saves while a visit is under way, the small still of the visit's picture
+/// on the open Mac's page, and in a debug build, the hold on the links.
 final class ViewerController {
   /// Every visit in turn, on the window's card.
   let visit: Visit
   /// What this Mac saves while it shows another, as its heat, Low Power Mode and network ask, and Save Energy lets it:
   /// followed while a visit is under way, and told at once as Save Energy changes.
   let saving: VisitSaving
+  /// The small still of the picture on the open Mac's page, of the picture last drawn, which goes as the visit ends.
+  let still: LiveStill
   // Whether a visit was under way when the visit last moved on.
   private var wasUnderWay = false
   // What the controller follows of the visit and the person's choices, which stops as it goes.
@@ -70,6 +72,9 @@ final class ViewerController {
       elapsed: clock.elapsed()
     )
     self.saving = saving
+    let drawn = DrawnPicture()
+    let still = LiveStill(of: drawn, clock: clock)
+    self.still = still
     let visit = Visit(
       front: VisitFront(
         identity: thisMac.identity,
@@ -91,7 +96,7 @@ final class ViewerController {
         clipboard: { .live() },
         arriving: { arriving() },
         bringAlone: .anything,
-        surface: .pane(pane),
+        surface: .pane(pane, keeping: drawn, still: still),
         present: { asks.present() },
         download: { asks.download() },
         changed: { asks.changed() },

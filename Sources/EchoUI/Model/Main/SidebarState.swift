@@ -31,6 +31,8 @@ public struct SidebarState: Equatable, Sendable {
   public var rename: String
   /// "Edit Name and Icon…", in a row's menu.
   public var editLook: String
+  /// Forget… in the menu of each Mac opened from this device, by its row's id; a row with none here offers none.
+  public var forgets: [String: MacForgetState]
   /// The toggle's words.
   public var toggle: SidebarToggleState
 
@@ -50,6 +52,7 @@ public struct SidebarState: Equatable, Sendable {
     editor: MacEditorState?,
     rename: String,
     editLook: String,
+    forgets: [String: MacForgetState] = [:],
     toggle: SidebarToggleState
   ) {
     self.mode = mode
@@ -66,6 +69,7 @@ public struct SidebarState: Equatable, Sendable {
     self.editor = editor
     self.rename = rename
     self.editLook = editLook
+    self.forgets = forgets
     self.toggle = toggle
   }
 

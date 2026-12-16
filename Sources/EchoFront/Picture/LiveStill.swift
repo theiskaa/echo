@@ -1,37 +1,44 @@
 import CoreGraphics
 import CoreVideo
-import EchoFront
 import EchoUI
 import QuartzCore
 import VideoToolbox
 
-/// The small still of the open visit's picture on the home's card: the picture last drawn (``DrawnPicture``), scaled
-/// down to fill its tile's pixels off the main actor and outside the lock the render queue takes, in a layer of its
-/// own, which its view hosts (``LiveStillView``). One is made as it is first wanted and again at each beat, and only
+/// The small still of the open visit's picture, on the home's card on iOS and on the open Mac's page on a Mac: the
+/// picture last drawn (``DrawnPicture``), scaled down to fill its tile's pixels off the main actor and outside the lock
+/// the render queue takes, in a layer of its own, which each front end's view hosts. One is made as it is first wanted and again at each beat, and only
 /// when a new picture was drawn since the last, so a Mac whose screen is still costs nothing; nothing is timed while
 /// none is wanted. It holds only the small one, in its layer alone: nothing of it is ever written to a file, a cache,
 /// the pasteboard or the preferences. As the scene hides, its layer is emptied in the call that hides the stage's,
 /// before the system takes the app's snapshot, and stays empty until the scene is back; one being made meanwhile is
 /// dropped. It goes as the visit ends and as another display shows, and is made only of pictures of the generation
-/// the stage shows, so a picture of the display or the visit before, drawn late, never comes back.
-final class LiveStill {
+/// the stage shows, so a picture of the display or the visit before, drawn late, never comes back; where the picture's
+/// layer shows every generation as it comes, as a Mac's does, of whichever was drawn last.
+@MainActor
+package final class LiveStill {
+  // The generations a still is made of: the one the stage shows, or every one, as the picture's layer shows them.
+  private enum Generations: Equatable {
+    case only(UInt32)
+    case every
+  }
+
   /// The layer the still shows in, empty while there is none.
-  let layer = CALayer()
+  package let layer = CALayer()
   /// How long passes between two stills, while one is wanted; nil while none is made.
-  private(set) var beat: Duration?
+  package private(set) var beat: Duration?
   private let drawn: DrawnPicture
   private let clock: any Clock<Duration>
   // The tile's size in pixels, as its view last laid out; nothing until it has.
   private var pixels = CGSize.zero
   // Whether the scene is hidden, when the layer stays empty whatever is wanted.
   private var isHidden = false
-  // The generation whose pictures a still is made of; nil from a visit's end or another display until the next
-  // generation the stage shows.
-  private var generation: UInt32?
+  // The generations whose pictures a still is made of; nil from a visit's end or another display until the stage
+  // shows the next.
+  private var generations: Generations?
   // How many pictures were drawn when the still held was made; nil while none is held.
   private var seen: Int?
   /// What makes a still now and at each beat, while one is wanted.
-  private(set) var making: Task<Void, Never>?
+  package private(set) var making: Task<Void, Never>?
 
   #if DEBUG
     // How many bits a colour of a sample's still has.
@@ -43,7 +50,7 @@ final class LiveStill {
   /// - Parameters:
   ///   - drawn: The picture last drawn on the stage's layer.
   ///   - clock: What the beat is timed on.
-  init(of drawn: DrawnPicture, clock: any Clock<Duration>) {
+  package init(of drawn: DrawnPicture, clock: any Clock<Duration>) {
     self.drawn = drawn
     self.clock = clock
     layer.contentsGravity = .resizeAspectFill
@@ -57,7 +64,7 @@ final class LiveStill {
   /// The card wants what `still` says: one made now and at each beat, the last one kept with none made, or none.
   ///
   /// - Parameter still: What the home's rule says of it.
-  func want(_ still: HomeLive.Still) {
+  package func want(_ still: HomeLive.Still) {
     switch still {
     case .fresh(let every):
       pace(every)
@@ -72,14 +79,20 @@ final class LiveStill {
   /// The stage shows the pictures of `generation` from now on: a still is made of those alone.
   ///
   /// - Parameter generation: The generation.
-  func shows(_ generation: UInt32) {
-    self.generation = generation
+  package func shows(_ generation: UInt32) {
+    generations = .only(generation)
+  }
+
+  /// The picture's layer shows every generation as it comes from now on, as a Mac's does: a still is made of
+  /// whichever was drawn last.
+  package func showsEvery() {
+    generations = .every
   }
 
   /// The tile is this many pixels now: a still is made to fill them, and never larger.
   ///
   /// - Parameter pixels: The tile's size in pixels.
-  func fit(_ pixels: CGSize) {
+  package func fit(_ pixels: CGSize) {
     guard pixels != self.pixels else {
       return
     }
@@ -92,7 +105,7 @@ final class LiveStill {
   /// already being made; back, one is made at once if it is wanted.
   ///
   /// - Parameter hidden: Whether the scene hides.
-  func hide(_ hidden: Bool) {
+  package func hide(_ hidden: Bool) {
     isHidden = hidden
     if hidden {
       empty()
@@ -103,8 +116,8 @@ final class LiveStill {
 
   /// Lets go of the still and of the generation it was of, as the visit ends or another display shows: the layer is
   /// empty, one being made is cancelled, and none is made until the stage shows the next generation.
-  func forget() {
-    generation = nil
+  package func forget() {
+    generations = nil
     empty()
   }
 
@@ -148,7 +161,9 @@ final class LiveStill {
   // cancelled and it is dropped.
   private func make() async {
     let last = drawn.last()
-    guard last.count != seen, let generation, last.generation == generation else {
+    guard last.count != seen, let generations, let generation = last.generation,
+      generations == .every || generations == .only(generation)
+    else {
       return
     }
     let image = await Self.scaled(last.picture, sample: last.image, to: pixels)
@@ -179,7 +194,7 @@ final class LiveStill {
   ///   - pixels: The tile's size in pixels.
   /// - Returns: The still, as large as the tile; nil where no picture is held or it can't be made.
   @concurrent
-  nonisolated static func scaled(
+  package nonisolated static func scaled(
     _ picture: CVPixelBuffer?,
     sample: CGImage?,
     to pixels: CGSize

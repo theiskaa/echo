@@ -80,6 +80,17 @@ package struct HomeLive: Equatable {
     return .fresh(every: saving ? Self.savingBeat : Self.beat)
   }
 
+  /// What a visit has in its picture's place for a still: nothing until the Mac lets it in, nor once it ended.
+  ///
+  /// - Parameter visit: The visit, if any.
+  /// - Returns: A live picture, a paused one, or nil for none.
+  package static func picture(of visit: VisitShown?) -> Picture? {
+    guard let visit, visit.letIn, !visit.ended else {
+      return nil
+    }
+    return picture(visit.chrome)
+  }
+
   /// What a visit the Mac let in has in its picture's place.
   ///
   /// - Parameter chrome: The visit as its window draws it.

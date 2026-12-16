@@ -39,6 +39,7 @@ enum MainPresenter {
         editor: editor,
         rename: NamingWords.rename,
         editLook: MacEditorWords.editLook,
+        forgets: forgets(facts),
         toggle: SidebarToggleState(
           show: MainWords.showSidebar,
           hide: MainWords.hideSidebar,
@@ -87,6 +88,15 @@ enum MainPresenter {
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
     let (header, stage) = shown ?? page(selected, listed, editor: editor)
     return (selected, listed.panel.macs, header, stage)
+  }
+
+  // Forget… in the menu of each Mac opened from here, by its row.
+  private static func forgets(_ facts: MainFacts) -> [String: MacForgetState] {
+    let each = facts.macs.compactMap { mac in
+      forget(mac, facts)
+        .map { (mac.id, $0) }
+    }
+    return Dictionary(each, uniquingKeysWith: { first, _ in first })
   }
 
   /// The question before leaving the Mac open for the one picked, while it stands: over the visit it was picked during,

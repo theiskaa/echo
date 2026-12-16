@@ -4,7 +4,7 @@ import EchoTestSupport
 import EchoViewer
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct DrawnPictureTests {
   @Test("handing over the picture last drawn converts nothing, says its generation and counts each picture drawn")

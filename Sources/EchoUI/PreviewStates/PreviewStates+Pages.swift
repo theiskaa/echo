@@ -11,8 +11,10 @@
       open: "Open isswork",
       canOpen: true,
       isDimmed: false,
-      note: "Last opened today at 20:47",
-      edit: "Edit Name and Icon…"
+      note: nil,
+      edit: "Edit Name and Icon…",
+      facts: macPageFacts[0],
+      forget: macForget
     )
 
     static var notAskedPage: MacPageState {
@@ -20,6 +22,7 @@
       page.badge = nil
       page.line = "Looking…"
       page.note = "Not opened from this Mac yet"
+      (page.facts, page.forget) = (nil, nil)
       return page
     }
 
@@ -27,6 +30,53 @@
       var page = sharingPage
       page.line = "On this network"
       page.note = "Opening it asks isswork to allow this Mac."
+      (page.facts, page.forget) = (nil, nil)
+      return page
+    }
+
+    /// When isswork was last opened and where it is reached; and a Mac reached at a long name, shortened in its
+    /// middle.
+    static let macPageFacts = [
+      MacPageFactsState(
+        lastOpened: "Last opened",
+        opened: "Today at 20:47",
+        address: "Address",
+        reachedAt: "isswork.example.ts.net"
+      ),
+      MacPageFactsState(
+        lastOpened: "Last opened",
+        opened: "Today at 20:47",
+        address: "Address",
+        reachedAt: "macbook-air-in-the-back-room-upstairs.local"
+      ),
+    ]
+
+    /// Forget… for isswork, asking with Settings' words.
+    static let macForget = MacForgetState(
+      title: "Forget…",
+      confirm: "Forget",
+      mac: RememberedMac(
+        id: "isswork",
+        name: "isswork",
+        detail: "isswork.example.ts.net",
+        symbol: "laptopcomputer",
+        forgetQuestion: "Forget isswork?",
+        forgetDetail:
+          "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
+        forgetEvent: .forgetOpened("isswork")
+      )
+    )
+
+    /// Studio open here and controlled, its page showing a still of its screen in place of the Mac drawn large.
+    static var openPage: MacPageState {
+      var page = sharingPage
+      page.id = "studio"
+      page.name = "Studio"
+      page.symbol = "macstudio"
+      page.open = "Show Studio"
+      page.facts?.opened = "Today at 11:02"
+      page.facts?.reachedAt = "studio.local"
+      page.showsStill = true
       return page
     }
 
@@ -40,7 +90,14 @@
       canOpen: false,
       isDimmed: true,
       note: "Wake it, or check Tailscale.",
-      edit: "Edit Name and Icon…"
+      edit: "Edit Name and Icon…",
+      facts: MacPageFactsState(
+        lastOpened: "Last opened",
+        opened: "3 Dec",
+        address: "Address",
+        reachedAt: "old-macbook-air.local"
+      ),
+      forget: macForget
     )
 
     static var cantReachPage: MacPageState {
@@ -89,7 +146,7 @@
 
     static let macPages = [
       sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, cantReachPage, notSharingPage,
-      notPairedPage,
+      notPairedPage, openPage,
     ]
 
     static let noMacsPage = EmptyPageState(

@@ -7,11 +7,13 @@ import SwiftUI
 /// The picture is always laid out at its own room, which never has the sidebar in it, hanging from the stage's
 /// trailing edge and cut off at its leading edge as the sidebar moves; it shows only while the stage has it, and never
 /// changes size, so its first report already has the size it keeps.
-struct Card<Picture: View>: View {
+struct Card<Picture: View, Still: View>: View {
   let state: MainState
   let slide: SidebarSlide
   let send: (MainEvent) -> Void
   let picture: Picture
+  /// The small still of the picture, on the open Mac's page.
+  let still: Still
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -92,8 +94,10 @@ struct Card<Picture: View>: View {
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page):
-      MacPage(page: page, send: send)
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      MacPage(page: page, send: send) {
+        still
+      }
+      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .empty(let page):
       EmptyPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
@@ -166,9 +170,15 @@ struct Card<Picture: View>: View {
   #Preview("A Mac's page, and a visit on the stage") {
     HStack(spacing: 0) {
       ForEach([PreviewStates.mainHome, PreviewStates.mainOnStage], id: \.isOnStage) { state in
-        Card(state: state, slide: SidebarSlide(.hidden), send: { _ in }, picture: PreviewStates.wallpaper)
-          .frame(width: PreviewStates.cardWidth, height: PreviewStates.mainSize.height)
-          .background(Palette.groundRecessed)
+        Card(
+          state: state,
+          slide: SidebarSlide(.hidden),
+          send: { _ in },
+          picture: PreviewStates.wallpaper,
+          still: PreviewStates.wallpaper
+        )
+        .frame(width: PreviewStates.cardWidth, height: PreviewStates.mainSize.height)
+        .background(Palette.groundRecessed)
       }
     }
   }

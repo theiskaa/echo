@@ -60,11 +60,15 @@ extension MainController {
     echo.viewer?.visit.keyChanged(isKey)
   }
 
-  /// Whether the window can be seen: minimised or wholly covered, a visit's picture pauses.
+  /// Whether the window can be seen: minimised or wholly covered, a visit's picture pauses, and no still of it is
+  /// made for the open Mac's page.
   ///
   /// - Parameter visible: Whether it can be seen.
   func setVisible(_ visible: Bool) {
     echo.viewer?.visit.showPicture(visible)
+    if session.isVisible != visible {
+      session.isVisible = visible
+    }
   }
 
   /// The window measured where its buttons end, which the toggle and the header's words keep clear of.

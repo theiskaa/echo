@@ -1,8 +1,8 @@
 import EchoLink
 import Foundation
 
-/// What a Mac's page says beyond its row: whether it was ever paired, where it was found, and when it was last opened
-/// from this device, with the time and calendar to say it in.
+/// What a Mac's page says beyond its row: whether it was ever paired, where it was found, which were opened from this
+/// device and when each was last opened, with the time and calendar to say it in.
 package struct PageFacts {
   /// The device the pages are read on.
   package var here: Here
@@ -10,6 +10,8 @@ package struct PageFacts {
   package var unpaired: Set<String> = []
   /// Where each listed Mac was found, by its row's id.
   package var routes: [String: MacRoute] = [:]
+  /// The paired Macs this device opens, by their rows' ids: only these can be forgotten from their pages.
+  package var openedHere: [String: PairedMac] = [:]
   /// When each Mac was last opened, by its ``ListedMac/choiceID``.
   package var lastOpened: [String: Date] = [:]
   /// The time now.
@@ -22,11 +24,13 @@ package struct PageFacts {
     here: Here,
     unpaired: Set<String> = [],
     routes: [String: MacRoute] = [:],
+    openedHere: [String: PairedMac] = [:],
     lastOpened: [String: Date] = [:]
   ) {
     self.here = here
     self.unpaired = unpaired
     self.routes = routes
+    self.openedHere = openedHere
     self.lastOpened = lastOpened
   }
 
@@ -43,10 +47,16 @@ package struct PageFacts {
         .map { (mac.id, $0) }
     }
     let unpaired = directory.unpaired(in: listed)
+    // A Mac paired only to open this one has no address to open it at, so it was never opened from here.
+    let opened = listed.compactMap { mac in
+      directory.paired.first { $0.key == mac.pairedKey && $0.address != nil }
+        .map { (mac.id, $0) }
+    }
     self.init(
       here: here,
       unpaired: Set(unpaired.map(\.id)),
       routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
+      openedHere: Dictionary(opened, uniquingKeysWith: { first, _ in first }),
       lastOpened: lastOpened
     )
   }

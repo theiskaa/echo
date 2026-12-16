@@ -8,7 +8,7 @@ extension CALayer {
   /// Changes layers at once, without the implicit animations a layer's changes get.
   ///
   /// - Parameter change: The changes.
-  static func atOnce(_ change: () -> Void) {
+  package static func atOnce(_ change: () -> Void) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     change()
@@ -20,7 +20,7 @@ extension CALayer {
   /// - Parameters:
   ///   - start: The opacity it fades from; nil for the one it shows at now.
   ///   - done: Told as the fade ends, or is ended.
-  func fadeIn(from start: Float? = nil, done: (() -> Void)? = nil) {
+  package func fadeIn(from start: Float? = nil, done: (() -> Void)? = nil) {
     let fade = CABasicAnimation(keyPath: #keyPath(CALayer.opacity))
     fade.fromValue = start ?? presentation()?.opacity ?? opacity
     fade.toValue = Float(1)
@@ -40,7 +40,7 @@ extension CALayer {
   }
 
   /// Ends a fade in under way, leaving the layer as it is set.
-  func endFadeIn() {
+  package func endFadeIn() {
     removeAnimation(forKey: Self.fadeIn)
   }
 }

@@ -26,8 +26,8 @@ public struct PictureRenderer: @unchecked Sendable {
   private let nearest: MTLSamplerState
   private let smooth: MTLSamplerState
   /// Told of each picture once it has reached the layer, with the frame it is, on no particular thread: for a front end
-  /// that keeps the picture last drawn. Nil, as on a Mac, for none. Given at init; settable still, for a front end that
-  /// sets it once the renderer is made.
+  /// that keeps the picture last drawn. Nil for none. Given at init; settable still, for a front end that sets it once
+  /// the renderer is made.
   public var drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)?
 
   /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
