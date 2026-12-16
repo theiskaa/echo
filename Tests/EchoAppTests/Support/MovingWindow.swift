@@ -1,6 +1,8 @@
 import AppKit
 
-/// A window that says it is on the screen until a test says otherwise, never shown, that counts the frames it is given.
+/// A window that says it is on the screen until a test says otherwise, never shown, that counts the frames it is given
+/// and keeps each as given: AppKit doesn't pull it inside the screen's visible part, as it would a titled window it
+/// thinks is on the screen, so a test's frames hold whatever displays the Mac has.
 final class MovingWindow: NSWindow {
   /// Whether it says it is on the screen.
   var shown = true
@@ -20,6 +22,11 @@ final class MovingWindow: NSWindow {
       defer: false
     )
     isReleasedWhenClosed = false
+  }
+
+  /// Takes `frameRect` as it is, on any screen.
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+    frameRect
   }
 
   override func setFrame(_ frameRect: NSRect, display flag: Bool) {
