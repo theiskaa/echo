@@ -139,10 +139,15 @@ actor InputPoster {
   }
 
   /// Posts one message, after those before it.
-  nonisolated func post(_ message: InputMessage) {
-    // Noted and queued as one, so the numbers follow the queue's order.
+  ///
+  /// - Parameter message: The message.
+  /// - Returns: Whether the screen was locked, and how many times it had locked, as the message was queued.
+  @discardableResult
+  nonisolated func post(_ message: InputMessage) -> (locked: Bool, locks: Int) {
+    // Noted and queued as one, so the numbers follow the queue's order, and the lock read is the one it went under.
     waiting.withLock { waiting in
       _ = orders.yield(.post(message, ticket: waiting.queue(message)))
+      return (waiting.locked, waiting.locks)
     }
   }
 

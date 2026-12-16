@@ -12,8 +12,10 @@ struct Posting: Sendable {
       _ goes: @escaping @Sendable () -> Bool
     ) async -> FileFailure?
 
-  /// Posts one message from the viewer, after those before it; never waits.
-  let post: @Sendable (InputMessage) -> Void
+  /// Posts one message from the viewer, after those before it; never waits. Returns whether the screen was locked, and
+  /// how many times it had locked, as posting knew them as the message was queued: a lock or an unlock right after it
+  /// never shows as the one it was posted under.
+  let post: @Sendable (InputMessage) -> (locked: Bool, locks: Int)
   /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
   /// place lands nowhere.
   let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void

@@ -69,6 +69,8 @@ final class FakeHands: Sendable {
   private let exits: AsyncStream<HeldPress?>
   /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
   let lockState = Mutex((locked: false, locks: 0))
+  /// Runs once, just after the next message is posted, as a lock or an unlock that comes right behind it.
+  let afterPost = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times letting go began.
   let finishing = Mutex(0)
   /// How many times the posting stopped watching for good, after its session.
@@ -170,6 +172,12 @@ final class FakeHands: Sendable {
         if let exit {
           self.exited.yield(exit)
         }
+        let lock = self.lockState.withLock { $0 }
+        self.afterPost.withLock { hop in
+          defer { hop = nil }
+          return hop
+        }?()
+        return lock
       },
       show: { display, place in
         self.shown.withLock { $0.append(display) }

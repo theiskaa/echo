@@ -196,8 +196,7 @@ extension HostSession {
   // whether the screen was locked as it went, which drops it, and how many times it had locked.
   @discardableResult
   private func post(_ message: InputMessage, _ wires: Wires) -> (locked: Bool, locks: Int) {
-    posting.post(message)
-    let lock = posting.lockState()
+    let lock = posting.post(message)
     if wires.repeatCheck.withLock({ $0.posted(message, locked: lock.locked, locks: lock.locks) }) {
       wires.checkRepeat.yield()
     }
