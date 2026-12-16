@@ -110,6 +110,12 @@ final class Preferences {
     set { shared.lastOpened = newValue }
   }
 
+  /// The zoom each Mac's displays were left at, by the Mac's paired key or else its address, then by display.
+  var zooms: [String: [String: KeptZoom]] {
+    get { shared.zooms }
+    set { shared.zooms = newValue }
+  }
+
   /// The names and icons the person chose for this Mac and the others.
   var looks: MacLooks {
     get { shared.macLooks }

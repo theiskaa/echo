@@ -176,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         stats: { echo.viewer?.visit.toggleStats() },
         sound: { echo.viewer?.visit.toggleSound() },
         scale: { echo.viewer?.visit.show(scale: $0) },
+        zoom: { [pane = container.pane] in pane.step(in: $0) },
         // For Settings or the main window, whichever is key.
         sidebarShown: { [weak self] in
           settings.sidebarShown ?? (self?.main?.isKeyWindow == true ? controller.sidebarShown : nil)

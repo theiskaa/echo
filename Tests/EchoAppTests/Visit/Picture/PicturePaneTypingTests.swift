@@ -338,15 +338,20 @@ final class PicturePaneTypingTests {
     #expect(kept == [.fit])
   }
 
-  @Test("100% the person chose stays as another display shows")
+  @Test("100% the person chose stays with its display: another opens at its own zoom, and it comes back at 100%")
   func chosenActualStays() {
     let pane = pane()
     defer { pane.end() }
+    var zooms: [UInt32: KeptZoom] = [:]
+    pane.keptZoom = { zooms[$0] }
+    pane.keepZoom = { zooms[$0] = $1 }
     pane.zoomsToType = true
     pane.apply(controlling)
     pane.show(scale: .actual)
     pane.input.typed()
     pane.show(display: other)
+    #expect(pane.scale == .fit)
+    pane.show(display: display)
     #expect(pane.scale == .actual)
     #expect(kept.isEmpty)
   }

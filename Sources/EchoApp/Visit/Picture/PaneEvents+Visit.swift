@@ -32,7 +32,8 @@ extension PaneEvents {
         let files = files()
         files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) }
       },
-      watchingInput: { tell { $0.watchingInput() } }
+      watchingInput: { tell { $0.watchingInput() } },
+      zoomed: { standing in tell { $0.zoomed(standing) } }
     )
   }
 }

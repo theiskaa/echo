@@ -62,6 +62,8 @@ public enum ViewerLayout {
     mac: soundFoot + Spacing.xs,
     mobile: soundFoot + ZoomHintLook.foot + Spacing.s
   )
+  /// How much lower the stats card stands on a Mac while the zoom map shows below the speaker, clear under it.
+  public static let statsUnderMap = ZoomHintLook.foot
   static let statsTrailing: CGFloat = 12
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.

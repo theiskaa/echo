@@ -4,8 +4,9 @@ import EchoViewer
 import EchoWire
 import QuartzCore
 
-/// The view the shared Mac's picture is drawn in: backed by a `CAMetalLayer` whose drawable follows its pixels, and
-/// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key. While input is
+/// The view the shared Mac's picture is drawn in: a `CAMetalLayer` over all of it, or over the part of the display the
+/// pictures show while zoomed, with the stills that stand for pictures no longer drawn under it; and the place the
+/// person's pointer, clicks, scrolls, pinches and keys are taken from while its window is key. While input is
 /// taken, this Mac's pointer over the picture takes the shape of the other Mac's, which leaves its own out of the
 /// picture for a viewer that controls; otherwise it is the arrow.
 final class PictureView: NSView {
@@ -23,6 +24,23 @@ final class PictureView: NSView {
   var onHandMove: () -> Void = {}
   /// Told as the person's wheel or trackpad moves to scroll the other Mac, while input goes there.
   var onScrollThere: () -> Void = {}
+  /// Receives each step of a pinch on the trackpad over the picture, which zooms it here and never goes to the other
+  /// Mac.
+  var onPinch: (NSEvent) -> Void = { _ in }
+  /// Whether a pinch or a settle moves the picture: the drawable keeps its size meanwhile, the layer scaling what it
+  /// holds, and takes the view's pixels again once it rests.
+  var holdsDrawable = false {
+    didSet {
+      needsLayout = true
+    }
+  }
+  /// The part of the display the pictures drawn now show, and their pixels; nil for all of it. The layer stands over
+  /// that part, on whole pixels.
+  var part: (region: Region, pixels: CGSize)? {
+    didSet {
+      needsLayout = true
+    }
+  }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -53,6 +71,7 @@ final class PictureView: NSView {
       if !isScrolling {
         glide.stop()
       }
+      needsLayout = true
     }
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
@@ -108,7 +127,7 @@ final class PictureView: NSView {
     // drawn, rather than stretching.
     metalLayer.contentsGravity = .resizeAspect
     wantsLayer = true
-    layerContentsPlacement = .scaleProportionallyToFit
+    layer?.addSublayer(metalLayer)
     let promised = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
     registerForDraggedTypes([.fileURL] + promised)
   }
@@ -157,19 +176,50 @@ final class PictureView: NSView {
     true
   }
 
-  override func makeBackingLayer() -> CALayer {
-    metalLayer
-  }
-
   override func layout() {
     super.layout()
-    metalLayer.drawableSize = pixels
+    placeLayer()
   }
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
     metalLayer.contentsScale = convertToBacking(NSSize(width: 1, height: 1)).width
-    metalLayer.drawableSize = pixels
+    placeLayer()
+  }
+
+  /// Where a part of the display stands in the view, on whole pixels; all of the view for all of it.
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  /// - Returns: Its frame, in the view's points from its foot.
+  func frame(of region: Region?) -> CGRect {
+    guard let region else {
+      return bounds
+    }
+    let whole = convertToBacking(bounds).size
+    let left = round(CGFloat(Pointer.share(region.x)) * whole.width)
+    let right = round(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
+    let top = round(CGFloat(Pointer.share(region.y)) * whole.height)
+    let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
+    let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
+    return convertFromBacking(pixels)
+  }
+
+  // The layer stands over the part the pictures show, its drawable at their pixels; over all of the view for all of
+  // the display, at the view's pixels, but never more than the display's own while zoomed, as the Mac never sends more.
+  private func placeLayer() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    metalLayer.frame = frame(of: part?.region)
+    if holdsDrawable {
+      // Kept as it is while the zoom moves.
+    } else if let part {
+      metalLayer.drawableSize = part.pixels
+    } else if isScrolling, pixels.width > shape.width, shape.width > 0 {
+      metalLayer.drawableSize = shape
+    } else {
+      metalLayer.drawableSize = pixels
+    }
+    CATransaction.commit()
   }
 
   override func updateTrackingAreas() {
@@ -314,6 +364,11 @@ final class PictureView: NSView {
         )
       )
     )
+  }
+
+  // A pinch zooms the picture here, watching or controlling: the other Mac never gets one.
+  override func magnify(with event: NSEvent) {
+    onPinch(event)
   }
 
   override func keyDown(with event: NSEvent) {

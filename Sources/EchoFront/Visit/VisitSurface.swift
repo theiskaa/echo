@@ -44,7 +44,7 @@ package struct VisitSurface: Sendable {
   /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
   /// show, which may first take a still of the picture before it. It says whether it placed the generation: one of a
   /// display other than the one it shows it never places, and its pictures never go. Nil where the layer always shows
-  /// the whole display, as on a Mac, and every generation goes as it comes.
+  /// the whole display, and every generation goes as it comes.
   package var started: (@MainActor @Sendable (StreamStarted) async -> Bool)?
 
   /// Creates the surface from its parts.
@@ -65,7 +65,7 @@ package struct VisitSurface: Sendable {
   ///   - keyRepeat: Takes how the other Mac repeats a held key.
   ///   - pointerShape: Shows the other Mac's pointer's shape; nil for none.
   ///   - focus: Hears the other Mac's focus; nil for none.
-  ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
+  ///   - started: Stands the layer where a new generation shows; nil for a layer that shows it all.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,

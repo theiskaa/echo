@@ -85,22 +85,27 @@ struct PicturePaneTests {
     #expect(told.last == Viewport(display: 1, width: UInt32(1470 * scale), height: UInt32(950 * scale)))
   }
 
-  @Test("at 100% entering and leaving full screen tell nothing, as the viewport is the display's own pixels")
-  func actualTellsNothing() throws {
+  @Test("at 100% full screen coming and going asks once for what shows there, never past the display's pixels")
+  func actualAsksWhatShows() throws {
     var told: [Viewport] = []
     let pane = try pane { told.append($0) }
     pane.begin(input())
     pane.show(display: display)
     pane.show(scale: .actual)
-    let before = told.count
     for room in [NSRect(x: 0, y: 0, width: 1512, height: 950), NSRect(x: 0, y: 0, width: 1084, height: 664)] {
+      let before = told.count
       pane.holdReports(.fullScreen)
       pane.tellAhead(room: room.size)
       pane.frame = room
       pane.layoutSubtreeIfNeeded()
+      #expect(told.count == before)
       pane.releaseReports(.fullScreen)
+      #expect(told.count <= before + 1)
     }
-    #expect(told.count == before)
+    let last = try #require(told.last)
+    #expect(last.region != nil)
+    #expect(last.width <= display.pixelWidth)
+    #expect(last.height <= display.pixelHeight)
   }
 
   @Test("a visit's picture shows only once every picture running here has left its window out")

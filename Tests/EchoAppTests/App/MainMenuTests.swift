@@ -245,6 +245,7 @@ struct MainMenuTests {
       stats: {},
       sound: sound,
       scale: { _ in },
+      zoom: { _ in },
       sidebarShown: { nil },
       toggleSidebar: {},
       showWindow: {},

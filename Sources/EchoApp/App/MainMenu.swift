@@ -137,6 +137,7 @@ enum MainMenu {
       )
     )
     view.addItem(.separator())
+    fillZoom(view, actions)
     view.addItem(
       MenuAction.item(
         MenuBarWords.fit,
@@ -153,9 +154,33 @@ enum MainMenu {
         chord: MenuKeys.actualSize,
         look: {
           let now = actions.viewer()
-          return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .actual)
+          return MenuAction.Look(enabled: now?.scales == true, on: now?.scale == .actual && now?.zoom.between == false)
         }
       ) { actions.scale(.actual) }
+    )
+  }
+
+  // Zoom In and Zoom Out, a step each, above Fit: Zoom In answers ⌘= as well as ⌘+, through a hidden twin, as ⌘+ is
+  // typed with Shift on most keyboards. Zoom Out is greyed at Fit, Zoom In at the most.
+  private static func fillZoom(_ view: NSMenu, _ actions: MainMenuActions) {
+    let zoomsIn = {
+      let now = actions.viewer()
+      return MenuAction.Look(enabled: now?.scales == true && now?.zoom.zoomsIn == true)
+    }
+    view.addItem(MenuAction.item(MenuBarWords.zoomIn, chord: MenuKeys.zoomIn, look: zoomsIn) { actions.zoom(true) })
+    let twin = MenuAction.item(MenuBarWords.zoomIn, chord: MenuKeys.zoomInEqual, look: zoomsIn) { actions.zoom(true) }
+    twin.isHidden = true
+    twin.allowsKeyEquivalentWhenHidden = true
+    view.addItem(twin)
+    view.addItem(
+      MenuAction.item(
+        MenuBarWords.zoomOut,
+        chord: MenuKeys.zoomOut,
+        look: {
+          let now = actions.viewer()
+          return MenuAction.Look(enabled: now?.scales == true && now?.zoom.zoomsOut == true)
+        }
+      ) { actions.zoom(false) }
     )
   }
 
