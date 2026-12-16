@@ -257,23 +257,21 @@ public actor ViewerSession {
     return end
   }
 
-  // How the session ended, from how its visit did and what its link came to: the one place the standby in hand is
-  // taken over to or let go, and taken out of hand either way, so the session never keeps its connection.
+  // How the session ended, as ``SessionEnd/after(_:inFor:givenUp:standby:macEnded:)`` says: the one place the
+  // standby in hand is taken over to or let go, and taken out of hand either way, so the session never keeps its
+  // connection.
   private func ended(_ visited: Result<Void, LinkError>) -> SessionEnd {
-    let inFor = liveness.inFor
     let standby = inHand
     inHand = nil
-    if let standby, let inFor, watching?.ended != true {
-      // A standby in hand takes over even when another task ended the session first; only a goodbye, a Stop or the
-      // like there, ends the visit instead.
-      return .handedOver(standby, inFor: inFor)
-    }
-    standby?.discard()
-    return switch (visited, inFor) {
-    case (.failure(.closed), let inFor?) where liveness.givenUp: .givenUp(inFor: inFor)
-    case (.failure(let error), _): .ended(error, inFor: inFor)
-    case (.success, _): .ended(.closed, inFor: inFor)
-    }
+    let (end, letGo) = SessionEnd.after(
+      visited,
+      inFor: liveness.inFor,
+      givenUp: liveness.givenUp,
+      standby: standby,
+      macEnded: watching?.ended == true
+    )
+    letGo?.discard()
+    return end
   }
 
   // Only a change is reported, so a clock reply every 50 ms doesn't redraw the app.
