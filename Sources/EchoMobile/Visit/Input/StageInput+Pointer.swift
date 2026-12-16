@@ -276,7 +276,7 @@ extension StageInput {
   ///   - now: When, on the refreshes' clock.
   /// - Returns: Whether it coasts.
   func lift(_ velocity: CGPoint, at now: Duration) -> Bool {
-    controlling && trackpadScroll.kind == .scroll && pointer.lift(velocity, at: now)
+    controlling && !scrollRefused && trackpadScroll.kind == .scroll && pointer.lift(velocity, at: now)
   }
 
   // The key's swipe moved, its one action going once its direction is decided, or it ended.

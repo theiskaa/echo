@@ -228,6 +228,10 @@ final class StageInput {
   /// What waits while another of the Mac's displays is asked for and not yet shown.
   @ObservationIgnored var fence = DisplayFence()
   @ObservationIgnored private var keyHolders = StageKeyHolders()
+  // The buttons whose press the visit let land nowhere, whose release, which still goes, the Mac takes for nothing.
+  @ObservationIgnored private var refusedPresses: Set<UInt8> = []
+  /// Whether the scroll under way began where the visit let it land nowhere: it never coasts.
+  @ObservationIgnored private(set) var scrollRefused = false
   @ObservationIgnored private var isActive = false
   // Whether the visit's input was last told this device holds the Mac: controlling, with the stage in front.
   @ObservationIgnored private var holding = false
@@ -844,11 +848,32 @@ final class StageInput {
     case .pointer: break
     default: keys.endDelete()
     }
-    guard visit?.input(message) == true else {
+    guard landed(message, went: visit?.input(message) == true) else {
       touch.pointerTold = false
       return
     }
     noted(message)
+  }
+
+  // Whether a message the visit let go, or not, lands on the Mac: a release goes whatever the visit shows, but one
+  // whose press went nowhere moves nothing there. A scroll that begins nowhere is kept from coasting.
+  private func landed(_ message: InputMessage, went: Bool) -> Bool {
+    switch message {
+    case .click(let click) where click.down:
+      if went {
+        refusedPresses.remove(click.button)
+      } else {
+        refusedPresses.insert(click.button)
+      }
+      return went
+    case .click(let click):
+      return refusedPresses.remove(click.button) == nil && went
+    case .scroll(let scroll) where scroll.phase == .began || scroll.phase == .mayBegin:
+      scrollRefused = !went
+      return went
+    default:
+      return went
+    }
   }
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and

@@ -259,7 +259,7 @@ extension StageInput {
   }
 
   /// Fingers lifted from a scroll: whether it coasts, at the speed they had over the picture, as the stage's
-  /// refreshes then step it.
+  /// refreshes then step it; never one whose beginning landed nowhere.
   ///
   /// - Parameters:
   ///   - velocity: Their speed, in the stage's points a second.
@@ -268,7 +268,7 @@ extension StageInput {
   ///   - now: When, on the refreshes' clock.
   /// - Returns: Whether it coasts.
   func touchLift(_ velocity: CGPoint, picture: CGSize, display: CGSize, at now: Duration) -> Bool {
-    controlling && pointer.touchLift(velocity, picture: picture, display: display, at: now)
+    controlling && !scrollRefused && pointer.touchLift(velocity, picture: picture, display: display, at: now)
   }
 
   /// A finger swiped in from an edge of the picture: the Mac's pointer goes to that edge of its display, with no

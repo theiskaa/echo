@@ -44,6 +44,41 @@ struct StageInputLandsTests {
     #expect(abs(point.x - 250) < 0.1 && abs(point.y - 400) < 0.1)
   }
 
+  @Test("in Trackpad mode a tap whose press landed nowhere, its release going on, leaves the pointer to be told again")
+  func tapNowhereTellsAgain() throws {
+    let (input, sent, lands) = Self.stage()
+    input.touchMode = .trackpad
+    scroll(input)
+    lands.record(false)
+    let hovered = CGPoint(x: 800, y: 400)
+    input.pointerPlaced(at: hovered, in: picture)
+    input.tap(Click.primary, at: hovered, in: picture, time: .seconds(10))
+    lands.record(true)
+    let before = sent.all.count
+    scroll(input)
+    let (x, y) = StagePointer.position(hovered, in: picture)
+    let told = InputMessage.pointer(try #require(Pointer(x: x, y: y, buttons: [])))
+    #expect(Array(sent.all.dropFirst(before)).first == told)
+  }
+
+  @Test("a scroll whose beginning landed nowhere never coasts after the fingers lift")
+  func refusedScrollNeverCoasts() {
+    let (input, sent, lands) = Self.stage()
+    lands.record(false)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
+    lands.record(true)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .changed)
+    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+    #expect(!input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: picture, at: .zero))
+    let coasted = sent.all.contains { message in
+      guard case .scroll(let scroll) = message else {
+        return false
+      }
+      return scroll.momentum != .none
+    }
+    #expect(!coasted)
+  }
+
   // Two fingers scroll a little where they landed, then lift.
   private func scroll(_ input: StageInput) {
     input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
@@ -51,7 +86,7 @@ struct StageInputLandsTests {
   }
 
   // Input controlling Studio over a visit that lets what lands at a place through only while the last told says so,
-  // and what it sent.
+  // and what lets go always, as a visit does, and what it sent.
   private static func stage() -> (StageInput, Recorder<InputMessage>, Recorder<Bool>) {
     let clipboard = MobileClipboard(.empty)
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
@@ -59,7 +94,7 @@ struct StageInputLandsTests {
     let lands = Recorder<Bool>()
     let visit = VisitInput(
       clipboard: clipboard.reader(),
-      aim: { message in message.place == nil || lands.last != false ? message : nil },
+      aim: { message in message.place == nil || message.releases || lands.last != false ? message : nil },
       send: { sent.record($0) }
     )
     input.begin(visit)
