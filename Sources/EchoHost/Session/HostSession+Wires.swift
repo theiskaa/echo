@@ -98,14 +98,20 @@ extension HostSession {
     ///
     /// - Parameter viewport: What it shows.
     func show(_ viewport: Viewport) {
-      shown.withLock { $0 = viewport }
-      show.yield(viewport)
+      // Kept and published under one lock, so a restart never publishes an older viewport over this one.
+      shown.withLock { shown in
+        shown = viewport
+        show.yield(viewport)
+      }
     }
 
-    /// The picture, stopped by itself, may run again: it starts for what the viewer last showed.
+    /// The picture, stopped by itself, may run again: it starts for what the viewer last showed, read and published
+    /// under the lock ``show(_:)`` holds, so a newer viewport shown meanwhile is never replaced by it.
     func showAgain() {
-      if let viewport = shown.withLock({ $0 }) {
-        show.yield(viewport)
+      shown.withLock { shown in
+        if let viewport = shown {
+          show.yield(viewport)
+        }
       }
     }
 
