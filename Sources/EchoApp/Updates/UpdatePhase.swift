@@ -16,8 +16,8 @@ enum UpdatePhase: Equatable {
   case verifying(UpdateRelease)
   /// The app in the image being checked and staged beside the installed one.
   case preparing
-  /// Staged, and waiting for no session to be open.
-  case waiting
+  /// Staged, and waiting for what it says before it installs.
+  case waiting(UpdateWait)
   /// Swapped in, and the new version opening.
   case reopening
   /// What went wrong, and the release it was for, if any, which Retry downloads again.

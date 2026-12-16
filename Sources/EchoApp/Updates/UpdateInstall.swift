@@ -38,33 +38,40 @@ struct UpdateInstall {
   func run(_ staged: StagedUpdate, release: UpdateRelease, from source: UpdateSource) async -> Outcome {
     while !Task.isCancelled {
       guard gate.isIdle() else {
-        show(.waiting)
+        show(.waiting(.sessions))
         await until { gate.isIdle() }
         continue
       }
-      let sharing = gate.isSharing()
       if !gate.isPresent() {
-        switch alone(sharing: sharing, sessionsIdle: true) {
+        switch alone(sharing: gate.isSharing(), sessionsIdle: true) {
         case .install:
           break
         case .after(let wait):
-          show(.waiting)
-          try? await clock.pause(wait)
+          show(.waiting(.unused))
+          // The rest of the wait, unless the person comes back first or something rules out installing alone.
+          await until(
+            { gate.isPresent() || alone(sharing: gate.isSharing(), sessionsIdle: gate.isIdle()) == .no },
+            orAfter: wait,
+            pause: { try await clock.pause($0) }
+          )
           continue
         case .no:
-          show(.waiting)
+          show(.waiting(.person))
           await until { gate.isPresent() || alone(sharing: gate.isSharing(), sessionsIdle: gate.isIdle()) != .no }
           continue
         }
       }
       switch await gate.close() {
       case .retry(let after):
-        show(.waiting)
+        // Put away while it closed: the card stays put away.
+        guard !Task.isCancelled else { break }
+        show(.waiting(.sessions))
         try? await clock.pause(after)
       case .closed:
-        // Closing waits for sessions to let go: the person may have come or left meanwhile, or the card been put away.
-        // Closed, Echo is neither idle nor sharing as the rule asks, so it is asked as it stood before.
-        guard !Task.isCancelled, gate.isPresent() || alone(sharing: sharing, sessionsIdle: true) == .install else {
+        // Closing waits for sessions to let go: the person may have come or left meanwhile, sharing been turned off, or
+        // the card been put away. Closed, Echo is no longer idle as the rule asks, which closing made sure of.
+        guard !Task.isCancelled, gate.isPresent() || alone(sharing: gate.isSharing(), sessionsIdle: true) == .install
+        else {
           giveBack()
           continue
         }

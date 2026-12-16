@@ -38,10 +38,10 @@ enum UpdatePresenter {
       CornerCardState(line: UpdateWords.verifying(release.version), cancel: UpdateWords.cancel, mark: .going)
     case .preparing:
       CornerCardState(line: UpdateWords.preparing, cancel: UpdateWords.cancel, mark: .going)
-    case .waiting:
+    case .waiting(let wait):
       CornerCardState(
         line: UpdateWords.ready,
-        detail: UpdateWords.reopensWhenEnded,
+        detail: UpdateWords.reopens(wait),
         cancel: UpdateWords.cancel,
         mark: .offered
       )

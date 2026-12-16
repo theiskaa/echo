@@ -179,7 +179,7 @@ final class UpdateController {
   private func installKept(_ release: UpdateRelease, from source: UpdateSource) {
     guard let staged = kept else { return }
     kept = nil
-    phase = .waiting
+    phase = .waiting(.sessions)
     run(release, from: source) { staged }
   }
 

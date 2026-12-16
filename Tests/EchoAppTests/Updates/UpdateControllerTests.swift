@@ -76,10 +76,14 @@ final class UpdateControllerTests {
     #expect(card.phase == .failed(.restore, nil))
   }
 
-  @Test("dismissing while Echo closes for an update opens it again and discards the staged copy")
-  func dismissWhileClosing() async throws {
+  @Test(
+    "dismissing while Echo closes for an update leaves it open, closed or not, discards the staged copy and no card",
+    arguments: [IdleAnswer.closed, .retry(after: .seconds(7))]
+  )
+  func dismissWhileClosing(answer: IdleAnswer) async throws {
     let staged = try staged()
     let sessions = FakeSessions()
+    sessions.answer = answer
     let (entered, enter) = AsyncStream<Void>.makeStream()
     let (closes, close) = AsyncStream<Void>.makeStream()
     sessions.closing = {
@@ -91,9 +95,10 @@ final class UpdateControllerTests {
     for await _ in entered {}
     card.dismiss()
     close.finish()
-    await eventually { sessions.resumes == 1 }
-    #expect(card.phase == .idle)
     await eventually { !FileManager.default.fileExists(atPath: staged.folder.path) }
+    // Closing that didn't close opened Echo again itself.
+    #expect(sessions.resumes == (answer == .closed ? 1 : 0))
+    #expect(card.phase == .idle)
   }
 
   @Test("quitting waits for a cancelled preparation to release its files")
@@ -232,7 +237,7 @@ final class UpdateControllerTests {
       quit: { quits += 1 }
     )
     await update(card)
-    await eventually { card.phase == .waiting }
+    await eventually { card.phase == .waiting(.sessions) }
     #expect(sessions.closes == 0)
     sessions.idle = true
     await eventually { quits == 1 }
@@ -252,7 +257,7 @@ final class UpdateControllerTests {
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(7)) == 1 }
-    #expect(card.phase == .waiting)
+    #expect(card.phase == .waiting(.sessions))
     sessions.answer = .closed
     pauses.end(.seconds(7))
     await eventually { installed == 1 }
@@ -270,12 +275,12 @@ final class UpdateControllerTests {
     let staged = try staged()
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 })
     await update(card)
-    await eventually { card.phase == .waiting }
+    await eventually { card.phase == .waiting(.person) }
     #expect(sessions.closes == 0)
     sessions.present = true
     await eventually { sessions.resumes == 1 }
     #expect(installed == 0)
-    #expect(card.phase == .waiting)
+    #expect(card.phase == .waiting(.person))
     sessions.closing = {}
     sessions.present = true
     await eventually { installed == 1 }
@@ -316,13 +321,75 @@ final class UpdateControllerTests {
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(60)) == 1 }
-    #expect(card.phase == .waiting)
+    #expect(card.phase == .waiting(.unused))
     #expect(sessions.closes == 0)
     sessions.untouched = SelfUpdateRule.untouched
     pauses.end(.seconds(60))
     await eventually { installed == 1 }
     card.dismiss()
     pauses.cancelAll()
+  }
+
+  @Test("the person back at a shared Mac mid-wait installs at once, the rest of the wait called off, the clock unmoved")
+  func backMidWait() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched - .seconds(60)
+    let pauses = HeldPauses()
+    let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    await update(card)
+    await eventually { pauses.holding(.seconds(60)) == 1 }
+    sessions.present = true
+    await eventually { installed == 1 }
+    #expect(pauses.holding(.seconds(60)) == 0)
+    card.dismiss()
+    pauses.cancelAll()
+  }
+
+  @Test("sharing turned off mid-wait calls the wait off, and the update waits for the person instead")
+  func sharingOffMidWait() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched - .seconds(60)
+    let pauses = HeldPauses()
+    let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    await update(card)
+    await eventually { pauses.holding(.seconds(60)) == 1 }
+    sessions.sharing = false
+    sessions.untouched = SelfUpdateRule.untouched
+    await eventually { pauses.holding(.seconds(60)) == 0 }
+    await eventually { card.phase == .waiting(.person) }
+    #expect(sessions.closes == 0)
+    #expect(installed == 0)
+    sessions.present = true
+    await eventually { installed == 1 }
+    card.dismiss()
+    pauses.cancelAll()
+  }
+
+  @Test("sharing turned off while Echo closes for an update alone gives the Mac back, and nothing installs")
+  func sharingOffWhileClosing() async throws {
+    let sessions = FakeSessions()
+    sessions.present = false
+    sessions.sharing = true
+    sessions.untouched = SelfUpdateRule.untouched
+    sessions.closing = { sessions.sharing = false }
+    var installed = 0
+    let staged = try staged()
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 })
+    await update(card)
+    await eventually { sessions.resumes == 1 }
+    #expect(installed == 0)
+    #expect(sessions.closes == 1)
+    card.dismiss()
   }
 
   @Test("with automatic updates off, a shared Mac waits for the person, and turning them on installs at once")
@@ -342,7 +409,7 @@ final class UpdateControllerTests {
       install: { _, _, _ in installed += 1 }
     )
     await update(card)
-    await eventually { card.phase == .waiting }
+    await eventually { card.phase == .waiting(.person) }
     #expect(sessions.closes == 0)
     preferences.checksForUpdates = true
     await eventually { installed == 1 }
@@ -368,7 +435,7 @@ final class UpdateControllerTests {
     await update(card)
     await eventually { sessions.resumes == 1 }
     #expect(installed == 0)
-    #expect(card.phase == .waiting)
+    #expect(card.phase == .waiting(.unused))
     card.dismiss()
     step.finish()
   }

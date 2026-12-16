@@ -33,4 +33,19 @@ struct UpdatePresenterTests {
     let plain = try #require(UpdatePresenter.card(.available(release)))
     #expect(plain.detail == UpdateWords.reopensAfter)
   }
+
+  @Test("a staged update says what it waits for: a session to end, a shared Mac to be left alone, or the person back")
+  func waits() throws {
+    let words: [(UpdateWait, String)] = [
+      (.sessions, UpdateWords.reopensWhenEnded),
+      (.unused, UpdateWords.reopensWhenUnused),
+      (.person, UpdateWords.reopensWhenBack),
+    ]
+    for (wait, detail) in words {
+      let card = try #require(UpdatePresenter.card(.waiting(wait)))
+      #expect(card.line == UpdateWords.ready)
+      #expect(card.detail == detail)
+    }
+    #expect(Set(words.map(\.1)).count == words.count)
+  }
 }
