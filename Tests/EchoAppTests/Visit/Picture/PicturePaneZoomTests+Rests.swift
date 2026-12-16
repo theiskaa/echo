@@ -74,9 +74,19 @@ extension PicturePaneZoomTests {
 
   @Test("Actual Size from a zoom past a Fit above 100% comes to 100% in one press")
   func actualUnderFitInOnePress() throws {
-    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
-    let pane = pane(showing: small)
+    let pane = pane()
     defer { pane.end() }
+    // A display of 800 by 450 of this Mac's points, whatever its screen's scale, so Fit is a little above 100%.
+    let pixels = pane.convertToBacking(NSRect(x: 0, y: 0, width: 800, height: 450)).size
+    let small = DisplayInfo(
+      id: 4,
+      name: "Small",
+      pixelWidth: UInt32(pixels.width),
+      pixelHeight: UInt32(pixels.height),
+      pointWidth: 800,
+      pointHeight: 450
+    )
+    pane.show(display: small)
     let fit = try #require(pane.fitValue)
     #expect(fit > 1 && fit * 1.2 < StageZoom.most)
     pane.zoom(to: .zoomed(fit * 1.2), about: nil)
