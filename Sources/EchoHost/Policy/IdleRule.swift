@@ -1,3 +1,5 @@
+import EchoLink
+
 /// When sharing is idle enough to close for an update without ending anything a Mac is doing or about to do again:
 /// no session runs or is being let in, no request waits, nothing is held for a viewer to take up, and the last
 /// session ended long enough ago that its viewer has stopped trying to come back (``ComeBack``).

@@ -1,3 +1,4 @@
+import EchoLink
 import Testing
 
 @testable import EchoHost

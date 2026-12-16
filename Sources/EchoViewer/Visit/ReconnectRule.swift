@@ -15,8 +15,8 @@ public struct ReconnectRule: Sendable {
 
   /// The time between tries.
   public static let every = Duration.seconds(2)
-  /// How long a visit tries after a drop.
-  public static let lasting = Duration.seconds(120)
+  /// How long a visit tries after a drop, as the shared Mac expects it to (``ComeBack``).
+  public static let lasting = ComeBack.tries
 
   var every = ReconnectRule.every
   var lasting = ReconnectRule.lasting

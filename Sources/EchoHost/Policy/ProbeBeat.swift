@@ -7,8 +7,8 @@ import EchoWire
 /// come slower, as one saving its radio on a still screen does, is sent none: this Mac's would wake that radio twenty
 /// times a second, unless it listens to this Mac's sound, whose lease the replies keep.
 enum ProbeBeat {
-  /// The time between two probes.
-  static let interval = Duration.milliseconds(50)
+  /// The time between two probes: the fastest beat, which every session starts at.
+  static let interval = Duration.milliseconds(Int(Beat.fastest))
   // One probe in this many times the picture: 250 ms apart.
   private static let pictureEvery: UInt32 = 5
   // One probe in this many has what QUIC believes of the path logged: 10 s apart, so the state before any stall is on
