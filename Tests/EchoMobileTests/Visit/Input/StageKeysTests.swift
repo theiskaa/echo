@@ -73,6 +73,53 @@ struct StageKeysTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("with ⌃ latched on the row, a hardware ⌘K opens the palette while controlling, and no K reaches the Mac")
+  func paletteWithALatch() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    keys.row { $0.press(.control, at: .zero, held: $1) }
+    keys.row { $0.lift(.control, at: .milliseconds(100), held: $1) }
+    _ = keys.began(.test(leftCommand, command))
+    #expect(keys.began(.test(k, command, "k")) == .palette)
+    #expect(keys.ended(.test(k, command, "k")) == .handled)
+    #expect(!sent.all.contains { if case .key(let key) = $0 { key.code == KeyCode.k } else { false } })
+  }
+
+  @Test("a ⌘ held while the keys went elsewhere goes down on the Mac with the next key, and comes up with its own up")
+  func modifierHeldAcrossACover() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    let before = sent.all.count
+    #expect(keys.began(.test(a, command, "a")) == .handled)
+    #expect(keys.ended(.test(a, command, "a")) == .handled)
+    #expect(keys.ended(.test(leftCommand, 0)) == .handled)
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        key(KeyCode.leftCommand, down: true, .command), key(0x00, down: true, .command),
+        key(0x00, down: false, .command), key(KeyCode.leftCommand, down: false),
+      ]
+    )
+  }
+
+  @Test("a right ⌘ held while the keys went elsewhere lets go of the ⌘ that stood for it as it comes up")
+  func rightModifierHeldAcrossACover() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(rightCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    _ = keys.began(.test(a, command, "a"))
+    _ = keys.ended(.test(a, command, "a"))
+    _ = keys.ended(.test(rightCommand, 0))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+    #expect(keys.heldModifiers.isEmpty)
+  }
+
   @Test("while watching ⌃⌘K goes on to the system, where the menu's ⌘K opens the palette")
   func paletteWhileWatching() {
     let (keys, sent) = stage()

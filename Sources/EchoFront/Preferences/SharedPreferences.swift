@@ -70,7 +70,14 @@ package final class SharedPreferences {
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)
-      .flatMap { $0.refusal(kept: defaults.systemKeeps, ownKeys: defaults.ownKeys) == nil ? $0 : nil }
+      .flatMap { shortcut in
+        let refusal = shortcut.refusal(
+          kept: defaults.systemKeeps,
+          ownKeys: defaults.ownKeys,
+          ownChords: defaults.ownChords
+        )
+        return refusal == nil ? shortcut : nil
+      }
       ?? defaults.controlShortcut
   }
 

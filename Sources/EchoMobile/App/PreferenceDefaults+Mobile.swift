@@ -8,6 +8,7 @@ nonisolated extension PreferenceDefaults {
     zoomsToType: true,
     controlShortcut: .standard,
     systemKeeps: ControlShortcut.iOSKept,
-    ownKeys: MobileMenuKeys.chords
+    ownKeys: MobileMenuKeys.chords,
+    ownChords: PaletteShortcut.chords
   )
 }

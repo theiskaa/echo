@@ -19,13 +19,15 @@ package enum ShortcutTyped: Equatable, Sendable {
   ///   - modifiers: The modifiers held.
   ///   - kept: The shortcuts the system keeps for itself.
   ///   - ownKeys: The keys of Echo's own menus.
+  ///   - ownChords: Echo's own shortcuts told by where their key is.
   /// - Returns: The outcome.
   package static func of(
     keyCode: UInt16,
     character: String?,
     modifiers: Modifiers,
     kept: Set<KeyChord>,
-    ownKeys: Set<MenuChord>
+    ownKeys: Set<MenuChord>,
+    ownChords: Set<KeyChord> = []
   ) -> ShortcutTyped {
     if keyCode == KeyCode.escape, modifiers.isDisjoint(with: KeyChord.chordModifiers) {
       return .stop
@@ -34,7 +36,7 @@ package enum ShortcutTyped: Equatable, Sendable {
       return .typesNothing
     }
     let shortcut = ControlShortcut(keyCode: keyCode, character: character, modifiers: modifiers)
-    if let refusal = shortcut.refusal(kept: kept, ownKeys: ownKeys) {
+    if let refusal = shortcut.refusal(kept: kept, ownKeys: ownKeys, ownChords: ownChords) {
       return .refused(shortcut, refusal)
     }
     return .kept(shortcut)

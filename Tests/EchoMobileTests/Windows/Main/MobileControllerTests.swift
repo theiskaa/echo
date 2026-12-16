@@ -866,6 +866,21 @@ struct MobileControllerTests {
     #expect(controller.state.front == .page)
   }
 
+  @Test("a key from a keyboard GameController missed shows the palette's keyboard hints, as the stage knows it")
+  func paletteHintsFollowAKeyTyped() async throws {
+    let controller = try await controller(nearby: { [] })
+    let input = try #require(controller.stage?.pane.input)
+    controller.keyboard(attached: false)
+    controller.send(.openPalette(typing: false))
+    #expect(controller.state.palette?.hints.isEmpty == true)
+    controller.send(.palette(.close))
+    controller.send(.palette(.dismissed))
+    _ = input.began(.test(Self.aUsage, 0, "a"))
+    _ = input.ended(.test(Self.aUsage, 0, "a"))
+    controller.send(.openPalette(typing: true))
+    #expect(controller.state.palette?.hints.isEmpty == false)
+  }
+
   @Test("Return in a palette opened by touch runs the row it would light, as the keyboard takes over")
   func returnAfterTouchRunsChosen() async throws {
     let controller = try await controller(nearby: { [] })

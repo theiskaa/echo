@@ -22,6 +22,8 @@ nonisolated struct PressReader: Equatable {
   // The keys whose down went to the Mac as Esc, as ⌘. does where it goes as Esc, whose ups go as Esc too, whatever
   // the up says.
   private var escapes: Set<Int> = []
+  // Whether the modifier keys held stopped being known, as their ups went elsewhere, until a key's flags tell them.
+  private var blind = false
 
   /// The modifiers of the modifier keys held.
   var held: Modifiers {
@@ -46,6 +48,7 @@ nonisolated struct PressReader: Equatable {
     }
     let flags = ModifierKeys.modifiers(press.flags)
     if KeyCode.isModifier(code) {
+      let code = keys.counted(code)
       let modifiers = keys.note(code, down: down, flags: flags)
       return Read(code: code, modifiers: modifiers, isModifier: true, character: "")
     }
@@ -70,9 +73,26 @@ nonisolated struct PressReader: Equatable {
     )
   }
 
+  /// Once the modifier keys held stopped being known, the first key's press tells them: each modifier it goes with
+  /// that no modifier key held here holds was held down while the keys went elsewhere, and its left key stands for it
+  /// until either of its keys comes up (``ModifierKeys/assume(_:)``).
+  ///
+  /// - Parameter modifiers: The modifiers the press goes with.
+  /// - Returns: A down for each key taken as held, to go to the Mac before the press.
+  mutating func assume(_ modifiers: Modifiers) -> [Key] {
+    guard blind else {
+      return []
+    }
+    blind = false
+    let codes = keys.assume(modifiers)
+    let held = keys.modifiers
+    return codes.compactMap { Key(code: $0, down: true, modifiers: held) }
+  }
+
   /// The modifier keys held are no longer known, as their ups may go elsewhere.
   mutating func forget() {
     keys = ModifierKeys()
     escapes = []
+    blind = true
   }
 }

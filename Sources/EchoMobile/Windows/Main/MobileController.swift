@@ -55,8 +55,9 @@ final class MobileController {
   private var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
-  /// Whether a hardware keyboard is attached, with a visit or without one.
-  private(set) var hardwareKeyboard = false
+  // Whether a hardware keyboard is attached as GameController or Echo's own keyboard last told, for a window with no
+  // stage.
+  private var keyboardAttached = false
   /// The system's picker a palette row opened, while it is up, with the visit and the control it was opened under.
   var pickRequest: PickRequest?
   // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
@@ -258,7 +259,7 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.pane.still.want($0)
     }
-    hardwareKeyboard = seams.hardwareKeyboard()
+    keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
     keyboards = Task { [weak self] in
@@ -284,8 +285,14 @@ final class MobileController {
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
-    hardwareKeyboard = attached
+    keyboardAttached = attached
     stage?.pane.input.hardwareKeyboard = attached
+  }
+
+  /// Whether a hardware keyboard is attached, with a visit or without one: as the stage's input knows it, which a key
+  /// from one also tells where GameController missed it, so the palette and the stage never disagree.
+  var hardwareKeyboard: Bool {
+    stage?.pane.input.hardwareKeyboard ?? keyboardAttached
   }
 
   /// Echo's keyboard floats over the window there, or no longer does: the caret is kept clear of it.

@@ -257,11 +257,18 @@ final class StageKeys {
     guard isControlling else {
       return .passOn
     }
-    // The palette's own key while controlling, which never reaches the Mac, its up swallowed too.
-    if PaletteShortcut.controlling.matches(read.code, read.modifiers) {
+    // The palette's own key while controlling, by the press's own modifiers or with the row's latched, which never
+    // reaches the Mac, its up swallowed too.
+    let palette = PaletteShortcut.controlling
+    if palette.matches(read.code, read.modifiers) || palette.matches(read.code, modifiers) {
       repeater.stop()
       taken.insert(read.code)
       return .palette
+    }
+    // A modifier the press says is held whose down never came here, as one held while something covered the picture,
+    // goes down on the Mac first, so the up to come has a down to let go of.
+    for down in reader.assume(read.modifiers) {
+      send(down, from: .keyboard)
     }
     // Told by the press's own modifiers, as only a ⌘ UIKit sees makes its paste: the row's ⌘ with a hardware V goes
     // to the Mac as its own ⌘V.

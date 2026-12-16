@@ -11,6 +11,11 @@ nonisolated enum PaletteShortcut {
   static let menuControlling = MenuChord("k", [.control, .command])
   /// ⌃⌘K by where its key is, as the stage sees it.
   static let controlling = ControlShortcut(keyCode: KeyCode.k, character: "k", modifiers: [.control, .command])
+  /// ⌘K and ⌃⌘K by where their key is, which the control shortcut can't be, whatever a layout types there: the stage
+  /// catches the control shortcut by that place before either.
+  static let chords: Set<KeyChord> = [
+    KeyChord(keyCode: KeyCode.k, modifiers: .command), KeyChord(keyCode: KeyCode.k, modifiers: [.control, .command]),
+  ]
 
   /// The palette item's key now.
   ///
