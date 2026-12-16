@@ -9,18 +9,25 @@ public struct SoundOutput: Sendable {
   /// once if the output changes under it and it stops; nil when it can't.
   let open:
     @Sendable (_ channels: Int, _ pull: @escaping Pull, _ ended: @escaping @Sendable () -> Void) async -> SoundSink?
+  /// How many times the device's output went away, as headphones taken out, for the app's life: counted as it
+  /// happens, whether or not a speaker was open to hear of it, so one between two speakers is never missed.
+  let losses: @Sendable () -> UInt64
 
   /// An output from its open.
   ///
-  /// - Parameter open: Opens the speaker; nil when it can't.
+  /// - Parameters:
+  ///   - open: Opens the speaker; nil when it can't.
+  ///   - losses: How many times the device's output went away; none where it isn't counted.
   public init(
     open:
       @escaping @Sendable (_ channels: Int, _ pull: @escaping Pull, _ ended: @escaping @Sendable () -> Void) async
-      -> SoundSink?
+      -> SoundSink?,
+    losses: @escaping @Sendable () -> UInt64 = { 0 }
   ) {
     self.open = open
+    self.losses = losses
   }
 
   /// None: sound is never heard, and every setup is unavailable.
-  public static let none = SoundOutput { _, _, _ in nil }
+  public static let none = SoundOutput(open: { _, _, _ in nil })
 }

@@ -340,4 +340,39 @@ struct SoundAskTests {
     #expect(pressedAgain.take(.outputEnded(epoch: 4)) == SoundSteps())
     #expect(pressedAgain.standing == .starting)
   }
+
+  @Test("headphones out between a change of network's two speakers stop the press as its new speaker is made ready")
+  func outputLostBetweenSpeakers() throws {
+    let tailnet = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    let cellular = try #require(SoundSetup(epoch: 5, profile: .cellular, cookie: Data([2])))
+    var ask = Self.asked(.tailnet)
+    _ = ask.take(try Self.state(1, .configured(tailnet)))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true), losses: 3)
+    _ = ask.take(try Self.state(1, .listening))
+    _ = ask.take(.rerouted, asking: .cellular, losses: 3)
+    _ = ask.take(try Self.state(2, .configured(cellular)), asking: .cellular, losses: 4)
+    let steps = ask.take(.prepared(request: 2, epoch: 5, ready: true), asking: .cellular, losses: 4)
+    #expect(steps.silence)
+    #expect(steps.errand == (try Self.wanted(3, nil)))
+    #expect(ask.standing == .off)
+    // Lost before the press, the output is no part of it: the press's first speaker plays.
+    var pressedAfter = Self.asked(.tailnet)
+    _ = pressedAfter.take(try Self.state(1, .configured(tailnet)))
+    let first = pressedAfter.take(.prepared(request: 1, epoch: 4, ready: true), losses: 9)
+    #expect(first.errand == .ready(.soundReady(try #require(SoundReady(request: 1, epoch: 4))), epoch: 4))
+  }
+
+  @Test("the output of a setup a change of network replaced ending after the link's sound was lost leaves it lost")
+  func outputEndedAfterLost() throws {
+    let setup = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    var ask = Self.asked(.tailnet)
+    _ = ask.take(try Self.state(1, .configured(setup)))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    _ = ask.take(try Self.state(1, .listening))
+    _ = ask.take(.rerouted, asking: .cellular)
+    _ = ask.take(.unheard)
+    #expect(ask.standing == .lost)
+    #expect(ask.take(.outputEnded(epoch: 4)) == SoundSteps())
+    #expect(ask.standing == .lost)
+  }
 }

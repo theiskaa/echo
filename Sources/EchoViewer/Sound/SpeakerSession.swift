@@ -18,6 +18,7 @@ public final class SpeakerSession: Sendable {
   private let switching: Switch
   // The speaker holding the session; nil while none does.
   private let holder = Mutex<ObjectIdentifier?>(nil)
+  private let lost = Mutex<UInt64>(0)
 
   /// A session turned on and off by `switching`.
   ///
@@ -37,6 +38,17 @@ public final class SpeakerSession: Sendable {
       holder = speaker
       try switching.activate()
     }
+  }
+
+  /// How many times the device's output went away under the app, as headphones taken out, another app interrupting
+  /// or the media services restarting, for the app's life.
+  var losses: UInt64 {
+    lost.withLock { $0 }
+  }
+
+  /// The device's output went away under the app: counted at once, on whatever thread said so.
+  func outputLost() {
+    lost.withLock { $0 &+= 1 }
   }
 
   /// Turns the session off for a speaker that holds it; nothing when a newer speaker holds it by then.

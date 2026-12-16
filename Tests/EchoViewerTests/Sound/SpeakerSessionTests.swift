@@ -132,4 +132,13 @@ struct SpeakerSessionTests {
     session.letGo(for: speaker.id)
     #expect(recorder.taken().isEmpty)
   }
+
+  @Test("each time the output goes away it is counted, whether or not a speaker holds the session")
+  func lossesCounted() {
+    let session = SpeakerSession(switching: Recorder().switching)
+    #expect(session.losses == 0)
+    session.outputLost()
+    session.outputLost()
+    #expect(session.losses == 2)
+  }
 }

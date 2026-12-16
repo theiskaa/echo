@@ -74,7 +74,7 @@ extension ViewerSession {
       let waited = ask.waitingOn
       let network = self.network.withLock { $0 }
       let profile = SoundRoute.profile(interface: interface, overTailnet: overTailnet, network: network)
-      let steps = ask.take(event, asking: profile)
+      let steps = ask.take(event, asking: profile, losses: hearing.outputLosses)
       if steps.silence {
         await hearing.stop()
       }

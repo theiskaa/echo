@@ -5,23 +5,26 @@ extension SoundOutput {
     /// - Parameter session: The audio session the app's speakers share, made once for the app's life.
     /// - Returns: The speaker.
     public static func live(sharing session: SpeakerSession) -> SoundOutput {
-      SoundOutput { channels, pull, ended in
-        let made = SoundSpeaker(channels: channels, pull: pull, session: session, ended: ended)
-        guard let speaker = made, await speaker.start() else {
-          return nil
-        }
-        return SoundSink { await speaker.stop() }
-      }
+      SoundOutput(
+        open: { channels, pull, ended in
+          let made = SoundSpeaker(channels: channels, pull: pull, session: session, ended: ended)
+          guard let speaker = made, await speaker.start() else {
+            return nil
+          }
+          return SoundSink { await speaker.stop() }
+        },
+        losses: { session.losses }
+      )
     }
   #else
     /// This Mac's speaker. A Mac has no audio session to share.
-    public static let live = SoundOutput { channels, pull, ended in
+    public static let live = SoundOutput(open: { channels, pull, ended in
       guard let speaker = SoundSpeaker(channels: channels, pull: pull, session: nil, ended: ended),
         await speaker.start()
       else {
         return nil
       }
       return SoundSink { await speaker.stop() }
-    }
+    })
   #endif
 }

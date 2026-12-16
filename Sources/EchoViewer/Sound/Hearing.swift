@@ -73,6 +73,11 @@ final class Hearing: Sendable {
     (woken, wake) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
+  /// How many times the device's output went away, for the app's life.
+  var outputLosses: UInt64 {
+    output.losses()
+  }
+
   /// The time since this device started, as the queue's waits are timed.
   @Sendable static func uptime() -> Duration {
     .nanoseconds(Int64(clamping: DispatchTime.now().uptimeNanoseconds))

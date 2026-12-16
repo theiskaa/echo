@@ -51,6 +51,9 @@ struct SoundAsk: Sendable, Equatable {
   // newer ask a change of network made is never heard in its place.
   private var replaced: ClosedRange<UInt32>?
   private var movedFrom: Set<UInt32> = []
+  // How many times the device's output had gone away as the press's last setup was made ready: one gone since, while
+  // no speaker of the press was open to hear of it, stops the press as that speaker would have.
+  private var lossesAtReady: UInt64?
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
   /// out after the word came, or after another wait began, is told apart.
   private(set) var waitingOn: UInt32?
@@ -73,8 +76,9 @@ struct SoundAsk: Sendable, Equatable {
   /// - Parameters:
   ///   - event: What happened.
   ///   - profile: The profile an ask asks for.
+  ///   - losses: How many times the device's output has gone away.
   /// - Returns: What to do.
-  mutating func take(_ event: SoundEvent, asking profile: SoundProfile = .poorPath) -> SoundSteps {
+  mutating func take(_ event: SoundEvent, asking profile: SoundProfile = .poorPath, losses: UInt64 = 0) -> SoundSteps {
     switch event {
     case .pressed(true): want(profile)
     case .pressed(false): stop()
@@ -82,7 +86,8 @@ struct SoundAsk: Sendable, Equatable {
     case .spoke: spoke()
     case .opened(let opened): opened ? channelOpened() : unheard()
     case .answered(let state): answered(state)
-    case .prepared(let request, let epoch, let ready): prepared(Preparing(request: request, epoch: epoch), ready)
+    case .prepared(let request, let epoch, let ready):
+      prepared(Preparing(request: request, epoch: epoch), ready, losses: losses)
     case .outputEnded(let epoch):
       epoch == self.epoch || epoch == preparing?.epoch || movedFrom.contains(epoch) ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
@@ -127,7 +132,6 @@ struct SoundAsk: Sendable, Equatable {
     standing = .starting
     held = profile
     replaced = nil
-    movedFrom = []
     return advance()
   }
 
@@ -174,7 +178,7 @@ struct SoundAsk: Sendable, Equatable {
     let told = outstanding
     self.standing = standing
     held = nil
-    preparing = nil
+    pressEnded()
     epoch = nil
     profile = nil
     waitingOn = nil
@@ -270,7 +274,7 @@ struct SoundAsk: Sendable, Equatable {
   private mutating func ended(as standing: SoundStanding) -> SoundSteps {
     self.standing = standing
     outstanding = false
-    preparing = nil
+    pressEnded()
     epoch = nil
     profile = nil
     waitingOn = nil
@@ -279,8 +283,15 @@ struct SoundAsk: Sendable, Equatable {
     return steps
   }
 
+  // What a change of profile left behind goes with the press, so nothing of an earlier press ends a later state.
+  private mutating func pressEnded() {
+    preparing = nil
+    movedFrom = []
+    lossesAtReady = nil
+  }
+
   // Only the setup being made ready is readied; one stopped or replaced meanwhile is let go by the stop itself.
-  private mutating func prepared(_ made: Preparing, _ ready: Bool) -> SoundSteps {
+  private mutating func prepared(_ made: Preparing, _ ready: Bool, losses: UInt64) -> SoundSteps {
     guard made == preparing, made.request == newest, standing == .starting else {
       return SoundSteps()
     }
@@ -288,6 +299,10 @@ struct SoundAsk: Sendable, Equatable {
     guard ready, let message = SoundReady(request: made.request, epoch: made.epoch) else {
       return stop(as: .unavailable)
     }
+    if let since = lossesAtReady, losses > since {
+      return stop()
+    }
+    lossesAtReady = losses
     epoch = made.epoch
     waitingOn = nextWait()
     waitLasts = SoundWaits.captureStart + SoundWaits.answer
