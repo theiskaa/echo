@@ -44,6 +44,11 @@ struct FrameSchedule {
   // Kept for the next session, which hasn't said what it shows.
   private var held = false
 
+  /// Whether the picture is kept for a session that hasn't said what it shows: nothing goes to it yet.
+  var isHeld: Bool {
+    held
+  }
+
   /// The link's rate as it is believed now, in bytes a second.
   var linkRate: Int {
     pacer.link.bytesPerSecond
