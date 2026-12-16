@@ -46,6 +46,10 @@ package struct VisitSurface: Sendable {
   /// display other than the one it shows it never places, and its pictures never go. Nil where the layer always shows
   /// the whole display, and every generation goes as it comes.
   package var started: (@MainActor @Sendable (StreamStarted) async -> Bool)?
+  /// A session's pictures may come: they are numbered afresh, so the front end tells them from the session before's
+  /// from here on. Told once for each session, as its gate stands and before any of its pictures may draw or any of
+  /// its generations is placed; nil where nothing is kept of a picture.
+  package var sessionPictures: (@MainActor @Sendable () -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -66,6 +70,7 @@ package struct VisitSurface: Sendable {
   ///   - pointerShape: Shows the other Mac's pointer's shape; nil for none.
   ///   - focus: Hears the other Mac's focus; nil for none.
   ///   - started: Stands the layer where a new generation shows; nil for a layer that shows it all.
+  ///   - sessionPictures: Tells the session's pictures from the session before's; nil where nothing is kept.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
@@ -82,7 +87,8 @@ package struct VisitSurface: Sendable {
     keyRepeat: @escaping @MainActor @Sendable (KeyRepeatPace) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
     focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
-    started: (@MainActor @Sendable (StreamStarted) async -> Bool)? = nil
+    started: (@MainActor @Sendable (StreamStarted) async -> Bool)? = nil,
+    sessionPictures: (@MainActor @Sendable () -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin
@@ -100,5 +106,6 @@ package struct VisitSurface: Sendable {
     self.pointerShape = pointerShape
     self.focus = focus
     self.started = started
+    self.sessionPictures = sessionPictures
   }
 }

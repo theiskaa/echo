@@ -61,6 +61,10 @@ final class RecordedFront {
   @ObservationIgnored var placesGenerations = false
   /// The generations the layer was stood over so far, while it stands over each.
   @ObservationIgnored private(set) var placed: [UInt32] = []
+  /// The session the pictures were numbered in as each of ``placed`` was stood over, as ``kept`` counts them.
+  @ObservationIgnored private(set) var placedSessions: [Int] = []
+  /// The picture last drawn, kept as a front end keeps it, its sessions told apart as each session's gate stands.
+  let kept = DrawnPicture()
   /// Each visit's count to its first picture, as it drew.
   @ObservationIgnored private(set) var firstPictures: [FirstPicture] = []
   /// Whether the device asks the Macs for their tailnets' Macs, as one that can't read Tailscale itself does, set
@@ -139,6 +143,7 @@ final class RecordedFront {
           return false
         }
         placed.append(started.generation)
+        placedSessions.append(kept.session)
         return true
       }
     }
@@ -159,7 +164,9 @@ final class RecordedFront {
       surface: VisitSurface(
         renderer: { [self] in
           record(.renderer)
-          return PictureRenderer(layer: layer)
+          var renderer = PictureRenderer(layer: layer)
+          renderer?.drew = { [kept] in kept.drew($0, $1) }
+          return renderer
         },
         begin: { [self] _ in record(.begin) },
         end: { [self] in record(.end) },
@@ -174,7 +181,8 @@ final class RecordedFront {
         dragOut: { [self] _, _ in record(.dragOut) },
         keyRepeat: { [self] in paces.append($0) },
         pointerShape: drawing,
-        started: placing
+        started: placing,
+        sessionPictures: { [kept] in kept.newSession() }
       ),
       present: { [self] in record(.present) },
       download: { [self] in record(.download) },

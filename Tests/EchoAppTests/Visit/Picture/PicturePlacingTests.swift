@@ -277,12 +277,24 @@ final class PicturePlacingTests {
     leaveOut()
     #expect(await pane.started(generation(5)))
     try Self.draw(pane, 5)
+    // A reconnect: the session's gate stands, then its first ask comes.
+    VisitSurface.pane(pane).sessionPictures?()
     pane.newSession()
     pane.show(display: other)
     #expect(await pane.started(StreamStarted(generation: 1, display: other.id, width: 1920, height: 1080)))
     try Self.draw(pane, 1)
     #expect(pane.placing.drawn.last().generation == 1)
     await eventually { pane.metalLayer.opacity == 1 }
+  }
+
+  @Test("a session's asks, told twice as its displays come, never number its pictures afresh again")
+  func asksKeepSession() {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    let session = pane.placing.drawn.session
+    pane.newSession()
+    pane.newSession()
+    #expect(pane.placing.drawn.session == session)
   }
 
   @Test("after a reconnect a still stands where its own session's generation showed, not the new one of that number")
@@ -292,6 +304,8 @@ final class PicturePlacingTests {
     let left = try Self.part(1000)
     #expect(await pane.started(generation(1, region: left)))
     try Self.draw(pane, 1)
+    // A reconnect: the session's gate stands, then its first ask comes.
+    VisitSurface.pane(pane).sessionPictures?()
     pane.newSession()
     #expect(await pane.started(generation(1, region: try Self.part(40000))))
     #expect(await pane.started(generation(2, region: try Self.part(20000))))

@@ -336,12 +336,11 @@ final class StagePane {
     restand()
   }
 
-  /// A new session began, which knows no size yet, whose Mac may number its pictures afresh, and whose first focus
-  /// only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
+  /// A new session began, which knows no size yet, whose pictures were told apart from the session before's as its gate
+  /// stood, and whose first focus only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
   /// against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
-    drawn.newSession()
     waitAfresh(forStart: false)
     input.forgetPlaces()
     focusTimer?.cancel()
