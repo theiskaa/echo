@@ -79,11 +79,8 @@ struct MobileWordsTests {
     #expect(zoomed.hasSuffix(", \(times)"))
   }
 
-  @Test("the window says the shared words and quotes the Mac's labels exactly")
+  @Test("the scan sheet and the page for adding a Mac quote the Mac's labels exactly")
   func sharedWords() {
-    #expect(MobileWords.nearby == "On this network")
-    #expect(MobileWords.takeControl == "Take Control")
-    #expect(MobileWords.waitingFor("Studio") == "Waiting for Studio")
     #expect(MobileWords.connectingTo("Studio") == "Connecting to Studio…")
     #expect(
       MobileWords.scanLine

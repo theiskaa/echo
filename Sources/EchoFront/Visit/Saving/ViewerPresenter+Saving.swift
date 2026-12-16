@@ -54,7 +54,7 @@ extension ViewerPresenter {
       tone: tone,
       title: ViewerWords.savingReason(reason, here: here),
       lines: lines,
-      saveEnergy: SwitchRowState(title: ViewerWords.saveEnergy, detail: nil, isOn: saving.saveEnergy),
+      saveEnergy: SwitchRowState(title: SettingLabelWords.saveEnergy, detail: nil, isOn: saving.saveEnergy),
       footnote: tone == .heat ? ViewerWords.savingHeatFootnote(here) : ViewerWords.saveEnergyAlso,
       close: ViewerWords.savingClose
     )

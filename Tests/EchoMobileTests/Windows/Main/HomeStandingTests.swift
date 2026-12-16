@@ -64,7 +64,7 @@ struct HomeStandingTests {
     #expect(
       shown.map(\.state) == [
         HomeWords.didntAnswer, connecting.chrome.status, connecting.chrome.status, HomeWords.notPaired,
-        HomeWords.notThePairedMac, MacWords.offline, MacWords.cantReach, HomeWords.sharingOff, MacWords.looking,
+        MacWords.otherKey, MacWords.offline, MacWords.cantReach, HomeWords.sharingOff, MacWords.looking,
         HomeWords.ready, MacWords.offline,
       ]
     )

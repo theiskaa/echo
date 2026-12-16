@@ -225,7 +225,7 @@ enum SettingsPresenter {
       ),
       saveEnergy: (
         SwitchRowState(
-          title: SettingsWords.saveEnergy,
+          title: SettingLabelWords.saveEnergy,
           detail: SettingsWords.saveEnergyDetail,
           isOn: preferences.saveEnergy,
           symbol: SettingsRowSymbols.saveEnergy
@@ -262,7 +262,7 @@ enum SettingsPresenter {
       ),
       footnote: accessibility ? SettingsWords.shortcutsOn(permission) : SettingsWords.shortcutsOff(permission),
       zoomToType: SwitchRowState(
-        title: SettingsWords.zoomToType,
+        title: SettingLabelWords.zoomToType,
         detail: SettingsWords.zoomToTypeDetail,
         isOn: preferences.zoomsToType,
         symbol: SettingsRowSymbols.zoomToType

@@ -40,7 +40,6 @@ enum SettingsWords {
   static func appVersion(_ version: String) -> String {
     String(localized: "Echo \(version)", comment: "Settings: the app and its version, at the sidebar's foot")
   }
-  static let share = String(localized: "Share this Mac", comment: "Settings: the sharing switch")
   static let shareDetail = String(
     localized: "Your approved Macs can see and use it.",
     comment: "Settings: what sharing does"
@@ -169,10 +168,6 @@ enum SettingsWords {
     localized: "Delay, frames, size and data over the picture.",
     comment: "Settings: under Show stats"
   )
-  static let saveEnergy = String(
-    localized: "Save Energy",
-    comment: "Settings switch, in Picture: lets Echo save while Low Power Mode or Low Data Mode is on"
-  )
   static let saveEnergyDetail = String(
     localized: "Fewer frames in Low Power Mode or Low Data Mode.",
     comment: "Settings: under Save Energy"
@@ -199,10 +194,6 @@ enum SettingsWords {
   static let systemShortcutsDetail = String(
     localized: "⌘Space, ⌘Tab and Mission Control go to the other Mac.",
     comment: "Settings: under Send system shortcuts"
-  )
-  static let zoomToType = String(
-    localized: "Zoom to Type",
-    comment: "Settings switch, in Keyboard: shows the other Mac at 100% as you type into text too small to read"
   )
   static let zoomToTypeDetail = String(
     localized: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",

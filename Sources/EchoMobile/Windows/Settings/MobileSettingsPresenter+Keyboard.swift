@@ -39,7 +39,7 @@ extension MobileSettingsPresenter {
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: keysFootnote(never: keys.showKeys == .never, menuBar: menuBar),
       zoomToType: SwitchRowState(
-        title: MobileSettingsWords.zoomToType,
+        title: SettingLabelWords.zoomToType,
         detail: MobileSettingsWords.zoomToTypeDetail,
         isOn: keys.zoomsToType,
         symbol: SettingsRowSymbols.zoomToType

@@ -1,9 +1,12 @@
+import EchoFront
 import Foundation
 
 /// The words of the sheet that pairs an iPhone or iPad, and of the rows that open it.
 enum PairCodeWords {
-  static let title = String(localized: "Pair iPhone or iPad", comment: "Pairing sheet, and Sharing's row: title")
-  static let menu = String(localized: "Pair iPhone or iPad…", comment: "Menu bar panel: opens the pairing sheet")
+  static let menu = String(
+    localized: "\(SettingLabelWords.pairIPhoneOrIPad)…",
+    comment: "Menu bar panel: opens the pairing sheet; the sheet's title, then an ellipsis"
+  )
   static let rowDetail = String(
     localized: "Scan a code with Echo on your iPhone or iPad.",
     comment: "Settings, Sharing: under Pair iPhone or iPad"
@@ -25,7 +28,7 @@ enum PairCodeWords {
   static let stopped = String(localized: "This code has stopped.", comment: "Pairing sheet: five minutes with no scan")
   static let showAgain = String(localized: "Show Code Again", comment: "Pairing sheet: shows a new code")
   static let sharingOff = String(
-    localized: "Turn on Share this Mac to pair.",
+    localized: "Turn on \(SettingLabelWords.shareThisMac) to pair.",
     comment: "Pairing sheet: this Mac isn't shared"
   )
   static let turnOn = String(localized: "Turn On", comment: "Pairing sheet: turns Share this Mac on")

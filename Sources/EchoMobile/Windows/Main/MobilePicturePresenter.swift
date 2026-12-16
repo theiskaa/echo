@@ -63,7 +63,7 @@ enum MobilePicturePresenter {
     }
     return WatchingBarState(
       note: MobileWords.touchesStay,
-      take: MobileWords.takeControl,
+      take: MenuBarWords.takeControl,
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
       cards: cards
     )

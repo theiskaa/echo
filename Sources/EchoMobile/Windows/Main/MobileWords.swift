@@ -28,11 +28,6 @@ enum MobileWords {
     localized: "Open Settings",
     comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
   )
-  static let nearby = String(
-    localized: "On this network",
-    comment: "Add a Mac: the heading over the Macs found on the local network"
-  )
-
   static let onTailscale = String(
     localized: "On Tailscale",
     comment: "Add a Mac: the heading over the Macs found on the person's tailnet"
@@ -50,8 +45,10 @@ enum MobileWords {
     comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"
   )
   static let scanLine = String(
-    localized:
-      "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
+    localized: """
+      On your Mac, open Echo's menu, turn on \(SettingLabelWords.shareThisMac), choose \
+      \(SettingLabelWords.pairIPhoneOrIPad), and scan the code it shows.
+      """,
     comment: "Add a Mac: under the title, above Scan Code; says where the Mac shows its code"
   )
   static let pairWithoutCamera = String(
@@ -104,7 +101,10 @@ enum MobileWords {
 
   static func scanAim(_ here: Here) -> String {
     String(
-      localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point \(here.inHand.named) at the code.",
+      localized: """
+        On your Mac, choose \(SettingLabelWords.pairIPhoneOrIPad) in Echo's menu, then point \(here.inHand.named) at \
+        the code.
+        """,
       comment: "The scan sheet: under the camera, how to scan; the device is named as \"this iPad\""
     )
   }
@@ -142,10 +142,6 @@ enum MobileWords {
       localized: "Click Allow on \(name)",
       comment: "The scan sheet after a read: the card's title once the Mac asks to allow this device"
     )
-  }
-
-  static func waitingFor(_ name: String) -> String {
-    String(localized: "Waiting for \(name)", comment: "The scan sheet after a read: beside the card's spinner")
   }
 
   static func sheetAsks(_ here: Here) -> String {
@@ -399,11 +395,6 @@ enum MobileWords {
   static let touchesStay = String(
     localized: "Your touches stay here",
     comment: "Picture: the words on the bar at its foot while watching a Mac that can be controlled, by Take Control"
-  )
-
-  static let takeControl = String(
-    localized: "Take Control",
-    comment: "Picture: the button on the bar at its foot while watching, which starts controlling the Mac"
   )
 
   static func tapsGo(_ name: String) -> String {

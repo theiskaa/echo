@@ -13,6 +13,8 @@ package enum LastOpenedWords {
 
   // The most days ago a day's name still says it, as within the week.
   private static let dayNamedWithin = 6
+  private static let secondsInMinute: TimeInterval = 60
+  private static let minutesInHour = 60
 
   /// The note.
   ///
@@ -52,7 +54,8 @@ package enum LastOpenedWords {
     }
   }
 
-  /// What a row says after its state: "opened today", "opened yesterday", "opened Tuesday", "opened 3 Dec".
+  /// What a row says after its state: "opened just now", "opened 25 min ago", "opened 2 h ago" the same day, then
+  /// "opened yesterday", "opened Tuesday", "opened 3 Dec". A number and its unit never part at a wrap.
   ///
   /// - Parameters:
   ///   - date: When it was last opened.
@@ -61,10 +64,20 @@ package enum LastOpenedWords {
   /// - Returns: The words.
   package static func short(_ date: Date, now: Date, calendar: Calendar) -> String {
     switch day(date, now: now, calendar: calendar) {
-    case .today: MacWords.openedTodayShort
+    case .today: opened(minutesAgo: max(0, Int(now.timeIntervalSince(date) / secondsInMinute)))
     case .yesterday: MacWords.openedYesterdayShort
     case .named(let day): MacWords.opened(day)
     }
+  }
+
+  private static func opened(minutesAgo minutes: Int) -> String {
+    if minutes < 1 {
+      return MacWords.openedJustNow
+    }
+    if minutes < minutesInHour {
+      return MacWords.opened(minutesAgo: minutes)
+    }
+    return MacWords.opened(hoursAgo: minutes / minutesInHour)
   }
 
   private static func day(_ date: Date, now: Date, calendar: Calendar) -> Day {

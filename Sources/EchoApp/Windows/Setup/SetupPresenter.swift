@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoUI
 import Foundation
@@ -30,7 +31,7 @@ enum SetupPresenter {
       title: SetupWords.title,
       subtitle: SetupWords.subtitle,
       thisMacTitle: SetupWords.thisMac,
-      share: SwitchRowState(title: SettingsWords.share, detail: SetupWords.shareDetail, isOn: sharing),
+      share: SwitchRowState(title: SettingLabelWords.shareThisMac, detail: SetupWords.shareDetail, isOn: sharing),
       shareProblem: SettingsPresenter.shareProblem(facts.problem),
       shareSymbol: "rectangle.on.rectangle",
       permissions: rows,

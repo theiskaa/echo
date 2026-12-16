@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// The menu bar item's and panel's words.
@@ -7,7 +8,6 @@ enum MenuWords {
     localized: "Check for Updates…",
     comment: "Panel and main menu: checks for a newer Echo, on the update card"
   )
-  static let share = String(localized: "Share this Mac", comment: "Panel: the sharing switch")
   static let sharingOn = String(
     localized: "On. Macs you approved can open it.",
     comment: "Panel: what sharing means while on"
@@ -18,7 +18,7 @@ enum MenuWords {
   )
   static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
-    localized: "On your other Mac, open Echo and turn on Share this Mac.",
+    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openSetup = String(localized: "Open Setup", comment: "Panel: opens Setup, from the empty Mac list")
@@ -88,31 +88,8 @@ enum MenuWords {
   }
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
-  static let needsScreenRecording = String(
-    localized: "Echo needs Screen Recording to share it.",
-    comment: "Panel: under the Mac connected, when Screen Recording is off for Echo here and it sees no picture"
-  )
-  static let needsAccessibility = String(
-    localized: "To let it control this Mac, turn on Accessibility for Echo.",
-    comment: "Panel: under a Mac allowed to control this one that only watches, as Accessibility is off here"
-  )
-
   static func controlling(since time: String) -> String {
     String(localized: "Controlling · since \(time)", comment: "Panel: a Mac controlling this one, and since when")
-  }
-
-  static func connected(since time: String) -> String {
-    String(
-      localized: "Connected · since \(time)",
-      comment: "Panel: a Mac connected that sees no picture, and since when"
-    )
-  }
-
-  static func watchingOnly(since time: String) -> String {
-    String(
-      localized: "Watching only · since \(time)",
-      comment: "Panel: a Mac allowed to control that only watches, as Accessibility is off here, and since when"
-    )
   }
 
   static func watching(since time: String) -> String {

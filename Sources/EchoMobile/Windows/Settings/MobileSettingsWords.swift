@@ -43,10 +43,6 @@ enum MobileSettingsWords {
     localized: "A light tap as you press a key",
     comment: "Settings › Keyboard: under the switch for the keys row's haptics"
   )
-  static let zoomToType = String(
-    localized: "Zoom to Type",
-    comment: "Settings › Keyboard: the switch for zooming the Mac's picture in as the keyboard comes up"
-  )
   static let zoomToTypeDetail = String(
     localized: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
     comment: "Settings › Keyboard: under Zoom to Type, what it does"
@@ -191,10 +187,6 @@ enum MobileSettingsWords {
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
-  )
-  static let saveEnergy = String(
-    localized: "Save Energy",
-    comment: "Settings › Picture: the switch that lets Echo save while Low Power Mode or Low Data Mode is on"
   )
   static let saveEnergyAutomatically = String(
     localized: "Automatically",

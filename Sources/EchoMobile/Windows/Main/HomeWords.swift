@@ -31,10 +31,6 @@ enum HomeWords {
     localized: "Sharing is off",
     comment: "Home: a Mac's state, there but with Share this Mac off"
   )
-  static let notThePairedMac = String(
-    localized: "Not the Mac you paired",
-    comment: "Home: a Mac's state, answering at its address with another key"
-  )
   static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
   static let didntAnswer = String(
     localized: "Didn't answer just now",
@@ -49,7 +45,7 @@ enum HomeWords {
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkSharing = String(
-    localized: "Share this Mac is on in Echo's menu.",
+    localized: "\(SettingLabelWords.shareThisMac) is on in Echo's menu.",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkTailscale = String(
@@ -61,7 +57,7 @@ enum HomeWords {
     comment: "Home: its title while this device knows no Mac"
   )
   static let turnOnSharing = AttributedString(
-    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**.",
+    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac)**.",
     comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
   )
   static func watch(_ name: String) -> String {
@@ -77,7 +73,7 @@ enum HomeWords {
 
   static func turnSharingOn(_ name: String) -> String {
     String(
-      localized: "On \(name), turn on Share this Mac in Echo's menu, then try again.",
+      localized: "On \(name), turn on \(SettingLabelWords.shareThisMac) in Echo's menu, then try again.",
       comment: "Home: on the card of a Mac there but not sharing"
     )
   }
@@ -85,37 +81,6 @@ enum HomeWords {
   static func detailsOf(_ name: String) -> String {
     String(localized: "Details of \(name)", comment: "VoiceOver: the info button at the end of a Mac's row")
   }
-
-  /// When a Mac was last opened here, after its state: "opened just now", "opened 25 min ago", "opened 2 h ago" the
-  /// same day, then "opened yesterday", "opened Tuesday", "opened 3 Dec". A number and its unit never part at a wrap.
-  ///
-  /// - Parameters:
-  ///   - date: When it was last opened.
-  ///   - now: The time now.
-  ///   - calendar: The calendar, its time zone and locale, the words are in.
-  /// - Returns: The words.
-  static func opened(_ date: Date, now: Date, calendar: Calendar) -> String {
-    guard calendar.isDate(date, inSameDayAs: now) else {
-      return LastOpenedWords.short(date, now: now, calendar: calendar)
-    }
-    let minutes = max(0, Int(now.timeIntervalSince(date) / secondsInMinute))
-    if minutes < 1 {
-      return String(localized: "opened just now", comment: "Home: after a Mac's state, opened under a minute ago")
-    }
-    if minutes < minutesInHour {
-      return String(
-        localized: "opened \(minutes)\u{00A0}min ago",
-        comment: "Home: after a Mac's state, opened this many minutes ago"
-      )
-    }
-    return String(
-      localized: "opened \(minutes / minutesInHour)\u{00A0}h ago",
-      comment: "Home: after a Mac's state, opened this many hours ago, today"
-    )
-  }
-
-  private static let secondsInMinute: TimeInterval = 60
-  private static let minutesInHour = 60
 
   static let otherWays = String(
     localized: "Other ways to add a Mac",
@@ -153,7 +118,7 @@ enum HomeWords {
   static func pair(scans: Bool) -> AttributedString {
     if scans {
       AttributedString(
-        localized: "Choose **Pair iPhone or iPad**, then scan the code it shows.",
+        localized: "Choose **\(SettingLabelWords.pairIPhoneOrIPad)**, then scan the code it shows.",
         comment: "Home, while this device knows no Mac: the second step on the Mac; the words in ** are bold"
       )
     } else {
