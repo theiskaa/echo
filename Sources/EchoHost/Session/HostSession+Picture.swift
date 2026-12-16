@@ -64,6 +64,7 @@ extension HostSession {
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(picture) }) {
       case .success(var started):
         started.answers = viewport.ask
+        wires.answering.withLock { $0 = viewport.ask }
         posting.show(started.display)
         try await link.control.send(.streamStarted(started))
         wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))

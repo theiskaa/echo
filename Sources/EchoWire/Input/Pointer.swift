@@ -13,6 +13,9 @@ public struct Pointer: WireMessage {
   /// When the viewer sent it, in nanoseconds of its host time: zero until ``InputMessage/stamped(_:)`` stamps it as
   /// it is queued, so the shared Mac can tell input held up by a stall from input sent now.
   public var sent: UInt64 = 0
+  /// Which start of the shared Mac's picture it was aimed at, by the viewport number that start answers: the shared Mac
+  /// posts it only while it shows that start, so one aimed at a picture it has since gone on from lands nowhere.
+  public var ask: UInt32 = 0
 
   /// Creates a move; fails for buttons this version doesn't define.
   ///
@@ -34,6 +37,7 @@ public struct Pointer: WireMessage {
     y = try reader.u16()
     buttons = PointerButtons(rawValue: try reader.u8())
     sent = try reader.u64()
+    ask = try reader.u32()
     guard PointerButtons.known.isSuperset(of: buttons) else {
       throw .unknownValue
     }
@@ -44,5 +48,6 @@ public struct Pointer: WireMessage {
     writer.u16(y)
     writer.u8(buttons.rawValue)
     writer.u64(sent)
+    writer.u32(ask)
   }
 }

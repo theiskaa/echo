@@ -69,7 +69,8 @@ extension Visit {
         guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
           return
         }
-        self.session?.send(message)
+        // Aimed at the start whose picture it was placed on, which the Mac posts only while it shows that start.
+        self.session?.send(message.asked(self.state.watched?.stream?.answers ?? 0))
       }
     )
   }

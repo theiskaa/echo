@@ -7,16 +7,21 @@ private func timed(_ fields: [UInt8]) -> Data {
   Data(fields + [UInt8](repeating: 0, count: 8))
 }
 
+// A timed input message's body that lands at a place: its fields, its send time, then the number it was aimed at.
+private func aimed(_ fields: [UInt8]) -> Data {
+  timed(fields) + Data(repeating: 0, count: 4)
+}
+
 struct InputMessageTests {
   @Test(
     "a modifier, button, click count, scroll phase, momentum or system action this version doesn't define is refused",
     arguments: [
       (UInt8(2), timed([0x31, 0, 1, 64])),
-      (UInt8(3), timed([0, 0, 0, 0, 8])),
-      (UInt8(4), timed([32, 1, 1, 0, 0, 0, 0])),
-      (UInt8(4), timed([0, 1, 0, 0, 0, 0, 0])),
-      (UInt8(5), timed([0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0])),
-      (UInt8(5), timed([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4])),
+      (UInt8(3), aimed([0, 0, 0, 0, 8])),
+      (UInt8(4), aimed([32, 1, 1, 0, 0, 0, 0])),
+      (UInt8(4), aimed([0, 1, 0, 0, 0, 0, 0])),
+      (UInt8(5), aimed([0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0])),
+      (UInt8(5), aimed([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4])),
       (UInt8(9), timed([0])),
       (UInt8(9), timed([9])),
     ]
@@ -41,6 +46,24 @@ struct InputMessageTests {
     let bytes = InputMessage.scroll(scroll)
       .encoded()
     #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == .scroll(scroll))
+  }
+
+  @Test("a move, a click or a scroll carries the number of the start it was aimed at, and reads back with it")
+  func aimedAt() throws {
+    let aimed: [InputMessage] = [
+      .pointer(try #require(Pointer(x: 1, y: 2, buttons: .left))),
+      .click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2))),
+      .scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none)),
+    ]
+    for message in aimed {
+      let asked = message.asked(7)
+      #expect(asked.ask == 7)
+      let bytes = asked.encoded()
+      #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == asked)
+    }
+    let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
+    #expect(key.asked(7) == key)
+    #expect(key.ask == nil)
   }
 
   @Test(

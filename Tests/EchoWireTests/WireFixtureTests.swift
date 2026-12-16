@@ -37,11 +37,14 @@ struct WireFixtureTests {
   }
 
   // Version 5 added the device kind to hello, the ask to viewport and the answers to stream started, and nothing else.
-  @Test("every message of version 4 but hello, welcome, viewport and stream started is the same bytes in version 5")
+  @Test("every message of version 4 but the six version 5 added a field to, and welcome, is the same bytes in version 5")
   func versionFourKept() throws {
     let four = try Self.folder("v4")
     let five = try Self.folder()
-    let changed: Set = ["control-hello", "control-welcome", "control-viewport", "control-stream-started"]
+    let changed: Set = [
+      "control-hello", "control-welcome", "control-viewport", "control-stream-started", "input-pointer", "input-click",
+      "input-scroll",
+    ]
     let names = try FileManager.default.contentsOfDirectory(atPath: four.path(percentEncoded: false))
       .filter { $0.hasSuffix(".bin") }
       .map { String($0.dropLast(4)) }
