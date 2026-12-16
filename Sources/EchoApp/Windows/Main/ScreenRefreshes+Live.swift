@@ -10,6 +10,12 @@ extension ScreenRefreshes {
         let link = window.displayLink(target: RefreshTarget(step), selector: #selector(RefreshTarget.refresh(_:)))
         link.add(to: .main, forMode: .common)
         return { link.invalidate() }
+      },
+      nextTurn: { work in
+        // Unstructured: the work waits for the turn under way to end; it is the main actor's next.
+        Task { @MainActor in
+          work()
+        }
       }
     )
   }

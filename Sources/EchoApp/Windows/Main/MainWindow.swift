@@ -37,9 +37,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   /// The window on its way out of full screen, to the frame it goes to.
   var exitMotion: WindowMotion?
   /// The window on its way to a frame on the sidebar's spring, as it takes a picture's shape or goes back.
-  var sliding: WindowMotion?
+  private(set) lazy var slider = WindowSlider(self, refreshes: refreshes, reduceMotion: reduceMotion)
+  /// The screen's refreshes the window moves on.
+  let refreshes: ScreenRefreshes
   /// Whether Reduce Motion is on, read as each move sets off.
-  let reduceMotion: () -> Bool
+  let reduceMotion: @MainActor @Sendable () -> Bool
   /// How many moves that fit the window to its picture are on their way: the picture's size is held from the first
   /// to the last.
   var fitting = 0
@@ -50,13 +52,16 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///   - controller: The window's state and what the person does in it.
   ///   - pane: The picture a visit shows on the card, which the window hosts.
   ///   - updates: The check or download shown in the corner.
+  ///   - refreshes: The screen's refreshes the window moves on.
   ///   - reduceMotion: Whether Reduce Motion is on.
   init(
     controller: MainController,
     pane: PicturePane,
     updates: UpdateController,
-    reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    refreshes: ScreenRefreshes,
+    reduceMotion: @escaping @MainActor @Sendable () -> Bool
   ) {
+    self.refreshes = refreshes
     self.reduceMotion = reduceMotion
     self.updates = updates
     self.controller = controller
@@ -185,8 +190,16 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     }
   }
 
+  // The person takes the frame: a slide on its way lets go where the window is.
   func windowWillStartLiveResize(_ notification: Notification) {
+    slider.release()
     controller.setResizing(true)
+  }
+
+  // The green button takes the frame, as a resize does.
+  func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
+    slider.release()
+    return true
   }
 
   func windowDidEndLiveResize(_ notification: Notification) {
@@ -224,14 +237,15 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     // the next visit's picture covered.
     controller.giveEdgesBack()
     endAnyScreenChange()
-    // Off the screen it has no refreshes to move on: a move on its way ends here, and is done.
-    sliding?.stop()
-    sliding = nil
+    // Off the screen it has no refreshes to move on: a move on its way ends here at the frame it was going to, and a
+    // move the visit's end asks for is at once, so the frame kept for the next launch is never one half way.
+    slider.finish()
     following?.stop()
     following = nil
     updateFollowing?.stop()
     updateFollowing = nil
     controller.closed()
+    slider.finish()
     DockPresence.settle(windowOpen: false)
   }
 

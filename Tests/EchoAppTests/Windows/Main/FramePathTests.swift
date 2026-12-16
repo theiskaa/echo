@@ -49,4 +49,20 @@ struct FramePathTests {
     let still = FramePath.slide(from: path.from, to: path.to, still: true)
     #expect(still.frame(at: 0) == path.to)
   }
+
+  @Test("a slide that sets off moving the other way keeps going that way at first, then ends exactly at its frame")
+  func slideKeepsSpeed() {
+    // Growing wider at 900 points a second, where the slide goes narrower.
+    let back = CGRect.AnimatableData(.init(0, 0), .init(900, 0))
+    let slide = FramePath.slide(from: path.from, to: path.to, still: false, velocity: back)
+    let speed = slide.velocity(at: 0)
+    #expect(abs(speed.first.first - back.first.first) < 1e-9)
+    #expect(abs(speed.second.first - back.second.first) < 1e-9)
+    #expect(slide.frame(at: 0.01).width > path.from.width)
+    #expect(slide.duration >= Motion.slideSpring.settlingDuration)
+    #expect(slide.frame(at: slide.duration) == path.to)
+    #expect(slide.velocity(at: slide.duration) == .zero)
+    let still = FramePath.slide(from: path.from, to: path.to, still: true, velocity: back)
+    #expect(still.velocity(at: 0) == .zero)
+  }
 }

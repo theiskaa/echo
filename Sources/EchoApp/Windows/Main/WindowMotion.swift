@@ -1,14 +1,16 @@
 import AppKit
+import SwiftUI
 
 /// A window moving along a ``FramePath`` frame by frame on its screen's refreshes (``ScreenRefreshes``), until it is at
-/// the frame it goes to, when it is told done; with no time to take, it is there at once, and told done on the next
-/// refresh. Driven here rather than by AppKit's animator, which can set the frame at once instead of moving it, and
-/// whose frames can't be stepped one at a time.
+/// the frame it goes to, when it is told done. With no time to take, or nowhere to go, it is there at once, follows no
+/// refresh, and is told done on the next turn. Driven here rather than by AppKit's animator, which can set the frame at
+/// once instead of moving it, and whose frames can't be stepped one at a time.
 final class WindowMotion {
   private let path: FramePath
+  private let refreshes: ScreenRefreshes
   private let started: Duration
   private weak var window: NSWindow?
-  private var unfollow: (() -> Void)?
+  private var unfollow: (@MainActor @Sendable () -> Void)?
   private var done: (() -> Void)?
 
   /// Sets `window` off along `path`, from now.
@@ -21,20 +23,32 @@ final class WindowMotion {
   init(
     _ window: NSWindow,
     along path: FramePath,
-    refreshes: ScreenRefreshes = .live,
+    refreshes: ScreenRefreshes,
     then done: @escaping () -> Void = {}
   ) {
     self.window = window
     self.path = path
+    self.refreshes = refreshes
     self.done = done
     started = refreshes.now()
-    if path.duration <= 0 {
-      window.setFrame(path.to, display: true)
+    guard path.duration > 0, path.from != path.to else {
+      if window.frame != path.to {
+        window.setFrame(path.to, display: true)
+      }
+      refreshes.nextTurn {
+        self.stop()
+      }
+      return
     }
     // The refreshes hold the motion until it stops.
     unfollow = refreshes.follow(window) { time in
       self.step(at: time)
     }
+  }
+
+  /// How fast the window is going now, for a move that takes over from this one.
+  var velocity: CGRect.AnimatableData {
+    path.velocity(at: (refreshes.now() - started) / .seconds(1))
   }
 
   /// Leaves the window where it is, as it lands, closes or another move takes over, and tells done.
@@ -44,6 +58,14 @@ final class WindowMotion {
     let done = done
     self.done = nil
     done?()
+  }
+
+  /// Puts the window at the frame it goes to at once, as it closes, and tells done.
+  func finish() {
+    stop()
+    if let window, window.frame != path.to {
+      window.setFrame(path.to, display: true)
+    }
   }
 
   /// Puts the window back where it set off, as the way out is refused.

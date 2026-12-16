@@ -23,9 +23,13 @@ extension MainWindow {
     return proposedSize
   }
 
+  // Full screen takes the frame: where the window comes to rest is kept and the picture's size held before a slide on
+  // its way lets go.
   func windowWillEnterFullScreen(_ notification: Notification) {
     pane.holdReports(.fullScreen)
-    controller.enterFullScreen(from: frames.resting(frame), within: screen?.visibleFrame, screen: screenNumber)
+    let resting = frames.resting(frame)
+    slider.release()
+    controller.enterFullScreen(from: resting, within: screen?.visibleFrame, screen: screenNumber)
     settle()
   }
 
@@ -52,7 +56,11 @@ extension MainWindow {
     let target = beginExit()
     styleMask.remove(.fullScreen)
     let reduced = reduceMotion()
-    exitMotion = WindowMotion(self, along: FramePath(from: frame, to: target, duration: reduced ? 0 : duration))
+    exitMotion = WindowMotion(
+      self,
+      along: FramePath(from: frame, to: target, duration: reduced ? 0 : duration),
+      refreshes: refreshes
+    )
   }
 
   // On the way out, every frame of the move is the window's own: kept to the screen, the frames would alternate with
