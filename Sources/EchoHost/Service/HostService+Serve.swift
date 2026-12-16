@@ -37,7 +37,7 @@ extension HostService {
     let soundGrant: SoundGrant
     // The session this one took the place of.
     let previous: Current?
-    let lettingGo: AsyncStream<Void>.Continuation
+    let lettingGo: LettingGo
     let finished: AsyncStream<Void>.Continuation
   }
 
@@ -62,7 +62,7 @@ extension HostService {
       return
     }
     defer {
-      seat.lettingGo.finish()
+      seat.lettingGo.done()
       seat.finished.finish()
     }
     if let previous = seat.previous {
@@ -185,7 +185,7 @@ extension HostService {
     }
     end(closing ?? .goodbye)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    let (letGo, lettingGo) = AsyncStream<Void>.makeStream()
+    let lettingGo = LettingGo(after: previous?.letGo)
     let (done, finished) = AsyncStream<Void>.makeStream()
     // A paired viewer may hear the Mac as the person here answered for it, and they are asked once it asks if they
     // haven't; one let in once never may.
@@ -200,7 +200,7 @@ extension HostService {
     let releasing = posting.release
     posting.release = {
       await releasing()
-      lettingGo.finish()
+      lettingGo.done()
     }
     current = Current(
       number: guest.number,
@@ -208,7 +208,7 @@ extension HostService {
       showingPointer: showingPointer,
       end: end,
       soundGrant: soundGrant,
-      letGo: letGo,
+      letGo: lettingGo,
       done: done
     )
     // Said at once, so no one hears of the viewer before what it may do.
@@ -275,7 +275,7 @@ extension HostService {
       ended: seat.ended,
       after: seat.previous
         .map(\.letGo)
-        .map { letGo in { @Sendable in for await _ in letGo {} } },
+        .map { letGo in { @Sendable in await letGo.all.wait() } },
       retire: { [weak self] capturing in
         guard let self else {
           await capturing.finish()

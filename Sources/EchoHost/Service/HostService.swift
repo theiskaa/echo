@@ -22,8 +22,8 @@ public actor HostService {
     let end: AsyncStream<Closing>.Continuation
     // Whether the viewer may hear this Mac, withdrawn the moment its session is to end.
     let soundGrant: SoundGrant
-    // Finishes once the session has let go of everything it held.
-    let letGo: AsyncStream<Void>
+    // Ends once the session, and every one before it, has let go of everything it held.
+    let letGo: LettingGo
     // Finishes once the session has ended and its picture is stopped or kept.
     let done: AsyncStream<Void>
   }

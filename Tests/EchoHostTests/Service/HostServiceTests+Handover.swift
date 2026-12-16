@@ -140,4 +140,54 @@ extension HostServiceTests {
     await eventually { screen.finished.withLock { $0 } }
     #expect(screen.handedOver.withLock { $0 } == 0)
   }
+
+  @Test("a session that never started keeps the one after it from posting until the one before it has let go")
+  func letGoAcrossUnstarted() async throws {
+    let hands = FakeHands(holdsFinish: true)
+    let screens = Recorder<FakeScreen>()
+    let (service, store, clock, states) = try make(hands: hands, screens: screens)
+    let (studio, office) = (KeyHash.sample("studio"), KeyHash.sample("office"))
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Studio", address: nil, key: studio, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Office", address: nil, key: office, mayConnectHere: true))
+    let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedFirst: Void = service.serve(first.host)
+    _ = try await Self.enter(first.viewer)
+    await eventually { states.last?.viewer != nil }
+    // The second ends the first, which goes on holding what it pressed; only its letting go is held.
+    let second = Link.memoryPair(viewer: studio, host: hostKey)
+    async let servedSecond: Void = service.serve(second.host)
+    _ = try await Self.enter(second.viewer, as: "Studio")
+    await eventually { hands.finishing.withLock { $0 } == 1 }
+    hands.passLaterFinishes()
+    // The third ends the second while it still waits for the first, so the second never starts.
+    let third = Link.memoryPair(viewer: office, host: hostKey)
+    async let servedThird: Void = service.serve(third.host)
+    _ = try await Self.enter(third.viewer, as: "Office")
+    await clock.until(asleep: HostService.keptWait, HostService.keptWait)
+    clock.advance(by: HostService.keptWait)
+    _ = try await SessionFixture.next(on: second.viewer) { if case .notice(.ended) = $0 { true } else { nil } }
+    second.close()
+    _ = try await SessionFixture.next(on: third.viewer) { if case .displays = $0 { true } else { nil } }
+    let screen = try #require(screens.last)
+    await settle()
+    let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+    let before = hands.posted.withLock { $0.count }
+    try await third.viewer.input.send(key.stamped(HostTime.now()))
+    try await third.viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
+    await eventually { screen.acknowledged.withLock { $0 } == 1 }
+    #expect(hands.posted.withLock { $0.count } == before)
+    hands.letFinish()
+    await eventually {
+      try? await third.viewer.input.send(key.stamped(HostTime.now()))
+      return hands.posted.withLock { $0.count } > before
+    }
+    #expect(hands.posted.withLock { $0.count } > before)
+    _ = try await SessionFixture.next(on: first.viewer) { if case .notice(.ended) = $0 { true } else { nil } }
+    first.close()
+    third.close()
+    await servedFirst
+    await servedSecond
+    await servedThird
+  }
 }

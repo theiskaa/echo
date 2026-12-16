@@ -78,6 +78,11 @@ final class FakeHands: Sendable {
     (refusals, refused) = AsyncStream.makeStream()
   }
 
+  /// Lets every letting go after now finish at once, while one already waiting stays held until ``letFinish()``.
+  func passLaterFinishes() {
+    held.withLock { $0.on = false }
+  }
+
   /// Lets every letting go waiting, and any later, finish.
   func letFinish() {
     let waiting = held.withLock { held in
