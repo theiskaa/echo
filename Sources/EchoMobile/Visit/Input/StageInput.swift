@@ -837,8 +837,12 @@ final class StageInput {
   /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
   /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``). Only one the visit
   /// lets go is noted as gone: after one that went nowhere, the Mac is told where the pointer is again before the next
-  /// gesture acts there.
+  /// gesture acts there. A scroll's beginning counts as gone nowhere until it passes all of that, so one held back on
+  /// the way never coasts.
   func send(_ message: InputMessage?) {
+    if let message, Self.beginsScroll(message) {
+      scrollRefused = true
+    }
     guard controlling, let message, practice.passes(message, practising: practising),
       let message = fence.admit(message)
     else {
@@ -853,6 +857,14 @@ final class StageInput {
       return
     }
     noted(message)
+  }
+
+  // Whether a message is the fingers' scroll beginning.
+  private static func beginsScroll(_ message: InputMessage) -> Bool {
+    guard case .scroll(let scroll) = message else {
+      return false
+    }
+    return scroll.phase == .began || scroll.phase == .mayBegin
   }
 
   // Whether a message the visit let go, or not, lands on the Mac: a release goes whatever the visit shows, but one

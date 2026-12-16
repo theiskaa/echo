@@ -79,6 +79,28 @@ struct StageInputLandsTests {
     #expect(!coasted)
   }
 
+  @Test("a scroll begun while another display was awaited never coasts, though it shows before the fingers lift")
+  func fencedScrollNeverCoasts() {
+    let (input, sent, _) = Self.stage()
+    input.fence.awaitDisplay()
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
+    input.fence.displayShown()
+    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+    #expect(!input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: picture, at: .zero))
+    input.fence.awaitDisplay()
+    input.scroll(CGPoint(x: 0, y: -40), phase: .began, at: landed, in: picture)
+    input.fence.displayShown()
+    input.scroll(.zero, phase: .ended, at: landed, in: picture)
+    #expect(!input.lift(CGPoint(x: 0, y: -2_000), at: .zero))
+    let coasted = sent.all.contains { message in
+      guard case .scroll(let scroll) = message else {
+        return false
+      }
+      return scroll.momentum != .none
+    }
+    #expect(!coasted)
+  }
+
   // Two fingers scroll a little where they landed, then lift.
   private func scroll(_ input: StageInput) {
     input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
