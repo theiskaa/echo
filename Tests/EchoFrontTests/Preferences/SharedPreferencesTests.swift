@@ -57,6 +57,16 @@ struct SharedPreferencesTests {
     #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
   }
 
+  @Test("zooms an iPad kept before the Mac kept them too read back as they were written")
+  func keptZoomsFromBefore() throws {
+    let suite = try TestDefaults()
+    let written = #"{"studio":{"2":{"zoom":1.5,"x":0.25,"y":0.75}},"desk":{"1":{"zoom":2,"x":0.5,"y":0.5}}}"#
+    suite.defaults.set(Data(written.utf8), forKey: "zooms")
+    let zooms = SharedPreferences(.live(suite.defaults), defaults: Self.firsts).zooms
+    #expect(zooms["studio"]?["2"] == KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75)))
+    #expect(zooms["desk"]?["1"] == KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5)))
+  }
+
   @Test("a control shortcut kept that the system keeps, or one of Echo's menus answers, reads as the first one")
   func refusedShortcut() throws {
     let suite = try TestDefaults()
