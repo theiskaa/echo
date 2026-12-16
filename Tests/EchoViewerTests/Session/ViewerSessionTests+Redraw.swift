@@ -35,14 +35,13 @@ extension ViewerSessionTests {
     reader.cancel()
   }
 
-  @Test("frames past a full queue for a decoder that stopped are left out until a key frame, asked for once")
+  @Test("frames past a full queue for a stopped decoder are left out until a key frame, asked for once each time")
   func stoppedDecoderBounded() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
     let decode = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
     let receiving = Task { try await session.receive(viewer, into: decode) }
     let key = Frame.picture(id: 1)
-    try await host.video.send(key)
     let following = try #require(
       Frame(
         id: 2,
@@ -55,19 +54,28 @@ extension ViewerSessionTests {
         units: key.units
       )
     )
-    for _ in 0..<200 {
-      try await host.video.send(following)
-    }
-    var asked = 0
-    while asked == 0 {
-      if case .keyFrameRequest = try await host.control.receive() {
-        asked += 1
+    let marker = ControlMessage.viewport(Viewport(display: 1, width: 10, height: 10))
+    for round in 0..<2 {
+      try await host.video.send(key)
+      for _ in 0..<200 {
+        try await host.video.send(following)
       }
+      try await host.video.send(key)
+      await eventually { decode.count == 1 }
+      // Everything the session asked for went before the key frame was taken: the marker comes after all of it.
+      try await viewer.control.send(marker)
+      var asked: [ControlMessage] = []
+      var message = try await host.control.receive()
+      while message != marker {
+        asked.append(message)
+        message = try await host.control.receive()
+      }
+      #expect(asked == [.keyFrameRequest(KeyFrameRequest(generation: key.generation))])
+      #expect(decode.count == 1)
+      // The key and the 119 frames that filled the queue behind it go as the next key comes; the second round's first
+      // key also takes the place of the one the first round left.
+      #expect(decode.dropped == [120, 241][round])
     }
-    #expect(decode.count <= 120)
-    try await host.video.send(key)
-    await eventually { decode.count == 1 }
-    #expect(decode.count == 1)
     close()
     receiving.cancel()
     _ = try? await receiving.value

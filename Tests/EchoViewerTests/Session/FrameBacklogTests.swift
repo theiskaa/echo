@@ -13,6 +13,12 @@ struct FrameBacklogTests {
     #expect([1, 0].map { FrameBacklog.draws(behind: $0, undrawn: .zero) } == [true, true])
   }
 
+  @Test("two seconds of frames waiting say the decoder stopped, and one fewer doesn't")
+  func stopped() {
+    #expect(!FrameBacklog.full(119))
+    #expect(FrameBacklog.full(120))
+  }
+
   @Test("a backlog that never drains still draws a frame once the picture has gone undrawn for a while")
   func neverDrains() {
     let just = FrameBacklog.longestUndrawn - .milliseconds(1)
