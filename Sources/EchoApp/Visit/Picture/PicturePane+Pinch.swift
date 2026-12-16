@@ -85,8 +85,7 @@ extension PicturePane {
   func beginPinch(at point: CGPoint, time: TimeInterval) {
     settleLink?.invalidate()
     settleLink = nil
-    zooms.settleHeld?.cancel()
-    zooms.settleHeld = nil
+    zooms.settleHold = nil
     caretScroll.stop()
     typing.handMoved()
     zooms.phase = .following(pinch(about: point))
@@ -164,36 +163,48 @@ extension PicturePane {
     )
     settleLink?.invalidate()
     settleLink = nil
-    zooms.settleHeld?.cancel()
-    zooms.settleHeld = nil
+    zooms.settleHold = nil
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
     ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
-    guard !reduceMotion(), pinch.laidOut > 0 else {
+    guard pinch.laidOut > 0 else {
       rest(at: landed, by: mover)
       return
     }
-    // Out past the pictures drawn, with no picture of the whole display under them, the spring waits a moment for
-    // the picture asked for, so the edges it opens never show empty.
+    // Out past the picture showing, with no picture of the whole display under it, the settle waits for the
+    // picture asked for to show, moving or with Reduce Motion, so the edges it opens never show empty: until then the
+    // picture showing stays over the room. Another zoom, display or visit ends the wait.
     let opens = target == .fit ? Self.whole : landed.part.rect
-    let covered = MoveAsk.covers(opens, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
-    guard target.value(fit: fit) >= pinch.laidOut || covered else {
-      zooms.settleHeld = after(Motion.zoomOutHold) { pane in
-        pane.startSettle()
-      }
+    let covered = MoveAsk.covers(opens, drawn: placing.shownShare, whole: placing.stills.cover.whole != nil)
+    let asked = zooms.ask.region
+    guard target.value(fit: fit) < pinch.laidOut, !covered, let shown = placing.shown, shown.region != asked else {
+      startSettle()
       return
     }
-    startSettle()
+    zooms.settleHold = SettleHold(asked: asked, placed: placing.awaitedPart)
   }
 
-  /// A settle under way starts moving, if it is still to: at once, or once the picture it waited for shows.
+  /// A generation's pictures show: a settle held for them starts.
+  ///
+  /// - Parameter generation: The generation.
+  func revealed(_ generation: UInt32) {
+    if zooms.settleHold?.releases(generation) == true {
+      startSettle()
+    }
+  }
+
+  /// A settle under way starts moving, if it is still to, or with Reduce Motion comes to rest at once: at once, or
+  /// once the picture it waited for shows.
   func startSettle() {
-    guard case .settling = zooms.phase, settleLink == nil else {
+    guard case .settling(let landed, _, _, let mover) = zooms.phase, settleLink == nil else {
       return
     }
-    zooms.settleHeld?.cancel()
-    zooms.settleHeld = nil
+    zooms.settleHold = nil
+    guard !reduceMotion() else {
+      rest(at: landed, by: mover)
+      return
+    }
     let link = displayLink(target: self, selector: #selector(stepSettle(_:)))
     link.add(to: .main, forMode: .common)
     settleLink = link

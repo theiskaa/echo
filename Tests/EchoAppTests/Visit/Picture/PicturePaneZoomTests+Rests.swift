@@ -103,18 +103,103 @@ extension PicturePaneZoomTests {
 
   @Test("opened zoomed, a click on the map holds its spring until the whole display's picture shows")
   func reopenedHoldsSpring() async throws {
-    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
-    let pane = pane(reduceMotion: false)
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
+    pane.map.clicked()
+    #expect(pane.settleLink == nil)
+    let started = try wholeStarted(generation: 2)
+    #expect(await pane.started(started))
+    #expect(pane.settleLink == nil)
+    try draw(2, on: pane)
+    await eventually { pane.settleLink != nil }
+    // Every step of the spring shows only what the picture showing covers.
+    for time in [0.05, 0.1, 0.2, 0.4] {
+      pane.stepSettle(at: time, after: .zero)
+      let shown = try #require(pane.shownPart?.rect)
+      #expect(MoveAsk.covers(shown, drawn: pane.placing.shownShare, whole: pane.placing.stills.cover.whole != nil))
+    }
+  }
+
+  @Test("a second click on the map while the whole display's picture is placed but not drawn holds the spring still")
+  func secondClickHoldsSpring() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    pane.map.clicked()
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    pane.map.clicked()
+    #expect(pane.settleLink == nil)
+    try draw(2, on: pane)
+    await eventually { pane.settleLink != nil }
+  }
+
+  @Test("a held spring starts only as the picture it asked for shows, not as another part's picture shows")
+  func otherRevealKeepsHold() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    let crop = try #require(pane.placing.shown?.region)
+    pane.map.clicked()
+    // A part asked before shows meanwhile.
+    let other = StreamStarted(generation: 2, display: display.id, width: 900, height: 600, region: crop)
+    #expect(await pane.started(other))
+    try draw(2, on: pane)
+    await eventually { pane.placing.shown?.generation == 2 }
+    #expect(pane.settleLink == nil)
+    #expect(await pane.started(try wholeStarted(generation: 3)))
+    try draw(3, on: pane)
+    await eventually { pane.settleLink != nil }
+  }
+
+  @Test("with Reduce Motion, a zoom out past the picture showing comes to rest only as the picture it asked for shows")
+  func reduceMotionHoldsRest() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: true)
+    defer { pane.end() }
+    let laidOut = pane.zooms.laidOut
+    pane.map.clicked()
+    #expect(pane.zooms.laidOut == laidOut)
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    #expect(pane.zooms.laidOut == laidOut)
+    try draw(2, on: pane)
+    await eventually { pane.zooms.laidOut == nil }
+    #expect(pane.zooms.zoom == .fit)
+  }
+
+  @Test("a held spring whose picture doesn't come asks the other Mac for it again, the view kept where it shows")
+  func heldSpringAsksAgain() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    let laidOut = pane.zooms.laidOut
+    pane.map.clicked()
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    let asked = told.count
+    await clock.until(asleep: Motion.firstPictureWait)
+    clock.advance(by: Motion.firstPictureWait)
+    await eventually { told.count > asked }
+    #expect(told.last?.region == nil)
+    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.laidOut == laidOut)
+  }
+
+  // A pane opened at the zoom kept for its display, 2x, whose first picture, of a part, shows.
+  private func reopenedShowingCrop(reduceMotion: Bool) async throws -> PicturePane {
+    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    let pane = pane(reduceMotion: reduceMotion)
     let crop = try #require(told.last?.region)
     let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
     #expect(await pane.started(first))
-    pane.map.clicked()
-    #expect(pane.settleLink == nil)
+    try draw(1, on: pane)
+    await eventually { pane.placing.shown?.generation == 1 }
+    return pane
+  }
+
+  // The start of all of the display, as last asked.
+  private func wholeStarted(generation: UInt32) throws -> StreamStarted {
     let whole = try #require(told.last)
-    let started = StreamStarted(generation: 2, display: display.id, width: whole.width, height: whole.height)
-    #expect(await pane.started(started))
-    #expect(pane.settleLink == nil)
+    #expect(whole.region == nil)
+    return StreamStarted(generation: generation, display: display.id, width: whole.width, height: whole.height)
+  }
+
+  // Draws a picture of `generation` in the pane.
+  private func draw(_ generation: UInt32, on pane: PicturePane) throws {
     let context = try #require(
       CGContext(
         data: nil,
@@ -127,29 +212,7 @@ extension PicturePaneZoomTests {
       )
     )
     let image = try #require(context.makeImage())
-    pane.placing.drawn.drew(image, PictureTag(generation: 2, frame: 1, qp: 22))
-    await eventually { pane.settleLink != nil }
-    // Every step of the spring shows only what a picture placed covers.
-    for time in [0.05, 0.1, 0.2, 0.4] {
-      pane.stepSettle(at: time, after: .zero)
-      let shown = try #require(pane.shownPart?.rect)
-      #expect(MoveAsk.covers(shown, drawn: pane.placing.drawnShare, whole: pane.placing.stills.cover.whole != nil))
-    }
-  }
-
-  @Test("a zoom out past what is drawn whose picture never comes springs after a moment all the same")
-  func heldSpringStarts() async throws {
-    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
-    let pane = pane(reduceMotion: false)
-    defer { pane.end() }
-    let crop = try #require(told.last?.region)
-    let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
-    #expect(await pane.started(first))
-    pane.map.clicked()
-    #expect(pane.settleLink == nil)
-    await clock.until(asleep: Motion.zoomOutHold)
-    clock.advance(by: Motion.zoomOutHold)
-    await eventually { pane.settleLink != nil }
+    pane.placing.drawn.drew(image, PictureTag(generation: generation, frame: 1, qp: 22))
   }
 
   @Test("a drag across the map asks for a part only where it leaves what is drawn, once, and where it rests")

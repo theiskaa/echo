@@ -19,8 +19,8 @@ final class PicturePlacing {
   var isHeld: () -> Bool = { false }
   /// Tells the visit no picture drew though the other Mac was asked for it again.
   var noPicture: () -> Void = {}
-  /// Told as a generation's pictures take the place of what stood for the picture before.
-  var revealed: () -> Void = {}
+  /// Told with a generation as its pictures take the place of what stood for the picture before.
+  var revealed: (UInt32) -> Void = { _ in }
   /// How many times the other Mac is asked for the picture again while a first picture, or a start, doesn't come.
   static let firstPictureTries = 3
   // All of the display, as shares of it.
@@ -65,6 +65,27 @@ final class PicturePlacing {
     }
   }
 
+  /// What shows of the picture now, and the part of the display it shows: the generation whose pictures took the
+  /// place of what stood for the picture before, or, while a generation placed waits for its pictures, the one the
+  /// still standing for it is of; nil while neither shows.
+  private(set) var shown: (generation: UInt32, region: Region?)?
+
+  /// The part of the display that shows a picture now, by the layer or the still standing for it, as shares of it;
+  /// nil while none does.
+  var shownShare: CGRect? {
+    shown.map { shown in
+      shown.region.map(Self.share) ?? Self.all
+    }
+  }
+
+  /// The generation placed now and the part it shows, while its first picture is still to draw; nil for none.
+  var awaitedPart: (generation: UInt32, region: Region?)? {
+    guard let last = parts.last, drawn.awaitsFirst(of: last.generation) else {
+      return nil
+    }
+    return (last.generation, last.region)
+  }
+
   /// A visit begins, or the one shown ends: nothing placed, drawn, kept or awaited stays, a still made meanwhile
   /// stands on nothing, and the layer and its stills hide until the window is left out for the next.
   func startOver() {
@@ -73,6 +94,7 @@ final class PicturePlacing {
     swapTimer = nil
     startAwaited = nil
     display = nil
+    shown = nil
     parts.forget()
     drawn.forget()
     stills.forget(over: picture.metalLayer)
@@ -111,6 +133,7 @@ final class PicturePlacing {
     }
     placings &+= 1
     swapTimer?.cancel()
+    shown = nil
     parts.forget()
     drawn.forget()
     stills.blank(over: picture.metalLayer)
@@ -149,6 +172,9 @@ final class PicturePlacing {
     }
     let still = part == nil ? nil : fetched
     stills.stand(still?.image, region: part?.region, over: picture.metalLayer, frame: picture.frame(of:))
+    shown = still.flatMap { still in
+      part.map { (still.generation, $0.region) }
+    }
     parts.started(started, session: drawn.session)
     picture.placed = (started.region, CGSize(width: Int(started.width), height: Int(started.height)))
     picture.layoutSubtreeIfNeeded()
@@ -157,14 +183,14 @@ final class PicturePlacing {
     startAwaited = nil
     let spans = picture.convertToBacking(picture.frame(of: part?.region)).width
     let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
-    awaitPictures(of: started.generation, overSharp: overSharp)
+    awaitPictures(of: started.generation, showing: started.region, overSharp: overSharp)
     return true
   }
 
   // Waits for pictures of `generation` to take the place of what stands for the picture before: the layer fades in as
   // one may, at most ``Motion/sharpenWait`` after the first, and the other Mac is asked again while the first doesn't
   // come. It acts only until another generation is placed, or the display or the visit changes.
-  private func awaitPictures(of generation: UInt32, overSharp: Bool) {
+  private func awaitPictures(of generation: UInt32, showing region: Region?, overSharp: Bool) {
     let placed = placings
     swapTimer?.cancel()
     drawn.await(generation, overSharp: overSharp) { [weak self] in
@@ -178,7 +204,8 @@ final class PicturePlacing {
       }
       swapTimer?.cancel()
       stills.firstDrawn(in: picture.metalLayer, reduceMotion: reduceMotion())
-      revealed()
+      shown = (generation, region)
+      revealed(generation)
     }
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }

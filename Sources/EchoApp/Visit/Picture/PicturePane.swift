@@ -207,13 +207,14 @@ final class PicturePane: NSView {
       guard let self else {
         return false
       }
-      return report.isHeld || zoomHoldsViewport
+      // A settle held for its picture asks again while that picture doesn't come.
+      return report.isHeld || zoomHoldsViewport && zooms.settleHold == nil
     }
     placing.noPicture = { [events] in
       events.noPicture()
     }
-    placing.revealed = { [weak self] in
-      self?.startSettle()
+    placing.revealed = { [weak self] generation in
+      self?.revealed(generation)
     }
     followTyping()
     followZoom()
@@ -447,7 +448,11 @@ final class PicturePane: NSView {
   /// - Returns: Whether it was placed, so its pictures may go.
   func started(_ started: StreamStarted) async -> Bool {
     zooms.moving.started()
-    return await placing.started(started)
+    guard await placing.started(started) else {
+      return false
+    }
+    zooms.settleHold?.placed(started)
+    return true
   }
 
   /// Draws the overlay and the card, and routes input for the chrome's mode. The control note shows the first time
