@@ -38,3 +38,25 @@ struct KeyRowFixedKey: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("The arrows, All Keys and More, at rest and while the arrows are held") {
+    VStack(spacing: Spacing.l) {
+      ForEach([false, true], id: \.self) { held in
+        HStack(spacing: .zero) {
+          ForEach([KeyRowKey.arrows, .allKeys, .more], id: \.self) { key in
+            KeyRowFixedKey(
+              state: PreviewStates.keyRowLatched,
+              key: key,
+              width: KeyRowFit.cell(KeyRowLayout.key),
+              height: KeyRowFit.key(KeyRowLayout.key),
+              arrowsHeld: held
+            ) { _ in }
+          }
+        }
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif
