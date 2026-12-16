@@ -120,7 +120,9 @@ extension Picture {
         continue
       }
       let allowed = hidden.allows(listing.hidden)
-      if FilterTries.takes(allowed: allowed, runningAllowed: hidden.allows(life.leftOut)) {
+      let runningAllowed = hidden.allows(life.leftOut)
+      let keepsLeftOut = hidden.keeps(listing.hidden, from: life.leftOut)
+      if FilterTries.takes(allowed: allowed, runningAllowed: runningAllowed, keepsLeftOut: keepsLeftOut) {
         let took = await answered { await running.stream.hide(listing) }
         guard let took else {
           await retire(id, under: halts)

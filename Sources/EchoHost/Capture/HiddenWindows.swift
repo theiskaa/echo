@@ -170,6 +170,16 @@ public final class HiddenWindows: Sendable {
     state.withLock { $0.required.isSubset(of: found) }
   }
 
+  /// Whether a filter that leaves these windows out keeps out every window waited on that a stream leaves out now.
+  ///
+  /// - Parameters:
+  ///   - found: The windows the filter would leave out.
+  ///   - leftOut: The windows the stream leaves out now.
+  /// - Returns: Whether no window kept out now would show.
+  func keeps(_ found: Set<UInt32>, from leftOut: Set<UInt32>) -> Bool {
+    state.withLock { $0.required.intersection(leftOut).isSubset(of: found) }
+  }
+
   /// What a picture leaves out now, said by the picture as its stream takes each set: the windows the capture found
   /// among those asked for, not the ones asked for. Nil once none of its streams runs or starts, so nothing of it
   /// can go.

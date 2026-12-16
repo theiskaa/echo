@@ -207,6 +207,26 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test("a listing that finds a new window but misses one already kept out never takes the place of the filter")
+  func neverLosesAKeptOutWindow() async throws {
+    let picture = picture()
+    hidden.hide(42)
+    _ = try await picture.start(for: viewport)
+    #expect(await hidden.whenLeftOut(42))
+    streams.unlisted.withLock { $0 = [42] }
+    hidden.hide(7)
+    async let leftOut = hidden.whenLeftOut(7)
+    await eventually { hidden.waiting == 1 }
+    await streams.sleeping(FilterTries.lookEvery)?
+      .open()
+    let again = await streams.sleeping(FilterTries.lookEvery)
+    streams.unlisted.withLock { $0 = [] }
+    again?.open()
+    #expect(await leftOut)
+    #expect(streams.filters.allSatisfy { $0.contains(42) })
+    await picture.finish()
+  }
+
   @Test(
     "a filter the stream never takes stops the picture and its stream, and the viewer is told, rather than show the window"
   )
