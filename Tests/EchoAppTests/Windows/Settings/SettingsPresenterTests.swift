@@ -360,6 +360,20 @@ struct SettingsPresenterTests {
     #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(macs[1].rowID))
   }
 
+  @Test("a Mac paired both ways is drawn alike in both lists, as the kind it said it is, whatever its name says")
+  func bothWaysAlike() {
+    let mac = PairedMac(
+      name: "Studio’s iPad",
+      address: "studio.local",
+      key: KeyHash.sample("Studio"),
+      mayConnectHere: true,
+      device: .mac
+    )
+    let page = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
+    #expect(page.allowed.macs.map(\.symbol) == [MacIcon.macStudio.symbol])
+    #expect(page.opened.macs.map(\.symbol) == [MacIcon.macStudio.symbol])
+  }
+
   @Test("a device allowed here is drawn as what it said it is when it came in, whatever its name says")
   func allowedDevice() {
     let macs = [
