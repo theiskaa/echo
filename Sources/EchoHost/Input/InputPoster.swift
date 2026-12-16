@@ -42,6 +42,9 @@ actor InputPoster {
   private var at: CGPoint?
   private var remainder: (x: Double, y: Double) = (0, 0)
   private var scrolls = ScrollSequences()
+  // How many primary presses were taken off the queue, and the number of the one posted and still held.
+  private var presses = 0
+  private let pressing = Mutex<Int?>(nil)
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -88,6 +91,13 @@ actor InputPoster {
   /// Whether Echo may post input on this Mac.
   nonisolated var mayControl: Bool {
     AXIsProcessTrusted()
+  }
+
+  /// The viewer's primary press posted here and still held, numbered by every primary press taken off the queue, from
+  /// 1; nil when none is: one refused, let go of, or released here as the display shown changed, the screen locked or
+  /// everything was let go.
+  nonisolated var pressed: Int? {
+    pressing.withLock { $0 }
   }
 
   /// Posts one message, after those before it.
@@ -177,6 +187,9 @@ actor InputPoster {
   private func run(_ order: Order) async {
     switch order {
     case .post(let message, let ticket):
+      if case .click(let click) = message, click.button == Click.primary, click.down {
+        presses += 1
+      }
       guard !locked else {
         return
       }
@@ -330,6 +343,9 @@ actor InputPoster {
       at = point
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
+      if click.button == Click.primary {
+        pressing.withLock { $0 = click.down && event != nil ? presses : nil }
+      }
     case .scroll(let scroll):
       guard scrolls.admits(scroll) else {
         return
@@ -416,5 +432,6 @@ actor InputPoster {
       }
     }
     state.buttonsUp()
+    pressing.withLock { $0 = nil }
   }
 }

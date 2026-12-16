@@ -35,6 +35,9 @@ final class FakeHands: Sendable {
   let takesPastes = Mutex(true)
   /// What the drag pasteboard names now: a drag the test begins changes its count.
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
+  /// The primary presses posted, counted in turn; the one posted and still held; and whether presses are refused, as
+  /// the poster refuses one aimed at a place gone.
+  let press = Mutex((taken: 0, held: Int?.none, refuses: false))
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
@@ -108,7 +111,22 @@ final class FakeHands: Sendable {
 
   var posting: Posting {
     Posting(
-      post: { message in self.posted.withLock { $0.append(message) } },
+      post: { message in
+        self.posted.withLock { $0.append(message) }
+        self.press.withLock { press in
+          switch message {
+          case .click(let click) where click.button == Click.primary && click.down:
+            press.taken += 1
+            press.held = press.refuses ? press.held : press.taken
+          case .click(let click) where click.button == Click.primary:
+            press.held = nil
+          case .letGo:
+            press.held = nil
+          default:
+            break
+          }
+        }
+      },
       show: { display, place in
         self.shown.withLock { $0.append(display) }
         self.places.withLock { $0.append(place) }
@@ -174,6 +192,7 @@ final class FakeHands: Sendable {
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
+      pressed: { self.press.withLock { $0.held } },
       lockState: { self.lockState.withLock { $0 } },
       lockNotice: { self.told.withLock { $0 } },
       cut: {
@@ -206,6 +225,11 @@ final class FakeHands: Sendable {
         self.report.finish()
       }
     )
+  }
+
+  /// Lets go of the press held, as the poster does itself as the display shown changes.
+  func letGoOfPress() {
+    press.withLock { $0.held = nil }
   }
 
   /// Holds every follow of the focus from now until ``letFollow()``.

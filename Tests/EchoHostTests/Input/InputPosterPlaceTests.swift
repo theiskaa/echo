@@ -81,6 +81,39 @@ final class InputPosterPlaceTests {
     #expect(events.all.prefix(3) == ["move", "down", "drag"])
   }
 
+  @Test(
+    "only a primary press posted here and still held is the viewer's, numbered by every press taken in turn",
+    .enabled(if: hasDisplay)
+  )
+  func pressHeld() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(Self.display, place: 1)
+    poster.post(try Self.press(down: true, at: 2))
+    await settle(poster)
+    #expect(poster.pressed == nil)
+    poster.post(try Self.press(down: true, at: 1))
+    await settle(poster)
+    #expect(poster.pressed == 2)
+    // Another display: Echo lets go of the press itself.
+    poster.show(Self.other, place: 2)
+    await settle(poster)
+    #expect(poster.pressed == nil)
+    poster.show(Self.display, place: 3)
+    poster.post(try Self.press(down: true, at: 3))
+    await settle(poster)
+    #expect(poster.pressed == 3)
+    poster.post(try Self.press(down: false, at: 3))
+    await settle(poster)
+    #expect(poster.pressed == nil)
+    poster.post(try Self.press(down: true, at: 3))
+    poster.post(.letGo(LetGo()))
+    await settle(poster)
+    #expect(poster.pressed == nil)
+    poster.finish()
+    await working
+  }
+
   // Waits until everything posted so far has had its turn, as an empty drop goes after it.
   private func settle(_ poster: InputPoster) async {
     _ = await poster.drop([], at: .zero)

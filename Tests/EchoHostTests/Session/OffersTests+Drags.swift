@@ -123,6 +123,25 @@ extension OffersTests {
     }
   }
 
+  @Test("a drag under a press this Mac never posted, or one Echo let go of itself, is never offered")
+  func dragNotUnderAPostedPress() async throws {
+    let hands = FakeHands()
+    let dragged = [URL(filePath: "/d/report.pdf")]
+    try await session(copies: [], hands: hands) { viewer in
+      hands.press.withLock { $0.refuses = true }
+      try await Self.press(viewer, hands: hands)
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      #expect(try await Self.offersNothing(viewer, hands: hands))
+      hands.press.withLock { $0.refuses = false }
+      try await Self.press(viewer, hands: hands)
+      hands.letGoOfPress()
+      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
+      try await viewer.input.send(.draggedOut(DraggedOut()))
+      #expect(try await Self.offersNothing(viewer, hands: hands))
+    }
+  }
+
   @Test("an offer of what is dragged out of the picture, sent by the viewer, is a bad entry at the door")
   func draggedFromTheViewer() async throws {
     try await session(copies: []) { viewer in

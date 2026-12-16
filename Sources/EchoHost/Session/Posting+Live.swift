@@ -66,6 +66,7 @@ extension Posting {
       look: { await focus.look($0) },
       focuses: focuses,
       refusals: refusals,
+      pressed: { poster?.pressed },
       lockState: { poster?.lockState ?? (false, 0) },
       lockNotice: { told.withLock { $0 } },
       cut: { poster?.cut() },

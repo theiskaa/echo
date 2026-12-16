@@ -5,8 +5,9 @@ extension HostSession {
   /// What the viewer's primary button did, for the drag a press may begin here: down, up (or everything let go), or
   /// carried out of the picture.
   enum Press {
-    // With how many times input had stopped being taken as it was posted.
-    case down(stops: Int)
+    // With how many times input had stopped being taken as it was posted, and its number among the primary presses
+    // posted this session, which the poster numbers the same.
+    case down(stops: Int, number: Int)
     case up
     case draggedOut
   }
@@ -29,6 +30,7 @@ extension HostSession {
   /// - Throws: ``LinkError`` when the link ends.
   func input(_ wires: Wires) async throws(LinkError) {
     var freshness = InputFreshness()
+    var presses = 0
     while true {
       let message = try await link.input.receive()
       let arrived = HostTime.now()
@@ -64,7 +66,8 @@ extension HostSession {
       case .letGo:
         wires.copy.yield(stops)
       case .click(let click) where click.button == Click.primary && click.down:
-        wires.press.yield(.down(stops: stops))
+        presses += 1
+        wires.press.yield(.down(stops: stops, number: presses))
       case .draggedOut:
         wires.press.yield(.draggedOut)
       default:
@@ -86,27 +89,29 @@ extension HostSession {
     var press = DragPress()
     for await moment in wires.presses {
       switch moment {
-      case .down(let stops):
-        press.down(count: await looking.count(), stops: stops)
+      case .down(let stops, let number):
+        press.down(count: await looking.count(), stops: stops, number: number)
       case .up:
         press.up()
       case .draggedOut:
+        // Only while this Mac still holds the very press it posted, asked afresh at each look.
+        let held = { press.pressed(stops: gate.stops, held: posting.pressed()) }
         var named = await looking.named()
-        for _ in 1..<Self.dragLooks where DragGate.mayYetBegin(named, pressed: press.pressed(stops: gate.stops)) {
+        for _ in 1..<Self.dragLooks where DragGate.mayYetBegin(named, pressed: held()) {
           try? await waits.drag(Self.dragLookAgain)
           named = await looking.named()
         }
-        let pressed = press.pressed(stops: gate.stops)
+        let pressed = held()
         guard
           let files = DragGate.offered(named, pressed: pressed, mayControl: gate.may(.offers), locked: gate.isLocked)
         else {
           continue
         }
+        let message = await offers.stand(drag: files)
+        // The press may have been let go of here while the offer was made.
+        let still = held() == pressed
         press.offered()
-        guard let message = await offers.stand(drag: files),
-          gate.allows(.offers),
-          posting.mayControl()
-        else {
+        guard let message, still, gate.allows(.offers), posting.mayControl() else {
           await offers.withdraw()
           continue
         }

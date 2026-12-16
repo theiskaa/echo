@@ -45,6 +45,10 @@ struct Posting: Sendable {
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
+  /// The viewer's primary press posted here and still held, numbered by every primary press taken in turn this
+  /// session, from 1; nil when none is: one refused, let go of, or released by Echo itself, as the display shown
+  /// changed, the screen locked or the viewer let go.
+  var pressed: @Sendable () -> Int? = { nil }
   /// Whether the screen is locked, and how many times it has locked, as posting knows it at once.
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
   /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
