@@ -105,6 +105,36 @@ package enum ZoomMap {
     return lines
   }
 
+  /// Where the speaker stands over the picture, with the room the map keeps clear around it: in the top trailing
+  /// corner of the picture's card, counted from its top left.
+  ///
+  /// - Parameter card: The picture's card, from the top left.
+  /// - Returns: The room.
+  package static func speakerRoom(in card: CGRect) -> CGRect {
+    CGRect(
+      x: card.maxX - ViewerLayout.soundInset - ViewerLayout.soundButton,
+      y: card.minY + ViewerLayout.soundInset,
+      width: ViewerLayout.soundButton,
+      height: ViewerLayout.soundButton
+    )
+    .insetBy(dx: -ZoomHintLook.mapInset, dy: -ZoomHintLook.mapInset)
+  }
+
+  /// Where the map's top trailing corner stands so it never lies under the speaker: where it is, unless what it reaches
+  /// across to would be under the speaker's room, where it stands just below that room instead.
+  ///
+  /// - Parameters:
+  ///   - corner: The map's top trailing corner as it would stand, from the top left.
+  ///   - reach: How far across the map and anything beside it reaches toward the speaker.
+  ///   - speaker: The speaker's room (``speakerRoom(in:)``).
+  /// - Returns: The corner.
+  package static func corner(_ corner: CGPoint, reach: CGFloat, clearOf speaker: CGRect) -> CGPoint {
+    guard reach > speaker.minX, corner.y < speaker.maxY else {
+      return corner
+    }
+    return CGPoint(x: corner.x, y: speaker.maxY)
+  }
+
   /// The place of the display a point of the map stands for, kept on the display.
   ///
   /// - Parameters:
