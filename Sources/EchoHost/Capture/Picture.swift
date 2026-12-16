@@ -39,7 +39,7 @@ actor Picture {
   // The stream whose start is waited on, by its number, and the wait.
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
   /// The streams whose start hasn't returned.
-  private(set) var unanswered: Set<UInt64> = []
+  private var unanswered: Set<UInt64> = []
 
   /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
   /// 30 ms a start takes, and a start that delivers pictures first counts as begun at its first.

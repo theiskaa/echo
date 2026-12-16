@@ -77,13 +77,15 @@ struct StreamLife<Stream> {
 
   /// A new stream is about to be made. From before the old one stops until ``startEnded()``, one counts as running
   /// with nothing left out: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept
-  /// waiting on one that never ran.
+  /// waiting on one that never ran. Why an earlier start stopped is this one's to find again: one that fails for
+  /// another reason never starts the picture again.
   ///
   /// - Returns: The old stream, to stop, with its number.
   mutating func startBegan() -> Held? {
     begun += 1
     starts += 1
     leftOut = []
+    stoppedForWindow = false
     return stop()
   }
 
@@ -205,14 +207,20 @@ struct StreamLife<Stream> {
 
   /// The update running ended. One that wasn't applied stays owed while there is a stream, so a start or resize under
   /// way applies it as it settles, and a window to be left out is never left in by a failure that came at the wrong
-  /// moment.
+  /// moment. One that gave up over a window which must reach no viewer, while that window went, may run the picture
+  /// again, as nothing else is left to.
   ///
-  /// - Parameter applied: Whether the newest set was applied.
-  mutating func updateEnded(applied: Bool) {
+  /// - Parameters:
+  ///   - applied: Whether the newest set was applied.
+  ///   - noneRequired: Whether a stream leaving nothing out may run.
+  /// - Returns: Whether the picture may run again.
+  mutating func updateEnded(applied: Bool, noneRequired: Bool) -> Bool {
     updating = false
-    if !applied {
-      owesUpdate = held != nil
+    guard !applied else {
+      return false
     }
+    owesUpdate = held != nil
+    return mayRestart(noneRequired: noneRequired)
   }
 
   /// The filter couldn't be brought up to date, so the picture stops rather than show what it must leave out.

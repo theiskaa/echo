@@ -365,6 +365,54 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test("a window let back as the running picture's last look for it waits lets the picture run again once it stops")
+  func letBackAtLastLook() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    // A window that must reach no viewer comes while the picture runs, and is never listed.
+    streams.unlisted.withLock { $0 = [42] }
+    hidden.hide(42)
+    async let leftOut = hidden.whenLeftOut(42)
+    for _ in 0..<FilterTries.looksAgain {
+      await streams.sleeping(FilterTries.lookEvery)?
+        .open()
+    }
+    let last = await streams.sleeping(FilterTries.lookEvery)
+    // The window goes during the last wait, which the update running owes, then gives up.
+    hidden.unhide(42)
+    await eventually { await picture.owesUpdate }
+    last?.open()
+    #expect(await restarts.next() != nil)
+    _ = await leftOut
+    await picture.finish()
+  }
+
+  @Test("a start that fails for another reason after one refused over a window never runs the picture again")
+  func refusedThenFailed() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var restarts = ends.restarts.makeAsyncIterator()
+    hidden.hide(42)
+    #expect(await hidden.whenLeftOut(42))
+    streams.unlisted.withLock { $0 = [42] }
+    await #expect(throws: HostError.captureFailed) { try await picture.start(for: viewport) }
+    #expect(await picture.stoppedForWindow)
+    // Listed now, the window goes while the next start's stream starts, and that start fails on its own.
+    streams.unlisted.withLock { $0 = [] }
+    streams.starts.withLock { $0 = .captureFailed }
+    streams.hold(.start)
+    async let started = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    hidden.unhide(42)
+    await eventually { hidden.allows([]) }
+    start?.open()
+    #expect(await started == .failure(.captureFailed))
+    await picture.finish()
+    #expect(await restarts.next() == nil)
+  }
+
   @Test("a start whose listing a newer start overtook marks nothing on the newer one, which runs on")
   func overtakenListing() async throws {
     let picture = picture()

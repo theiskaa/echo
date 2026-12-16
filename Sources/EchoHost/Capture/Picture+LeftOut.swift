@@ -22,6 +22,11 @@ extension Picture {
     life.updating
   }
 
+  /// Whether a filter update is owed, as the windows to leave out changed while one ran.
+  var owesUpdate: Bool {
+    life.owesUpdate
+  }
+
   /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none is
   /// left.
   var stoppedForWindow: Bool {
@@ -43,11 +48,14 @@ extension Picture {
     }
     while change({ $0.takeOwed() }) {
       guard await applyHidden() else {
-        change { $0.updateEnded(applied: false) }
+        // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
+        if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
+          mayRestart()
+        }
         return
       }
     }
-    change { $0.updateEnded(applied: true) }
+    _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
   }
 
   // Brings the stream's filter up to the windows hidden now, as ``FilterTries`` says how often. False when the

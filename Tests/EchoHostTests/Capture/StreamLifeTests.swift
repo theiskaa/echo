@@ -164,7 +164,7 @@ struct StreamLifeTests {
     let owedAgain = life.takeOwed()
     #expect(owed)
     #expect(!owedAgain)
-    life.updateEnded(applied: true)
+    _ = life.updateEnded(applied: true, noneRequired: true)
     let later = life.windowsChanged(noneRequired: true)
     #expect(later.updates)
   }
@@ -184,12 +184,12 @@ struct StreamLifeTests {
     var (life, _) = Self.running()
     _ = life.windowsChanged(noneRequired: true)
     _ = life.takeOwed()
-    life.updateEnded(applied: false)
+    _ = life.updateEnded(applied: false, noneRequired: true)
     #expect(life.owesUpdate)
     _ = life.windowsChanged(noneRequired: true)
     _ = life.takeOwed()
     _ = life.stop()
-    life.updateEnded(applied: false)
+    _ = life.updateEnded(applied: false, noneRequired: true)
     #expect(!life.owesUpdate)
   }
 
@@ -249,6 +249,37 @@ struct StreamLifeTests {
     _ = life.startEnded(noneRequired: false)
     _ = life.stop()
     let changed = life.windowsChanged(noneRequired: true)
+    #expect(!changed.restarts)
+  }
+
+  @Test("an update that gave up over a window which went as it gave up lets the picture run again, once")
+  func gaveUpLetBack() {
+    var (life, _) = Self.running()
+    _ = life.windowsChanged(noneRequired: false)
+    _ = life.takeOwed()
+    // The window goes while the update still runs: owed, and nothing restarts while the stream is held.
+    let letBack = life.windowsChanged(noneRequired: true)
+    _ = life.gaveUp(missedWindow: true)
+    let ended = life.updateEnded(applied: false, noneRequired: true)
+    #expect(!life.owesUpdate)
+    let again = life.windowsChanged(noneRequired: true)
+    #expect(!letBack.restarts)
+    #expect(ended)
+    #expect(!again.restarts)
+  }
+
+  @Test("a start that fails for another reason after one refused over a window never runs the picture again")
+  func refusedThenFailed() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    life.missedWindow()
+    _ = life.startEnded(noneRequired: false)
+    _ = life.startBegan()
+    let id = life.opened("first")
+    _ = life.startReturned(id, succeeded: false)
+    let ended = life.startEnded(noneRequired: true)
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(!ended)
     #expect(!changed.restarts)
   }
 }

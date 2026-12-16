@@ -440,8 +440,8 @@ struct PictureStreamTests {
     #expect(await first == .failure(.captureFailed))
     #expect(try await second.display == 2)
     start?.open()
-    // Once its start returned, the late stream has nothing more to do.
-    await eventually { await picture.unanswered.isEmpty }
+    // Once its start returned, the late stream is stopped, once, by the stop the newer start left running.
+    #expect(await streams.stopped() == 1)
     #expect(stops == [1])
     await picture.finish()
     #expect(stops == [1, 2])
@@ -481,6 +481,8 @@ struct PictureStreamTests {
     let hide = await streams.waiting(.hide)
     let resized = try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
     #expect(resized.width == 32 && resized.height == 24)
+    // A later update, as a window watcher's late word brings, goes through.
+    streams.letThrough(.hide)
     hide?.open()
     #expect(await first == .failure(.captureFailed))
     #expect(stops.isEmpty)
