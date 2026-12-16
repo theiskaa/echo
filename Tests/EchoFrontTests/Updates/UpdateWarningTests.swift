@@ -59,11 +59,20 @@ struct UpdateWarningTests {
     #expect(line(wire: Self.current + 1, paired: [], heard: [:]) == nil)
   }
 
-  @Test("one Mac is named alone, and several as a list")
+  @Test("one Mac is named alone, and two as a list in the person's language")
   func words() {
     let one = UpdateWarningWords.named(["Studio"])
     let two = UpdateWarningWords.named(["Studio", "Desk"])
     #expect(one.hasPrefix("Studio needs this update too"))
-    #expect(two.hasPrefix("Studio and Desk need this update too"))
+    #expect(two.hasPrefix(["Studio", "Desk"].formatted(.list(type: .and)) + " need this update too"))
+  }
+
+  @Test("past two Macs only the first is named and the rest counted, so the warning stays short however many there are")
+  func summed() {
+    let names = (1...30).map { "Studio \($0) of the design team upstairs" }
+    let many = UpdateWarningWords.named(names)
+    #expect(many.hasPrefix("\(names[0]) and 29 other Macs need this update too"))
+    #expect(!many.contains(names[1]))
+    #expect(UpdateWarningWords.named(Array(names.prefix(3))).hasPrefix("\(names[0]) and 2 other Macs"))
   }
 }

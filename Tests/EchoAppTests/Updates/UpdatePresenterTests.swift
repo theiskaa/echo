@@ -1,4 +1,8 @@
+import EchoFront
+import EchoLink
+import EchoUI
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import EchoApp
@@ -47,5 +51,25 @@ struct UpdatePresenterTests {
       #expect(card.detail == detail)
     }
     #expect(Set(words.map(\.1)).count == words.count)
+  }
+
+  @Test("however many Macs a warning names, its card fits the least window above a file's card")
+  func warningFits() throws {
+    let paired = (1...30).map { index in
+      PairedMac(
+        name: "Studio \(index) of the design team upstairs",
+        address: "studio-\(index).local",
+        key: KeyHash(bytes: Data(repeating: UInt8(index), count: 32)),
+        mayConnectHere: false
+      )
+    }
+    let heard = Dictionary(uniqueKeysWithValues: paired.map { ($0.choiceID, 1) })
+    let warning = UpdateWarning.line(wire: 3, paired: paired, looks: MacLooks(), heard: heard, current: 2)
+    let state = try #require(UpdatePresenter.card(.available(release), warning: warning))
+    let window = CGRect(origin: .zero, size: MainLayout.leastSize)
+    let file = CGRect(x: window.maxX - CornerCardLayout.inset - 300, y: CornerCardLayout.inset, width: 300, height: 52)
+    let room = CornerCardPlace.room(in: CornerCardPlace.area(in: window, above: file))
+    let card = NSHostingController(rootView: CornerCard(state: state, primary: {}, cancel: {}))
+    #expect(card.sizeThatFits(in: room).height <= room.height)
   }
 }

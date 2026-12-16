@@ -9,6 +9,9 @@ package enum UpdateWarningWords {
     comment: "Before an update that changes how Echo devices talk to each other: no Mac is known to be behind"
   )
 
+  /// The most Macs named, past which only the first is and the rest are counted, so the card stays short.
+  static let namedAtMost = 2
+
   /// The Macs last opened from here on an older version, named.
   ///
   /// - Parameter names: Their names as shown here, one at least.
@@ -18,6 +21,16 @@ package enum UpdateWarningWords {
       return String(
         localized: "\(name) needs this update too, or you won’t be able to open it from here.",
         comment: "Before an update that changes how Echo devices talk to each other: the one Mac known to be behind"
+      )
+    }
+    if names.count > namedAtMost, let first = names.first {
+      let others = names.count - 1
+      return String(
+        localized: """
+          \(first) and \(others) other Macs need this update too, or you won’t be able to open them from \
+          here.
+          """,
+        comment: "Before an update that changes how Echo devices talk to each other: one Mac behind, and how many more"
       )
     }
     let list = names.formatted(.list(type: .and))
