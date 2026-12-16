@@ -9,8 +9,9 @@ struct UpdateSteps {
   let prepare:
     (UpdateRelease, UpdateSource, _ show: @escaping (UpdatePhase) -> Void) async throws(UpdateFailure) ->
       StagedUpdate
-  /// Swaps a staged copy in and opens it: the staged copy, the release the feed signed, and where it came from.
-  let install: (StagedUpdate, UpdateRelease, UpdateSource) async throws(UpdateFailure) -> Void
+  /// Swaps a staged copy in and opens it: the staged copy, the release the feed signed, where it came from, and the
+  /// person's choice to share this Mac, which the new copy must recover.
+  let install: (StagedUpdate, UpdateRelease, UpdateSource, HandoffSharing) async throws(UpdateFailure) -> Void
   /// Returns once no copy of Echo but this one runs in this account, or once cancelled.
   let othersGone: () async -> Void
   /// Finishes or undoes an install left pending, as the next launch would, returning whether the previous version was
@@ -39,12 +40,12 @@ struct UpdateSteps {
           show: show
         )
       },
-      install: { staged, release, source throws(UpdateFailure) in
-        try await UpdateHandoff.install(
-          staged,
-          checks: .live(release: release, source: source),
-          launch: HandoffLaunch.launching(signer: source.signer)
-        )
+      install: { staged, release, source, sharing throws(UpdateFailure) in
+        let launching = HandoffLaunch.launching(signer: source.signer)
+        try await UpdateHandoff.install(staged, checks: .live(release: release, source: source)) {
+          transaction throws(UpdateFailure) in
+          try await sharing.launch(transaction, with: launching)
+        }
       },
       othersGone: OtherCopies.gone,
       recover: { () throws(UpdateFailure) in

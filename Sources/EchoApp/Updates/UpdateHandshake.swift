@@ -43,6 +43,31 @@ nonisolated struct UpdateHandshake: Sendable {
     try write(pid: pid, to: UpdateFiles.ready)
   }
 
+  /// The old copy, as the install commits: whether the person chose to share this Mac, which the new copy must have
+  /// recovered too before it says it is ready.
+  ///
+  /// - Parameter sharing: The person's choice.
+  /// - Throws: ``UpdateFailure/launch`` when it can't be written.
+  func expect(sharing: Bool) throws(UpdateFailure) {
+    do {
+      try Data("\(id.uuidString) \(sharing ? "on" : "off")".utf8)
+        .write(to: file(UpdateFiles.sharing), options: .atomic)
+    } catch { throw .launch }
+  }
+
+  /// Whether the old copy's person chose to share this Mac, as it said for this install; nil when it said nothing, as
+  /// a copy from before this was said doesn't.
+  var expectedSharing: Bool? {
+    guard let value = try? String(contentsOf: file(UpdateFiles.sharing), encoding: .utf8) else { return nil }
+    let fields = value.split(separator: " ")
+    guard fields.count == 2, fields[0] == id.uuidString else { return nil }
+    switch fields[1] {
+    case "on": return true
+    case "off": return false
+    default: return nil
+    }
+  }
+
   /// The old copy gives up on the launch: a copy that registers or confirms from now on is refused.
   ///
   /// - Throws: ``UpdateFailure/restore`` when it can't be written, as a late copy could then still take over.

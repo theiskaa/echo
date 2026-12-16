@@ -55,4 +55,19 @@ struct UpdateHandshakeTests {
       #expect(!handshake.acknowledged)
     }
   }
+
+  @Test("the new copy reads the sharing choice the old one said for this install, and none from another or unsaid")
+  func expectedSharing() async throws {
+    try await InstallFixture.withInstall { staged in
+      let handshake = try UpdateTransaction.begin(staged)
+        .handshake
+      #expect(handshake.expectedSharing == nil)
+      try handshake.expect(sharing: true)
+      #expect(handshake.expectedSharing == true)
+      try handshake.expect(sharing: false)
+      #expect(handshake.expectedSharing == false)
+      let other = UpdateHandshake(id: UUID(), folder: handshake.folder)
+      #expect(other.expectedSharing == nil)
+    }
+  }
 }

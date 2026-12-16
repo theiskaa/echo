@@ -13,7 +13,8 @@ import Testing
 @Suite(.serialized)
 final class UpdateControllerTests {
   private typealias Prepare = () async throws(UpdateFailure) -> StagedUpdate
-  private typealias Install = (StagedUpdate, UpdateRelease, UpdateSource) async throws(UpdateFailure) -> Void
+  private typealias Install =
+    (StagedUpdate, UpdateRelease, UpdateSource, HandoffSharing) async throws(UpdateFailure) -> Void
 
   private let release = UpdateRelease.fixture()
   // A fixed moment: the controller reads the time only through its clock.
@@ -33,7 +34,7 @@ final class UpdateControllerTests {
     preferences: Preferences? = nil,
     check: ((UpdateSource) async throws(UpdateFailure) -> UpdateRelease)? = nil,
     prepare: @escaping Prepare = { throw .invalid },
-    install: @escaping Install = { _, _, _ in },
+    install: @escaping Install = { _, _, _, _ in },
     othersGone: @escaping () async -> Void = {},
     recover: @escaping () async throws(UpdateFailure) -> Bool = { true },
     quit: @escaping () -> Void = {},
@@ -139,7 +140,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ throws(UpdateFailure) in throw .restore }
+      install: { _, _, _, _ throws(UpdateFailure) in throw .restore }
     )
     await update(card)
     await eventually { card.phase == .failed(.restore, release) }
@@ -153,7 +154,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ throws(UpdateFailure) in throw .unfinished }
+      install: { _, _, _, _ throws(UpdateFailure) in throw .unfinished }
     )
     await update(card)
     await eventually { card.phase == .failed(.unfinished, release) }
@@ -171,7 +172,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ throws(UpdateFailure) in
+      install: { _, _, _, _ throws(UpdateFailure) in
         started.finish()
         for await _ in failing {}
         throw .launch
@@ -194,7 +195,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ throws(UpdateFailure) in throw .unstopped },
+      install: { _, _, _, _ throws(UpdateFailure) in throw .unstopped },
       othersGone: { for await _ in gone {} },
       recover: {
         recovered += 1
@@ -220,7 +221,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ throws(UpdateFailure) in throw .unstopped },
+      install: { _, _, _, _ throws(UpdateFailure) in throw .unstopped },
       recover: { () throws(UpdateFailure) in throw .busy }
     )
     await update(card)
@@ -238,7 +239,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ in installed += 1 },
+      install: { _, _, _, _ in installed += 1 },
       quit: { quits += 1 }
     )
     await update(card)
@@ -251,6 +252,29 @@ final class UpdateControllerTests {
     #expect(card.handedOff)
   }
 
+  @Test("an install hands the new copy the person's choice to share as it stands, which they may still change")
+  func handsOverSharing() async throws {
+    let sessions = FakeSessions()
+    sessions.present = true
+    let preferences = try preferences()
+    preferences.shareThisMac = true
+    var handed: [Bool] = []
+    let staged = try staged()
+    let card = try controller(
+      sessions,
+      preferences: preferences,
+      prepare: { staged },
+      install: { _, _, _, sharing in
+        handed.append(sharing.chosen())
+        preferences.shareThisMac = false
+        handed.append(sharing.chosen())
+      }
+    )
+    await update(card)
+    await eventually { card.handedOff }
+    #expect(handed == [true, false])
+  }
+
   @Test("an update sharing isn't ready for waits as long as sharing says, then asks again")
   func asksAgainWhenSharingSays() async throws {
     let sessions = FakeSessions()
@@ -259,7 +283,7 @@ final class UpdateControllerTests {
     let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(7)) == 1 }
     #expect(card.phase == .waiting(.sessions))
@@ -278,7 +302,7 @@ final class UpdateControllerTests {
     sessions.closing = { sessions.present = false }
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 })
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 })
     await update(card)
     await eventually { card.phase == .waiting(.person) }
     #expect(sessions.closes == 0)
@@ -303,7 +327,7 @@ final class UpdateControllerTests {
     let card = try controller(
       sessions,
       prepare: { staged },
-      install: { _, _, _ in installed += 1 },
+      install: { _, _, _, _ in installed += 1 },
       quit: { quits += 1 }
     )
     await update(card)
@@ -323,7 +347,7 @@ final class UpdateControllerTests {
     let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(60)) == 1 }
     #expect(card.phase == .waiting(.unused))
@@ -345,7 +369,7 @@ final class UpdateControllerTests {
     let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(60)) == 1 }
     sessions.present = true
@@ -365,7 +389,7 @@ final class UpdateControllerTests {
     let clock = AppClock(now: { Date(timeIntervalSinceReferenceDate: 1_000_000) }, pause: pauses.pause)
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(60)) == 1 }
     sessions.sharing = false
@@ -389,7 +413,7 @@ final class UpdateControllerTests {
     sessions.closing = { sessions.sharing = false }
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 })
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 })
     await update(card)
     await eventually { sessions.resumes == 1 }
     #expect(installed == 0)
@@ -411,7 +435,7 @@ final class UpdateControllerTests {
       sessions,
       preferences: preferences,
       prepare: { staged },
-      install: { _, _, _ in installed += 1 }
+      install: { _, _, _, _ in installed += 1 }
     )
     await update(card)
     await eventually { card.phase == .waiting(.person) }
@@ -436,7 +460,7 @@ final class UpdateControllerTests {
     )
     var installed = 0
     let staged = try staged()
-    let card = try controller(sessions, prepare: { staged }, install: { _, _, _ in installed += 1 }, clock: clock)
+    let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { sessions.resumes == 1 }
     #expect(installed == 0)
@@ -492,7 +516,7 @@ final class UpdateControllerTests {
         prepared += 1
         return staged
       },
-      install: { staged, _, _ throws(UpdateFailure) in
+      install: { staged, _, _, _ throws(UpdateFailure) in
         installs.append(staged.folder)
         if others { throw .inUse }
       }

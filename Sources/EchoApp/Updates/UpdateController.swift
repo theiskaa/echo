@@ -195,7 +195,8 @@ final class UpdateController {
     prepare: @escaping () async throws(UpdateFailure) -> StagedUpdate
   ) {
     let previous = work
-    let install = UpdateInstall(gate: gate, steps: steps, clock: clock) {
+    let sharing = HandoffSharing { self.preferences.shareThisMac }
+    let install = UpdateInstall(gate: gate, steps: steps, clock: clock, sharing: sharing) {
       self.quitting
     } automatic: {
       self.preferences.checksForUpdates

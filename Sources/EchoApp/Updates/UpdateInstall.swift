@@ -20,6 +20,8 @@ struct UpdateInstall {
   let steps: UpdateSteps
   /// The waits sharing asks for.
   let clock: AppClock
+  /// The person's choice to share this Mac, which the new copy must recover.
+  let sharing: HandoffSharing
   /// Whether Echo quits, which ends sharing for good, so nothing is given back.
   let quitting: () -> Bool
   /// Whether the person leaves updates on by themselves, so one installs with nobody at a shared Mac. Observable.
@@ -95,7 +97,7 @@ struct UpdateInstall {
   private func install(_ staged: StagedUpdate, release: UpdateRelease, from source: UpdateSource) async -> Outcome {
     show(.reopening)
     do throws(UpdateFailure) {
-      try await steps.install(staged, release, source)
+      try await steps.install(staged, release, source, sharing)
       return .handedOff
     } catch .unstopped where !quitting() {
       return await settle(release)

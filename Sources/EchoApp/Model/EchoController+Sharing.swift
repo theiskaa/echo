@@ -19,6 +19,20 @@ extension EchoController {
     !preferences.choicesUnread && (!preferences.shareThisMac || service != nil)
   }
 
+  /// Whether this copy may take over from the copy an update replaces, whose person chose to share this Mac or not
+  /// (`expected`): only when it recovered the same choice, and shares by it unless it has no key to share with; with no
+  /// word from that copy, when it shares as chosen (``sharesAsChosen``).
+  ///
+  /// - Parameter expected: The choice the copy before it had as the install committed, if it said.
+  /// - Returns: Whether it may say it is ready.
+  func takesOver(sharing expected: Bool?) -> Bool {
+    guard let expected else {
+      return sharesAsChosen
+    }
+    return !preferences.choicesUnread && preferences.shareThisMac == expected
+      && (!expected || service != nil || thisMac == nil)
+  }
+
   /// Before Echo quits: the Mac using this one is told the session ended and its held keys are let go, and a visit
   /// open here lets go too, so quitting never leaves a key down on either Mac.
   func prepareToQuit() async {

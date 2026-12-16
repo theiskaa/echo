@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 import Testing
 
@@ -22,12 +23,12 @@ struct UpdateLaunchTests {
         Issue.record("The new copy didn't register")
         return
       }
-      #expect(UpdateLaunch.confirm(handshake, sharesAsChosen: true))
+      #expect(UpdateLaunch.confirm(handshake) { _ in true })
       #expect(transaction.handshake.acknowledged)
     }
   }
 
-  @Test("a new copy that can't share as the person chose never says it is ready, so the one before takes back over")
+  @Test("a new copy that lost the choice to share the old copy had never says it is ready, so the old one takes over")
   func notSharingAsChosen() async throws {
     try await InstallFixture.withInstall { staged in
       let transaction = try UpdateTransaction.begin(staged)
@@ -38,7 +39,12 @@ struct UpdateLaunchTests {
         Issue.record("The new copy didn't register")
         return
       }
-      #expect(!UpdateLaunch.confirm(handshake, sharesAsChosen: false))
+      try transaction.handshake.expect(sharing: true)
+      let missing = FileManager.default.temporaryDirectory
+        .appending(path: UUID().uuidString)
+        .appendingPathExtension("plist")
+      let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory(), saved: missing))
+      #expect(!UpdateLaunch.confirm(handshake, takesOver: echo.takesOver(sharing:)))
       #expect(!transaction.handshake.acknowledged)
     }
   }

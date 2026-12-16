@@ -14,6 +14,8 @@ nonisolated enum UpdateFiles {
   static let ready = "ready"
   /// Written when the old copy gave up on the launch, so a late one quits.
   static let withdrawn = "withdrawn"
+  /// Whether the old copy's person chose to share this Mac as the install committed, as "id on" or "id off".
+  static let sharing = "sharing"
   /// The start of a staging folder's name.
   static let stagingPrefix = ".Echo-update-"
   /// The start of a finished install's folder on its way out.
