@@ -337,8 +337,8 @@ final class StagePane {
   }
 
   /// A new session began, which knows no size yet, whose pictures were told apart from the session before's as its gate
-  /// stood, and whose first focus only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
-  /// against the session before never says no picture drew for this one.
+  /// stood, and whose first focus only says where things stand. A wait for a picture under way starts over with every
+  /// try, so one that ran out against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
     waitAfresh(forStart: false)

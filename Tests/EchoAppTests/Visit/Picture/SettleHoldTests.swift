@@ -17,6 +17,7 @@ struct SettleHoldTests {
     hold.placed(StreamStarted(generation: 7, display: 1, width: 64, height: 64))
     #expect(hold.releases(6))
     #expect(!hold.releases(7))
-    #expect(SettleHold(asked: part, placed: (generation: 4, region: part)).releases(4))
+    let placed = SettleHold(asked: part, placed: (generation: 4, region: part))
+    #expect(placed.releases(4))
   }
 }

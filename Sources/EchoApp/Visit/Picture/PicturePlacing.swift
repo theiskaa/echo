@@ -104,9 +104,9 @@ final class PicturePlacing {
     stills.leftOut(true, over: picture.metalLayer)
   }
 
-  /// A new session began, whose Mac numbers its pictures afresh, told apart from the session before's as its gate stood:
-  /// the stills stand until its first picture shows fully, and a wait for a picture under way starts over with every
-  /// try.
+  /// A new session began, whose Mac numbers its pictures afresh, told apart from the session before's as its gate
+  /// stood: the stills stand until its first picture shows fully, and a wait for a picture under way starts over with
+  /// every try.
   func newSession() {
     stills.carryOn()
     waitAfresh(forStart: false)
