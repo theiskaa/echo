@@ -18,6 +18,8 @@
       var state = palette
       state.query = "sen"
       state.typing = true
+      // Typed on the on-screen keyboard, so no hardware keyboard's hints.
+      state.hints = []
       state.sections = [
         PaletteSection(title: nil, rows: Array(palette.sections[0].rows.prefix(2)))
       ]
@@ -29,6 +31,7 @@
       var state = palette
       state.query = "xyz"
       state.typing = true
+      state.hints = []
       state.sections = []
       state.chosen = nil
       state.empty = "No actions match “xyz”"

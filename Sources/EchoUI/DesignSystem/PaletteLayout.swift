@@ -23,6 +23,8 @@ enum PaletteLayout {
   /// The largest text size a row's symbol grows to, the last before the accessibility sizes: past it the names take
   /// the room.
   static let largestSymbolType = DynamicTypeSize.xxxLarge
+  /// The card's rows' place while nothing matches what was typed: room for the one line saying so.
+  static let noMatchHeight: CGFloat = 96
   /// Above and under a row's words on the card, so a reason under a name has room.
   static let cardRowPadding = Spacing.xs
   /// Before a section's title on the card: at the symbols' edge.

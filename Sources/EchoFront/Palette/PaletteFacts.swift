@@ -18,6 +18,8 @@ package struct PaletteFacts: Equatable {
   package var chosen: PaletteAction?
   /// Whether the search field takes the keys as it opens.
   package var typing = false
+  /// Whether a hardware keyboard is attached, which the keyboard's hints are for.
+  package var hardwareKeyboard = false
 
   /// Creates the facts.
   package init(
@@ -27,7 +29,8 @@ package struct PaletteFacts: Equatable {
     showsKeys: Bool,
     query: String = "",
     chosen: PaletteAction? = nil,
-    typing: Bool = false
+    typing: Bool = false,
+    hardwareKeyboard: Bool = false
   ) {
     self.visit = visit
     self.items = items
@@ -36,5 +39,6 @@ package struct PaletteFacts: Equatable {
     self.query = query
     self.chosen = chosen
     self.typing = typing
+    self.hardwareKeyboard = hardwareKeyboard
   }
 }

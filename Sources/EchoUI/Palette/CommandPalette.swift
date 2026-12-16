@@ -19,6 +19,9 @@ struct CommandPalette: View {
   var cardRows = PaletteLayout.cardRows
   let send: (PaletteEvent) -> Void
   @FocusState private var focus: Focus?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // How tall the card's rows stand together, as the list lays them out.
+  @State private var rowsHeight: CGFloat = .zero
 
   var body: some View {
     Group {
@@ -72,11 +75,14 @@ struct CommandPalette: View {
         .padding(PaletteLayout.cardInset)
       Divider()
       list
-        .frame(height: cardRows)
-      Divider()
-      hints
-        .padding(.horizontal, PaletteLayout.cardInset)
-        .padding(.vertical, Spacing.s)
+        .frame(height: listHeight)
+        .animation(reduceMotion ? nil : Motion.slide, value: listHeight)
+      if !state.hints.isEmpty {
+        Divider()
+        hints
+          .padding(.horizontal, PaletteLayout.cardInset)
+          .padding(.vertical, Spacing.s)
+      }
     }
     .frame(maxWidth: PaletteLayout.cardWidth)
     .background(Palette.paletteCard, in: cardShape)
@@ -84,6 +90,18 @@ struct CommandPalette: View {
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isModal)
     .accessibilityAction(.escape) { send(.close) }
+  }
+
+  // The card's rows: as tall as the window gives them with nothing typed; while searching, only as tall as the rows
+  // that match, or the short line saying none does, so the card closes up under its field, which stays put.
+  private var listHeight: CGFloat {
+    guard !state.query.isEmpty else {
+      return cardRows
+    }
+    guard state.empty == nil else {
+      return min(cardRows, PaletteLayout.noMatchHeight)
+    }
+    return min(cardRows, max(rowsHeight, PaletteLayout.rowHeight))
   }
 
   private var cardShape: RoundedRectangle {
@@ -116,6 +134,11 @@ struct CommandPalette: View {
         }
       )
       .environment(\.defaultMinListRowHeight, PaletteLayout.rowHeight)
+      .onScrollGeometryChange(for: CGFloat.self) { geometry in
+        geometry.contentSize.height
+      } action: { _, height in
+        rowsHeight = height
+      }
       .overlay {
         empty
       }

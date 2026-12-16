@@ -29,7 +29,7 @@ package enum PalettePresenter {
       sections: sections,
       chosen: chosen,
       empty: sections.isEmpty ? PaletteWords.noMatch(facts.query.trimmingCharacters(in: .whitespacesAndNewlines)) : nil,
-      hints: PaletteWords.hints,
+      hints: facts.hardwareKeyboard ? PaletteWords.hints : [],
       typing: facts.typing
     )
   }

@@ -27,7 +27,8 @@ extension MobileController {
         showsKeys: menu.showsKeys,
         query: palette.query,
         chosen: palette.chosen,
-        typing: palette.typing
+        typing: palette.typing,
+        hardwareKeyboard: hardwareKeyboard
       )
     )
   }

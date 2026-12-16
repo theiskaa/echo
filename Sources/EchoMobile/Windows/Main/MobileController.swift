@@ -55,6 +55,8 @@ final class MobileController {
   private var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
+  /// Whether a hardware keyboard is attached, with a visit or without one.
+  private(set) var hardwareKeyboard = false
   /// The system's picker a palette row opened, while it is up.
   var picking: FilePicker?
   // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
@@ -256,6 +258,7 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.pane.still.want($0)
     }
+    hardwareKeyboard = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
     keyboards = Task { [weak self] in
@@ -281,6 +284,7 @@ final class MobileController {
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
+    hardwareKeyboard = attached
     stage?.pane.input.hardwareKeyboard = attached
   }
 

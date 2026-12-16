@@ -111,6 +111,14 @@ struct PalettePresenterTests {
     #expect(Self.row(.settings, PalettePresenter.state(facts))?.keys == nil)
   }
 
+  @Test("the keyboard's hints show only while a hardware keyboard is attached")
+  func hints() {
+    var facts = Self.facts(Self.visit(.controlling))
+    #expect(PalettePresenter.state(facts).hints.isEmpty)
+    facts.hardwareKeyboard = true
+    #expect(PalettePresenter.state(facts).hints == PaletteWords.hints)
+  }
+
   @Test("a chosen row stays chosen while it shows and runs, else the first that runs is")
   func chosenKept() {
     var facts = Self.facts(Self.visit(.controlling))

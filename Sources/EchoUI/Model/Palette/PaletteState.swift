@@ -18,7 +18,8 @@ public struct PaletteState: Equatable, Sendable {
   public var chosen: PaletteAction?
   /// What shows in the list's place when no row matches; nil while one does.
   public var empty: String?
-  /// How the keyboard drives it: "Return runs it", "Esc closes", and how it opens while controlling a Mac.
+  /// How the keyboard drives it: "Return runs it", "Esc closes", and how it opens while controlling a Mac; none
+  /// without a hardware keyboard, whose keys they are.
   public var hints: [String]
   /// Whether the search field takes the keys as it opens, as when opened with the keyboard; by touch, the list shows
   /// whole without the on-screen keyboard over it.

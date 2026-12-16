@@ -50,7 +50,11 @@ struct PalettePresenting: ViewModifier {
                 .onGeometryChange(for: CGFloat.self) { proxy in
                   proxy.size.height
                 } action: { height in
-                  chrome = height - card.rows
+                  // Measured with nothing typed, where the rows take all they are given, so a search that closes the
+                  // card up under its field never moves it.
+                  if state.query.isEmpty {
+                    chrome = height - card.rows
+                  }
                 }
                 .padding(.top, card.top)
                 .padding(.horizontal, Spacing.l)
