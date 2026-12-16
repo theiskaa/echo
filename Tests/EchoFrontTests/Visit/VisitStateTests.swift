@@ -150,6 +150,17 @@ struct VisitStateTests {
     #expect(state.connected(watching(first)).ask == nil)
   }
 
+  @Test("a display chosen as a reconnect dials is the new session's first ask, so the window numbers it afresh")
+  func chosenWhileReconnecting() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.retry(from: watching(first))
+    state.startSession()
+    #expect(state.choose(display: 1) == DisplayAsk(display: second, newSession: true, actualSize: false))
+    #expect(state.connected(watching(first)).ask == nil)
+    #expect(state.connected(watching(second)).ask?.newSession == false)
+  }
+
   @Test("a display chosen and then changed back is never asked for again as its late confirmation comes")
   func olderChoiceConfirmedLate() {
     var state = VisitState()
@@ -168,7 +179,7 @@ struct VisitStateTests {
     unplugged.displays = [first]
     state.retry(from: watching(second))
     state.startSession()
-    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: false, actualSize: false))
+    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: true, actualSize: false))
   }
 
   @Test("a display asked for that goes before it is shown gives way to the one the session goes on showing")

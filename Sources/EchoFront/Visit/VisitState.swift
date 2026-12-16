@@ -58,6 +58,9 @@ struct VisitState {
   /// The pictures the Mac had said it started as the person asked for another display than the one showing: until a
   /// start after them, the Mac may be on its way to a display asked for in between, so no input lands at a place.
   var switchStarts: Int?
+  /// Whether nothing was asked of the window yet in this session: the first ask says it is of a new session, whichever
+  /// display it is of, so the window numbers its pictures afresh.
+  var freshSession = false
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
   var onStage = false

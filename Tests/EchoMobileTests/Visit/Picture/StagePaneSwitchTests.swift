@@ -151,6 +151,22 @@ struct StagePaneSwitchTests {
     #expect(sent.all.count == 2)
   }
 
+  @Test("a new session's first picture of another display shows after a later generation of the session before")
+  func newSessionNumbersAfresh() async throws {
+    let (pane, _, _) = pane()
+    let image = try #require(Self.image())
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 5, display: 1, width: 1158, height: 752))
+    pane.drawn.drew(image, PictureTag(generation: 5, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+    pane.newSession()
+    pane.show(display: twin)
+    await pane.started(StreamStarted(generation: 1, display: 2, width: 1158, height: 752))
+    pane.drawn.drew(image, PictureTag(generation: 1, frame: 1, qp: 22))
+    #expect(pane.drawn.last().generation == 1)
+    await eventually { pane.metalLayer.opacity == 1 }
+  }
+
   @Test("a switch tells the Mac one viewport, once the stage has laid out at the display switched to")
   func switchTellsOnce() async throws {
     let (pane, told, _) = pane()

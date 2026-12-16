@@ -119,6 +119,43 @@ struct VisitDisplayInputTests {
     await eventually { visit.state.placesInput }
   }
 
+  @Test(
+    "a display chosen as a reconnect dials is asked of the new session as a new one, and its picture places input",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func chosenWhileReconnecting() async throws {
+    let (link, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (again, macAgain, closeAgain) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeAgain()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link), .success(again)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.state.placesInput }
+    let drained = visit.pause()
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
+    await drained?.value
+    visit.resume()
+    // The new session started, and has said nothing yet.
+    await eventually { visit.state.freshSession }
+    let resumed = front.calls.count
+    visit.send(.showDisplay(1))
+    #expect(Array(front.calls[resumed...]) == [.newSession, .display(second.id)])
+    try await macAgain.welcome()
+    try await macAgain.control.send(.displays(Displays(firstOf: [first, second])))
+    try await macAgain.control.send(.streamStarted(StreamStarted(generation: 1, display: 2, width: 64, height: 64)))
+    try await macAgain.video.send(.picture())
+    await eventually { visit.state.placesInput }
+    #expect(front.calls[resumed...].filter { $0 == .newSession }.count == 1)
+  }
+
   // The kind of the next key or click the Mac gets, past the acknowledgements of frames and anything else.
   private static func next(on mac: Link) async throws -> String {
     while true {

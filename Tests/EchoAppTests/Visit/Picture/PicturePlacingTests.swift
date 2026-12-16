@@ -255,6 +255,21 @@ final class PicturePlacingTests {
     #expect(!pane.placing.drawn.awaitsFirst(of: 2))
   }
 
+  @Test("a new session's first picture of another display shows after a later generation of the session before")
+  func newSessionNumbersAfresh() async throws {
+    let (pane, leaveOut) = pane()
+    defer { pane.end() }
+    leaveOut()
+    #expect(await pane.started(generation(5)))
+    try Self.draw(pane, 5)
+    pane.newSession()
+    pane.show(display: other)
+    #expect(await pane.started(StreamStarted(generation: 1, display: other.id, width: 1920, height: 1080)))
+    try Self.draw(pane, 1)
+    #expect(pane.placing.drawn.last().generation == 1)
+    await eventually { pane.metalLayer.opacity == 1 }
+  }
+
   // A small 4:4:4 picture, as the decoder hands them over.
   private static func picture() -> CVPixelBuffer? {
     let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary

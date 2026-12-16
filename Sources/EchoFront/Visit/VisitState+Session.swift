@@ -132,22 +132,41 @@ extension VisitState {
       return nil
     }
     // Another display than the one showing, or any while a switch is on its way: input waits for a start after now,
-    // or after the switch already on its way.
+    // or after the switch already on its way. While reconnecting, the picture is of the session before, and every
+    // start the new one makes is after now.
     if let watching = watched {
-      let pending = switchStarts.flatMap { $0 < watching.starts ? nil : $0 }
+      let starts = isReconnecting ? 0 : watching.starts
+      let pending = switchStarts.flatMap { $0 < starts ? nil : $0 }
       if pending != nil || watching.stream?.display != displays[index].id {
-        switchStarts = pending ?? watching.starts
+        switchStarts = pending ?? starts
       }
     }
     chosenDisplay = displays[index].id
     requested = displays[index].id
-    return DisplayAsk(display: displays[index], newSession: false, actualSize: scale == .actual)
+    return DisplayAsk(display: displays[index], newSession: firstAsk(), actualSize: scale == .actual)
   }
 
   /// A new session starts, on the Mac's first display: nothing has been asked of it yet.
   mutating func startSession() {
     requested = nil
     switchStarts = nil
+    freshSession = true
+  }
+
+  // Whether an ask is the session's first, which says so once.
+  private mutating func firstAsk() -> Bool {
+    defer {
+      freshSession = false
+    }
+    return freshSession
+  }
+
+  // Whether the picture is still the one the session before showed, the new session having said nothing yet.
+  private var isReconnecting: Bool {
+    guard case .reconnecting = phase else {
+      return false
+    }
+    return true
   }
 
   /// A session gives way to the next, or to none: what its link carried is kept, so the visit's count goes on.
@@ -198,6 +217,7 @@ extension VisitState {
       // Asked for once by this session, which starts on the Mac's first; then waited for.
       if requested != awaited.id {
         requested = awaited.id
+        freshSession = false
         ask = DisplayAsk(display: awaited, newSession: true, actualSize: false)
       }
     } else if let display = watching.display,
@@ -206,7 +226,8 @@ extension VisitState {
       // A new session, as after a reconnect, needs the size even when the window's is unchanged; and the display a
       // session goes on showing is asked for again where another was asked for and went before it was shown.
       requested = display.id
-      ask = DisplayAsk(display: display, newSession: before?.display == nil, actualSize: scale == .actual)
+      let fresh = firstAsk()
+      ask = DisplayAsk(display: display, newSession: fresh || before?.display == nil, actualSize: scale == .actual)
     }
     let clipboardNote = watching.clipboardNotAllowed && before?.clipboardNotAllowed != true
     let filesNote = watching.filesUnreadable && before?.filesUnreadable != true
