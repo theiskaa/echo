@@ -115,7 +115,7 @@ extension ViewerSession {
     asks.withLock { $0.screenQuiet = quiet }
   }
 
-  /// Whether the stats show, so they are summarised only then.
+  /// Whether the stats show, so they are published only then; they are worked out and logged every second either way.
   ///
   /// - Parameter shown: Whether they show.
   public nonisolated func showStats(_ shown: Bool) {

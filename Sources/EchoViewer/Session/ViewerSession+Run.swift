@@ -145,7 +145,9 @@ extension ViewerSession {
       while let message = asks.withLock({ $0.next() }) {
         if case .viewport = message {
           redraws.say()
-          measure.asked(at: HostTime.now())
+          #if DEBUG
+            measure.asked(at: HostTime.now())
+          #endif
         }
         try await link.control.send(message)
       }
