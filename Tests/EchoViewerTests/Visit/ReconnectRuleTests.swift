@@ -73,6 +73,11 @@ struct ReconnectRuleTests {
   func silentReconnect() {
     #expect(next(after: .refused("a")) == .retry(after: .seconds(2)))
     #expect(next(after: .refused("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
+  }
+
+  @Test("a first try a paired Mac ends before its welcome is out of reach; a Mac not paired here turned this one away")
+  func firstTryEndedBeforeWelcome() {
+    #expect(next(after: .unreachable("a"), wasIn: false) == .end(.cantReach(afterDrop: false)))
     #expect(next(after: .refused("a"), wasIn: false) == .end(.notApproved))
   }
 

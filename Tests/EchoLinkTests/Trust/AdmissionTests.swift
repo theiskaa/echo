@@ -355,7 +355,10 @@ struct AdmissionTests {
     #expect(throws: LinkError.declined("Studio")) { try outcome.get() }
   }
 
-  @Test("a hello that never leaves ends the viewer's try once the answer's limit passes", .timeLimit(.minutes(1)))
+  @Test(
+    "a hello that never leaves ends the try to a paired Mac as out of reach once the answer's limit passes",
+    .timeLimit(.minutes(1))
+  )
   func helloNeverLeaves() async {
     let other = Link.memoryPair(viewer: viewerKey, host: hostKey).viewer
     let stuck = LaneStream<ControlMessage>(
@@ -389,7 +392,27 @@ struct AdmissionTests {
       return done.withLock { $0 }
     }
     let outcome = await entered
-    #expect(throws: LinkError.refused("work")) { try outcome.get() }
+    #expect(throws: LinkError.unreachable("work")) { try outcome.get() }
+  }
+
+  @Test("a paired Mac that ends the link before its welcome is out of reach; one not paired here was turned away")
+  func endsBeforeWelcome() async throws {
+    for (knowsMac, error) in [(true, LinkError.unreachable("work")), (false, .refused("work"))] {
+      let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      async let entered = Result { () async throws(LinkError) -> String in
+        try await Admission.enter(
+          viewer,
+          calling: "work",
+          as: "Home",
+          knowsMac: knowsMac,
+          pause: ManualClock.never
+        ) { _ in true }
+      }
+      try #require(await host.saysHello())
+      close()
+      let outcome = await entered
+      #expect(throws: error) { try outcome.get() }
+    }
   }
 
   @Test(
