@@ -38,6 +38,15 @@ struct UpdatePresenterTests {
     #expect(plain.detail == UpdateWords.reopensAfter)
   }
 
+  @Test("VoiceOver reads a newer version's warning with it, and only the version when there is none")
+  func warningSaid() throws {
+    let warned = try #require(UpdatePresenter.card(.available(release), warning: "Studio needs this update too."))
+    #expect(warned.announcement?.hasPrefix(warned.line) == true)
+    #expect(warned.announcement?.contains("Studio needs this update too.") == true)
+    let plain = try #require(UpdatePresenter.card(.available(release)))
+    #expect(plain.announcement == plain.line)
+  }
+
   @Test("a staged update says what it waits for: a session to end, a shared Mac to be left alone, or the person back")
   func waits() throws {
     let words: [(UpdateWait, String)] = [

@@ -31,10 +31,13 @@ public struct CornerCardState: Equatable, Sendable {
   public var cancel: String?
   /// Under way, done or not.
   public var mark: Mark
+  /// What VoiceOver reads out after the line, as a warning that comes with an update offered; nil for the line alone.
+  public var alsoSaid: String?
   /// What VoiceOver reads out as what the card shows ends or waits for the person, as a transfer that landed or an
   /// update offered; nil while it goes.
   public var announcement: String? {
-    mark == .going ? nil : line
+    guard mark != .going else { return nil }
+    return alsoSaid.map { "\(line) \($0)" } ?? line
   }
 
   /// Creates the state.
@@ -47,7 +50,8 @@ public struct CornerCardState: Equatable, Sendable {
     widestPercent: String? = nil,
     action: String? = nil,
     cancel: String? = nil,
-    mark: Mark
+    mark: Mark,
+    alsoSaid: String? = nil
   ) {
     self.line = line
     self.lineLimit = lineLimit
@@ -58,5 +62,6 @@ public struct CornerCardState: Equatable, Sendable {
     self.action = action
     self.cancel = cancel
     self.mark = mark
+    self.alsoSaid = alsoSaid
   }
 }

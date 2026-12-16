@@ -23,7 +23,8 @@ enum UpdatePresenter {
         detail: warning.map(UpdateWords.reopensAfter(warning:)) ?? UpdateWords.reopensAfter,
         action: UpdateWords.update,
         cancel: UpdateWords.dismiss,
-        mark: .offered
+        mark: .offered,
+        alsoSaid: warning
       )
     case .downloading(_, let received):
       CornerCardState(
