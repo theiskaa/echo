@@ -36,9 +36,8 @@
         .init(
           symbol: "rectangle.and.hand.point.up.left",
           words: """
-            In Trackpad mode, a finger on the pad moves the pointer and a tap only clicks. On iPhone, and on iPad \
-            held sideways, the picture works like the pad; on an upright iPad, a touch on the picture puts the \
-            pointer there
+            In Trackpad mode, a finger on the pad moves the pointer, a touch on the picture puts it there, and a tap \
+            only clicks
             """
         ),
       ],

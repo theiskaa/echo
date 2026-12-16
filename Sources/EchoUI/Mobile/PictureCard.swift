@@ -13,12 +13,13 @@ import SwiftUI
 /// above what covers its foot. While the room is a trackpad, the room under the picture is drawn as the pad
 /// (``DeckRule``, ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks
 /// and ends above what a keyboard brings to the room's foot; beside the rail, and held sideways with no room for one,
-/// the picture itself is the pad (``PicturePad``), its corner at its outer foot. A trackpad room past Fit keeps its pad,
-/// shrinking as the picture grows over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The trackpad's
-/// lesson stands on the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and
-/// each step passed is felt. While the drag lock holds the Mac's button with no finger, the pad says so at its top (``PadNote``). The
-/// pad stands while the person watches too, where it will once they control, so taking control or giving it back moves
-/// nothing: watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``), which fades as
+/// the picture itself is the pad (``PicturePad``), its corner at its outer foot. A trackpad room past Fit keeps its
+/// pad, shrinking as the picture grows over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The
+/// trackpad's lesson stands on the pad where it has room, else in a card over the picture's foot
+/// (``TrackpadLessonLayout``), and each step passed is felt. While the drag lock holds the Mac's button with no
+/// finger, the pad says so at its top (``PadNote``). The pad stands while the person watches too, where it will once
+/// they control, so taking control or giving it back moves nothing: watching, it takes no finger and holds Take
+/// Control in its middle (``DeckTakeControl``), which fades as
 /// control begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while
 /// watching moves only the picture. Watching and controlling switch as one springy move, felt once for each switch the
 /// person makes. The speaker stands at the picture's top right (``SoundButton``), taking its own press. The Mac's files

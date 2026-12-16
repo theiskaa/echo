@@ -76,13 +76,12 @@
           let picture = stage.canvas.bounds.size
           drag(input, at: at, in: picture)
           try #require(input.padHolds)
-          let upsBefore = clicks(sent).filter { !$0.down }.count
+          let upsBefore = ups(sent).count
           turned(stage, pane, to: turn.sideways, rail: turn.rail)
           #expect(input.padHolds, "\(turn.name)")
           let lift = FingerSample(point: at, time: .seconds(1))
           _ = input.padLifted(lift, cancelled: true, in: travel(stage.canvas.bounds.size))
-          let ups = clicks(sent).filter { !$0.down }
-          #expect(ups.count == upsBefore + 1, "\(turn.name)")
+          #expect(ups(sent).count == upsBefore + 1, "\(turn.name)")
           #expect(!input.padHolds, "\(turn.name)")
         }
       }
@@ -191,6 +190,11 @@
 
     private func clicks(_ sent: Recorder<InputMessage>) -> [Click] {
       sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
+    }
+
+    private func ups(_ sent: Recorder<InputMessage>) -> [Click] {
+      let all = clicks(sent)
+      return all.filter { !$0.down }
     }
 
     private func moves(_ sent: Recorder<InputMessage>) -> [Pointer] {
