@@ -31,6 +31,8 @@ nonisolated struct PaneZooming {
   var settlesFrom: CGFloat = 1
   /// The zoom a settle under way comes to rest at.
   var settlesTo = StageZoom.fit
+  /// The display whose view a glide under way moves; nil while none glides.
+  var glides: UInt32?
   /// A settle out past the picture showing, held until the picture it asked for shows; nil while none is.
   var settleHold: SettleHold?
   // The zoom the part asked was asked at; nil at Fit, or before anything was asked.

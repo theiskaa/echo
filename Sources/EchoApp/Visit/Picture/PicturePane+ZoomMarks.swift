@@ -78,6 +78,24 @@ extension PicturePane {
     scrollPicture(to: scroll.offset(offset, room: zoomRoom))
   }
 
+  /// A glide moves what shows as a hand does: the other Mac is asked as ``MoveAsk`` says, and for what shows once it
+  /// stops, which the display it moved keeps. A glide that stops as another display shows, which stops it, moved the
+  /// display before: nothing of it is asked or kept for the one shown now.
+  ///
+  /// - Parameter gliding: Whether it starts, or stops.
+  func glided(_ gliding: Bool) {
+    guard !gliding else {
+      zooms.handMoves = true
+      zooms.glides = display?.id
+      return
+    }
+    let moved = zooms.glides
+    zooms.glides = nil
+    if let moved, moved == display?.id {
+      viewRests()
+    }
+  }
+
   /// The view came to rest after the person moved it: the other Mac is asked for what shows, and the display keeps it.
   func viewRests() {
     zooms.handMoves = false

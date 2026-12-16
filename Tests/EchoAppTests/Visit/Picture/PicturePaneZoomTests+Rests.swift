@@ -283,6 +283,40 @@ extension PicturePaneZoomTests {
     #expect(!pane.map.shows)
   }
 
+  @Test("a glide that stops as another display shows keeps nothing for that display, whose zoom kept stays")
+  func glideStopsForItsDisplay() throws {
+    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    let otherKept = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+    kept[other.id] = otherKept
+    let pane = pane()
+    defer { pane.end() }
+    let window = NSWindow(contentRect: pane.frame, styleMask: .titled, backing: .buffered, defer: false)
+    window.contentView = pane
+    pane.picture.isTakingInput = true
+    // The pointer rests at the edge of what shows, so the picture glides.
+    let shown = pane.picture.visibleRect
+    let edge = pane.picture.convert(CGPoint(x: shown.maxX - 1, y: shown.midY), to: nil)
+    let move = try #require(
+      NSEvent.mouseEvent(
+        with: .mouseMoved,
+        location: edge,
+        modifierFlags: [],
+        timestamp: .zero,
+        windowNumber: window.windowNumber,
+        context: nil,
+        eventNumber: .zero,
+        clickCount: .zero,
+        pressure: .zero
+      )
+    )
+    pane.picture.mouseMoved(with: move)
+    #expect(pane.zooms.glides == display.id)
+    // The other display shows, which stops the glide on the first.
+    pane.show(display: other)
+    #expect(pane.zooms.glides == nil)
+    #expect(kept[other.id] == otherKept)
+  }
+
   @Test("another display hides the map of the one before, and one of a new shape at Fit has the window follow it")
   func otherDisplayAtFit() {
     let pane = pane()
