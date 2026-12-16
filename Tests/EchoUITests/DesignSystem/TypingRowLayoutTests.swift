@@ -13,7 +13,6 @@ struct TypingRowLayoutTests {
     for text in lines {
       let switchHeight = max(ControlLayout.segment, text) + Spacing.xxs * 2
       #expect(TypingRowLayout.line(text: text) == switchHeight)
-      #expect(TypingRowLayout.field(text: text, lines: 1) == switchHeight)
     }
   }
 
@@ -63,22 +62,18 @@ struct TypingRowLayoutTests {
     }
   }
 
-  @Test("as the field grows upward, the circles stay on the middle of its last line")
+  @Test("as the field grows upward, the circles stay on the middle of its last line, as far above its foot")
   func circlesStayOnLastLine() {
     for text in lines {
-      for count in 1...TypingRowLayout.mostLines {
-        let field = TypingRowLayout.field(text: text, lines: count)
-        let lastLineMiddle = TypingRowLayout.textPadding(text: text) + text / 2
-        #expect(field == CGFloat(count) * text + TypingRowLayout.textPadding(text: text) * 2)
-        #expect(circleMiddle(text) == lastLineMiddle)
-      }
+      let lastLineMiddle = TypingRowLayout.textPadding(text: text) + text / 2
+      #expect(circleMiddle(text) == lastLineMiddle)
     }
   }
 
-  @Test("the field grows to four lines, then shows the last four")
+  @Test("the field grows to four lines, which the ruler holds empty")
   func mostLines() {
     #expect(TypingRowLayout.mostLines == 4)
-    #expect(TypingRowLayout.field(text: 22, lines: 9) == TypingRowLayout.field(text: 22, lines: 4))
+    #expect(TypingRowLayout.ruler == "\n\n\n")
   }
 
   @Test("the row's gaps are one: the keys row's between its cards and between the row and the keys row")
