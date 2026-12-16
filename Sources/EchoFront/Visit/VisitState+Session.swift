@@ -30,8 +30,11 @@ extension VisitState {
   ///
   /// - Parameter update: What it reported.
   /// - Returns: What that asks of the window; nil when nothing changed, as a session connecting again leaves the
-  ///   paused picture be.
+  ///   paused picture be, or a session still reporting after its visit ended, which stays ended until opened again.
   mutating func heard(_ update: ViewerState) -> Heard? {
+    if case .ended = phase {
+      return nil
+    }
     var heard = Heard()
     switch update {
     case .connecting:

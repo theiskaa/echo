@@ -114,6 +114,16 @@ struct VisitStateTests {
     #expect(state.switches == 3)
   }
 
+  @Test("a session still reporting after its visit ended never brings the visit or its picture back")
+  func endedHearsNothing() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.end(.stopped)
+    #expect(state.heard(.connected(watching(first))) == nil)
+    #expect(state.heard(.connecting) == nil)
+    #expect(state.watched == nil)
+  }
+
   @Test("control given back while the picture is paused stays given back when it returns")
   func givenBackWhilePaused() {
     var state = VisitState()
