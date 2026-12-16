@@ -22,7 +22,8 @@ extension ViewerAndSharedMacTests {
   }
 
   @Test(
-    "two files and a folder the person asked for come without Bring to a device that saves them, whole, in the Mac's folder"
+    "two files and a folder the person asked for come without Bring to a device that saves them, whole, in the Mac's folder",
+    .timeLimit(.minutes(1))
   )
   func askedFilesSaved() async throws {
     let root = FileManager.default.temporaryDirectory
@@ -125,11 +126,8 @@ extension ViewerAndSharedMacTests {
     await reports.until {
       if case .saved = reports.last??.stage { true } else { false }
     }
-    guard case .saved(let items) = reports.last??.stage else {
-      Issue.record("nothing was saved")
-      return
-    }
-    #expect(items.map(\.lastPathComponent) == ["report.pdf", "movie.mov", "notes"])
+    let items: [URL]? = if case .saved(let items) = reports.last??.stage { items } else { nil }
+    #expect(items?.map(\.lastPathComponent) == ["report.pdf", "movie.mov", "notes"])
     #expect(Self.files(under: saved) == ["movie.mov", "notes/a.txt", "report.pdf"])
     #expect((try? Data(contentsOf: saved.appending(path: "movie.mov"))) == .noise(200_000))
     #expect((try? Data(contentsOf: saved.appending(path: "notes/a.txt"))) == .prose(40_000))
