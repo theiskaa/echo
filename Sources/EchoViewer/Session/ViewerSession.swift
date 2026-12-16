@@ -280,7 +280,7 @@ public actor ViewerSession {
     // Sound plays only beside a live picture: a lock, a picture that stopped or a Mac gone quiet mutes it, and only a
     // new press asks again.
     soundMayPlay.withLock { $0 = watching.soundMayPlay }
-    if !watching.soundMayPlay, watching.sound == .starting || watching.sound == .asking || watching.sound == .on {
+    if !watching.soundMayPlay, watching.sound.isActive {
       wantSound(false)
     }
     published = watching
