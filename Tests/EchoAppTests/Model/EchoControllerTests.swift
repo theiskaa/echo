@@ -165,38 +165,42 @@ struct EchoControllerTests {
     #expect(!idle(stopsUnderway: 1))
   }
 
-  @Test("sharing that isn't idle yet opens Echo to sessions again, says when to ask, and lets nothing go")
+  @Test("sharing that isn't idle yet opens Echo again, with sharing as the person left it, and lets nothing go")
   func notIdleOpensAgain() async {
-    var shut: [Bool] = []
+    var shut = 0
+    var reopened = 0
     var letGo = false
     let answer = await EchoController.close(
       idle: true,
-      shut: { shut.append($0) },
+      shut: { shut += 1 },
       sharing: { .retry(after: .seconds(3)) },
-      letGo: { letGo = true }
+      letGo: { letGo = true },
+      reopen: { reopened += 1 }
     )
     #expect(answer == .retry(after: .seconds(3)))
-    #expect(shut == [true, false])
+    #expect(shut == 1)
+    #expect(reopened == 1)
     #expect(!letGo)
   }
 
   @Test("Echo is shut to sessions before sharing is asked, and lets go once sharing closes")
   func shutsBeforeAsking() async {
-    var shut: [Bool] = []
+    var shut = 0
     var shutWhenAsked: Bool?
     var letGo = false
     let answer = await EchoController.close(
       idle: true,
-      shut: { shut.append($0) },
+      shut: { shut += 1 },
       sharing: {
-        shutWhenAsked = shut.last
+        shutWhenAsked = shut == 1
         return .closed
       },
-      letGo: { letGo = true }
+      letGo: { letGo = true },
+      reopen: { Issue.record("Echo opened again once sharing closed") }
     )
     #expect(answer == .closed)
     #expect(shutWhenAsked == true)
-    #expect(shut == [true])
+    #expect(shut == 1)
     #expect(letGo)
   }
 

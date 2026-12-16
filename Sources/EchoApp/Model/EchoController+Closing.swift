@@ -40,34 +40,38 @@ extension EchoController {
     let service = service
     return await Self.close(
       idle: isIdle,
-      shut: { self.shutForUpdate($0) },
+      shut: { self.shutForUpdate(true) },
       sharing: { await service?.closeIfIdle() ?? .closed },
-      letGo: letGoForReopen
+      letGo: letGoForReopen,
+      reopen: resumeAfterUpdate
     )
   }
 
   /// Closes Echo for an update: shut before sharing is asked, so nothing starts while it answers; open again when
-  /// sharing isn't idle yet; and let go once it is.
+  /// sharing isn't idle yet, with sharing as the person left it, which they may have switched off and on meanwhile;
+  /// and let go once it is.
   ///
   /// - Parameters:
   ///   - idle: Whether Echo is idle (``isIdle``).
-  ///   - shut: Shuts Echo to sessions, or opens it again.
+  ///   - shut: Shuts Echo to sessions.
   ///   - sharing: Closes sharing if it is idle, or says when to ask again.
   ///   - letGo: Lets go of what this copy holds, so the new version can take it.
+  ///   - reopen: Opens Echo to sessions again, with sharing as the person left it (``resumeAfterUpdate()``).
   /// - Returns: Whether it closed, or when to ask again.
   static func close(
     idle: Bool,
-    shut: (Bool) -> Void,
+    shut: () -> Void,
     sharing: () async -> IdleAnswer,
-    letGo: () async -> Void
+    letGo: () async -> Void,
+    reopen: () -> Void
   ) async -> IdleAnswer {
     guard idle else {
       return .retry(after: .zero)
     }
-    shut(true)
+    shut()
     let answer = await sharing()
     guard answer == .closed else {
-      shut(false)
+      reopen()
       return answer
     }
     await letGo()
