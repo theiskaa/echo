@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import Foundation
 import Testing
@@ -177,5 +178,44 @@ struct MacPagePresenterTests {
     #expect(page(mac, facts: facts).note == note)
     facts.lastOpened = [:]
     #expect(page(mac, facts: facts).note == MacWords.notOpened(.mac))
+  }
+
+  @Test("a Mac opened from here says when it was last opened and where it is reached in one group, not under Open")
+  func facts() {
+    let studio = PairedMac(name: "Studio", address: "studio.local", key: .sample("Studio"), mayConnectHere: false)
+    var mac = listed("Studio", at: "studio.example.ts.net")
+    mac.pairedKey = studio.key
+    let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    let opened = now.addingTimeInterval(-3_600)
+    var facts = PageFacts(here: .mac, openedHere: [mac.id: studio], lastOpened: [mac.choiceID: opened])
+    facts.shownAddresses = [mac.id: "studio.example.ts.net"]
+    facts.now = now
+    facts.calendar = Calendar(identifier: .gregorian)
+    let shown = page(mac, facts: facts)
+    let value = LastOpenedWords.value(opened, now: now, calendar: facts.calendar)
+    #expect(
+      shown.facts
+        == MacPageFactsState(
+          lastOpened: MacWords.lastOpened,
+          opened: value,
+          address: MacWords.address,
+          reachedAt: "studio.example.ts.net"
+        )
+    )
+    #expect(shown.note == nil)
+    #expect(page(listed("Mini"), facts: facts).facts == nil)
+  }
+
+  @Test("a Mac opened from here says the address it was opened at, not where it is listed, unless its key answered")
+  func addressOpenedAt() {
+    let studio = PairedMac(name: "Studio", address: "studio.local", key: .sample("Studio"), mayConnectHere: false)
+    var away = listed("Studio", at: "away")
+    away.address = nil
+    away.pairedKey = studio.key
+    #expect(page(away, facts: PageFacts(here: .mac, openedHere: [away.id: studio])).facts?.reachedAt == "studio.local")
+    var unverified = listed("Studio", at: "studio-2.local")
+    unverified.pairedKey = studio.key
+    let facts = PageFacts(here: .mac, openedHere: [unverified.id: studio])
+    #expect(page(unverified, facts: facts).facts?.reachedAt == "studio.local")
   }
 }

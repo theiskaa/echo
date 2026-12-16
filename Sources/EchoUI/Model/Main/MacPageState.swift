@@ -1,5 +1,5 @@
 /// A Mac's page in the card: the Mac drawn large with its state on its corner, its name, how it is reached, the button
-/// that opens it and a note under it.
+/// that opens it, a note under it, its facts and Forget….
 public struct MacPageState: Equatable, Sendable {
   /// Its id, which Open sends.
   public var id: String
@@ -25,6 +25,10 @@ public struct MacPageState: Equatable, Sendable {
   public var edit: String?
   /// Its name and icon while they are being changed from its page, if they are.
   public var editor: MacEditorState?
+  /// When it was last opened and where it is reached, for a Mac opened from this device; nil for none.
+  public var facts: MacPageFactsState?
+  /// Forget…, last on the page, for a Mac opened from this device; nil for none.
+  public var forget: MacForgetState?
 
   /// Creates the page.
   public init(
@@ -39,7 +43,9 @@ public struct MacPageState: Equatable, Sendable {
     isDimmed: Bool,
     note: String?,
     edit: String?,
-    editor: MacEditorState? = nil
+    editor: MacEditorState? = nil,
+    facts: MacPageFactsState? = nil,
+    forget: MacForgetState? = nil
   ) {
     self.id = id
     self.symbol = symbol
@@ -53,5 +59,7 @@ public struct MacPageState: Equatable, Sendable {
     self.note = note
     self.edit = edit
     self.editor = editor
+    self.facts = facts
+    self.forget = forget
   }
 }

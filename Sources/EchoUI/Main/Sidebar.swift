@@ -31,6 +31,7 @@ struct Sidebar: View {
               editor: state.editor,
               rename: state.rename,
               editLook: state.editLook,
+              forget: state.forgets[mac.id],
               send: send
             )
           }

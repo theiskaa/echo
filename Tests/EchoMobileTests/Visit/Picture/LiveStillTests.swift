@@ -95,7 +95,8 @@ struct LiveStillTests {
     #expect(still.beat == nil)
     drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     clock.advance(by: HomeLive.savingBeat)
-    await settle()
+    // Nothing is making a still, so none can land.
+    #expect(still.making == nil)
     #expect(still.layer.contents as AnyObject? === first)
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents as AnyObject? !== first }
@@ -117,8 +118,9 @@ struct LiveStillTests {
     let pane = try await paneShowing(ManualClock())
     pane.end()
     #expect(pane.still.layer.contents == nil)
-    await settle()
-    #expect(pane.still.layer.contents == nil)
+    // No picture is kept to make one of, so none can land.
+    #expect(pane.drawn.last().picture == nil)
+    #expect(pane.drawn.last().image == nil)
   }
 
   @Test("the still's layer is empty once the scene's hide step has run")
@@ -131,7 +133,7 @@ struct LiveStillTests {
     #expect(clock.sleeping == 0)
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)
-    await settle()
+    #expect(pane.still.making == nil)
     #expect(pane.still.layer.contents == nil)
     pane.hide(false)
     await eventually { pane.still.layer.contents != nil }
@@ -145,7 +147,7 @@ struct LiveStillTests {
     #expect(pane.still.layer.contents != nil)
     pane.hide(true)
     pane.hide(false)
-    await settle()
+    #expect(pane.still.making == nil)
     #expect(pane.still.layer.contents == nil)
     #expect(clock.sleeping == 0)
     pane.still.want(HomeLive(cardInSight: true, sceneActive: true, picture: .live).still)
