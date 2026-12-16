@@ -27,4 +27,16 @@ struct VisitTurnedAwayTests {
     await eventually { visit.shown?.ended == true }
     #expect(visit.shown?.chrome.message?.title == ViewerWords.cantReach("Studio"))
   }
+
+  @Test("a Mac not paired here that ends the link before its welcome is out of reach too, as nobody there said no")
+  func unknownEndsBeforeWelcome() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let front = try await RecordedFront.home(paired: [], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    try #require(await mac.saysHello())
+    close()
+    await eventually { visit.shown?.ended == true }
+    #expect(visit.shown?.chrome.message?.title == ViewerWords.cantReach("Studio"))
+  }
 }

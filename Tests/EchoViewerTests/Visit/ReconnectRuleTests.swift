@@ -75,10 +75,10 @@ struct ReconnectRuleTests {
     #expect(next(after: .refused("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
   }
 
-  @Test("a first try a paired Mac ends before its welcome is out of reach; a Mac not paired here turned this one away")
+  @Test("a first try any Mac ends before its welcome is out of reach, as nobody there said no")
   func firstTryEndedBeforeWelcome() {
     #expect(next(after: .unreachable("a"), wasIn: false) == .end(.cantReach(afterDrop: false)))
-    #expect(next(after: .refused("a"), wasIn: false) == .end(.notApproved))
+    #expect(next(after: .refused("a"), wasIn: false) == .end(.cantReach(afterDrop: false)))
   }
 
   @Test("a scanned code that is good no more ends the visit, and is never tried again, as only a new code can help")

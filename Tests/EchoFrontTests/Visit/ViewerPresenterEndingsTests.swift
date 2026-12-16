@@ -278,11 +278,11 @@ struct ViewerPresenterEndingsTests {
     #expect(state.message?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
   }
 
-  @Test("a declined Mac is not allowed; a lost pairing is its own ending; the rest can't reach it")
+  @Test("a declined Mac is not allowed; a lost pairing is its own ending; the rest, an unasked end too, can't reach it")
   func ending() {
     #expect(ViewerEnding(.forgotten("work")) == .lostPairing)
     #expect(ViewerEnding(.declined("work")) == .notApproved)
-    #expect(ViewerEnding(.refused("work")) == .notApproved)
+    #expect(ViewerEnding(.refused("work")) == .cantReach(afterDrop: false))
     #expect(ViewerEnding(.otherVersion(newer: true)) == .otherVersion(newer: true))
     #expect(ViewerEnding(.otherVersion(newer: false)) == .otherVersion(newer: false))
     #expect(ViewerEnding(.unreachable("work")) == .cantReach(afterDrop: false))
