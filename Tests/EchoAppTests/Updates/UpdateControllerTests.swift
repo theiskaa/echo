@@ -5,6 +5,7 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoApp
@@ -471,16 +472,7 @@ final class UpdateControllerTests {
 
   @Test("a signed release that speaks a newer wire warns on its card that a Mac opened from here needs it too")
   func warnsOfMacsBehind() async throws {
-    let key = Curve25519.Signing.PrivateKey()
-    let fields: [String: Any] = [
-      "schema": 1, "bundleID": "dev.theiskaa.echo", "version": "1.2.0", "build": 2, "minimumMacOS": "26",
-      "architectures": ["arm64"], "path": "releases/Echo-1.2.0.dmg", "size": 3,
-      "sha256": String(repeating: "f", count: 64), "notes": "Echo for Mac.", "wire": Int(WireVersion.current) + 1,
-    ]
-    let payload = try JSONSerialization.data(withJSONObject: fields)
-    let envelope = try JSONEncoder()
-      .encode(["payload": payload, "signature": try key.signature(for: payload)])
-    let signed = try UpdateRelease.verified(envelope, key: key.publicKey.rawRepresentation)
+    let signed = try Self.newerWire()
     let studio = PairedMac(
       name: "Studio",
       address: "Studio.local",
@@ -501,6 +493,49 @@ final class UpdateControllerTests {
     #expect(card.warning == warning)
     let shown = UpdatePresenter.card(card.phase, warning: card.warning)
     #expect(shown?.detail == UpdateWords.reopensAfter(warning: warning))
+  }
+
+  @Test("a newer wire offered before the paired Macs are read warns that they may need it, then names those behind")
+  func warnsBeforeListRead() async throws {
+    let signed = try Self.newerWire()
+    let readable = Mutex(false)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { readable.withLock { $0 } })
+    let studio = PairedMac(
+      name: "Studio",
+      address: "Studio.local",
+      key: KeyHash.sample("Studio"),
+      mayConnectHere: false
+    )
+    let preferences = try preferences()
+    preferences.shared.opened(studio.choiceID, at: morning)
+    let echo = EchoController.keyed(store, preferences: preferences)
+    let card = try controller(
+      FakeSessions(),
+      preferences: preferences,
+      check: { _ in signed },
+      warning: UpdateController.warning(paired: { echo.knownMacs }, preferences: preferences)
+    )
+    card.check()
+    await eventually { card.phase == .available(signed) }
+    #expect(card.warning == UpdateWarningWords.pairedMay)
+    readable.withLock { $0 = true }
+    try await store.remember(studio)
+    await echo.refreshMacs()
+    #expect(card.warning == UpdateWarningWords.named(["Studio"]))
+  }
+
+  // A release, signed, that speaks a newer wire than this build.
+  private static func newerWire() throws -> UpdateRelease {
+    let key = Curve25519.Signing.PrivateKey()
+    let fields: [String: Any] = [
+      "schema": 1, "bundleID": "dev.theiskaa.echo", "version": "1.2.0", "build": 2, "minimumMacOS": "26",
+      "architectures": ["arm64"], "path": "releases/Echo-1.2.0.dmg", "size": 3,
+      "sha256": String(repeating: "f", count: 64), "notes": "Echo for Mac.", "wire": Int(WireVersion.current) + 1,
+    ]
+    let payload = try JSONSerialization.data(withJSONObject: fields)
+    let envelope = try JSONEncoder()
+      .encode(["payload": payload, "signature": try key.signature(for: payload)])
+    return try UpdateRelease.verified(envelope, key: key.publicKey.rawRepresentation)
   }
 
   @Test("Retry after another account ran Echo installs the copy it kept, without downloading again")

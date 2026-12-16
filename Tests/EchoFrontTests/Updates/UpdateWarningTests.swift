@@ -21,7 +21,7 @@ struct UpdateWarningTests {
   private let attic = Self.mac("Attic", 3)
   private let visitor = Self.mac("Visitor", 4, opened: false)
 
-  private func line(wire: Int?, paired: [PairedMac], looks: MacLooks = MacLooks(), heard: [String: Int]) -> String? {
+  private func line(wire: Int?, paired: [PairedMac]?, looks: MacLooks = MacLooks(), heard: [String: Int]) -> String? {
     UpdateWarning.line(wire: wire, paired: paired, looks: looks, heard: heard, current: Self.current)
   }
 
@@ -51,6 +51,12 @@ struct UpdateWarningTests {
   func noneKnown() {
     let heard = [attic.choiceID: Self.current + 1]
     #expect(line(wire: Self.current + 1, paired: [studio, attic], heard: heard) == UpdateWarningWords.everyMac)
+  }
+
+  @Test("while the paired Macs aren't known, a newer wire still warns that they may need it")
+  func unknown() {
+    #expect(line(wire: Self.current + 1, paired: nil, heard: [:]) == UpdateWarningWords.pairedMay)
+    #expect(line(wire: Self.current, paired: nil, heard: [:]) == nil)
   }
 
   @Test("a device that opens no Mac, only lets one in, is not warned")

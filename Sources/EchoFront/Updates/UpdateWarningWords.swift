@@ -9,6 +9,12 @@ package enum UpdateWarningWords {
     comment: "Before an update that changes how Echo devices talk to each other: no Mac is known to be behind"
   )
 
+  /// When Echo can't say yet which Macs this one opens.
+  package static let pairedMay = String(
+    localized: "Macs paired with this one may need this update too.",
+    comment: "Before an update that changes how Echo devices talk to each other: the paired Macs aren't read yet"
+  )
+
   /// The most Macs named, past which only the first is and the rest are counted, so the card stays short.
   static let namedAtMost = 2
 

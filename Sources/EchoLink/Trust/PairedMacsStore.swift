@@ -76,6 +76,16 @@ public actor PairedMacsStore {
     }
   }
 
+  /// The paired Macs, or nil while the list can't be read, as when the Keychain can't say which list is the newest:
+  /// an empty list is one known to hold no Mac.
+  public var knownMacs: [PairedMac]? {
+    get async {
+      await refresh()
+      // A serial that couldn't be said, or a newer list that couldn't be trusted, leaves none confirmed.
+      return serial == nil ? nil : list.macs
+    }
+  }
+
   /// The Mac with this key, if it is paired.
   ///
   /// - Parameter key: A key's hash from a connection.

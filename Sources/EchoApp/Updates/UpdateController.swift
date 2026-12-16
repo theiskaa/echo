@@ -46,7 +46,7 @@ final class UpdateController {
     steps: UpdateSteps,
     quit: @escaping () -> Void,
     clock: AppClock = .live,
-    warning: @escaping (UpdateRelease) -> String? = { _ in nil }
+    warning: @escaping (UpdateRelease) -> String?
   ) {
     source = configuration.updateSource
     build = Int(configuration.build)

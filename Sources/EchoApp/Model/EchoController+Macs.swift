@@ -109,7 +109,9 @@ extension EchoController {
     guard let thisMac else {
       return
     }
-    let paired = await thisMac.store.macs
+    let known = await thisMac.store.knownMacs
+    macsKnown = known != nil
+    let paired = known ?? []
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }

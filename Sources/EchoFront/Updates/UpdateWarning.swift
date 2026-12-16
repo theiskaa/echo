@@ -9,20 +9,26 @@ package enum UpdateWarning {
   ///
   /// - Parameters:
   ///   - wire: The wire version the release speaks, if it says.
-  ///   - paired: The paired Macs.
+  ///   - paired: The paired Macs, or nil while they aren't known, being read or unreadable.
   ///   - looks: The names chosen for them.
   ///   - heard: The wire version each Mac spoke when last opened from here, by its ``PairedMac/choiceID``.
   ///   - current: The wire version this build speaks.
   /// - Returns: The sentence, or nil when the release speaks this build's version, or doesn't say, or this device
-  ///   opens no Mac.
+  ///   is known to open no Mac.
   package static func line(
     wire: Int?,
-    paired: [PairedMac],
+    paired: [PairedMac]?,
     looks: MacLooks,
     heard: [String: Int],
     current: Int = Int(WireVersion.current)
   ) -> String? {
-    guard let wire, wire > current, paired.contains(where: { $0.address != nil }) else {
+    guard let wire, wire > current else {
+      return nil
+    }
+    guard let paired else {
+      return UpdateWarningWords.pairedMay
+    }
+    guard paired.contains(where: { $0.address != nil }) else {
       return nil
     }
     let names = behind(wire, paired: paired, looks: looks, heard: heard)

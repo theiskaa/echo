@@ -4,6 +4,7 @@ import EchoHost
 import EchoLink
 import EchoTestSupport
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoApp
@@ -21,29 +22,10 @@ struct EchoControllerTests {
 
   // Echo with a key and the paired list `keeping` holds under `seal`.
   private func keyed(_ keeping: ListKeeping, seal: Seal, keyMoved: Bool = false) throws -> EchoController {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    let identity = Identity.sample("home")
-    let store = PairedMacsStore(keeping: keeping, seal: seal)
-    let preferences = Preferences(choices)
-    return EchoController(
-      thisMac: .success(ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)),
-      tailnet: Tailnet { [] },
-      nearby: Nearby { [] },
-      preferences: preferences,
-      hidden: HiddenWindows(),
-      makeViewer: { thisMac, onChange in
-        ViewerController(
-          thisMac: thisMac,
-          preferences: preferences,
-          pane: .bare(preferences),
-          signals: .coolMac,
-          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
-        )
-      },
-      folders: DropFolders(
-        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
-      )
+    EchoController.keyed(
+      PairedMacsStore(keeping: keeping, seal: seal),
+      preferences: Preferences(choices),
+      keyMoved: keyMoved
     )
   }
 
@@ -100,6 +82,21 @@ struct EchoControllerTests {
     let preferences = Preferences(PreferenceStore.inMemory(), saved: saved)
     #expect(!preferences.shareThisMac)
     #expect(!(try keyless(preferences)).sharesAsChosen)
+  }
+
+  @Test("the paired Macs are unknown until read, and stay so while the list can't be read")
+  func knownOnceRead() async throws {
+    let readable = Mutex(true)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { readable.withLock { $0 } })
+    let work = PairedMac(name: "work", address: "work", key: KeyHash.sample("work"), mayConnectHere: false)
+    try await store.remember(work)
+    let echo = EchoController.keyed(store, preferences: Preferences(choices))
+    #expect(echo.knownMacs == nil)
+    await eventually { echo.knownMacs != nil }
+    #expect(echo.knownMacs == [work])
+    readable.withLock { $0 = false }
+    await echo.refreshMacs()
+    #expect(echo.knownMacs == nil)
   }
 
   @Test("a new copy that found no choices file takes nothing over from a copy whose person shared this Mac")
