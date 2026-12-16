@@ -381,8 +381,9 @@ final class PicturePane: NSView {
     if scale == .fit {
       zooms.zoom = .fit
       zooms.laidOut = nil
-    } else if from == .fit {
-      // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is.
+    } else if from == .fit || fitValue.map({ StageZoom(1, fit: $0) == .fit }) == true {
+      // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is; so it does from any zoom
+      // where 100% is under Fit, which a zoom about the middle would only come to.
       lay(at: 1, topLeft: .zero)
     } else if let fit = fitValue, from != target || laidOut != target.value(fit: fit) {
       // A spring stopped on its way shows a zoom it never came to rest at: 100% is laid out again.

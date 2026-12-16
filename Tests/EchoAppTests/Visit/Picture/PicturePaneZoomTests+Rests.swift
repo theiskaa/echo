@@ -72,6 +72,19 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
+  @Test("Actual Size from a zoom past a Fit above 100% comes to 100% in one press")
+  func actualUnderFitInOnePress() throws {
+    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
+    let pane = pane(showing: small)
+    defer { pane.end() }
+    let fit = try #require(pane.fitValue)
+    #expect(fit > 1 && fit * 1.2 < StageZoom.most)
+    pane.zoom(to: .zoomed(fit * 1.2), about: nil)
+    #expect(pane.zooms.laidOut != nil)
+    pane.show(scale: .actual)
+    #expect(pane.zooms.laidOut == 1)
+  }
+
   @Test("a screen of another scale whose Fit overtakes the zoom tells Fit and hides the map, the room unchanged")
   func backingScaleTellsFit() throws {
     let pane = pane()
