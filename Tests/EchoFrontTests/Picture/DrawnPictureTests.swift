@@ -39,6 +39,17 @@ struct DrawnPictureTests {
     #expect(drawn.last().picture === older)
   }
 
+  @Test("a picture of a generation before one already drawn lands late and is not kept, so no still is made of it")
+  func olderGenerationNotKept() throws {
+    let drawn = DrawnPicture()
+    let before = try Self.picture()
+    let after = try Self.picture()
+    drawn.drew(after, PictureTag(generation: 2, frame: 1, qp: 22))
+    drawn.drew(before, PictureTag(generation: 1, frame: 7, qp: 22))
+    #expect(drawn.last().picture === after)
+    #expect(drawn.last().generation == 2)
+  }
+
   @Test("a new session's frames are kept though the session before drew later frames of the same generation")
   func newSessionNumbersAfresh() throws {
     let drawn = DrawnPicture()

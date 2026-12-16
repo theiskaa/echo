@@ -1,12 +1,12 @@
 import EchoViewer
 
 /// Which pictures that reach a picture's layer count, as a front end keeps the last one drawn: a frame that lands after
-/// a newer one of its generation in the same session, as one the screen never said it showed lands late, is not kept,
-/// nor is a frame of the generation awaited from before the display's size changed, which is no picture of the
-/// display now. Each frame of the generation awaited counts once however often it is drawn again; the first tells the
-/// one waiting, and so does the one that may take the place of the still standing for the picture before
-/// (``StillSwap``), which ends the wait. Pictures drawn are counted throughout, so whoever makes a small still of the
-/// one kept makes none while nothing new was drawn. It holds no picture itself. Pure.
+/// a newer one in the same session, of its generation or a later one, as one the screen never said it showed lands
+/// late, is not kept, nor is a frame of the generation awaited from before the display's size changed, which is no
+/// picture of the display now. Each frame of the generation awaited counts once however often it is drawn again; the
+/// first tells the one waiting, and so does the one that may take the place of the still standing for the picture
+/// before (``StillSwap``), which ends the wait. Pictures drawn are counted throughout, so whoever makes a small still
+/// of the one kept makes none while nothing new was drawn. It holds no picture itself. Pure.
 package struct PictureKeeping: Sendable {
   /// What a picture kept tells the one waiting for its generation.
   package enum Tells: Equatable, Sendable {
@@ -41,7 +41,7 @@ package struct PictureKeeping: Sendable {
   /// - Parameter tag: The frame.
   /// - Returns: What it tells, once kept; nil where it isn't kept.
   package mutating func drew(_ tag: PictureTag) -> Tells? {
-    if let newest, newest.generation == tag.generation, tag.frame < newest.frame {
+    if let newest, Self.isOlder(tag, than: newest) {
       return nil
     }
     newest = tag
@@ -60,6 +60,15 @@ package struct PictureKeeping: Sendable {
     }
     awaited = nil
     return .drawn
+  }
+
+  // Whether `tag` is of a frame before `newest`: an earlier frame of its generation, or of an earlier generation, the
+  // Mac's numbers going on past their largest as serial numbers do.
+  private static func isOlder(_ tag: PictureTag, than newest: PictureTag) -> Bool {
+    guard tag.generation == newest.generation else {
+      return Int32(bitPattern: tag.generation &- newest.generation) < 0
+    }
+    return tag.frame < newest.frame
   }
 
   /// Waits for pictures of `generation`.
