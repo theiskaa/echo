@@ -91,7 +91,7 @@ extension Visit {
     case .bringFiles:
       files?.bring(since: input?.count ?? 0)
     case .shareFiles:
-      if case .saved(let items) = files?.shown.fetch?.stage {
+      if case .saved(let items, _) = files?.shown.fetch?.stage {
         front.share?(items)
       }
     case .wantSound(let wanted):

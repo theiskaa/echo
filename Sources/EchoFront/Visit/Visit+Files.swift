@@ -85,8 +85,12 @@ extension Visit {
   }
 
   /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
-  /// files and a picture alike, but for a picture larger than one is held.
+  /// files and a picture alike, but for a picture larger than one is held. Only while controlling, as a visit only
+  /// watched never takes what was copied there.
   package func bringCopied() {
+    guard state.mode == .controlling else {
+      return
+    }
     input?.bring()
   }
 

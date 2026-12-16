@@ -16,6 +16,11 @@ struct VisitBringTests {
   private let homeKey = KeyHash.sample("Home")
   private let studioKey = KeyHash.sample("Studio")
 
+  // Files over what comes by itself.
+  private static func big(_ id: UInt32 = 1) throws -> FilesOffered {
+    try #require(FilesOffered(id: id, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "movie.mov"))
+  }
+
   @Test(
     "asking for what the Mac copied lets go of it, and files it offers then come at once, over what comes by itself",
     .enabled(if: Frame.pictureDecodes)
@@ -34,10 +39,12 @@ struct VisitBringTests {
     var streams = mac.fileStreams()
       .makeAsyncIterator()
     visit.bringCopied()
-    let big = try #require(
-      FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "movie.mov")
-    )
-    try await mac.control.send(.filesOffered(big))
+    while true {
+      if case .letGo = try await mac.input.receive() {
+        break
+      }
+    }
+    try await mac.control.send(.filesOffered(try Self.big()))
     let stream = try #require(await streams.next())
     guard case .fetch(let fetch) = try await stream.next() else {
       Issue.record("the Mac was asked for nothing")
@@ -45,6 +52,40 @@ struct VisitBringTests {
     }
     #expect(fetch.id == 1)
     #expect(visit.shown?.chrome.transfer?.action == nil)
+    await stream.end()
+    visit.disconnect()
+  }
+
+  @Test(
+    "asking for what the Mac copied while watching again after control lets go of nothing: only what is asked for once controlling comes",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func bringWhileWatching() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    front.arrives = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    visit.send(.control)
+    visit.send(.watch)
+    visit.bringCopied()
+    try await mac.control.send(.filesOffered(try Self.big(1)))
+    try await mac.untilHeard()
+    visit.send(.control)
+    visit.bringCopied()
+    try await mac.control.send(.filesOffered(try Self.big(2)))
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 2)
     await stream.end()
     visit.disconnect()
   }

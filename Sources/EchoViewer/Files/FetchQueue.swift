@@ -97,7 +97,8 @@ struct FetchQueue {
     return (session, forget())
   }
 
-  /// This Mac let go of the other: an offer may follow.
+  /// This Mac let go of the other: an offer may follow. One nobody asked for takes back what the person asked for at a
+  /// let go before it, as what the other Mac offers next may be a copy made since, which then waits for Bring.
   ///
   /// - Parameters:
   ///   - now: When, on a clock that only goes forward.
@@ -107,7 +108,9 @@ struct FetchQueue {
     if taken {
       answering = []
     }
-    answering = answering.filter { now - $0.at <= BringRule.within } + [(now, since, asked)]
+    let earlier = answering.filter { now - $0.at <= BringRule.within }
+      .map { (at: $0.at, since: $0.since, asked: $0.asked && asked) }
+    answering = earlier + [(now, since, asked)]
     letGo = now
     taken = false
   }
@@ -413,32 +416,37 @@ struct FetchQueue {
     return true
   }
 
-  /// A fetch's run ended. Cut, it stays kept as ``CutRule`` says; else what was kept of it goes.
+  /// A fetch's run ended. Cut, it stays kept as ``CutRule`` says, unless the person cancelled it as its stream ended;
+  /// else what was kept of it goes.
   ///
   /// - Parameters:
   ///   - ended: How the run ended.
   ///   - resumed: Whether the run took the fetch up.
   ///   - sessionEnding: Whether the session is ending, as when its link dropped.
-  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, and whether a newer copy took its
-  ///   place, which ends it unseen.
+  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, whether a newer copy took its
+  ///   place, which ends it unseen, and whether the person cancelled the cut fetch meanwhile.
   mutating func finished(
     _ ended: FetchReport.Stage,
     resumed: Bool,
     sessionEnding: Bool
-  ) -> (dropped: PartialArrival?, superseded: Bool) {
+  ) -> (dropped: PartialArrival?, superseded: Bool, cancelled: Bool) {
     let superseded = superseded
     current = nil
     cancel = nil
     self.superseded = false
     guard case .paused = ended, let held else {
-      return (nil, superseded)
+      return (nil, superseded, false)
+    }
+    guard !isCancelled else {
+      self.held = nil
+      return (held.partial, superseded, true)
     }
     switch CutRule.next(after: .cut, resumable: true, resuming: resumed, sessionEnding: sessionEnding) {
     case .keep, .resumeNow:
-      return (nil, superseded)
+      return (nil, superseded, false)
     case .end, .sendAgain:
       self.held = nil
-      return (held.partial, superseded)
+      return (held.partial, superseded, false)
     }
   }
 

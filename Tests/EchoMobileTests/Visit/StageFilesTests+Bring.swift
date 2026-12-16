@@ -33,15 +33,10 @@ extension StageFilesTests {
     return (root, arrivals)
   }
 
-  // Every file under a folder, by its path inside it; none when it isn't there.
-  private static func files(under folder: URL) -> [String] {
-    let paths = (try? FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-    return paths.filter { path in
-      let item = folder.appending(path: path)
-        .path(percentEncoded: false)
-      return (try? FileManager.default.attributesOfItem(atPath: item))?[.type] as? FileAttributeType == .typeRegular
-    }
-    .sorted()
+  // Whether nothing is left arriving: only each visit's own folder, empty, as each arrival's folder went.
+  private static func nothingArriving(in root: URL) throws -> Bool {
+    try OnDisk.everything(under: root.appending(path: "Arriving"))
+      .allSatisfy { !$0.contains("/") }
   }
 
   @Test(
@@ -64,9 +59,9 @@ extension StageFilesTests {
     let end = try await stream.sendFiles(Self.items, from: Self.copied.source, as: offered)
     #expect(end == .landed(FileLanding(outcome: .saved, name: "a.txt")))
     let studio = root.appending(path: "Documents/Studio", directoryHint: .isDirectory)
-    #expect(Self.files(under: studio) == ["Photos/one.heic", "a.txt", "b.pdf"])
+    #expect(try OnDisk.files(under: studio) == ["Photos/one.heic", "a.txt", "b.pdf"])
     #expect((try? Data(contentsOf: studio.appending(path: "Photos/one.heic"))) == .noise(3_000))
-    #expect(Self.files(under: root.appending(path: "Arriving")).isEmpty)
+    #expect(try Self.nothingArriving(in: root))
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .done }
     #expect(stage.visit.shown?.chrome.transfer?.line == "3 items are in Files › Echo › Studio.")
     #expect(stage.visit.shown?.chrome.transfer?.action == "Share…")
@@ -75,6 +70,65 @@ extension StageFilesTests {
     stage.pane.stage.share = { items in shared.record(items.map(\.lastPathComponent)) }
     stage.visit.send(.shareFiles)
     #expect(shared.all == [["a.txt", "b.pdf", "Photos"]])
+    stage.visit.disconnect()
+  }
+
+  @Test(
+    "files of which only some could be saved say how many of them are in Files, tell the Mac they couldn't all be, and share those",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func someSaved() async throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let studio = root.appending(path: "Documents/Studio", directoryHint: .isDirectory)
+    let arriving = root.appending(path: "Arriving/visit", directoryHint: .isDirectory)
+    let firstOnly = MobileArrivals { _ in
+      ArrivalFolder.disk(at: arriving) { items in
+        SavedFolder.save(Array(items.prefix(1)), in: studio) + items.dropFirst()
+      }
+    }
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let stage = try await letGo(on: link, by: host, arrivals: firstOnly)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let offered = try SideStream<FileMessage>.offered(1, files: Self.items, from: Self.copied.source)
+    try await host.control.send(.filesOffered(offered))
+    await eventually { stage.visit.shown?.chrome.transfer?.action == "Bring" }
+    stage.visit.send(.bringFiles)
+    let stream = try #require(await streams.next())
+    let end = try await stream.sendFiles(Self.items, from: Self.copied.source, as: offered)
+    #expect(end == .failed(.couldntWrite))
+    #expect(try OnDisk.files(under: studio) == ["a.txt"])
+    #expect(try Self.nothingArriving(in: root))
+    await eventually { stage.visit.shown?.chrome.transfer?.mark == .problem }
+    #expect(stage.visit.shown?.chrome.transfer?.line == "1 of 3 items is in Files › Echo › Studio.")
+    #expect(stage.visit.shown?.chrome.transfer?.action == "Share…")
+    let shared = Recorder<[String]>()
+    stage.pane.stage.share = { items in shared.record(items.map(\.lastPathComponent)) }
+    stage.visit.send(.shareFiles)
+    #expect(shared.all == [["a.txt"]])
+    stage.visit.disconnect()
+  }
+
+  @Test(
+    "the share sheet covers the picture while it is up, so nothing goes to the Mac, even as Echo's own cover goes",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func shareSheetCovers() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let stage = try await letGo(on: link, by: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    #expect(stage.pane.input.controlling)
+    stage.pane.sharing(true)
+    #expect(!stage.pane.input.controlling)
+    stage.visit.cover(true)
+    stage.visit.cover(false)
+    #expect(!stage.pane.input.controlling)
+    stage.pane.sharing(false)
+    #expect(stage.pane.input.controlling)
     stage.visit.disconnect()
   }
 
@@ -103,7 +157,7 @@ extension StageFilesTests {
       await eventually { stage.visit.shown?.chrome.transfer?.mark == .done }
     }
     let studio = root.appending(path: "Documents/Studio", directoryHint: .isDirectory)
-    #expect(Self.files(under: studio) == ["a 2.txt", "a.txt"])
+    #expect(try OnDisk.files(under: studio) == ["a 2.txt", "a.txt"])
     #expect(stage.visit.shown?.chrome.transfer?.line == "a 2.txt is in Files › Echo › Studio.")
     stage.visit.disconnect()
   }
@@ -135,15 +189,15 @@ extension StageFilesTests {
     try await stream.send(.entry(entry))
     try await stream.send(.data(try #require(FileData(Data(count: 3_000)))))
     let arriving = root.appending(path: "Arriving", directoryHint: .isDirectory)
-    await eventually { !Self.files(under: arriving).isEmpty }
+    await eventually { (try? OnDisk.files(under: arriving))?.isEmpty == false }
     clock.advance(by: Motion.fetchDelay)
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .going }
     stage.visit.send(.cancelTransfer)
     #expect(try await stream.next() == .failed(.cancelled))
     await stream.end()
     await eventually { stage.visit.shown?.chrome.transfer?.line == "Cancelled. Nothing was kept on this iPhone." }
-    #expect(Self.files(under: arriving).isEmpty)
-    #expect(Self.files(under: root.appending(path: "Documents")).isEmpty)
+    #expect(try Self.nothingArriving(in: root))
+    #expect(try OnDisk.files(under: root.appending(path: "Documents")).isEmpty)
     stage.visit.disconnect()
   }
 

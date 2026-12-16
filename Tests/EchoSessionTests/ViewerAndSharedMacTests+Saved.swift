@@ -10,17 +10,6 @@ import Testing
 @testable import EchoViewer
 
 extension ViewerAndSharedMacTests {
-  // Every file under a folder, by its path inside it; none when it isn't there.
-  private static func files(under folder: URL) -> [String] {
-    let paths = (try? FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-    return paths.filter { path in
-      let item = folder.appending(path: path)
-        .path(percentEncoded: false)
-      return (try? FileManager.default.attributesOfItem(atPath: item))?[.type] as? FileAttributeType == .typeRegular
-    }
-    .sorted()
-  }
-
   @Test(
     "two files and a folder the person asked for come without Bring to a device that saves them, whole, in the Mac's folder",
     .timeLimit(.minutes(1))
@@ -126,12 +115,12 @@ extension ViewerAndSharedMacTests {
     await reports.until {
       if case .saved = reports.last??.stage { true } else { false }
     }
-    let items: [URL]? = if case .saved(let items) = reports.last??.stage { items } else { nil }
+    let items: [URL]? = if case .saved(let items, _) = reports.last??.stage { items } else { nil }
     #expect(items?.map(\.lastPathComponent) == ["report.pdf", "movie.mov", "notes"])
-    #expect(Self.files(under: saved) == ["movie.mov", "notes/a.txt", "report.pdf"])
+    #expect(try OnDisk.files(under: saved) == ["movie.mov", "notes/a.txt", "report.pdf"])
     #expect((try? Data(contentsOf: saved.appending(path: "movie.mov"))) == .noise(200_000))
     #expect((try? Data(contentsOf: saved.appending(path: "notes/a.txt"))) == .prose(40_000))
-    #expect(Self.files(under: arriving).isEmpty)
+    #expect(try OnDisk.everything(under: arriving).isEmpty)
     #expect(pasted.all.isEmpty)
     #expect(!reports.all.contains { $0?.stage == .asking })
     close()

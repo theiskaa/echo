@@ -6,8 +6,8 @@ import Foundation
 extension Fetches {
   /// Files whole, on a device that saves them in a folder for the Mac they came from rather than on its clipboard: the
   /// fetch claims its place first, so a cancel before that keeps nothing and one after comes too late; then each item
-  /// moves there under a free name, and the other Mac is told they were saved. What didn't move goes with what is left
-  /// of the arrival; none moved, none is kept.
+  /// moves there under a free name, and the other Mac is told they were saved, or that they couldn't be when one
+  /// didn't move. What didn't move goes with what is left of the arrival; none moved, none is kept.
   ///
   /// - Parameters:
   ///   - files: The items, where they arrived.
@@ -32,7 +32,10 @@ extension Fetches {
       try? await stream.send(.failed(.couldntWrite))
       return .ended(.failed(.couldntWrite))
     }
-    try? await stream.send(.landed(FileLanding(outcome: .saved, name: first.lastPathComponent)))
-    return .saved(saved)
+    let whole = saved.count == files.count
+    try? await stream.send(
+      whole ? .landed(FileLanding(outcome: .saved, name: first.lastPathComponent)) : .failed(.couldntWrite)
+    )
+    return .saved(saved, of: files.count)
   }
 }

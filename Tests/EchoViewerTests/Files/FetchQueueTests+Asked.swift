@@ -23,12 +23,21 @@ extension FetchQueueTests {
     #expect(wanted.asked && wanted.since == 3 && wanted.id == 1)
   }
 
-  @Test("a let go nobody asked for after one the person asked for, within the time, still brings what comes at once")
-  func laterLetGoKeepsAsk() throws {
+  @Test("a let go nobody asked for after one the person asked for takes the ask back, so what comes waits for Bring")
+  func laterLetGoTakesAskBack() throws {
     var queue = FetchQueue(alone: .picture)
     let session = queue.begin().session
     queue.letGo(at: .zero, since: 3, asked: true)
     queue.letGo(at: .seconds(1), since: 3)
+    #expect(queue.offer(try Self.files(1, bytes: 400), from: session, writes: true, at: .seconds(2)).choice == .ask)
+  }
+
+  @Test("a let go the person asked for again after one nobody asked for brings what comes at once")
+  func askedAgainBrings() throws {
+    var queue = FetchQueue(alone: .picture)
+    let session = queue.begin().session
+    queue.letGo(at: .zero, since: 3)
+    queue.letGo(at: .seconds(1), since: 3, asked: true)
     #expect(queue.offer(try Self.files(1, bytes: 400), from: session, writes: true, at: .seconds(2)).choice == .bring)
   }
 

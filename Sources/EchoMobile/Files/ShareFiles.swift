@@ -7,12 +7,13 @@
   /// it was asked from is drawn by SwiftUI, out of UIKit's sight.
   @MainActor
   enum ShareFiles {
-    /// Opens the sheet with the files.
+    /// Opens the sheet with the files, told it is up as it opens and that it is gone once it shuts, shared or not.
     ///
     /// - Parameters:
     ///   - items: The files, where they are saved.
     ///   - view: The stage, in the window the sheet stands over.
-    static func present(_ items: [URL], over view: UIView) {
+    ///   - up: Told whether the sheet is up.
+    static func present(_ items: [URL], over view: UIView, up: @escaping @MainActor (Bool) -> Void) {
       guard !items.isEmpty, var top = view.window?.rootViewController else {
         return
       }
@@ -20,11 +21,15 @@
         top = shown
       }
       let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+      sheet.completionWithItemsHandler = { _, _, _, _ in
+        up(false)
+      }
       if let popover = sheet.popoverPresentationController {
         popover.sourceView = view
         popover.sourceRect = CGRect(origin: CGPoint(x: view.bounds.midX, y: view.bounds.midY), size: .zero)
         popover.permittedArrowDirections = []
       }
+      up(true)
       top.present(sheet, animated: true)
     }
   }

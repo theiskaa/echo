@@ -245,7 +245,9 @@
         },
         share: { [weak self] items in
           if let self {
-            ShareFiles.present(items, over: self)
+            ShareFiles.present(items, over: self) { [weak self] up in
+              self?.pane?.sharing(up)
+            }
           }
         }
       )

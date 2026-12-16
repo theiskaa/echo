@@ -37,7 +37,7 @@ extension ViewerFetchesTests {
 
   @Test("one file saved on an iPhone or iPad says it is in Files, in the Mac's folder, by its saved name, with Share…")
   func savedOne() throws {
-    let saved = try Self.report(.saved([Self.folder.appending(path: "a 2.mov")]))
+    let saved = try Self.report(.saved([Self.folder.appending(path: "a 2.mov")], of: 1))
     for here in [Here.iPhone, .iPad] {
       let card = Self.card(saved, here: here)
       #expect(card.line == "a 2.mov is in Files › Echo › work 2.", "\(here)")
@@ -50,14 +50,23 @@ extension ViewerFetchesTests {
   @Test("several items saved on an iPhone or iPad are counted, in the Mac's folder, with Share…")
   func savedSeveral() throws {
     let items = ["a.mov", "b.pdf", "Photos"].map { Self.folder.appending(path: $0) }
-    let card = Self.card(try Self.report(.saved(items)), here: .iPhone)
+    let card = Self.card(try Self.report(.saved(items, of: 3)), here: .iPhone)
     #expect(card.line == "3 items are in Files › Echo › work 2.")
     #expect(card.action == "Share…")
   }
 
+  @Test("some of the items saved on an iPhone or iPad are counted of all of them, as a problem, with Share… for those")
+  func savedSome() throws {
+    let items = ["a.mov", "b.pdf"].map { Self.folder.appending(path: $0) }
+    let card = Self.card(try Self.report(.saved(items, of: 3)), here: .iPad)
+    #expect(card.line == "2 of 3 items are in Files › Echo › work 2.")
+    #expect(card.action == "Share…")
+    #expect(card.mark == .problem)
+  }
+
   @Test("the card's action shares files saved here, and brings files offered")
   func cardAction() throws {
-    let saved = try Self.report(.saved([Self.folder.appending(path: "a.mov")]))
+    let saved = try Self.report(.saved([Self.folder.appending(path: "a.mov")], of: 1))
     let savedChrome = Self.chrome(FilesShown(fetch: saved), here: .iPhone)
     #expect(savedChrome.transfer?.action == "Share…")
     #expect(savedChrome.transferAction == .shareFiles)
@@ -69,7 +78,7 @@ extension ViewerFetchesTests {
 
   @Test("files saved here are over and can no longer be cancelled")
   func savedIsOver() throws {
-    let saved = try Self.report(.saved([Self.folder.appending(path: "secret.mov")]))
+    let saved = try Self.report(.saved([Self.folder.appending(path: "secret.mov")], of: 1))
     #expect(saved.isOver)
     #expect(!saved.isCancellable)
   }
