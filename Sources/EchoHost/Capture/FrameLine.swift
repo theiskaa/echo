@@ -42,9 +42,6 @@ struct FrameLine {
   var schedule = FrameSchedule(pixels: 0, captureInterval: ScreenStream.interval)
   /// The stream's size, which a capture must have to count.
   private(set) var size: StreamSize?
-  /// When the stream was last asked to start or change, in host time: a capture shown before it is of what the stream
-  /// showed before, whatever its size, and never counts.
-  private(set) var askedAt: UInt64 = 0
   /// Which run of frames this is: a new one for each stream and each size, so nothing of the one before goes out.
   private(set) var generation: UInt32 = 0
   private var converter: Streaming.Convert?
@@ -84,18 +81,15 @@ struct FrameLine {
   }
 
   /// A stream of this size is about to start or to change to it: a capture at this size that comes meanwhile is kept,
-  /// and one at another size dropped, as is one the screen showed before the change was asked for, which at the same
-  /// size may be of another part of the display.
+  /// and one at another size dropped.
   ///
   /// - Parameters:
   ///   - size: The size.
   ///   - converter: A converter of that size.
-  ///   - now: Host time as the change is asked for.
-  mutating func prepare(_ size: StreamSize, converter: @escaping Streaming.Convert, at now: UInt64 = 0) {
+  mutating func prepare(_ size: StreamSize, converter: @escaping Streaming.Convert) {
     schedule.restart(pixels: size.width * size.height)
     self.converter = converter
     self.size = size
-    askedAt = now
   }
 
   /// The stream runs with what it must leave out left out: frames go from now.
@@ -115,15 +109,14 @@ struct FrameLine {
   }
 
   /// A capture arrived. One that changed nothing is not a new picture: it neither goes nor restarts the wait to
-  /// sharpen, nor does one shown before the stream was last asked to start or change. A capture not yet sent is
-  /// replaced by this one, and what changed in both counts once.
+  /// sharpen. A capture not yet sent is replaced by this one, and what changed in both counts once.
   ///
   /// - Parameters:
   ///   - held: The capture.
   ///   - now: Host time.
   /// - Returns: Whether it is a new picture.
   mutating func arrived(_ held: Captured, at now: UInt64) -> Bool {
-    guard held.at >= askedAt, held.changed.pixels > 0 || schedule.keyNext else {
+    guard held.changed.pixels > 0 || schedule.keyNext else {
       return false
     }
     captures += 1
