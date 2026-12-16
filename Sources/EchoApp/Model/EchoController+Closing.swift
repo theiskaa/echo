@@ -8,7 +8,7 @@ extension EchoController {
       closed: isClosed,
       stopsUnderway: stopsUnderway,
       host: host,
-      visiting: viewer?.visit.visiting != nil,
+      visiting: viewer.map { $0.visit.visiting != nil || $0.visit.pairingAgain > 0 } ?? false,
       drainingVisits: viewer?.visit.drainingVisits ?? 0
     )
   }
@@ -19,7 +19,7 @@ extension EchoController {
   ///   - closed: Whether Echo is reopening, or already closed for an update.
   ///   - stopsUnderway: Services switched off whose sessions may still post until they end.
   ///   - host: The session this Mac shares, and the Mac asking for one.
-  ///   - visiting: Whether this Mac shows another.
+  ///   - visiting: Whether this Mac shows another, or is about to, as Pair Again… opens it anew.
   ///   - drainingVisits: Visits that ended and still let go of their session.
   /// - Returns: Whether it is idle.
   static func isIdle(

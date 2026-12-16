@@ -23,6 +23,8 @@ package final class Visit {
   package internal(set) var visiting: String?
   /// Visits left, still ending.
   package internal(set) var drainingVisits = 0
+  /// Pair Again… clicks still forgetting the key the visit pinned, before it opens anew: busy, as a visit is.
+  package internal(set) var pairingAgain = 0
   /// Whether Echo is closing, as for an update, so no visit starts and the visit's controls do nothing.
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.

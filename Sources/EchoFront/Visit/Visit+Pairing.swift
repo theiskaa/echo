@@ -42,9 +42,11 @@ extension Visit {
     guard let visit = state.pairsAgain else {
       return
     }
+    pairingAgain += 1
     // Unstructured: one short change to the paired Macs, then the new visit; acts only while this visit is still the
-    // one shown.
+    // one shown, and Echo isn't closing.
     Task { [weak self, store = front.store] in
+      defer { self?.pairingAgain -= 1 }
       do throws(LinkError) {
         if let key = await store.key(at: visit.address) {
           try await store.stopOpening(key)
@@ -60,7 +62,7 @@ extension Visit {
   private func pairAgain(from serial: Int) {
     // The list changed even when the window has closed meanwhile.
     front.changed()
-    guard state.pairAgain(from: serial) else {
+    guard !isClosing, state.pairAgain(from: serial) else {
       return
     }
     visiting = state.visiting
