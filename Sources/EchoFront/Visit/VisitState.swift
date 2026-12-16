@@ -55,9 +55,9 @@ struct VisitState {
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
   var requested: UInt32?
-  /// The pictures the Mac had said it started as the person asked for another display than the one showing: until a
-  /// start after them, the Mac may be on its way to a display asked for in between, so no input lands at a place.
-  var switchStarts: Int?
+  /// The display the person switched to, until the Mac's start answers it: meanwhile the Mac may be on its way to a
+  /// display asked for in between, so no input lands at a place.
+  var displaySwitch: DisplaySwitch?
   /// Whether nothing was asked of the window yet in this session: the first ask says it is of a new session, whichever
   /// display it is of, so the window numbers its pictures afresh.
   var freshSession = false
@@ -257,7 +257,7 @@ struct VisitState {
   /// at the picture of the display before never lands on the one after.
   var placesInput: Bool {
     guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay,
-      switchStarts.map({ watching.starts > $0 }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
     else {
       return false
     }
@@ -268,7 +268,7 @@ struct VisitState {
   /// display.
   var startedAsked: Bool {
     guard case .connected(let watching) = phase, let started = watching.stream?.display,
-      switchStarts.map({ watching.starts > $0 }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
     else {
       return false
     }

@@ -103,7 +103,11 @@ extension Visit {
   ///
   /// - Parameter viewport: The viewport shown now.
   package func resize(_ viewport: Viewport) {
-    session?.resize(viewport)
+    guard let session else {
+      return
+    }
+    state.toldViewport()
+    session.resize(viewport)
   }
 
   /// Mutes the other Mac's sound, as when the app leaves the screen: the person presses the speaker to hear it again.

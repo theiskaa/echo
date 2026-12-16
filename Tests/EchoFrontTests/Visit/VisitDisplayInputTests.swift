@@ -39,6 +39,7 @@ struct VisitDisplayInputTests {
     let press = try #require(Click(button: 1, down: true, count: 1, x: 10, y: 10))
     let key = try #require(Key(code: 0, down: true, modifiers: []))
     visit.send(.showDisplay(1))
+    visit.resize(Viewport(display: 2, width: 64, height: 64))
     input.input(.click(press))
     input.input(.key(key))
     // Input goes in order, so the key coming first says the press never went.
@@ -111,8 +112,11 @@ struct VisitDisplayInputTests {
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
     try await mac.video.send(.picture())
     await eventually { visit.state.placesInput }
+    // Each display's viewport goes out, as the window lays it out.
     visit.send(.showDisplay(1))
+    visit.resize(Viewport(display: 2, width: 64, height: 64))
     visit.send(.showDisplay(0))
+    visit.resize(Viewport(display: 1, width: 64, height: 64))
     #expect(!visit.state.placesInput)
     // The Mac never left the first: it says the same start again, and the picture drawn of it places input once more.
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
@@ -148,12 +152,57 @@ struct VisitDisplayInputTests {
     let resumed = front.calls.count
     visit.send(.showDisplay(1))
     #expect(Array(front.calls[resumed...]) == [.newSession, .display(second.id)])
+    visit.resize(Viewport(display: 2, width: 64, height: 64))
     try await macAgain.welcome()
     try await macAgain.control.send(.displays(Displays(firstOf: [first, second])))
     try await macAgain.control.send(.streamStarted(StreamStarted(generation: 1, display: 2, width: 64, height: 64)))
     try await macAgain.video.send(.picture())
     await eventually { visit.state.placesInput }
     #expect(front.calls[resumed...].filter { $0 == .newSession }.count == 1)
+  }
+
+  @Test(
+    "another display chosen and the one shown chosen again before either's viewport went out gives input back at once",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func backBeforeAnythingWentOut() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let visit = try await shown(over: link, mac: mac)
+    visit.send(.showDisplay(1))
+    #expect(!visit.state.placesInput)
+    visit.send(.showDisplay(0))
+    #expect(visit.state.placesInput)
+  }
+
+  @Test(
+    "a display chosen whose viewport never went out, then unplugged, gives input back on the display still shown",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func unpluggedBeforeItWentOut() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let visit = try await shown(over: link, mac: mac)
+    visit.send(.showDisplay(1))
+    #expect(!visit.state.placesInput)
+    // The Mac lists its first alone, still showing it, and says no new start.
+    try await mac.control.send(.displays(Displays(firstOf: [first])))
+    await eventually { visit.state.watched?.displays.count == 1 }
+    #expect(visit.state.placesInput)
+  }
+
+  // A visit to Studio whose first display's picture drew, so input lands at a place.
+  private func shown(over link: Link, mac: Link) async throws -> Visit {
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.state.placesInput }
+    return visit
   }
 
   // The kind of the next key or click the Mac gets, past the acknowledgements of frames and anything else.
