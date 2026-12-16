@@ -47,6 +47,10 @@
         PreviewSample(name: "palette-no-match", state: mobileWithPalette(mobileControlling, paletteNoMatch)),
         PreviewSample(name: "palette-watching", state: mobileWithPalette(mobileWatching, paletteWatching)),
         PreviewSample(
+          name: "palette-watching-typing",
+          state: mobileWithPalette(mobileWatching, paletteWatchingTyping)
+        ),
+        PreviewSample(
           name: "palette-reconnecting",
           state: mobileWithPalette(mobileShowing(mobilePaused), paletteReconnecting)
         ),
@@ -88,6 +92,13 @@
         keys: true,
         chosen: .toggleControl
       )
+    }
+
+    /// The command palette opened with ⌘K while the person watches Studio: Take Control lit, under the greyed rows.
+    static var paletteWatchingTyping: PaletteState {
+      var state = paletteWatching
+      state.typing = true
+      return state
     }
 
     /// The command palette while the link to Studio is tried again.

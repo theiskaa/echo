@@ -116,6 +116,16 @@ struct CommandPalette: View {
         List {
           ForEach(state.sections) { section in
             Section {
+              // On the card a title scrolls with its rows, as a plain list's pinned header would stand over them.
+              if place == .card, let title = section.title {
+                Text(title)
+                  .font(Typography.headline)
+                  .foregroundStyle(Palette.secondaryLabel)
+                  .accessibilityAddTraits(.isHeader)
+                  .listRowInsets(headerInsets)
+                  .listRowBackground(Color.clear)
+                  .listRowSeparator(.hidden)
+              }
               ForEach(section.rows) { row in
                 PaletteRowView(row: row, selected: state.lit == row.action) { send(.run(row.action)) }
                   .listRowInsets(rowInsets)
@@ -124,9 +134,8 @@ struct CommandPalette: View {
                   .id(row.action)
               }
             } header: {
-              if let title = section.title {
+              if place == .sheet, let title = section.title {
                 Text(title)
-                  .listRowInsets(headerInsets)
               }
             }
             .listSectionSeparator(.hidden)
@@ -148,10 +157,15 @@ struct CommandPalette: View {
       .onKeyPress(phases: .down) { press in
         listKey(press)
       }
-      // The row lit is in sight as the palette opens, as below disabled rows it may stand past the card's foot, and as
-      // it moves.
+      // The row lit is in sight as the palette opens, as below disabled rows it may stand past the card's foot, as it
+      // moves, and as the card's rows shorten under a keyboard coming up.
       .onChange(of: state.lit, initial: true) { _, lit in
         lit.map { proxy.scrollTo($0) }
+      }
+      .onScrollGeometryChange(for: CGFloat.self) { geometry in
+        geometry.containerSize.height
+      } action: { _, _ in
+        state.lit.map { proxy.scrollTo($0, anchor: .center) }
       }
     }
   }
@@ -186,11 +200,9 @@ struct CommandPalette: View {
       : nil
   }
 
-  // Round a section's title: All Keys' in a sheet; on the card, at the symbols' edge, as Spotlight's.
-  private var headerInsets: EdgeInsets? {
-    place == .card
-      ? EdgeInsets(top: .zero, leading: PaletteLayout.headerInset, bottom: .zero, trailing: PaletteLayout.cardInset)
-      : nil
+  // Round a section's title on the card: at the symbols' edge, as Spotlight's.
+  private var headerInsets: EdgeInsets {
+    EdgeInsets(top: .zero, leading: PaletteLayout.headerInset, bottom: .zero, trailing: PaletteLayout.cardInset)
   }
 
   // Behind a row: a sheet's group, or the card's glass, and the selection's rounded highlight over it.
