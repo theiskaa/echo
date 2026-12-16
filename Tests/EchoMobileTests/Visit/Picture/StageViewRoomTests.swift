@@ -93,8 +93,28 @@
       }
     }
 
-    // What a finger on the picture does in a room, fingers pointing so.
-    private func picture(in room: Room, _ mode: TouchMode) throws -> Picture {
+    @Test("with Automatically a finger on the picture slides in Touch or points in Trackpad as its room says")
+    func automatically() throws {
+      let scrolls = Picture(middle: .scroll, corner: .scroll, lit: false)
+      let wanted: [String: Picture] = [
+        "iPhone upright": moves,
+        "iPhone sideways": isPad,
+        "iPad upright": places,
+        "iPad sideways": scrolls,
+        "13-inch iPad sideways, a 16:9 Mac": scrolls,
+        "folded Duo upright": moves,
+        "folded Duo sideways": isPad,
+        "open Duo upright": places,
+        "open Duo sideways": scrolls,
+      ]
+      for room in Self.rooms {
+        let picture = try picture(in: room, nil)
+        #expect(picture == wanted[room.name], "\(room.name)")
+      }
+    }
+
+    // What a finger on the picture does in a room, fingers pointing so, or as the room says for nil.
+    private func picture(in room: Room, _ mode: TouchMode?) throws -> Picture {
       var found: Picture?
       try onStage(room, mode) { stage in
         let picture = stage.scroller.frame.intersection(stage.bounds)
@@ -119,9 +139,10 @@
       return found
     }
 
-    // A controlled stage in a room of a window, fingers pointing as the person chose in Settings, the Mac's picture at
-    // Fit where its card stands, with the room drawing the trackpad's deck under it in Trackpad mode where it has room.
-    private func onStage(_ room: Room, _ mode: TouchMode, _ body: (StageView) throws -> Void) throws {
+    // A controlled stage in a room of a window, fingers pointing as the person chose in Settings, or with Automatically
+    // for nil as the room says, the Mac's picture at Fit where its card stands, with the room drawing the trackpad's
+    // deck under it in Trackpad mode where it has room.
+    private func onStage(_ room: Room, _ mode: TouchMode?, _ body: (StageView) throws -> Void) throws {
       try UIWindow.test { window in
         let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
         pane.preferred = { mode }
@@ -130,6 +151,8 @@
         pane.input.activeChanged(true)
         pane.room(PictureRoom(whole: room.whole, rail: room.rail, deck: mode == .trackpad))
         pane.show(display: room.display)
+        let trackpad = pane.input.touchMode == .trackpad
+        pane.room(PictureRoom(whole: room.whole, rail: room.rail, deck: trackpad))
         pane.draw(.studio(.controlling))
         let stage = StageView(pane: pane)
         stage.frame = CGRect(origin: .zero, size: room.whole)
@@ -139,7 +162,7 @@
         stage.update()
         stage.layoutIfNeeded()
         stage.stand(at: pane.stands(at: .fit)?.frame)
-        try #require(pane.input.touchMode == mode)
+        try #require(mode == nil || pane.input.touchMode == mode)
         try body(stage)
       }
     }
