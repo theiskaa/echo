@@ -852,6 +852,20 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "a Files picker that failed says on the files card that the files couldn't be read, rather than nothing",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func failedPickerShowsOnTheCard() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.picked(PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown))))
+    await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
+  }
+
+  @Test(
     "Send Files… chosen with the list of Macs in front of a controlled visit brings the visit back before its picker",
     .enabled(if: Frame.pictureDecodes)
   )

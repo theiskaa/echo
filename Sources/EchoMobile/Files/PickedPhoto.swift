@@ -10,12 +10,28 @@ nonisolated struct PickedPhoto: Transferable {
 
   static var transferRepresentation: some TransferRepresentation {
     FileRepresentation(importedContentType: .item) { received in
-      guard let folder = PickedCopy.folder() else {
-        throw CocoaError(.fileWriteUnknown)
-      }
-      let file = folder.appending(path: received.file.lastPathComponent)
-      try FileManager.default.copyItem(at: received.file, to: file)
-      return PickedPhoto(file: file)
+      try copied(received.file, into: PickedCopy.folder)
     }
+  }
+
+  /// Copies a file the picker handed over into a new folder of Echo's own, under its own name; the folder goes again
+  /// if the copy fails, as no one else would ever remove it.
+  ///
+  /// - Parameters:
+  ///   - file: The file handed over.
+  ///   - made: Makes the folder; nil if it can't be made.
+  /// - Returns: The copy.
+  static func copied(_ file: URL, into made: () -> URL?) throws -> PickedPhoto {
+    guard let folder = made() else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    let copy = folder.appending(path: file.lastPathComponent)
+    do {
+      try FileManager.default.copyItem(at: file, to: copy)
+    } catch {
+      try? FileManager.default.removeItem(at: folder)
+      throw error
+    }
+    return PickedPhoto(file: copy)
   }
 }

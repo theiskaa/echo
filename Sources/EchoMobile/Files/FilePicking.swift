@@ -4,7 +4,8 @@
   import UniformTypeIdentifiers
 
   /// The Files picker, while Send Files… has it up: several files, and folders where the picker offers them, go to the
-  /// Mac as files let go on its picture do, under the name of the first, once copied into a folder of Echo's own.
+  /// Mac as files let go on its picture do, under the name of the first, once copied into a folder of Echo's own; a
+  /// picker that failed says the files couldn't be read.
   struct FilePicking: ViewModifier {
     /// Whether it is up.
     let isPresented: Bool
@@ -18,11 +19,7 @@
           allowedContentTypes: [.item, .folder],
           allowsMultipleSelection: true
         ) { result in
-          guard case .success(let urls) = result, let first = urls.first else {
-            picked(nil)
-            return
-          }
-          picked(.promised(name: first.lastPathComponent, count: urls.count) { await PickedCopy.lent(urls) })
+          picked(PickedCopy.dropped(from: result))
         } onCancellation: {
           picked(nil)
         }

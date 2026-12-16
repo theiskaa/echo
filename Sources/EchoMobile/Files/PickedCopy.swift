@@ -31,6 +31,24 @@ nonisolated enum PickedCopy {
     }
   }
 
+  /// What a Files picker's answer gives: what was picked, to be copied once the picture takes it; nothing for nothing
+  /// picked; and for a picker that failed, a handing over that brings nothing, so the card says the files couldn't be
+  /// read rather than nothing at all.
+  ///
+  /// - Parameter result: The picker's answer.
+  /// - Returns: What goes to the picture; nil for nothing.
+  @MainActor static func dropped(from result: Result<[URL], any Error>) -> Dropped? {
+    switch result {
+    case .success(let urls):
+      guard let first = urls.first else {
+        return nil
+      }
+      return .promised(name: first.lastPathComponent, count: urls.count) { await lent(urls) }
+    case .failure:
+      return .promised(name: MobileWords.pickedFiles, count: 1) { nil }
+    }
+  }
+
   /// A new folder of Echo's own for picked files, in the temporary folder.
   ///
   /// - Returns: The folder; nil if it can't be made.
@@ -42,14 +60,17 @@ nonisolated enum PickedCopy {
       ? nil : folder
   }
 
-  // Each file into a new folder under its own name, those that fail counted as missed.
+  // Each file under its own name into a folder of its own in a new folder, so two of one name both come, those that
+  // fail counted as missed.
   private static func copied(_ urls: [URL], _ place: (URL, URL) throws -> Void) -> HandedOver? {
     guard let folder = folder() else {
       return nil
     }
-    let files = urls.compactMap { url -> URL? in
-      let into = folder.appending(path: url.lastPathComponent)
-      return (try? place(url, into)) == nil ? nil : into
+    let files = urls.indices.compactMap { index -> URL? in
+      let own = folder.appending(path: String(index), directoryHint: .isDirectory)
+      let into = own.appending(path: urls[index].lastPathComponent)
+      let made = (try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)) != nil
+      return made && (try? place(urls[index], into)) != nil ? into : nil
     }
     guard !files.isEmpty else {
       try? FileManager.default.removeItem(at: folder)
