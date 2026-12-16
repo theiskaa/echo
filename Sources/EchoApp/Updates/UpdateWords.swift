@@ -24,6 +24,10 @@ enum UpdateWords {
     localized: "Echo will reopen when you’re back at this Mac.",
     comment: "Update card: under Update ready, while the person is away, when it installs"
   )
+  static let reopensWhenDone = String(
+    localized: "Echo will reopen once this Mac has finished sharing.",
+    comment: "Update card: under Update ready, while sharing still holds something though no session runs"
+  )
   static let reopening = String(localized: "Updating and reopening…", comment: "Update card: installing")
   static let retry = String(localized: "Retry", comment: "Update card: tries a failed check or download again")
   static let cancel = String(localized: "Cancel", comment: "Update card: stops the check or download")
@@ -45,6 +49,7 @@ enum UpdateWords {
     case .sessions: reopensWhenEnded
     case .unused: reopensWhenUnused
     case .person: reopensWhenBack
+    case .sharing: reopensWhenDone
     }
   }
 

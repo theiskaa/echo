@@ -287,7 +287,8 @@ final class UpdateControllerTests {
     let card = try controller(sessions, prepare: { staged }, install: { _, _, _, _ in installed += 1 }, clock: clock)
     await update(card)
     await eventually { pauses.holding(.seconds(7)) == 1 }
-    #expect(card.phase == .waiting(.sessions))
+    // No session runs: sharing waits for something else, such as a viewer that may still come back.
+    #expect(card.phase == .waiting(.sharing))
     sessions.answer = .closed
     pauses.end(.seconds(7))
     await eventually { installed == 1 }

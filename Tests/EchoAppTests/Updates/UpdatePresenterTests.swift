@@ -48,12 +48,13 @@ struct UpdatePresenterTests {
     #expect(plain.announcement == plain.line)
   }
 
-  @Test("a staged update says what it waits for: a session to end, a shared Mac to be left alone, or the person back")
+  @Test("a staged update says what it waits for: a session to end, sharing to finish, the Mac left alone, or you back")
   func waits() throws {
     let words: [(UpdateWait, String)] = [
       (.sessions, UpdateWords.reopensWhenEnded),
       (.unused, UpdateWords.reopensWhenUnused),
       (.person, UpdateWords.reopensWhenBack),
+      (.sharing, UpdateWords.reopensWhenDone),
     ]
     for (wait, detail) in words {
       let card = try #require(UpdatePresenter.card(.waiting(wait)))

@@ -67,7 +67,7 @@ struct UpdateInstall {
       case .retry(let after):
         // Put away while it closed: the card stays put away.
         guard !Task.isCancelled else { break }
-        show(.waiting(.sessions))
+        show(.waiting(.sharing))
         try? await clock.pause(after)
       case .closed:
         // Closing waits for sessions to let go: the person may have come or left meanwhile, sharing been turned off, or
