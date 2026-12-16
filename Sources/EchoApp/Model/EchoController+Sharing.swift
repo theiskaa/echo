@@ -13,6 +13,12 @@ extension EchoController {
     sharing || stopsUnderway > 0
   }
 
+  /// Whether this copy shares as the person chose, so a copy an update opened may take over from the one before: not
+  /// when their choices couldn't be read, nor when sharing is on and couldn't start, as without this Mac's key.
+  var sharesAsChosen: Bool {
+    !preferences.choicesUnread && (!preferences.shareThisMac || service != nil)
+  }
+
   /// Before Echo quits: the Mac using this one is told the session ended and its held keys are let go, and a visit
   /// open here lets go too, so quitting never leaves a key down on either Mac.
   func prepareToQuit() async {

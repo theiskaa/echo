@@ -95,6 +95,25 @@ struct EchoControllerTests {
     #expect(echo.glyph == .idle)
   }
 
+  @Test("a copy without this Mac's key, while sharing is on, doesn't share as chosen; with sharing off it does")
+  func keylessSharesAsChosen() throws {
+    let preferences = Preferences(choices)
+    preferences.shareThisMac = true
+    #expect(!(try keyless(preferences)).sharesAsChosen)
+    let off = Preferences(PreferenceStore.inMemory())
+    #expect(try keyless(off).sharesAsChosen)
+  }
+
+  @Test("a copy that couldn't read the person's choices doesn't share as chosen, whatever sharing reads as")
+  func unreadSharesNotAsChosen() throws {
+    let saved = try PreferencesTests.saved(["shareThisMac": true])
+    try Data("not a list".utf8)
+      .write(to: saved)
+    let preferences = Preferences(PreferenceStore.inMemory(), saved: saved)
+    #expect(!preferences.shareThisMac)
+    #expect(!(try keyless(preferences)).sharesAsChosen)
+  }
+
   @Test("a paired list lost before launch is said as Echo opens")
   func listLost() async throws {
     let echo = try keyed(.unsaved(), seal: try await sealAfterSave())

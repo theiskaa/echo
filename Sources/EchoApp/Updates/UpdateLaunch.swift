@@ -100,11 +100,18 @@ enum UpdateLaunch {
     await UpdateLeftovers.sweepImages(in: FileManager.default.temporaryDirectory)
   }
 
-  /// A copy that finished an update, now started, says it is ready.
+  /// A copy that finished an update, now started, says it is ready, when it shares as the person chose; one that
+  /// can't quits instead, and the copy before it takes back over, as no one may be there to share this Mac again.
   ///
-  /// - Parameter handshake: The update's handshake, which it registered with.
-  /// - Returns: Whether it goes on; one whose update gave up on it meanwhile quits.
-  static func confirm(_ handshake: UpdateHandshake) -> Bool {
+  /// - Parameters:
+  ///   - handshake: The update's handshake, which it registered with.
+  ///   - sharesAsChosen: Whether it shares as the person chose (``EchoController/sharesAsChosen``).
+  /// - Returns: Whether it goes on; one that can't share as chosen, or whose update gave up on it meanwhile, quits.
+  static func confirm(_ handshake: UpdateHandshake, sharesAsChosen: Bool) -> Bool {
+    guard sharesAsChosen else {
+      Log.updates.notice("This copy can't share as chosen, so it leaves the update to the copy before it")
+      return false
+    }
     do throws(UpdateFailure) {
       try handshake.confirm(pid: ProcessInfo.processInfo.processIdentifier)
       return true

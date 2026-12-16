@@ -22,8 +22,24 @@ struct UpdateLaunchTests {
         Issue.record("The new copy didn't register")
         return
       }
-      #expect(UpdateLaunch.confirm(handshake))
+      #expect(UpdateLaunch.confirm(handshake, sharesAsChosen: true))
       #expect(transaction.handshake.acknowledged)
+    }
+  }
+
+  @Test("a new copy that can't share as the person chose never says it is ready, so the one before takes back over")
+  func notSharingAsChosen() async throws {
+    try await InstallFixture.withInstall { staged in
+      let transaction = try UpdateTransaction.begin(staged)
+      try transaction.exchange()
+      guard
+        case .handingOver(let handshake) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
+      else {
+        Issue.record("The new copy didn't register")
+        return
+      }
+      #expect(!UpdateLaunch.confirm(handshake, sharesAsChosen: false))
+      #expect(!transaction.handshake.acknowledged)
     }
   }
 
