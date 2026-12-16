@@ -128,8 +128,8 @@ extension HostSession {
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
-      // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is still
-      // unseen, and one read as control here ended leaves the offer as it is.
+      // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
+      // still unseen, and one read as control here ended leaves the offer as it is.
       let posting = posting
       let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {

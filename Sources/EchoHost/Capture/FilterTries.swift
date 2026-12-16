@@ -39,8 +39,9 @@ struct FilterTries {
 
   /// Whether the stream is given a listing's filter: always one that leaves out every window which must reach no
   /// viewer. One that misses such a window never takes the place of a filter that leaves it out, nor loses any such
-  /// window the stream leaves out already; where the stream leaves out every one it already did, and doesn't leave out
-  /// the missed one yet, nothing in that one is to be kept from a viewer yet either, and the rest is left out meanwhile.
+  /// window the stream leaves out already; where it keeps every one the stream already did, and the stream doesn't
+  /// leave out the missed one yet, nothing in that one is to be kept from a viewer yet either, and the rest is left out
+  /// meanwhile.
   ///
   /// - Parameters:
   ///   - allowed: Whether the listing found every window that must reach no viewer.

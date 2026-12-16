@@ -17,7 +17,9 @@ struct KeptFolderTests {
     let missing = arrived.appending(path: "gone.txt")
     let now = Date(timeIntervalSince1970: 1_000_000)
     let first = KeptFolder.keep([arrived.appending(path: "a.txt"), missing], in: kept, now: now)
-    #expect(first[0].deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "kept")
+    let transfer = first[0].deletingLastPathComponent()
+    let parent = transfer.deletingLastPathComponent()
+    #expect(parent.lastPathComponent == "kept")
     #expect(manager.fileExists(atPath: first[0].path(percentEncoded: false)))
     #expect(first[1] == missing)
   }

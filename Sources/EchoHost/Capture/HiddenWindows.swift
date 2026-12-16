@@ -177,7 +177,9 @@ public final class HiddenWindows: Sendable {
   ///   - leftOut: The windows the stream leaves out now.
   /// - Returns: Whether no window kept out now would show.
   func keeps(_ found: Set<UInt32>, from leftOut: Set<UInt32>) -> Bool {
-    state.withLock { $0.required.intersection(leftOut).isSubset(of: found) }
+    let required = state.withLock { $0.required }
+    return required.intersection(leftOut)
+      .isSubset(of: found)
   }
 
   /// What a picture leaves out now, said by the picture as its stream takes each set: the windows the capture found

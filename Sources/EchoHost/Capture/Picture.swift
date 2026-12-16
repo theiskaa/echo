@@ -193,7 +193,8 @@ actor Picture {
       hiding = read()
       answer = await listed(hiding)
     }
-    let listing = try (answer ?? .failure(.captureFailed)).get()
+    let listed = answer ?? .failure(.captureFailed)
+    let listing = try listed.get()
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
