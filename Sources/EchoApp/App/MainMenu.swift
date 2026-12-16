@@ -12,7 +12,7 @@ enum MainMenu {
   /// - Parameter actions: What the menus' own items read and do.
   /// - Returns: The main menu.
   static func make(_ actions: MainMenuActions) -> NSMenu {
-    let menu = NSMenu()
+    let menu = MainMenuBar(hold: ZoomKeyHold(viewer: actions.viewer))
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
     menu.addItem(

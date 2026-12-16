@@ -92,6 +92,52 @@ struct MainMenuTests {
     #expect(zooms == [false, true])
   }
 
+  @Test("while Control is chosen, ⌘+ and ⌘- typed in Settings never zoom the picture here, though a click does")
+  func zoomKeysHeldWhileControlChosen() throws {
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: true, showsStats: false, scale: .fit)
+    viewer.scales = true
+    viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
+    var zooms: [Bool] = []
+    let menu = MainMenu.make(actions(viewer: { viewer }, zoom: { zooms.append($0) }))
+    let settings = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+    settings.contentView = NSView()
+    let plus = try Self.command("+", shift: true, code: 24)
+    let minus = try Self.command("-", shift: false, code: 27)
+    // As AppKit sends a key with Command: to the key window first, then to the main menu.
+    let typed = { (event: NSEvent) in
+      settings.performKeyEquivalent(with: event) || menu.performKeyEquivalent(with: event)
+    }
+    #expect(!typed(plus))
+    #expect(!typed(minus))
+    #expect(zooms.isEmpty)
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let zoomOut = try #require(view.items.firstIndex { $0.title == MenuBarWords.zoomOut })
+    view.performActionForItem(at: zoomOut)
+    #expect(zooms == [false])
+    viewer.controlling = false
+    #expect(typed(plus))
+    #expect(typed(minus))
+    #expect(zooms == [false, true, false])
+  }
+
+  // A key typed with Command, and Shift where `shift` says.
+  private static func command(_ key: String, shift: Bool, code: UInt16) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: .keyDown,
+        location: .zero,
+        modifierFlags: shift ? [.command, .shift] : [.command],
+        timestamp: .zero,
+        windowNumber: .zero,
+        context: nil,
+        characters: key,
+        charactersIgnoringModifiers: key,
+        isARepeat: false,
+        keyCode: code
+      )
+    )
+  }
+
   @Test("between Fit and 100% neither Fit nor Actual Size is ticked, and at 100% Actual Size is")
   func zoomTicks() throws {
     var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)

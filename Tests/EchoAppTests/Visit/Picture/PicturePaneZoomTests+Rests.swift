@@ -128,29 +128,40 @@ extension PicturePaneZoomTests {
     #expect(abs(after.y - before.y) < 0.002)
   }
 
-  @Test("⌘+ reaches no menu while control is chosen and the picture takes no input, and does while watching")
+  @Test("⌘+ and ⌘- reach no menu while control is chosen and the picture takes no input, and do while watching")
   func zoomKeysWhileControlChosen() throws {
     let pane = pane()
     defer { pane.end() }
-    let plus = try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: [.command, .shift],
-        timestamp: 0,
-        windowNumber: 0,
-        context: nil,
-        characters: "+",
-        charactersIgnoringModifiers: "+",
-        isARepeat: false,
-        keyCode: 24
-      )
-    )
-    #expect(!pane.picture.performKeyEquivalent(with: plus))
+    let window = NSWindow(contentRect: pane.frame, styleMask: .titled, backing: .buffered, defer: true)
+    window.contentView = pane
+    let plus = try Self.command("+", shift: true, code: 24)
+    let minus = try Self.command("-", shift: false, code: 27)
+    // The window offers a key with Command to its views before the main menu sees it.
+    #expect(!window.performKeyEquivalent(with: plus))
+    #expect(!window.performKeyEquivalent(with: minus))
     pane.apply(PreviewStates.controlling)
     pane.cover(true)
     #expect(!pane.picture.isTakingInput)
-    #expect(pane.picture.performKeyEquivalent(with: plus))
+    #expect(window.performKeyEquivalent(with: plus))
+    #expect(window.performKeyEquivalent(with: minus))
+  }
+
+  // A key typed with Command, and Shift where `shift` says.
+  private static func command(_ key: String, shift: Bool, code: UInt16) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: .keyDown,
+        location: .zero,
+        modifierFlags: shift ? [.command, .shift] : [.command],
+        timestamp: .zero,
+        windowNumber: .zero,
+        context: nil,
+        characters: key,
+        charactersIgnoringModifiers: key,
+        isARepeat: false,
+        keyCode: code
+      )
+    )
   }
 
   @Test("a generation started while a zoom settles is drawn at its own pixels at once, not after the settle")
