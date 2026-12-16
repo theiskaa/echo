@@ -200,6 +200,29 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.settleHold != nil)
   }
 
+  @Test("a held spring held afresh waits its most from the click that held it afresh, the wait before let go")
+  func heldAfreshWaitsAfresh() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false)
+    defer { pane.end() }
+    let start = clock.now
+    let firstCap = start.advanced(by: Motion.zoomOutHold)
+    pane.map.clicked()
+    await clock.until(asleepUntil: firstCap)
+    clock.advance(by: .milliseconds(20))
+    // The whole display starts, and none of its pictures draws.
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    clock.advance(by: .milliseconds(980))
+    pane.map.clicked()
+    let secondCap = start.advanced(by: .milliseconds(1000) + Motion.zoomOutHold)
+    await clock.until(asleepUntil: secondCap)
+    #expect(!clock.sleeps(until: firstCap))
+    clock.advance(by: .milliseconds(500))
+    #expect(pane.zooms.settleHold != nil)
+    #expect(pane.settleLink == nil)
+    clock.advance(by: .milliseconds(1000))
+    await eventually { pane.settleLink != nil }
+  }
+
   @Test("a held spring whose picture never comes starts all the same once it has waited its most, and not before")
   func heldSpringCapped() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
