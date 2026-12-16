@@ -17,7 +17,7 @@ extension ViewerSession {
     defer { letSleep() }
     // The link's sound hears from before the person can see it, so a press as soon as the picture shows is kept.
     let (sounds, line) = AsyncStream<SoundEvent>.makeStream()
-    let hearing = Hearing(output: soundOutput)
+    let hearing = Hearing(output: soundOutput, now: Hearing.uptime) { [clock] in try await clock.sleep(for: $0) }
     // Nothing of this link's picture shows yet, so no press is heard until it does.
     soundMayPlay.withLock { $0 = false }
     sound.withLock { $0 = (line, hearing) }

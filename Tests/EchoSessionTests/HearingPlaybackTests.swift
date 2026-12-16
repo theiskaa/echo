@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoWire
 import Foundation
 import Synchronization
@@ -9,6 +10,7 @@ import Testing
 /// A tone through Apple's Opus both ways, the Mac's cutter and the viewer's hearing, played by a speaker the test
 /// times: it sounds only once the setup plays, a lost packet costs its time without a click, and it runs no further
 /// behind than the playout lets it.
+@Suite(.timeLimit(.minutes(1)))
 struct HearingPlaybackTests {
   private final class Speaker: Sendable {
     let pulling = Mutex<SoundOutput.Pull?>(nil)
@@ -72,7 +74,7 @@ struct HearingPlaybackTests {
     let speaker = Speaker()
     // The device's clock runs on 10 ms with each chunk, as the packets' capture times do.
     let clock = Mutex(Duration.zero)
-    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
+    let hearing = Hearing(output: speaker.output, now: { clock.withLock { $0 } }, tick: ManualClock.never)
     #expect(await hearing.prepare(setup) {})
     hearing.take(datagrams[0])
     #expect(
@@ -106,7 +108,7 @@ struct HearingPlaybackTests {
     let stalls = [3_000, 7_000]
     let speaker = Speaker()
     let clock = Mutex(Duration.zero)
-    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
+    let hearing = Hearing(output: speaker.output, now: { clock.withLock { $0 } }, tick: ManualClock.never)
     #expect(await hearing.prepare(setup) {})
     #expect(hearing.play(7))
     var sent = 0
@@ -130,7 +132,7 @@ struct HearingPlaybackTests {
     let (setup, datagrams) = try Self.packets(40, profile: .tailnet)
     let speaker = Speaker()
     let clock = Mutex(Duration.zero)
-    let hearing = Hearing(output: speaker.output) { clock.withLock { $0 } }
+    let hearing = Hearing(output: speaker.output, now: { clock.withLock { $0 } }, tick: ManualClock.never)
     #expect(await hearing.prepare(setup) {})
     #expect(hearing.play(7))
     // The first ten arrive on time, the eleventh is lost, the twelfth arrives and then nothing for 100 ms.
@@ -145,5 +147,41 @@ struct HearingPlaybackTests {
     let counts = try #require(hearing.counts)
     #expect(counts.concealed == 20)
     await hearing.stop()
+  }
+
+  @Test("the setup's own ticking gives up a packet missing as the link pauses at its deadline, and not before")
+  func ticksAtTheDeadline() async throws {
+    let (setup, datagrams) = try Self.packets(40, profile: .tailnet)
+    let speaker = Speaker()
+    let now = Mutex(Duration.zero)
+    let ticks = ManualClock()
+    let hearing = Hearing(
+      output: speaker.output,
+      now: { now.withLock { $0 } },
+      tick: { try await ticks.sleep(for: $0) }
+    )
+    #expect(await hearing.prepare(setup) {})
+    #expect(hearing.play(7))
+    // The eleventh is lost and the twelfth arrives at 220 ms, so the eleventh is given up at 240 ms.
+    for index in 0..<12 where index != 10 {
+      now.withLock { $0 = .milliseconds(index * 20) }
+      hearing.take(datagrams[index])
+    }
+    #expect(try #require(hearing.counts).concealed == 0)
+    for millisecond in [230, 239] {
+      await ticks.until(asleep: .milliseconds(10))
+      now.withLock { $0 = .milliseconds(millisecond) }
+      ticks.advance(by: .milliseconds(10))
+    }
+    await ticks.until(asleep: .milliseconds(10))
+    #expect(try #require(hearing.counts).concealed == 0)
+    now.withLock { $0 = .milliseconds(240) }
+    ticks.advance(by: .milliseconds(10))
+    await ticks.until(asleep: .milliseconds(10))
+    #expect(try #require(hearing.counts).concealed == 20)
+    hearing.silence()
+    #expect(ticks.sleeping == 0)
+    await hearing.stop()
+    #expect(speaker.stopped.withLock { $0 } == 1)
   }
 }
