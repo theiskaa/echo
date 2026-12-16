@@ -289,7 +289,10 @@ actor Offers {
       )
     }
     await ended(offered, end, since: stops, sent: sent)
-    await keeper.end(ticket, keeping: end.mayBeTakenUp ? (offered, resume.offer) : nil)
+    // The viewer took the fetch before a link cut it, so one gone again before it said what it holds still keeps what
+    // came: a fetch dropped as it is taken up stays held, as one cut is.
+    let held = end.mayBeTakenUp || end == .dropped
+    await keeper.end(ticket, keeping: held ? (offered, resume.offer) : nil)
   }
 
   // What became of a fetch: landed, the banner names the files that went; a copy stopped here as the screen locked or

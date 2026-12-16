@@ -51,7 +51,7 @@ extension OffersTests {
     let (_, ticket) = try #require(await fetches.take(keys.viewer, offer: offer))
     let gate = InputGate(true)
     let resume = FileResume(offer: offer)
-    let heard = try await served(.resume(resume), .resume(resume), gate: gate, fetches: fetches) {
+    let heard = try await served(.resume(resume), .resume(resume), gate: gate, fetches: fetches) { _ in
       for await _ in waits {
         break
       }
@@ -62,14 +62,30 @@ extension OffersTests {
     #expect(await fetches.take(keys.viewer, offer: offer) != nil)
   }
 
+  @Test("a resume whose viewer goes before it says what it holds keeps the fetch held, to be taken up on the next")
+  func resumeGoneBeforeHeld() async throws {
+    let fetches = HeldTransfers<Offered>(pause: ManualClock.never)
+    let (offered, offer) = (try Self.offered(), try Self.offer())
+    let first = await fetches.begin(keys.viewer)
+    await fetches.end(first, keeping: (offered, offer))
+    let resume = FileResume(offer: offer)
+    // The link goes as the viewer reads back what it kept, so its side ends with nothing said.
+    let heard = try await served(.resume(resume), .resume(resume), gate: InputGate(true), fetches: fetches) { viewer in
+      try? await viewer.finish()
+    }
+    #expect(heard == nil)
+    #expect(await fetches.take(keys.viewer, offer: offer) != nil)
+  }
+
   // Serves `opening`, sent by the viewer as `message`, through the files of a session behind `gate` whose fetches
-  // `fetches` holds; `during` runs once it is handed over. What the viewer heard first; nil once the stream ended.
+  // `fetches` holds; `during` runs, with the viewer's end of the stream, once it is handed over. What the viewer heard
+  // first; nil once the stream ended.
   private func served(
     _ message: FileMessage,
     _ opening: Offers.Opening,
     gate: InputGate,
     fetches: HeldTransfers<Offered>,
-    during: @Sendable () async -> Void = {}
+    during: @Sendable (SideStream<FileMessage>) async -> Void = { _ in }
   ) async throws -> FileMessage? {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let session = SessionFixture.made(host, fetches: fetches, files: Self.files.source)
@@ -84,7 +100,7 @@ extension OffersTests {
       open.yield((opened, opening))
       break
     }
-    await during()
+    await during(stream)
     open.finish()
     await serving
     let heard = try? await stream.next()
