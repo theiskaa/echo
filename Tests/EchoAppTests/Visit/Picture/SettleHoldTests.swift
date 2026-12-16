@@ -12,11 +12,13 @@ struct SettleHoldTests {
     var hold = SettleHold(asked: nil, placed: (generation: 4, region: part))
     hold.placed(StreamStarted(generation: 5, display: 1, width: 64, height: 64, region: part))
     hold.placed(StreamStarted(generation: 6, display: 1, width: 64, height: 64))
-    hold.placed(StreamStarted(generation: 7, display: 1, width: 64, height: 64))
-    #expect(!hold.releases(5, showing: part))
+    hold.placed(StreamStarted(generation: 7, display: 1, width: 64, height: 64, region: part))
+    hold.placed(StreamStarted(generation: 8, display: 1, width: 64, height: 64))
     #expect(!hold.releases(5, showing: nil))
+    // A newer generation, of another part.
+    #expect(!hold.releases(7, showing: part))
     #expect(hold.releases(6, showing: nil))
-    #expect(hold.releases(7, showing: nil))
+    #expect(hold.releases(8, showing: nil))
   }
 
   @Test("a hold for a part placed already is let go by that generation or a newer one of the part, never an older one")
