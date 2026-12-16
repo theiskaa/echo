@@ -38,6 +38,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   var exitMotion: WindowMotion?
   /// The window on its way to a frame on the sidebar's spring, as it takes a picture's shape or goes back.
   var sliding: WindowMotion?
+  /// Whether Reduce Motion is on, read as each move sets off.
+  let reduceMotion: () -> Bool
   /// How many moves that fit the window to its picture are on their way: the picture's size is held from the first
   /// to the last.
   var fitting = 0
@@ -48,7 +50,14 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///   - controller: The window's state and what the person does in it.
   ///   - pane: The picture a visit shows on the card, which the window hosts.
   ///   - updates: The check or download shown in the corner.
-  init(controller: MainController, pane: PicturePane, updates: UpdateController) {
+  ///   - reduceMotion: Whether Reduce Motion is on.
+  init(
+    controller: MainController,
+    pane: PicturePane,
+    updates: UpdateController,
+    reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  ) {
+    self.reduceMotion = reduceMotion
     self.updates = updates
     self.controller = controller
     self.pane = pane

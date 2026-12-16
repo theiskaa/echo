@@ -104,8 +104,7 @@ extension MainWindow {
   ///   - done: Called once it is there, or once a newer move has taken over.
   func move(to target: CGRect, then done: @escaping @MainActor () -> Void) {
     sliding?.stop()
-    let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    sliding = WindowMotion(self, along: .slide(from: frame, to: target, still: still)) { [weak self] in
+    sliding = WindowMotion(self, along: .slide(from: frame, to: target, still: reduceMotion())) { [weak self] in
       self?.frames.arrive(at: target)
       done()
     }

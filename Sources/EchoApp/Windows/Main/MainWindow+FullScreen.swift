@@ -51,7 +51,7 @@ extension MainWindow {
   func window(_ window: NSWindow, startCustomAnimationToExitFullScreenWithDuration duration: TimeInterval) {
     let target = beginExit()
     styleMask.remove(.fullScreen)
-    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let reduced = reduceMotion()
     exitMotion = WindowMotion(self, along: FramePath(from: frame, to: target, duration: reduced ? 0 : duration))
   }
 
