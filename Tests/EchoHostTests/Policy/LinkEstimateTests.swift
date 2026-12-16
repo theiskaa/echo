@@ -647,4 +647,47 @@ struct LinkEstimateTests {
       ]
     )
   }
+
+  @Test("a replayed run with side bytes and a link that fell behind paces the same at every step")
+  func replayedBehind() {
+    var link = LinkEstimate()
+    link.probed(oneWay: Self.path, at: 0)
+    var trace: [(String, Int)] = []
+    func note() {
+      let step =
+        "\(link.bytesPerSecond)/\(link.delivered ?? 0)/\(link.carried)/\(link.hasRoom ? 1 : 0)/"
+        + "\(link.isProbing ? 1 : 0)/\(link.cuts)/\(link.forgotten)"
+      if trace.last?.0 == step {
+        trace[trace.count - 1].1 += 1
+      } else {
+        trace.append((step, 1))
+      }
+    }
+    // Frames every 10 ms, a file's bytes beside them every 50 ms; from step 40 they arrive ever later, the link
+    // carrying a third of what leaves.
+    for step: UInt64 in 0..<120 {
+      let sent = step * 10 * Self.millisecond
+      if step % 5 == 0 {
+        link.sideSent(16_000, at: sent)
+      }
+      let late = step < 40 ? 0 : (step - 40) * 20 * Self.millisecond
+      let delay = Self.path + late
+      link.add(Self.frame(20_000, delay: delay, trip: delay + Self.path, ahead: 40_000), at: sent + delay + Self.path)
+      note()
+    }
+    let runs = trace.map { "\($0.0)*\($0.1)" }
+    #expect(
+      runs == [
+        "800000/0/800000/1/0/0/0*15", "3480000/2320000/2320000/1/1/0/0*27", "2320000/2320000/2320000/1/0/0/0*2",
+        "2088000/2320000/2320000/0/0/0/0*3", "1440000/2320000/1440000/0/0/1/0*4", "1080000/2320000/1080000/0/0/2/0*4",
+        "800000/2320000/800000/0/0/3/0*4", "600000/2320000/600000/0/0/4/0*4", "450000/2320000/450000/0/0/5/0*4",
+        "337500/2320000/337500/0/0/6/0*4", "253125/2320000/253125/0/0/7/0*4", "200000/2320000/200000/0/0/8/0*4",
+        "200000/2320000/200000/0/0/9/0*4", "200000/2320000/200000/0/0/10/0*4", "200000/2320000/200000/0/0/11/0*4",
+        "200000/2320000/200000/0/0/12/0*4", "200000/2320000/200000/0/0/13/0*4", "200000/2320000/200000/0/0/14/0*4",
+        "200000/2320000/200000/0/0/15/0*4", "200000/2053333/200000/0/0/16/0*1", "200000/1680000/200000/0/0/16/0*1",
+        "200000/1413333/200000/0/0/16/0*1", "200000/1040000/200000/0/0/16/0*1", "200000/773333/200000/0/0/17/0*4",
+        "200000/773333/200000/0/0/18/0*4", "200000/773333/200000/0/0/19/0*1",
+      ]
+    )
+  }
 }
