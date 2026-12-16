@@ -37,7 +37,7 @@ struct WireFixtureTests {
   }
 
   // Version 5 added the device kind to hello, the ask to viewport and the answers to stream started, and nothing else.
-  @Test("every message of version 4 but the six version 5 added a field to, and welcome, is the same bytes in version 5")
+  @Test("every message of version 4 but welcome and the six that gained a field is the same bytes in version 5")
   func versionFourKept() throws {
     let four = try Self.folder("v4")
     let five = try Self.folder()
