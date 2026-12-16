@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// A visit's note on the page on iOS, while it has no picture: connecting, with Echo's mark and its rings, or a
-/// message, with the Mac and what happened on its corner; under either the title and its line, then what the message
-/// has under them, a code, a wait or the buttons that lead on, and a help line. It is one note in one place
-/// (``NoteStand``): as connecting gives way to how it ended, and Try Again brings connecting back, the figure changes
-/// in its room, the words cross-fade, and what is under them fades in or out below, all on one move, so nothing above
-/// the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room.
+/// message, with the Mac and what happened on its corner; under either the message's words (``MessageWords``), its
+/// title a heading. It is one note in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again
+/// brings connecting back, the figure changes in its room, the words cross-fade, and what is under them fades in or out
+/// below, all on one move, so nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room.
 struct VisitNotePage: View {
   let note: ViewerMessage
   /// What it stands on, which the badge's ring is drawn in.
@@ -47,20 +46,8 @@ struct VisitNotePage: View {
   }
 
   private var words: some View {
-    VStack(spacing: 0) {
-      Text(note.title)
-        .font(Typography.stateTitle)
-        .contentTransition(.opacity)
-        .accessibilityAddTraits(.isHeader)
-      Text(note.body)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .contentTransition(.opacity)
-        .padding(.top, ViewerLayout.bodyGap)
-      MessageTail(message: note, send: send)
-    }
-    .fixedSize(horizontal: false, vertical: true)
+    MessageWords(message: note, heading: true, send: send)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   // A figure giving way to the other: it fades as it shrinks a little, and the other grows from a little under its size
