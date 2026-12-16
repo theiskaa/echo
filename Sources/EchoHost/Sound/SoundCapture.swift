@@ -17,7 +17,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
 
   /// The bytes the viewer's decoder is told before the first packet.
   let cookie: Data
-  private let encoding: Mutex<(cutter: SoundCutter, encoder: SoundEncoder)>
+  private let cutting: Mutex<SoundCutter>
   private let channels: Int
   // Ended as it stops, or fails: what comes after is neither read nor handed on.
   private let closed = Ending()
@@ -43,7 +43,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
       return nil
     }
     cookie = encoder.cookie
-    encoding = Mutex((SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder))
+    cutting = Mutex(SoundCutter(channels: encoder.channels, frames: encoder.frames, codec: SoundCodec(encoder)))
     channels = profile.channels
     self.carry = carry
     let closed = closed
@@ -120,7 +120,7 @@ final class SoundCapture: NSObject, SCStreamOutput, Sendable {
     case .samples(let samples):
       let time = sample.presentationTimeStamp.convertScale(1_000_000_000, method: .roundHalfAwayFromZero)
       let at = UInt64(max(0, time.value))
-      let chunks = encoding.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
+      let chunks = cutting.withLock { $0.take(samples, at: at) }
       if !chunks.isEmpty {
         carry(chunks)
       }

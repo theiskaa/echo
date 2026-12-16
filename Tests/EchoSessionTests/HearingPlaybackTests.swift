@@ -49,14 +49,14 @@ struct HearingPlaybackTests {
   ) throws -> (setup: SoundSetup, datagrams: [Data]) {
     let encoder = try #require(SoundEncoder(profile: profile))
     let frames = profile.samplesPerPacket
-    var cutter = SoundCutter(channels: 2, frames: frames)
+    var cutter = SoundCutter(channels: 2, frames: frames, codec: SoundCodec(encoder))
     var tone: [Float] = []
     for frame in 0..<(frames * count) {
       let value = Float(0.2 * sin(Double(frame) * 2 * Double.pi * 440 / 48_000))
       tone += [value, value]
     }
     var numbering = SoundNumbering(epoch: 7)
-    let chunks = cutter.take(tone, at: 0, codec: encoder)
+    let chunks = cutter.take(tone, at: 0)
     let datagrams = chunks.compactMap { numbering.datagram(for: $0) }
     let setup = try #require(SoundSetup(epoch: 7, profile: profile, cookie: encoder.cookie))
     return (setup, datagrams)

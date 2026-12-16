@@ -11,7 +11,7 @@ import Foundation
 /// done with the last: nothing else writes it, whether a fill asks for input or not, and whether it then succeeds or
 /// fails. What it made is read only within the bytes the converter says it wrote.
 @safe
-final class SoundEncoder: SoundCodec {
+final class SoundEncoder {
   // What a call for input says when it has nothing more: none now, rather than the end of the sound.
   private static let noneNow: OSStatus = 1
 

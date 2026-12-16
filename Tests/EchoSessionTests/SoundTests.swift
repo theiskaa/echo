@@ -62,7 +62,7 @@ struct SoundTests {
             return nil
           }
           let (cookie, channels) = (encoder.cookie, encoder.channels)
-          let held = Mutex((cutter: SoundCutter(channels: encoder.channels, frames: encoder.frames), encoder: encoder))
+          let held = Mutex(SoundCutter(channels: encoder.channels, frames: encoder.frames, codec: SoundCodec(encoder)))
           let clock = Mutex<UInt64>(0)
           self.carry.withLock { line in
             line = { samples in
@@ -72,7 +72,7 @@ struct SoundTests {
                 defer { time += frames * 1_000_000_000 / UInt64(SoundProfile.sampleRate) }
                 return time
               }
-              let chunks = held.withLock { $0.cutter.take(samples, at: at, codec: $0.encoder) }
+              let chunks = held.withLock { $0.take(samples, at: at) }
               carry(chunks)
             }
           }
