@@ -33,17 +33,17 @@ struct LookReportTests {
   @Test("a look says of each advert what it led to, on the same advert as it was heard, with no name or address")
   func eachAdvert() {
     let heard = [
-      FoundMac(name: "issBook", address: "issbook.local", online: true),
+      FoundMac(name: "Workshop", address: "workshop.local", online: true),
       FoundMac(name: "Friend's Mac", address: "friends-mac.local", online: true),
       FoundMac(name: "Printer Mac", address: "printer.local", online: true),
     ]
     let listed = [FoundMac(name: "desk", address: "100.64.0.2", online: nil)]
     // Two adverts of one host, one with none, and one past the Macs listed.
-    let adverts = ["issbook.local", "issbook.local", "friends-mac.local", "printer.local", nil, "past.local"]
+    let adverts = ["workshop.local", "workshop.local", "friends-mac.local", "printer.local", nil, "past.local"]
     let report = LookReport(
       directory: MacDirectory(onTailnet: listed, onNetwork: heard),
       network: NearbyLook(macs: heard, browse: .underWay(after: .milliseconds(412)), adverts: adverts, tooMany: true),
-      answers: ["issbook.local": .sharing(key), "friends-mac.local": .cantTell]
+      answers: ["workshop.local": .sharing(key), "friends-mac.local": .cantTell]
     )
     #expect(
       report.line

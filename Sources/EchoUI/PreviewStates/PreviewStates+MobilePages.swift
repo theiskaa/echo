@@ -3,7 +3,7 @@
     static var mobileHome: MobileMainState {
       MobileMainState(
         home: home(homeMacs),
-        selected: .mac("isswork"),
+        selected: .mac("Office"),
         stage: .mac(mobilePage),
         bar: nil,
         picture: nil,
@@ -47,16 +47,16 @@
       )
     }
 
-    /// Rename… and Forget for isswork.
+    /// Rename… and Forget for Office.
     static var macLinks: MacLinksState {
       MacLinksState(
         rename: "Rename…",
         forget: "Forget",
-        mac: pairedMac("isswork", "isswork.example.ts.net", "laptopcomputer")
+        mac: pairedMac("Office", "office.example.ts.net", "laptopcomputer")
       )
     }
 
-    /// isswork's page: sharing, reached over Tailscale.
+    /// Office's page: sharing, reached over Tailscale.
     static var mobilePage: MobileMacPageState {
       mobileMacPage(sharingPage, line: "Sharing · over Tailscale", dot: .live)
     }
@@ -89,7 +89,7 @@
         sharingPage,
         line: "Sharing · on this network",
         dot: .live,
-        note: "Opening it asks isswork to allow this \(SampleDevice.current.name).",
+        note: "Opening it asks Office to allow this \(SampleDevice.current.name).",
         paired: false
       )
       page.naming = nameFieldTyped
@@ -105,7 +105,7 @@
         sharingPage,
         line: "Sharing · Tailscale",
         dot: .live,
-        note: "Opening it asks isswork to allow this \(device). Click Allow on isswork when you're there.",
+        note: "Opening it asks Office to allow this \(device). Click Allow on Office when you're there.",
         paired: false
       )
       page.naming = nameFieldTyped
@@ -115,7 +115,7 @@
 
     static let awayNote = AwayNoteState(
       text: """
-        Away from its network, Echo reaches isswork only over Tailscale. Turn on Tailscale on isswork, then open it \
+        Away from its network, Echo reaches Office only over Tailscale. Turn on Tailscale on Office, then open it \
         once from its network, or add it by its Tailscale name.
         """,
       addByName: "Add by Name"
@@ -126,7 +126,7 @@
       var page = mobileMacPage(cantReachPage, line: "Can't reach")
       page.away = awayNote
       state.stage = .mac(page)
-      return choosing("isswork", saying: "Can't reach", in: state)
+      return choosing("Office", saying: "Can't reach", in: state)
     }
 
     /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does:
@@ -187,19 +187,19 @@
     /// The page of the Mac open here, as it stands for the visit's first moments: its button shows the visit.
     static var mobileOpenHerePage: MobileMacPageState {
       var shown = mobileMacPage(sharingPage, line: "Open here", dot: .open)
-      shown.page.open = "Show isswork"
+      shown.page.open = "Show Office"
       return shown
     }
 
-    /// isswork's page before a look says how it is reached.
+    /// Office's page before a look says how it is reached.
     static var mobileLooking: MobileMainState {
       let page = mobileMacPage(notAskedPage, line: "Looking…")
-      return choosing("isswork", saying: "Looking…", action: .open, in: mobileMac(page))
+      return choosing("Office", saying: "Looking…", action: .open, in: mobileMac(page))
     }
 
-    /// isswork's page while it is out of reach, with a route kept to it.
+    /// Office's page while it is out of reach, with a route kept to it.
     static var mobileCantReach: MobileMainState {
-      choosing("isswork", saying: "Can't reach", in: mobileMac(mobileMacPage(cantReachPage, line: "Can't reach")))
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileMacPage(cantReachPage, line: "Can't reach")))
     }
 
     /// The page for adding a Mac, chosen, beside the Macs a look found.
@@ -239,7 +239,7 @@
       return state
     }
 
-    /// The window with isswork drawn as Desk, a Mac mini, as every place shows it while its editor has that draft.
+    /// The window with Office drawn as Desk, a Mac mini, as every place shows it while its editor has that draft.
     static var mobileRenaming: MobileMainState {
       var state = mobileHome
       state.home.macs[0].summary.name = "Desk"
@@ -252,29 +252,29 @@
       return state
     }
 
-    /// isswork's row with the editor of its name and icon open beside it, from the row's menu.
+    /// Office's row with the editor of its name and icon open beside it, from the row's menu.
     static var mobileRowEditing: MobileMainState {
       var state = mobileRenaming
       state.home.editor = editor(
-        .mac("isswork"),
+        .mac("Office"),
         place: .onRow,
         name: "Desk",
-        own: "isswork",
+        own: "Office",
         icon: .macMini,
         note: "Only this \(SampleDevice.current.name) uses this name."
       )
       return state
     }
 
-    /// isswork's page with the editor of its name and icon open, from Rename… at its foot.
+    /// Office's page with the editor of its name and icon open, from Rename… at its foot.
     static var mobilePageEditing: MobileMainState {
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {
         shown.page.editor = editor(
-          .mac("isswork"),
+          .mac("Office"),
           place: .onPage,
           name: "Desk",
-          own: "isswork",
+          own: "Office",
           icon: .macMini,
           note: "Only this \(SampleDevice.current.name) uses this name."
         )

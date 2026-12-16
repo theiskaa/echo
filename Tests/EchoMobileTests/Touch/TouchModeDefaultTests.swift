@@ -47,6 +47,16 @@ struct TouchModeDefaultTests {
     #expect(narrow.mode(room: phone, display: nil, picked: nil, preferred: nil) == .trackpad)
   }
 
+  @Test("a sideways room opens in Touch from a shorter side of 600 points, and in Trackpad under it")
+  func roomyFromSixHundred() {
+    var roomy = TouchModeDefault()
+    var short = TouchModeDefault()
+    let atLine = PictureRoom(whole: CGSize(width: 900, height: 600))
+    let underLine = PictureRoom(whole: CGSize(width: 900, height: 599))
+    #expect(roomy.mode(room: atLine, display: display, picked: nil, preferred: nil) == .touch)
+    #expect(short.mode(room: underLine, display: display, picked: nil, preferred: nil) == .trackpad)
+  }
+
   @Test("a phone opens in Trackpad either way up")
   func phoneEitherWay() {
     var rule = TouchModeDefault()

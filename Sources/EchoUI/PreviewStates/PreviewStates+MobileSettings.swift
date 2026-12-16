@@ -7,7 +7,7 @@
       return state
     }
 
-    /// isswork's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
+    /// Office's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
     static var mobileSettingsMacEditing: MobileMainState {
       var state = mobileRenaming
       state.settings = mobileSettingsEditing
@@ -41,7 +41,7 @@
           list: MacListState(
             title: "Paired Macs",
             macs: [
-              pairedMac("isswork", "isswork.local", "laptopcomputer"),
+              pairedMac("Office", "office.local", "laptopcomputer"),
               pairedMac("Studio", "studio.example.ts.net", "macstudio"),
             ],
             empty: "None yet. A Mac you pair with is listed here.",
@@ -52,7 +52,7 @@
           editor: nil,
           address: "Address",
           pointing: [
-            "isswork": pointingMenu(chosen: 0),
+            "Office": pointingMenu(chosen: 0),
             "Studio": pointingMenu(chosen: 1),
           ],
           pointingFootnote: "Default follows Settings › Touch.",
@@ -244,14 +244,14 @@
       return settings
     }
 
-    /// isswork's page with the editor of its name and icon open, a name typed and Mac mini picked.
+    /// Office's page with the editor of its name and icon open, a name typed and Mac mini picked.
     static var mobileSettingsEditing: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.macs), .mac("isswork")])
+      var settings = mobileSettings(at: [.section(.macs), .mac("Office")])
       settings.macs.editor = editor(
-        .mac("isswork"),
+        .mac("Office"),
         place: .onPage,
         name: "Desk",
-        own: "isswork",
+        own: "Office",
         icon: .macMini,
         note: "Only this \(SampleDevice.current.name) uses this name."
       )

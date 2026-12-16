@@ -64,8 +64,8 @@
       dot: .live
     )
     static let homeWork = homeMac(
-      "isswork",
-      "isswork",
+      "Office",
+      "Office",
       "laptopcomputer",
       line: "Ready · opened yesterday",
       dot: .live
@@ -96,7 +96,7 @@
       action: .pair("Pair", opens: true)
     )
 
-    /// Studio opened last, isswork, and an old Mac that can't be reached.
+    /// Studio opened last, Office, and an old Mac that can't be reached.
     static let homeMacs = [homeStudio, homeWork, homeAir]
 
     /// The card of the Mac opened last, from its row: Watch, or, where `trouble` says what to check, Try Again.
@@ -185,7 +185,7 @@
             details: "Details",
             forget: "Forget",
             macs: [
-              "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
+              "Office": pairedMac("Office", "office.local", "laptopcomputer"),
               "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
             ]
           ),
@@ -247,7 +247,7 @@
     /// Ten Macs, some with long names, for a list that scrolls.
     static let homeLong = [
       homeMac(
-        "isswork",
+        "Office",
         "Maya's MacBook Pro in the upstairs studio",
         "laptopcomputer",
         line: "Ready · opened yesterday",

@@ -145,7 +145,7 @@
         PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
         PreviewSample(
           name: "settings-mac",
-          state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
+          state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("Office")]))
         ),
         PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
         PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),

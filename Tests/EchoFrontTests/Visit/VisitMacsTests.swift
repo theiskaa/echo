@@ -10,10 +10,10 @@ struct VisitMacsTests {
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk", icon: .macMini), for: "key AAAA")
     looks.thisDevice = MacLook(icon: .macPro)
-    let macs = VisitMacs(own: "isswork", id: "key AAAA", thisDevice: "Home", looks: looks, here: .mac)
+    let macs = VisitMacs(own: "Office", id: "key AAAA", thisDevice: "Home", looks: looks, here: .mac)
     let shown = VisitMacs(
       name: "Desk",
-      ownName: "isswork",
+      ownName: "Office",
       icon: .macMini,
       thisDevice: "Home",
       thisDeviceIcon: .macPro,

@@ -348,7 +348,7 @@ struct HomeList<Live: View>: View {
     NavigationStack {
       HomeList(
         home: PreviewStates.home(PreviewStates.homeMacs),
-        chosen: .mac("isswork"),
+        chosen: .mac("Office"),
         oneColumn: false,
         inSight: true,
         live: EmptyView()

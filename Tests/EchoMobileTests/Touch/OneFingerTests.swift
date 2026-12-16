@@ -114,6 +114,18 @@ struct OneFingerTests {
     #expect(finger.lifted(sample(23.2, 0, at: 260), cancelled: false) == [.ended])
   }
 
+  @Test("a finger that went past the slack and came back within it never taps, and never presses")
+  func outAndBackNeverTaps() {
+    var finger = landed(.free)
+    _ = finger.moved([sample(12, 0, at: 16), sample(0, 0, at: 33)])
+    #expect(finger.lifted(sample(0, 0, at: 80), cancelled: false) == [.withdraw])
+    var resting = landed(.free)
+    _ = resting.moved([sample(12, 0, at: 16), sample(0, 0, at: 33)])
+    #expect(resting.deadline == OneFinger.settle)
+    #expect(resting.woke(at: OneFinger.holdTime) == [.moveBegan(.zero)])
+    #expect(resting.lifted(sample(0, 0, at: 500), cancelled: false) == [.ended])
+  }
+
   private func landed(_ role: OneFinger.Role) -> OneFinger {
     var finger = OneFinger()
     finger.landed(sample(0, 0, at: 0), as: role)

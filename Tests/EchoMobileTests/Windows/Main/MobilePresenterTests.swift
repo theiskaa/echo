@@ -471,18 +471,18 @@ struct MobilePresenterTests {
 
   @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")
   func groupedByWhere() {
-    let isswork = ListedMac(
+    let office = ListedMac(
       id: "100.64.0.2",
-      name: "isswork",
+      name: "Office",
       address: "100.64.0.2",
       online: true,
       sharing: true,
       otherKey: false
     )
-    let both = PageFacts(here: .iPhone, routes: [studio.id: .network, isswork.id: .tailnet])
-    let tailnetOnly = PageFacts(here: .iPhone, routes: [isswork.id: .tailnet])
-    guard case .add(let found) = state([studio, isswork], chosen: .add, facts: both).stage,
-      case .add(let away) = state([isswork], chosen: .add, facts: tailnetOnly).stage
+    let both = PageFacts(here: .iPhone, routes: [studio.id: .network, office.id: .tailnet])
+    let tailnetOnly = PageFacts(here: .iPhone, routes: [office.id: .tailnet])
+    guard case .add(let found) = state([studio, office], chosen: .add, facts: both).stage,
+      case .add(let away) = state([office], chosen: .add, facts: tailnetOnly).stage
     else {
       Issue.record("the add page didn't show")
       return

@@ -119,7 +119,7 @@ struct MainPresenterTests {
   private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
       ChromeFacts(
-        macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+        macs: VisitMacs(own: "Office", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
         phase: phase,
         mode: mode,
         scale: .fit,
@@ -137,7 +137,7 @@ struct MainPresenterTests {
   }
 
   private func picture() -> Watching {
-    var watching = Watching(name: "isswork")
+    var watching = Watching(name: "Office")
     watching.display = DisplayInfo(
       id: 1,
       name: "D",
@@ -160,8 +160,8 @@ struct MainPresenterTests {
       ended = true
     }
     return VisitShown(
-      address: "isswork",
-      choiceID: "isswork",
+      address: "Office",
+      choiceID: "Office",
       serial: 1,
       chrome: chrome,
       letIn: phase == nil || ended,
@@ -183,10 +183,10 @@ struct MainPresenterTests {
   @Test("in full screen the full-screen button says it leaves full screen, with the symbol that does")
   func fullScreen() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    let windowed = state(macs: [listed("isswork")], visiting: "isswork", visit: shown(onStage: true), session: session)
+    let windowed = state(macs: [listed("Office")], visiting: "Office", visit: shown(onStage: true), session: session)
     _ = session.fullScreen.enter(from: .zero, within: nil, screen: 1, barStays: false)
     session.fullScreen.land(isFullScreen: true, band: .zero)
-    let full = state(macs: [listed("isswork")], visiting: "isswork", visit: shown(onStage: true), session: session)
+    let full = state(macs: [listed("Office")], visiting: "Office", visit: shown(onStage: true), session: session)
     #expect(windowed.header.controls?.fullScreen == ViewerWords.fullScreen)
     #expect(full.header.controls?.fullScreen == ViewerWords.exitFullScreen)
     #expect(full.header.controls?.fullScreenSymbol != windowed.header.controls?.fullScreenSymbol)
@@ -194,15 +194,15 @@ struct MainPresenterTests {
 
   @Test("the Mac being opened keeps its page, with Open greyed out until connecting shows")
   func opening() {
-    let shown = state(macs: [listed("isswork")], opening: "isswork")
+    let shown = state(macs: [listed("Office")], opening: "Office")
     #expect(page(shown)?.canOpen == false)
     #expect(shown.header.status == MacWords.connecting)
   }
 
   @Test("the Mac open here says Show, and its header says it is open here")
   func visiting() {
-    let shown = state(macs: [listed("isswork")], visiting: "isswork")
-    #expect(page(shown)?.open == MacWords.show("isswork"))
+    let shown = state(macs: [listed("Office")], visiting: "Office")
+    #expect(page(shown)?.open == MacWords.show("Office"))
     #expect(page(shown)?.canOpen == true)
     #expect(shown.header.status == MacWords.openHere)
     #expect(shown.header.dot == .acting)
@@ -210,34 +210,34 @@ struct MainPresenterTests {
 
   @Test("while another Mac is open here, a Mac's page says Switch, as its row does")
   func switching() {
-    let shown = state(macs: [listed("isswork"), listed("Studio")], visiting: "Studio")
+    let shown = state(macs: [listed("Office"), listed("Studio")], visiting: "Studio")
     #expect(page(shown)?.open == MacWords.switchTo)
     #expect(shown.sidebar.macs.first?.open == MacWords.switchTo)
   }
 
   @Test("a Mac not yet paired says opening it asks")
   func notPaired() {
-    let shown = state(macs: [listed("isswork")], unpaired: ["isswork"])
+    let shown = state(macs: [listed("Office")], unpaired: ["Office"])
     guard case .mac(let page) = shown.stage else {
       Issue.record("no Mac's page")
       return
     }
     #expect(page.canOpen)
     #expect(page.badge?.tone == .ready)
-    #expect(page.note == MacWords.asksToAllow("isswork", here: .mac))
-    #expect(shown.header.name == "isswork")
+    #expect(page.note == MacWords.asksToAllow("Office", here: .mac))
+    #expect(shown.header.name == "Office")
     #expect(shown.header.dot == .live)
   }
 
   @Test("a Mac not yet paired found on Tailscale says Allow is clicked there, as it may be far from this one")
   func notPairedOnTailscale() {
-    let shown = state(macs: [listed("isswork")], unpaired: ["isswork"], routes: ["isswork": .tailnet])
+    let shown = state(macs: [listed("Office")], unpaired: ["Office"], routes: ["Office": .tailnet])
     guard case .mac(let page) = shown.stage else {
       Issue.record("no Mac's page")
       return
     }
     #expect(page.canOpen)
-    #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
+    #expect(page.note == "Opening it asks Office to allow this Mac. Click Allow on Office when you're there.")
   }
 
   @Test("with no Macs the card says what to do on the other Mac, and Look Again waits while a look runs")
@@ -262,10 +262,10 @@ struct MainPresenterTests {
   @Test("someone using this Mac shows under it with Stop")
   func person() {
     var host = HostState()
-    host.viewer = "isswork"
+    host.viewer = "Office"
     host.viewerMayControl = true
     let person = state(host: host).sidebar.thisMac.person
-    #expect(person?.name == "isswork")
+    #expect(person?.name == "Office")
     #expect(person?.stop == MenuWords.stop)
   }
 
@@ -282,15 +282,15 @@ struct MainPresenterTests {
 
   @Test("the sidebar is away from a visit's first picture until the visit ends, and the card is dark only meanwhile")
   func onStage() {
-    let macs = [listed("isswork"), listed("Studio")]
-    let connecting = state(macs: macs, visiting: "isswork", visit: shown(.connecting, onStage: false))
+    let macs = [listed("Office"), listed("Studio")]
+    let connecting = state(macs: macs, visiting: "Office", visit: shown(.connecting, onStage: false))
     #expect(connecting.sidebar.mode == .shown)
     #expect(!connecting.isOnStage)
     if case .connecting = connecting.stage {
     } else {
       Issue.record("connecting doesn't show its page")
     }
-    let picture = state(macs: macs, visiting: "isswork", visit: shown(onStage: true))
+    let picture = state(macs: macs, visiting: "Office", visit: shown(onStage: true))
     #expect(picture.sidebar.mode == .hidden)
     #expect(picture.isOnStage)
     #expect(picture.stage == .picture)
@@ -308,14 +308,14 @@ struct MainPresenterTests {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .mac(choiceID: "Studio")
     let shown = state(
-      macs: [listed("isswork"), listed("Studio")],
-      visiting: "isswork",
+      macs: [listed("Office"), listed("Studio")],
+      visiting: "Office",
       visit: shown(.connected(watching), onStage: true),
       session: session
     )
     #expect(shown.sidebar.mode == .hidden)
     #expect(shown.isOnStage)
-    #expect(shown.sidebar.selected == .mac("isswork"))
+    #expect(shown.sidebar.selected == .mac("Office"))
     if case .message = shown.stage {
     } else {
       Issue.record("a locked Mac shows no message")
@@ -325,7 +325,7 @@ struct MainPresenterTests {
   @Test("the Mac open here says what the header says, with the blue dot")
   func openHere() {
     let visit = shown(onStage: true)
-    let shown = state(macs: [listed("isswork")], visiting: "isswork", visit: visit)
+    let shown = state(macs: [listed("Office")], visiting: "Office", visit: visit)
     #expect(shown.sidebar.macs.first?.detail == shown.header.status)
     #expect(shown.sidebar.macs.first?.dot == .open)
   }
@@ -333,7 +333,7 @@ struct MainPresenterTests {
   @Test("the page stays up, being opened, until connecting has lasted long enough to show")
   func quickConnect() {
     let visit = shown(.connecting, onStage: false, connectingShown: false)
-    let quick = state(macs: [listed("isswork")], visiting: "isswork", visit: visit)
+    let quick = state(macs: [listed("Office")], visiting: "Office", visit: visit)
     #expect(page(quick)?.canOpen == false)
     #expect(quick.header.status == quick.sidebar.macs.first?.detail)
   }
@@ -342,9 +342,9 @@ struct MainPresenterTests {
   func prompt() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
-    let macs = [listed("isswork"), listed("Studio")]
-    let asked = state(macs: macs, visiting: "isswork", visit: shown(onStage: true), session: session)
-    #expect(asked.prompt?.title == MainWords.leave("isswork", for: "Studio"))
+    let macs = [listed("Office"), listed("Studio")]
+    let asked = state(macs: macs, visiting: "Office", visit: shown(onStage: true), session: session)
+    #expect(asked.prompt?.title == MainWords.leave("Office", for: "Studio"))
     let ended = state(macs: macs, visit: shown(.ended(.stopped), onStage: false), session: session)
     #expect(ended.prompt == nil)
   }
@@ -355,7 +355,7 @@ struct MainPresenterTests {
     looks.keep(MacLook(name: "Desk"), for: "Studio")
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .mac(choiceID: "Studio")
-    let page = state(macs: [listed("isswork"), listed("Studio")], looks: looks, session: session)
+    let page = state(macs: [listed("Office"), listed("Studio")], looks: looks, session: session)
     #expect(page.header.name == "Desk")
     guard case .mac(let macPage) = page.stage else {
       Issue.record("no Mac's page")
@@ -364,9 +364,9 @@ struct MainPresenterTests {
     #expect(macPage.name == "Desk")
     #expect(macPage.open == MacWords.open("Desk"))
     session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
-    let macs = [listed("isswork"), listed("Studio")]
-    let asked = state(macs: macs, visiting: "isswork", visit: shown(onStage: true), looks: looks, session: session)
-    #expect(asked.prompt?.title == MainWords.leave("isswork", for: "Desk"))
+    let macs = [listed("Office"), listed("Studio")]
+    let asked = state(macs: macs, visiting: "Office", visit: shown(onStage: true), looks: looks, session: session)
+    #expect(asked.prompt?.title == MainWords.leave("Office", for: "Desk"))
   }
 
   @Test("this Mac's row shows the name and icon chosen for it")
@@ -382,17 +382,17 @@ struct MainPresenterTests {
   func promptOfItsVisit() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.switching = SwitchAsk(choiceID: "Studio", visit: 0)
-    let macs = [listed("isswork"), listed("Studio")]
-    #expect(state(macs: macs, visiting: "isswork", visit: shown(onStage: true), session: session).prompt == nil)
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true), session: session).prompt == nil)
   }
 
   @Test("the Mac open here keeps its row, its page and its dot when a look finds it at another address")
   func visitMoved() throws {
     let key = KeyHash(bytes: Data(repeating: 7, count: 32))
-    let moved = listed("isswork", at: "isswork.local", key: key)
+    let moved = listed("Office", at: "office.local", key: key)
     let before = shown(onStage: true)
     let visit = VisitShown(
-      address: "isswork.ts.net",
+      address: "office.ts.net",
       choiceID: moved.choiceID,
       serial: before.serial,
       chrome: before.chrome,
@@ -401,8 +401,8 @@ struct MainPresenterTests {
       onStage: true,
       pulse: 0
     )
-    let shown = state(macs: [listed("Studio"), moved], visiting: "isswork.ts.net", visit: visit)
-    #expect(shown.sidebar.selected == .mac("isswork.local"))
+    let shown = state(macs: [listed("Studio"), moved], visiting: "office.ts.net", visit: visit)
+    #expect(shown.sidebar.selected == .mac("office.local"))
     #expect(shown.sidebar.macs.last?.dot == .open)
     #expect(shown.stage == .picture)
     let rows = shown.sidebar.macs
@@ -413,11 +413,11 @@ struct MainPresenterTests {
     #expect(rows.map(\.reach) == [.open, .open])
   }
 
-  // The sidebar's rows as the visit to isswork at `address`, known by `choiceID`, marks them, with the Mac chosen.
+  // The sidebar's rows as the visit to Office at `address`, known by `choiceID`, marks them, with the Mac chosen.
   private func marked(
     _ macs: [ListedMac],
     phase: VisitPhase? = nil,
-    address: String = "isswork.ts.net",
+    address: String = "office.ts.net",
     choiceID: String,
     looks: MacLooks = MacLooks()
   ) -> (selected: SidebarItem?, rows: [PanelMac]) {
@@ -439,19 +439,19 @@ struct MainPresenterTests {
   @Test("a visit marks its Mac's row when the Mac is newly paired, reconnecting, gone from the list or renamed")
   func visitMarksItsRow() throws {
     let key = KeyHash(bytes: Data(repeating: 7, count: 32))
-    let paired = listed("isswork", at: "isswork.ts.net", key: key)
-    let newly = marked([listed("Studio"), paired], choiceID: "isswork.ts.net")
-    #expect(newly.selected == .mac("isswork.ts.net"))
+    let paired = listed("Office", at: "office.ts.net", key: key)
+    let newly = marked([listed("Studio"), paired], choiceID: "office.ts.net")
+    #expect(newly.selected == .mac("office.ts.net"))
     #expect(newly.rows.map(\.dot) == [.live, .open])
     #expect(newly.rows.map(\.open) == [MacWords.switchTo, MacWords.show])
-    let moved = listed("isswork", at: "isswork.local", key: key)
+    let moved = listed("Office", at: "office.local", key: key)
     let reconnecting = marked([moved], phase: .reconnecting(picture()), choiceID: moved.choiceID)
-    #expect(reconnecting.selected == .mac("isswork.local"))
+    #expect(reconnecting.selected == .mac("office.local"))
     #expect(reconnecting.rows.map(\.detail) == [chrome(.reconnecting(picture())).status])
     #expect(reconnecting.rows.map(\.dot) == [.caution])
     #expect(reconnecting.rows.map(\.open) == [MacWords.switchTo])
     let gone = marked([listed("Studio")], choiceID: moved.choiceID)
-    #expect(gone.selected == .mac("isswork.ts.net"))
+    #expect(gone.selected == .mac("office.ts.net"))
     #expect(gone.rows.map(\.id) == ["Studio"])
     #expect(gone.rows.map(\.dot) == [.live])
     var looks = MacLooks()
@@ -467,28 +467,28 @@ struct MainPresenterTests {
     var controlled = picture()
     controlled.control = .allowed
     let visit = shown(.connected(controlled), onStage: true)
-    let hint = state(macs: [listed("isswork")], visiting: "isswork", visit: visit).hint
+    let hint = state(macs: [listed("Office")], visiting: "Office", visit: visit).hint
     #expect(hint?.words == ViewerWords.takesControl)
     #expect(hint?.keys == visit.chrome.controlNote.keys)
     let connecting = shown(.connecting, onStage: false)
-    #expect(state(macs: [listed("isswork")], visiting: "isswork", visit: connecting).hint == nil)
+    #expect(state(macs: [listed("Office")], visiting: "Office", visit: connecting).hint == nil)
   }
 
-  // isswork, opened from here at isswork.local and listed there.
-  private var openedIsswork: (mac: ListedMac, paired: [String: PairedMac]) {
-    let mac = listed("isswork", key: .sample("isswork"))
-    let paired = PairedMac(name: "isswork", address: "isswork.local", key: .sample("isswork"), mayConnectHere: false)
+  // Office, opened from here at office.local and listed there.
+  private var openedOffice: (mac: ListedMac, paired: [String: PairedMac]) {
+    let mac = listed("Office", key: .sample("Office"))
+    let paired = PairedMac(name: "Office", address: "office.local", key: .sample("Office"), mayConnectHere: false)
     return (mac, [mac.id: paired])
   }
 
   @Test("a Mac opened from here offers Forget… last on its page and in its row's menu, asking with Settings' words")
   func forgetOffered() throws {
-    let (mac, paired) = openedIsswork
+    let (mac, paired) = openedOffice
     let shown = state(macs: [mac, listed("Studio")], openedHere: paired)
     let forget = try #require(page(shown)?.forget)
     #expect(forget.title == MacWords.forgetAsking)
     #expect(forget.confirm == MacWords.forget)
-    #expect(forget.mac.forgetQuestion == MacWords.forgetQuestion("isswork"))
+    #expect(forget.mac.forgetQuestion == MacWords.forgetQuestion("Office"))
     #expect(forget.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
     #expect(forget.mac.forgetEvent == .forgetOpened(try #require(paired[mac.id]).rowID))
     #expect(shown.sidebar.forgets == [mac.id: forget])
@@ -496,17 +496,17 @@ struct MainPresenterTests {
 
   @Test("a Mac found but never opened from here offers no Forget…, on its page or in its row's menu")
   func forgetNotOffered() {
-    let shown = state(macs: [listed("isswork")], unpaired: ["isswork"])
+    let shown = state(macs: [listed("Office")], unpaired: ["Office"])
     #expect(page(shown)?.forget == nil)
     #expect(shown.sidebar.forgets.isEmpty)
   }
 
   @Test("forgetting the Mac open here says it is left first, and forgetting it once the visit ended does not")
   func forgetOpenMac() throws {
-    let (mac, paired) = openedIsswork
+    let (mac, paired) = openedOffice
     let open = facts(macs: [mac], openedHere: paired, visit: shown(onStage: true))
     let detail = try #require(MainPresenter.forget(mac, open)).mac.forgetDetail
-    #expect(detail == MainWords.leavesFirst("isswork", then: SettingsWords.forgetOpenedDetail))
+    #expect(detail == MainWords.leavesFirst("Office", then: SettingsWords.forgetOpenedDetail))
     let ended = facts(macs: [mac], openedHere: paired, visit: shown(.ended(.stopped), onStage: false))
     #expect(MainPresenter.forget(mac, ended)?.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
   }

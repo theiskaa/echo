@@ -4,7 +4,7 @@ import CoreGraphics
 nonisolated enum PadSign: Equatable {
   /// The drawn pointer is here now, in the picture's own points.
   case pointer(CGPoint)
-  /// The pointer goes under the finger, on the picture over the pad.
+  /// The pointer goes under the finger, on the picture over the pad in a roomy room.
   case place
   /// A tap clicked at the pointer, in the pad's corner or not.
   case clicked(CGPoint, corner: Bool)

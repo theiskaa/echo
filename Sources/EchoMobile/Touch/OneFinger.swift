@@ -3,8 +3,9 @@ import CoreGraphics
 /// One finger's stroke on Trackpad mode's pad, decided from its own samples rather than by gestures racing for it. The
 /// drawn pointer moves with the finger at once, as a preview, while the Mac waits: a finger that goes past ``slack``
 /// moves it for real, with all it went kept, as soon as its samples agree on a direction for ``quick``, or once
-/// ``settle`` passed, as a third finger's swipe may still come; one that lifts still within ``tapTime`` taps, its
-/// preview taken back; one that rests still for ``holdTime`` presses, the single hold. A finger that lands soon after a
+/// ``settle`` passed, as a third finger's swipe may still come, and never taps or presses after, even back within the
+/// slack; one that lifts still within ``tapTime`` taps, its preview taken back; one that rests still for ``holdTime``
+/// presses, the single hold. A finger that lands soon after a
 /// tap, armed for a drag, that rests still for ``rest`` is prepared instead: nothing moves or goes until it moves past
 /// ``commitDistance``, which commits the drag, and a still lift within ``tapTime`` is the tap's double click. A finger
 /// returning to a drag's grace never presses on its own. Once it moves the pointer for real, a finger that rests holds
@@ -86,6 +87,8 @@ nonisolated struct OneFinger {
   private var travel = CGPoint.zero
   private var speed: CGFloat = .zero
   private var previewed = false
+  // Whether the finger went past the slack in the stroke, which it can't take back by coming back within it.
+  private var strayed = false
   private var rest = FingerRest()
 
   /// The widest a resting finger wobbled in the stroke, in points on the glass, for a debug build's log.
@@ -104,7 +107,7 @@ nonisolated struct OneFinger {
     guard stage == .deciding else {
       return nil
     }
-    if Self.length(travel) > Self.slack {
+    if strayed {
       return landed + Self.settle
     }
     switch role {
@@ -148,7 +151,7 @@ nonisolated struct OneFinger {
     case .deciding where cancelled:
       steps += previewed ? [.withdraw] : []
     case .deciding:
-      let still = Self.length(travel) <= Self.slack && sample.time - landed < Self.tapTime
+      let still = !strayed && sample.time - landed < Self.tapTime
       if still {
         steps += (previewed ? [.withdraw] : []) + [.tap]
       } else if travel != .zero {
@@ -191,7 +194,7 @@ nonisolated struct OneFinger {
       return []
     }
     let elapsed = time - landed
-    if Self.length(travel) > Self.slack {
+    if strayed {
       return elapsed >= Self.settle ? begin() : []
     }
     switch role {
@@ -223,6 +226,7 @@ nonisolated struct OneFinger {
       return []
     }
     travel = CGPoint(x: travel.x + step.x, y: travel.y + step.y)
+    strayed = strayed || Self.length(travel) > Self.slack
     let motion = Motion(travel: step, speed: speed, time: sample.time)
     switch stage {
     case .deciding:

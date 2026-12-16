@@ -53,7 +53,7 @@ struct MobileMainStateTests {
   func chosenRow() throws {
     let list = try #require(PreviewStates.mobileMains.first { $0.name == "home-few" }?.state)
     #expect(list.chosenRow(oneColumn: true) == nil)
-    #expect(list.chosenRow(oneColumn: false) == .mac("isswork"))
+    #expect(list.chosenRow(oneColumn: false) == .mac("Office"))
   }
 
   @Test("control is in sight only while the picture in sight is controlled")

@@ -81,9 +81,9 @@ struct Sample: Sendable, CustomTestStringConvertible {
       let ipv6 = try #require(
         TailnetRoute(.ipv6, bytes: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0x56, 0x78])
       )
-      let isswork = try #require(TailnetMac(name: "isswork", route: ipv4))
+      let office = try #require(TailnetMac(name: "Office", route: ipv4))
       let studio = try #require(TailnetMac(name: "studio-2", route: ipv6))
-      return ControlMessage.tailnetMacs(TailnetMacs(firstOf: [isswork, studio]))
+      return ControlMessage.tailnetMacs(TailnetMacs(firstOf: [office, studio]))
     },
     Sample("control-key-repeat-pace") {
       ControlMessage.keyRepeatPace(

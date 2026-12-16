@@ -9,7 +9,7 @@
 
     static var nameFieldTyped: NameFieldState {
       var field = nameField
-      field.label = "isswork will see this \(SampleDevice.current.name) as"
+      field.label = "Office will see this \(SampleDevice.current.name) as"
       field.text = "Maya's \(SampleDevice.current.name)"
       return field
     }
@@ -63,7 +63,7 @@
 
     static var addMacTyped: AddMacPageState {
       var page = addMacNone
-      page.typed = "isswork.example.ts.net"
+      page.typed = "office.example.ts.net"
       page.canPairTyped = true
       return page
     }

@@ -198,9 +198,9 @@ extension StageInput {
     send(pointer.move(to: point, in: picture))
   }
 
-  /// A finger on the picture in Trackpad mode, where a pad stands under it, puts the pointer under it and clicks
-  /// nothing: the eye aims, and the pad refines and clicks; the clicks' row starts over. It is felt once in the stroke,
-  /// not as the finger moves on.
+  /// A finger on the picture in Trackpad mode, where a pad stands under it in a roomy room, puts the pointer under it
+  /// and clicks nothing: the eye aims, and the pad refines and clicks; the clicks' row starts over. It is felt once in
+  /// the stroke, not as the finger moves on.
   ///
   /// - Parameters:
   ///   - point: Where the finger is, in the picture's own points.

@@ -35,9 +35,9 @@ struct KeptTailnetsTests {
     var kept = KeptTailnets()
     let day: TimeInterval = 24 * 60 * 60
     let came = Date(timeIntervalSinceReferenceDate: 0)
-    kept.heard([try mac("isswork", 2)], from: KeyHash.sample("Work"), at: came)
+    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: came)
     let later = kept.macs(at: came.addingTimeInterval(13 * day))
-    #expect(later.map(\.name) == ["isswork"])
+    #expect(later.map(\.name) == ["Office"])
     #expect(kept.macs(at: came.addingTimeInterval(14 * day)).isEmpty)
     #expect(kept.line(at: came.addingTimeInterval(14 * day)) == "none")
   }
@@ -48,7 +48,7 @@ struct KeptTailnetsTests {
     let day: TimeInterval = 24 * 60 * 60
     let came = Date(timeIntervalSinceReferenceDate: 0)
     let work = KeyHash.sample("Work")
-    kept.heard([try mac("isswork", 2)], from: work, at: came)
+    kept.heard([try mac("Office", 2)], from: work, at: came)
     kept.heard([try mac("desk", 3)], from: KeyHash.sample("Studio"), at: came.addingTimeInterval(13 * day))
     kept.keep(only: [work, KeyHash.sample("Studio")], at: came.addingTimeInterval(14 * day))
     let encoder = JSONEncoder()
@@ -61,7 +61,7 @@ struct KeptTailnetsTests {
   @Test("a list said to come later than now, as from a clock set back, is taken as come now, and still ends")
   func futureIsNow() throws {
     let stored = """
-      {"lists":{"a2V5":{"heard":1e300,"macs":[{"name":"isswork","address":"100.64.0.2"}]}}}
+      {"lists":{"a2V5":{"heard":1e300,"macs":[{"name":"Office","address":"100.64.0.2"}]}}}
       """
     let decoder = JSONDecoder()
     var kept = try decoder.decode(KeptTailnets.self, from: Data(stored.utf8))
@@ -70,14 +70,14 @@ struct KeptTailnetsTests {
     #expect(kept.line(at: now) == "1 from 1 Mac, the newest 0 min ago")
     kept.keep(only: [KeyHash(bytes: Data("key".utf8))], at: now)
     let later = kept.macs(at: now.addingTimeInterval(13 * day))
-    #expect(later.map(\.name) == ["isswork"])
+    #expect(later.map(\.name) == ["Office"])
     #expect(kept.macs(at: now.addingTimeInterval(14 * day)).isEmpty)
   }
 
   @Test("a kept Mac never says it is online, as its list may be days old")
   func neverOnline() throws {
     var kept = KeptTailnets()
-    kept.heard([try mac("isswork", 2)], from: KeyHash.sample("Work"), at: .now)
+    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: .now)
     let macs = kept.macs(at: .now)
     #expect(macs.map(\.online) == [nil])
   }
@@ -86,7 +86,7 @@ struct KeptTailnetsTests {
   func heldToTailscale() throws {
     let stored = """
       {"lists":{"a2V5":{"heard":0,"macs":[
-        {"name":"isswork","address":"100.64.0.2"},
+        {"name":"Office","address":"100.64.0.2"},
         {"name":"printer","address":"192.168.1.20"},
         {"name":"far","address":"8.8.8.8"},
         {"name":"bad name","address":"100.64.0.3"},
@@ -97,14 +97,14 @@ struct KeptTailnetsTests {
     let decoder = JSONDecoder()
     let kept = try decoder.decode(KeptTailnets.self, from: Data(stored.utf8))
     let macs = kept.macs(at: Date(timeIntervalSinceReferenceDate: 0))
-    #expect(macs.map(\.name) == ["isswork", "studio"])
+    #expect(macs.map(\.name) == ["Office", "studio"])
   }
 
   @Test("the log's line counts and says how old, never a name or an address")
   func lineHasNoNames() throws {
     var kept = KeptTailnets()
     #expect(kept.line(at: .now) == "none")
-    kept.heard([try mac("isswork", 2)], from: KeyHash.sample("Work"), at: Date(timeIntervalSinceReferenceDate: 0))
+    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: Date(timeIntervalSinceReferenceDate: 0))
     let line = kept.line(at: Date(timeIntervalSinceReferenceDate: 720))
     #expect(line == "1 from 1 Mac, the newest 12 min ago")
   }
