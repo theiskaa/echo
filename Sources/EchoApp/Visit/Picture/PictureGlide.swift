@@ -8,6 +8,7 @@ final class PictureGlide: NSObject {
   private weak var view: NSView?
   private let isOn: () -> Bool
   private let moved: (CGPoint) -> Void
+  private let gliding: (Bool) -> Void
   private var edge = EdgeGlide()
   private var link: CADisplayLink?
   // Where the pointer last was, in the window: still while the picture glides under it, so its place on the picture
@@ -20,10 +21,17 @@ final class PictureGlide: NSObject {
   ///   - view: The picture's view, in its scroll view.
   ///   - isOn: Whether the picture may glide now: at 100%, while controlling.
   ///   - moved: Called with the pointer's place in the view, as the picture moved under it.
-  init(view: NSView, isOn: @escaping () -> Bool, moved: @escaping (CGPoint) -> Void) {
+  ///   - gliding: Called as a glide starts, with true, and as it stops, with false.
+  init(
+    view: NSView,
+    isOn: @escaping () -> Bool,
+    moved: @escaping (CGPoint) -> Void,
+    gliding: @escaping (Bool) -> Void
+  ) {
     self.view = view
     self.isOn = isOn
     self.moved = moved
+    self.gliding = gliding
   }
 
   /// The pointer moved: the picture glides while it is near the visible part's edge, and stops once it isn't.
@@ -42,13 +50,18 @@ final class PictureGlide: NSObject {
     } else if link == nil {
       link = view.displayLink(target: self, selector: #selector(step))
       link?.add(to: .main, forMode: .common)
+      gliding(true)
     }
   }
 
-  /// Stops the glide.
+  /// Stops the glide, if one is under way.
   func stop() {
-    link?.invalidate()
-    link = nil
+    guard let link else {
+      return
+    }
+    link.invalidate()
+    self.link = nil
+    gliding(false)
   }
 
   @objc private func step(_ link: CADisplayLink) {

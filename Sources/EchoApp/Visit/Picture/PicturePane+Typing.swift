@@ -63,6 +63,15 @@ extension PicturePane {
     picture.onHandMove = { [weak self] in
       self?.handMoved()
     }
+    // A glide moves what shows as a hand does: the other Mac is asked as ``MoveAsk`` says, and for what shows once it
+    // stops.
+    picture.onGlide = { [weak self] gliding in
+      if gliding {
+        self?.zooms.handMoves = true
+      } else {
+        self?.viewRests()
+      }
+    }
     picture.onScrollThere = { [weak self] in
       self?.caretScroll.stop()
       self?.typing.scrolledThere()

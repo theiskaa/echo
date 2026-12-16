@@ -116,6 +116,26 @@ extension PicturePaneZoomTests {
     #expect(told.count == before + 2)
   }
 
+  @Test("a glide at the edge asks only where what shows leaves what is drawn, and again where it stops")
+  func glideAsksOnce() async throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.show(scale: .actual)
+    let region = try #require(told.last?.region)
+    let started = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: region)
+    #expect(await pane.started(started))
+    let before = told.count
+    pane.picture.onGlide(true)
+    var shown = pane.picture.visibleRect
+    for _ in 0..<4 {
+      shown.origin.x += shown.width / 2
+      pane.picture.scrollToVisible(shown)
+    }
+    #expect(told.count == before + 1)
+    pane.picture.onGlide(false)
+    #expect(told.count == before + 2)
+  }
+
   @Test("a zoom the room's Fit grows past comes to Fit, and the visit is told")
   func roomTellsZoom() throws {
     let pane = pane()

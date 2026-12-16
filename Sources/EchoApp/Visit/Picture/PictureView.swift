@@ -22,6 +22,8 @@ final class PictureView: NSView {
   var onClick: (CGPoint) -> Void = { _ in }
   /// Told as the person moves what shows themselves, as the picture glides with the pointer at its edge.
   var onHandMove: () -> Void = {}
+  /// Told as the picture starts gliding with the pointer at its edge, with true, and as it stops, with false.
+  var onGlide: (Bool) -> Void = { _ in }
   /// Told as the person's wheel or trackpad moves to scroll the other Mac, while input goes there.
   var onScrollThere: () -> Void = {}
   /// Receives each step of a pinch on the trackpad over the picture, which zooms it here and never goes to the other
@@ -96,6 +98,8 @@ final class PictureView: NSView {
   } moved: { [weak self] in
     self?.onHandMove()
     self?.sendPointer(at: $0)
+  } gliding: { [weak self] in
+    self?.onGlide($0)
   }
   // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
   private var shortcutPress = ShortcutPress()
