@@ -22,8 +22,6 @@ public actor HostService {
     let end: AsyncStream<Closing>.Continuation
     // Whether the viewer may hear this Mac, withdrawn the moment its session is to end.
     let soundGrant: SoundGrant
-    // Ends once the session, and every one before it, has let go of everything it held.
-    let letGo: LettingGo
     // Finishes once the session has ended and its picture is stopped or kept.
     let done: AsyncStream<Void>
   }
@@ -116,6 +114,8 @@ public actor HostService {
   // then, is turned away before its session.
   nonisolated let revocations = Revocations()
   var current: Current?
+  // The letting go of the last session seated, which the next one waits for even once no session runs between them.
+  var lastLettingGo: LettingGo?
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false

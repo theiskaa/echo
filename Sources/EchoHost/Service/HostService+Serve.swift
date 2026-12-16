@@ -185,7 +185,8 @@ extension HostService {
     }
     end(closing ?? .goodbye)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    let lettingGo = LettingGo(after: previous?.letGo)
+    let lettingGo = LettingGo(after: lastLettingGo)
+    lastLettingGo = lettingGo
     let (done, finished) = AsyncStream<Void>.makeStream()
     // A paired viewer may hear the Mac as the person here answered for it, and they are asked once it asks if they
     // haven't; one let in once never may.
@@ -208,7 +209,6 @@ extension HostService {
       showingPointer: showingPointer,
       end: end,
       soundGrant: soundGrant,
-      letGo: lettingGo,
       done: done
     )
     // Said at once, so no one hears of the viewer before what it may do.
@@ -273,9 +273,7 @@ extension HostService {
     let (paired, asksBefore) = (seat.paired, seat.asksBefore)
     return HostSession.Ties(
       ended: seat.ended,
-      after: seat.previous
-        .map(\.letGo)
-        .map { letGo in { @Sendable in await letGo.all.wait() } },
+      after: seat.lettingGo.before.map { before in { @Sendable in await before.wait() } },
       retire: { [weak self] capturing in
         guard let self else {
           await capturing.finish()
