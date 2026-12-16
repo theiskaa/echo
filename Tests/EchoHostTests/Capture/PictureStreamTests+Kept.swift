@@ -41,6 +41,41 @@ extension PictureStreamTests {
     await picture.finish()
   }
 
+  @Test(
+    "a viewport the last session showed that comes once the picture was kept starts nothing, and the next session's first frame is a key frame"
+  )
+  func lateViewportAfterKept() async throws {
+    let picture = picture()
+    let last = picture.attach()
+    var frames = last.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    await picture.hold()
+    let late = await Result { () async throws(HostError) in try await picture.start(for: viewport, by: last.number) }
+    try #require(late == .failure(.captureFailed))
+    let ends = picture.attach()
+    var next = ends.frames.makeAsyncIterator()
+    // Another viewport that runs on the same stream at the same size, so nothing but the session saying what it shows
+    // asks for a key frame.
+    _ = try await picture.start(for: Viewport(display: 1, width: 128, height: 96))
+    #expect(await next.next()?.isKey == true)
+    await picture.finish()
+  }
+
+  @Test("a cap heard through a session whose frames are gone never holds back a later one, whatever took their place")
+  func capFromAGoneSession() async throws {
+    let picture = picture()
+    let gone = picture.attach().number
+    _ = try await picture.start(for: viewport)
+    await picture.hold()
+    // Two sessions on: the first one's frames are gone, and the last one's may sit where they were.
+    _ = picture.attach()
+    _ = picture.attach()
+    await picture.handle(.cap(.fifteen, from: gone))
+    #expect(await picture.capGap == nil)
+    await picture.finish()
+  }
+
   @Test("a cap the last session heard, dealt with after the picture was kept, never holds back the next session")
   func capAfterKept() async throws {
     let picture = picture()
@@ -48,11 +83,11 @@ extension PictureStreamTests {
     _ = try await picture.start(for: viewport)
     await picture.hold()
     let ends = picture.attach()
-    await picture.handle(.cap(.thirty, from: ObjectIdentifier(ends.frames)))
-    await picture.handle(.cap(.fifteen, from: ObjectIdentifier(last.frames)))
+    await picture.handle(.cap(.thirty, from: ends.number))
+    await picture.handle(.cap(.fifteen, from: last.number))
     #expect(await picture.capGap == 1_000_000_000 / 30)
-    await picture.handle(.cap(.sixty, from: ObjectIdentifier(ends.frames)))
-    await picture.handle(.cap(.fifteen, from: ObjectIdentifier(last.frames)))
+    await picture.handle(.cap(.sixty, from: ends.number))
+    await picture.handle(.cap(.fifteen, from: last.number))
     #expect(await picture.capGap == nil)
     await picture.finish()
   }

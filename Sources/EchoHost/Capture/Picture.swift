@@ -13,14 +13,18 @@ actor Picture {
     let display: Listing.Display
   }
 
-  // The ends the session using the picture reads its frames and the problems it is told about from: new ones for each
-  // session it is handed over to warm.
-  private let outputs = Mutex<
-    (
-      frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>.Continuation,
-      restarts: AsyncStream<Void>.Continuation
-    )?
-  >(nil)
+  // The ends one session using the picture reads its frames and the problems it is told about from, numbered in the
+  // order sessions attached, so nothing a session since gone asked is taken for the next one's.
+  private struct Ends {
+    let frames: FrameQueue<EncodedFrame>
+    let notices: AsyncStream<Notice>.Continuation
+    let restarts: AsyncStream<Void>.Continuation
+    let number: UInt64
+  }
+
+  // The ends of the session using the picture: new ones for each session it is handed over to warm; and how many
+  // sessions attached so far.
+  private let outputs = Mutex<(ends: Ends?, attached: UInt64)>((nil, 0))
   // What the session tells of the link and the viewer, handed over in order by the task that listens.
   private let events: AsyncStream<Event>
   private let send: AsyncStream<Event>.Continuation
@@ -61,10 +65,10 @@ actor Picture {
 
   /// Ends for the session that uses the picture from now: its first, or the one a kept picture goes to.
   ///
-  /// - Returns: Encoded frames, in order, problems the viewer is told about, and an element whenever the picture,
-  ///   stopped by itself, may run again.
+  /// - Returns: Encoded frames, in order, problems the viewer is told about, an element whenever the picture, stopped
+  ///   by itself, may run again, and the session's number, which what it asks of the picture goes by.
   nonisolated func attach() -> (
-    frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
+    frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>, number: UInt64
   ) {
     // A frame the session passed on to the link wakes the picture, which makes none while one is outstanding.
     let frames = FrameQueue<EncodedFrame>(
@@ -73,19 +77,22 @@ actor Picture {
     )
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (restarts, restart) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let last = outputs.withLock { outputs in
-      defer { outputs = (frames, notify, restart) }
-      return outputs
+    let (last, number) = outputs.withLock { outputs in
+      let last = outputs.ends
+      outputs.attached += 1
+      outputs.ends = Ends(frames: frames, notices: notify, restarts: restart, number: outputs.attached)
+      return (last, outputs.attached)
     }
     last?.frames.finish()
     last?.notices.finish()
     last?.restarts.finish()
-    return (frames, notices, restarts)
+    return (frames, notices, restarts, number)
   }
 
-  /// The session the picture's ends go to now, by its frames; nil while none, as once the picture was kept.
-  nonisolated var attached: ObjectIdentifier? {
-    outputs.withLock { $0.map { ObjectIdentifier($0.frames) } }
+  /// The session the picture's ends go to now, by the number ``attach()`` gave it; nil while none, as once the picture
+  /// was kept.
+  nonisolated var attached: UInt64? {
+    outputs.withLock { $0.ends?.number }
   }
 
   /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
@@ -120,19 +127,23 @@ actor Picture {
 
   // The session's ends finish: nothing more goes to it.
   private func detach() {
-    let last = outputs.withLock { $0.take() }
+    let last = outputs.withLock { $0.ends.take() }
     last?.frames.finish()
     last?.notices.finish()
     last?.restarts.finish()
   }
 
-  /// Starts the picture for what the viewer shows, replacing a running one; its first frame is a key frame.
+  /// Starts the picture for what the viewer shows, replacing a running one; its first frame is a key frame. Only the
+  /// session attached now starts it: one the picture was kept from since it asked starts nothing, so the picture stays
+  /// held for the session it goes to, whose first frame is a key frame.
   ///
-  /// - Parameter viewport: The display the viewer shows, and how many pixels it shows it in.
+  /// - Parameters:
+  ///   - viewport: The display the viewer shows, and how many pixels it shows it in.
+  ///   - session: The session that asks, by the number ``attach()`` gave it; nil for none.
   /// - Returns: The new stream.
   /// - Throws: ``HostError`` when it can't start.
-  func start(for viewport: Viewport) async throws(HostError) -> StreamStarted {
-    guard !life.isFinished else {
+  func start(for viewport: Viewport, by session: UInt64?) async throws(HostError) -> StreamStarted {
+    guard !life.isFinished, session == attached else {
       throw .captureFailed
     }
     listen()
@@ -485,7 +496,7 @@ actor Picture {
 
   /// Tells the session a picture that stopped itself may run again.
   func mayRestart() {
-    let restart = outputs.withLock { $0?.restarts }
+    let restart = outputs.withLock { $0.ends?.restarts }
     restart?.yield()
   }
 
@@ -493,13 +504,13 @@ actor Picture {
   ///
   /// - Parameter notice: The problem.
   func notify(_ notice: Notice) {
-    let notify = outputs.withLock { $0?.notices }
+    let notify = outputs.withLock { $0.ends?.notices }
     notify?.yield(notice)
   }
 
   /// How many encoded frames the session hasn't yet passed on to the link, waiting or being handed over.
   var leaving: Int {
-    outputs.withLock { $0?.frames.outstanding } ?? 0
+    outputs.withLock { $0.ends?.frames.outstanding } ?? 0
   }
 
   /// Hands a frame to the session. A key frame takes the place of frames still waiting for the link, which then never
@@ -507,7 +518,7 @@ actor Picture {
   ///
   /// - Parameter frame: The frame.
   func emit(_ frame: EncodedFrame) {
-    let output = outputs.withLock { $0?.frames }
+    let output = outputs.withLock { $0.ends?.frames }
     for left in output?.put(frame) ?? [] {
       line.schedule.superseded(left.id)
     }

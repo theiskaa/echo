@@ -16,19 +16,21 @@ extension Capturing {
   // The picture as one session uses it: its own streams, and its own watch on the displays.
   private static func live(
     _ picture: Picture,
-    streams: (frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>)
+    streams: (
+      frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>, number: UInt64
+    )
   ) -> Capturing {
     let watch = DisplayWatch()
     return Capturing(
       displays: { () async throws(HostError) in try await Screen.current().described },
-      start: { viewport async throws(HostError) in try await picture.start(for: viewport) },
+      start: { viewport async throws(HostError) in try await picture.start(for: viewport, by: streams.number) },
       acknowledged: { picture.hear(.acknowledged($0, at: $1)) },
       probed: { picture.hear(.probed($0, oneWay: $1, at: $2)) },
       dropped: { picture.hear(.dropped($0)) },
       blocked: { picture.hear(.blocked(at: $0)) },
       sideSent: { picture.hear(.sideSent($0, at: $1)) },
       keyFrame: { picture.hear(.keyFrame($0)) },
-      cap: { [frames = streams.frames] in picture.hear(.cap($0, from: ObjectIdentifier(frames))) },
+      cap: { picture.hear(.cap($0, from: streams.number)) },
       finish: {
         watch.stop()
         await picture.finish()
