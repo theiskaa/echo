@@ -6,7 +6,8 @@ import Foundation
 @testable import EchoHost
 
 extension Posting {
-  /// Input as a test of two sessions gives it: with no pointer shape read, no focus followed, and no action refused.
+  /// Input as a test of two sessions gives it: with no pointer shape read, no focus followed, and no action refused;
+  /// `finish` lets go of everything, and nothing is left to clean up after.
   init(
     post: @escaping @Sendable (InputMessage) -> Void,
     show: @escaping @Sendable (_ display: UInt32) -> Void,
@@ -36,7 +37,8 @@ extension Posting {
       look: { _ in },
       focuses: AsyncStream { $0.finish() },
       refusals: AsyncStream { $0.finish() },
-      finish: finish
+      release: finish,
+      finish: {}
     )
   }
 }

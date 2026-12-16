@@ -24,9 +24,8 @@ extension HostSession {
     var epoch: UInt32 = 0
   }
 
-  /// Owns the Mac's sound for the session's life. On each news of ``SoundGuard`` it acts on the newest of what stands:
-  /// a setup no longer admitted stops first, then an ask waiting for the person here is answered once they did, then
-  /// the newest ask not yet taken up is answered, then a ready that names the setup waiting starts its capture.
+  /// Owns the Mac's sound for the session's life. On each news of ``SoundGuard`` it acts on the newest of what stands,
+  /// in the order ``SoundDuty`` keeps.
   /// Nothing is made or captured until a viewer that may hear it asks, nothing runs while it doesn't, and everything
   /// stops as the session ends, however it ends. Answers go out through ``answerSound(_:)``, so a slow send never
   /// holds a stop up.
@@ -43,54 +42,41 @@ extension HostSession {
     wires.soundAnswers.finish()
   }
 
-  // Acts on the news until nothing more is owed: false once the session is ending.
+  // Acts on the news until nothing more is owed: false once the session is ending. The news is read afresh after
+  // each step, as anything may come while one waits.
   private func settle(_ owned: inout Owned, _ wires: Wires) async -> Bool {
     while true {
       let news = wires.soundGuard.news
-      guard !news.ended else {
+      let served = owned.served.map { SoundDuty.Served(request: $0.request, epoch: $0.epoch, started: $0.started) }
+      switch SoundDuty.next(news, served: served, asking: owned.asking, taken: owned.taken) {
+      case .end:
         return false
-      }
-      if let served = owned.served, !news.admits(served.request) || news.failed?.epoch == served.epoch {
+      case .wait:
+        return true
+      case .stop(let answer):
         await stop(&owned.served, wires)
-        // A newer ask replaced it, and is answered itself; otherwise the viewer hears why it stopped.
-        if news.wanted?.request == served.request {
-          let failed = news.failed.flatMap { $0.epoch == served.epoch ? $0.answer : nil }
-          answer(served.request, failed ?? .stopped, wires)
+        if let answer, let served {
+          self.answer(served.request, answer, wires)
         }
-        continue
-      }
-      if let asking = owned.asking, news.wanted?.request != asking || news.leave != nil || !news.stands(asking) {
+      case .unask(let askedNoMore, let then):
         owned.asking = nil
-        if news.leave == nil {
+        if askedNoMore {
           await ties.soundGrant.askedNoMore()
         }
-        // Answered yes by the person here, it goes on; no, it is denied; ended meanwhile, as by a lock, it stops;
-        // replaced, the newer ask is answered itself.
-        if let wanted = news.wanted, wanted.request == asking {
-          if news.stands(asking) {
-            await consider(wanted, news, &owned, wires)
-          } else {
-            abandon(asking, as: news.leave == false ? .denied : .stopped, wires)
-          }
+        switch then {
+        case .consider(let wanted):
+          await consider(wanted, news, &owned, wires)
+        case .abandon(let request, let answer):
+          abandon(request, as: answer, wires)
+        case nil:
+          break
         }
-        continue
-      }
-      if let wanted = news.wanted, wanted.request > owned.taken {
-        guard wanted.profile == nil || news.locked != nil else {
-          // The ask waits for the lock to be read.
-          return true
-        }
+      case .take(let wanted):
         owned.taken = wanted.request
         await consider(wanted, news, &owned, wires)
-        continue
-      }
-      if let served = owned.served, !served.started, let ready = news.ready, ready.request == served.request,
-        ready.epoch == served.epoch
-      {
+      case .begin:
         await begin(&owned, wires)
-        continue
       }
-      return true
     }
   }
 

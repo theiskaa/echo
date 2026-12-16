@@ -18,20 +18,20 @@ extension ViewerSession {
     }
   }
 
-  // Dials a standby each time the silence check asks, one at a time; returns the first that takes over.
-  func standbys(_ standby: Standby, wanted: AsyncStream<Void>) async -> Link? {
+  // Dials a standby each time the silence check asks, one at a time; true once one takes over, held in ``inHand``.
+  func standbys(_ standby: Standby, wanted: AsyncStream<Void>) async -> Bool {
     for await _ in wanted where !Task.isCancelled {
       let dialled = await Result { () async throws(LinkError) in try await standby(StallRule.standbyLimit) }
-      if let next = takesOver(dialled) {
-        return next
+      if takesOver(dialled) {
+        return true
       }
     }
-    return nil
+    return false
   }
 
-  // A standby that connected takes over while the link is still silent, and is let go once the link answered again or
-  // the session is ending anyway.
-  private func takesOver(_ dialled: Result<Link, LinkError>) -> Link? {
+  // A standby that connected takes over while the link is still silent, held in ``inHand``, and is let go once the
+  // link answered again or the session is ending anyway.
+  private func takesOver(_ dialled: Result<Link, LinkError>) -> Bool {
     switch dialled {
     case .success(let next):
       let arrived = framesArrived.load(ordering: .relaxed)
@@ -41,7 +41,7 @@ extension ViewerSession {
           Log.viewing.notice("A standby connected after the link answered again, and is let go")
         }
         next.discard()
-        return nil
+        return false
       case .takesOver(let silentFor, let line):
         inHand = next
         let after = silentFor / .milliseconds(1)
@@ -49,12 +49,12 @@ extension ViewerSession {
         if let line {
           Log.viewing.notice("\(line, privacy: .public)")
         }
-        return next
+        return true
       }
     case .failure(let error):
       liveness.standbyFailed()
       Log.viewing.notice("A standby didn't connect: \(String(describing: error), privacy: .public)")
-      return nil
+      return false
     }
   }
 

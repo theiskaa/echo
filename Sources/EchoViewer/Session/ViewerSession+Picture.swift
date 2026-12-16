@@ -2,9 +2,9 @@ import EchoLink
 import EchoWire
 import Foundation
 
-// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats. A key
-// frame that arrives while frames wait to be decoded takes their place, so a decoder that fell behind catches up at
-// once.
+// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats and
+// the log, from the one record kept of it. A key frame that arrives while frames wait to be decoded takes their place,
+// so a decoder that fell behind catches up at once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
   // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it. Once the
@@ -21,7 +21,7 @@ extension ViewerSession {
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       framesArrived.add(1, ordering: .relaxed)
       let record = FrameRecord(frame, received: received)
-      measure.arrived(frame, at: received, bytes: record.bytes)
+      measure.arrived(record)
       if frame.flags.contains(.keyFrame) {
         skipping = false
       } else if skipping || FrameBacklog.full(decode.count) {
@@ -130,9 +130,9 @@ extension ViewerSession {
     if let offset = clocks.offset {
       let timing = FrameTiming(record, decoded: decoded, presented: presented, offset: offset)
       stats.add(timing)
-      let lines = measure.presented(record, timing)
+      measure.presented(timing)
       #if DEBUG
-        for line in lines {
+        for line in measure.lines(shown: record, timing) {
           Log.picture.notice("Measured: \(line, privacy: .public)")
         }
       #endif
@@ -176,25 +176,11 @@ extension ViewerSession {
     }
   }
 
-  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, nor says
-  // none drew, and input that lands at a place goes to the display it is of, once the start of its generation says
-  // which that is.
+  // A frame of this session reached the window, as ``Watching/drew(generation:)`` takes it in.
   func pictureDrawn(_ tag: PictureTag) {
-    let stream = watching?.stream
-    let display = stream?.generation == tag.generation ? stream?.display : nil
-    let unseen = watching?.cantDecode == true
-    watching?.pictureDrew()
-    let seen = unseen && watching?.cantDecode == false
-    guard
-      seen || watching?.pictureShown == false || watching?.drawnGeneration != tag.generation
-        || watching?.drawnDisplay != display
-    else {
-      return
+    if watching?.drew(generation: tag.generation) == true {
+      publish()
     }
-    watching?.pictureShown = true
-    watching?.drawnGeneration = tag.generation
-    watching?.drawnDisplay = display
-    publish()
   }
 
   // How many ticks go between two log lines of the sound playing: one every 5 s.

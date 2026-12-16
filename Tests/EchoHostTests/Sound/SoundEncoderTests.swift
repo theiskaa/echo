@@ -55,4 +55,28 @@ struct SoundEncoderTests {
     }
     #expect(made >= 2)
   }
+
+  @Test("a cutter made with the encoder sends the very bytes the encoder makes for each packet, in order")
+  func cutterSendsTheEncodersBytes() throws {
+    let profile = SoundProfile.local
+    let (frames, channels) = (profile.samplesPerPacket, profile.channels)
+    let tone = Self.tone(frames: frames * 8, channels: channels)
+    let direct = try #require(SoundEncoder(profile: profile))
+    let made = (0..<8)
+      .compactMap { packet in
+        let start = packet * frames * channels
+        return direct.encode(Array(tone[start..<(start + frames * channels)]))
+      }
+    let encoder = try #require(SoundEncoder(profile: profile))
+    var cutter = SoundCutter(channels: channels, frames: frames, codec: SoundCodec(encoder))
+    let sent = cutter.take(tone, at: 0)
+      .compactMap { chunk -> [UInt8]? in
+        guard case .sound(let opus, _) = chunk else {
+          return nil
+        }
+        return opus
+      }
+    #expect(!made.isEmpty)
+    #expect(sent == made)
+  }
 }

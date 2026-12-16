@@ -15,11 +15,8 @@ extension HostService {
     }
     // Once this Mac keeps too much no Mac is let in, whatever the answer.
     let allowed = allowed && !full.hasEnded
-    choices[waiting.number] = Choice(
-      control: control,
-      remember: remember,
-      revocations: waiting.revocations
-    )
+    let choice = Choice(control: control, remember: remember, revocations: waiting.revocations)
+    pending[waiting.number] = Pending(choice: choice)
     answer(allowed)
   }
 
@@ -100,7 +97,7 @@ extension HostService {
   // Saves the Mac as the person chose, unless a Forget of it began since they were asked, or one is under way, or this
   // Mac now keeps too much: asked as it is saved, so neither can come between. Then it isn't let in.
   func remember(_ viewer: String, key: KeyHash, _ number: Int) async throws(LinkError) {
-    guard let choice = choices[number], choice.remember else {
+    guard let choice = pending[number]?.choice, choice.remember else {
       return
     }
     let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
@@ -116,7 +113,7 @@ extension HostService {
     guard saved else {
       throw full.hasEnded ? .overfull : .declined(viewer)
     }
-    remembered.insert(number)
+    pending[number]?.saved = true
   }
 
   func ask(_ request: PairingRequest, _ number: Int, from key: KeyHash) async -> Bool {

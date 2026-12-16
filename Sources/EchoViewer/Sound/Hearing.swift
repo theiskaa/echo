@@ -7,13 +7,15 @@ import Synchronization
 /// committed, so nothing reaches the speaker before the person's ask is sure. The session's one datagram reader hands
 /// it each datagram, which is decoded there, and the speaker pulls decoded sound on its own clock, never waiting on a
 /// decoder or the queue: what waits to play has a lock of its own, held only to put sound in or take it out. A missing
-/// packet is given up ``reorderWait`` after a later one came, checked as packets arrive and every half of that wait
-/// between them. A missing packet, one that can't be decoded and one the decoder fails on each cost their time in
+/// packet is given up ``reorderWait`` after a later one came, checked as packets arrive and every ``tickEvery`` between
+/// them. A missing packet, one that can't be decoded and one the decoder fails on each cost their time in
 /// silence, faded. How much waits to play follows how unevenly the packets arrive (``SoundJitter``) and how much the
 /// speaker plays at once.
 final class Hearing: Sendable {
   /// How long a packet waits for an earlier one before that one is given up: two of 10 ms.
   static let reorderWait = Duration.milliseconds(20)
+  /// How often a missing packet is checked for while none arrive: half the wait, 10 ms.
+  static let tickEvery = reorderWait / 2
 
   // What the datagram reader works with: the queue, the decoder and the measure of the network.
   private struct Playing {
@@ -41,6 +43,7 @@ final class Hearing: Sendable {
 
   private let output: SoundOutput
   private let now: @Sendable () -> Duration
+  private let tick: @Sendable (Duration) async throws -> Void
   // Locked before ``waiting`` when both are; the speaker only ever locks ``waiting``.
   private let playing = Mutex<Playing?>(nil)
   private let waiting = Mutex<Waiting?>(nil)
@@ -52,14 +55,21 @@ final class Hearing: Sendable {
   // The stop of a speaker silenced at once, which ``stop()`` still waits for.
   private let stopping = Mutex<Task<Void, Never>?>(nil)
 
-  /// Hearing through an output, timing what arrives by `now`.
+  /// Hearing through an output, timing what arrives by `now`, and waiting on `tick` between checks for a missing
+  /// packet while none arrive.
   ///
   /// - Parameters:
   ///   - output: The speaker.
   ///   - now: The time now, from any fixed moment.
-  init(output: SoundOutput, now: @escaping @Sendable () -> Duration = Hearing.uptime) {
+  ///   - tick: Waits the time given, or throws once cancelled.
+  init(
+    output: SoundOutput,
+    now: @escaping @Sendable () -> Duration,
+    tick: @escaping @Sendable (Duration) async throws -> Void
+  ) {
     self.output = output
     self.now = now
+    self.tick = tick
     (woken, wake) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
@@ -129,16 +139,17 @@ final class Hearing: Sendable {
       return false
     }
     sink.withLock { $0 = opened }
+    let tick = self.tick
     // Unstructured: it ticks for the setup's life, and goes when the setup is silenced or stops.
-    let tick = Task { [weak self] in
+    let ticks = Task { [weak self] in
       while !Task.isCancelled {
-        try? await Task.sleep(for: Self.reorderWait / 2)
+        try? await tick(Self.tickEvery)
         guard let self, self.due(epoch) else {
           return
         }
       }
     }
-    ticking.withLock { $0 = tick }
+    ticking.withLock { $0 = ticks }
     wake.yield()
     return true
   }

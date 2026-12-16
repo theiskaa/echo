@@ -10,6 +10,7 @@ import EchoWire
 struct SoundCutter {
   private let channels: Int
   private let frames: Int
+  private let codec: SoundCodec
   private let packetNanoseconds: UInt64
   private var packet: [Float]
   private var filled = 0
@@ -26,8 +27,10 @@ struct SoundCutter {
   /// - Parameters:
   ///   - channels: The channels, interleaved.
   ///   - frames: The samples a packet holds, in each channel.
-  init(channels: Int, frames: Int) {
+  ///   - codec: What encodes each packet.
+  init(channels: Int, frames: Int, codec: SoundCodec) {
     self.channels = max(channels, 1)
+    self.codec = codec
     self.frames = max(frames, 1)
     packetNanoseconds = Self.nanoseconds(self.frames)
     packet = [Float](repeating: 0, count: self.frames * self.channels)
@@ -38,9 +41,8 @@ struct SoundCutter {
   /// - Parameters:
   ///   - samples: The samples, interleaved, whole frames.
   ///   - time: The host time of the first, in nanoseconds.
-  ///   - codec: What encodes each packet.
   /// - Returns: What is ready to send, in order.
-  mutating func take(_ samples: [Float], at time: UInt64, codec: some SoundCodec) -> [SoundChunk] {
+  mutating func take(_ samples: [Float], at time: UInt64) -> [SoundChunk] {
     var chunks: [SoundChunk] = []
     // Samples that don't follow on from the last by more than a packet's time are a jump: what was cut so far ends.
     if let due, time > due + packetNanoseconds || due > time + packetNanoseconds {
@@ -49,9 +51,9 @@ struct SoundCutter {
           packet[index] = 0
         }
         filled = packet.count
-        cut(into: &chunks, codec: codec)
+        cut(into: &chunks)
       }
-      drain(into: &chunks, codec: codec)
+      drain(into: &chunks)
     }
     let whole = samples.count / channels * channels
     var taken = 0
@@ -66,7 +68,7 @@ struct SoundCutter {
       filled += moved
       taken += moved
       if filled == packet.count {
-        cut(into: &chunks, codec: codec)
+        cut(into: &chunks)
       }
     }
     due = time + Self.nanoseconds(whole / channels)
@@ -74,23 +76,23 @@ struct SoundCutter {
   }
 
   // A whole packet: sound encoded, or silence, which ends a run that was playing.
-  private mutating func cut(into chunks: inout [SoundChunk], codec: some SoundCodec) {
+  private mutating func cut(into chunks: inout [SoundChunk]) {
     filled = 0
     guard packet.contains(where: { $0 != 0 }) else {
       if playing {
         // The silent packet carries out what the codec still held of the sound.
-        encode(at: packetAt, into: &chunks, codec: codec)
-        endRun(at: packetAt + packetNanoseconds, into: &chunks, codec: codec)
+        encode(at: packetAt, into: &chunks)
+        endRun(at: packetAt + packetNanoseconds, into: &chunks)
       }
       return
     }
     playing = true
-    encode(at: packetAt, into: &chunks, codec: codec)
+    encode(at: packetAt, into: &chunks)
   }
 
   // A run still playing ends as silence would end it: one silent packet carries out what the codec held, after the
   // last packet cut, then the quiet mark.
-  private mutating func drain(into chunks: inout [SoundChunk], codec: some SoundCodec) {
+  private mutating func drain(into chunks: inout [SoundChunk]) {
     guard playing else {
       return
     }
@@ -98,11 +100,11 @@ struct SoundCutter {
       packet[index] = 0
     }
     packetAt += packetNanoseconds
-    encode(at: packetAt, into: &chunks, codec: codec)
-    endRun(at: packetAt + packetNanoseconds, into: &chunks, codec: codec)
+    encode(at: packetAt, into: &chunks)
+    endRun(at: packetAt + packetNanoseconds, into: &chunks)
   }
 
-  private mutating func encode(at: UInt64, into chunks: inout [SoundChunk], codec: some SoundCodec) {
+  private mutating func encode(at: UInt64, into chunks: inout [SoundChunk]) {
     if let opus = codec.encode(packet) {
       chunks.append(.sound(opus, at: at))
     } else if primed {
@@ -111,7 +113,7 @@ struct SoundCutter {
     primed = true
   }
 
-  private mutating func endRun(at: UInt64, into chunks: inout [SoundChunk], codec: some SoundCodec) {
+  private mutating func endRun(at: UInt64, into chunks: inout [SoundChunk]) {
     guard playing else {
       return
     }

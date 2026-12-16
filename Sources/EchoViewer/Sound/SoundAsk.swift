@@ -95,7 +95,7 @@ struct SoundAsk: Sendable, Equatable {
       held = profile
       return SoundSteps()
     }
-    guard standing == .starting || standing == .asking || standing == .on, asked != profile else {
+    guard standing.isActive, asked != profile else {
       return SoundSteps()
     }
     standing = .starting
@@ -109,7 +109,7 @@ struct SoundAsk: Sendable, Equatable {
   }
 
   private mutating func want(_ profile: SoundProfile) -> SoundSteps {
-    guard standing != .starting, standing != .asking, standing != .on else {
+    guard !standing.isActive else {
       return SoundSteps()
     }
     guard channel != .gone else {
@@ -136,7 +136,7 @@ struct SoundAsk: Sendable, Equatable {
     case .closed:
       channel = .opening
       var steps = SoundSteps()
-      steps.open = true
+      steps.errand = .openChannel
       return steps
     case .opening, .gone:
       return SoundSteps()
@@ -154,7 +154,7 @@ struct SoundAsk: Sendable, Equatable {
     waitLasts = SoundWaits.answer
     var steps = SoundSteps()
     if let wanted = SoundWanted(request: newest, profile: profile) {
-      steps.send = .soundWanted(wanted)
+      steps.errand = .say(.soundWanted(wanted))
     }
     return steps
   }
@@ -207,7 +207,7 @@ struct SoundAsk: Sendable, Equatable {
   // The link's datagrams ended, or never opened: what was asked can't be heard, and no ask on the link can be.
   private mutating func unheard() -> SoundSteps {
     channel = .gone
-    guard standing == .starting || standing == .asking || standing == .on else {
+    guard standing.isActive else {
       return SoundSteps()
     }
     return stop(as: .lost)
@@ -287,8 +287,7 @@ struct SoundAsk: Sendable, Equatable {
     waitingOn = nextWait()
     waitLasts = SoundWaits.captureStart + SoundWaits.answer
     var steps = SoundSteps()
-    steps.play = made.epoch
-    steps.send = .soundReady(message)
+    steps.errand = .ready(.soundReady(message), epoch: made.epoch)
     return steps
   }
 }

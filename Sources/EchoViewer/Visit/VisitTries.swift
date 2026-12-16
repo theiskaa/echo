@@ -22,7 +22,8 @@ struct VisitTries {
   // still quitting there gets its goodbye, on a session that never knew the picture was off, and that is no Stop.
   private var reopening = false
   // Goodbyes from connections that got in since. More is a Mac turning this one away after a Stop there: it holds a
-  // Stop for two minutes from the click, so tries for two minutes from the drop would get back in at the end.
+  // Stop for two and a half minutes from the click, past every try two minutes from the drop could make, so trying on
+  // only meets more goodbyes.
   private var goodbyes = 0
 
   /// A session handed over to a standby. One that lasted starts the two minutes afresh; one handed over at once counts

@@ -5,10 +5,10 @@ import Synchronization
 /// What the frames of one session went through on this device, a second at a time, for the log: each frame's transit
 /// from the end of its encode on the shared Mac to its arrival here and its age as it arrived, its wait in the queue to
 /// the decoder and how many waited behind it, the decode, and for those drawn the time to the screen and the whole way
-/// from the shared Mac's screen to this one's; besides, the clock probes' round trips. Each stage is a ``Spread``, so a
-/// script adds the lines of a run up and reads its median and p95 from every frame. A debug build also logs each gap in
-/// what reached the screen that the shared Mac's screen didn't make (``GapWatch``) and each new picture's way to the
-/// screen (``CropWatch``), and the lines give the age of the input this device sent.
+/// from the shared Mac's screen to this one's; besides, the clock probes' round trips and the age of the input this
+/// device sent. Each stage is a ``Spread``, so a script adds the lines of a run up and reads its median and p95 from
+/// every frame. A debug build also logs each gap in what reached the screen that the shared Mac's screen didn't make
+/// (``GapWatch``) and each new picture's way to the screen (``CropWatch``).
 ///
 /// A run is named by the session's first frame (``RunName``), which the shared Mac names its own log's run by, so the
 /// two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
@@ -40,16 +40,19 @@ final class ViewerMeasure: Sendable {
     var roundTrip = Spread(.time)
     // From input being queued here to its going on the link.
     var input = Spread(.time)
-    // Gaps and new pictures, followed across lines.
-    var gaps = GapWatch()
-    var crops = CropWatch()
+    #if DEBUG
+      // Gaps and new pictures, followed across lines.
+      var gaps = GapWatch()
+      var crops = CropWatch()
+    #endif
     // How frames clumped as they arrived; a clump still arriving counts in the next line.
     var clumps = Clumps()
   }
 
   private let counts = Mutex(Counts())
 
-  /// Starts a new run, as a new session's lanes open; the clocks stay aligned until the first reply on the new link.
+  /// Starts a new run, as a new session's lanes open: every count starts over, and the clocks count as unaligned until
+  /// the first reply on the new link.
   func begin() {
     counts.withLock { $0 = Counts() }
   }
@@ -69,29 +72,27 @@ final class ViewerMeasure: Sendable {
 
   /// A frame arrived.
   ///
-  /// - Parameters:
-  ///   - frame: The frame.
-  ///   - received: When, on this device's clock.
-  ///   - bytes: Its size on the wire.
-  func arrived(_ frame: Frame, at received: UInt64, bytes: Int) {
-    let record = FrameRecord(frame, received: received)
+  /// - Parameter record: What is kept of it, with when it arrived on this device's clock.
+  func arrived(_ record: FrameRecord) {
     counts.withLock { counts in
-      counts.gaps.arrivedOne()
-      counts.crops.arrived(record)
-      counts.run = counts.run ?? RunName.of(capturedAt: frame.capturedAt, encodedAt: frame.encodedAt)
-      counts.since = counts.since ?? received
+      #if DEBUG
+        counts.gaps.arrivedOne()
+        counts.crops.arrived(record)
+      #endif
+      counts.run = counts.run ?? RunName.of(capturedAt: record.capturedAt, encodedAt: record.encodedAt)
+      counts.since = counts.since ?? record.received
       counts.frames += 1
-      counts.keys += frame.flags.contains(.keyFrame) ? 1 : 0
-      counts.repairs += frame.flags.contains(.sharpening) ? 1 : 0
-      counts.bytes += bytes
-      counts.largest = max(counts.largest, bytes)
-      counts.clumps.add(at: received)
+      counts.keys += record.isKey ? 1 : 0
+      counts.repairs += record.sharpening ? 1 : 0
+      counts.bytes += record.bytes
+      counts.largest = max(counts.largest, record.bytes)
+      counts.clumps.add(at: record.received)
       guard let offset = counts.offset else {
         counts.unaligned += 1
         return
       }
-      counts.transit.add(Self.span(from: frame.encodedAt, shifted: offset, to: received))
-      counts.age.add(Self.span(from: frame.capturedAt, shifted: offset, to: received))
+      counts.transit.add(Self.span(from: record.encodedAt, shifted: offset, to: record.received))
+      counts.age.add(Self.span(from: record.capturedAt, shifted: offset, to: record.received))
     }
   }
 
@@ -109,9 +110,11 @@ final class ViewerMeasure: Sendable {
       counts.queued.add(began > received ? began - received : 0)
       counts.behind.add(UInt64(waiting))
       counts.skipped += drawn ? 0 : 1
-      if !drawn {
-        counts.gaps.skippedOne()
-      }
+      #if DEBUG
+        if !drawn {
+          counts.gaps.skippedOne()
+        }
+      #endif
     }
   }
 
@@ -126,38 +129,48 @@ final class ViewerMeasure: Sendable {
 
   /// A frame reached the screen.
   ///
-  /// - Parameters:
-  ///   - record: The frame.
-  ///   - timing: Where its time went.
-  /// - Returns: The lines it ends, of a gap or of a new picture's way to the screen, for a debug build's log.
-  @discardableResult
-  func presented(_ record: FrameRecord, _ timing: FrameTiming) -> [String] {
+  /// - Parameter timing: Where its time went.
+  func presented(_ timing: FrameTiming) {
     counts.withLock { counts in
       counts.present.add(UInt64(max(0, timing.present / .nanoseconds(1))))
       counts.glass.add(UInt64(max(0, timing.glass / .nanoseconds(1))))
-      let run = counts.run ?? "-"
-      let gap = counts.gaps.shown(record, timing)
-      let crop = counts.crops.shown(record, at: timing.presentedAt)
-      return [gap.map { "run=\(run) side=gap \($0)" }, crop.map { "run=\(run) side=crop \($0)" }]
-        .compactMap { $0 }
     }
   }
 
-  /// A viewport was told to the shared Mac.
-  ///
-  /// - Parameter now: Host time.
-  func asked(at now: UInt64) {
-    counts.withLock { $0.crops.asked(at: now) }
-  }
+  #if DEBUG
+    /// The lines a frame that reached the screen ends, of a gap or of a new picture's way to the screen, for a debug
+    /// build's log.
+    ///
+    /// - Parameters:
+    ///   - record: The frame.
+    ///   - timing: Where its time went.
+    /// - Returns: The lines.
+    func lines(shown record: FrameRecord, _ timing: FrameTiming) -> [String] {
+      counts.withLock { counts in
+        let run = counts.run ?? "-"
+        let gap = counts.gaps.shown(record, timing)
+        let crop = counts.crops.shown(record, at: timing.presentedAt)
+        return [gap.map { "run=\(run) side=gap \($0)" }, crop.map { "run=\(run) side=crop \($0)" }]
+          .compactMap { $0 }
+      }
+    }
 
-  /// The shared Mac started a picture.
-  ///
-  /// - Parameters:
-  ///   - started: What it started.
-  ///   - now: Host time.
-  func started(_ started: StreamStarted, at now: UInt64) {
-    counts.withLock { $0.crops.started(started, at: now) }
-  }
+    /// A viewport was told to the shared Mac.
+    ///
+    /// - Parameter now: Host time.
+    func asked(at now: UInt64) {
+      counts.withLock { $0.crops.asked(at: now) }
+    }
+
+    /// The shared Mac started a picture.
+    ///
+    /// - Parameters:
+    ///   - started: What it started.
+    ///   - now: Host time.
+    func started(_ started: StreamStarted, at now: UInt64) {
+      counts.withLock { $0.crops.started(started, at: now) }
+    }
+  #endif
 
   /// Input went on the link.
   ///
@@ -202,11 +215,15 @@ final class ViewerMeasure: Sendable {
       + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
       + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line) input=\(counts.input.line)"
     let kept = (offset: counts.offset, dropped: counts.dropped, clumps: counts.clumps)
-    let watches = (gaps: counts.gaps, crops: counts.crops)
+    #if DEBUG
+      let watches = (gaps: counts.gaps, crops: counts.crops)
+    #endif
     counts = Counts()
     counts.clumps = kept.clumps
-    counts.gaps = watches.gaps
-    counts.crops = watches.crops
+    #if DEBUG
+      counts.gaps = watches.gaps
+      counts.crops = watches.crops
+    #endif
     counts.run = run
     // The next line goes on from this one, so a frame shown after it is counted, and lines stay a second long.
     counts.since = now

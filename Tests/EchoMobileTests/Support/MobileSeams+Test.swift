@@ -7,8 +7,8 @@ extension MobileSeams {
   /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, nowhere for brought files, a
   /// device up since zero, a cool device on its own Wi-Fi unless the test scripts its signals, haptics as the test
   /// says, none unless it does, played where the test hears them, Settings opening as the test records it, a camera
-  /// that can't scan unless the test gives one, version 1.0, build 7, and a path through a tunnel, which only the app's
-  /// own search asks: a test gives its search a tunnel of its own.
+  /// that can't scan unless the test gives one, version 1.0, build 7, a path through a tunnel, which only the app's own
+  /// search asks: a test gives its search a tunnel of its own, and no speaker.
   ///
   /// - Parameters:
   ///   - system: What the stage asks of the system.
@@ -53,7 +53,8 @@ extension MobileSeams {
       hardwareKeyboardChanges: { keyboardChanges },
       camera: camera,
       version: ("1.0", "7"),
-      tunnel: { true }
+      tunnel: { true },
+      soundOutput: .none
     )
   }
 }

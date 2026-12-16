@@ -35,7 +35,7 @@ final class SoundGuard: Sendable {
     /// - Parameter request: The ask.
     /// - Returns: Whether it may.
     func admits(_ request: UInt32) -> Bool {
-      !ended && !withdrawn && leave == true && locked == false && wanted?.request == request && request > overThrough
+      stands(request) && leave == true && locked == false
     }
 
     /// Whether this ask is the newest, and nothing ended it yet, though the person here may not have answered.
@@ -49,8 +49,8 @@ final class SoundGuard: Sendable {
 
   private struct State {
     var news = News()
+    // The line of the setup sending now, whose datagrams alone go.
     var line: SoundLine?
-    var sending: UInt32?
     // Lease checks since the viewer was last heard on the control lane.
     var unheard = 0
   }
@@ -71,7 +71,7 @@ final class SoundGuard: Sendable {
 
   /// Whether a setup's datagrams go now.
   var isSending: Bool {
-    state.withLock { $0.sending != nil }
+    state.withLock { $0.line != nil }
   }
 
   /// The viewer asked again: what an older ask set up stops sending.
@@ -158,7 +158,7 @@ final class SoundGuard: Sendable {
   func fail(_ epoch: UInt32, _ answer: SoundAnswer) {
     tell { state in
       state.news.failed = (epoch, answer)
-      if state.sending == epoch {
+      if state.line?.epoch == epoch {
         Self.shut(&state)
       }
     }
@@ -214,7 +214,6 @@ final class SoundGuard: Sendable {
         return false
       }
       state.line = line
-      state.sending = line.epoch
       line.open()
       return true
     }
@@ -244,7 +243,7 @@ final class SoundGuard: Sendable {
   /// - Parameter epoch: The setup's epoch.
   /// - Returns: Whether it may.
   func sends(_ epoch: UInt32) -> Bool {
-    state.withLock { $0.sending == epoch }
+    state.withLock { $0.line?.epoch == epoch }
   }
 
   // Changes the state, then wakes the owner.
@@ -261,6 +260,5 @@ final class SoundGuard: Sendable {
   private static func shut(_ state: inout State) {
     state.line?.close()
     state.line = nil
-    state.sending = nil
   }
 }

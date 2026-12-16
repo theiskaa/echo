@@ -8,8 +8,9 @@ import Testing
 
 @testable import EchoHost
 
+@Suite(.timeLimit(.minutes(1)))
 struct HostSessionEndTests {
-  private let keys = SessionFixture.keys
+  let keys = SessionFixture.keys
 
   @Test("ended from here, the viewer is told on open lanes, and a viewport sent during the goodbye starts nothing")
   func endedHere() async throws {

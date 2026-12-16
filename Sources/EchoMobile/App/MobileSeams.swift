@@ -5,8 +5,9 @@ import EchoViewer
 /// its clipboard, where brought files go, the clock waits and repeats are timed on, the time since the device started,
 /// which key presses are timed on, how a visit's link is reached, what the device says of its heat, power and network,
 /// whether the device plays haptics and what plays them, how Echo's page in the system's Settings opens, whether a
-/// hardware keyboard is attached, the camera that scans a Mac's code, the app's version, and whether the device's path
-/// goes through a tunnel. The app passes the live ones (``live``); tests pass their own.
+/// hardware keyboard is attached, the camera that scans a Mac's code, the app's version, whether the device's path
+/// goes through a tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
+/// (``live(speakers:)``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -38,6 +39,8 @@ struct MobileSeams {
   var version: (number: String, build: String)
   /// Whether this device's network path goes through a tunnel now, as Tailscale's does: read once each look.
   var tunnel: @Sendable () async -> Bool
+  /// The speaker the other Mac's sound plays on, once the person asks for it.
+  var soundOutput: SoundOutput
   #if DEBUG
     /// How long a read waits before its dial: nothing, unless the build was launched to hold it (``ScanPin``).
     var scanHold = Duration.zero

@@ -9,15 +9,15 @@ extension ViewerSession {
   ///   - link: The link.
   ///   - name: The shared Mac's name.
   ///   - standby: Dials a standby link while this one is silent; none is dialled when nil.
-  /// - Returns: The standby that took over from a silent link, or nil when cancelled.
   /// - Throws: ``LinkError/closed`` when the link ends or is given up, ``LinkError/garbled`` when the shared Mac sends
-  ///   what only a viewer may.
-  func run(_ link: Link, name: String, standby: Standby? = nil) async throws(LinkError) -> Link? {
+  ///   what only a viewer may. It returns once a standby took over from a silent link, held in ``inHand``, or when
+  ///   cancelled.
+  func run(_ link: Link, name: String, standby: Standby? = nil) async throws(LinkError) {
     stayAwake()
     defer { letSleep() }
     // The link's sound hears from before the person can see it, so a press as soon as the picture shows is kept.
     let (sounds, line) = AsyncStream<SoundEvent>.makeStream()
-    let hearing = Hearing(output: soundOutput)
+    let hearing = Hearing(output: soundOutput, now: Hearing.uptime) { [clock] in try await clock.sleep(for: $0) }
     // Nothing of this link's picture shows yet, so no press is heard until it does.
     soundMayPlay.withLock { $0 = false }
     sound.withLock { $0 = (line, hearing) }
@@ -34,7 +34,7 @@ extension ViewerSession {
     publish()
     fetching = fetches?.begin()
     do {
-      return try await lanes(link, sounds: (sounds, line, hearing), standby: standby)
+      try await lanes(link, sounds: (sounds, line, hearing), standby: standby)
     } catch {
       endSilence(.ended)
       Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
@@ -42,13 +42,13 @@ extension ViewerSession {
     }
   }
 
-  // Every lane of the session, until one ends it or a standby takes over. Each lane throws only a ``LinkError``; the
-  // task group's own type can't say so.
+  // Every lane of the session, until one ends it or a standby takes over, which only the standbys' task says. Each lane
+  // throws only a ``LinkError``; the task group's own type can't say so.
   private func lanes(
     _ link: Link,
     sounds: (events: AsyncStream<SoundEvent>, line: AsyncStream<SoundEvent>.Continuation, hearing: Hearing),
     standby: Standby?
-  ) async throws(LinkError) -> Link? {
+  ) async throws(LinkError) {
     let frames = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
@@ -60,12 +60,12 @@ extension ViewerSession {
       }
     }
     do {
-      return try await withThrowingTaskGroup(of: Link?.self) { group in
+      try await withThrowingTaskGroup(of: Bool.self) { group in
         // Every task but the standby's ends the session only by throwing.
         func add(_ work: @escaping @Sendable () async throws -> Void) {
           group.addTask {
             try await work()
-            return nil
+            return false
           }
         }
         // The shared Mac takes the session's streams before its session says anything, and ends one that came
@@ -104,12 +104,9 @@ extension ViewerSession {
         }
         add { await self.followSights() }
         defer { group.cancelAll() }
-        for try await next in group {
-          if let next {
-            return next
-          }
+        for try await tookOver in group where tookOver {
+          return
         }
-        return nil
       }
     } catch let error as LinkError {
       throw error
@@ -148,7 +145,9 @@ extension ViewerSession {
       while let message = asks.withLock({ $0.next() }) {
         if case .viewport = message {
           redraws.say()
-          measure.asked(at: HostTime.now())
+          #if DEBUG
+            measure.asked(at: HostTime.now())
+          #endif
         }
         try await link.control.send(message)
       }

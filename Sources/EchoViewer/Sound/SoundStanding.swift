@@ -14,4 +14,13 @@ public enum SoundStanding: Sendable, Equatable {
   case denied
   /// The link's way for sound ended: only connecting again can carry it.
   case lost
+
+  /// Whether the person's ask stands and hasn't ended: starting, waiting on the person at the Mac, or playing. Only
+  /// such an ask is muted, asked again in another profile, or lost with the link's datagrams.
+  public var isActive: Bool {
+    switch self {
+    case .starting, .asking, .on: true
+    case .off, .unavailable, .denied, .lost: false
+    }
+  }
 }

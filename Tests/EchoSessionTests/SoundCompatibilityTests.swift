@@ -27,11 +27,11 @@ struct SoundCompatibilityTests {
     )
   }
 
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) -> Link? {
+  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
     _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
       true
     }
-    return try await session.run(link, name: "work")
+    try await session.run(link, name: "work")
   }
 
   // Whether the session has a display's picture, beside which sound may be asked.
@@ -59,7 +59,7 @@ struct SoundCompatibilityTests {
     )
     let states = Recorder<ViewerState>()
     let session = session(clock: ManualClock(), states: states)
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     // That build welcomes once, then its session speaks.
     try await host.welcome(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [])))
@@ -86,7 +86,7 @@ struct SoundCompatibilityTests {
     let clock = ManualClock()
     let states = Recorder<ViewerState>()
     let session = session(clock: clock, states: states)
-    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
     try await host.welcomeAgain(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Capturing.shownDisplay])))

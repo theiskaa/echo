@@ -14,7 +14,7 @@ extension ViewerSessionTests {
     let session = try makeSession { _ in }
     let viewport = Viewport(display: 1, width: 1180, height: 820)
     session.resize(viewport)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     #expect(try await told(on: host) == .viewport(viewport))
     close()
     _ = await run
@@ -27,7 +27,7 @@ extension ViewerSessionTests {
     let viewport = Viewport(display: 1, width: 1180, height: 820)
     session.resize(viewport)
     session.cap(.thirty)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     #expect(try await told(on: host) == .frameCap(.thirty))
     #expect(try await told(on: host) == .viewport(viewport))
     close()
@@ -42,7 +42,7 @@ extension ViewerSessionTests {
     let viewport = Viewport(display: 1, width: 1180, height: 820)
     session.resize(viewport)
     session.wantFocus(true)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     #expect(try await told(on: host) == .focusWanted(FocusWanted(true)))
     #expect(try await told(on: host) == .viewport(viewport))
     let focus = Focus(window: nil, caret: nil, field: .text, turn: 1)
@@ -56,7 +56,7 @@ extension ViewerSessionTests {
   func capChanged() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     session.cap(.fifteen)
     #expect(try await told(on: host) == .frameCap(.fifteen))
     session.cap(.fifteen)
@@ -75,7 +75,7 @@ extension ViewerSessionTests {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 2_000, key: true))
     try await keyFrameAsked(on: host)
     await second(on: clock)
@@ -95,7 +95,7 @@ extension ViewerSessionTests {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 300, key: false))
     try await keyFrameAsked(on: host)
     await second(on: clock)

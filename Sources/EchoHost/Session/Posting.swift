@@ -48,7 +48,16 @@ struct Posting: Sendable {
   /// Drops every key still waiting to be posted, at once, as the session ends, before it waits for anything.
   var cut: @Sendable () -> Void = {}
 
-  /// Lets go of everything, stops watching, and ends `locks`. The service adds to it, so it hears once all is let
-  /// go.
+  /// Lets go of every key and button held and ends the posting's queue, as the session ends, before anything else is
+  /// waited for. The service adds to it, so it hears once all is let go.
+  var release: @Sendable () async -> Void
+  /// Once nothing of the session can call in any more: lets go of anything still held, stops watching the lock, the
+  /// layout and the focus, and ends `locks`, so no watcher a late call set up outlives the session.
   var finish: @Sendable () async -> Void
+
+  /// Lets go of everything and stops watching at once, for a session that never ran, where nothing can call in late.
+  func close() async {
+    await release()
+    await finish()
+  }
 }

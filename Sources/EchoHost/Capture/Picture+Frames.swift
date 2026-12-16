@@ -127,10 +127,10 @@ extension Picture {
     // as on every other way a picture fails. A new viewport from the viewer starts it again.
     Log.picture.error("A new encoder couldn't be made, or new ones encoded nothing; the picture stops")
     // The stream is taken now, so a start that is under way keeps the stream it is making.
-    let running = change { $0.stop() }
+    let stopped = change { $0.stop() }
     notify(.pictureFailed)
     // Unstructured: this runs inside an encode's callback, which can't wait; the stop follows on this actor.
-    Task { await self.stop(running) }
+    Task { await self.letGo(stopped) }
   }
 
   /// Stops a stream the picture let go.

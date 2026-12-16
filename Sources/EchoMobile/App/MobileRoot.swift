@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import EchoViewer
 import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
@@ -16,6 +17,8 @@ import SwiftUI
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
+  /// The audio session the app's speakers share, made once for the app's life.
+  let speakers: SpeakerSession
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
   @State private var controller: MobileController?
   // Whether the window fills its screen, as the scene last said, and not before it has.
@@ -104,7 +107,7 @@ struct MobileRoot: View {
       guard controller == nil else {
         return
       }
-      let made = Self.controller(kind: kind)
+      let made = Self.controller(kind: kind, speakers: speakers)
       controller = made
       #if DEBUG
         // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
@@ -152,17 +155,17 @@ struct MobileRoot: View {
   // This device's key and paired Macs, the look for Macs on this network, and the person's choices, over the app's
   // own seams. iOS can't list Tailscale's devices, so the tailnet is the Macs the paired Macs handed over, asked while
   // a tunnel is up. Off iOS, where only tests build this, there is none.
-  private static func controller(kind: DeviceKind) -> MobileController? {
+  private static func controller(kind: DeviceKind, speakers: SpeakerSession) -> MobileController? {
     #if os(iOS)
       let preferences = MobilePreferences(.standard, kind: kind)
-      var seams = MobileSeams.live
+      var seams = MobileSeams.live(speakers: speakers)
       #if DEBUG
         // A launch that pins a saving step holds it whatever the device says (``SavingPin``).
         if let pin = SavingPin.current {
           seams.signals = pin.signals
         }
         // A launch that checks the speaker alone does so as it starts (``SpeakerProbeLaunch``).
-        SpeakerProbeLaunch.start()
+        SpeakerProbeLaunch.start(sharing: speakers)
         // A launch that scans with no camera, or holds a read, does so whatever the device has (``ScanPin``).
         if let pin = ScanPin.current {
           seams.scanHold = pin.hold

@@ -21,7 +21,7 @@ struct ViewerSessionTests {
     let reports = Told<ViewerState>()
     let session = try makeSession { reports.record($0) }
     session.showStats(true)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
     guard case .clockProbe(let probe) = try await host.control.receive() else {
@@ -80,7 +80,7 @@ struct ViewerSessionTests {
     let session = try makeSession { _ in }
     // Kind 200, with three bytes of body.
     try toViewer(Data([3, 0, 0, 0, 200, 1, 2, 3]))
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
     var reply: ClockReply?
     while reply == nil {
@@ -97,7 +97,7 @@ struct ViewerSessionTests {
   func answersProbes() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
     var reply: ClockReply?
     while reply == nil {
@@ -115,7 +115,7 @@ struct ViewerSessionTests {
   func stamped() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let before = HostTime.now()
     session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
     var sent: UInt64?
@@ -135,7 +135,7 @@ struct ViewerSessionTests {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let silent = { @Sendable () -> Bool? in
       guard case .connected(let watching) = reports.last else {
         return nil
@@ -230,7 +230,7 @@ struct ViewerSessionTests {
     let reports = Told<ViewerState>()
     let session = try makeSession { reports.record($0) }
     #expect(session.tally == nil)
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     await reports.until { reports.last != nil }
     #expect(session.tally === viewer.tally)
     close()
@@ -244,7 +244,7 @@ struct ViewerSessionTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
     let session = try makeSession(store: store) { _ in }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
     try await host.control.send(.routes(Routes(firstOf: [route])))
     await eventually { await store.mac(with: hostKey)?.routes == [route] }
@@ -261,7 +261,7 @@ struct ViewerSessionTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
     let session = try makeSession(store: store) { _ in }
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))
     let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
     try await host.control.send(.routes(Routes(firstOf: [outside, route])))
@@ -282,7 +282,7 @@ struct ViewerSessionTests {
       refused: { refusals.record($0) },
       report: { reports.record($0) }
     )
-    async let run: Link?? = try? session.run(viewer, name: "work")
+    async let run: Void? = try? session.run(viewer, name: "work")
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
     await reports.until {

@@ -95,7 +95,7 @@ extension ViewerAndSharedMacTests {
       files: copiedThere.source,
       paceWait: { _ in }
     )
-    async let watching: Link?? = try? session.run(viewer, name: "work")
+    async let watching: Void? = try? session.run(viewer, name: "work")
     frames.put(
       EncodedFrame(
         id: 1,
