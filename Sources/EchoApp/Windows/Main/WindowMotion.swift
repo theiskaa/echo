@@ -1,36 +1,49 @@
 import AppKit
 
-/// A window moving along a ``FramePath`` frame by frame on its screen's refresh, until it is at the frame it goes to;
-/// with no time to take, it is there at once. Driven here rather than by AppKit's animator, which can set the frame at
-/// once instead of moving it.
+/// A window moving along a ``FramePath`` frame by frame on its screen's refreshes (``ScreenRefreshes``), until it is at
+/// the frame it goes to, when it is told done; with no time to take, it is there at once, and told done on the next
+/// refresh. Driven here rather than by AppKit's animator, which can set the frame at once instead of moving it, and
+/// whose frames can't be stepped one at a time.
 final class WindowMotion {
   private let path: FramePath
-  private let started: CFTimeInterval
+  private let started: Duration
   private weak var window: NSWindow?
-  private var link: CADisplayLink?
+  private var unfollow: (() -> Void)?
+  private var done: (() -> Void)?
 
   /// Sets `window` off along `path`, from now.
   ///
   /// - Parameters:
   ///   - window: The window.
   ///   - path: Where it goes, and how long it takes.
-  init(_ window: NSWindow, along path: FramePath) {
+  ///   - refreshes: The screen's refreshes it steps on.
+  ///   - done: Told once, after this returns, as the window is at the frame it goes to, or as it is stopped.
+  init(
+    _ window: NSWindow,
+    along path: FramePath,
+    refreshes: ScreenRefreshes = .live,
+    then done: @escaping () -> Void = {}
+  ) {
     self.window = window
     self.path = path
-    started = CACurrentMediaTime()
-    guard path.duration > 0 else {
+    self.done = done
+    started = refreshes.now()
+    if path.duration <= 0 {
       window.setFrame(path.to, display: true)
-      return
     }
-    let link = window.displayLink(target: self, selector: #selector(step))
-    link.add(to: .main, forMode: .common)
-    self.link = link
+    // The refreshes hold the motion until it stops.
+    unfollow = refreshes.follow(window) { time in
+      self.step(at: time)
+    }
   }
 
-  /// Leaves the window where it is, as it lands or closes.
+  /// Leaves the window where it is, as it lands, closes or another move takes over, and tells done.
   func stop() {
-    link?.invalidate()
-    link = nil
+    unfollow?()
+    unfollow = nil
+    let done = done
+    self.done = nil
+    done?()
   }
 
   /// Puts the window back where it set off, as the way out is refused.
@@ -40,11 +53,11 @@ final class WindowMotion {
   }
 
   // Each frame shows where the window is by the time that frame reaches the screen.
-  @objc private func step(_ link: CADisplayLink) {
-    let elapsed = link.targetTimestamp - started
+  private func step(at time: Duration) {
+    let elapsed = (time - started) / .seconds(1)
+    window?.setFrame(path.frame(at: elapsed), display: true)
     if elapsed >= path.duration {
       stop()
     }
-    window?.setFrame(path.frame(at: elapsed), display: true)
   }
 }

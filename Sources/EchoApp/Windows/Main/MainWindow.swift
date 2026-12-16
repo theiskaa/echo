@@ -36,6 +36,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   var frames = WindowFrames()
   /// The window on its way out of full screen, to the frame it goes to.
   var exitMotion: WindowMotion?
+  /// The window on its way to a frame on the sidebar's spring, as it takes a picture's shape or goes back.
+  var sliding: WindowMotion?
   /// How many moves that fit the window to its picture are on their way: the picture's size is held from the first
   /// to the last.
   var fitting = 0
@@ -213,6 +215,9 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     // the next visit's picture covered.
     controller.giveEdgesBack()
     endAnyScreenChange()
+    // Off the screen it has no refreshes to move on: a move on its way ends here, and is done.
+    sliding?.stop()
+    sliding = nil
     following?.stop()
     following = nil
     updateFollowing?.stop()

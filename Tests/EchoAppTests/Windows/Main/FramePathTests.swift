@@ -1,4 +1,6 @@
 import CoreGraphics
+import EchoUI
+import SwiftUI
 import Testing
 
 @testable import EchoApp
@@ -31,5 +33,20 @@ struct FramePathTests {
   func noTime() {
     let atOnce = FramePath(from: path.from, to: path.to, duration: 0)
     #expect(atOnce.frame(at: 0) == path.to)
+  }
+
+  @Test("a slide is on the sidebar's spring until it settles, then exactly at the frame it goes to; at once when still")
+  func slide() {
+    let slide = FramePath.slide(from: path.from, to: path.to, still: false)
+    let settled = Motion.slideSpring.settlingDuration
+    #expect(slide.duration == settled)
+    for moment in stride(from: 0.0, to: settled, by: settled / 40) {
+      let share = Motion.slideSpring.value(target: 1.0, time: moment)
+      let width = path.from.width + (path.to.width - path.from.width) * share
+      #expect(abs(slide.frame(at: moment).width - width) < 1e-9)
+    }
+    #expect(slide.frame(at: settled) == path.to)
+    let still = FramePath.slide(from: path.from, to: path.to, still: true)
+    #expect(still.frame(at: 0) == path.to)
   }
 }

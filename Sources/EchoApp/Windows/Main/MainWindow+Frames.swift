@@ -95,14 +95,17 @@ extension MainWindow {
     }
   }
 
-  /// Moves the window to `target` on the sidebar's own spring (``NSWindow/slide(to:then:)``), so the two read as one
-  /// move, then calls `done`.
+  /// Moves the window to `target` on the sidebar's own spring (``FramePath/slide(from:to:still:)``), so the window's
+  /// edges and the sidebar's travel together, under Reduce Motion there at once as the sidebar is, then calls `done`
+  /// after this returns. A move that comes mid-way takes over from where the window is, and the one before is done.
   ///
   /// - Parameters:
   ///   - target: The frame it goes to.
-  ///   - done: Called once it is there.
+  ///   - done: Called once it is there, or once a newer move has taken over.
   func move(to target: CGRect, then done: @escaping @MainActor () -> Void) {
-    slide(to: target) { [weak self] in
+    sliding?.stop()
+    let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    sliding = WindowMotion(self, along: .slide(from: frame, to: target, still: still)) { [weak self] in
       self?.frames.arrive(at: target)
       done()
     }
