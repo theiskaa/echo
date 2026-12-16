@@ -70,6 +70,21 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
+  @Test("a screen of another scale whose Fit overtakes the zoom tells Fit and hides the map, the room unchanged")
+  func backingScaleTellsFit() throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.step(in: true)
+    #expect(pane.map.shows)
+    let fit = try #require(pane.fitValue)
+    // As a screen of another scale makes Fit larger than the zoom laid out, the room the same.
+    pane.zooms.laidOut = fit * 0.9
+    pane.viewDidChangeBackingProperties()
+    #expect(pane.zooms.zoom == .fit)
+    #expect(standings.last == .fit)
+    #expect(!pane.map.shows)
+  }
+
   @Test("opened at a zoom kept for the display, a click on the map asks at once for all of it at Fit")
   func reopenedAsksWholeAtOnce() throws {
     kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)

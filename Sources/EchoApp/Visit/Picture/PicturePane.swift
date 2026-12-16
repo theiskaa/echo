@@ -526,6 +526,9 @@ final class PicturePane: NSView {
         roomChanged()
       }
     }
+    // The room may be the same while Fit, at this screen's pixels, overtook the zoom: the map and the menu follow.
+    showMap()
+    tellZoom()
     reportViewport()
   }
 
