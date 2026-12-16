@@ -61,7 +61,8 @@ extension ViewerSessionTests {
         try await host.video.send(following)
       }
       try await host.video.send(key)
-      await eventually { decode.count == 1 }
+      // The last key frame came once what filled the queue is dropped; a count of one alone is met by the first.
+      await eventually { decode.dropped == [120, 241][round] }
       // Everything the session asked for went before the key frame was taken: the marker comes after all of it.
       try await viewer.control.send(marker)
       var asked: [ControlMessage] = []
