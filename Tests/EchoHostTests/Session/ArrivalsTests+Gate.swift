@@ -89,8 +89,12 @@ extension ArrivalsTests {
     hands.takesDrops.withLock { $0 = true }
     let landing = FakeLanding()
     let gate = InputGate(true, waiting: true)
-    landing.keeping.withLock { $0 = { gate.open() } }
-    let end = try await arrived(["/d/report.pdf"], as: .dropped, hands: hands, landing: landing, gate: gate)
+    async let arriving = arrived(["/d/report.pdf"], as: .dropped, hands: hands, landing: landing, gate: gate)
+    // Let go only once the drop waits to be placed: one placed without waiting finds the session before holding on.
+    await eventually { gate.release.isWaitedOn }
+    #expect(hands.drops.withLock { $0.isEmpty })
+    gate.open()
+    let end = try await arriving
     #expect(end == .landed(FileLanding(outcome: .dropped, name: "report.pdf")))
     #expect(hands.drops.withLock { $0.count } == 1)
   }

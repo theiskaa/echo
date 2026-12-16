@@ -19,6 +19,11 @@ package final class Ending: Sendable {
     state.withLock { $0.ended }
   }
 
+  /// Whether anyone waits for it to end now.
+  package var isWaitedOn: Bool {
+    state.withLock { !$0.waiting.isEmpty }
+  }
+
   /// Marks the connection ended.
   ///
   /// - Returns: Whether this call ended it, rather than an earlier one.

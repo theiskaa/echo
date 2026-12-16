@@ -43,10 +43,9 @@ extension SoundTests {
     await eventually {
       Self.sound(states) == .off && speaker.counts.withLock { $0.opened == 2 && $0.stopped == 2 }
     }
-    await settle()
-    #expect(Self.sound(states) == .off)
-    #expect(mac.started.withLock { $0 } == 0)
-    // Pressed now, on the speaker that took over, it plays.
+    // Pressed now, on the speaker that took over, it plays. A ready the viewer sent for the press stopped above goes
+    // before this press on the control lane, and the Mac takes them in turn: had that one started the Mac, this one
+    // would be its second start.
     session.wantSound(true)
     await eventually { Self.sound(states) == .on }
     #expect(mac.started.withLock { $0 } == 1)

@@ -29,14 +29,15 @@ extension PictureStreamTests {
     var next = ends.frames.makeAsyncIterator()
     listing?.open()
     _ = try await begun.get()
-    // A capture while the next session hasn't said what it shows goes nowhere.
+    // A capture while the next session hasn't said what it shows goes nowhere yet, and is kept.
     await streams.capture(from: 1)
     #expect(streams.encodes == 0)
-    // It shows the same picture by another viewport, which runs on the same stream at the same size.
+    // It shows the same picture by another viewport, which runs on the same stream at the same size: the picture kept
+    // goes to it whole, with no capture after.
     _ = try await picture.start(for: Viewport(display: 1, width: 128, height: 96))
     #expect(streams.streams == 1)
-    await streams.capture(from: 1)
     #expect(await next.next()?.isKey == true)
+    #expect(streams.encodes == 1)
     await picture.finish()
   }
 

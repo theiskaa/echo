@@ -25,8 +25,9 @@ final class InputGate: Sendable {
   let state: Mutex<State>
   // Told once each time input stops being taken, by their tokens, as a fetch waiting on the viewer is.
   private let stopping = Mutex<(next: Int, told: [Int: @Sendable () -> Void])>((0, [:]))
-  // Ends once the session it replaced let go, or this one ends first.
-  private let release = Ending()
+  // Ends once the session it replaced let go, or this one ends first. Internal, not private, so a test can see a
+  // placement waits on it.
+  let release = Ending()
 
   /// Creates the gate.
   ///
