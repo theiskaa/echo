@@ -20,7 +20,7 @@
 
     @Test("a zoom asked for begins at the first refresh that steps it, however long after it was asked")
     func beginsAtTheFirstRefresh() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         #expect(stage.zoom(to: .zoomed(2)) == .zooms)
         #expect(began(stage) == .some(nil))
         let late = CACurrentMediaTime() + 5
@@ -34,7 +34,7 @@
 
     @Test("a trackpad following a pinch follows its zoom as it settles, and lets it go as it rests")
     func padFollowsTheSettle() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.livePinch.zoom = 1
         #expect(stage.zoom(to: .zoomed(2)) == .zooms)
         #expect(pane.livePinch.zoom == 1)
@@ -53,7 +53,7 @@
 
     @Test("a zoom to type holds where it starts while Echo's keyboard's room is to come, and no longer than a moment")
     func typingHoldsForTheRoom() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.input.typing = true
         try #require(!stage.zooming.isIdle)
         let now = CACurrentMediaTime()
@@ -66,7 +66,7 @@
 
     @Test("a zoom to type back to Fit as Echo's keyboard goes holds, then heads for Fit in the room the keyboard left")
     func backToFitHeadsForTheRoomLeft() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.input.typing = true
         pane.room(PictureRoom(whole: whole, row: row, keyboard: 300))
         stage.update()
@@ -101,20 +101,9 @@
       return landing
     }
 
-    // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up.
-    private func controlled(_ body: (StageView, StagePane) throws -> Void) throws {
-      try UIWindow.test { window in
-        let pane = StageSample.pane(pointing: .touch, shape: nil, device: .iPhone, clock: ManualClock())
-        pane.room(PictureRoom(whole: whole, row: row))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: whole)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
-        try body(stage, pane)
-      }
+    // Studio controlled at Fit on a stage an upright phone's size, the keys row up, its waits on a clock of its own.
+    private var controlled: ControlledStage {
+      ControlledStage(room: PictureRoom(whole: whole, row: row), clock: ManualClock())
     }
   }
 #endif

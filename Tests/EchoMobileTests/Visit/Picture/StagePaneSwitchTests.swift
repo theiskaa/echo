@@ -36,7 +36,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.stills.stand(CGImage.pixel(), region: nil, over: pane.metalLayer)
     pane.show(display: twin)
     #expect(pane.stills.cover.live == .hidden)
     #expect(pane.stills.cover.whole == nil)
@@ -51,7 +51,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     // Drawn on the render queue just before the switch: what it tells reaches the main actor only after.
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     pane.show(display: twin)
     for _ in 0..<8 {
       await Task.yield()
@@ -85,7 +85,7 @@ struct StagePaneSwitchTests {
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
     pane.input.move(to: CGPoint(x: 25, y: 25), in: picture)
     #expect(sent.all.count == 1)
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 9, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 9, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
     #expect(sent.all.count == 2)
@@ -98,7 +98,7 @@ struct StagePaneSwitchTests {
     pane.input.show(.controlling)
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     let picture = CGSize(width: 386, height: 250)
     let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
@@ -119,7 +119,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await settle()
     pane.input.move(to: CGPoint(x: 10, y: 10), in: CGSize(width: 386, height: 250))
@@ -135,7 +135,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     pane.show(display: twin)
     await pane.started(StreamStarted(generation: 8, display: 2, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     let picture = CGSize(width: 386, height: 250)
@@ -177,9 +177,9 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.stills.stand(CGImage.pixel(), region: nil, over: pane.metalLayer)
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     let wider = DisplayInfo(
       id: 1,
       name: "",
@@ -210,19 +210,5 @@ struct StagePaneSwitchTests {
     pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     pane.newSession()
     return (pane, told, scales)
-  }
-
-  // A picture of one pixel.
-  private static func image() -> CGImage? {
-    CGContext(
-      data: nil,
-      width: 1,
-      height: 1,
-      bitsPerComponent: 8,
-      bytesPerRow: 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )?
-    .makeImage()
   }
 }

@@ -246,18 +246,8 @@
 
     // The pictures of the part shown started, over the last picture of the whole display, as after Fit.
     private func stood(_ pane: StagePane) throws {
-      let context = try #require(
-        CGContext(
-          data: nil,
-          width: 1,
-          height: 1,
-          bitsPerComponent: 8,
-          bytesPerRow: 4,
-          space: CGColorSpaceCreateDeviceRGB(),
-          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-      )
-      pane.stills.stand(context.makeImage(), region: nil, over: pane.metalLayer)
+      let image = try #require(CGImage.pixel())
+      pane.stills.stand(image, region: nil, over: pane.metalLayer)
       pane.region = pane.ask.region
       pane.pictures = pane.ask.pixels
     }

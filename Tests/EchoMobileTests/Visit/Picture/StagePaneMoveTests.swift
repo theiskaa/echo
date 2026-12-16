@@ -108,7 +108,7 @@ struct StagePaneMoveTests {
     pane.room(PictureRoom(whole: CGSize(width: 402, height: 700)))
     pane.show(display: display)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 402, height: 874))
-    if whole, let image = Self.image() {
+    if whole, let image = CGImage.pixel() {
       await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752))
       pane.stills.stand(image, region: nil, over: pane.metalLayer)
     }
@@ -135,19 +135,5 @@ struct StagePaneMoveTests {
         let share = CGFloat(step) / CGFloat(steps)
         return CGPoint(x: share, y: share)
       }
-  }
-
-  // A picture of one pixel.
-  private static func image() -> CGImage? {
-    CGContext(
-      data: nil,
-      width: 1,
-      height: 1,
-      bitsPerComponent: 8,
-      bytesPerRow: 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )?
-    .makeImage()
   }
 }

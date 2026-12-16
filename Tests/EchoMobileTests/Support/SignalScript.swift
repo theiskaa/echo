@@ -1,7 +1,4 @@
 import EchoFront
-import EchoTestSupport
-
-@testable import EchoMobile
 
 /// A device's signals as a test scripts them: each follow gives the reading as it stands, at once, then each reading
 /// the test gives, until it stops; how often it was followed and stopped is counted.
@@ -39,16 +36,6 @@ final class SignalScript {
       told = tell
       tell.yield(reading)
       return readings
-    }
-  }
-}
-
-extension DeviceSignals {
-  /// A cool device on battery and its own Wi-Fi, which says so once.
-  static let cool = DeviceSignals {
-    AsyncStream { readings in
-      readings.yield(SavingFacts())
-      readings.finish()
     }
   }
 }

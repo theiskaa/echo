@@ -63,7 +63,7 @@ struct StagePaneFirstPictureTests {
     }
     await eventually { lost.all.count == 2 }
     pane.askAgain()
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
   }
@@ -115,7 +115,7 @@ struct StagePaneFirstPictureTests {
     let asked = told.all.count
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     #expect(pane.metalLayer.opacity == 0)
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     clock.advance(by: Motion.firstPictureWait)
     await settle()
@@ -128,7 +128,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     let studio = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 2560, pointHeight: 1440)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
@@ -148,7 +148,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     let studio = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 2560, pointHeight: 1440)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
@@ -174,7 +174,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     #expect(pane.metalLayer.opacity == 0)
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
@@ -204,7 +204,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 2, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
@@ -222,7 +222,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     pane.show(display: Self.scaled)
@@ -242,7 +242,7 @@ struct StagePaneFirstPictureTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     // The frame lands, and its reveal waits for the main actor while the size changes.
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     pane.show(display: Self.scaled)
@@ -283,19 +283,5 @@ struct StagePaneFirstPictureTests {
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     return (pane, told, lost)
-  }
-
-  // A picture of one pixel.
-  private static func image() -> CGImage? {
-    CGContext(
-      data: nil,
-      width: 1,
-      height: 1,
-      bitsPerComponent: 8,
-      bytesPerRow: 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )?
-    .makeImage()
   }
 }
