@@ -195,7 +195,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         fits: fitsRoom,
         besideRail: stand != nil,
-        deckTakes: deckTakes,
+        controlAt: slot.take,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
@@ -205,7 +205,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         picture
       }
       // On the change's own curve where it comes with one, as Echo's keyboard's beside the rail, else on the slide.
-      .transaction(value: showsSlot) { change in
+      .transaction(value: slot.stands) { change in
         change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
       }
       .opacity(showsPicture ? 1 : 0)
@@ -238,11 +238,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           StageRail(
             bar: bar,
             items: state.windowItems,
-            keys: state.keys,
-            watching: state.picture?.watching,
+            keys: slot.row ? nil : state.keys,
+            watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
             panelWidth: stand.picture.width * RailLayout.panelShare,
-            keyboardUp: keyboardRoom > .zero,
             send: send
           )
           .coordinateSpace(KeyRowLayout.room)
@@ -323,10 +322,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // the row's height whatever stands in it, as the bar's is, so the picture's room is the same for all three. Beside
   // the rail the row comes and goes with Echo's keyboard, on its curve.
   @ViewBuilder private var keyRow: some View {
-    if showsSlot {
+    if slot.stands {
       KeyRowSlot(
-        keys: showsRow ? state.keys : nil,
-        watching: deckTakes ? nil : watchingBar,
+        keys: slot.row ? state.keys : nil,
+        watching: slot.take == .slot ? state.picture?.watching : nil,
         strip: strip,
         send: { send(.keys($0)) },
         take: { send(.main(.viewer(.control))) }
@@ -345,12 +344,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     KeyRowFit.height(key: scaledKey)
   }
 
-  // The watching bar while it stands in the keys row's place: under the bar, not beside the rail, which holds Take
-  // Control at its own foot.
-  private var watchingBar: WatchingBarState? {
-    stand == nil ? state.picture?.watching : nil
-  }
-
   // The strip of typed text while it shows, measured for the picture's room.
   private var strip: (some View)? {
     state.strip.map { strip in
@@ -367,7 +360,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // place where that stands, else as far above Echo's own keyboard, or the room's foot, as it stands above the row,
   // and at Fit where the picture is centred in the room, ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder private var loneStrip: some View {
-    if !showsRow, let strip {
+    if !slot.row, let strip {
       strip
         .frame(maxWidth: TypingRowLayout.column)
         .padding(.bottom, keyboardReach + KeyRowLayout.lift)
@@ -387,12 +380,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How much of the room over the row the strip takes while it shows, with the lift under it: none in the row's empty
   // place, which it stands in.
   private var stripRoom: CGFloat {
-    state.strip == nil || slotEmpty ? .zero : stripHeight + KeyRowLayout.lift
-  }
-
-  // Whether the keys row's place stands with nothing in it.
-  private var slotEmpty: Bool {
-    showsSlot && !showsRow && (watchingBar == nil || deckTakes)
+    state.strip == nil || !slot.stripOver ? .zero : stripHeight + KeyRowLayout.lift
   }
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
@@ -422,14 +410,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How far up from the foot of the picture's room Echo's own keyboard reaches, while it is up, with the gap the keys
   // row keeps over a full one.
   private var keyboardReach: CGFloat {
-    max(.zero, keyboardRoom - cardInsets.bottom) + MainLayout.rowGap(over: keyboardRoom, row: showsSlot)
+    max(.zero, keyboardRoom - cardInsets.bottom) + MainLayout.rowGap(over: keyboardRoom, row: slot.stands)
   }
 
   // The picture's room and what stands at its foot, as they lay out: what the window tells of them.
   private var room: PictureRoom {
     PictureRoom(
       whole: wholeRoom,
-      row: showsSlot ? slotHeight : nil,
+      row: slot.stands ? slotHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
@@ -448,29 +436,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.picture?.fitsRoom ?? true
   }
 
-  // Whether the keys row stands at the picture's foot: while it shows, under the bar, and beside the rail while Echo's
-  // keyboard is up, which the keys move onto from the rail.
-  private var showsRow: Bool {
-    state.keys != nil && (stand == nil || keyboardRoom > .zero)
-  }
-
-  // Whether the keys row's place shows at the picture's foot, alike watching and controlling a Mac the person may
-  // control (``KeySlotRule``).
-  private var showsSlot: Bool {
-    KeySlotRule.stands(row: showsRow, controllable: controllable, underBar: stand == nil, deck: deckStands)
-  }
-
-  // Whether the person may control the visit's Mac: watching it with Take Control at hand, or controlling it, also
-  // while control comes back with a paused picture.
-  private var controllable: Bool {
-    state.picture?.watching != nil || state.picture?.chrome.chosen == .controlling
-  }
-
-  // Whether the trackpad under the picture holds Take Control while the person watches, the keys row standing dimmed
-  // in its place, so taking control moves nothing. The picture's card takes this same answer for the pad it draws
-  // while watching, so Take Control stands in exactly one of the two places.
-  private var deckTakes: Bool {
-    watchingBar != nil && deckStands
+  // Where Take Control, the keys row and the strip stand at the picture's foot (``KeySlotRule``): the row beside the
+  // rail only while Echo's keyboard brings it to the foot, the place alike watching and controlling a Mac the person
+  // may control, and Take Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
+  private var slot: KeySlot {
+    KeySlotRule.slot(
+      keys: state.keys != nil,
+      watching: state.picture?.watching != nil,
+      controlling: state.picture?.chrome.chosen == .controlling,
+      underBar: stand == nil,
+      keyboardUp: keyboardRoom > .zero,
+      deck: deckStands
+    )
   }
 
   // Whether the trackpad stands under the picture (``PictureRoom/hasDeck(display:)``). The room is asked with the row's

@@ -44,8 +44,17 @@ struct OneTakeControlTests {
           in: room.fitting,
           takes: takes
         )
-        let barShows = !takes
+        let slot = KeySlotRule.slot(
+          keys: false,
+          watching: true,
+          controlling: false,
+          underBar: true,
+          keyboardUp: false,
+          deck: takes
+        )
+        let barShows = slot.take == .slot && slot.stands
         #expect((drawn != nil) != barShows)
+        #expect((drawn != nil) == (slot.take == .deck))
       }
     }
   }

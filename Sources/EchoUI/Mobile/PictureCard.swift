@@ -37,9 +37,10 @@ struct PictureCard<Picture: View>: View {
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
-  /// While the person watches, whether Take Control stands on the pad under the picture: the one answer the keys row's
-  /// place takes too, which shows the watching bar only where this is false (``DeckRule/drawn(_:picture:in:takes:)``).
-  var deckTakes = false
+  /// Where Take Control stands while the person watches (``KeySlotRule``): the one answer the keys row's place and the
+  /// rail take too, so the pad holds it only where neither does (``DeckRule/drawn(_:picture:in:takes:)``); nil while
+  /// it isn't offered.
+  var controlAt: KeySlot.Take?
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
@@ -273,9 +274,9 @@ struct PictureCard<Picture: View>: View {
       .animation(Motion.strong(Motion.crossFade))
   }
 
-  // While the person watches, whether Take Control stands on the pad; nil while they control.
+  // While the person watches, whether Take Control stands on the pad; nil while it isn't offered.
   private var watchingTakes: Bool? {
-    state?.watching == nil ? nil : deckTakes
+    controlAt.map { $0 == .deck }
   }
 
   // What the pad says while the drag lock holds its button, on the trackpad the person controls with, its lesson not on
