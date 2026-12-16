@@ -46,6 +46,48 @@ enum SessionFixture {
     )
   }
 
+  /// A session on `host` posting through `hands`, never run, for a test that calls its tasks one at a time: its
+  /// pauses and drag waits pass as `clock` moves, or never; it waits for `after` before it posts, when given; and its
+  /// fetches are kept in `fetches` and read from `files`.
+  static func made(
+    _ host: Link,
+    hands: FakeHands = FakeHands(),
+    on clock: ManualClock? = nil,
+    after: (@Sendable () async -> Void)? = nil,
+    fetches: HeldTransfers<Offered> = HeldTransfers(pause: ManualClock.never),
+    files: FileSource = .disk
+  ) -> HostSession {
+    var pause = ManualClock.never
+    if let clock {
+      pause = { try await clock.sleep(for: $0) }
+    }
+    return HostSession(
+      link: host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      sounding: .none,
+      mayControl: true,
+      waits: HostSession.Waits(pause: pause, pace: ManualClock.never, quiet: ManualClock.never, elapsed: { .zero }, drag: pause),
+      ties: HostSession.Ties(
+        ended: AsyncStream { _ in },
+        after: after,
+        retire: { _ in },
+        told: { _ in },
+        arrived: { _, _ in },
+        sent: { _, _ in },
+        routes: nil,
+        tailnetMacs: nil,
+        soundGrant: SoundGrant(leave: true)
+      ),
+      files: HostSession.Files(
+        landing: .refusing,
+        drops: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
+        fetches: fetches,
+        source: files
+      )
+    )
+  }
+
   /// The first control message from the shared Mac that `match` takes, skipping others.
   static func next<Value>(on viewer: Link, _ match: (ControlMessage) -> Value?) async throws -> Value {
     while true {
@@ -53,6 +95,13 @@ enum SessionFixture {
         return value
       }
     }
+  }
+
+  /// The first thing the viewer heard of the shared Mac, once `host` sends a goodbye to mark the end of what it said
+  /// so far: the goodbye itself when it said nothing before.
+  static func firstSaid(on viewer: Link, from host: Link) async throws -> ControlMessage {
+    try await host.control.send(.notice(.ended))
+    return try await viewer.control.receive()
   }
 
   /// Whether a clock probe sent now is answered, which only a running session does.

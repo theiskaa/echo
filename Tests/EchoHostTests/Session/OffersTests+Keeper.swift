@@ -72,7 +72,7 @@ extension OffersTests {
     during: @Sendable () async -> Void = {}
   ) async throws -> FileMessage? {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let session = Self.made(host, fetches: fetches)
+    let session = SessionFixture.made(host, fetches: fetches, files: Self.files.source)
     let offers = Offers(for: session, HostSession.Wires(gate: gate))
     let (openings, open) = AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.makeStream()
     let streams = host.fileStreams()
@@ -91,40 +91,5 @@ extension OffersTests {
     await stream.end()
     close()
     return heard ?? nil
-  }
-
-  // A session on `host` whose fetches `fetches` holds; never run.
-  static func made(_ host: Link, fetches: HeldTransfers<Offered>) -> HostSession {
-    HostSession(
-      link: host,
-      capturing: FakeScreen().capturing,
-      posting: FakeHands().posting,
-      sounding: .none,
-      mayControl: true,
-      waits: HostSession.Waits(
-        pause: ManualClock.never,
-        pace: ManualClock.never,
-        quiet: ManualClock.never,
-        elapsed: { .zero },
-        drag: ManualClock.never
-      ),
-      ties: HostSession.Ties(
-        ended: AsyncStream { _ in },
-        after: nil,
-        retire: { _ in },
-        told: { _ in },
-        arrived: { _, _ in },
-        sent: { _, _ in },
-        routes: nil,
-        tailnetMacs: nil,
-        soundGrant: SoundGrant(leave: true)
-      ),
-      files: HostSession.Files(
-        landing: .refusing,
-        drops: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
-        fetches: fetches,
-        source: files.source
-      )
-    )
   }
 }

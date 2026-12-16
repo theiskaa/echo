@@ -46,13 +46,21 @@ extension HostSession {
     var said: PointerShape?
     var beat = Self.pointerBeat
     while (try? await waits.pause(beat)) != nil {
-      guard gate.allows(.keys) else {
+      // Asked again once read, as the read may be slow: a shape read across a lock or the session handed over is
+      // never told.
+      let stops = gate.stops
+      guard gate.goes(.keys, since: stops) else {
         said = nil
         beat = Self.recheck
         continue
       }
       beat = Self.pointerBeat
       let shape = await read()
+      guard gate.goes(.keys, since: stops) else {
+        said = nil
+        beat = Self.recheck
+        continue
+      }
       if shape != said {
         try await link.control.send(.pointerShape(shape))
         said = shape
@@ -108,7 +116,8 @@ extension HostSession {
   }
 
   /// Each look at the focus waits for the input that brought it to be posted, behind whatever held it, as a drop, then
-  /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at.
+  /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at, and one whose
+  /// wait ends once keys no longer go, as the session is handed over, isn't made.
   ///
   /// - Parameter wires: What the session's tasks share.
   func lookAtFocus(_ wires: Wires) async {
@@ -117,7 +126,9 @@ extension HostSession {
       guard (try? await waits.pause(Self.lookAfter)) != nil else {
         return
       }
-      await posting.look(look)
+      if wires.gate.allows(.keys) {
+        await posting.look(look)
+      }
     }
   }
 
