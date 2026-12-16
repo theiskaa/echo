@@ -72,4 +72,25 @@ struct DeadlineTests {
     let outcome = await result
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
   }
+
+  // Something work holds, that says nothing but whether it is still held.
+  private final class Held: Sendable {}
+
+  @Test("work that wins holds nothing once the deadline returns, neither what it held nor its value")
+  func winnerLetGo() async throws {
+    weak var heldGone: Held?
+    weak var valueGone: Held?
+    do {
+      let held = Held()
+      heldGone = held
+      let value = try await withDeadline(.seconds(5), failure: LinkError.closed, pause: ManualClock.never) {
+        () async throws(LinkError) -> Held in
+        _ = held
+        return Held()
+      }
+      valueGone = value
+    }
+    #expect(heldGone == nil)
+    #expect(valueGone == nil)
+  }
 }
