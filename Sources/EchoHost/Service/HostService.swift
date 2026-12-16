@@ -119,6 +119,8 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // Set once sharing closed for an app update: a Mac arriving from then on is told nothing, as the update is no Stop.
+  var closedForUpdate = false
   // Fires once this Mac keeps too much of what connections left (`EndedConnections`): no Mac more is let in, while
   // the session running goes on to its end.
   let full: Ending
@@ -265,7 +267,7 @@ public actor HostService {
       allowed.contains(key)
     }
     let session: @Sendable (Link) async -> Void = { [weak self] link in
-      await self?.serve(link)
+      await self?.arrived(link)
     }
     async let _: Void = filling()
     try await listening(paired, session)
@@ -369,6 +371,7 @@ public actor HostService {
     let answer = IdleRule.answer(busy: busy, holding: dropsHeld || fetchesHeld, lastEnded: lastEnded, now: elapsed())
     if answer == .closed {
       sharingStops = true
+      closedForUpdate = true
       endInvites()
     }
     return answer

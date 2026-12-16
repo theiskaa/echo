@@ -61,7 +61,7 @@ extension HostService {
     let (control, posting) = await prepare(for: guest)
     guard let seat = await seat(guest, control: control, posting: posting) else {
       await posting.close()
-      await HostSession.sayGoodbye(on: link, pause: pause)
+      await turnAway(link)
       return
     }
     defer {
