@@ -14,6 +14,19 @@ struct ManualClockTests {
     sleeper.cancel()
   }
 
+  @Test("a sleeper is known to sleep until its deadline only until it is cancelled")
+  func sleepsUntil() async {
+    let clock = ManualClock()
+    // Unstructured: the sleeper is cancelled while it sleeps, which only a task of its own allows.
+    let sleeper = Task { try await clock.sleep(for: .seconds(3)) }
+    let deadline = clock.now.advanced(by: .seconds(3))
+    await clock.until(asleepUntil: deadline)
+    #expect(clock.sleeps(until: deadline))
+    #expect(!clock.sleeps(until: clock.now.advanced(by: .seconds(2))))
+    sleeper.cancel()
+    #expect(!clock.sleeps(until: deadline))
+  }
+
   @Test("a sleeper wakes only once the clock reaches its deadline, however many steps that takes")
   func advancement() async throws {
     let clock = ManualClock()

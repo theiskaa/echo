@@ -29,11 +29,13 @@ struct PicturePaneTests {
     pointHeight: 982
   )
 
-  private func pane(_ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
+  // A pane in no window, at `scale` of this Mac's pixels for each point whichever screen is main.
+  private func pane(scale: CGFloat = 1, _ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
     var events = PaneEvents.none
     events.resized = told
     let pane = PicturePane.bare(Preferences(choices), events: events)
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
+    pane.picture.setScale = scale
     return pane
   }
 
@@ -79,28 +81,37 @@ struct PicturePaneTests {
     pane.frame = room
     pane.layoutSubtreeIfNeeded()
     pane.releaseReports(.fullScreen)
-    // Fit for 3456 × 2234 in 1512 × 950 points is 1470 × 950, in this screen's pixels: 2940 × 1900 at 2×.
-    let scale = pane.convertToBacking(NSRect(x: 0, y: 0, width: 1, height: 1)).width
+    // Fit for 3456 × 2234 in 1512 × 950 points is 1470 × 950, in the pane's pixels: 2940 × 1900 at 2×.
+    let scale = pane.picture.scale.factor
     #expect(told.count == 2)
     #expect(told.last == Viewport(display: 1, width: UInt32(1470 * scale), height: UInt32(950 * scale)))
   }
 
-  @Test("at 100% entering and leaving full screen tell nothing, as the viewport is the display's own pixels")
-  func actualTellsNothing() throws {
+  @Test(
+    "at 100% full screen coming and going asks once for what shows there, never past the display's pixels",
+    arguments: [1, 2]
+  )
+  func actualAsksWhatShows(scale: CGFloat) throws {
+    let display = display.scaled(by: scale)
     var told: [Viewport] = []
-    let pane = try pane { told.append($0) }
+    let pane = try pane(scale: scale) { told.append($0) }
     pane.begin(input())
     pane.show(display: display)
     pane.show(scale: .actual)
-    let before = told.count
     for room in [NSRect(x: 0, y: 0, width: 1512, height: 950), NSRect(x: 0, y: 0, width: 1084, height: 664)] {
+      let before = told.count
       pane.holdReports(.fullScreen)
       pane.tellAhead(room: room.size)
       pane.frame = room
       pane.layoutSubtreeIfNeeded()
+      #expect(told.count == before)
       pane.releaseReports(.fullScreen)
+      #expect(told.count <= before + 1)
     }
-    #expect(told.count == before)
+    let last = try #require(told.last)
+    #expect(last.region != nil)
+    #expect(last.width <= display.pixelWidth)
+    #expect(last.height <= display.pixelHeight)
   }
 
   @Test("a visit's picture shows only once every picture running here has left its window out")

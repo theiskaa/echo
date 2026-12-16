@@ -74,7 +74,14 @@ struct MobileCommands: Commands {
         if !mac.displays.isEmpty {
           Picker(
             mac.items.name,
-            selection: Binding(get: { mac.shownDisplay }, set: { menu?.send(.main(.viewer(.showDisplay($0)))) })
+            selection: Binding(
+              get: { mac.shownDisplay },
+              set: { index in
+                if mac.displayIDs.indices.contains(index) {
+                  menu?.send(.main(.viewer(.showDisplay(mac.displayIDs[index]))))
+                }
+              }
+            )
           ) {
             ForEach(Array(mac.displays.enumerated()), id: \.offset) { index, name in
               Text(name)

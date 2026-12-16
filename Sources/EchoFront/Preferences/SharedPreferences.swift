@@ -3,7 +3,7 @@ import Observation
 
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened, the names and icons chosen for the Macs, Save Energy, Zoom to
-/// Type and the control shortcut. Each front end gives its own first values.
+/// Type, the control shortcut and the zoom each Mac's displays were left at. Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -13,6 +13,7 @@ package final class SharedPreferences {
     static let saveEnergy = "saveEnergy"
     static let zoomsToType = "zoomsToType"
     static let controlShortcut = "controlShortcut"
+    static let zooms = "zooms"
   }
 
   @ObservationIgnored private let store: PreferenceStore
@@ -45,6 +46,13 @@ package final class SharedPreferences {
     didSet { store.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
   }
 
+  /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
+  /// number there; a display with none opens at Fit. Forget clears a Mac's.
+  package var zooms: [String: [String: KeptZoom]] {
+    // Zooms that can't be written leave the ones last kept for the next launch.
+    didSet { store.keep(zooms, forKey: Key.zooms) }
+  }
+
   /// Reads the choices, each as `defaults` says until the person makes it. Reading writes nothing.
   ///
   /// - Parameters:
@@ -57,6 +65,8 @@ package final class SharedPreferences {
     macLooks = macs.looks
     saveEnergy = Self.isOn(Key.saveEnergy, in: store, first: defaults.saveEnergy)
     zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
+    // Zooms from another version that no longer read are dropped: each display opens at Fit.
+    zooms = store.kept(forKey: Key.zooms) ?? [:]
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)

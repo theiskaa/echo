@@ -65,8 +65,8 @@ extension Visit {
       toggleStats()
     case .scale(let next):
       show(scale: next)
-    case .showDisplay(let index):
-      if let ask = state.choose(display: index) {
+    case .showDisplay(let id):
+      if let ask = state.choose(display: id) {
         show(ask)
       }
     case .leave, .close:
@@ -103,7 +103,11 @@ extension Visit {
   ///
   /// - Parameter viewport: The viewport shown now.
   package func resize(_ viewport: Viewport) {
-    session?.resize(viewport)
+    guard let session else {
+      return
+    }
+    state.toldViewport()
+    session.resize(viewport)
   }
 
   /// Mutes the other Mac's sound, as when the app leaves the screen: the person presses the speaker to hear it again.
@@ -132,6 +136,18 @@ extension Visit {
     }
     state.show(scale: scale)
     front.surface.scale(scale)
+    redraw()
+  }
+
+  /// The front end's own zoom moved, by a pinch, a step or a zoom kept for the display shown: the visit shows where it
+  /// stands, and the surface, which moved it, isn't asked to move it again.
+  ///
+  /// - Parameter standing: Where it stands.
+  package func zoomed(_ standing: ZoomStanding) {
+    guard standing != state.zoom || standing.scale != state.scale else {
+      return
+    }
+    state.zoomed(standing)
     redraw()
   }
 
@@ -262,11 +278,18 @@ extension Visit {
   }
 
   private func retryPicture() {
+    let serial = state.opened?.serial
     // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
-    // so a quick answer can't land before it.
-    Task { [weak self, session] in
+    // so a quick answer can't land before it, and only while the visit and the session asked are still the ones on
+    // screen, and its picture still shows: not once the visit ended, by itself or left.
+    pictureAsked = Task { [weak self, session] in
       await session?.retryPicture()
-      self?.front.surface.askForPicture()
+      guard let self, let session, self.session === session, let serial, state.isCurrent(serial),
+        state.watched != nil
+      else {
+        return
+      }
+      front.surface.askForPicture()
     }
   }
 
@@ -301,7 +324,7 @@ extension Visit {
     }
     // 100% again only while the visit still shows it: a surface that keeps a zoom for each display may have taken Fit
     // for this one as it was shown.
-    if ask.actualSize, state.scale == .actual {
+    if ask.actualSize, state.scale == .actual, !state.zoom.between {
       front.surface.scale(.actual)
     }
   }

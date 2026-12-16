@@ -79,8 +79,8 @@ struct StagePictureShowsTests {
     await eventually(turns: .max) { shows(stage) }
     // The person resizes the window meanwhile, which holds what the Mac is told.
     stage.pane.resizing(true)
+    stage.visit.send(.showDisplay(2))
     stage.visit.send(.showDisplay(1))
-    stage.visit.send(.showDisplay(0))
     stage.pane.resizing(false)
     #expect(stage.pane.metalLayer.opacity == 0)
     await eventually(turns: .max) { shows(stage) }

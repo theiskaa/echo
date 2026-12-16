@@ -7,9 +7,10 @@ import EchoWire
 import SwiftUI
 
 /// The other Mac's picture and what sits on it, shown on the main window's card: the picture in its scroll view, at
-/// Fit in the display's shape or one pixel per pixel, its corners rounded in a window; the solid overlay and the
-/// transfer card over it. One pane lives as long as the app and serves each visit in turn; between visits it is hidden,
-/// and while one shows, the window it is in is left out of the picture this Mac shares.
+/// Fit in the display's shape or zoomed past it up to twice the other Mac's size, its corners rounded in a window; the
+/// solid overlay, the transfer card, and while zoomed the map and the zoom hint over it. One pane lives as long as the
+/// app and serves each visit in turn; between visits it is hidden, and while one shows, the window it is in is left
+/// out of the picture this Mac shares.
 final class PicturePane: NSView {
   let picture: PictureView
   let scroller = NSScrollView()
@@ -17,19 +18,44 @@ final class PicturePane: NSView {
   private var overlay: PassThroughHostingView<ViewerOverlay>?
   private let card = CornerCardView()
   private let speaker = SoundButtonView()
+  /// The map of the display in the corner while zoomed.
+  let map = PaneZoomMap()
+  /// The zoom hint at the top while the zoom changes.
+  let hint = PaneZoomHint()
+  /// The generations of the picture: where the layer stands, the stills over it, and the waits for their pictures.
+  let placing: PicturePlacing
+  /// The picture's zoom, and what the other Mac is asked for of it.
+  var zooms = PaneZooming()
+  /// The refreshes a settling zoom steps on, while one settles.
+  var settleLink: CADisplayLink?
+  /// The wait for the zoom hint to go.
+  var hintTimer: Task<Void, Never>?
+  /// The zoom kept for one of the shown Mac's displays, by its number; nil for none.
+  var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
+  /// Keeps the zoom for one of the shown Mac's displays, by its number, or forgets it at Fit.
+  var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
+  /// What the pane's waits are timed on.
+  let clock: any Clock<Duration>
+  /// Whether the person asked for less motion, so the picture moves at once.
+  let reduceMotion: () -> Bool
   private let leftOut: LeftOutWindow
   let input: PaneInput
   let events: PaneEvents
-  private let host: PaneWindow
-  private var report = ViewportReport()
+  let host: PaneWindow
+  /// What the other Mac was told of the picture's viewport, and what holds the next.
+  var report = ViewportReport()
   private(set) var chrome: ViewerChromeState?
   private var covered = false
-  // Whether the stage takes the screen: the picture on black, its corners square.
-  private var takesScreen = false
-  /// Fit, or one of the other Mac's pixels per pixel.
-  private(set) var scale = ViewerScale.fit
+  /// Whether the stage takes the screen: the picture on black, its corners square.
+  private(set) var takesScreen = false
+  /// Fit, or 100% for any zoom past Fit.
+  var scale: ViewerScale {
+    zooms.zoom.scale
+  }
   // What was drawn last, so an update that changes nothing draws nothing.
-  private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat)?
+  private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
+  /// How far the stats stand lower than their own place, clear of the map.
+  private(set) var statsDrop: CGFloat = .zero
   // The control note, which holds a moment and fades: the pane then draws again without it.
   private lazy var note = PaneNote(hold: noteHold) { [weak self] in
     guard let self, let chrome else {
@@ -42,8 +68,6 @@ final class PicturePane: NSView {
   var typing = PaneTyping()
   /// What moves the picture at 100% to keep the caret in sight.
   private(set) lazy var caretScroll = CaretScroll(scroller, reduceMotion: reduceMotion)
-  // Whether the person asked for less motion, so the picture moves at once.
-  private let reduceMotion: () -> Bool
   /// Whether the pane wants the other Mac's focus, as the visit was last told.
   var focusTold = false
   /// Whether the pane itself is changing Fit or 100%, as a zoom to type comes or goes, so it isn't the person's choice.
@@ -90,7 +114,12 @@ final class PicturePane: NSView {
 
   /// The display shown while its picture is at Fit, the window's shape then being the display's.
   var displayAtFit: DisplayInfo? {
-    scale == .fit ? display : nil
+    laysOutFit ? display : nil
+  }
+
+  /// Whether the picture is laid out at Fit, as no pinch or settle has taken it past.
+  var laysOutFit: Bool {
+    zooms.laidOut == nil
   }
 
   /// Whether the person's input goes to the other Mac now.
@@ -143,9 +172,11 @@ final class PicturePane: NSView {
     host = window
     self.noteHold = noteHold
     elapsed = clock.elapsed()
+    self.clock = clock
     self.reduceMotion = reduceMotion
     let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: window.window)
     self.picture = picture
+    placing = PicturePlacing(picture: picture, clock: clock, reduceMotion: reduceMotion)
     input = PaneInput(
       picture: picture,
       preferences: preferences,
@@ -164,10 +195,30 @@ final class PicturePane: NSView {
     // The pane does its own geometry: a title bar over it never insets the picture, nor moves it under the pointer.
     scroller.automaticallyAdjustsContentInsets = false
     addSubview(scroller)
+    addSubview(map)
+    addSubview(hint)
     addSubview(card)
     addSubview(speaker)
     isHidden = true
+    placing.askForPicture = { [weak self] in
+      self?.askForPicture()
+    }
+    placing.isHeld = { [weak self] in
+      guard let self else {
+        return false
+      }
+      // A settle held for its picture lets the other Mac be asked again when it is due, however often it is held
+      // afresh meanwhile.
+      return report.isHeld || zoomHoldsViewport && zooms.settleHold == nil
+    }
+    placing.noPicture = { [events] in
+      events.noPicture()
+    }
+    placing.revealed = { [weak self] generation, region in
+      self?.revealed(generation, showing: region)
+    }
     followTyping()
+    followZoom()
   }
 
   @available(*, unavailable)
@@ -190,13 +241,13 @@ final class PicturePane: NSView {
   ///
   /// - Parameter input: Where the visit's input goes.
   func begin(_ input: VisitInput) {
-    picture.metalLayer.opacity = 0
+    placing.startOver()
     leaveOut()
     report.newVisit()
     display = nil
     chrome = nil
     covered = false
-    scale = .fit
+    zoomStartsOver()
     picture.isScrolling = false
     picture.pointerShape = .arrow
     drawn = nil
@@ -210,14 +261,22 @@ final class PicturePane: NSView {
   }
 
   /// The visit here ended: input stops, the pane hides, and only once the screen shows it hidden is the window back in
-  /// the picture this Mac shares (``LeftOutWindow``). Its last picture stays in the layer, hidden: the next visit's
+  /// the picture this Mac shares (``LeftOutWindow``). The stills, the picture kept for them and every wait for a
+  /// picture go with it, as do the map and the hint. Its last picture stays in the layer, hidden: the next visit's
   /// picture shows only once it has drawn its own (``ViewerPresenter``). The layer's contents are never set here, as a
   /// Metal layer whose contents were set by hand shows no drawable presented to it after.
   func end() {
     input.end()
     picture.pointerShape = .arrow
+    stopZooming()
+    placing.startOver()
+    zooms.moving = MoveAsk()
+    hintTimer?.cancel()
+    hint.hide()
+    map.hide()
     if typingDisplayChanged() {
-      scale = .fit
+      zooms.zoom = .fit
+      zooms.laidOut = nil
     }
     chrome = nil
     typingStartsOver()
@@ -233,15 +292,16 @@ final class PicturePane: NSView {
   // A visit begun before the window was made is left out as the pane gets one.
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    if !isHidden, picture.metalLayer.opacity == 0 {
+    if !isHidden, !placing.isLeftOut {
       leaveOut()
     }
   }
 
-  // The window is left out of the picture this Mac shares, and the picture shows once every picture running has.
+  // The window is left out of the picture this Mac shares, and the picture and its stills show once every picture
+  // running has, the layer only once no first picture is awaited.
   private func leaveOut() {
     leftOut.leaveOut(host.window()) { [weak self] in
-      self?.picture.metalLayer.opacity = 1
+      self?.placing.leftOut()
     }
   }
 
@@ -279,38 +339,67 @@ final class PicturePane: NSView {
   }
 
   /// Takes the display shown: the picture's shape, for input, Fit and the viewport, which is reported if it changed.
+  /// Another display opens at the zoom kept for it, and one of a new shape at Fit has the window follow its shape.
   func show(display: DisplayInfo) {
-    if let shown = self.display, shown.id != display.id, typingDisplayChanged() {
-      scale = .fit
-      picture.isScrolling = false
+    let other = self.display?.id != display.id
+    if let shown = self.display, shown.id != display.id {
+      otherDisplay()
+      if typingDisplayChanged() {
+        zooms.zoom = .fit
+        zooms.laidOut = nil
+        picture.isScrolling = false
+      }
     }
+    placing.show(display: display.id)
     let reshaped = self.display?.pixelWidth != display.pixelWidth || self.display?.pixelHeight != display.pixelHeight
     self.display = display
     picture.shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
-    if reshaped, scale == .actual {
-      sizeActual()
-    } else if reshaped {
+    if other {
+      takeKeptZoom(of: display)
+    } else if reshaped, !laysOutFit {
+      relayZoom()
+    }
+    if reshaped, laysOutFit {
       host.reshaped(display)
     }
     relayOut()
+    tellZoom()
   }
 
   /// Fit, or one of the other Mac's pixels per pixel here, with the picture scrolling and opening at its top left,
   /// where its menu bar is; the viewport is reported if it changed.
   func show(scale: ViewerScale) {
+    let target: StageZoom = scale == .fit ? .fit : .zoomed(1)
     if scale != self.scale, !choosingScale {
       typing.chose(scale, sizes: typingSizes)
       fitWaits = false
       scaleTurn &+= 1
     }
     caretScroll.stop()
-    self.scale = scale
-    picture.isScrolling = scale == .actual
-    if scale == .actual {
-      sizeActual()
+    stopZooming()
+    let from = zooms.zoom
+    let laidOut = zooms.laidOut
+    if scale == .fit {
+      zooms.zoom = .fit
+      zooms.laidOut = nil
+    } else if from == .fit || fitValue.map({ StageZoom(1, fit: $0) == .fit }) == true {
+      // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is; so it does from any zoom
+      // where 100% is under Fit, which a zoom about the middle would only come to.
+      lay(at: 1, topLeft: .zero)
+    } else if let fit = fitValue, from != target || laidOut != target.value(fit: fit) {
+      // A spring stopped on its way shows a zoom it never came to rest at: 100% is laid out again.
+      lay(at: 1, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
     }
+    picture.isScrolling = !laysOutFit
     relayOut()
     tellFocus()
+    if from != zooms.zoom || laidOut != zooms.laidOut {
+      zoomMoved(by: choosingScale ? .typing : .hand)
+    }
+    tellZoom()
+    if !choosingScale {
+      keepShownZoom()
+    }
   }
 
   /// Whether a key that went to the other Mac is still down there, so the menu named for it sends no command.
@@ -347,16 +436,29 @@ final class PicturePane: NSView {
     picture.endDrag()
   }
 
-  /// A new session knows no size yet: the next report sends the size, whatever it is.
+  /// A new session knows no size yet: the next report sends the size, whatever it is, and the waits for a picture
+  /// start over for it.
   func newSession() {
     report.newSession()
+    placing.newSession()
+    // Its generations are numbered afresh: a settle held for one of the session before's starts.
+    if zooms.settleHold != nil {
+      startSettle()
+    }
   }
 
-  /// Asks the other Mac for the picture again at the size it shows now, which starts it afresh there; during a resize,
-  /// once it ends, at the size it went to.
-  func askForPicture() {
-    report.ask()
-    reportViewport()
+  /// A new generation of the picture started: placed where it shows unless it is of another display, and a part asked
+  /// for while the view moves may be asked again.
+  ///
+  /// - Parameter started: The generation.
+  /// - Returns: Whether it was placed, so its pictures may go.
+  func started(_ started: StreamStarted) async -> Bool {
+    zooms.moving.started()
+    guard await placing.started(started) else {
+      return false
+    }
+    zooms.placed(started)
+    return true
   }
 
   /// Draws the overlay and the card, and routes input for the chrome's mode. The control note shows the first time
@@ -372,10 +474,10 @@ final class PicturePane: NSView {
     tellFocus()
     comeBackToFit()
     fenceMayHaveOpened()
-    if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner {
+    if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner, drawn.drop == statsDrop {
       return
     }
-    drawn = (chrome, note, corner)
+    drawn = (chrome, note, corner, statsDrop)
     card.show(chrome.transfer) { [weak self] in
       self?.events.event(chrome.transferAction)
     } cancel: { [weak self] in
@@ -388,14 +490,14 @@ final class PicturePane: NSView {
     if chrome.transfer != nil {
       needsLayout = true
     }
-    showOverlay(ViewerOverlay(state: chrome, showsControlNote: note, corner: corner))
+    showOverlay(ViewerOverlay(state: chrome, showsControlNote: note, corner: corner, headInset: statsDrop))
   }
 
   override func layout() {
     super.layout()
     scroller.frame = bounds
-    let area = scale == .fit ? PictureFit.frame(display: picture.shape, in: scroller.contentSize) : bounds
-    if scale == .fit {
+    let area = laysOutFit ? PictureFit.frame(display: picture.shape, in: scroller.contentSize) : bounds
+    if laysOutFit {
       // The clip view centres a picture smaller than it.
       picture.frame = NSRect(origin: .zero, size: area.size)
     }
@@ -403,6 +505,8 @@ final class PicturePane: NSView {
     speaker.place(in: area)
     placeCard(in: area)
     roundCorners()
+    placeStills()
+    zoomRoomChanged()
     if !inLiveResize {
       reportViewport()
     }
@@ -425,52 +529,20 @@ final class PicturePane: NSView {
     releaseReports(.resizing)
   }
 
-  /// Holds the viewport while the picture's room is on its way to another size, as the window enters or leaves full
-  /// screen, so the other Mac is told only the size it goes to.
-  ///
-  /// - Parameter reason: Why it waits, let go on its own.
-  func holdReports(_ reason: ViewportHold) {
-    report.hold(reason)
-  }
-
-  /// Lets the viewport go for `reason`, telling the size the picture went to if it changed and nothing else holds it.
-  ///
-  /// - Parameter reason: Why it waited.
-  func releaseReports(_ reason: ViewportHold) {
-    report.release(reason)
-    reportViewport()
-  }
-
-  /// Tells the other Mac the viewport the picture has at Fit in `room`, which the window is on its way to, so its
-  /// picture starts once, at its final size.
-  ///
-  /// - Parameter room: The picture's room once the window gets there, in points.
-  func tellAhead(room: CGSize) {
-    // At 100% the viewport is the display's own pixels whatever the room.
-    guard let display, scale == .fit else {
-      return
-    }
-    let points = PictureFit.frame(display: picture.shape, in: room).size
-    let pixels = convertToBacking(NSRect(origin: .zero, size: points)).size
-    let viewport = Viewport(display: display.id, width: UInt32(pixels.width), height: UInt32(pixels.height))
-    if let told = report.ahead(viewport) {
-      events.resized(told)
-    }
-  }
-
-  // At 100% the picture is sized again when the new screen's scale differs, keeping the middle of what shows: the
-  // picture's origin is at its bottom, so an edge would drift.
+  // Zoomed, the picture is sized again when the new screen's scale differs, keeping the middle of what shows.
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    if scale == .actual, let size = actualSize, size != picture.frame.size {
-      let shown = scroller.contentView.bounds
+    if !laysOutFit {
       let before = picture.frame.size
-      let middle = CGPoint(x: shown.midX / max(before.width, 1), y: shown.midY / max(before.height, 1))
-      picture.frame = NSRect(origin: .zero, size: size)
-      picture.scroll(NSPoint(x: middle.x * size.width - shown.width / 2, y: middle.y * size.height - shown.height / 2))
-      laidOut = (scroller.contentSize, size)
-      roomChanged()
+      relayZoom()
+      if before != picture.frame.size {
+        laidOut = (scroller.contentSize, picture.frame.size)
+        roomChanged()
+      }
     }
+    // The room may be the same while Fit, at this screen's pixels, overtook the zoom: the map and the menu follow.
+    showMap()
+    tellZoom()
     reportViewport()
   }
 
@@ -487,43 +559,15 @@ final class PicturePane: NSView {
     needsLayout = true
   }
 
-  private func relayOut() {
+  func relayOut() {
     needsLayout = true
     layoutSubtreeIfNeeded()
     reportViewport()
   }
 
-  // The picture's size at 100%: one of the other Mac's pixels per pixel here.
-  var actualSize: NSSize? {
-    guard let display else {
-      return nil
-    }
-    return convertFromBacking(NSSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight)))
-  }
-
-  private func sizeActual() {
-    guard let size = actualSize else {
-      return
-    }
-    picture.frame = NSRect(origin: .zero, size: size)
-    picture.scroll(NSPoint(x: 0, y: max(0, size.height - scroller.contentSize.height)))
-  }
-
   // The picture's corner: rounded on the card, square while the stage takes the screen.
-  private var corner: CGFloat {
+  var corner: CGFloat {
     takesScreen ? .zero : MainLayout.screenRadius
-  }
-
-  // At Fit the picture is rounded itself, on the card's ground; at 100% the scroll view it moves in is, on black. While
-  // the stage takes the screen, both stand on black.
-  private func roundCorners() {
-    let fits = scale == .fit
-    picture.metalLayer.cornerRadius = fits ? corner : .zero
-    picture.metalLayer.masksToBounds = fits
-    scroller.layer?.cornerRadius = fits ? .zero : corner
-    scroller.layer?.masksToBounds = !fits
-    scroller.drawsBackground = takesScreen || !fits
-    scroller.backgroundColor = .black
   }
 
   // The card's corner of the picture, at every layout: a transfer coming or changing lays the pane out again.
@@ -532,15 +576,17 @@ final class PicturePane: NSView {
     host.cardMoved()
   }
 
-  // Tells the other Mac the picture's viewport, if it is to be told now.
-  private func reportViewport() {
-    guard let display else {
+  /// Moves the stats down below the map while it shows, or back up as it goes.
+  ///
+  /// - Parameter mapShows: Whether the map shows.
+  func dropStats(_ mapShows: Bool) {
+    let drop = mapShows ? ViewerLayout.statsUnderMap : .zero
+    guard drop != statsDrop else {
       return
     }
-    let pixels = picture.pixels
-    let viewport = Viewport(display: display.id, width: UInt32(pixels.width), height: UInt32(pixels.height))
-    if let told = report.next(viewport) {
-      events.resized(told)
+    statsDrop = drop
+    if let chrome {
+      apply(chrome)
     }
   }
 }

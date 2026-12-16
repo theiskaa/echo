@@ -60,6 +60,7 @@ extension ViewerPresenter {
     }
     state.displays = watching.displays.enumerated()
       .map { index, display in display.name.isEmpty ? ViewerWords.display(index + 1) : display.name }
+    state.displayIDs = watching.displays.map(\.id)
     let shown = watching.displays.firstIndex { $0.id == watching.display?.id } ?? 0
     state.shownDisplayName = state.displays[shown]
     state.shownDisplay = shown

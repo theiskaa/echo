@@ -19,6 +19,8 @@ struct MainMenuActions {
   var sound: () -> Void
   /// Shows the picture at a scale.
   var scale: (ViewerScale) -> Void
+  /// Zooms the picture a step: in, or out.
+  var zoom: (Bool) -> Void
   /// Whether the sidebar shows, in Settings or the main window, whichever is key; nil when neither is.
   var sidebarShown: () -> Bool?
   /// Shows or hides that sidebar.

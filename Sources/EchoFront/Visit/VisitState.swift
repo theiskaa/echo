@@ -25,6 +25,8 @@ struct VisitState {
   var mode = ViewerMode.watching
   /// Fit, or one pixel per pixel.
   private(set) var scale = ViewerScale.fit
+  /// Where the front end's own zoom stands, for one that zooms between Fit and 100% and past it, as it last said.
+  private(set) var zoom = ZoomStanding.fit
   /// Whether the stats show.
   private(set) var showsStats = false
   /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
@@ -53,9 +55,12 @@ struct VisitState {
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
   var requested: UInt32?
-  /// The pictures the Mac had said it started as the person asked for another display than the one showing: until a
-  /// start after them, the Mac may be on its way to a display asked for in between, so no input lands at a place.
-  var switchStarts: Int?
+  /// The display the person switched to, until the Mac's start answers it: meanwhile the Mac may be on its way to a
+  /// display asked for in between, so no input lands at a place.
+  var displaySwitch: DisplaySwitch?
+  /// Whether nothing was asked of the window yet in this session: the first ask says it is of a new session, whichever
+  /// display it is of, so the window numbers its pictures afresh.
+  var freshSession = false
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
   var onStage = false
@@ -252,7 +257,7 @@ struct VisitState {
   /// at the picture of the display before never lands on the one after.
   var placesInput: Bool {
     guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay,
-      switchStarts.map({ watching.starts > $0 }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
     else {
       return false
     }
@@ -263,7 +268,7 @@ struct VisitState {
   /// display.
   var startedAsked: Bool {
     guard case .connected(let watching) = phase, let started = watching.stream?.display,
-      switchStarts.map({ watching.starts > $0 }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
     else {
       return false
     }
@@ -341,6 +346,15 @@ struct VisitState {
   /// - Parameter next: The scale.
   mutating func show(scale next: ViewerScale) {
     scale = next
+    zoom = ZoomStanding(scale: next, between: false, zoomsIn: zoom.zoomsIn, zoomsOut: next != .fit)
+  }
+
+  /// The front end's own zoom moved, and stands as said from now on: Fit, 100%, or between them.
+  ///
+  /// - Parameter standing: Where it stands.
+  mutating func zoomed(_ standing: ZoomStanding) {
+    scale = standing.scale
+    zoom = standing
   }
 
   /// Shows the stats, or hides them.

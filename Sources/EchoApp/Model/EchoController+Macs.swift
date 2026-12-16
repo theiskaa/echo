@@ -73,14 +73,17 @@ extension EchoController {
     }
   }
 
-  // A Mac no longer paired either way is forgotten, and so is the name and icon chosen for it: a Mac keeps nothing
-  // else for another.
+  // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
+  // its displays, also as kept at its address before it was paired: a Mac keeps nothing else for another.
   private func forgetLook(of mac: PairedMac) {
     guard ForgetRule.isGone(mac, from: macs) else {
       return
     }
-    ForgetRule(extras: [])
-      .forget(mac, in: &preferences.looks)
+    let rule = ForgetRule(extras: [.zooms])
+    rule.forget(mac, in: &preferences.looks)
+    for cleared in rule.cleared(mac) where cleared.extra == .zooms {
+      preferences.zooms[cleared.key] = nil
+    }
   }
 
   /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).

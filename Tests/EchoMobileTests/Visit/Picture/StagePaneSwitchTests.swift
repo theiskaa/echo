@@ -151,6 +151,49 @@ struct StagePaneSwitchTests {
     #expect(sent.all.count == 2)
   }
 
+  @Test("a new session's first picture of another display shows after a later generation of the session before")
+  func newSessionNumbersAfresh() async throws {
+    let (pane, _, _) = pane()
+    let image = try #require(Self.image())
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 5, display: 1, width: 1158, height: 752))
+    pane.drawn.drew(image, PictureTag(generation: 5, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+    // A reconnect: the session's gate stands, then its first ask comes.
+    VisitSurface.stage(pane).sessionPictures?()
+    pane.newSession()
+    pane.show(display: twin)
+    await pane.started(StreamStarted(generation: 1, display: 2, width: 1158, height: 752))
+    pane.drawn.drew(image, PictureTag(generation: 1, frame: 1, qp: 22))
+    #expect(pane.drawn.last().generation == 1)
+    await eventually { pane.metalLayer.opacity == 1 }
+  }
+
+  @Test("a session's asks, told twice as its displays come, never number its pictures afresh again")
+  func asksKeepSession() {
+    let (pane, _, _) = pane()
+    let session = pane.drawn.session
+    pane.newSession()
+    pane.newSession()
+    #expect(pane.drawn.session == session)
+  }
+
+  @Test("after a reconnect a still stands where its own session's generation showed, not the new one of that number")
+  func stillOfSessionBefore() async throws {
+    let (pane, _, _) = pane()
+    let left = try #require(Region(x: 1000, y: 1000, width: 20000, height: 20000))
+    let right = try #require(Region(x: 40000, y: 1000, width: 20000, height: 20000))
+    let middle = try #require(Region(x: 20000, y: 1000, width: 20000, height: 20000))
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: left))
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 1, frame: 1, qp: 22))
+    VisitSurface.stage(pane).sessionPictures?()
+    pane.newSession()
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752, region: right))
+    await pane.started(StreamStarted(generation: 2, display: 1, width: 1158, height: 752, region: middle))
+    #expect(pane.stills.cover.before?.region == left)
+  }
+
   @Test("a switch tells the Mac one viewport, once the stage has laid out at the display switched to")
   func switchTellsOnce() async throws {
     let (pane, told, _) = pane()

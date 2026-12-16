@@ -203,6 +203,28 @@ struct WatchingTests {
     #expect(watching.drawnDisplay == 4)
   }
 
+  @Test("a picture of an earlier generation that lands late leaves where input goes as the newest drawn said")
+  func lateGenerationKeepsDisplay() {
+    var watching = Watching(name: "work")
+    watching.pictureStarted(StreamStarted(generation: 1, display: 3, width: 10, height: 10))
+    watching.pictureStarted(StreamStarted(generation: 2, display: 3, width: 10, height: 10))
+    _ = watching.drew(generation: 2)
+    #expect(watching.drawnDisplay == 3)
+    let late = watching.drew(generation: 1)
+    #expect(!late)
+    #expect(watching.drawnGeneration == 2)
+    #expect(watching.drawnDisplay == 3)
+    var wrapped = Watching(name: "work")
+    wrapped.pictureStarted(StreamStarted(generation: UInt32.max, display: 4, width: 10, height: 10))
+    _ = wrapped.drew(generation: UInt32.max)
+    wrapped.pictureStarted(StreamStarted(generation: 0, display: 4, width: 10, height: 10))
+    _ = wrapped.drew(generation: 0)
+    let beforeWrap = wrapped.drew(generation: UInt32.max)
+    #expect(!beforeWrap)
+    #expect(wrapped.drawnGeneration == 0)
+    #expect(wrapped.drawnDisplay == 4)
+  }
+
   @Test("a picture that never drew is cleared only by a draw, which counts as a change though it showed before")
   func neverDrewClearedByDraw() {
     var watching = Watching(name: "work")

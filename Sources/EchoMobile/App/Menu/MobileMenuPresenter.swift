@@ -65,6 +65,7 @@ nonisolated enum MobileMenuPresenter {
       ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,
+      displayIDs: chrome.displayIDs,
       remapped: keys.keyboard.remaps,
       leave: leave
     )

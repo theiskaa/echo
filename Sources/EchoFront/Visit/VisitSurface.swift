@@ -44,8 +44,12 @@ package struct VisitSurface: Sendable {
   /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
   /// show, which may first take a still of the picture before it. It says whether it placed the generation: one of a
   /// display other than the one it shows it never places, and its pictures never go. Nil where the layer always shows
-  /// the whole display, as on a Mac, and every generation goes as it comes.
+  /// the whole display, and every generation goes as it comes.
   package var started: (@MainActor @Sendable (StreamStarted) async -> Bool)?
+  /// A session's pictures may come: they are numbered afresh, so the front end tells them from the session before's
+  /// from here on. Told once for each session, as its gate stands and before any of its pictures may draw or any of
+  /// its generations is placed; nil where nothing is kept of a picture.
+  package var sessionPictures: (@MainActor @Sendable () -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -65,7 +69,8 @@ package struct VisitSurface: Sendable {
   ///   - keyRepeat: Takes how the other Mac repeats a held key.
   ///   - pointerShape: Shows the other Mac's pointer's shape; nil for none.
   ///   - focus: Hears the other Mac's focus; nil for none.
-  ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
+  ///   - started: Stands the layer where a new generation shows; nil for a layer that shows it all.
+  ///   - sessionPictures: Tells the session's pictures from the session before's; nil where nothing is kept.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
@@ -82,7 +87,8 @@ package struct VisitSurface: Sendable {
     keyRepeat: @escaping @MainActor @Sendable (KeyRepeatPace) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
     focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
-    started: (@MainActor @Sendable (StreamStarted) async -> Bool)? = nil
+    started: (@MainActor @Sendable (StreamStarted) async -> Bool)? = nil,
+    sessionPictures: (@MainActor @Sendable () -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin
@@ -100,5 +106,6 @@ package struct VisitSurface: Sendable {
     self.pointerShape = pointerShape
     self.focus = focus
     self.started = started
+    self.sessionPictures = sessionPictures
   }
 }

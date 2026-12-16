@@ -12,7 +12,7 @@ extension PreferenceDefaults {
       zoomsToType: false,
       controlShortcut: .standard,
       systemKeeps: macOSKeeps.union(ControlShortcut.macOSFallback),
-      ownKeys: MenuKeys.chords
+      ownKeys: MenuKeys.macChords
     )
   }
 }

@@ -11,6 +11,10 @@ package enum MenuKeys {
   package static let paste = MenuChord("v")
   package static let selectAll = MenuChord("a")
   package static let stats = MenuChord("i")
+  /// Zoom In and Zoom Out: ⌘+, with ⌘= as a Mac's apps take it, and ⌘-.
+  package static let zoomIn = MenuChord("+")
+  package static let zoomInEqual = MenuChord("=")
+  package static let zoomOut = MenuChord("-")
   package static let fit = MenuChord("0")
   package static let actualSize = MenuChord("1")
   package static let sidebar = MenuChord("s", [.control, .command])
@@ -34,7 +38,7 @@ package enum MenuKeys {
 
   /// Every key of Echo's menus.
   package static let chords: Set<MenuChord> = [
-    settings, quit, hide, hideOthers, copy, paste, selectAll, stats, fit, actualSize, sidebar, fullScreen, minimize,
-    close,
+    settings, quit, hide, hideOthers, copy, paste, selectAll, stats, zoomIn, zoomInEqual, zoomOut, fit, actualSize,
+    sidebar, fullScreen, minimize, close,
   ]
 }

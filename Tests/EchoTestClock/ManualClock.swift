@@ -80,6 +80,16 @@ public final class ManualClock: Clock, Sendable {
     state.withLock { $0.sleepers.count }
   }
 
+  /// Whether a task sleeps on it now until `deadline`: none once every such sleeper woke or was cancelled.
+  ///
+  /// - Parameter deadline: The moment.
+  /// - Returns: Whether one does.
+  public func sleeps(until deadline: Instant) -> Bool {
+    state.withLock { state in
+      state.sleepers.values.contains { $0.until == deadline }
+    }
+  }
+
   /// Waits until the clock is advanced to `deadline`, or the task is cancelled.
   public func sleep(until deadline: Instant, tolerance: Duration?) async throws {
     let id = state.withLock { state in

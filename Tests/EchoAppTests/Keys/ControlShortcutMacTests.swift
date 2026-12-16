@@ -38,4 +38,13 @@ struct ControlShortcutMacTests {
     #expect(refusal(.standard) == nil)
     #expect(refusal(shortcut(KeyCode.slash, "/", .command)) == nil)
   }
+
+  @Test("Zoom In as its key types it, ⇧⌘=, is one of Echo's menu keys, so no control shortcut takes it")
+  @MainActor
+  func zoomInTyped() {
+    let typed = shortcut(24, "=", [.shift, .command])
+    #expect(typed.refusal(kept: ControlShortcut.macOSFallback, ownKeys: MenuKeys.macChords) == .echoUses)
+    let defaults = PreferenceDefaults.mac(macOSKeeps: [])
+    #expect(defaults.ownKeys.contains(MenuKeys.zoomInTyped))
+  }
 }

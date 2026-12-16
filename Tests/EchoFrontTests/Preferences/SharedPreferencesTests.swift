@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -40,6 +41,30 @@ struct SharedPreferencesTests {
     #expect(again.saveEnergy)
     #expect(!again.zoomsToType)
     #expect(again.controlShortcut == chosen)
+  }
+
+  @Test("the zoom each Mac's displays were left at reads back under the key iOS kept it by, and one unread is none")
+  func keptZooms() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
+    let first = SharedPreferences(store, defaults: Self.firsts)
+    let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
+    first.zooms["studio"] = ["2": kept]
+    #expect(SharedPreferences(store, defaults: Self.firsts).zooms == ["studio": ["2": kept]])
+    #expect(suite.defaults.data(forKey: "zooms") != nil)
+    suite.defaults.set(Data("no".utf8), forKey: "zooms")
+    #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
+  }
+
+  @Test("zooms an iPad kept before the Mac kept them too read back as they were written")
+  func keptZoomsFromBefore() throws {
+    let suite = try TestDefaults()
+    let written = #"{"studio":{"2":{"zoom":1.5,"x":0.25,"y":0.75}},"desk":{"1":{"zoom":2,"x":0.5,"y":0.5}}}"#
+    suite.defaults.set(Data(written.utf8), forKey: "zooms")
+    let zooms = SharedPreferences(.live(suite.defaults), defaults: Self.firsts).zooms
+    #expect(zooms["studio"]?["2"] == KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75)))
+    #expect(zooms["desk"]?["1"] == KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5)))
   }
 
   @Test("a control shortcut kept that the system keeps, or one of Echo's menus answers, reads as the first one")

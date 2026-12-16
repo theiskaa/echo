@@ -31,7 +31,8 @@ extension VisitSurface {
       keyRepeat: { pane.input.keys.pace = $0 },
       pointerShape: { pane.showPointer($0) },
       focus: { pane.heard($0) },
-      started: { await pane.started($0) }
+      started: { await pane.started($0) },
+      sessionPictures: { pane.drawn.newSession() }
     )
   }
 }

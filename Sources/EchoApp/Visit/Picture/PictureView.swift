@@ -4,8 +4,9 @@ import EchoViewer
 import EchoWire
 import QuartzCore
 
-/// The view the shared Mac's picture is drawn in: backed by a `CAMetalLayer` whose drawable follows its pixels, and
-/// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key. While input is
+/// The view the shared Mac's picture is drawn in: a `CAMetalLayer` over all of it, or over the part of the display the
+/// pictures show while zoomed, with the stills that stand for pictures no longer drawn under it; and the place the
+/// person's pointer, clicks, scrolls, pinches and keys are taken from while its window is key. While input is
 /// taken, this Mac's pointer over the picture takes the shape of the other Mac's, which leaves its own out of the
 /// picture for a viewer that controls; otherwise it is the arrow.
 final class PictureView: NSView {
@@ -21,8 +22,25 @@ final class PictureView: NSView {
   var onClick: (CGPoint) -> Void = { _ in }
   /// Told as the person moves what shows themselves, as the picture glides with the pointer at its edge.
   var onHandMove: () -> Void = {}
+  /// Told as the picture starts gliding with the pointer at its edge, with true, and as it stops, with false.
+  var onGlide: (Bool) -> Void = { _ in }
   /// Told as the person's wheel or trackpad moves to scroll the other Mac, while input goes there.
   var onScrollThere: () -> Void = {}
+  /// Receives each step of a pinch on the trackpad over the picture, which zooms it here and never goes to the other
+  /// Mac.
+  var onPinch: (NSEvent) -> Void = { _ in }
+  /// The generation of the picture placed last: the part of the display its pictures show, nil for all of it, and
+  /// their pixels; nil before one is placed. The layer stands over that part, on whole pixels, its drawables at those
+  /// pixels whatever the view's size, so each of the generation's pictures goes through a gate that checks the size
+  /// it was drawn at, and the layer scales it as the view grows or shrinks under a zoom.
+  var placed: (region: Region?, pixels: CGSize)? {
+    didSet {
+      needsLayout = true
+    }
+  }
+  /// Whether control is chosen, so ⌘+ and ⌘- reach no menu while input waits, as under the sidebar: they are the other
+  /// Mac's keys then.
+  var controlChosen = false
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -53,6 +71,7 @@ final class PictureView: NSView {
       if !isScrolling {
         glide.stop()
       }
+      needsLayout = true
     }
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
@@ -79,6 +98,8 @@ final class PictureView: NSView {
   } moved: { [weak self] in
     self?.onHandMove()
     self?.sendPointer(at: $0)
+  } gliding: { [weak self] in
+    self?.onGlide($0)
   }
   // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
   private var shortcutPress = ShortcutPress()
@@ -108,7 +129,7 @@ final class PictureView: NSView {
     // drawn, rather than stretching.
     metalLayer.contentsGravity = .resizeAspect
     wantsLayer = true
-    layerContentsPlacement = .scaleProportionallyToFit
+    layer?.addSublayer(metalLayer)
     let promised = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
     registerForDraggedTypes([.fileURL] + promised)
   }
@@ -150,26 +171,63 @@ final class PictureView: NSView {
 
   /// The view's size in pixels.
   var pixels: CGSize {
-    convertToBacking(bounds).size
+    scale.pixels(bounds.size)
+  }
+
+  /// This Mac's pixels for each of its points here: its window's screen's, or the one set in its place.
+  var scale: PixelScale {
+    PixelScale(setScale ?? convertToBacking(NSSize(width: 1, height: 1)).width)
+  }
+
+  /// The pixels for each point the view takes in place of its screen's, as a test sets them so nothing it lays out
+  /// depends on which screen is main; nil for its screen's.
+  var setScale: CGFloat? {
+    didSet {
+      metalLayer.contentsScale = scale.factor
+      needsLayout = true
+    }
   }
 
   override var acceptsFirstResponder: Bool {
     true
   }
 
-  override func makeBackingLayer() -> CALayer {
-    metalLayer
-  }
-
   override func layout() {
     super.layout()
-    metalLayer.drawableSize = pixels
+    placeLayer()
   }
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    metalLayer.contentsScale = convertToBacking(NSSize(width: 1, height: 1)).width
-    metalLayer.drawableSize = pixels
+    metalLayer.contentsScale = scale.factor
+    placeLayer()
+  }
+
+  /// Where a part of the display stands in the view, on whole pixels; all of the view for all of it.
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  /// - Returns: Its frame, in the view's points from its foot.
+  func frame(of region: Region?) -> CGRect {
+    guard let region else {
+      return bounds
+    }
+    let whole = scale.pixels(bounds.size)
+    let left = round(CGFloat(Pointer.share(region.x)) * whole.width)
+    let right = round(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
+    let top = round(CGFloat(Pointer.share(region.y)) * whole.height)
+    let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
+    let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
+    return scale.points(pixels)
+  }
+
+  // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,
+  // over all of the view at its pixels.
+  private func placeLayer() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    metalLayer.frame = frame(of: placed?.region)
+    metalLayer.drawableSize = placed?.pixels ?? pixels
+    CATransaction.commit()
   }
 
   override func updateTrackingAreas() {
@@ -316,6 +374,11 @@ final class PictureView: NSView {
     )
   }
 
+  // A pinch zooms the picture here, watching or controlling: the other Mac never gets one.
+  override func magnify(with event: NSEvent) {
+    onPinch(event)
+  }
+
   override func keyDown(with event: NSEvent) {
     if takesShortcut(event) {
       return
@@ -347,7 +410,7 @@ final class PictureView: NSView {
       return true
     }
     guard isTakingInput else {
-      return false
+      return controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
     }
     // This Mac's own repeats: the other Mac's pace makes them there.
     guard !event.isARepeat else {

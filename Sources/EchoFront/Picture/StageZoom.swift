@@ -83,14 +83,21 @@ package enum StageZoom: Equatable {
   ///   - value: Where it was let go.
   ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
   ///   - fit: The room's Fit, as a size.
+  ///   - restsBetween: Whether, where Fit and 100% are so near their windows overlap, a zoom outside both rests where
+  ///     it is, as on a Mac, rather than on the nearer of the two.
   /// - Returns: The zoom it comes to rest at.
-  package static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> StageZoom {
+  package static func landing(
+    _ value: CGFloat,
+    speed: CGFloat = .zero,
+    fit: CGFloat,
+    restsBetween: Bool = false
+  ) -> StageZoom {
     guard speed > quickIn, value > 0 else {
       return .fit
     }
     let carried = min(max(speed * carry, -flickMost), flickMost)
     let rest = min(max(value * exp(carried), fit), top(fit: fit))
-    return StageZoom(stop(rest, fit: fit) ?? rest, fit: fit)
+    return StageZoom(stop(rest, fit: fit, restsBetween: restsBetween) ?? rest, fit: fit)
   }
 
   /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
@@ -133,17 +140,43 @@ package enum StageZoom: Equatable {
 
   // A step this near a size, as a share of it, counts as where the zoom already is.
   private static let nudge: CGFloat = 0.01
+  // How near short of a stop, as a share of a quarter in log zoom, a step lands on the stop rather than just before it.
+  private static let reach: CGFloat = 0.2
 
-  // The stop a size settles on, if any: Fit and 100%, each within its window; where their windows would overlap, the
-  // nearer of the two, split at their geometric middle; Fit alone where it is past 100%.
-  private static func stop(_ value: CGFloat, fit: CGFloat) -> CGFloat? {
+  /// The next step in or out from a size by about a quarter, as a Mac's Zoom In and Zoom Out take it: a quarter more or
+  /// less, but on Fit or 100% where the step would pass one or end just short of it, and never past Fit or the most.
+  ///
+  /// - Parameters:
+  ///   - value: The size now.
+  ///   - fit: The room's Fit, as a size.
+  ///   - zoomingIn: Whether in, else out.
+  /// - Returns: The zoom.
+  package static func quarterStep(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
+    let top = top(fit: fit)
+    let now = min(max(value, fit), top)
+    let way: CGFloat = zoomingIn ? 1 : -1
+    let next = now * exp(way * quarter)
+    let stops = [fit, 1, top].filter { $0 >= fit && $0 <= top }
+    let ahead = stops.filter { stop in
+      let distance = way * log(stop / now)
+      return distance > log(1 + nudge) && distance <= quarter * (1 + reach)
+    }
+    let nearest = zoomingIn ? ahead.min() : ahead.max()
+    return StageZoom(nearest ?? min(max(next, fit), top), fit: fit)
+  }
+
+  // The stop a size settles on, if any: Fit and 100%, each within its window, the nearer where both are; where their
+  // windows would overlap, unless a zoom between rests, the nearer of the two whatever the size, split at their
+  // geometric middle; Fit alone where it is past 100%.
+  private static func stop(_ value: CGFloat, fit: CGFloat, restsBetween: Bool) -> CGFloat? {
     guard fit < 1 else {
       return abs(log(value / fit)) <= window ? fit : nil
     }
-    if log(1 / fit) < 2 * window {
+    if !restsBetween, log(1 / fit) < 2 * window {
       return value < sqrt(fit) ? fit : 1
     }
-    return [fit, 1].first { abs(log(value / $0)) <= window }
+    let near = [fit, 1].filter { abs(log(value / $0)) <= window }
+    return near.min { abs(log(value / $0)) < abs(log(value / $1)) }
   }
 
   /// The most in a room whose Fit is `fit`: the most, or Fit where Fit is already more, as for a small Mac on a large

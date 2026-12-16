@@ -30,8 +30,11 @@ extension VisitState {
   ///
   /// - Parameter update: What it reported.
   /// - Returns: What that asks of the window; nil when nothing changed, as a session connecting again leaves the
-  ///   paused picture be.
+  ///   paused picture be, or a session still reporting after its visit ended, which stays ended until opened again.
   mutating func heard(_ update: ViewerState) -> Heard? {
+    if case .ended = phase {
+      return nil
+    }
     var heard = Heard()
     switch update {
     case .connecting:
@@ -123,31 +126,75 @@ extension VisitState {
     }
   }
 
-  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect.
+  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect. It is chosen by
+  /// its id, as the list it was chosen from may be the paused picture's, which a new session may order otherwise or
+  /// not have listed yet.
   ///
-  /// - Parameter index: Its place among the displays the Mac has.
+  /// - Parameter id: The display's id.
   /// - Returns: What to ask of the window, or nil when there is no such display.
-  mutating func choose(display index: Int) -> DisplayAsk? {
-    guard let displays = watched?.displays, displays.indices.contains(index) else {
+  mutating func choose(display id: UInt32) -> DisplayAsk? {
+    let listed = watched?.displays.first { $0.id == id } ?? paused?.picture.displays.first { $0.id == id }
+    guard let chosen = listed else {
       return nil
     }
-    // Another display than the one showing, or any while a switch is on its way: input waits for a start after now,
-    // or after the switch already on its way.
+    // Another display than the one showing, or any while a switch is on its way: input waits for a start that answers
+    // it (``DisplaySwitch``), after whatever of the switch before already went out.
     if let watching = watched {
-      let pending = switchStarts.flatMap { $0 < watching.starts ? nil : $0 }
-      if pending != nil || watching.stream?.display != displays[index].id {
-        switchStarts = pending ?? watching.starts
+      let pending = displaySwitch.flatMap { $0.answered(by: sessionStarts) ? nil : $0 }
+      if pending != nil || watching.stream?.display != chosen.id {
+        displaySwitch = DisplaySwitch(to: chosen.id, toldAt: pending?.toldAt)
       }
     }
-    chosenDisplay = displays[index].id
-    requested = displays[index].id
-    return DisplayAsk(display: displays[index], newSession: false, actualSize: scale == .actual)
+    chosenDisplay = chosen.id
+    requested = chosen.id
+    endSwitch()
+    return DisplayAsk(display: chosen, newSession: firstAsk(), actualSize: scale == .actual)
   }
 
   /// A new session starts, on the Mac's first display: nothing has been asked of it yet.
   mutating func startSession() {
     requested = nil
-    switchStarts = nil
+    displaySwitch = nil
+    freshSession = true
+  }
+
+  /// A viewport went out to the Mac: a display switch under way waits for a start after it.
+  mutating func toldViewport() {
+    let starts = sessionStarts
+    displaySwitch?.told(after: starts)
+  }
+
+  // How many pictures the session's Mac has said it started: none while the picture is still the session before's.
+  private var sessionStarts: Int {
+    isReconnecting ? .zero : watched?.starts ?? .zero
+  }
+
+  // A display switch is over once the Mac's start answers it, or once it is back on the display shown and drawn with
+  // nothing of it gone out.
+  private mutating func endSwitch() {
+    guard let displaySwitch, case .connected(let watching) = phase else {
+      return
+    }
+    let started = watching.stream?.display
+    if displaySwitch.isOver(starts: watching.starts, started: started, drawn: watching.drawnDisplay) {
+      self.displaySwitch = nil
+    }
+  }
+
+  // Whether an ask is the session's first, which says so once.
+  private mutating func firstAsk() -> Bool {
+    defer {
+      freshSession = false
+    }
+    return freshSession
+  }
+
+  // Whether the picture is still the one the session before showed, the new session having said nothing yet.
+  private var isReconnecting: Bool {
+    guard case .reconnecting = phase else {
+      return false
+    }
+    return true
   }
 
   /// A session gives way to the next, or to none: what its link carried is kept, so the visit's count goes on.
@@ -198,6 +245,7 @@ extension VisitState {
       // Asked for once by this session, which starts on the Mac's first; then waited for.
       if requested != awaited.id {
         requested = awaited.id
+        freshSession = false
         ask = DisplayAsk(display: awaited, newSession: true, actualSize: false)
       }
     } else if let display = watching.display,
@@ -206,7 +254,9 @@ extension VisitState {
       // A new session, as after a reconnect, needs the size even when the window's is unchanged; and the display a
       // session goes on showing is asked for again where another was asked for and went before it was shown.
       requested = display.id
-      ask = DisplayAsk(display: display, newSession: before?.display == nil, actualSize: scale == .actual)
+      displaySwitch?.display = display.id
+      let fresh = firstAsk()
+      ask = DisplayAsk(display: display, newSession: fresh || before?.display == nil, actualSize: scale == .actual)
     }
     let clipboardNote = watching.clipboardNotAllowed && before?.clipboardNotAllowed != true
     let filesNote = watching.filesUnreadable && before?.filesUnreadable != true
@@ -221,6 +271,7 @@ extension VisitState {
     if watching.control != .allowed {
       mode = .watching
     }
+    endSwitch()
     return (ask, (clipboardNote, filesNote))
   }
 

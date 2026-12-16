@@ -34,7 +34,6 @@ final class MobilePreferences {
     static let gestureTip = "gestureTip"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
-    static let zooms = "zooms"
     static let typingZoom = "typingZoom"
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
@@ -176,8 +175,8 @@ final class MobilePreferences {
   /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
   /// number there; a display with none opens at Fit. Forget clears a Mac's.
   var zooms: [String: [String: KeptZoom]] {
-    // Zooms that can't be written leave the ones last kept for the next launch.
-    didSet { defaults.keep(zooms, forKey: Key.zooms) }
+    get { shared.zooms }
+    set { shared.zooms = newValue }
   }
 
   /// The zoom the picture zooms to as Echo's keyboard comes over text too small to type into, in screen points for
@@ -264,8 +263,6 @@ final class MobilePreferences {
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
-    // Zooms from another version that no longer read are dropped: each display opens at Fit.
-    zooms = defaults.kept(forKey: Key.zooms) ?? [:]
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
   }

@@ -79,7 +79,7 @@ package struct ZoomHint: Equatable {
     guard pastFit(value, fit: fit) else {
       return fitName
     }
-    guard abs(value - 1) > atActual else {
+    guard !isActual(value) else {
       return actualName
     }
     let style = FloatingPointFormatStyle<Double>.number
@@ -98,6 +98,14 @@ package struct ZoomHint: Equatable {
   /// - Returns: Whether it is.
   package static func pastFit(_ value: CGFloat, fit: CGFloat) -> Bool {
     value > fit * (1 + atFit)
+  }
+
+  /// Whether a zoom shown is 100%, within what a settle on it may leave.
+  ///
+  /// - Parameter value: The zoom shown, in screen points for each of the Mac's points.
+  /// - Returns: Whether it is.
+  package static func isActual(_ value: CGFloat) -> Bool {
+    abs(value - 1) <= atActual
   }
 
   // How near Fit, as a share of it, a zoom still reads as Fit, so rounding at Fit never says a multiple.

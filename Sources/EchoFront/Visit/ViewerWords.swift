@@ -7,6 +7,10 @@ package enum ViewerWords {
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
   static let fit = String(localized: "Fit", comment: "Viewer: the whole screen in the window")
   static let actual = String(localized: "100%", comment: "Viewer: one pixel there per pixel here")
+  package static let actualSizeHint = String(
+    localized: "Actual size",
+    comment: "The zoom hint on the Mac's picture at 100%, one of the Mac's points to a point of the screen"
+  )
   static let fullScreen = String(localized: "Full Screen", comment: "Viewer: fills this screen with the picture")
   static let exitFullScreen = String(localized: "Exit Full Screen", comment: "Viewer: leaves full screen")
   static let modeLabel = String(localized: "Watch or control", comment: "Viewer: VoiceOver's name for Watch · Control")

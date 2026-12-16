@@ -12,6 +12,9 @@ package struct ViewerMenuState: Equatable {
   package var showsStats: Bool
   /// Fit or Actual Size.
   package var scale: ViewerScale
+  /// Where the front end's own zoom stands: between Fit and Actual Size neither is ticked, and Zoom In and Zoom Out go
+  /// only where they zoom.
+  package var zoom = ZoomStanding.fit
   /// Whether Fit and Actual Size act now: on a session's picture, not on one a reconnect paused.
   package var scales = false
   /// Whether the Mac's own commands reach it now: while controlling a live picture (``InputRoute/reaches(_:)``).

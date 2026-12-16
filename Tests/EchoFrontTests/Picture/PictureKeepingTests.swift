@@ -22,6 +22,33 @@ struct PictureKeepingTests {
     #expect(keeping.count == 2)
   }
 
+  @Test("a frame of a generation before one that already landed is not kept, even past the largest generation number")
+  func lateGeneration() {
+    var keeping = PictureKeeping()
+    _ = keeping.drew(coarse(1, 9))
+    _ = keeping.drew(coarse(2, 1))
+    #expect(keeping.drew(coarse(1, 10)) == nil)
+    #expect(keeping.tag == coarse(2, 1))
+    var wrapping = PictureKeeping()
+    _ = wrapping.drew(coarse(.max, 4))
+    #expect(wrapping.drew(coarse(.zero, 1)) == .nothing)
+    #expect(wrapping.drew(coarse(.max, 5)) == nil)
+    #expect(wrapping.tag == coarse(.zero, 1))
+  }
+
+  @Test("a new session keeps its first frames whatever the one before drew, each frame tagged with its own session")
+  func newSessionCounts() {
+    var keeping = PictureKeeping()
+    _ = keeping.drew(coarse(5, 1))
+    keeping.newSession()
+    #expect(keeping.session == 1)
+    #expect(keeping.keptSession == 0)
+    keeping.forget()
+    #expect(keeping.session == 1)
+    #expect(keeping.drew(coarse(1, 1)) == .nothing)
+    #expect(keeping.keptSession == 1)
+  }
+
   @Test("the generation awaited tells its first frame, then the one that takes the still's place ends the wait")
   func awaited() {
     var keeping = PictureKeeping()

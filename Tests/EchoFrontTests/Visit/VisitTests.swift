@@ -53,7 +53,7 @@ struct VisitTests {
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
     visit.show(scale: .actual)
-    visit.send(.showDisplay(1))
+    visit.send(.showDisplay(2))
     visit.show(scale: .fit)
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 2, width: 5120, height: 2880)))
     await eventually { front.calls.filter { $0 == .display(studioDisplay.id) }.count == 2 }
@@ -98,6 +98,23 @@ struct VisitTests {
         .endDrag, .end, .changed,
       ]
     #expect(front.calls == shown + opening + [.endDrag, .end, .changed])
+  }
+
+  @Test("another display asks the surface for 100% again only while the front end's own zoom isn't between the stops")
+  func displayKeepsZoomBetween() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    visit.zoomed(ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true))
+    visit.send(.showDisplay(2))
+    await eventually { front.calls.contains(.display(studioDisplay.id)) }
+    visit.zoomed(ZoomStanding(scale: .actual, between: false, zoomsIn: true, zoomsOut: true))
+    visit.send(.showDisplay(1))
+    await eventually { front.calls.filter { $0 == .display(builtIn.id) }.count == 2 }
+    #expect(front.calls.filter { $0 == .scale(.actual) }.count == 1)
+    #expect(front.calls.last { $0 == .scale(.actual) || $0 == .display(builtIn.id) } == .scale(.actual))
   }
 
   @Test("a visit that can't get in ends its picture, and begins it again as it is opened again or paired again")
@@ -737,12 +754,12 @@ struct VisitTests {
     await eventually { front.placed == [1] }
     let gate = try #require(visit.sessionGate)
     #expect(gate.passes(1) {})
-    visit.send(.showDisplay(1))
+    visit.send(.showDisplay(2))
     #expect(!gate.passes(1) {})
     try await mac.control.send(.streamStarted(StreamStarted(generation: 2, display: 2, width: 1206, height: 678)))
     await eventually { front.placed == [1, 2] }
     #expect(gate.passes(2) {})
-    visit.send(.showDisplay(0))
+    visit.send(.showDisplay(1))
     // The display first shown started again as it was: placed again, as nothing of it may draw until it is.
     try await mac.control.send(.streamStarted(first))
     await eventually { front.placed == [1, 2, 1] }

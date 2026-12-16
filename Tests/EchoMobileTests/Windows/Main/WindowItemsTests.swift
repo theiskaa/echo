@@ -17,6 +17,7 @@ struct WindowItemsTests {
     ),
     displays: [],
     shownDisplay: 0,
+    displayIDs: [],
     remapped: false,
     leave: "Disconnect"
   )

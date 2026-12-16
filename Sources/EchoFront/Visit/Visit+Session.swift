@@ -88,6 +88,8 @@ extension Visit {
     // display, the gate lets a generation through only once the layer stands there.
     let sessionGate = PictureGate(within: gate, byGeneration: front.surface.started != nil)
     self.sessionGate = sessionGate
+    // The session's pictures are numbered afresh from here, whatever display is chosen or asked for after.
+    front.surface.sessionPictures?()
     placed = nil
     placeAgain = { report.yield(.placeAgain) }
     defer {

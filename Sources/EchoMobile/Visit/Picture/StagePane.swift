@@ -85,8 +85,8 @@ final class StagePane {
   // The placing a wait for a display's start counts from, while one runs.
   @ObservationIgnored var startAwaited: Int?
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
-  // stands where its own generation showed it, and only over its own display.
-  @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
+  // stands where its own generation of its own session showed it, and only over its own display.
+  @ObservationIgnored var parts = PictureParts()
   // When a panning finger last moved, as time since the pane was made on its clock.
   @ObservationIgnored var lastMove = Duration.zero
   // The time since the pane was made, on its clock.
@@ -336,12 +336,11 @@ final class StagePane {
     restand()
   }
 
-  /// A new session began, which knows no size yet, whose Mac may number its pictures afresh, and whose first focus
-  /// only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
-  /// against the session before never says no picture drew for this one.
+  /// A new session began, which knows no size yet, whose pictures were told apart from the session before's as its gate
+  /// stood, and whose first focus only says where things stand. A wait for a picture under way starts over with every
+  /// try, so one that ran out against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
-    drawn.newSession()
     waitAfresh(forStart: false)
     input.forgetPlaces()
     focusTimer?.cancel()
@@ -465,7 +464,7 @@ final class StagePane {
   // Every picture of the display before goes: the parts its generations showed, the picture last drawn and the
   // home's still of it.
   private func forgetPictures() {
-    parts = []
+    parts.forget()
     drawn.forget()
     still.forget()
   }
