@@ -10,7 +10,9 @@
     private static let started = Mutex(false)
 
     /// Starts the check, if the launch asked for one and it hasn't started yet.
-    static func start() {
+    ///
+    /// - Parameter session: The audio session the app's speakers share.
+    static func start(sharing session: SpeakerSession) {
       let first = started.withLock { started in
         defer { started = true }
         return !started
@@ -26,7 +28,7 @@
       }
       // Unstructured: one check beside the app, for the launch's life, which nothing waits on.
       Task.detached {
-        let line = await SpeakerProbe.run(for: seconds)
+        let line = await SpeakerProbe.run(for: seconds, sharing: session)
         Log.sound.notice("\(line, privacy: .public)")
       }
     }

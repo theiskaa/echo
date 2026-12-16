@@ -32,9 +32,11 @@
 
     /// Plays the tone silently for `seconds` and says what the speaker made of it.
     ///
-    /// - Parameter seconds: How long.
+    /// - Parameters:
+    ///   - seconds: How long.
+    ///   - session: The audio session the app's speakers share.
     /// - Returns: One line of counts.
-    public static func run(for seconds: Int) async -> String {
+    public static func run(for seconds: Int, sharing session: SpeakerSession) async -> String {
       let pulls = Mutex(Pulls())
       let heard = Mutex(Heard())
       let rate = Double(48_000)
@@ -55,7 +57,7 @@
           chunk[frame * 2 + 1] = value
         }
       }
-      guard let speaker = SoundSpeaker(channels: 2, pull: pull, ended: {}) else {
+      guard let speaker = SoundSpeaker(channels: 2, pull: pull, session: session, ended: {}) else {
         return "Speaker probe: no speaker"
       }
       await speaker.probe { buffer in
