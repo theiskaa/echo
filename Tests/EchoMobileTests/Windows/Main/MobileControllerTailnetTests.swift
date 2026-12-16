@@ -59,6 +59,15 @@ struct MobileControllerTailnetTests {
     )
   }
 
+  // The visit is let in, and its session asked for the tailnet's Macs as it read the welcome: before it answered a
+  // probe sent after, so a visit never let in or an ask never sent fails here at once.
+  private func askedForTailnet(_ host: Link, by controller: MobileController) async throws {
+    await eventually { controller.stage?.visit.shown?.letIn == true }
+    try #require(controller.stage?.visit.shown?.letIn == true)
+    let said = try await host.saidUntilAnswered()
+    try #require(said.contains(.tailnetWanted(TailnetWanted())))
+  }
+
   @Test("a forgotten Mac takes its list with it, and another Mac's stays")
   func forgottenTakesItsList() async throws {
     let kept = MobilePreferences(suite.defaults, kind: .iPhone)
@@ -149,12 +158,7 @@ struct MobileControllerTailnetTests {
     await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     try await host.welcomeAgain()
-    // An ask that never comes holds the test until the suite's time limit cancels the read, which fails it here.
-    while true {
-      if case .tailnetWanted = try await host.control.receive() {
-        break
-      }
-    }
+    try await askedForTailnet(host, by: controller)
     try await host.control.send(.routes(Routes(firstOf: [try mac("studio", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("Office", 2)])))
     await eventually { controller.state.home.everyMac.contains { $0.summary.name == "Office" } }
@@ -199,12 +203,7 @@ struct MobileControllerTailnetTests {
     controller.send(.main(.open(id: "Work.local")))
     try await host.welcome(as: "Work")
     try await host.welcomeAgain(as: "Work")
-    // An ask that never comes holds the test until the suite's time limit cancels the read, which fails it here.
-    while true {
-      if case .tailnetWanted = try await host.control.receive() {
-        break
-      }
-    }
+    try await askedForTailnet(host, by: controller)
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [])))
     await eventually {
