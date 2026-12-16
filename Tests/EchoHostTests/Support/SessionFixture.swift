@@ -67,7 +67,13 @@ enum SessionFixture {
       posting: hands.posting,
       sounding: .none,
       mayControl: true,
-      waits: HostSession.Waits(pause: pause, pace: ManualClock.never, quiet: ManualClock.never, elapsed: { .zero }, drag: pause),
+      waits: HostSession.Waits(
+        pause: pause,
+        pace: ManualClock.never,
+        quiet: ManualClock.never,
+        elapsed: { .zero },
+        drag: pause
+      ),
       ties: HostSession.Ties(
         ended: AsyncStream { _ in },
         after: after,

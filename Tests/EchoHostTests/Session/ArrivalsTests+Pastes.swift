@@ -181,7 +181,13 @@ extension ArrivalsTests {
     let hands = FakeHands()
     hands.takesPastes.withLock { $0 = false }
     let landing = FakeLanding()
-    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: InputGate(true))
+    let end = try await arrived(
+      ["/d/report.pdf"],
+      as: .pastedFiles,
+      hands: hands,
+      landing: landing,
+      gate: InputGate(true)
+    )
     #expect(end == .failed(.couldntWrite))
     #expect(landing.forgotten.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
   }

@@ -148,7 +148,9 @@ extension HostServiceTests {
     await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
     await service.stopSession()
     keptStops.open()
-    let ended = try await SessionFixture.next(on: newer.viewer) { if case .notice(let notice) = $0 { notice } else { nil } }
+    let ended = try await SessionFixture.next(on: newer.viewer) { message in
+      if case .notice(let notice) = message { notice } else { nil }
+    }
     newer.close()
     await servedNewer
     #expect(ended == .ended)
