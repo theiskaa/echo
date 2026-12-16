@@ -369,6 +369,51 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test("a stream settling while an update for it reads waits for that update, and goes on once it leaves the window out")
+  func settlesAfterItsOwnUpdate() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.list)
+    hidden.hide(8)
+    async let leftOut = hidden.whenLeftOut(8)
+    let listing = await streams.waiting(.list)
+    // As a start or a resize of this stream settles, with the update the window's change began still reading.
+    async let settled = picture.settled(1, hiding: [])
+    await eventually { await picture.owesUpdate }
+    streams.letThrough(.list)
+    listing?.open()
+    #expect(await settled)
+    #expect(await leftOut)
+    await picture.finish()
+  }
+
+  @Test(
+    "a stream settling on an update whose listing never answers is let go as its caller is cancelled or the picture ends",
+    arguments: [false, true]
+  )
+  func settlingLetGo(byFinish: Bool) async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    hidden.hide(8)
+    #expect(await hidden.whenLeftOut(8))
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    // As a start of this stream settles, asked to leave out less than is hidden now: it updates the filter itself.
+    let settled = Told<Bool>()
+    let settling = Task { settled.record(await picture.settled(1, hiding: [])) }
+    let listing = await streams.waiting(.list)
+    if byFinish {
+      await picture.finish()
+    } else {
+      settling.cancel()
+    }
+    await settled.until { !settled.all.isEmpty }
+    // Cancelled, it goes by the filter it had, which left the window out; at the end, no stream is left.
+    #expect(settled.all == [!byFinish])
+    await picture.finish()
+    _ = listing
+  }
+
   @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
   func givenUp() async throws {
     let picture = picture()

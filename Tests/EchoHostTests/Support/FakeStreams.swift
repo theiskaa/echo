@@ -72,6 +72,9 @@ final class FakeStreams: Sendable {
   let converts = Mutex(true)
   /// Whether the frames encoded decode alone when asked to, as an encoder does, or never.
   let makesKeyFrames = Mutex(true)
+  /// Calls that, once held, wait for their gate even as their task is cancelled, as a ScreenCaptureKit call that never
+  /// answers does.
+  let deaf = Mutex<Set<Call>>([])
   /// Host time, which only a test moves.
   let now = Mutex<UInt64>(0)
 
@@ -319,6 +322,16 @@ final class FakeStreams: Sendable {
     }
     let (wakes, wake) = AsyncStream<Void>.makeStream()
     note(.waiting(call, for: duration, Gate(wake: wake)))
+    guard !deaf.withLock({ $0.contains(call) }) else {
+      // Unstructured: a wait the caller's cancellation never reaches.
+      return await Task {
+        for await _ in wakes {
+          return true
+        }
+        return false
+      }
+      .value
+    }
     for await _ in wakes {
       return true
     }

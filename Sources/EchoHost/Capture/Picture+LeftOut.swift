@@ -1,8 +1,11 @@
 import CoreGraphics
+import EchoLink
 
 extension Picture {
   /// A stream started or resized: a window that opened or closed meanwhile, or an update that failed while the stream
-  /// changed, is left out, or let back, now.
+  /// changed, is left out, or let back, now. An update already running for this stream applies what is owed before
+  /// it ends, so it is waited for; one still running for the stream before decides nothing here. Waits no more once
+  /// the caller is cancelled, or the picture finishes.
   ///
   /// - Parameters:
   ///   - id: The stream.
@@ -10,7 +13,10 @@ extension Picture {
   /// - Returns: False if that fails, as the stream is gone, and so is the picture.
   func settled(_ id: UInt64, hiding: Set<CGWindowID>) async -> Bool {
     if life.owesUpdate || hidden.numbers != hiding || !hidden.allows(life.leftOut) {
-      await hiddenChanged()
+      hiddenChanged()
+      if let update = filterUpdate, update.stream == id {
+        await update.done.wait()
+      }
       // Still the stream, and leaving out every window that must reach no viewer: else no frame of it may go.
       return life.holds(id) && hidden.allows(life.leftOut)
     }
@@ -41,25 +47,34 @@ extension Picture {
   /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
   /// applies the newest set before it stops, so an older set never lands last. A start under way checks the set
   /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further. The update is
-  /// the picture's own, never cancelled with whoever asked for it: a start of a session handed over meanwhile is
-  /// cancelled with it, and its waits between looks would end at once, leaving what the stream after owes undone.
-  func hiddenChanged() async {
-    // Unstructured: runs to its end, a few looks at most as ``FilterTries`` says, whatever becomes of the caller,
-    // which waits for it, as a start settles only once it is done.
-    await Task { await updateHidden() }.value
-  }
-
-  // Updates the filter as ``hiddenChanged()`` says, in the task it began for it.
-  private func updateHidden() async {
+  /// claimed here, at once, and runs in a task of the picture's own, never cancelled with whoever asked for it: a
+  /// start of a session handed over meanwhile is cancelled with it, and its waits between looks would end at once,
+  /// leaving what the stream after owes undone. ``finish()`` ends it.
+  func hiddenChanged() {
     let (restarts, updates) = change { $0.windowsChanged(noneRequired: hidden.allows([])) }
     // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
     // the picture again, so a viewer watching gets it back without asking.
     if restarts {
       mayRestart()
     }
-    var goes = updates
+    guard updates else {
+      return
+    }
+    let done = Ending()
+    // Unstructured: the picture's own, running a few looks at most, as ``FilterTries`` says, and cancelled as the
+    // picture finishes.
+    let task = Task { await updateHidden(until: done) }
+    filterUpdate = (life.held?.id, task, done)
+  }
+
+  // Updates the filter as ``hiddenChanged()`` claimed, then ends `done`.
+  private func updateHidden(until done: Ending) async {
+    var goes = true
     while goes {
       let ranFor = life.held?.id
+      if filterUpdate?.done === done {
+        filterUpdate?.stream = ranFor
+      }
       guard await applyOwed() else {
         // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
         if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
@@ -69,8 +84,12 @@ extension Picture {
         continue
       }
       _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
-      return
+      goes = false
     }
+    if filterUpdate?.done === done {
+      filterUpdate = nil
+    }
+    done.finish()
   }
 
   // Applies the newest set for as long as one is owed: false once one couldn't be.
@@ -92,6 +111,8 @@ extension Picture {
       guard let (id, running) = life.held, halts == life.halts, !life.isChanging else {
         return false
       }
+      // Not timed as the filter is: a listing can't cross tasks. One that never answers holds only this update, which
+      // the picture's end lets go of.
       let listing = try? await streaming.list(read())
       guard halts == life.halts, life.holds(id) else {
         return false
@@ -102,7 +123,7 @@ extension Picture {
       }
       let allowed = hidden.allows(listing.hidden)
       if FilterTries.takes(allowed: allowed, runningAllowed: hidden.allows(life.leftOut)) {
-        guard await running.stream.hide(listing) else {
+        guard await answered({ await running.stream.hide(listing) }) == true else {
           tries.failed()
           continue
         }

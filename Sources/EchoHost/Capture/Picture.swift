@@ -44,6 +44,9 @@ actor Picture {
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
   /// The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
+  /// The filter update running: the stream it runs for, its task, the picture's own, and its end, which a stream
+  /// settling waits for.
+  var filterUpdate: (stream: UInt64?, task: Task<Void, Never>, done: Ending)?
 
   /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
   /// 30 ms a start takes, and a start that delivers pictures first counts as begun at its first.
@@ -316,7 +319,7 @@ actor Picture {
 
   // What `work` answers within ``answerLasts``; nil when it hasn't, as ScreenCaptureKit's calls can't be cancelled and
   // one that never answers must hold up neither the picture nor the end of a session. Past it, the work runs on.
-  private func answered<Value: Sendable>(_ work: sending @escaping () async -> Value) async -> Value? {
+  func answered<Value: Sendable>(_ work: sending @escaping () async -> Value) async -> Value? {
     let (answers, answer) = AsyncStream<Value?>.makeStream(bufferingPolicy: .bufferingNewest(1))
     // Unstructured: the work runs to its end on its own, waited for only until the deadline.
     Task { answer.yield(await work()) }
@@ -444,6 +447,10 @@ actor Picture {
       hidden.unwatch(watching)
     }
     watching = nil
+    // A filter update still out ends with the picture, and a stream settling on it waits no more.
+    filterUpdate?.task.cancel()
+    filterUpdate?.done.finish()
+    filterUpdate = nil
     let held = change { $0.finish() }
     await letGo(held)
     send.finish()
