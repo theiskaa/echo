@@ -123,6 +123,16 @@ final class SoundGuard: Sendable {
     }
   }
 
+  /// The owner answers an ask: one that says it stopped tells the viewer of every stop up to it.
+  ///
+  /// - Parameter answer: The answer.
+  func answered(_ answer: SoundState) {
+    guard case .stopped = answer.answer else {
+      return
+    }
+    state.withLock { $0.news.toldStopped(answer.request) }
+  }
+
   /// The session is ending: nothing is sent from now on, and the owner hears of nothing after.
   func end() {
     tell { state in

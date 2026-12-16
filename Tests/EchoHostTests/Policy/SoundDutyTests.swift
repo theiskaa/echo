@@ -211,8 +211,7 @@ struct SoundDutyTests {
       $0.expire()
     }
     #expect(Self.next(endedAsItCame, served: nil, taken: 1) == .stopOver(passing: 2))
-    // Stopped once it was answered, a newer ask is answered itself: the viewer heard its press stopped first.
-    #expect(Self.next(endedAsItCame, served: nil, taken: 2) == .wait)
+    // Muted and pressed again, the press is the viewer's own: its mute ended the press stopped, told or not.
     let pressedAgain = try Self.news {
       $0.asked(try Self.wanted(1))
       $0.asked(try Self.wanted(2, .cellular))
@@ -221,5 +220,37 @@ struct SoundDutyTests {
       $0.asked(try Self.wanted(4))
     }
     #expect(Self.next(pressedAgain, served: nil, taken: 1) == .take(try Self.wanted(4)))
+    let toldThenPressed = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.answered(try #require(SoundState(request: 2, answer: .stopped)))
+      $0.asked(try Self.wanted(3, nil))
+      $0.asked(try Self.wanted(4))
+    }
+    #expect(!toldThenPressed.owesStop)
+    #expect(Self.next(toldThenPressed, served: nil, taken: 2) == .take(try Self.wanted(4)))
+  }
+
+  @Test("a stop the viewer wasn't told of stays owed whatever is taken up meanwhile, and is told before anything after")
+  func stopOwed() throws {
+    // Stopped while the owner took the ask up and waited on its setup: still owed though it was taken.
+    let stoppedWhileTaken = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.asked(try Self.wanted(3, .poorPath))
+    }
+    #expect(stoppedWhileTaken.owesStop)
+    #expect(Self.next(stoppedWhileTaken, served: nil, taken: 2) == .stopOver(passing: 3))
+    // Told once, nothing more is owed.
+    let told = try Self.news {
+      $0.asked(try Self.wanted(1))
+      $0.asked(try Self.wanted(2, .cellular))
+      $0.expire()
+      $0.answered(try #require(SoundState(request: 2, answer: .stopped)))
+    }
+    #expect(!told.owesStop)
+    #expect(Self.next(told, served: nil, taken: 2) == .wait)
   }
 }

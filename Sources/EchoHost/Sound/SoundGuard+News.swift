@@ -23,6 +23,15 @@ extension SoundGuard {
     private(set) var mutedAt: UInt32 = 0
     /// The newest ask stopped as it stood, by Stop Sound or the picture beside it failing; 0 before the first.
     private(set) var stoppedAt: UInt32 = 0
+    /// The newest ask the viewer was told stopped; 0 before the first.
+    private(set) var stopTold: UInt32 = 0
+
+    /// Whether the viewer is owed word that its press stopped: an ask for sound was stopped as it stood, and neither
+    /// an answer since told it so nor the viewer ended that press itself. Owed until then, whatever the owner takes
+    /// up or waits on meanwhile.
+    var owesStop: Bool {
+      stoppedAt > stopTold && stoppedAt > mutedAt
+    }
 
     /// Whether the setup for this ask may start or go on: it is the newest, and nothing ended it.
     ///
@@ -76,6 +85,13 @@ extension SoundGuard {
     /// - Parameter request: The ask.
     mutating func stopped(at request: UInt32) {
       stoppedAt = max(stoppedAt, request)
+    }
+
+    /// The viewer is told this ask stopped.
+    ///
+    /// - Parameter request: The ask.
+    mutating func toldStopped(_ request: UInt32) {
+      stopTold = max(stopTold, request)
     }
   }
 }

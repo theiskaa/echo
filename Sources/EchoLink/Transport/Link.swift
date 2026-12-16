@@ -224,6 +224,20 @@ public struct Link: Sendable {
       )
     }
 
+    /// The same connection, each open of its datagram channel going on only once `wait` returns.
+    ///
+    /// - Parameter wait: Waited for before each open.
+    /// - Returns: The link.
+    package func openingDatagrams(after wait: @escaping @Sendable () async -> Void) -> Link {
+      copy(
+        control: control,
+        input: input,
+        video: video,
+        datagrams: datagrams.opening(after: wait),
+        interface: interface
+      )
+    }
+
     /// The same connection, as if its path went over `interface`: what a bench on loopback names to stand for a link
     /// of that kind.
     ///

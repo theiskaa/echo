@@ -59,7 +59,7 @@ extension HostSession {
           self.answer(served.request, answer, wires)
         }
       case .stopOver(let passing):
-        owned.taken = passing
+        owned.taken = max(owned.taken, passing)
         wires.soundGuard.expire(through: passing)
         await stop(&owned.served, wires)
         answer(passing, .stopped, wires)
@@ -112,9 +112,10 @@ extension HostSession {
     }
     let carries = await link.datagrams.open()
     // Anything may have come while the channel opened: an ask no longer admitted is answered only if it is still
-    // the newest.
-    guard wires.soundGuard.news.admits(wanted.request) else {
-      return abandon(wanted.request, as: .denied, wires)
+    // the newest, and one Stop Sound ended is told so by the stop the owner owes.
+    let now = wires.soundGuard.news
+    guard now.admits(wanted.request) else {
+      return now.stoppedAt >= wanted.request ? () : abandon(wanted.request, as: .denied, wires)
     }
     guard carries else {
       return answer(wanted.request, .unavailable, wires)
@@ -255,6 +256,7 @@ extension HostSession {
 
   private func answer(_ request: UInt32, _ answer: SoundAnswer, _ wires: Wires) {
     if let state = SoundState(request: request, answer: answer) {
+      wires.soundGuard.answered(state)
       wires.soundAnswers.yield(state)
     }
   }
