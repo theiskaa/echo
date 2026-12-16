@@ -29,7 +29,7 @@
     )
 
     static let settingsSharing = SharingPageState(
-      name: "issBook",
+      name: "Workshop",
       symbol: "laptopcomputer",
       nameDetail: "Your other Macs see this name and icon.",
       edit: "Edit…",
@@ -92,14 +92,14 @@
         title: "Allowed to open this Mac",
         macs: [
           RememberedMac(
-            id: "allowed isswork",
-            name: "isswork",
+            id: "allowed office",
+            name: "Office",
             detail: "Can control",
             symbol: "laptopcomputer",
-            forgetQuestion: "Forget isswork?",
+            forgetQuestion: "Forget Office?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("isswork"),
-            sound: RememberedMac.Sound(title: "Sound", label: "Let isswork hear this Mac", isOn: true, row: "isswork")
+            forgetEvent: .forget("Office"),
+            sound: RememberedMac.Sound(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
           ),
           RememberedMac(
             id: "allowed studio",
@@ -122,14 +122,14 @@
         title: "Opened from this Mac",
         macs: [
           RememberedMac(
-            id: "opened isswork",
-            name: "isswork",
-            detail: "isswork.tail1234.ts.net",
+            id: "opened office",
+            name: "Office",
+            detail: "office.tail1234.ts.net",
             symbol: "laptopcomputer",
-            forgetQuestion: "Forget isswork?",
+            forgetQuestion: "Forget Office?",
             forgetDetail:
               "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
-            forgetEvent: .forgetOpened("isswork")
+            forgetEvent: .forgetOpened("Office")
           )
         ],
         empty: "None yet. A Mac you open from the menu bar is listed here once paired.",

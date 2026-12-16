@@ -271,7 +271,7 @@ struct MobileSampleTests {
   @Test("Rename at the foot of a Mac's page opens the editor on the page for that Mac, and Cancel puts it away")
   func pageEditor() throws {
     var page = try sample("mac")
-    page.answer(.main(.edit(.mac("isswork"), .onPage)))
+    page.answer(.main(.edit(.mac("Office"), .onPage)))
     guard case .mac(let shown) = page.state.stage else {
       Issue.record("no Mac's page")
       return

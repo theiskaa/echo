@@ -20,10 +20,10 @@ struct ChosenTests {
 
   @Test("the first Mac is chosen until the person chooses another, and again once theirs is gone")
   func selection() {
-    let macs = [listed("isswork"), listed("Studio")]
-    #expect(Chosen.row(nil, in: macs) == .mac("isswork"))
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(Chosen.row(nil, in: macs) == .mac("Office"))
     #expect(Chosen.row(.mac(choiceID: "Studio"), in: macs) == .mac("Studio"))
-    #expect(Chosen.row(.mac(choiceID: "gone"), in: macs) == .mac("isswork"))
+    #expect(Chosen.row(.mac(choiceID: "gone"), in: macs) == .mac("Office"))
     #expect(Chosen.row(.add, in: macs) == .add)
     #expect(Chosen.row(nil, in: []) == nil)
   }
@@ -34,6 +34,6 @@ struct ChosenTests {
     let before = listed("Studio", at: "studio.ts.net", key: key)
     let after = listed("Studio", at: "Studio.local", key: key)
     let choice = Chosen.mac(choiceID: before.choiceID)
-    #expect(Chosen.row(choice, in: [listed("isswork"), after]) == .mac("Studio.local"))
+    #expect(Chosen.row(choice, in: [listed("Office"), after]) == .mac("Studio.local"))
   }
 }

@@ -43,7 +43,7 @@ struct MobileMacPage: View {
 }
 
 #if DEBUG
-  #Preview("isswork, light and dark") {
+  #Preview("Office, light and dark") {
     LightAndDark {
       NavigationStack {
         if let mac = PreviewStates.mobileSettings.macs.list.macs.first {

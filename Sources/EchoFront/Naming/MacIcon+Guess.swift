@@ -2,7 +2,7 @@ import EchoUI
 
 extension MacIcon {
   /// The kind of device a name suggests, by its words, so "Dominik's MacBook" isn't taken for a mini, nor "Studio's
-  /// iPad" for a Mac Studio; a phone for a word with "phone" in it, as "iPhone" or "issPhone"; a laptop when the name
+  /// iPad" for a Mac Studio; a phone for a word with "phone" in it, as "iPhone" or "WorkPhone"; a laptop when the name
   /// doesn't say. The notched MacBook is never guessed: only the person can tell it from an older one.
   ///
   /// - Parameter name: The name shown.

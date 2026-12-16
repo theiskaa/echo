@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// Connecting to isswork, with the message's words: its Cancel is the bar's button, and the page has none.
+    /// Connecting to Office, with the message's words: its Cancel is the bar's button, and the page has none.
     static func mobileConnecting(_ message: ViewerMessage) -> MobileMainState {
       var state = mobileHome
       var message = message
@@ -8,7 +8,7 @@
       state.bar?.leave = message.secondary?.title
       message.secondary = nil
       state.stage = .connecting(message)
-      return choosing("isswork", saying: "Connecting…", action: .busy, in: state)
+      return choosing("Office", saying: "Connecting…", action: .busy, in: state)
     }
 
     /// A visit to Studio with no picture: its message under the bar, which says where the visit stands.

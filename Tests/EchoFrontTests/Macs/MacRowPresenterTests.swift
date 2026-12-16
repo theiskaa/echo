@@ -103,7 +103,7 @@ struct MacRowPresenterTests {
 
   @Test("a Mac's row shows the name and icon chosen for it, and says what to turn on by that name")
   func chosenLook() {
-    let mac = listed("isswork", at: "isswork.local", sharing: false)
+    let mac = listed("Office", at: "office.local", sharing: false)
     let row = MacRowPresenter.row(mac, look: MacLook(name: "Desk", icon: .iMac), opening: nil, visiting: nil)
     #expect(row.name == "Desk")
     #expect(row.symbol == MacIcon.iMac.symbol)

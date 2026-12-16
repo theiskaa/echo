@@ -55,7 +55,7 @@ struct SidebarRow<Content: View>: View {
         }
         SidebarRow(isSelected: false) {
         } content: {
-          Text(String("isswork"))
+          Text(String("Office"))
         }
       }
       .padding(MainLayout.sidebarInset)

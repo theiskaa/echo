@@ -51,12 +51,12 @@ struct MacPagePresenterTests {
 
   @Test("a Mac never paired found on Tailscale also says Allow is clicked there, and one on this network doesn't")
   func allowThere() {
-    let mac = listed("isswork", at: "100.64.0.2")
+    let mac = listed("Office", at: "100.64.0.2")
     let tailnet = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .tailnet])
     let network = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .network])
-    let there = "Opening it asks isswork to allow this iPhone. Click Allow on isswork when you're there."
+    let there = "Opening it asks Office to allow this iPhone. Click Allow on Office when you're there."
     #expect(page(mac, facts: tailnet).note == there)
-    #expect(page(mac, facts: network).note == "Opening it asks isswork to allow this iPhone.")
+    #expect(page(mac, facts: network).note == "Opening it asks Office to allow this iPhone.")
   }
 
   @Test("a Mac not sharing can't be opened and says how to open it")
@@ -94,9 +94,9 @@ struct MacPagePresenterTests {
 
   @Test("a page read on an iPad names this iPad, where a Mac's names this Mac")
   func here() {
-    let unpaired = page(listed("isswork"), facts: PageFacts(here: .iPad, unpaired: ["isswork"]))
-    #expect(unpaired.note == MacWords.asksToAllow("isswork", here: .iPad))
-    #expect(page(listed("isswork"), facts: PageFacts(here: .iPad)).note == MacWords.notOpened(.iPad))
+    let unpaired = page(listed("Office"), facts: PageFacts(here: .iPad, unpaired: ["Office"]))
+    #expect(unpaired.note == MacWords.asksToAllow("Office", here: .iPad))
+    #expect(page(listed("Office"), facts: PageFacts(here: .iPad)).note == MacWords.notOpened(.iPad))
     #expect(MacWords.notOpened(.iPad) != MacWords.notOpened(.mac))
   }
 

@@ -13,7 +13,7 @@ struct MacIconGuessTests {
     #expect(MacIcon.guess("mini-2") == .macMini)
     #expect(MacIcon.guess("Render Mac Pro") == .macPro)
     #expect(MacIcon.guess("Dominik's MacBook Pro") == .laptop)
-    #expect(MacIcon.guess("isswork") == .laptop)
+    #expect(MacIcon.guess("Office") == .laptop)
   }
 
   @Test("a name with iPad in it is drawn as an iPad")
@@ -25,7 +25,7 @@ struct MacIconGuessTests {
   @Test("a name with phone in a word is drawn as a phone, also beside a Mac's word")
   func phone() {
     #expect(MacIcon.guess("iPhone") == .iPhone)
-    #expect(MacIcon.guess("issPhone") == .iPhone)
+    #expect(MacIcon.guess("WorkPhone") == .iPhone)
     #expect(MacIcon.guess("Studio's iPhone") == .iPhone)
   }
 
