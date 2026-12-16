@@ -182,6 +182,23 @@ struct OffersTests {
     }
   }
 
+  @Test("text copied once control here ended never goes, and leaves the files offered before it standing, fetched")
+  func textThatCantGoLeavesTheOffer() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("after"))
+    try await session(copies: [Self.report, .text(text)], hands: hands) { viewer in
+      let offered = try await Self.offered(viewer)
+      // Control goes before the text is read: the next ask of Accessibility says so.
+      hands.answers.withLock { $0 = [false] }
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.answers.withLock { $0.isEmpty } }
+      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
+        Issue.record("the files offered weren't sent")
+        return
+      }
+    }
+  }
+
   @Test("a copy that can't be read isn't offered, and the viewer is told once a session")
   func unreadable() async throws {
     let missing = ClipboardCopy.files([URL(filePath: "/d/gone")])

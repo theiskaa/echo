@@ -139,6 +139,29 @@ extension HostSessionInputTests {
     }
   }
 
+  @Test("a drag withdrawn as it went stale, before it was offered, leaves the copy it took the place of standing, fetched")
+  func withdrawnDragLeavesCopy() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
+    let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
+    let session = SessionFixture.made(host, hands: FakeHands(), files: tree.source)
+    let wires = HostSession.Wires(gate: InputGate(true))
+    let offers = Offers(for: session, wires)
+    let report = [URL(filePath: "/d/report.pdf")]
+    guard case .offered(let copied) = Offered.look(at: .files(report), files: tree.source) else {
+      Issue.record("the copy wasn't offered")
+      return
+    }
+    let copy = try #require(await offers.stand(copied))
+    // It stood as it was made, then its press ended before it was offered.
+    let drag = try #require(await offers.stand(drag: report))
+    await offers.withdraw(drag.id)
+    let fetched = try await fetched(copy.id, from: offers, wires, viewer: viewer, host: host, close: close)
+    guard case .received = fetched else {
+      Issue.record("the copy wasn't sent: \(fetched)")
+      return
+    }
+  }
+
   @Test("a copy whose offer may no longer stand as it is made leaves the drag offered before it standing, fetched")
   func staleCopyLeavesDrag() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)

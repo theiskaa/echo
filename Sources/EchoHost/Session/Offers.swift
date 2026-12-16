@@ -43,6 +43,9 @@ actor Offers {
   private let files: FileSource
   private var count: UInt32 = 0
   private var standing: (id: UInt32, offer: Standing)?
+  // What the offer standing took the place of, back again if that one is withdrawn as it went stale before it was
+  // offered: the viewer never heard of it, so what it was offered last still stands.
+  private var replaced: (id: UInt32, offer: Standing)?
 
   /// Creates a session's offers, none yet: held by the viewer's key, kept across sessions where fetches cut short
   /// are, sent at the session's side pace while its gate lets the viewer control this Mac, and counted in the
@@ -89,7 +92,7 @@ actor Offers {
       return nil
     }
     count += 1
-    standing = (count, .copied(offered))
+    (replaced, standing) = (standing, (count, .copied(offered)))
     return message
   }
 
@@ -112,7 +115,7 @@ actor Offers {
       return nil
     }
     count += 1
-    standing = (count, .dragged(urls))
+    (replaced, standing) = (standing, (count, .dragged(urls)))
     return message
   }
 
@@ -137,22 +140,34 @@ actor Offers {
     return items
   }
 
-  /// Withdraws the offer standing when it is `id` or older, as something newer was copied, or as the offer `id` no
-  /// longer goes: a newer one stays.
+  /// Withdraws the offer standing when it is `id` or older, as something newer was copied, only while `goes` says so,
+  /// asked here: a copy that may not go leaves what stands as it is. A newer offer stays.
   ///
-  /// - Parameter id: The newest offer withdrawn.
-  func withdraw(through id: UInt32) {
+  /// - Parameters:
+  ///   - id: The newest offer withdrawn.
+  ///   - goes: Whether the newer copy may go; always, unless said.
+  /// - Returns: Whether the newer copy goes.
+  @discardableResult
+  func withdraw(through id: UInt32, while goes: @Sendable () -> Bool = { true }) -> Bool {
+    guard goes() else {
+      return false
+    }
     if let standing, standing.id <= id {
       self.standing = nil
     }
+    if let replaced, replaced.id <= id {
+      self.replaced = nil
+    }
+    return true
   }
 
-  /// Withdraws an offer that went stale as it was made, only while it is still the one standing: one made since stays.
+  /// Withdraws an offer that went stale as it was made, before it was offered, only while it is still the one standing:
+  /// one made since stays. What it took the place of stands again.
   ///
   /// - Parameter id: The offer's number.
   func withdraw(_ id: UInt32) {
     if standing?.id == id {
-      standing = nil
+      (replaced, standing) = (nil, replaced)
     }
   }
 
@@ -209,7 +224,7 @@ actor Offers {
     )
     let taken = fetch.id == standing?.id ? standing?.offer : nil
     if taken != nil {
-      standing = nil
+      (replaced, standing) = (nil, nil)
     }
     guard refusal == nil, let taken else {
       Log.files.notice("A fetch was refused: \(String(describing: refusal ?? .gone), privacy: .public)")

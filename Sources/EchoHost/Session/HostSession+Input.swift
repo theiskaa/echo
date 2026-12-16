@@ -99,7 +99,7 @@ extension HostSession {
         continue
       }
       guard goes() else {
-        await offers.withdraw(through: message.id)
+        await offers.withdraw(message.id)
         continue
       }
       try await link.control.send(.dragOffered(message))
@@ -109,8 +109,8 @@ extension HostSession {
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
   /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and again
   /// as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
-  /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing.
-  /// Each notice of a copy that can't go is said once a session.
+  /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy that goes withdraws the offer
+  /// standing. Each notice of a copy that can't go is said once a session.
   ///
   /// - Parameters:
   ///   - wires: What the session's tasks share.
@@ -128,11 +128,13 @@ extension HostSession {
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
-      // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.
+      // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is still
+      // unseen, and one read as control here ended leaves the offer as it is.
+      let posting = posting
+      let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {
       case .text(let text):
-        await offers.withdraw(through: before)
-        guard goes(), posting.mayControl() else {
+        guard await offers.withdraw(through: before, while: stands) else {
           continue
         }
         try await link.control.send(.clipboard(text))
@@ -140,17 +142,18 @@ extension HostSession {
         saidNotAllowed = true
         try await say(.clipboardNotAllowed)
       case .files, .picture:
-        await offers.withdraw(through: before)
+        guard await offers.withdraw(through: before, while: stands) else {
+          continue
+        }
         switch Offered.look(at: copy, files: files.source) {
         case .offered(let offered):
-          // Asked again after the walk, which may have been long: an offer names what was copied.
-          let posting = posting
-          let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
+          // Asked again after the walk, which may have been long: an offer names what was copied. Asked once more
+          // after, when one that went stale is withdrawn, and only it, and what it took the place of stands again.
           guard let message = await offers.stand(offered, since: before, while: stands) else {
             continue
           }
           guard stands() else {
-            await offers.withdraw(through: message.id)
+            await offers.withdraw(message.id)
             continue
           }
           try await link.control.send(.filesOffered(message))
