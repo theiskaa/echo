@@ -1,12 +1,15 @@
 import EchoLink
+import EchoWire
 
 /// What sharing this Mac looks like right now.
 public struct HostState: Equatable, Sendable {
   /// A Mac asking to connect for the first time, waiting for the person to decide: with a code to compare, or with
   /// none once it scanned the code this Mac shows.
   public var request: PairingRequest?
-  /// The name of the Mac connected now.
+  /// The name of the device connected now.
   public var viewer: String?
+  /// What kind of device the one connected now said it is.
+  public var viewerDevice: ViewerKind?
   /// The key of the Mac connected now, which the names chosen for it here are kept by.
   public var viewerKey: KeyHash?
   /// Whether the Mac connected now may control this one, or only watch.

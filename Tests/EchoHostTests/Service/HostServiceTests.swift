@@ -205,11 +205,17 @@ struct HostServiceTests {
   static func enter(
     _ viewer: Link,
     as name: String = "Home",
+    device: ViewerKind = .mac,
     knowsMac: Bool = true
   ) async throws(LinkError) -> String {
-    try await Admission.enter(viewer, calling: "work", as: name, knowsMac: knowsMac, pause: ManualClock.never) { _ in
-      true
-    }
+    try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: name,
+      device: device,
+      knowsMac: knowsMac,
+      pause: ManualClock.never
+    ) { _ in true }
   }
 
   func waitForRequest(_ states: Recorder<HostState>) async throws -> String {

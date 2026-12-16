@@ -77,7 +77,7 @@ extension HostServiceTests {
     let full = Ending()
     let (service, _, _, states) = try make(full: full)
     full.finish()
-    let request = PairingRequest(name: "Home", code: SampleCode.code)
+    let request = PairingRequest(name: "Home", code: SampleCode.code, device: .mac)
     #expect(!(await service.ask(request, 1, from: viewerKey)))
     #expect(states.all.allSatisfy { $0.request == nil })
   }

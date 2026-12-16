@@ -143,9 +143,11 @@ extension Visit {
     // Only a front end that can't read Tailscale itself asks for the tailnet's Macs.
     let tailnets: @Sendable (KeyHash, [TailnetMac]) -> Void = { report.yield(.tailnetMacs($0, $1)) }
     let paces = NewestPace()
+    let facts = front.facts()
     return ViewerSession(
       identity: front.identity,
-      name: state.macs(front.facts()).thisDevice,
+      name: state.macs(facts).thisDevice,
+      device: facts.here.viewer,
       store: front.store,
       clock: clock,
       copied: { report.yield(.copied($0)) },
@@ -267,11 +269,17 @@ extension Visit {
 
   // A picture the Mac started is placed on the surface, once, before its generation is let through and drawn. One the
   // surface doesn't place, of a display other than the one it shows, never goes, nor does any other until one is
-  // placed, and it is offered again if it comes again.
+  // placed, and it is offered again if it comes again. Nor does one started for a viewport older than the newest of a
+  // display switch, even of the display switched to: the zoom settles only on the start of the viewport asked last.
   private func place(_ reported: ViewerState, in hearing: Hearing) async {
-    guard case .connected(let watching) = reported, let stream = watching.stream, stream != placed,
+    guard case .connected(let watching) = reported, let stream = watching.stream, !stream.startsSamePicture(as: placed),
       let started = front.surface.started
     else {
+      return
+    }
+    guard state.answersSwitch(stream) else {
+      placed = nil
+      hearing.gate.hold()
       return
     }
     placed = stream

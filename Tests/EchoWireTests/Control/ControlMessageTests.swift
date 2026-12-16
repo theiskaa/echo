@@ -128,8 +128,10 @@ struct ControlMessageTests {
 
   @Test("a region of all zero is the whole display")
   func wholeDisplay() throws {
-    let body = Data([1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0] + Array(repeating: 0, count: 8))
-    #expect(try ControlMessage.decode(kind: 8, body: body) == .viewport(Viewport(display: 1, width: 2, height: 2)))
+    let body = Data([1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0] + Array(repeating: 0, count: 8) + [5, 0, 0, 0])
+    #expect(
+      try ControlMessage.decode(kind: 8, body: body) == .viewport(Viewport(display: 1, width: 2, height: 2, ask: 5))
+    )
   }
 
   @Test("a region with a zero width or height, or past the display's far edge, can't be made or read")

@@ -9,7 +9,8 @@ extension Admission {
   /// - Parameters:
   ///   - link: The new link.
   ///   - macName: What the person calls the shared Mac, for the sentence when it doesn't let this one in.
-  ///   - name: This Mac's name.
+  ///   - name: This device's name.
+  ///   - device: What kind of device this is, which its hello says.
   ///   - knowsMac: Whether the shared Mac's key, as the handshake proved it, is already paired here.
   ///   - invite: The invite scanned off the shared Mac's screen, if any. A link whose key isn't the invite's is
   ///     refused before a word is said on it.
@@ -27,6 +28,7 @@ extension Admission {
     _ link: Link,
     calling macName: String,
     as name: String,
+    device: ViewerKind,
     knowsMac: Bool,
     invite: Invite? = nil,
     asking: @escaping @Sendable () -> Void = {},
@@ -38,7 +40,12 @@ extension Admission {
     guard invite.map({ $0.keyHash == link.peer }) ?? true else {
       throw .otherKey(macName)
     }
-    let welcome = try await welcome(on: link, saying: Hello(name: name), refused: .refused(macName), pause: pause)
+    let welcome = try await welcome(
+      on: link,
+      saying: Hello(name: name, device: device),
+      refused: .refused(macName),
+      pause: pause
+    )
     // Named, as the shared Mac names a viewer that gives no name.
     let shared = named(welcome.name)
     if welcome.paired {

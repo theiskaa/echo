@@ -7,8 +7,8 @@ extension HostService {
   private struct Guest {
     let number: Int
     let link: Link
-    // Its name, as it said it.
-    let viewer: String
+    // Its name and kind of device, as it said them.
+    let viewer: Hello
     // Its row among the paired Macs, when it was let in without asking.
     let known: PairedMac?
     // What the person here chose as they let it in, when they were asked, and whether it was saved as they asked.
@@ -93,7 +93,7 @@ extension HostService {
       known = await store.confirmed(link.peer)
         .flatMap { $0.mayConnectHere ? $0 : nil }
     }
-    let viewer: String
+    let viewer: Hello
     do {
       viewer = try await Admission.admit(
         link,
@@ -147,9 +147,9 @@ extension HostService {
     }
     let control = guest.known?.mayControl ?? guest.choice?.control ?? false
     // A Mac renamed in Echo there is listed here by its new name, so what names it here, as "on …, forget …" there,
-    // finds its row. A name that can't be saved leaves the old one listed; the Mac still gets in.
-    if let known = guest.known, known.name != guest.viewer {
-      try? await store.rename(known.key, to: guest.viewer)
+    // finds its row, drawn as the device it said it is. One that can't be saved leaves the old; the Mac still gets in.
+    if let known = guest.known, known.name != guest.viewer.name || known.device != guest.viewer.device {
+      try? await store.heard(known.key, guest.viewer)
     }
     return (control, await machine.posting())
   }
@@ -213,7 +213,8 @@ extension HostService {
     )
     // Said at once, so no one hears of the viewer before what it may do.
     var seated = state
-    seated.viewer = guest.viewer
+    seated.viewer = guest.viewer.name
+    seated.viewerDevice = guest.viewer.device
     seated.viewerKey = link.peer
     seated.viewerMayControl = control
     seated.askingToHear = nil

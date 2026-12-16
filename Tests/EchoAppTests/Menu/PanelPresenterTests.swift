@@ -3,6 +3,7 @@ import EchoHost
 import EchoLink
 import EchoTestSupport
 import EchoUI
+import EchoWire
 import Foundation
 import Testing
 
@@ -137,6 +138,32 @@ struct PanelPresenterTests {
     #expect(person?.symbol == MacIcon.macMini.symbol)
   }
 
+  @Test("the device using this Mac is drawn as what it said it is, whatever its name says")
+  func personDevice() {
+    func symbol(_ name: String, _ device: ViewerKind) -> String? {
+      var host = HostState()
+      host.viewer = name
+      host.viewerDevice = device
+      return PanelPresenter.state(
+        PanelFacts(
+          sharing: true,
+          host: host,
+          since: nil,
+          macs: [],
+          connection: .idle,
+          problem: nil,
+          looks: MacLooks(),
+          now: .now
+        )
+      )
+      .person?
+      .symbol
+    }
+    #expect(symbol("Studio", .iPad) == MacIcon.iPad.symbol)
+    #expect(symbol("Maya’s iPad", .mac) == MacIcon.laptop.symbol)
+    #expect(symbol("Maya’s MacBook", .iPhone) == MacIcon.iPhone.symbol)
+  }
+
   @Test("the person row carries the banner's fix line")
   func personFix() {
     let since = Date(timeIntervalSinceReferenceDate: 0)
@@ -180,7 +207,7 @@ struct PanelPresenterTests {
     #expect(PanelPresenter.glyph(sharing: false, wanted: true, host: host, connection: .idle) == .notShared)
     #expect(PanelPresenter.glyph(sharing: true, wanted: true, host: host, connection: .idle) == .sharing)
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .opening("a")) == .connecting)
-    host.request = PairingRequest(name: "work", code: SampleCode.code)
+    host.request = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .connecting)
     host.viewer = "work"
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .inUse)

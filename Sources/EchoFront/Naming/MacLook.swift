@@ -1,4 +1,5 @@
 import EchoUI
+import EchoWire
 
 /// A name and an icon chosen for a Mac. Either left nil is automatic: the Mac's own name, and the icon the name shown
 /// suggests.
@@ -43,9 +44,11 @@ package struct MacLook: Equatable, Codable {
 
   /// The icon drawn.
   ///
-  /// - Parameter own: The Mac's own name.
-  /// - Returns: The icon chosen, else the one the name shown suggests.
-  package func shownIcon(own: String) -> MacIcon {
-    icon ?? .guess(shownName(own: own))
+  /// - Parameters:
+  ///   - own: The Mac's own name.
+  ///   - device: What the device said it is when it connected here, if it did.
+  /// - Returns: The icon chosen, else the one its kind and the name shown suggest.
+  package func shownIcon(own: String, device: ViewerKind? = nil) -> MacIcon {
+    icon ?? .shown(device, named: shownName(own: own))
   }
 }

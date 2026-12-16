@@ -33,9 +33,9 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   }
 
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
-  /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, and
-  /// its routes, which only the Mac itself changes. An address belongs to one Mac:
-  /// another Mac stored there loses it, and goes if nothing is left.
+  /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, the
+  /// kind of device it said it is when the new one says none, and its routes, which only the Mac itself changes. An
+  /// address belongs to one Mac: another Mac stored there loses it, and goes if nothing is left.
   public mutating func remember(_ mac: PairedMac) {
     if let address = mac.address {
       for other in macs where other.key != mac.key && other.address == address {
@@ -51,6 +51,7 @@ public struct PairedMacs: Equatable, Sendable, Codable {
       // Leave to control is the person here's to give: a Mac that only connected there keeps what it had here.
       macs[index].mayControl = mac.mayConnectHere ? mac.mayControl : known.mayControl
       macs[index].mayHear = mac.mayHear ?? known.mayHear
+      macs[index].device = mac.device ?? known.device
     } else {
       macs.append(mac)
     }
@@ -101,13 +102,17 @@ public struct PairedMacs: Equatable, Sendable, Codable {
     change(key) { $0.routes = routes }
   }
 
-  /// The Mac with this key now goes by `name`; nothing changes for a key not paired.
+  /// The Mac with this key said it goes by `name` and is this kind of device, as its hello here said; nothing changes
+  /// for a key not paired.
   ///
   /// - Parameters:
   ///   - key: Its key's hash.
-  ///   - name: Its name now.
-  public mutating func rename(_ key: KeyHash, to name: String) {
-    change(key) { $0.name = name }
+  ///   - hello: What it said.
+  public mutating func heard(_ key: KeyHash, _ hello: Hello) {
+    change(key) { mac in
+      mac.name = hello.name
+      mac.device = hello.device
+    }
   }
 
   private mutating func change(_ key: KeyHash, _ apply: (inout PairedMac) -> Void) {

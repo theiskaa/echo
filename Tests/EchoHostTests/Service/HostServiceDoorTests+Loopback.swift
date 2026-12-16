@@ -114,7 +114,14 @@
         expecting: nil,
         within: .seconds(10)
       )
-      return try await Admission.enter(link, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
+      return try await Admission.enter(
+        link,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: true,
+        pause: ManualClock.never
+      ) {
         _ in
         true
       }

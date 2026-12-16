@@ -200,7 +200,7 @@ struct PairCodeControllerTests {
     let bench = try PairCodeBench()
     await bench.show()
     let first = await bench.code()
-    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone")
+    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     let asking = await bench.drawn { $0?.asking != nil }
     #expect(asking?.code == nil)
     #expect(bench.announced == [PairCodeWords.allow("Maya’s iPhone")])

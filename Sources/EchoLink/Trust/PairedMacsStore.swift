@@ -203,15 +203,15 @@ public actor PairedMacsStore {
     try await change { $0.keepRoutes(routes, for: key) }
   }
 
-  /// The Mac with this key now goes by `name`, as one renamed in Echo there says when it comes back; saves the list.
-  /// A Mac no longer paired stays unpaired.
+  /// The Mac with this key goes by the name and is the kind of device its hello here said, as one renamed in Echo
+  /// there says when it comes back; saves the list. A Mac no longer paired stays unpaired.
   ///
   /// - Parameters:
   ///   - key: Its key's hash.
-  ///   - name: Its name now.
+  ///   - hello: What it said.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
-  public func rename(_ key: KeyHash, to name: String) async throws(LinkError) {
-    try await change { $0.rename(key, to: name) }
+  public func heard(_ key: KeyHash, _ hello: Hello) async throws(LinkError) {
+    try await change { $0.heard(key, hello) }
   }
 
   // Every connection remembers the Mac it reached: only a change is signed and saved, on the list as last saved, read

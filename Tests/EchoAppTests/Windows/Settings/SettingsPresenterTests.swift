@@ -1,6 +1,8 @@
 import EchoFront
 import EchoLink
+import EchoTestSupport
 import EchoUI
+import EchoWire
 import Foundation
 import Testing
 
@@ -356,6 +358,17 @@ struct SettingsPresenterTests {
     #expect(page.allowed.macs.first?.forgetEvent == .forget(macs[0].rowID))
     #expect(page.opened.macs.map(\.name) == ["studio"])
     #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(macs[1].rowID))
+  }
+
+  @Test("a device allowed here is drawn as what it said it is when it came in, whatever its name says")
+  func allowedDevice() {
+    let macs = [
+      PairedMac(name: "Studio", address: nil, key: KeyHash.sample("Studio"), mayConnectHere: true, device: .iPad),
+      PairedMac(name: "Maya’s iPad", address: nil, key: KeyHash.sample("Maya"), mayConnectHere: true, device: .mac),
+      PairedMac(name: "Kaan’s iPhone", address: nil, key: KeyHash.sample("Kaan"), mayConnectHere: true),
+    ]
+    let page = SettingsPresenter.macsPage(macs: macs, others: [], looks: MacLooks())
+    #expect(page.allowed.macs.map(\.symbol) == [MacIcon.iPad.symbol, MacIcon.laptop.symbol, MacIcon.iPhone.symbol])
   }
 
   @Test("each Mac that may open this one has Sound, off until the person let it hear; a Mac only opened has none")

@@ -10,7 +10,7 @@ import Testing
 struct PairCodePresenterTests {
   private let english = Locale(identifier: "en_US")
   private let code = QRModules(side: 1, dark: [true])
-  private let scan = PairingRequest(scanned: "Maya’s iPhone")
+  private let scan = PairingRequest(scanned: "Maya’s iPhone", device: .iPhone)
 
   private func state(
     _ session: PairCodeSession?,
@@ -48,7 +48,7 @@ struct PairCodePresenterTests {
   func allow() {
     let asking = state(showing(), request: scan)
     #expect(asking?.request?.title == PairCodeWords.allow("Maya’s iPhone"))
-    #expect(asking?.request?.message == PairCodeWords.scanned("Maya’s iPhone"))
+    #expect(asking?.request?.message == PairCodeWords.scanned("Maya’s iPhone", device: .iPhone))
     #expect(asking?.request?.countdown == ApprovalWords.countdown("0:52"))
     #expect(asking?.request?.urgent == false)
     #expect(asking?.request?.allow == ApprovalWords.allow)
@@ -57,9 +57,23 @@ struct PairCodePresenterTests {
     #expect(state(showing(), request: scan, left: .seconds(9))?.request?.urgent == true)
   }
 
+  @Test("the sheet says which device to look at by what the device said it is, not by its name")
+  func scannedKind() {
+    let iPad = PairingRequest(scanned: "Studio", device: .iPad)
+    #expect(state(showing(), request: iPad)?.request?.message == PairCodeWords.scanned("Studio", device: .iPad))
+    #expect(
+      PairCodeWords.scanned("Studio", device: .iPad)
+        == "Studio scanned the code on this Mac. Allow it only if your iPad says Click Allow."
+    )
+    #expect(
+      PairCodeWords.scanned("Maya’s iPad", device: .iPhone)
+        == "Maya’s iPad scanned the code on this Mac. Allow it only if your iPhone says Click Allow."
+    )
+  }
+
   @Test("a request with a code to compare is the prompt's: the sheet goes on showing its code")
   func codeRequestIsThePrompts() throws {
-    let compared = PairingRequest(name: "work", code: SampleCode.code)
+    let compared = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
     #expect(SettingsPresenter.scan(compared) == nil)
     #expect(SettingsPresenter.scan(scan) == scan)
     #expect(state(showing(), request: compared)?.request == nil)
@@ -68,7 +82,7 @@ struct PairCodePresenterTests {
 
   @Test("a name the asking device chose is cut to what the sheet can show, as the prompt cuts it")
   func longName() {
-    let long = PairingRequest(scanned: String(repeating: "x", count: 255))
+    let long = PairingRequest(scanned: String(repeating: "x", count: 255), device: .mac)
     let cut = String(repeating: "x", count: 40) + "…"
     #expect(state(showing(), request: long)?.request?.title == PairCodeWords.allow(cut))
   }

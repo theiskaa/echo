@@ -52,6 +52,29 @@ struct HostSessionPictureTests {
     _ = await session
   }
 
+  @Test("each start names the viewport it was made for, and a start made again by itself names the last one")
+  func startsAnswer() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    var answers: [UInt32] = []
+    for ask: UInt32 in [7, 8] {
+      try await viewer.control.send(.viewport(Viewport(display: 1, width: 1600, height: 1000, ask: ask)))
+      let started = try await SessionFixture.next(on: viewer) {
+        if case .streamStarted(let started) = $0 { started } else { nil }
+      }
+      answers.append(started.answers)
+    }
+    screen.mayRestart()
+    let again = try await SessionFixture.next(on: viewer) {
+      if case .streamStarted(let started) = $0 { started } else { nil }
+    }
+    answers.append(again.answers)
+    #expect(answers == [7, 8, 8])
+    close()
+    _ = await session
+  }
+
   @Test("a key frame the viewer asks for reaches the picture, for the stream it names")
   func keyFrameAsked() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

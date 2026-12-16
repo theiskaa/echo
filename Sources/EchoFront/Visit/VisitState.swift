@@ -55,8 +55,8 @@ struct VisitState {
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
   var requested: UInt32?
-  /// The display the person switched to, until the Mac's start answers it: meanwhile the Mac may be on its way to a
-  /// display asked for in between, so no input lands at a place.
+  /// The display the person switched to, until the Mac's start of its newest viewport answers it: meanwhile the Mac may
+  /// be on its way to a display asked for in between, so no input lands at a place.
   var displaySwitch: DisplaySwitch?
   /// Whether nothing was asked of the window yet in this session: the first ask says it is of a new session, whichever
   /// display it is of, so the window numbers its pictures afresh.
@@ -253,22 +253,32 @@ struct VisitState {
     inputs == input
   }
 
-  /// Whether input that lands at a place goes: only once a picture of the display asked for has drawn, so a click aimed
-  /// at the picture of the display before never lands on the one after.
+  /// Whether input that lands at a place goes: only once a picture of the display asked for has drawn, of the start the
+  /// Mac made for the newest viewport of a display switch or a later one, so a click aimed at the picture of the
+  /// display before, or at that of a viewport the Mac has since gone on from, never lands on another.
   var placesInput: Bool {
     guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay,
-      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.stream) }) ?? true
     else {
       return false
     }
     return drawn == (requested ?? watching.display?.id)
   }
 
+  /// Whether a start of the Mac's may be placed: any while no display switch waits, or while none of its viewports went
+  /// out; else only the start of its newest viewport or a later one.
+  ///
+  /// - Parameter start: The start.
+  /// - Returns: Whether it may.
+  func answersSwitch(_ start: StreamStarted) -> Bool {
+    displaySwitch.map { $0.ask == nil || $0.answered(by: start) } ?? true
+  }
+
   /// Whether the Mac started the picture of the display asked for, drawn or not: a place it names from now is of that
   /// display.
   var startedAsked: Bool {
     guard case .connected(let watching) = phase, let started = watching.stream?.display,
-      displaySwitch.map({ $0.answered(by: watching.starts) }) ?? true
+      displaySwitch.map({ $0.answered(by: watching.stream) }) ?? true
     else {
       return false
     }

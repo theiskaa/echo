@@ -5,7 +5,7 @@ import Testing
 /// One message and the fixture file it must be, for any lane.
 struct Sample: Sendable, CustomTestStringConvertible {
   static let all: [Sample] = [
-    Sample("control-hello") { ControlMessage.hello(Hello(name: "Studio’s MacBook")) },
+    Sample("control-hello") { ControlMessage.hello(Hello(name: "Studio’s MacBook", device: .mac)) },
     Sample("control-welcome") { ControlMessage.welcome(Welcome(name: "Studio’s iMac", paired: true)) },
     Sample("control-pair-commit") { ControlMessage.pairCommit(PairCommit(commitment: bytes(0))) },
     Sample("control-pair-value") { ControlMessage.pairValue(PairValue(value: bytes(32))) },
@@ -35,10 +35,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("control-viewport") {
       let middle = try #require(Region(x: 16384, y: 16384, width: 32768, height: 32768))
-      return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle))
+      return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle, ask: 3))
     },
     Sample("control-stream-started") {
-      ControlMessage.streamStarted(StreamStarted(generation: 7, display: 1, width: 3024, height: 1964))
+      ControlMessage.streamStarted(StreamStarted(generation: 7, display: 1, width: 3024, height: 1964, answers: 3))
     },
     Sample("control-key-frame-request") { ControlMessage.keyFrameRequest(KeyFrameRequest(generation: 7)) },
     Sample("control-notice") { ControlMessage.notice(.locked) },

@@ -140,9 +140,9 @@ extension VisitState {
     // Another display than the one showing, or any while a switch is on its way: input waits for a start that answers
     // it (``DisplaySwitch``), after whatever of the switch before already went out.
     if let watching = watched {
-      let pending = displaySwitch.flatMap { $0.answered(by: sessionStarts) ? nil : $0 }
+      let pending = displaySwitch.flatMap { $0.answered(by: sessionStart) ? nil : $0 }
       if pending != nil || watching.stream?.display != chosen.id {
-        displaySwitch = DisplaySwitch(to: chosen.id, toldAt: pending?.toldAt)
+        displaySwitch = DisplaySwitch(to: chosen.id, ask: pending?.ask)
       }
     }
     chosenDisplay = chosen.id
@@ -158,15 +158,16 @@ extension VisitState {
     freshSession = true
   }
 
-  /// A viewport went out to the Mac: a display switch under way waits for a start after it.
-  mutating func toldViewport() {
-    let starts = sessionStarts
-    displaySwitch?.told(after: starts)
+  /// A viewport went out to the Mac: a display switch under way waits for the start the Mac makes for it.
+  ///
+  /// - Parameter ask: The viewport's number in the session.
+  mutating func toldViewport(_ ask: UInt32) {
+    displaySwitch?.told(ask)
   }
 
-  // How many pictures the session's Mac has said it started: none while the picture is still the session before's.
-  private var sessionStarts: Int {
-    isReconnecting ? .zero : watched?.starts ?? .zero
+  // The session's Mac's last start: none while the picture is still the session before's.
+  private var sessionStart: StreamStarted? {
+    isReconnecting ? nil : watched?.stream
   }
 
   // A display switch is over once the Mac's start answers it, or once it is back on the display shown and drawn with
@@ -175,8 +176,7 @@ extension VisitState {
     guard let displaySwitch, case .connected(let watching) = phase else {
       return
     }
-    let started = watching.stream?.display
-    if displaySwitch.isOver(starts: watching.starts, started: started, drawn: watching.drawnDisplay) {
+    if displaySwitch.isOver(start: watching.stream, drawn: watching.drawnDisplay) {
       self.displaySwitch = nil
     }
   }

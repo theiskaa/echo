@@ -9,7 +9,7 @@ struct LaneStreamTests {
   @Test("a message longer than the limit asked for is refused, as before two Macs are paired")
   func limit() async throws {
     let (viewer, host, _) = LaneStream<ControlMessage>.memoryPair()
-    try await viewer.send(.hello(Hello(name: String(repeating: "a", count: 200))))
+    try await viewer.send(.hello(Hello(name: String(repeating: "a", count: 200), device: .mac)))
     await #expect(throws: LinkError.garbled) {
       try await host.receive(longest: 64)
     }
@@ -41,7 +41,7 @@ struct LaneStreamTests {
     waiting.cancel()
     _ = try? await waiting.value
     await #expect(throws: LinkError.closed) {
-      try await viewer.send(.hello(Hello(name: "Home")))
+      try await viewer.send(.hello(Hello(name: "Home", device: .mac)))
     }
   }
 

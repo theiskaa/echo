@@ -106,8 +106,7 @@ extension Visit {
     guard let session else {
       return
     }
-    state.toldViewport()
-    session.resize(viewport)
+    state.toldViewport(session.resize(viewport))
   }
 
   /// Mutes the other Mac's sound, as when the app leaves the screen: the person presses the speaker to hear it again.

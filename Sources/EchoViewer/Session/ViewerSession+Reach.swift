@@ -23,6 +23,7 @@ extension ViewerSession {
       link,
       calling: macName,
       as: name,
+      device: device,
       knowsMac: known,
       invite: invite,
       asking: { report(.asking) },

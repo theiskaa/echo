@@ -95,7 +95,7 @@ enum PanelPresenter {
       }
     return PanelPerson(
       name: look.shownName(own: own),
-      symbol: look.shownIcon(own: own).symbol,
+      symbol: look.shownIcon(own: own, device: host.viewerDevice).symbol,
       detail: detail,
       stop: MenuWords.stop,
       fix: fix,

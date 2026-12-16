@@ -97,7 +97,7 @@ extension HostServiceTests {
     try await probe.viewer.control.send(.tailnetWanted(TailnetWanted()))
     let (viewer, host, close) = Link.memoryPair(viewer: stranger, host: hostKey)
     async let served: Void = service.serve(host)
-    try await viewer.control.send(.hello(Hello(name: "Stranger")))
+    try await viewer.control.send(.hello(Hello(name: "Stranger", device: .mac)))
     let welcome = try await viewer.control.receive()
     try await viewer.control.send(.tailnetWanted(TailnetWanted()))
     await settle()

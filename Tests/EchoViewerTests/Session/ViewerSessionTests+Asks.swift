@@ -12,7 +12,7 @@ extension ViewerSessionTests {
   func noCap() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     async let run: Void? = try? session.run(viewer, name: "work")
     #expect(try await told(on: host) == .viewport(viewport))
@@ -24,7 +24,7 @@ extension ViewerSessionTests {
   func capFirst() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     session.cap(.thirty)
     async let run: Void? = try? session.run(viewer, name: "work")
@@ -39,7 +39,7 @@ extension ViewerSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let focuses = Told<Focus>()
     let session = try makeSession(focus: { focuses.record($0) }, report: { _ in })
-    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     session.wantFocus(true)
     async let run: Void? = try? session.run(viewer, name: "work")
@@ -60,7 +60,7 @@ extension ViewerSessionTests {
     session.cap(.fifteen)
     #expect(try await told(on: host) == .frameCap(.fifteen))
     session.cap(.fifteen)
-    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     #expect(try await told(on: host) == .viewport(viewport))
     session.cap(.sixty)

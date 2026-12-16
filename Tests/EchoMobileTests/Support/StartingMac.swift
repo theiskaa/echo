@@ -4,11 +4,11 @@ import EchoWire
 import Synchronization
 
 /// The Mac's side of a visit as a Mac starts its picture: it lets the viewer in as Studio, tells its displays, and
-/// answers each viewport the viewer tells with the start of its picture at that size, then the sample picture of it.
-/// A new viewport starts a new generation; the same one again starts the same generation again, with a key frame of
-/// it, as a Mac's running picture does. It answers the viewer's probes, so the visit never falls silent. Where
-/// `pictureFirst` says, each picture is sent and taken by the viewer before its start is, as a picture over a faster
-/// lane comes. Only for a link nothing else reads the Mac's side of.
+/// answers each viewport the viewer tells with the start of its picture at that size, naming the viewport it answers,
+/// then the sample picture of it. A new viewport starts a new generation; the same display, size and part again starts
+/// the same generation again, with a key frame of it, as a Mac's running picture does. It answers the viewer's probes,
+/// so the visit never falls silent. Where `pictureFirst` says, each picture is sent and taken by the viewer before its
+/// start is, as a picture over a faster lane comes. Only for a link nothing else reads the Mac's side of.
 final class StartingMac: Sendable {
   private struct State {
     var viewports: [Viewport] = []
@@ -73,7 +73,7 @@ final class StartingMac: Sendable {
   // Starts the picture for `viewport`, as a Mac does, and sends its first picture.
   private func start(_ viewport: Viewport) async throws {
     let (generation, frame) = state.withLock { state in
-      if state.viewports.last != viewport {
+      if !(state.viewports.last.map { Self.same($0, viewport) } ?? false) {
         state.generation += 1
       }
       state.viewports.append(viewport)
@@ -85,7 +85,8 @@ final class StartingMac: Sendable {
       display: viewport.display,
       width: viewport.width,
       height: viewport.height,
-      region: viewport.region
+      region: viewport.region,
+      answers: viewport.ask
     )
     if pictureFirst {
       try await link.video.send(.picture(id: frame, generation: generation))
@@ -95,6 +96,13 @@ final class StartingMac: Sendable {
       try await link.control.send(.streamStarted(started))
       try await link.video.send(.picture(id: frame, generation: generation))
     }
+  }
+
+  // Whether two viewports ask for the same picture, whatever their numbers.
+  private static func same(_ one: Viewport, _ other: Viewport) -> Bool {
+    var numbered = other
+    numbered.ask = one.ask
+    return one == numbered
   }
 
   // Waits until the viewer says it has frame `id`, which it says as it arrives.

@@ -41,15 +41,42 @@ struct PairedMacsTests {
     #expect(macs.macs == [renamed])
   }
 
-  @Test("a Mac renamed there keeps everything else, and renaming a Mac no longer paired pairs nothing")
+  @Test(
+    "a Mac renamed there, or come back as another kind of device, keeps everything else, and one no longer paired pairs nothing"
+  )
   func renamed() {
     var macs = PairedMacs([work])
-    macs.rename(work.key, to: "Desk")
+    macs.heard(work.key, Hello(name: "Desk", device: .iPad))
     #expect(macs.macs.map(\.name) == ["Desk"])
+    #expect(macs.macs.first?.device == .iPad)
     #expect(macs.macs.first?.address == work.address)
     var none = PairedMacs()
-    none.rename(work.key, to: "Desk")
+    none.heard(work.key, Hello(name: "Desk", device: .mac))
     #expect(none.macs.isEmpty)
+  }
+
+  @Test("pairing again from the other side keeps the kind of device a Mac said it is, and a newer one replaces it")
+  func keepsDevice() {
+    var macs = PairedMacs([PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true, device: .iPad)])
+    macs.remember(PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false))
+    #expect(macs.macs.first?.device == .iPad)
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true, device: .iPhone))
+    #expect(macs.macs.first?.device == .iPhone)
+  }
+
+  @Test("a Mac saved before devices said their kind, or of a kind a later version added, is read with no kind")
+  func savedWithoutDevice() throws {
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    let saved = try encoder.encode(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true))
+    #expect(try decoder.decode(PairedMac.self, from: saved).device == nil)
+    var object = try #require(try JSONSerialization.jsonObject(with: saved) as? [String: Any])
+    object["device"] = 9
+    let later = try JSONSerialization.data(withJSONObject: object)
+    #expect(try decoder.decode(PairedMac.self, from: later).device == nil)
+    object["device"] = 3
+    let iPad = try JSONSerialization.data(withJSONObject: object)
+    #expect(try decoder.decode(PairedMac.self, from: iPad).device == .iPad)
   }
 
   @Test("pairing the other way keeps what was known: the address this Mac reaches it at, and leave to connect here")

@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// The prompt's words.
@@ -18,8 +19,15 @@ enum ApprovalWords {
     String(localized: "\(name) wants to use this Mac", comment: "Approval prompt: title")
   }
 
-  static func remember(_ name: String) -> String {
-    String(localized: "Remember \(name)", comment: "Approval prompt: checkbox; the name is the asking device's")
+  static func remember(_ name: String, device: ViewerKind) -> String {
+    switch device {
+    case .iPad:
+      String(localized: "Remember this iPad", comment: "Approval prompt: checkbox, when an iPad asks")
+    case .iPhone:
+      String(localized: "Remember this iPhone", comment: "Approval prompt: checkbox, when an iPhone asks")
+    case .mac:
+      String(localized: "Remember \(name)", comment: "Approval prompt: checkbox, when a Mac asks; the name is its own")
+    }
   }
 
   static func codeLabel(_ name: String) -> String {
