@@ -36,4 +36,26 @@ struct VisitUnaskedResizeTests {
     await eventually { mac.viewports.last?.display == 2 }
     #expect(mac.viewports.map(\.display) == [2])
   }
+
+  @Test(
+    "a resize of a display other than the one asked for, as the picture before lays out late, tells the Mac nothing"
+  )
+  func otherDisplayHeld() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    let mac = AnsweringMac(host)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letIn()
+    try await host.control.send(.displays(Displays(firstOf: [first, second])))
+    await eventually { visit.state.watched?.displays.count == 2 }
+    visit.send(.showDisplay(2))
+    visit.resize(Viewport(display: 1, width: 64, height: 64))
+    visit.resize(Viewport(display: 2, width: 64, height: 64))
+    await eventually { mac.viewports.last?.display == 2 }
+    // The first viewport of the session: none was numbered before it.
+    #expect(mac.viewports.map(\.ask) == [1])
+  }
 }
