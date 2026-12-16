@@ -31,10 +31,11 @@ struct PickedCopyTests {
     #expect(!FileManager.default.fileExists(atPath: made.path))
   }
 
-  @Test("a Files picker that failed hands over nothing under the files' own words, so the card says they couldn't be read")
+  @Test("a Files picker that failed hands over nothing, so the card says the files couldn't be read")
   @MainActor
   func failedPickerSaysSo() async throws {
-    guard case .promised(let name, let count, let handOver) = PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown)))
+    let failed = PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown)))
+    guard case .promised(let name, let count, let handOver) = failed
     else {
       Issue.record("a failed picker gave nothing to show")
       return

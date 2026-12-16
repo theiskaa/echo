@@ -8,7 +8,7 @@ enum PaletteLayout {
   /// The most room the card's rows take; less where the window is short. The card keeps its height as the person
   /// types, so it never jumps.
   static let cardRows: CGFloat = 420
-  /// The least room the card's rows keep, however short the window: a few rows.
+  /// The least room the card's rows keep while the window has it, eaten into the gap under the card first: a few rows.
   static let leastCardRows: CGFloat = 180
   /// The share of the room left over above and under the card that stands above it: a third, so the card stands in
   /// the window's upper third, as Spotlight's does.
@@ -47,16 +47,19 @@ enum PaletteLayout {
   /// How small the card is as it comes and goes: a touch, so it reads as rising into place.
   static let cardScale: CGFloat = 0.97
 
-  /// How far under the room's top the card stands, and how much room its rows take: its rows as tall as the room
-  /// leaves them, up to ``cardRows``; above it a third of what is left over, never under ``leastTop``.
+  /// How far under the room's top the card stands, and how much room its rows take, the whole card within the room:
+  /// its rows as tall as the room leaves them with ``leastTop`` above and under, up to ``cardRows``; in a short room
+  /// they keep up to ``leastCardRows`` from the gap under the card, then give way, as with a keyboard up and large
+  /// text. Above it a third of what is left over, never under ``leastTop`` while there is room for it.
   ///
   /// - Parameters:
   ///   - room: The room's height, clear of the bars and a keyboard.
   ///   - chrome: The card's height without its rows: its field and its hints.
   /// - Returns: The gap above the card and its rows' height.
   static func card(room: CGFloat, chrome: CGFloat) -> (top: CGFloat, rows: CGFloat) {
-    let rows = min(cardRows, max(leastCardRows, room - chrome - leastTop * 2))
+    let spare = max(room - chrome - leastTop, .zero)
+    let rows = min(cardRows, max(spare - leastTop, min(leastCardRows, spare)))
     let left = max(room - chrome - rows, .zero)
-    return (max(leastTop, left * aboveShare), rows)
+    return (min(max(leastTop, left * aboveShare), left), rows)
   }
 }

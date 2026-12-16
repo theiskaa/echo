@@ -705,7 +705,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "the palette over a controlled Mac covers its picture, so nothing typed into it goes there, and once gone gives it back",
+    "the palette covers a controlled Mac's picture, so nothing typed in it goes there, and once gone gives it back",
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteCoversPicture() async throws {
@@ -729,7 +729,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "⌃⌘K holds the picture's input in the same turn, so a key typed right after it goes to the palette and never the Mac",
+    "⌃⌘K holds the picture's input in the same turn, so a key typed right after it never reaches the Mac",
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteHoldsInputAtOnce() async throws {
@@ -762,7 +762,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "the palette's hold passes straight to its picker, which keeps keys and the Mac's menu items off until it goes, while files may still be dropped",
+    "the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop",
     .enabled(if: Frame.pictureDecodes)
   )
   func pickerHoldsInput() async throws {
@@ -787,7 +787,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "a row run as the palette leaves doesn't run once it is gone if it no longer can, as Send Files… after control was given back",
+    "a row run as the palette leaves doesn't run once it is gone if it no longer can, as after Watch",
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteRowRevalidates() async throws {
@@ -801,7 +801,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "files picked go nowhere once control was given back and taken again since the picker opened, and none are asked for",
+    "files picked go nowhere once control was given back and taken again since the picker opened",
     .enabled(if: Frame.pictureDecodes)
   )
   func pickedAfterControlRetaken() async throws {
@@ -896,7 +896,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "with the list of Macs in front of a controlled visit, the keys stay here, so Echo's items show theirs and ⌘K opens Actions",
+    "with the list of Macs over a controlled visit the keys stay here, so ⌘K opens Actions",
     .enabled(if: Frame.pictureDecodes)
   )
   func coveredVisitLeavesTheKeysHere() async throws {

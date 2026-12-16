@@ -148,7 +148,9 @@ struct CommandPalette: View {
       .onKeyPress(phases: .down) { press in
         listKey(press)
       }
-      .onChange(of: state.lit) { _, lit in
+      // The row lit is in sight as the palette opens, as below disabled rows it may stand past the card's foot, and as
+      // it moves.
+      .onChange(of: state.lit, initial: true) { _, lit in
         lit.map { proxy.scrollTo($0) }
       }
     }

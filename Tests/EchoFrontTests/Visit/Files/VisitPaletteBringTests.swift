@@ -27,7 +27,7 @@ struct VisitPaletteBringTests {
   }
 
   @Test(
-    "files the Mac offered as the palette's open let go of it, waiting for Bring, come at once with Bring What … Copied",
+    "files the Mac offered as the palette opened, waiting for Bring, come at once with Bring What … Copied",
     .enabled(if: Frame.pictureDecodes)
   )
   func bringTakesTheWaitingOffer() async throws {
