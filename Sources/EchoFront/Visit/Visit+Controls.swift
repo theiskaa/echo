@@ -99,11 +99,13 @@ extension Visit {
     }
   }
 
-  /// The picture's viewport changed: the session tells the other Mac.
+  /// The picture's viewport changed: the session tells the other Mac, once it has asked for a display. Before then, as
+  /// the paused picture's window resizes during a reconnect, nothing goes: it would ask for the display the session
+  /// before showed, over the one this session asks for as it learns the Mac's, whose ask reports the viewport anew.
   ///
   /// - Parameter viewport: The viewport shown now.
   package func resize(_ viewport: Viewport) {
-    guard let session else {
+    guard let session, state.requested != nil else {
       return
     }
     state.toldViewport(session.resize(viewport))
