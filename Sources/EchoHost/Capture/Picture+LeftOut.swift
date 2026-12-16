@@ -40,8 +40,17 @@ extension Picture {
 
   /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
   /// applies the newest set before it stops, so an older set never lands last. A start under way checks the set
-  /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further.
+  /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further. The update is
+  /// the picture's own, never cancelled with whoever asked for it: a start of a session handed over meanwhile is
+  /// cancelled with it, and its waits between looks would end at once, leaving what the stream after owes undone.
   func hiddenChanged() async {
+    // Unstructured: runs to its end, a few looks at most as ``FilterTries`` says, whatever becomes of the caller,
+    // which waits for it, as a start settles only once it is done.
+    await Task { await updateHidden() }.value
+  }
+
+  // Updates the filter as ``hiddenChanged()`` says, in the task it began for it.
+  private func updateHidden() async {
     let (restarts, updates) = change { $0.windowsChanged(noneRequired: hidden.allows([])) }
     // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
     // the picture again, so a viewer watching gets it back without asking.

@@ -340,6 +340,35 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test(
+    "an update a session began goes on for the stream that replaced its own though that session ended, and looks again for a sheet not listed yet"
+  )
+  func updateOutlivesItsSession() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.list)
+    // Unstructured: the task of a session's start that settles as the session ends, cancelled with it.
+    let ending = Task { await picture.hiddenChanged() }
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    // A sheet opens on the new display, not listed at first, while the update for the one before still reads: both its
+    // notices, as it is hidden and as it is waited on, are heard and owed before that update ends.
+    let heard = await picture.windowChanges
+    streams.unlisted.withLock { $0 = [8] }
+    hidden.hide(8)
+    async let leftOut = hidden.whenLeftOut(8)
+    await eventually { await picture.windowChanges == heard + 2 }
+    ending.cancel()
+    listing?.open()
+    let look = await streams.sleeping(FilterTries.lookEvery)
+    streams.unlisted.withLock { $0 = [] }
+    look?.open()
+    #expect(await leftOut)
+    await ending.value
+    await picture.finish()
+  }
+
   @Test("a stream that can't take a filter while it runs is stopped itself, once, and the viewer told")
   func givenUp() async throws {
     let picture = picture()

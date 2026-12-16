@@ -308,11 +308,14 @@ final class FakeStreams: Sendable {
   }
 
   // Goes on at once unless calls of this kind are held: then once its gate is opened, or, false, as its task is
-  // cancelled.
+  // cancelled; false at once, never held, in a task cancelled before it, as a sleep throws at once there.
   @discardableResult
   private func pass(_ call: Call, for duration: Duration = .zero) async -> Bool {
     guard held.withLock({ $0.contains(call) }) else {
       return true
+    }
+    guard !Task.isCancelled else {
+      return false
     }
     let (wakes, wake) = AsyncStream<Void>.makeStream()
     note(.waiting(call, for: duration, Gate(wake: wake)))
