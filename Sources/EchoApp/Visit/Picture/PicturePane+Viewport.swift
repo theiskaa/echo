@@ -54,15 +54,15 @@ extension PicturePane {
 
   /// Tells the other Mac the picture's viewport, if it is to be told now: at Fit all of the display at the picture's
   /// pixels; zoomed and at rest, the part that shows with a margin, or all of it, as ``RegionAsk`` says, at this Mac's
-  /// pixels but never more than the display's own; nothing while a pinch or a settle moves it.
+  /// pixels but never more than the display's own; nothing while a pinch or a settle moves it, but what a settle held
+  /// for its picture asked, again.
   func reportViewport() {
     if laysOutFit {
       zooms.ask(shown: nil, zoom: .zero, picture: picture.pixels)
-    } else {
-      guard !zoomHoldsViewport, let value = zooms.laidOut else {
-        return
-      }
+    } else if !zoomHoldsViewport, let value = zooms.laidOut {
       zooms.ask(shown: shownPart?.rect, zoom: value, picture: wholePixels)
+    } else if zooms.settleHold == nil {
+      return
     }
     tellAsked()
   }

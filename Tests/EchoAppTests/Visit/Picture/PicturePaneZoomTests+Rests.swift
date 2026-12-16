@@ -178,6 +178,28 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.zoom == .fit)
   }
 
+  @Test("with Reduce Motion, a click on the map again while the whole display's picture is due never puts off its ask")
+  func heldAgainStillAsks() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: true)
+    defer { pane.end() }
+    let start = clock.now
+    pane.map.clicked()
+    await clock.until(asleepUntil: start.advanced(by: Motion.zoomOutHold))
+    clock.advance(by: .milliseconds(20))
+    // The whole display starts, and its first picture is due by 1520 ms.
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    await clock.until(asleepUntil: start.advanced(by: .milliseconds(20) + Motion.firstPictureWait))
+    clock.advance(by: .milliseconds(980))
+    pane.map.clicked()
+    await clock.until(asleepUntil: start.advanced(by: .milliseconds(1000) + Motion.zoomOutHold))
+    #expect(pane.zooms.settleHold != nil)
+    let asked = told.count
+    clock.advance(by: .milliseconds(520))
+    await eventually { told.count > asked }
+    #expect(told.last?.region == nil)
+    #expect(pane.zooms.settleHold != nil)
+  }
+
   @Test("a held spring whose picture never comes starts all the same once it has waited its most, and not before")
   func heldSpringCapped() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)

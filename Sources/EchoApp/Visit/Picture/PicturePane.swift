@@ -207,7 +207,9 @@ final class PicturePane: NSView {
       guard let self else {
         return false
       }
-      return report.isHeld || zoomHoldsViewport
+      // A settle held for its picture lets the other Mac be asked again when it is due, however often it is held
+      // afresh meanwhile.
+      return report.isHeld || zoomHoldsViewport && zooms.settleHold == nil
     }
     placing.noPicture = { [events] in
       events.noPicture()
