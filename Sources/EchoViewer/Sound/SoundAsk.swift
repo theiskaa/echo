@@ -18,20 +18,8 @@ struct SoundAsk: Sendable, Equatable {
     case never
   }
 
-  private enum Channel: Equatable {
-    case closed
-    case opening
-    case open
-    case gone
-  }
-
-  private struct Preparing: Equatable {
-    let request: UInt32
-    let epoch: UInt32
-  }
-
   private var welcome = Welcome.unknown
-  private var channel = Channel.closed
+  private var channel = SoundChannel.closed
   // The newest request sent; 0 before the first.
   private var newest: UInt32 = 0
   // The profile the newest request asked for.
@@ -45,7 +33,7 @@ struct SoundAsk: Sendable, Equatable {
   // A profile wanted and not asked for yet, while the welcome or the channel is awaited.
   private var held: SoundProfile?
   // The setup being made ready, once configured.
-  private var preparing: Preparing?
+  private var preparing: SoundPreparing?
   // The press under way, and what it carries across a change of profile; nil while none is.
   private var press: SoundPress?
   /// The wait for the Mac's next word on the newest request, while one runs: a number of its own, so a wait that ran
@@ -81,7 +69,7 @@ struct SoundAsk: Sendable, Equatable {
     case .opened(let opened): opened ? channelOpened() : unheard()
     case .answered(let state): answered(state)
     case .prepared(let request, let epoch, let ready):
-      prepared(Preparing(request: request, epoch: epoch), ready, losses: losses)
+      prepared(SoundPreparing(request: request, epoch: epoch), ready, losses: losses)
     case .outputEnded(let epoch):
       epoch == self.epoch || epoch == preparing?.epoch || press?.movedFrom(epoch) == true ? stop() : SoundSteps()
     case .noAnswer(let wait): wait == waitingOn && standing == .starting ? stop(as: .unavailable) : SoundSteps()
@@ -240,7 +228,7 @@ struct SoundAsk: Sendable, Equatable {
         return stop(as: .unavailable)
       }
       highestEpoch = setup.epoch
-      preparing = Preparing(request: newest, epoch: setup.epoch)
+      preparing = SoundPreparing(request: newest, epoch: setup.epoch)
       standing = .starting
       profile = setup.profile
       waitingOn = nil
@@ -283,7 +271,7 @@ struct SoundAsk: Sendable, Equatable {
   }
 
   // Only the setup being made ready is readied; one stopped or replaced meanwhile is let go by the stop itself.
-  private mutating func prepared(_ made: Preparing, _ ready: Bool, losses: UInt64) -> SoundSteps {
+  private mutating func prepared(_ made: SoundPreparing, _ ready: Bool, losses: UInt64) -> SoundSteps {
     guard made == preparing, made.request == newest, standing == .starting else {
       return SoundSteps()
     }
