@@ -1,13 +1,14 @@
 import EchoFront
 import EchoViewer
+import Foundation
 
 /// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,
 /// its clipboard, where brought files go, the clock waits and repeats are timed on, the time since the device started,
-/// which key presses are timed on, how a visit's link is reached, what the device says of its heat, power and network,
-/// whether the device plays haptics and what plays them, how Echo's page in the system's Settings opens, whether a
-/// hardware keyboard is attached, the camera that scans a Mac's code, the app's version, whether the device's path
-/// goes through a tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
-/// (``live(speakers:)``); tests pass their own.
+/// which key presses are timed on, the date and time now, which what is kept is dated by, how a visit's link is
+/// reached, what the device says of its heat, power and network, whether the device plays haptics and what plays them,
+/// how Echo's page in the system's Settings opens, whether a hardware keyboard is attached, the camera that scans a
+/// Mac's code, the app's version, whether the device's path goes through a tunnel, and the speaker the other Mac's
+/// sound plays on. The app passes the live ones (``live(speakers:)``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -19,6 +20,9 @@ struct MobileSeams {
   var clock: any Clock<Duration>
   /// The time since the device started, the clock key presses are timed on.
   var uptime: @MainActor @Sendable () -> Duration
+  /// The date and time now: when a Mac was last opened, when a visit was left and when a tailnet's Macs came are kept
+  /// by it, and read against it.
+  var now: @MainActor @Sendable () -> Date
   /// How each visit's link is reached.
   var dial: ViewerSession.Dial
   /// What the device says of its heat, Low Power Mode, power and network, followed while a visit is under way.

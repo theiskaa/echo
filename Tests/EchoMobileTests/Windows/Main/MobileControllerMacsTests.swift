@@ -45,6 +45,19 @@ struct MobileControllerMacsTests {
     return (controller, preferences)
   }
 
+  @Test("a Mac's row says when it was last opened by the device's date: just now at that very date, or how long before")
+  func openedAgoByTheDevice() async throws {
+    let (controller, _) = try await window([studio, mini]) { kept in
+      kept.lastOpened[studio.choiceID] = MobileSeams.testDate
+      kept.lastOpened[mini.choiceID] = MobileSeams.testDate.addingTimeInterval(-25 * 60)
+    }
+    await eventually {
+      controller.state.home.everyMac.map(\.summary.line) == [
+        "Can't reach · opened just now", "Can't reach · opened 25\u{00A0}min ago",
+      ]
+    }
+  }
+
   @Test("a read of the paired list gives a Mac the name chosen at its address before it paired, as on a Mac")
   func readAdoptsNames() async throws {
     let (controller, preferences) = try await window([studio]) {

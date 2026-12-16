@@ -5,7 +5,6 @@
   import EchoTestSupport
   import EchoUI
   import EchoWire
-  import QuartzCore
   import Testing
   import UIKit
 
@@ -294,9 +293,13 @@
       ControlledStage(room: PictureRoom(whole: whole, row: row), clock: ManualClock())
     }
 
-    // The refresh `seconds` from now steps the settle under way; one no refresh stepped yet begins now.
+    // The refresh `seconds` from now on the stage's refreshes' clock steps the settle under way; one no refresh stepped
+    // yet begins now.
     private func refresh(_ stage: StageView, in seconds: Double) {
-      let now = CACurrentMediaTime()
+      guard let now = stage.pane?.refreshTime() else {
+        Issue.record("the stage has no pane to read the refreshes' clock")
+        return
+      }
       stage.stepSettle(at: now + seconds, after: now)
     }
 

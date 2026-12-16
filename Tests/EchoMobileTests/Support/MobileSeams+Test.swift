@@ -1,18 +1,24 @@
 import EchoFront
 import EchoViewer
+import Foundation
 
 @testable import EchoMobile
 
 extension MobileSeams {
+  /// The date and time a test's seams say it is, unless the test says another.
+  static let testDate = Date(timeIntervalSinceReferenceDate: 786_000_000)
+
   /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, nowhere for brought files, a
-  /// device up since zero, a cool device on its own Wi-Fi unless the test scripts its signals, haptics as the test
-  /// says, none unless it does, played where the test hears them, Settings opening as the test records it, a camera
-  /// that can't scan unless the test gives one, version 1.0, build 7, a path through a tunnel, which only the app's own
-  /// search asks: a test gives its search a tunnel of its own, and no speaker.
+  /// device up since zero, whose date and time stay at ``testDate`` unless the test moves them, a cool device on its
+  /// own Wi-Fi unless the test scripts its signals, haptics as the test says, none unless it does, played where the
+  /// test hears them, Settings opening as the test records it, a camera that can't scan unless the test gives one,
+  /// version 1.0, build 7, a path through a tunnel, which only the app's own search asks: a test gives its search a
+  /// tunnel of its own, and no speaker.
   ///
   /// - Parameters:
   ///   - system: What the stage asks of the system.
   ///   - clock: What waits are timed on.
+  ///   - now: The date and time now, as the test says.
   ///   - dial: How each link is reached.
   ///   - signals: What the device says of itself.
   ///   - playsHaptics: Whether the device plays haptics.
@@ -27,6 +33,7 @@ extension MobileSeams {
   static func test(
     system: StageSystem = .inert,
     clock: any Clock<Duration>,
+    now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate },
     dial: @escaping ViewerSession.Dial,
     signals: DeviceSignals = .cool,
     playsHaptics: Bool = false,
@@ -44,6 +51,7 @@ extension MobileSeams {
       arrivals: arrivals,
       clock: clock,
       uptime: { .zero },
+      now: now,
       dial: dial,
       signals: signals,
       playsHaptics: { playsHaptics },

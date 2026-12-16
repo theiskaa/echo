@@ -39,6 +39,8 @@
     ///   - switching: Whether the stage switches between two displays of one size every few seconds.
     ///   - slow: Whether the stand-in Mac answers three times slower.
     ///   - clock: What its timing runs on: the real clock on a device, a test's own clock in a test.
+    ///   - refreshTime: Reads the time on the refreshes' clock: the device's media time on a device, a test's own time
+    ///     in a test.
     /// - Returns: The pane.
     static func pane(
       pointing: TouchMode?,
@@ -48,12 +50,18 @@
       caret: Bool = false,
       switching: Bool = false,
       slow: Bool = false,
-      clock: any Clock<Duration> = ContinuousClock()
+      clock: any Clock<Duration> = ContinuousClock(),
+      refreshTime: @escaping () -> Double = { CACurrentMediaTime() }
     ) -> StagePane {
       let pixels = shape ?? studio
       let display = Self.display(1, pixels: pixels)
       let clipboard = MobileClipboard(.empty)
-      let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
+      let pane = StagePane(
+        clipboard: clipboard,
+        choice: { KeyboardChoice() },
+        clock: clock,
+        refreshTime: refreshTime
+      )
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
       let gate = PictureGate(byGeneration: true)

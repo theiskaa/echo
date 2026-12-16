@@ -4,7 +4,6 @@
   import EchoTestClock
   import EchoTestSupport
   import EchoUI
-  import QuartzCore
   import Testing
   import UIKit
 
@@ -23,12 +22,45 @@
       try controlled.run { stage, pane in
         #expect(stage.zoom(to: .zoomed(2)) == .zooms)
         #expect(began(stage) == .some(nil))
-        let late = CACurrentMediaTime() + 5
+        // The first refresh stalls five seconds after the zoom was asked.
+        let late = pane.refreshTime() + 5
         stage.stepSettle(at: late, after: late - refresh)
         #expect(began(stage) == late - refresh)
         #expect(!stage.zooming.isIdle)
         stage.stepSettle(at: late + 10, after: late + 10 - refresh)
         #expect(stage.zooming.isIdle)
+      }
+    }
+
+    @Test("a zoom to type begun a while after the stage was laid out holds for a moment from when it began")
+    func typingHoldsFromItsStart() throws {
+      let clock = ManualClock()
+      try ControlledStage(room: PictureRoom(whole: whole, row: row), clock: clock)
+        .run { stage, pane in
+          let laidOut = pane.refreshTime()
+          clock.advance(by: .seconds(2))
+          let now = pane.refreshTime()
+          #expect(now == laidOut + 2)
+          pane.input.typing = true
+          try #require(!stage.zooming.isIdle)
+          stage.stepSettle(at: now + 0.05, after: now)
+          #expect(began(stage) == .some(nil))
+          stage.stepSettle(at: now + TypingZoom.roomWait, after: now + TypingZoom.roomWait - refresh)
+          #expect(began(stage) == now + TypingZoom.roomWait - refresh)
+        }
+    }
+
+    @Test("a settle caught by a finger before any refresh steps it is over, and a refresh after steps nothing")
+    func caughtBeforeItsRefresh() throws {
+      try controlled.run { stage, pane in
+        #expect(stage.zoom(to: .zoomed(2)) == .zooms)
+        stage.catchZoom()
+        #expect(stage.zooming.isIdle)
+        let zoom = pane.zoom
+        let late = pane.refreshTime() + 5
+        stage.stepSettle(at: late, after: late - refresh)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == zoom)
       }
     }
 
@@ -38,7 +70,7 @@
         pane.livePinch.zoom = 1
         #expect(stage.zoom(to: .zoomed(2)) == .zooms)
         #expect(pane.livePinch.zoom == 1)
-        let now = CACurrentMediaTime()
+        let now = pane.refreshTime()
         stage.stepSettle(at: now + 0.1, after: now)
         let fit = try #require(pane.fit)
         let target = try #require(pane.zoomed)
@@ -56,9 +88,12 @@
       try controlled.run { stage, pane in
         pane.input.typing = true
         try #require(!stage.zooming.isIdle)
-        let now = CACurrentMediaTime()
+        let now = pane.refreshTime()
         stage.stepSettle(at: now + 0.05, after: now)
         #expect(began(stage) == .some(nil))
+        stage.stepSettle(at: now + TypingZoom.roomWait - refresh, after: now)
+        #expect(began(stage) == .some(nil))
+        // A refresh stalled past the moment the zoom holds for goes on at once.
         stage.stepSettle(at: now + 1, after: now + 1 - refresh)
         #expect(began(stage) == now + 1 - refresh)
       }
@@ -70,12 +105,12 @@
         pane.input.typing = true
         pane.room(PictureRoom(whole: whole, row: row, keyboard: 300))
         stage.update()
-        let now = CACurrentMediaTime()
+        let now = pane.refreshTime()
         stage.stepSettle(at: now + 10, after: now)
         try #require(stage.zooming.isIdle)
         try #require(pane.zoom != .fit)
         pane.keyboardWent(byPerson: true)
-        let went = CACurrentMediaTime()
+        let went = pane.refreshTime()
         stage.stepSettle(at: went + 0.05, after: went)
         #expect(began(stage) == .some(nil))
         pane.room(PictureRoom(whole: whole, row: row))

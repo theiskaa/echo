@@ -183,7 +183,7 @@
       middle: CGPoint? = nil,
       by mover: ZoomHint.Mover = .hand
     ) -> StageZoomAnswer {
-      guard window != nil, layout != nil, pane?.fit != nil, pane?.shape != nil else {
+      guard window != nil, layout != nil, let pane, pane.fit != nil, pane.shape != nil else {
         return .noStage
       }
       let centre = CGPoint(x: uncovered.midX, y: uncovered.midY)
@@ -193,7 +193,7 @@
       case .following:
         return .held
       case .settling:
-        from = (pinch(about: about), zooming.speed(at: CACurrentMediaTime()))
+        from = (pinch(about: about), zooming.speed(at: pane.refreshTime()))
       case .idle:
         from = (beginZoom(about: about), .zero)
       }
@@ -540,7 +540,7 @@
         speed: speed,
         response: Motion.zoomSettle
       )
-      let now = CACurrentMediaTime()
+      let now = pane.refreshTime()
       zooming = .settling(landed, motion, began: nil, by: mover)
       waits = .settling(
         at: now,
@@ -629,7 +629,7 @@
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
-        speed: zooming.speed(at: CACurrentMediaTime()),
+        speed: zooming.speed(at: pane.refreshTime()),
         response: Motion.zoomSettle
       )
       zooming = .settling(landing, onward, began: nil, by: mover)
