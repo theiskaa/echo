@@ -83,7 +83,8 @@ struct PalettePresenting: ViewModifier {
 
   // The card rising into place: a fade and a touch of scale, a fade alone with Reduce Motion.
   private var cardMotion: AnyTransition {
-    reduceMotion ? AnyTransition(OpacityTransition()) : .opacity.combined(with: .scale(scale: PaletteLayout.cardScale))
+    let rises = ScaleTransition(PaletteLayout.cardScale)
+    return reduceMotion ? AnyTransition(.opacity) : AnyTransition(rises.combined(with: .opacity))
   }
 }
 

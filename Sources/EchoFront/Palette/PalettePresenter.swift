@@ -1,5 +1,5 @@
-import Foundation
 import EchoUI
+import Foundation
 
 /// The command palette from the open visit and the window: Files, This visit and Echo, each row greyed under its reason
 /// while it can't run now, narrowed to what the person typed, best first, the chosen row lit for Return. Pure.
@@ -205,7 +205,9 @@ package enum PalettePresenter {
       ),
     ]
     if facts.visit != nil {
-      rows.append(PaletteRow(action: .openAnotherMac, title: PaletteWords.openAnother, symbol: PaletteSymbols.openAnother))
+      rows.append(
+        PaletteRow(action: .openAnotherMac, title: PaletteWords.openAnother, symbol: PaletteSymbols.openAnother)
+      )
     }
     return rows
   }

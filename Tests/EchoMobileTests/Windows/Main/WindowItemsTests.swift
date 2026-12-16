@@ -32,7 +32,9 @@ struct WindowItemsTests {
       mac: studio,
       menuBar: true
     )
-    #expect(items == WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", palette: "Actions", back: "Back"))
+    #expect(
+      items == WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", palette: "Actions", back: "Back")
+    )
     #expect(!items.ownMenu)
   }
 
