@@ -46,7 +46,7 @@ actor Picture {
   /// The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
   // The listings waited on, by number, and how many were asked for.
-  private var listingWaits: [UInt64: CheckedContinuation<Result<Listing, HostError>, Never>] = [:]
+  private var listingWaits: [UInt64: CheckedContinuation<Result<Listing, HostError>?, Never>] = [:]
   private var listings: UInt64 = 0
   /// How many filters in a row went unanswered, each retiring its stream; none since one was answered.
   var filtersUnanswered = 0
@@ -185,9 +185,15 @@ actor Picture {
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
-    let hiding = read()
-    let listed = await listed(hiding)
-    let listing = try listed.get()
+    // One that went unanswered is asked once more, afresh, while this start still goes: a Mac just awake may list
+    // slowly, and nothing else would ask again for this viewport.
+    var hiding = read()
+    var answer = await listed(hiding)
+    if answer == nil, !life.isFinished, life.begun == begun {
+      hiding = read()
+      answer = await listed(hiding)
+    }
+    let listing = try (answer ?? .failure(.captureFailed)).get()
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
@@ -352,12 +358,13 @@ actor Picture {
 
   /// What the capture lists, looking for the windows to leave out, within ``listingLasts``: ScreenCaptureKit's
   /// listing can't be cancelled, and one that never answers must hold up neither a start, nor a filter update a stream
-  /// settles on, nor the picture's end. Past it, or once the caller is cancelled, it fails, and its answer goes
-  /// nowhere.
+  /// settles on, nor the picture's end. Past it it goes unanswered, once the caller is cancelled it fails, and either
+  /// way its answer goes nowhere. The listing holds the picture only weakly while it runs, so one that never answers
+  /// never keeps a finished picture.
   ///
   /// - Parameter hiding: The windows to look for.
-  /// - Returns: The listing, or why there is none.
-  func listed(_ hiding: Set<CGWindowID>) async -> Result<Listing, HostError> {
+  /// - Returns: The listing, or why there is none; nil when it went unanswered in time.
+  func listed(_ hiding: Set<CGWindowID>) async -> Result<Listing, HostError>? {
     listings += 1
     let number = listings
     let list = streaming.list
@@ -366,7 +373,7 @@ actor Picture {
     let deadline = Task {
       if (try? await pause(Self.listingLasts)) != nil {
         Log.picture.error("A capture listing went unanswered for \(Self.listingLasts)")
-        self.listed(number, .failure(.captureFailed))
+        self.listed(number, nil)
       }
     }
     defer { deadline.cancel() }
@@ -374,9 +381,9 @@ actor Picture {
       await withCheckedContinuation { answer in
         listingWaits[number] = answer
         // Unstructured: the listing runs to its end on its own, and its answer goes only to a wait still there.
-        Task {
+        Task { [weak self] in
           let listing = await Result { () async throws(HostError) in try await list(hiding) }
-          self.listed(number, listing)
+          await self?.listed(number, listing)
         }
       }
     } onCancel: {
@@ -386,7 +393,7 @@ actor Picture {
   }
 
   // A listing waited on ends, if it still waits.
-  private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>) {
+  private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>?) {
     listingWaits.removeValue(forKey: number)?
       .resume(returning: listing)
   }

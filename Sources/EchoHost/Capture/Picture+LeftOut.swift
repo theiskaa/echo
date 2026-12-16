@@ -115,7 +115,7 @@ extension Picture {
       guard halts == life.halts, life.holds(id) else {
         return false
       }
-      guard case .success(let listing) = listed else {
+      guard case .success(let listing)? = listed else {
         tries.failed()
         continue
       }
