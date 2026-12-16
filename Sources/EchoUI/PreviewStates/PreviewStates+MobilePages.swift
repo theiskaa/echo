@@ -26,6 +26,7 @@
     ) -> MobileMacPageState {
       var page = page
       (page.badge, page.edit, page.line, page.dot, page.note) = (nil, nil, line, dot, note)
+      (page.facts, page.forget) = (nil, nil)
       let known = pairedMac(page.name, "\(page.id).example.ts.net", page.symbol)
       return MobileMacPageState(
         page: page,

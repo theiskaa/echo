@@ -92,8 +92,14 @@ struct Card<Picture: View>: View {
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page):
-      MacPage(page: page, send: send)
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      // A page taller than the card, as in the smallest window, scrolls rather than being cut off.
+      ViewThatFits(in: .vertical) {
+        MacPage(page: page, send: send)
+        ScrollView {
+          MacPage(page: page, send: send)
+        }
+      }
+      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .empty(let page):
       EmptyPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))

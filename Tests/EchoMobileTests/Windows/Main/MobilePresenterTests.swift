@@ -72,7 +72,7 @@ struct MobilePresenterTests {
       directory: DirectoryFacts(
         macs: macs,
         paired: paired,
-        pages: facts ?? PageFacts(here: here),
+        pages: facts ?? pageFacts(macs, paired: paired, here: here),
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
@@ -116,6 +116,13 @@ struct MobilePresenterTests {
     var mac = studio
     mac.pairedKey = studioKey
     return (mac, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false))
+  }
+
+  // What the pages say beyond their rows: which Macs this device opens, as the directory reads them, and nothing more.
+  private func pageFacts(_ macs: [ListedMac], paired: [PairedMac], here: Here) -> PageFacts {
+    var facts = PageFacts(here: here, directory: MacDirectory(paired: paired), listed: macs, lastOpened: [:])
+    (facts.unpaired, facts.routes) = ([], [:])
+    return facts
   }
 
   // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it

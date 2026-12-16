@@ -134,17 +134,21 @@ enum MobilePresenter {
           addByName: MobileWords.addByName
         )
       }
+      // A paired Mac's facts are the page's, drawn in iOS's own group with Pointing.
       if let known = remembered[mac.id] {
-        shown.facts = MacFactsState(
-          id: known.id,
-          lastOpened: MobileWords.lastOpened,
-          opened: LastOpenedWords.value(facts.opened(mac), now: facts.now, calendar: facts.calendar),
-          address: MobileSettingsWords.address,
-          reachedAt: known.detail,
-          pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[known.id])
-        )
+        shown.facts = shown.page.facts.map { shared in
+          MacFactsState(
+            id: known.id,
+            lastOpened: shared.lastOpened,
+            opened: shared.opened,
+            address: shared.address,
+            reachedAt: shared.reachedAt,
+            pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[known.id])
+          )
+        }
         shown.links = MacLinksState(rename: MobileWords.rename, forget: MacWords.forget, mac: known)
       }
+      shown.page.facts = nil
       stage = .mac(shown)
     } else if selected == .add {
       stage = .add(adding)

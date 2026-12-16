@@ -114,4 +114,21 @@ struct MainControllerTests {
     let look = MacLook(name: "Desk", icon: .iMac)
     #expect(main.session.editing == MacEdit(.other(id: work.choiceID), place: .onRow, own: "work", look: look))
   }
+
+  @Test("Forget… said yes to on a Mac's page forgets it, as Settings does, and its page and row offer it no more")
+  func forgetFromPage() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(work)
+    let main = controller(preferences, thisMac: .success(ThisMac(name: "home", identity: identity, store: store)))
+    await eventually { main.echo.directory.listed.count == 1 }
+    let listed = try #require(main.echo.directory.listed.first)
+    main.send(.select(.mac(listed.id)))
+    let forget = try #require(main.state.sidebar.forgets[listed.id])
+    main.send(.forget(try #require(forget.mac.forgetEvent)))
+    await eventually { main.echo.macs.isEmpty }
+    #expect(main.state.sidebar.forgets.isEmpty)
+  }
 }

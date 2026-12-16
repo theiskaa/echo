@@ -3,7 +3,8 @@ import SwiftUI
 /// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey on the Mac and
 /// on a tile as on the home's rows on iOS, with its state on its corner, its name with the pencil that changes it and
 /// its icon, how it is reached or where it stands after its row's dot, what the device asks above the button that
-/// opens it, the button, a note under it, and what the device adds below. An offline Mac's page is faded.
+/// opens it, the button, a note under it, what the device adds below, when the Mac was last opened and where it is
+/// reached, and Forget…, last. An offline Mac's page is faded.
 struct MacPage<Above: View, Below: View>: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
@@ -64,6 +65,14 @@ struct MacPage<Above: View, Below: View>: View {
       }
       .modifier(ClearOfKeyboard())
       below
+      if let facts = page.facts {
+        MacPageFacts(facts: facts)
+          .padding(.top, Spacing.s)
+      }
+      if let forget = page.forget {
+        MacPageForget(forget: forget, send: send)
+          .padding(.top, Spacing.xs)
+      }
     }
     .multilineTextAlignment(.center)
     .opacity(page.isDimmed ? MainLayout.dimmed : 1)
