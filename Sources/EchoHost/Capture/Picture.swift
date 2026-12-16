@@ -132,19 +132,22 @@ actor Picture {
     }
     listen()
     line.schedule.viewerShows()
+    let before = life.begun
     if let resized = await resize(for: viewport) {
       return resized
     }
-    // Finished or cancelled while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
-    guard !life.isFinished, !Task.isCancelled else {
+    // Finished, cancelled or overtaken by a newer start while resizing, as at any later wait: nothing starts, the
+    // newer start's stream is left alone, and no watcher outlives the picture.
+    guard !life.isFinished, !Task.isCancelled, life.begun == before else {
       throw .captureFailed
     }
     watchHidden()
     // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
     let old = change { $0.startBegan() }
+    let begun = life.begun
     defer { change { $0.startEnded() } }
     await letGo(old)
-    guard !life.isFinished else {
+    guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
     let hiding = read()
@@ -154,7 +157,7 @@ actor Picture {
       change { $0.missedWindow() }
       throw .captureFailed
     }
-    guard !life.isFinished, let display = listing.display(viewport.display) else {
+    guard !life.isFinished, life.begun == begun, let display = listing.display(viewport.display) else {
       throw .captureFailed
     }
     let size = Self.size(of: display, for: viewport)
@@ -170,14 +173,17 @@ actor Picture {
     // Failed, finished meanwhile, or given up by a filter that couldn't be set: this start's own stream stops and
     // goes, as the picture may no longer hold it, and no picture is reported.
     let succeeded = if case .success = ran { true } else { false }
-    guard change({ $0.startReturned(id, succeeded: succeeded) }) else {
-      await letGo((id, running))
+    let returned = change { $0.startReturned(id, succeeded: succeeded) }
+    guard returned.runs else {
+      await letGo(returned.stopping)
       try ran.get()
       throw .captureFailed
     }
     change { $0.tookFilter(listing.hidden, on: id) }
-    // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
+    // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is. A stream
+    // still the picture's that can't leave out what it must stops, so nothing captures on with no picture reported.
     guard await settled(id, hiding: hiding), life.holds(id) else {
+      await letGo(change { $0.holds(id) ? $0.gaveUp(missedWindow: true) : nil })
       throw .captureFailed
     }
     let started = runs(on: display, size: size, for: viewport, with: encoder)

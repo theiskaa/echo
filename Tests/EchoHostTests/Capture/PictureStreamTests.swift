@@ -48,6 +48,23 @@ struct PictureStreamTests {
     return (held, deadline)
   }
 
+  // The gates of two held calls of different kinds, which come in either order.
+  private func held(_ one: FakeStreams.Call, and other: FakeStreams.Call) async -> (
+    FakeStreams.Gate?, FakeStreams.Gate?
+  ) {
+    var first: FakeStreams.Gate?
+    var second: FakeStreams.Gate?
+    while first == nil || second == nil {
+      switch await streams.next({ $0 }) {
+      case .waiting(one, _, let gate): first = gate
+      case .waiting(other, _, let gate): second = gate
+      case nil: return (first, second)
+      default: continue
+      }
+    }
+    return (first, second)
+  }
+
   @Test("a picture's first frame is a key frame of the stream it was told it started")
   func firstFrame() async throws {
     let picture = picture()
@@ -304,12 +321,12 @@ struct PictureStreamTests {
     async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
     let start = await streams.waiting(.start)
     async let second = picture.start(for: Viewport(display: 2, width: 64, height: 48))
-    let next = await streams.waiting(.start)
+    // The newer start's stream starts as the old stream is let go.
+    let (next, stop) = await held(.start, and: .stop)
     #expect(await first == .failure(.captureFailed))
     streams.starts.withLock { $0 = .captureFailed }
     start?.open()
-    await streams.waiting(.stop)?
-      .open()
+    stop?.open()
     #expect(await streams.stopped() == 1)
     await streams.capture(from: 2)
     #expect(try await second.display == 2)
@@ -393,25 +410,26 @@ struct PictureStreamTests {
     #expect(stops == [1, 2, 3])
   }
 
-  @Test(
-    "a resize that returns once another start replaced its stream stops that start's stream, never the one it resized again"
-  )
+  @Test("a resize that returns once a newer start replaced its stream gives way to it, and stops nothing more")
   func lateResize() async throws {
     let picture = picture()
     _ = try await picture.start(for: viewport)
     streams.hold(.resize)
-    async let resized = picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    async let resized = Result { () async throws(HostError) in
+      try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    }
     let resize = await streams.waiting(.resize)
     _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     #expect(stops == [1])
     resize?.open()
-    #expect(try await resized.width == 32)
-    #expect(stops == [1, 2])
+    #expect(await resized == .failure(.captureFailed))
+    #expect(stops == [1])
+    #expect(streams.streams == 2)
     await picture.finish()
-    #expect(stops == [1, 2, 3])
+    #expect(stops == [1, 2])
   }
 
-  @Test("a start a newer one took the place of stops only its own stream, as the newer one did, never the newer one")
+  @Test("a start a newer one took the place of has its stream stopped once, by the newer one, never the newer one's")
   func lateStart() async throws {
     let picture = picture()
     streams.hold(.start)
@@ -422,9 +440,27 @@ struct PictureStreamTests {
     #expect(await first == .failure(.captureFailed))
     #expect(try await second.display == 2)
     start?.open()
-    await eventually { stops.count == 2 }
-    #expect(stops == [1, 1])
+    await settle()
+    #expect(stops == [1])
     await picture.finish()
-    #expect(stops == [1, 1, 2])
+    #expect(stops == [1, 2])
+  }
+
+  @Test("a start that waited on the displays while a newer one ran gives way to it, and the newer stream goes on")
+  func overlappingStarts() async throws {
+    let picture = picture()
+    var frames = picture.attach().frames.makeAsyncIterator()
+    streams.hold(.list)
+    async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let list = await streams.waiting(.list)
+    streams.letThrough(.list)
+    #expect(try await picture.start(for: Viewport(display: 2, width: 64, height: 48)).display == 2)
+    list?.open()
+    #expect(await first == .failure(.captureFailed))
+    #expect(streams.streams == 1)
+    #expect(stops.isEmpty)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    await picture.finish()
+    #expect(stops == [1])
   }
 }

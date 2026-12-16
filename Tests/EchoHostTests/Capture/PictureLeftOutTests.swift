@@ -12,6 +12,13 @@ struct PictureLeftOutTests {
   private let streams = FakeStreams()
   private let hidden = HiddenWindows(pause: ManualClock.never)
 
+  // The streams stopped so far, in order.
+  private var stops: [Int] {
+    streams.asked.compactMap { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+  }
+
   private func picture() -> Picture {
     Picture(hiding: hidden, showingPointer: false, streaming: streams.streaming)
   }
@@ -130,7 +137,7 @@ struct PictureLeftOutTests {
   }
 
   @Test(
-    "a stream that started while an update for the one before was still out reports no picture when it doesn't leave out a window that came to be required meanwhile"
+    "a stream that started while an update for the one before was still out stops and reports no picture when it doesn't leave out a window that came to be required meanwhile"
   )
   func startedUnderAnUpdateStillOut() async throws {
     let picture = picture()
@@ -158,10 +165,12 @@ struct PictureLeftOutTests {
     #expect(throws: HostError.captureFailed) {
       try outcome.get()
     }
+    #expect(stops == [1, 2])
     let sent = streams.encodes
     await streams.capture(from: 2)
     #expect(streams.encodes == sent)
     await picture.finish()
+    #expect(stops == [1, 2])
     update?.open()
     hidden.unwatch(listener)
     _ = await leftOut
@@ -302,10 +311,9 @@ struct PictureLeftOutTests {
     streams.letThrough(.hide)
     _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     hide?.open()
+    await settle()
+    #expect(stops == [1])
     await picture.finish()
-    let stops = streams.asked.compactMap { event in
-      if case .stopped(let stream) = event { stream } else { nil }
-    }
     #expect(stops == [1, 2])
   }
 

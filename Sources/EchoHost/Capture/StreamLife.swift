@@ -19,6 +19,8 @@ struct StreamLife<Stream> {
   /// The stream that is the picture's, with the number that tells it from every other the picture held.
   private(set) var held: Held?
   private var made: UInt64 = 0
+  /// How many starts began: a start or resize that waited while a newer start began gives way to it.
+  private(set) var begun: UInt64 = 0
   // Starts under way: a stream that is being made counts as running, with nothing left out yet.
   private var starts = 0
   // The streams whose start or resize hasn't returned: a start that a newer one replaced may still be among them.
@@ -78,6 +80,7 @@ struct StreamLife<Stream> {
   ///
   /// - Returns: The old stream, to stop, with its number.
   mutating func startBegan() -> Held? {
+    begun += 1
     starts += 1
     leftOut = []
     return stop()
@@ -105,20 +108,18 @@ struct StreamLife<Stream> {
   }
 
   /// A stream's start returned. One that failed, was finished meanwhile or was given up by a filter that couldn't be
-  /// set doesn't run: if it is still the picture's it is let go, and the picture halts.
+  /// set doesn't run: if it is still the picture's it is let go, and the picture halts; if not, whatever took its
+  /// place let it go already.
   ///
   /// - Parameters:
   ///   - id: The stream.
   ///   - succeeded: Whether it started.
-  /// - Returns: Whether it runs as the picture's.
-  mutating func startReturned(_ id: UInt64, succeeded: Bool) -> Bool {
+  /// - Returns: Whether it runs as the picture's, and the stream to stop when it doesn't.
+  mutating func startReturned(_ id: UInt64, succeeded: Bool) -> (runs: Bool, stopping: Held?) {
     guard changeReturned(id, succeeded: succeeded) else {
-      if holds(id) {
-        _ = stop()
-      }
-      return false
+      return (false, holds(id) ? stop() : nil)
     }
-    return true
+    return (true, nil)
   }
 
   /// A stream starts to change size in place.
