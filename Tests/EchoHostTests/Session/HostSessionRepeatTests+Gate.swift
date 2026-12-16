@@ -43,4 +43,41 @@ extension HostSessionRepeatTests {
     #expect(try await SessionFixture.firstSaid(on: viewer, from: host) == .notice(.ended))
     close()
   }
+
+  @Test(
+    "a pace read as the session is handed over is never told, though it changed, whether the first read or a later one",
+    arguments: [1, 2]
+  )
+  func readAsClosed(held: Int) async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
+    let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    let (reads, release) = (Told<Void>(), Release())
+    // The read numbered `held` waits until the test lets it go, then finds a pace other than the one told before.
+    let read: @Sendable () async -> KeyRepeatPace = {
+      reads.record(())
+      guard reads.all.count == held else {
+        return .standard
+      }
+      await release.wait()
+      return quick
+    }
+    let session = SessionFixture.made(host, hands: FakeHands())
+    let wires = HostSession.Wires(gate: InputGate(true))
+    wires.wantRepeat.yield()
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask { try await session.keyRepeat(read, wires) }
+      if held > 1 {
+        let first = try await SessionFixture.next(on: viewer) { if case .keyRepeatPace(let pace) = $0 { pace } else { nil } }
+        #expect(first == .standard)
+        wires.checkRepeat.yield()
+      }
+      await reads.until { reads.all.count == held }
+      wires.gate.close()
+      release.open()
+      wires.checkRepeat.finish()
+      try await group.waitForAll()
+    }
+    #expect(try await SessionFixture.firstSaid(on: viewer, from: host) == .notice(.ended))
+    close()
+  }
 }

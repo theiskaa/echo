@@ -62,6 +62,37 @@ extension PictureStreamTests {
     await picture.finish()
   }
 
+  @Test(
+    "a viewport the last session showed that comes once the next session attached starts nothing, and the next one starts on the same stream"
+  )
+  func lateViewportAfterNextAttached() async throws {
+    let picture = picture()
+    let last = picture.attach()
+    var frames = last.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    await picture.hold()
+    let ends = picture.attach()
+    var next = ends.frames.makeAsyncIterator()
+    // Another size, which would start a stream of its own were it taken.
+    let wider = Viewport(display: 1, width: 256, height: 192)
+    let late = await Result { () async throws(HostError) in try await picture.start(for: wider, by: last.number) }
+    try #require(late == .failure(.captureFailed))
+    _ = try await picture.start(for: Viewport(display: 1, width: 128, height: 96), by: ends.number)
+    #expect(streams.streams == 1)
+    #expect(await next.next()?.isKey == true)
+    await picture.finish()
+  }
+
+  @Test("each session attached is numbered after the one before, so no number is ever the same as one that went")
+  func attachmentsNumbered() async throws {
+    let picture = picture()
+    let numbers = (1...4).map { _ in picture.attach().number }
+    #expect(numbers == numbers.sorted())
+    #expect(Set(numbers).count == numbers.count)
+    await picture.finish()
+  }
+
   @Test("a cap heard through a session whose frames are gone never holds back a later one, whatever took their place")
   func capFromAGoneSession() async throws {
     let picture = picture()
@@ -69,8 +100,9 @@ extension PictureStreamTests {
     _ = try await picture.start(for: viewport)
     await picture.hold()
     // Two sessions on: the first one's frames are gone, and the last one's may sit where they were.
-    _ = picture.attach()
-    _ = picture.attach()
+    let between = picture.attach().number
+    let now = picture.attach().number
+    #expect(gone < between && between < now)
     await picture.handle(.cap(.fifteen, from: gone))
     #expect(await picture.capGap == nil)
     await picture.finish()
