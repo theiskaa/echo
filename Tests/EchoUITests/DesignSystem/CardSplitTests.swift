@@ -3,8 +3,7 @@ import Testing
 
 @testable import EchoUI
 
-/// Where the picture's card and the pad under it stand in the card's room, in exact rectangles.
-extension PictureRoomTests {
+struct CardSplitTests {
   // A Mac's wide display.
   private static let display = CGSize(width: 1512, height: 982)
 
@@ -15,25 +14,8 @@ extension PictureRoomTests {
     state: MobilePictureState,
     fits: Bool = true,
     besideRail: Bool = false
-  ) -> (picture: CGRect, pad: CGRect?) {
-    let zoomed = (state.shownHeight != nil || state.chrome.scale == .actual) && !state.zoomMoves
-    if let pad = state.zoomedPad,
-      let split = PadRoom.split(in: size, display: pad.display, zoom: pad.zoom, cover: room.cover)
-    {
-      return split
-    }
-    let frame: CGRect
-    if besideRail && zoomed {
-      frame = CGRect(origin: .zero, size: size)
-    } else {
-      let display = state.shape ?? .zero
-      let here = room.card(size, fits: fits)
-      frame =
-        here.standsAtTop(display: display)
-        ? PictureFit.frame(display: display, in: size, top: true) : here.fitted(display: display)
-    }
-    let lifted = frame.offsetBy(dx: .zero, dy: -state.lift)
-    return (frame, DeckRule.frame(in: size, picture: lifted, cover: room.cover))
+  ) -> CardSplit {
+    CardSplit.card(size, room: room, fits: fits, besideRail: besideRail, state: state)
   }
 
   // A picture at `scale`, of the wide display at Fit.
@@ -116,5 +98,28 @@ extension PictureRoomTests {
     let laid = split(size, room: room, state: state)
     #expect(laid.picture == CGRect(x: 0, y: 0, width: 386, height: 502))
     #expect(laid.pad == CGRect(x: 0, y: 510, width: 386, height: 150))
+  }
+
+  @Test("a settled pinch whose keyboard leaves the pad no room splits the room with no pad")
+  func cardSplitWithoutPad() {
+    let room = PictureRoom(whole: CGSize(width: 386, height: 716), row: 48, keyboard: 380, deck: true)
+    let size = room.fitting
+    var state = picture(.actual)
+    state.trackpadRoom = true
+    state.zoomedPad = ZoomedPad(display: Self.display, zoom: 2)
+    let laid = split(size, room: room, state: state)
+    #expect(laid.picture == CGRect(x: 0, y: 0, width: 386, height: 251))
+    #expect(laid.pad == nil)
+  }
+
+  @Test("a zoom past Fit where the room has no pad at Fit to split keeps the fitted frame, with no pad")
+  func cardNoSplit() {
+    let room = PictureRoom(whole: CGSize(width: 800, height: 390), row: 48, deck: true)
+    var state = picture()
+    state.trackpadRoom = true
+    state.zoomedPad = ZoomedPad(display: Self.display, zoom: 2)
+    let laid = split(room.fitting, room: room, state: state)
+    #expect(laid.picture == CGRect(x: 143, y: 0, width: 514, height: 334))
+    #expect(laid.pad == nil)
   }
 }

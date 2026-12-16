@@ -59,17 +59,16 @@ struct PictureCard<Picture: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      let split = zoomedSplit(in: room.size)
-      let frame = split?.picture ?? fitted(in: room.size)
-      let stands = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
-      let deck = DeckRule.drawn(stands, picture: lifted(frame), in: room.size, takes: watchingTakes)
+      let split = CardSplit.card(room.size, room: self.room, fits: fits, besideRail: besideRail, state: state)
+      let frame = split.picture
+      let deck = DeckRule.drawn(split.pad, picture: lifted(frame), in: room.size, takes: watchingTakes)
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true {
             PadStand(
               deck: deck,
               room: room.size,
-              display: pinchedDisplay,
+              display: state?.pinchShape,
               cover: cover,
               presses: state?.padPresses ?? .zero,
               places: padPlaces
@@ -108,7 +107,7 @@ struct PictureCard<Picture: View>: View {
         }
         .overlay(alignment: .topLeading) {
           if besideRail, let places = padPlaces {
-            let pad = zoomed ? CGRect(origin: .zero, size: room.size) : lifted(frame)
+            let pad = state?.restsZoomed == true ? CGRect(origin: .zero, size: room.size) : lifted(frame)
             PadPlacesView(state: places)
               .frame(width: pad.width, height: pad.height)
               .offset(x: pad.minX, y: pad.minY)
@@ -274,31 +273,15 @@ struct PictureCard<Picture: View>: View {
       .animation(Motion.strong(Motion.crossFade))
   }
 
-  // Zoomed past Fit with the room a trackpad that keeps its pad, the picture's room and the pad under it.
-  private func zoomedSplit(in room: CGSize) -> (picture: CGRect, pad: CGRect?)? {
-    guard let zoomed = state?.zoomedPad else {
-      return nil
-    }
-    return PadRoom.split(in: room, display: zoomed.display, zoom: zoomed.zoom, cover: cover)
-  }
-
   // While the person watches, whether Take Control stands on the pad; nil while they control.
   private var watchingTakes: Bool? {
     state?.watching == nil ? nil : deckTakes
   }
 
-  // The display's shape a pinch fits the picture by, which the pad follows while the room is a trackpad.
-  private var pinchedDisplay: CGSize? {
-    guard let state, state.trackpadRoom else {
-      return nil
-    }
-    return state.shape ?? state.zoomedPad?.display
-  }
-
   // What the pad says while the drag lock holds its button, on the trackpad the person controls with, its lesson not on
   // it.
   private var padNote: String? {
-    guard let state, state.trackpadRoom, state.lesson == nil, state.watching == nil else {
+    guard let state, state.marksPad else {
       return nil
     }
     return state.padNote
@@ -306,7 +289,7 @@ struct PictureCard<Picture: View>: View {
 
   // The pad's corner while it is the trackpad the person controls with and its lesson isn't on it.
   private var padPlaces: PadPlacesState? {
-    guard let state, state.trackpadRoom, state.lesson == nil, state.watching == nil else {
+    guard let state, state.marksPad else {
       return nil
     }
     return state.padPlaces
@@ -316,30 +299,9 @@ struct PictureCard<Picture: View>: View {
     state?.lift ?? .zero
   }
 
-  // Where the picture stands in its room: at its top where a deck stands under it, a keyboard leaves no room or the
-  // rail stands beside it, else with the keys row as one block in the room's middle (``PictureRoom``); beside the rail
-  // zoomed past Fit, across the whole room, which runs to the screen's edge then.
-  private func fitted(in size: CGSize) -> CGRect {
-    guard !(besideRail && zoomed) else {
-      return CGRect(origin: .zero, size: size)
-    }
-    let display = state?.shape ?? .zero
-    let here = room.card(size, fits: fits)
-    guard here.standsAtTop(display: display) else {
-      return here.fitted(display: display)
-    }
-    return PictureFit.frame(display: display, in: size, top: true)
-  }
-
   // The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
   private var cover: CGFloat? {
     room.cover
-  }
-
-  // Whether the picture rests zoomed past Fit, where it has the whole room.
-  private var zoomed: Bool {
-    let past = state?.shownHeight != nil || state?.chrome.scale == .actual
-    return past && state?.zoomMoves != true
   }
 
   private var footCover: CGFloat {

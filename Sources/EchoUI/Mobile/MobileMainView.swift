@@ -269,15 +269,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       key: scaledKey,
       row: KeyRowFit.height(key: scaledKey),
       leftHanded: state.picture?.padPlaces.leftHanded ?? false,
-      toEdge: zoomed
+      toEdge: state.picture?.restsZoomed ?? false
     )
-  }
-
-  // Whether the picture rests zoomed past Fit, where its room runs to the page's outer edge beside the rail: only once
-  // a zoom rests, so the room never changes under a zoom on its way.
-  private var zoomed: Bool {
-    let past = state.picture?.shownHeight != nil || state.picture?.chrome.scale == .actual
-    return past && state.picture?.zoomMoves != true
   }
 
   // The columns in sight, as the state has them; the person's change of them is sent.
@@ -444,17 +437,15 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     )
   }
 
-  // Whether the picture rests at Fit, where the keys row's place stands under it: not once a zoom past Fit has the
-  // whole room. Fingers that zoom move only the picture, so the row's place stays where it stands till the zoom comes
-  // to rest, and goes to the room's foot, or back under the picture, on the settle's own spring.
+  // Whether the picture rests at Fit (``MobilePictureState/restsAtFit``); the row's place goes to the room's foot, or
+  // back under the picture, on the settle's own spring.
   private var restsAtFit: Bool {
-    state.picture?.shownHeight == nil
+    state.picture?.restsAtFit ?? true
   }
 
-  // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
-  // picture; otherwise at 100% it scrolls in the whole room.
+  // Whether the picture's room ends above the keys row (``MobilePictureState/fitsRoom``).
   private var fitsRoom: Bool {
-    state.picture?.chrome.scale != .actual || state.picture?.zoomedPad != nil
+    state.picture?.fitsRoom ?? true
   }
 
   // Whether the keys row stands at the picture's foot: while it shows, under the bar, and beside the rail while Echo's
