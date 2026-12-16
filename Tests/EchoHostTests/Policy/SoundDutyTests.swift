@@ -101,24 +101,24 @@ struct SoundDutyTests {
   @Test("an ask waiting for the person here goes on at a yes, is denied at a no, and stops at a lock")
   func promptAnswered() throws {
     let wanted = try Self.wanted(1)
-    let asked = try Self.news(open: false) {
+    let asked = Self.news(open: false) {
       $0.lock(false)
       $0.asked(wanted)
     }
     #expect(Self.next(asked, asking: 1, taken: 1) == .wait)
-    let yes = try Self.news(open: false) {
+    let yes = Self.news(open: false) {
       $0.lock(false)
       $0.asked(wanted)
       $0.leave(true)
     }
     #expect(Self.next(yes, asking: 1, taken: 1) == .unask(askedNoMore: false, then: .consider(wanted)))
-    let no = try Self.news(open: false) {
+    let no = Self.news(open: false) {
       $0.lock(false)
       $0.asked(wanted)
       $0.leave(false)
     }
     #expect(Self.next(no, asking: 1, taken: 1) == .unask(askedNoMore: false, then: .abandon(1, .denied)))
-    let locked = try Self.news(open: false) {
+    let locked = Self.news(open: false) {
       $0.lock(false)
       $0.asked(wanted)
       $0.lock(true)
