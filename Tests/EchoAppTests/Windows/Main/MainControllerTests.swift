@@ -14,44 +14,7 @@ struct MainControllerTests {
     _ preferences: Preferences,
     thisMac: Result<ThisMac, LinkError> = .failure(.identityUnavailable)
   ) -> MainController {
-    let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-main-nowhere")
-    let hidden = HiddenWindows()
-    let pane = PicturePane.bare(preferences, leftOut: hidden)
-    let echo = EchoController(
-      thisMac: thisMac,
-      tailnet: Tailnet { [] },
-      nearby: Nearby { [] },
-      preferences: preferences,
-      hidden: hidden,
-      makeViewer: { thisMac, onChange in
-        ViewerController(
-          thisMac: thisMac,
-          preferences: preferences,
-          pane: pane,
-          signals: .coolMac,
-          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
-        )
-      },
-      folders: DropFolders(
-        arrivals: nowhere,
-        kept: nowhere
-      )
-    )
-    return MainController(
-      echo: echo,
-      preferences: preferences,
-      permissions: PermissionWatch(),
-      pane: pane,
-      router: PanelRouter(
-        echo: echo,
-        checkUpdates: {},
-        open: { echo.open($0) },
-        openSettings: { _ in },
-        openSetup: {},
-        openPairCode: {}
-      ),
-      toggleFullScreen: {}
-    )
+    .bare(preferences, thisMac: thisMac)
   }
 
   @Test("the sidebar the person hid stays hidden in the next window, and showing it over the card changes nothing")

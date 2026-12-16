@@ -21,4 +21,9 @@ struct MainKeysTests {
   func stay() {
     #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: false, prompting: true, overlayShown: true) == .stay)
   }
+
+  @Test("Esc with ⌘, ⌃ or ⌥ held never answers the switch prompt")
+  func stayNeedsEscAlone() {
+    #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: true, prompting: true, overlayShown: false) == nil)
+  }
 }
