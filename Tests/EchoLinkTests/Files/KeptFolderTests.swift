@@ -20,10 +20,10 @@ struct KeptFolderTests {
     let first = KeptFolder.keep([arrived.appending(path: "a.txt")], in: kept, now: now)
     let second = KeptFolder.keep([arrived.appending(path: "b.txt")], in: kept, now: now)
     KeptFolder.forget(first + [arrived.appending(path: "c.txt")], in: kept)
-    #expect(try manager.contentsOfDirectory(atPath: kept.path(percentEncoded: false)) == [
-      second[0].deletingLastPathComponent().lastPathComponent
-    ])
+    let left = second[0].deletingLastPathComponent()
+    #expect(try manager.contentsOfDirectory(atPath: kept.path(percentEncoded: false)) == [left.lastPathComponent])
     #expect(manager.fileExists(atPath: second[0].path(percentEncoded: false)))
-    #expect(manager.fileExists(atPath: arrived.appending(path: "c.txt").path(percentEncoded: false)))
+    let untouched = arrived.appending(path: "c.txt")
+    #expect(manager.fileExists(atPath: untouched.path(percentEncoded: false)))
   }
 }

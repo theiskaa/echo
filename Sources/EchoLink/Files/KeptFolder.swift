@@ -31,7 +31,10 @@ public enum KeptFolder {
   ///   - root: The kept folder.
   public static func forget(_ items: [URL], in root: URL) {
     let manager = FileManager.default
-    let kept = items.filter { place(of: $0.deletingLastPathComponent().deletingLastPathComponent()) == place(of: root) }
+    let kept = items.filter { item in
+      let folder = item.deletingLastPathComponent()
+      return place(of: folder.deletingLastPathComponent()) == place(of: root)
+    }
     for item in kept {
       try? manager.removeItem(at: item)
     }
