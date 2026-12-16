@@ -66,7 +66,8 @@ Four things decide every change, in this order when they conflict:
 - Seams are structs of `@Sendable` closures (`Capturing`, `Posting`, `Tailnet`, `Nearby`, a `Link`'s
   lanes, `Dial`, `PictureSink`). A protocol only with two real conformers. Decisions live in pure values beside them
   (`FrameSchedule`, `Admission`), so the rules are tested without hardware. Fakes live in the tests, and
-  `EchoTestSupport` holds what several test targets share.
+  `EchoTestSupport` holds what several test targets share; `EchoFrontTestSupport` holds the fakes of EchoFront's
+  seams that both front ends' tests use.
 - Pure first: parsing, mapping, policy and presentation are functions of values. IO sits at the edge.
 - Structured concurrency. An unstructured `Task` needs a comment starting `// Unstructured:` with its
   reason. One that lives with something is cancelled by its owner; a short one that runs to its end on its
