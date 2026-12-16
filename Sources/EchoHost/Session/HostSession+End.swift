@@ -1,5 +1,6 @@
 import EchoLink
 import EchoWire
+import Synchronization
 
 extension HostSession {
   /// How long the viewer is given to close after it is told the session ended, so the notice isn't cut off.
@@ -27,9 +28,9 @@ extension HostSession {
     wires.gate.withdraw()
     // Nothing more of the Mac's sound goes, and its capture stops, while the goodbye is said.
     wires.soundGuard.end()
-    // Before anything waits: a key already queued never goes while the posting finishes.
+    // Before anything waits: a key already queued never goes while every key held is let go of.
     cutInput(wires)
-    await finishInput(wires)
+    await releaseInput(wires)
     // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
     async let settled: Void = settlePicture(closing, wires)
     // What other tasks send after it, the viewer ignores: it leaves on the notice.
@@ -52,35 +53,42 @@ extension HostSession {
     wires.soundGuard.end()
   }
 
-  /// The session is over: its own streams end, its input is let go of unless the end from here did so, and unless
-  /// that end dealt with the picture, it is left for the viewer, which may be back on a new link at once.
+  /// The session is over and none of its tasks runs: its own streams end, its input is let go of unless the end from
+  /// here did so, and the posting stops watching, after any call a task made late. Unless the end from here dealt with
+  /// the picture, it is left for the viewer, which may be back on a new link at once.
   ///
   /// - Parameter wires: What the session's tasks share.
   func close(_ wires: Wires) async {
     wires.finish()
-    await finishInput(wires)
+    await releaseInput(wires)
+    await posting.finish()
     if !wires.pictureSettled.withLock({ $0 }) {
       await ties.retire(capturing)
     }
     files.landing.folder.clear()
   }
 
-  // Every key still queued is dropped at once, unless the input was let go of already, which dropped them.
+  // Every key still queued is dropped at once, once: claimed before the cut, so an end from here and the session's
+  // tasks ending together never both cut.
   private func cutInput(_ wires: Wires) {
-    if !wires.inputLetGo.withLock({ $0 }) {
+    if Self.claim(wires.inputCut) {
       posting.cut()
     }
   }
 
-  // Everything held is let go of and the posting ends, once: by the end from here before its goodbye, or by the
-  // session's close, whichever comes first.
-  private func finishInput(_ wires: Wires) async {
-    let first = wires.inputLetGo.withLock { letGo in
-      defer { letGo = true }
-      return !letGo
+  // Everything held is let go of and the posting's queue ends, once: by the end from here before its goodbye, or by
+  // the session's close, whichever comes first.
+  private func releaseInput(_ wires: Wires) async {
+    if Self.claim(wires.inputLetGo) {
+      await posting.release()
     }
-    if first {
-      await posting.finish()
+  }
+
+  // Whether this caller is the first to claim `flag`, which stays claimed.
+  private static func claim(_ flag: borrowing Mutex<Bool>) -> Bool {
+    flag.withLock { claimed in
+      defer { claimed = true }
+      return !claimed
     }
   }
 

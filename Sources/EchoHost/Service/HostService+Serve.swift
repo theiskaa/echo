@@ -57,7 +57,7 @@ extension HostService {
     }
     let (control, posting) = await prepare(for: guest)
     guard let seat = await seat(guest, control: control, posting: posting) else {
-      await posting.finish()
+      await posting.close()
       await HostSession.sayGoodbye(on: link, pause: pause)
       return
     }
@@ -72,7 +72,7 @@ extension HostService {
     }
     // Ended from here while it waited: it never starts, and ends as a session that ran does, so Stop and updates go on.
     guard ending[number] == nil else {
-      await seat.posting.finish()
+      await seat.posting.close()
       await HostSession.sayGoodbye(on: link, pause: pause)
       over(number)
       return
@@ -197,9 +197,9 @@ extension HostService {
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
     var posting = posting
-    let finishing = posting.finish
-    posting.finish = {
-      await finishing()
+    let releasing = posting.release
+    posting.release = {
+      await releasing()
       lettingGo.finish()
     }
     current = Current(

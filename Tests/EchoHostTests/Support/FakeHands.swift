@@ -55,6 +55,12 @@ final class FakeHands: Sendable {
   let lockState = Mutex((locked: false, locks: 0))
   /// How many times letting go began.
   let finishing = Mutex(0)
+  /// How many times the posting stopped watching for good, after its session.
+  let cleanups = Mutex(0)
+  /// Whether the focus is watched: followed on a display and not stopped since, by a follow of none or for good.
+  let watchesFocus = Mutex(false)
+  // Following waits until `letFollow()` while held, as a follow still on its way to the main actor does.
+  private let followsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times the input queued was cut, and how many times letting go had begun at the first.
   let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
@@ -127,7 +133,22 @@ final class FakeHands: Sendable {
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
       keyRepeat: readsRepeat ? readRepeat : nil,
-      follow: { display, _ in self.following.withLock { $0.append(display) } },
+      follow: { display, _ in
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+          let goes = self.followsHeld.withLock { held in
+            guard held.on else {
+              return true
+            }
+            held.waiting.append(continuation)
+            return false
+          }
+          if goes {
+            continuation.resume()
+          }
+        }
+        self.following.withLock { $0.append(display) }
+        self.watchesFocus.withLock { $0 = display != nil }
+      },
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
@@ -139,7 +160,7 @@ final class FakeHands: Sendable {
           cuts.finishingAtFirst = cuts.finishingAtFirst ?? finishing
         }
       },
-      finish: {
+      release: {
         self.finishing.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           let goes = self.held.withLock { held in
@@ -154,9 +175,30 @@ final class FakeHands: Sendable {
           }
         }
         self.finished.withLock { $0 = true }
+      },
+      finish: {
+        self.cleanups.withLock { $0 += 1 }
+        self.watchesFocus.withLock { $0 = false }
         self.report.finish()
       }
     )
+  }
+
+  /// Holds every follow of the focus from now until ``letFollow()``.
+  func holdFollows() {
+    followsHeld.withLock { $0.on = true }
+  }
+
+  /// Lets every follow of the focus waiting, and any later, go on.
+  func letFollow() {
+    let waiting = followsHeld.withLock { held in
+      held.on = false
+      defer { held.waiting = [] }
+      return held.waiting
+    }
+    for continuation in waiting {
+      continuation.resume()
+    }
   }
 
   /// Lets every look at the clipboard waiting, and any later, finish.

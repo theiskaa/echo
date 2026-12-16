@@ -32,7 +32,9 @@ extension HostSession {
     let beat = Mutex<Beat?>(nil)
     /// Whether the end from here stopped the picture or left it to be retired already.
     let pictureSettled = Mutex(false)
-    /// Whether the input was let go of for good, as the end from here does before its goodbye.
+    /// Whether the input still queued was dropped, and whether every key held was let go of, as the end from here does
+    /// both before its goodbye: each is done once, by whichever end comes first.
+    let inputCut = Mutex(false)
     let inputLetGo = Mutex(false)
     /// What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe
     /// up.
