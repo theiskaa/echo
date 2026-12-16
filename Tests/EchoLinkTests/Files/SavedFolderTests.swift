@@ -1,6 +1,7 @@
-import EchoLink
 import Foundation
 import Testing
+
+@testable import EchoLink
 
 struct SavedFolderTests {
   // A folder of its own on the disk for one test, with where things arrive and where they are saved inside it; the
@@ -141,5 +142,67 @@ struct SavedFolderTests {
     try Self.file(root.appending(path: "Documents/Plain"), "a file")
     #expect(SavedFolder.save([item], in: file) == [item])
     #expect(Self.text(item) == "a")
+  }
+
+  @Test("a name another writer takes between the choice and the move is passed over for the next, and theirs is kept")
+  func nameTakenMeanwhile() throws {
+    let (root, arrived, saved) = try Self.places()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try Self.file(arrived.appending(path: "a.txt"), "new")
+    let racing = ExclusiveMove { name, source, target, folder in
+      if target == "a.txt" {
+        try? Self.file(saved.appending(path: "a.txt"), "theirs")
+      }
+      return ExclusiveMove.live.move(name, source, target, folder)
+    }
+    let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved, moving: racing)
+    #expect(now.map(\.lastPathComponent) == ["a 2.txt"])
+    #expect(Self.text(saved.appending(path: "a.txt")) == "theirs")
+    #expect(Self.text(saved.appending(path: "a 2.txt")) == "new")
+    #expect(Self.names(in: saved) == ["a 2.txt", "a.txt"])
+    #expect(Self.names(in: arrived).isEmpty)
+  }
+
+  @Test("a link made at the name between the choice and the move stays a link, and where it leads is never written")
+  func linkMadeMeanwhile() throws {
+    let (root, arrived, saved) = try Self.places()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let outside = root.appending(path: "outside.txt")
+    try Self.file(outside, "outside")
+    try Self.file(arrived.appending(path: "a.txt"), "new")
+    let link = saved.appending(path: "a.txt")
+    let racing = ExclusiveMove { name, source, target, folder in
+      if target == "a.txt" {
+        try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+      }
+      return ExclusiveMove.live.move(name, source, target, folder)
+    }
+    let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved, moving: racing)
+    #expect(now.map(\.lastPathComponent) == ["a 2.txt"])
+    #expect(Self.text(outside) == "outside")
+    let leads = try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false))
+    #expect(leads == outside.path(percentEncoded: false))
+    #expect(Self.text(saved.appending(path: "a 2.txt")) == "new")
+  }
+
+  @Test("a Mac's folder made a link elsewhere once held still takes every move itself, and nothing goes elsewhere")
+  func folderSwappedMeanwhile() throws {
+    let (root, arrived, saved) = try Self.places()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let elsewhere = root.appending(path: "elsewhere", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: false)
+    let aside = root.appending(path: "Documents/Aside", directoryHint: .isDirectory)
+    try Self.file(arrived.appending(path: "a.txt"), "a")
+    try Self.file(arrived.appending(path: "b.txt"), "b")
+    let racing = ExclusiveMove { name, source, target, folder in
+      if target == "a.txt" {
+        try? FileManager.default.moveItem(at: saved, to: aside)
+        try? FileManager.default.createSymbolicLink(at: saved, withDestinationURL: elsewhere)
+      }
+      return ExclusiveMove.live.move(name, source, target, folder)
+    }
+    _ = SavedFolder.save(["a.txt", "b.txt"].map { arrived.appending(path: $0) }, in: saved, moving: racing)
+    #expect(Self.names(in: elsewhere).isEmpty)
+    #expect(Self.names(in: aside) == ["a.txt", "b.txt"])
   }
 }
