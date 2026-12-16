@@ -160,7 +160,7 @@ struct MobileControllerGlanceTests {
   @Test("a launch with an ask never draws the home: every state with the Macs in it has the asked Mac's page in front")
   func coldStart() async throws {
     let (controller, preferences) = try await made()
-    preferences.lastOpened[id(mini)] = .now
+    preferences.lastOpened[id(mini)] = MobileSeams.testDate
     var states: [MobileMainState] = []
     let following = follow {
       controller.state
@@ -185,7 +185,7 @@ struct MobileControllerGlanceTests {
   @Test("an ask wins over the Mac a scene made again would open, which is let go and opens on no later launch")
   func winsOverLeft() async throws {
     let (controller, preferences) = try await made()
-    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: .now)
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
     controller.glance(.mac(choiceID: id(mini)))
     controller.enter(.active)
     await eventually { controller.stage?.visit.shown != nil }
@@ -196,7 +196,7 @@ struct MobileControllerGlanceTests {
   @Test("an ask too old by the time the Macs are read is let go, and a scene made again opens the Mac it left")
   func oldAskOnLaunch() async throws {
     let (controller, preferences) = try await made()
-    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: .now)
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
     controller.glance(.mac(choiceID: id(mini)))
     clock.advance(by: GlanceRule.lasting + .seconds(1))
     controller.enter(.active)
@@ -204,10 +204,26 @@ struct MobileControllerGlanceTests {
     await dialled(["Studio.local"])
   }
 
+  @Test("a scene made again opens the Mac it left as long ago by the device's date as a visit carries on, and no later")
+  func leftWithinLasting() async throws {
+    let lasting = SceneRule.lasting / .seconds(1)
+    let leftAt = { (ago: Double) in MobileSeams.testDate.addingTimeInterval(-ago) }
+    let (late, lateKept) = try await made()
+    lateKept.left = StageLeft(choiceID: id(studio), scale: .actual, at: leftAt(lasting + 1))
+    late.enter(.active)
+    await eventually { lateKept.left == nil }
+    #expect(late.stage?.visit.shown == nil)
+    let (inTime, kept) = try await made()
+    kept.left = StageLeft(choiceID: id(studio), scale: .actual, at: leftAt(lasting))
+    inTime.enter(.active)
+    await eventually { inTime.stage?.visit.shown != nil }
+    await dialled(["Studio.local"])
+  }
+
   @Test("with no ask a scene made again opens the Mac it left, as before")
   func leftOpensWithNoAsk() async throws {
     let (controller, preferences) = try await made()
-    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: .now)
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
     controller.enter(.active)
     await eventually { controller.stage?.visit.shown != nil }
     await dialled(["Studio.local"])

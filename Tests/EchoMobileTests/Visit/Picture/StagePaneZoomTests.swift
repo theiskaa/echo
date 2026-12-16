@@ -93,7 +93,7 @@ struct StagePaneZoomTests {
   @Test("a still of the last picture stands where its own generation showed it, and none of an unknown generation")
   func stillStandsWhereItShowed() async throws {
     let (pane, _, _) = pane()
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     let first = Region(x: 100, y: 100, width: 9000, height: 9000)
     let second = Region(x: 2000, y: 100, width: 9000, height: 9000)
     pane.drawn.drew(image, PictureTag(generation: 7, frame: 1, qp: 22))
@@ -119,7 +119,7 @@ struct StagePaneZoomTests {
   @Test("a picture of the display before, drawn late, never stands as a still over the display switched to")
   func stillOfDisplayBeforeNeverStands() async throws {
     let (pane, _, _) = pane()
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     let part = Region(x: 100, y: 100, width: 9000, height: 9000)
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: part))
@@ -134,7 +134,7 @@ struct StagePaneZoomTests {
   @Test("a still of a generation started before a display switch never stands over the display switched to")
   func stillOfStartBeforeSwitchNeverStands() async throws {
     let (pane, _, _) = pane()
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.show(display: builtIn)
     pane.show(display: second)
     // A start of the display before, as the switch overtook it.
@@ -148,24 +148,10 @@ struct StagePaneZoomTests {
   func carriedOnVisitCarriesStills() throws {
     let (pane, _, _) = pane()
     #expect(!pane.stills.cover.carried)
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.stills.stand(image, region: nil, over: pane.metalLayer)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     #expect(pane.stills.cover.carried)
-  }
-
-  // A picture of one pixel.
-  private static func image() -> CGImage? {
-    CGContext(
-      data: nil,
-      width: 1,
-      height: 1,
-      bitsPerComponent: 8,
-      bytesPerRow: 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )?
-    .makeImage()
   }
 
   @Test("leaving keeps the zoom for the display shown, a display switched from keeps its own, and Fit forgets it")

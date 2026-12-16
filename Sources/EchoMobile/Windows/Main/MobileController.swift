@@ -104,6 +104,8 @@ final class MobileController {
   @ObservationIgnored private var visited: String?
   @ObservationIgnored private let camera: ScanCamera
   @ObservationIgnored let clock: any Clock<Duration>
+  // The date and time now, which when a Mac was last opened and when a visit was left are read against.
+  @ObservationIgnored private let now: @MainActor @Sendable () -> Date
   // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
   // time the paired Macs were read, where it came before they were.
   @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
@@ -127,9 +129,9 @@ final class MobileController {
   ///   - kind: The kind of device it is.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
-  ///   - seams: What the stage asks of the world outside: the system, the clipboard, the clock, the device's uptime
-  ///     and how each visit's link is reached; whether the device plays haptics; how Echo's page in the system's
-  ///     Settings opens; the camera that scans a Mac's code; and the app's version.
+  ///   - seams: What the stage asks of the world outside: the system, the clipboard, the clock, the device's uptime,
+  ///     the date and time now and how each visit's link is reached; whether the device plays haptics; how Echo's page
+  ///     in the system's Settings opens; the camera that scans a Mac's code; and the app's version.
   init(
     device: Result<ThisDevice, LinkError>,
     kind: DeviceKind,
@@ -146,6 +148,7 @@ final class MobileController {
     version = seams.version
     camera = seams.camera
     clock = seams.clock
+    now = seams.now
     haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in
       playsHaptics
     }
@@ -289,16 +292,18 @@ final class MobileController {
     let listed = search.directory.listed
     let covered = pictureCovered(in: listed)
     let looks = preferences.looks(showing: settings.editing)
+    var pages = PageFacts(
+      here: kind.here,
+      directory: search.directory,
+      listed: listed,
+      lastOpened: preferences.lastOpened
+    )
+    pages.now = now()
     return MobilePresenter.state(
       directory: DirectoryFacts(
         macs: listed,
         paired: paired,
-        pages: PageFacts(
-          here: kind.here,
-          directory: search.directory,
-          listed: listed,
-          lastOpened: preferences.lastOpened
-        ),
+        pages: pages,
         looks: looks,
         looking: search.isLooking,
         localNetworkOff: search.lastLook?.browse == .refused,
@@ -425,7 +430,7 @@ final class MobileController {
         lastOpened: preferences.lastOpened,
         visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
         left: preferences.left,
-        now: .now
+        now: now()
       )
     }
   }
@@ -460,7 +465,7 @@ final class MobileController {
     closeScan()
     closeSettings()
     gesturesOpen = false
-    _ = stage?.takeLeft(now: .now)
+    _ = stage?.takeLeft(now: now())
     // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
     if step == .add {
       addMac()
@@ -1151,7 +1156,7 @@ final class MobileController {
   // alone named goes at once, also from the look under way, and the new one is looked for at once, so its Macs show
   // while the visit goes on.
   private func lookAgain() {
-    search.keepOnTailnet(preferences.tailnets.macs(at: .now))
+    search.keepOnTailnet(preferences.tailnets.macs(at: now()))
     guard case .success(let device) = device else {
       return
     }
@@ -1169,9 +1174,9 @@ final class MobileController {
   // Only the lists of Macs still paired and under two weeks old are kept, and the Macs only other lists had go from
   // the list at once, each still listed under the name a kept list gives it.
   private func keepTailnets(of paired: [PairedMac]) {
-    let now = Date.now
-    preferences.tailnets.keep(only: paired.map(\.key), at: now)
-    search.keepOnTailnet(preferences.tailnets.macs(at: now))
+    let today = now()
+    preferences.tailnets.keep(only: paired.map(\.key), at: today)
+    search.keepOnTailnet(preferences.tailnets.macs(at: today))
   }
 
   // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it
@@ -1188,7 +1193,7 @@ final class MobileController {
   // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
   // scale it left at; later, that Mac's page shows, with Open.
   private func openLeft() {
-    guard let left = stage?.takeLeft(now: .now),
+    guard let left = stage?.takeLeft(now: now()),
       let mac = search.directory.listed.first(where: { $0.choiceID == left.choiceID })
     else {
       return

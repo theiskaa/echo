@@ -3,20 +3,22 @@ import Foundation
 import Testing
 
 struct TestDefaultsTests {
-  @Test("suites open together take different names from the pool, and each leaves no file once let go")
+  @Test("suites open together take different names from the pool, and each leaves its name empty once let go")
   func pooled() throws {
     var first: TestDefaults? = try TestDefaults()
     var second: TestDefaults? = try TestDefaults()
-    let names = try [#require(first?.name), #require(second?.name)]
-    #expect(names[0] != names[1])
-    #expect(names.allSatisfy(TestDefaults.isPooled))
+    // Kept past their suites, so no other suite, in this test process or another, takes a name before it is read.
+    let holds = try [#require(first?.hold), #require(second?.hold)]
+    let suites = try [#require(first?.defaults), #require(second?.defaults)]
+    #expect(holds[0].name != holds[1].name)
+    #expect(holds.allSatisfy { TestDefaults.isPooled($0.name) })
     first?.defaults.set(true, forKey: "written")
     second?.defaults.set(true, forKey: "written")
+    #expect(suites.allSatisfy { $0.bool(forKey: "written") })
     first = nil
     second = nil
-    for name in names {
-      let file = TestDefaults.file(named: name)
-      #expect(!FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
+    for (suite, hold) in zip(suites, holds) {
+      #expect(suite.persistentDomain(forName: hold.name)?.isEmpty ?? true)
     }
   }
 

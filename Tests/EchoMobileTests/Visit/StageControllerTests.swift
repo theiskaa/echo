@@ -275,6 +275,24 @@ struct StageControllerTests {
     #expect(preferences.left == nil)
   }
 
+  @Test("a visit left is kept by the device's date as the scene went, not as the visit opened")
+  func leftAsTheSceneWent() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let elapsed = clock.elapsed()
+    let (stage, preferences) = try await makeStage(
+      paired: [studio],
+      now: { MobileSeams.testDate.addingTimeInterval(elapsed() / .seconds(1)) },
+      dial: { _, _, _, _, _ throws(LinkError) in link }
+    )
+    let studioMac = AnsweringMac(host)
+    try await open(stage, answeredBy: studioMac)
+    let opened = MobileSeams.testDate.addingTimeInterval(elapsed() / .seconds(1))
+    clock.advance(by: .seconds(30))
+    stage.enter(.background)
+    #expect(preferences.left?.at == opened.addingTimeInterval(30))
+  }
+
   @Test("the picture stays under Control Center or a notification, and hides only as the scene goes to the background")
   func pictureHidesOnlyInTheBackground() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -1008,6 +1026,7 @@ struct StageControllerTests {
     kind: DeviceKind = .iPad,
     heard: HapticsHeard? = nil,
     pasteboard: Pasteboard = .empty,
+    now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate },
     dial: @escaping ViewerSession.Dial
   ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
@@ -1023,6 +1042,7 @@ struct StageControllerTests {
       seams: .test(
         system: system.system,
         clock: clock,
+        now: now,
         dial: dial,
         signals: signals,
         playsHaptics: heard != nil,

@@ -33,6 +33,8 @@ final class StageController {
   @ObservationIgnored private let clock: any Clock<Duration>
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
   @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
+  // The date and time now, which the visit left is kept by.
+  @ObservationIgnored private let now: @MainActor @Sendable () -> Date
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
@@ -61,7 +63,8 @@ final class StageController {
   ///   - kind: What this device is called, how long its screen stays lit for a still picture, and how it acts on its
   ///     heat.
   ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
-  ///   - seams: The system, the clipboard, the clock, the device's uptime, its signals and how each link is reached.
+  ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals and how
+  ///     each link is reached.
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
@@ -89,6 +92,7 @@ final class StageController {
     system = seams.system
     self.clock = clock
     uptime = seams.uptime
+    now = seams.now
     elapsed = clock.elapsed()
     haptics = Haptics(now: elapsed, player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in playsHaptics }
     self.kind = kind
@@ -116,7 +120,7 @@ final class StageController {
             saving: saving.shown
           )
         },
-        opened: { [preferences] in preferences.lastOpened[$0] = .now },
+        opened: { [preferences, now = seams.now] in preferences.lastOpened[$0] = now() },
         dial: seams.dial,
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),
@@ -132,8 +136,8 @@ final class StageController {
             Log.stage.notice("\(line, privacy: .public)")
           }
         },
-        tailnetMacs: { [preferences] key, macs in
-          preferences.tailnets.heard(macs, from: key, at: .now)
+        tailnetMacs: { [preferences, now = seams.now] key, macs in
+          preferences.tailnets.heard(macs, from: key, at: now())
           heardTailnet()
         },
         soundOutput: seams.soundOutput,
@@ -551,7 +555,7 @@ final class StageController {
     guard let shown = visit.shown, let drained = visit.pause() else {
       return
     }
-    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: .now)
+    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: now())
     endClosing()
     let time = system.beginTime { [weak self] in
       self?.closing?.drained.cancel()

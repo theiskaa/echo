@@ -36,7 +36,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.stills.stand(CGImage.pixel(), region: nil, over: pane.metalLayer)
     pane.show(display: twin)
     #expect(pane.stills.cover.live == .hidden)
     #expect(pane.stills.cover.whole == nil)
@@ -47,17 +47,35 @@ struct StagePaneSwitchTests {
 
   @Test("a first picture told late for a generation of the display before never shows the picture after a switch")
   func lateFirstPictureNeverShows() async throws {
-    let (pane, _, _) = pane()
+    let told = HeldTells()
+    let (pane, _, _) = pane(telling: told)
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     // Drawn on the render queue just before the switch: what it tells reaches the main actor only after.
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
+    #expect(told.count == 1)
     pane.show(display: twin)
-    for _ in 0..<8 {
-      await Task.yield()
-    }
+    told.deliver()
     #expect(pane.metalLayer.opacity == 0)
     #expect(pane.stills.cover.live == .hidden)
+  }
+
+  @Test("a first picture told only after the Mac started the next generation opens nothing, and that one's first does")
+  func firstPictureOfAGenerationGoneOpensNothing() async throws {
+    let told = HeldTells()
+    let (pane, _, _) = pane(telling: told)
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    let image = try #require(CGImage.pixel())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    #expect(told.count == 1)
+    await pane.started(StreamStarted(generation: 9, display: 1, width: 1158, height: 752))
+    told.deliver()
+    #expect(pane.metalLayer.opacity == 0)
+    pane.drawn.drew(image, PictureTag(generation: 9, frame: 1, qp: 22))
+    #expect(told.count == 1)
+    told.deliver()
+    #expect(pane.metalLayer.opacity == 1)
   }
 
   @Test("a start of a display other than the one shown is not placed, so its pictures never go")
@@ -85,7 +103,7 @@ struct StagePaneSwitchTests {
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
     pane.input.move(to: CGPoint(x: 25, y: 25), in: picture)
     #expect(sent.all.count == 1)
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 9, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 9, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
     #expect(sent.all.count == 2)
@@ -98,7 +116,7 @@ struct StagePaneSwitchTests {
     pane.input.show(.controlling)
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     let picture = CGSize(width: 386, height: 250)
     let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
@@ -114,14 +132,15 @@ struct StagePaneSwitchTests {
   @Test("a picture of the display shown, drawn after the Mac started another, opens nothing")
   func pictureAfterOtherStartOpensNothing() async throws {
     let sent = Recorder<InputMessage>()
-    let (pane, _, _) = pane(sending: sent)
+    let told = HeldTells()
+    let (pane, _, _) = pane(sending: sent, telling: told)
     pane.input.show(.controlling)
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
-    await settle()
+    told.deliver()
     pane.input.move(to: CGPoint(x: 10, y: 10), in: CGSize(width: 386, height: 250))
     #expect(sent.all.isEmpty)
     #expect(pane.input.fence.awaits)
@@ -135,7 +154,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     pane.show(display: twin)
     await pane.started(StreamStarted(generation: 8, display: 2, width: 1158, height: 752))
-    let image = try #require(Self.image())
+    let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     let picture = CGSize(width: 386, height: 250)
@@ -220,9 +239,9 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.stills.stand(CGImage.pixel(), region: nil, over: pane.metalLayer)
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
     let wider = DisplayInfo(
       id: 1,
       name: "",
@@ -239,11 +258,18 @@ struct StagePaneSwitchTests {
     #expect(pane.drawn.last().generation == nil)
   }
 
-  // A pane over a visit, telling what it asks of the Mac, the scales it shows at, and the input it sends.
+  // A pane over a visit, telling what it asks of the Mac, the scales it shows at, and the input it sends; what a
+  // picture drawn tells reaches it at once, or as the test delivers it from `told`.
   private func pane(
-    sending sent: Recorder<InputMessage> = Recorder()
+    sending sent: Recorder<InputMessage> = Recorder(),
+    telling told: HeldTells? = nil
   ) -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
-    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+    let pane = StagePane(
+      clipboard: MobileClipboard(.empty),
+      choice: { KeyboardChoice() },
+      clock: ManualClock(),
+      drawn: told.map { DrawnPicture(tell: $0.hold) } ?? DrawnPicture()
+    )
     let told = Recorder<Viewport>()
     let scales = Recorder<ViewerScale>()
     var events = StageEvents.none
@@ -253,19 +279,5 @@ struct StagePaneSwitchTests {
     pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     pane.newSession()
     return (pane, told, scales)
-  }
-
-  // A picture of one pixel.
-  private static func image() -> CGImage? {
-    CGContext(
-      data: nil,
-      width: 1,
-      height: 1,
-      bitsPerComponent: 8,
-      bytesPerRow: 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )?
-    .makeImage()
   }
 }

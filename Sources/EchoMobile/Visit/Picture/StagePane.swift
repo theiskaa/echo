@@ -44,7 +44,7 @@ final class StagePane {
   /// The size in pixels of the pictures drawn now, which the layer draws them at; nil until a generation started.
   @ObservationIgnored var pictures: CGSize?
   /// The picture last drawn on the layer, which a new generation stands a still of where it showed.
-  @ObservationIgnored let drawn = DrawnPicture()
+  @ObservationIgnored let drawn: DrawnPicture
   /// The small still of the picture last drawn, which the home's card shows of the open visit.
   @ObservationIgnored let still: LiveStill
   /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
@@ -156,6 +156,9 @@ final class StagePane {
     didSet { input.events = events }
   }
   @ObservationIgnored private let clock: any Clock<Duration>
+  /// The time on the refreshes' clock, in seconds, as a display link's timestamps are: what a zoom's settle is timed
+  /// on.
+  @ObservationIgnored let refreshTime: () -> Double
   // What the Mac is told of the stage's size: its pixels on the display shown, once per size, nothing while held.
   @ObservationIgnored var report = ViewportReport()
   @ObservationIgnored var pixels = CGSize.zero
@@ -212,13 +215,20 @@ final class StagePane {
   ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What the control note, the switch line, the Mac's focus settling and key repeats are timed on.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
+  ///   - refreshTime: Reads the time on the refreshes' clock: the device's media time, unless a test gives its own.
+  ///   - drawn: Where the picture last drawn is kept: one that tells the main actor at once, unless a test holds what
+  ///     it tells.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
     clock: any Clock<Duration>,
-    hardwareKeyboard: Bool = false
+    hardwareKeyboard: Bool = false,
+    refreshTime: @escaping () -> Double = { CACurrentMediaTime() },
+    drawn: DrawnPicture = DrawnPicture()
   ) {
     self.clock = clock
+    self.refreshTime = refreshTime
+    self.drawn = drawn
     still = LiveStill(of: drawn, clock: clock)
     elapsed = Self.stopwatch(clock)
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)

@@ -5,7 +5,6 @@
   import EchoTestSupport
   import EchoUI
   import EchoWire
-  import QuartzCore
   import Testing
   import UIKit
 
@@ -110,16 +109,13 @@
     func keyboardRoomOverThePad() throws {
       // An upright iPad's picture room, with the trackpad under the picture, and Echo's keyboard on it.
       let tall = CGSize(width: 804, height: 1074)
-      try UIWindow.test { window in
-        let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPad, clock: ManualClock())
-        pane.room(PictureRoom(whole: tall, row: row, deck: true))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: tall)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
+      let pad = ControlledStage(
+        room: PictureRoom(whole: tall, row: row, deck: true),
+        clock: ManualClock(),
+        pointing: .trackpad,
+        device: .iPad
+      )
+      try pad.run { stage, pane in
         pane.caret = caret
         pane.input.typing = true
         refresh(stage, in: 0.05)
@@ -195,7 +191,7 @@
 
     @Test("with Zoom to Type off, Echo's keyboard coming up leaves the picture at Fit")
     func offStaysAtFit() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.zoomsToType = false
         pane.caret = caret
         pane.input.typing = true
@@ -213,7 +209,7 @@
 
     @Test("with Zoom to Type off, a picture zoomed by hand keeps its zoom as the keyboard comes and follows no caret")
     func offFollowsNoCaret() throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.zoomsToType = false
         let fit = try #require(pane.fit)
         pane.take(StageZoom(1, fit: fit), middle: StagePane.centre)
@@ -279,7 +275,7 @@
       told: Recorder<Viewport> = Recorder(),
       _ body: (StageView, StagePane) throws -> Void
     ) throws {
-      try controlled { stage, pane in
+      try controlled.run { stage, pane in
         pane.events.resized = { told.record($0) }
         pane.caret = caret ?? self.caret
         pane.input.typing = true
@@ -292,25 +288,18 @@
       }
     }
 
-    // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up.
-    private func controlled(_ body: (StageView, StagePane) throws -> Void) throws {
-      try UIWindow.test { window in
-        let pane = StageSample.pane(pointing: .touch, shape: nil, device: .iPhone, clock: ManualClock())
-        pane.room(PictureRoom(whole: whole, row: row))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: whole)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
-        try body(stage, pane)
-      }
+    // Studio controlled at Fit on a stage an upright phone's size, the keys row up, its waits on a clock of its own.
+    private var controlled: ControlledStage {
+      ControlledStage(room: PictureRoom(whole: whole, row: row), clock: ManualClock())
     }
 
-    // The refresh `seconds` from now steps the settle under way; one no refresh stepped yet begins now.
+    // The refresh `seconds` from now on the stage's refreshes' clock steps the settle under way; one no refresh stepped
+    // yet begins now.
     private func refresh(_ stage: StageView, in seconds: Double) {
-      let now = CACurrentMediaTime()
+      guard let now = stage.pane?.refreshTime() else {
+        Issue.record("the stage has no pane to read the refreshes' clock")
+        return
+      }
       stage.stepSettle(at: now + seconds, after: now)
     }
 
