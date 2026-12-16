@@ -107,13 +107,17 @@ final class PostedDrop {
     let start = elapsed()
     let deadline = start + .nanoseconds(Int64(DropOpening.longest))
     opening.open(area, window: window)
-    Self.post(.leftMouseDown, at: point, source)
+    // A press that couldn't be made posted nothing, and left the pointer where it was.
+    guard Self.post(.leftMouseDown, at: point, source) else {
+      Log.files.notice("The drop wasn't posted: its press couldn't be made")
+      return DropOutcome(pressed: false, taken: nil)
+    }
     await wait(until: start + Self.toBegin) { self.began }
     opening.pressed(window: window)
     guard began else {
       Self.post(.leftMouseUp, at: point, source)
       Log.files.notice("The drop's drag didn't begin in \(self.since(start), privacy: .public)")
-      return .refused
+      return DropOutcome(pressed: true, taken: nil)
     }
     // Out from under the point, so the place there gets the drop, not the panel.
     panel.setFrameOrigin(Self.aside(from: point))
@@ -126,7 +130,7 @@ final class PostedDrop {
     await wait(until: deadline) { self.operation != nil }
     let ended = operation.map { "ended taking \($0.rawValue)" } ?? "had no end"
     Log.files.notice("The drop's drag \(ended, privacy: .public) after \(self.since(start), privacy: .public)")
-    return operation.map { $0.isEmpty ? .refused : .taken } ?? .refused
+    return DropOutcome(pressed: true, taken: operation.map { !$0.isEmpty })
   }
 
   // How long since the press, in whole milliseconds, for the log.
@@ -158,11 +162,18 @@ final class PostedDrop {
     return panel
   }
 
-  // Each event carries Echo's tag, so the guard knows it as Echo's and lets only the drop's own through.
-  private static func post(_ type: CGEventType, at point: CGPoint, _ source: CGEventSource) {
-    let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-    event?.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
-    event?.post(tap: .cgSessionEventTap)
+  // Each event carries Echo's tag, so the guard knows it as Echo's and lets only the drop's own through. Whether it
+  // was made and posted.
+  @discardableResult
+  private static func post(_ type: CGEventType, at point: CGPoint, _ source: CGEventSource) -> Bool {
+    guard
+      let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+    else {
+      return false
+    }
+    event.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
+    event.post(tap: .cgSessionEventTap)
+    return true
   }
 
   // A place in AppKit's coordinates, from the bottom left of the first screen.
