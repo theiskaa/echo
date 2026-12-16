@@ -440,8 +440,14 @@ struct PictureStreamTests {
     #expect(await first == .failure(.captureFailed))
     #expect(try await second.display == 2)
     start?.open()
-    // Once its start returned, the late stream is stopped, once, by the stop the newer start left running.
+    // Once its start returned, the late stream is stopped, once, by the stop the newer start left running: both are
+    // waited for, as they may come in either order.
     #expect(await streams.stopped() == 1)
+    await eventually {
+      streams.asked.contains { event in
+        if case .started(1) = event { true } else { false }
+      }
+    }
     #expect(stops == [1])
     await picture.finish()
     #expect(stops == [1, 2])
