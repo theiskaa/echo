@@ -11,63 +11,6 @@ import Synchronization
 /// while the screen was locked or the person's answer was no, is over for good: unlocking or a yes never brings it
 /// back, and only a new ask is heard. An ask made before the person answered waits for their answer.
 final class SoundGuard: Sendable {
-  /// What the owner reads.
-  struct News: Sendable {
-    /// The newest ask.
-    var wanted: SoundWanted?
-    /// The newest ready.
-    var ready: SoundReady?
-    /// Whether the screen is locked or another account is in front; nil before it was read.
-    var locked: Bool?
-    /// Whether the person here lets this viewer hear the Mac; nil until they answered.
-    var leave: Bool?
-    /// Whether this viewer's leave to hear the Mac was withdrawn for good, as its session ends.
-    var withdrawn = false
-    /// Whether the session is ending.
-    var ended = false
-    /// The setup whose capture or sending failed, and what the viewer is told of it.
-    var failed: (epoch: UInt32, answer: SoundAnswer)?
-    /// Every ask up to this one is over for good.
-    fileprivate(set) var overThrough: UInt32 = 0
-    /// The newest ask for no sound, as the viewer stopping its press sends; 0 before the first.
-    fileprivate(set) var mutedAt: UInt32 = 0
-    /// The newest ask stopped as it stood, by Stop Sound or the picture beside it failing; 0 before the first.
-    fileprivate(set) var stoppedAt: UInt32 = 0
-
-    /// Whether the setup for this ask may start or go on: it is the newest, and nothing ended it.
-    ///
-    /// - Parameter request: The ask.
-    /// - Returns: Whether it may.
-    func admits(_ request: UInt32) -> Bool {
-      stands(request) && leave == true && locked == false
-    }
-
-    /// Whether this ask is over for good, as Stop Sound, a lock, a no or a lapsed lease leaves it.
-    ///
-    /// - Parameter request: The ask.
-    /// - Returns: Whether it is.
-    func isOver(_ request: UInt32) -> Bool {
-      request <= overThrough
-    }
-
-    /// Whether this ask carries on the press of the last ask over for good: it asks for sound, and the viewer never
-    /// stopped its press since, as a change of network asks again before the viewer could hear its press stopped.
-    ///
-    /// - Parameter wanted: The ask.
-    /// - Returns: Whether it does.
-    func carriesOn(_ wanted: SoundWanted) -> Bool {
-      wanted.profile != nil && mutedAt < overThrough
-    }
-
-    /// Whether this ask is the newest, and nothing ended it yet, though the person here may not have answered.
-    ///
-    /// - Parameter request: The ask.
-    /// - Returns: Whether it stands.
-    func stands(_ request: UInt32) -> Bool {
-      !ended && !withdrawn && wanted?.request == request && request > overThrough
-    }
-  }
-
   private struct State {
     var news = News()
     // The line of the setup sending now, whose datagrams alone go.
@@ -105,12 +48,12 @@ final class SoundGuard: Sendable {
       }
       state.news.wanted = wanted
       if wanted.profile == nil {
-        state.news.mutedAt = wanted.request
+        state.news.muted(at: wanted.request)
       }
       Self.shut(&state)
       // Asked while it may not be heard: denied, and never heard once that changes.
       if wanted.profile != nil, state.news.locked == true || state.news.withdrawn || state.news.leave == false {
-        state.news.overThrough = wanted.request
+        state.news.over(through: wanted.request)
       }
     }
   }
@@ -164,7 +107,7 @@ final class SoundGuard: Sendable {
   /// stopped, whether or not it was taken up yet.
   func expire() {
     tell { state in
-      state.news.stoppedAt = max(state.news.stoppedAt, state.news.wanted?.request ?? 0)
+      state.news.stopped(at: state.news.wanted?.request ?? 0)
       Self.end(asked: &state)
     }
   }
@@ -175,7 +118,7 @@ final class SoundGuard: Sendable {
   /// - Parameter request: The newest ask it passes over.
   func expire(through request: UInt32) {
     tell { state in
-      state.news.overThrough = max(state.news.overThrough, request)
+      state.news.over(through: request)
       Self.shut(&state)
     }
   }
@@ -292,7 +235,7 @@ final class SoundGuard: Sendable {
   }
 
   private static func end(asked state: inout State) {
-    state.news.overThrough = max(state.news.overThrough, state.news.wanted?.request ?? 0)
+    state.news.over(through: state.news.wanted?.request ?? 0)
     shut(&state)
   }
 
