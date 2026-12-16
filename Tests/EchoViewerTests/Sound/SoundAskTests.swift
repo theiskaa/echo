@@ -15,11 +15,12 @@ struct SoundAskTests {
     .say(.soundWanted(try #require(SoundWanted(request: request, profile: profile))))
   }
 
-  // An ask welcomed again, its channel open, asked once for `profile`.
-  private static func asked(_ profile: SoundProfile = .poorPath) -> SoundAsk {
+  // An ask welcomed again, its channel open, asked once for `profile`, pressed when the output had gone away `losses`
+  // times.
+  private static func asked(_ profile: SoundProfile = .poorPath, losses: UInt64 = 0) -> SoundAsk {
     var ask = SoundAsk()
     _ = ask.take(.welcomed)
-    _ = ask.take(.pressed(true), asking: profile)
+    _ = ask.take(.pressed(true), asking: profile, losses: losses)
     _ = ask.take(.opened(true))
     return ask
   }
@@ -345,7 +346,7 @@ struct SoundAskTests {
   func outputLostBetweenSpeakers() throws {
     let tailnet = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
     let cellular = try #require(SoundSetup(epoch: 5, profile: .cellular, cookie: Data([2])))
-    var ask = Self.asked(.tailnet)
+    var ask = Self.asked(.tailnet, losses: 3)
     _ = ask.take(try Self.state(1, .configured(tailnet)))
     _ = ask.take(.prepared(request: 1, epoch: 4, ready: true), losses: 3)
     _ = ask.take(try Self.state(1, .listening))
@@ -356,7 +357,7 @@ struct SoundAskTests {
     #expect(steps.errand == (try Self.wanted(3, nil)))
     #expect(ask.standing == .off)
     // Lost before the press, the output is no part of it: the press's first speaker plays.
-    var pressedAfter = Self.asked(.tailnet)
+    var pressedAfter = Self.asked(.tailnet, losses: 9)
     _ = pressedAfter.take(try Self.state(1, .configured(tailnet)))
     let first = pressedAfter.take(.prepared(request: 1, epoch: 4, ready: true), losses: 9)
     #expect(first.errand == .ready(.soundReady(try #require(SoundReady(request: 1, epoch: 4))), epoch: 4))
@@ -373,6 +374,40 @@ struct SoundAskTests {
     _ = ask.take(.unheard)
     #expect(ask.standing == .lost)
     #expect(ask.take(.outputEnded(epoch: 4)) == SoundSteps())
+    #expect(ask.standing == .lost)
+  }
+
+  @Test("headphones out before the press's first speaker was ready, its setup replaced meanwhile, stop the press")
+  func outputLostBeforeFirstReady() throws {
+    let tailnet = try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1])))
+    let cellular = try #require(SoundSetup(epoch: 5, profile: .cellular, cookie: Data([2])))
+    var ask = Self.asked(.tailnet, losses: 2)
+    _ = ask.take(try Self.state(1, .configured(tailnet)), losses: 2)
+    // A change of network comes ahead of the first speaker's ready, which is then let go unheard.
+    _ = ask.take(.rerouted, asking: .cellular, losses: 2)
+    #expect(ask.take(.prepared(request: 1, epoch: 4, ready: true), asking: .cellular, losses: 2) == SoundSteps())
+    _ = ask.take(try Self.state(2, .configured(cellular)), asking: .cellular, losses: 3)
+    let steps = ask.take(.prepared(request: 2, epoch: 5, ready: true), asking: .cellular, losses: 3)
+    #expect(steps.silence)
+    #expect(steps.errand == (try Self.wanted(3, nil)))
+    #expect(ask.standing == .off)
+    // The same while the person on the Mac is asked: lost while waiting, the first speaker never plays.
+    var waited = Self.asked(.tailnet, losses: 2)
+    _ = waited.take(try Self.state(1, .asking), losses: 2)
+    _ = waited.take(try Self.state(1, .configured(tailnet)), losses: 3)
+    let first = waited.take(.prepared(request: 1, epoch: 4, ready: true), losses: 3)
+    #expect(first.errand == (try Self.wanted(2, nil)))
+    #expect(waited.standing == .off)
+  }
+
+  @Test("a stopped answer for an ask a change of network replaced, after the link's sound was lost, leaves it lost")
+  func stoppedAfterLost() throws {
+    var ask = Self.asked(.tailnet)
+    _ = ask.take(try Self.state(1, .configured(try #require(SoundSetup(epoch: 4, profile: .tailnet, cookie: Data([1]))))))
+    _ = ask.take(.prepared(request: 1, epoch: 4, ready: true))
+    _ = ask.take(.rerouted, asking: .cellular)
+    _ = ask.take(.unheard)
+    #expect(ask.take(try Self.state(1, .stopped)) == SoundSteps())
     #expect(ask.standing == .lost)
   }
 }
