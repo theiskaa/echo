@@ -46,8 +46,8 @@ struct PictureCard<Picture: View>: View {
   var take: () -> Void = {}
   /// Plays the Mac's sound here (true), or mutes it (false), as the speaker at the picture's top right offers.
   var wantSound: (Bool) -> Void = { _ in }
-  /// Brings what the Mac copied, as the files card's Bring asks.
-  var bring: () -> Void = {}
+  /// Does what the files card's action names: Bring for what the Mac copied, Share… for files saved here.
+  var act: () -> Void = {}
   /// Cancels the files going or coming, or puts away what waits for Bring, as the files card's ✕ asks.
   var cancelTransfer: () -> Void = {}
   @ViewBuilder let picture: Picture
@@ -206,7 +206,7 @@ struct PictureCard<Picture: View>: View {
             side: placed.side,
             atTop: placed.atTop,
             fit: placed.fit(at: typeSize),
-            primary: bring,
+            primary: act,
             cancel: cancelTransfer
           ) {
             cardHeight = $0

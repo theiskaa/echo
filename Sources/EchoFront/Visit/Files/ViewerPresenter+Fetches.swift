@@ -19,8 +19,6 @@ extension ViewerPresenter {
     let picture = report.purpose == .pastedPicture
     let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: report.bytes), countStyle: .file)
     switch report.stage {
-    case .asking where !picture && !here.keepsFiles:
-      return CornerCardState(line: ViewerWords.filesNotKept(here: here), cancel: ViewerWords.putAway, mark: .offered)
     case .asking:
       return CornerCardState(
         line: ViewerWords.bringHere(report.name, items: report.items),
@@ -50,9 +48,29 @@ extension ViewerPresenter {
     case .placed(let placement):
       let line = ViewerWords.placedSome(placement.placed, of: placement.asked, in: placement.folder)
       return CornerCardState(line: line, mark: .problem)
+    case .saved(let items, let asked):
+      return saved(items, of: asked, named: report.name, from: name)
     case .ended(let end):
       return ended(end, report, from: name, here: here, size: size, control: control)
     }
+  }
+
+  // Files saved in this device's folder for the Mac they came from, named as the Files app shows the way there, with
+  // Share… to send them on; when some couldn't be, how many of them were, as a problem.
+  private static func saved(
+    _ items: [URL],
+    of asked: Int,
+    named offered: String,
+    from name: String
+  ) -> CornerCardState {
+    let first = items.first?.lastPathComponent ?? offered
+    let folder = ViewerWords.inFiles(items.first?.deletingLastPathComponent().lastPathComponent ?? name)
+    guard items.count < asked else {
+      let line = ViewerWords.placed(first, items: UInt32(clamping: items.count), in: folder)
+      return CornerCardState(line: line, action: ViewerWords.share, mark: .done)
+    }
+    let line = ViewerWords.placedSome(items.count, of: asked, in: folder)
+    return CornerCardState(line: line, action: ViewerWords.share, mark: .problem)
   }
 
   private static func ended(

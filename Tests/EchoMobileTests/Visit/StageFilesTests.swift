@@ -13,7 +13,8 @@ import Testing
 
 /// What a Mac's copies do on this device, through a whole visit to a Mac played on the other end of a link in memory:
 /// a picture comes by itself after a let go and lands on the clipboard once, a copy made here meanwhile keeps its
-/// place, files are only told of, and the card goes a moment after the person could read it.
+/// place, files wait for Bring and are saved in the Mac's folder, and the card goes a moment after the person could
+/// read it.
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct StageFilesTests {
@@ -24,10 +25,10 @@ struct StageFilesTests {
   }
 
   private let suite: TestDefaults
-  private let clock = ManualClock()
+  let clock = ManualClock()
   private let board = Board()
-  private let viewerKey = KeyHash.sample("iPhone")
-  private let hostKey = KeyHash.sample("Studio")
+  let viewerKey = KeyHash.sample("iPhone")
+  let hostKey = KeyHash.sample("Studio")
 
   init() throws {
     suite = try TestDefaults()
@@ -69,36 +70,6 @@ struct StageFilesTests {
     let end = try await stream.sendPicture(.png, as: offered)
     #expect(end != .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
     #expect(board.pictures.isEmpty)
-    stage.visit.disconnect()
-  }
-
-  @Test(
-    "files copied on the Mac are told of here and never fetched, so the Mac's offer stays for a device that keeps them",
-    .enabled(if: Frame.pictureDecodes)
-  )
-  func filesOnlyToldOf() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
-    let stage = try await letGo(on: link, by: host)
-    let fetched = Recorder<Bool>()
-    // Unstructured: notes any fetch the Mac is asked for, until the link closes.
-    let watching = Task {
-      for await _ in host.fileStreams() {
-        fetched.record(true)
-      }
-    }
-    defer { watching.cancel() }
-    let offered = try #require(
-      FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: 300, name: "report.pdf")
-    )
-    try await host.control.send(.filesOffered(offered))
-    await eventually { stage.visit.shown?.chrome.transfer != nil }
-    #expect(stage.visit.shown?.chrome.transfer?.line == "Files can't be saved on this iPhone yet.")
-    stage.visit.send(.bringFiles)
-    await settle()
-    #expect(fetched.all.isEmpty)
-    stage.visit.send(.cancelTransfer)
-    await eventually { stage.visit.shown?.chrome.transfer == nil }
     stage.visit.disconnect()
   }
 
@@ -161,8 +132,8 @@ struct StageFilesTests {
 
   // A visit to Studio on `link`, `host` showing its picture and answering, controlled with the stage in front, then
   // the stage out of front, which lets go of the Mac, so what it copies next comes here.
-  private func letGo(on link: Link, by host: Link) async throws -> StageController {
-    let stage = try await makeStage(link)
+  func letGo(on link: Link, by host: Link, arrivals: MobileArrivals = .refusing) async throws -> StageController {
+    let stage = try await makeStage(link, arrivals: arrivals)
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     let mac = AnsweringMac(host)
@@ -175,7 +146,7 @@ struct StageFilesTests {
     return stage
   }
 
-  private func makeStage(_ link: Link) async throws -> StageController {
+  private func makeStage(_ link: Link, arrivals: MobileArrivals) async throws -> StageController {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false))
@@ -198,7 +169,12 @@ struct StageFilesTests {
       device: ThisDevice(identity: identity, store: store),
       kind: .iPhone,
       preferences: MobilePreferences(suite.defaults, kind: .iPhone),
-      seams: .test(clock: clock, dial: { _, _, _, _, _ throws(LinkError) in link }, pasteboard: pasteboard),
+      seams: .test(
+        clock: clock,
+        dial: { _, _, _, _, _ throws(LinkError) in link },
+        pasteboard: pasteboard,
+        arrivals: arrivals
+      ),
       uncover: {},
       onChange: {}
     )

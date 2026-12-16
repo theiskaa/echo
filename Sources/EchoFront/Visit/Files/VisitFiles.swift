@@ -284,7 +284,7 @@ package final class VisitFiles {
         self.fetchShown = true
         self.changed()
       }
-    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .paused, .placed, .ended:
+    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .paused, .placed, .saved, .ended:
       fetchWait?.cancel()
       fetchShown = true
     case .getting, nil:

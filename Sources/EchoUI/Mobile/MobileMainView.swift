@@ -199,7 +199,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
-        bring: { send(.main(.viewer(.bringFiles))) },
+        act: { send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles))) },
         cancelTransfer: { send(.main(.viewer(.cancelTransfer))) }
       ) {
         picture

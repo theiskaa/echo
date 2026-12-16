@@ -36,6 +36,9 @@ extension ViewerPresenter {
       state.transfer = CornerCardState(line: ViewerWords.getting(getting), mark: .going)
     } else if let fetch = files.fetch, showsFetch(files) {
       state.transfer = Self.fetch(fetch, from: chrome.name, here: here, control: control)
+      if case .saved = fetch.stage {
+        state.transferAction = .shareFiles
+      }
     } else if let transfer = files.transfer, shows(transfer) {
       state.transfer = Self.transfer(transfer, to: chrome.name, control: control)
     }

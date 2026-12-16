@@ -7,7 +7,8 @@ import EchoWire
 ///
 /// An offer can't say which let go it answers. It is judged by the first of the let goes it may answer, those within
 /// ``BringRule/within`` since the last offer taken; where a copy was made here between them, which of them it answers
-/// is unknown, so it waits for Bring rather than come by itself. A newer copy that comes by itself takes the place of
+/// is unknown, so it waits for Bring rather than come by itself. Where the person asked for what the other Mac copied
+/// as any of them went, it comes as theirs, without Bring. A newer copy that comes by itself takes the place of
 /// an older one still coming by itself, which then never reaches the clipboard. Cancelling and taking the clipboard
 /// are one decision here, whichever comes first. Once closed, nothing cut is kept.
 struct FetchQueue {
@@ -45,10 +46,10 @@ struct FetchQueue {
   // The session fetching now, counted up, and whether it still is.
   private var session = Fetches.Session.none
   private var serving = false
-  // When this Mac last let go, the let goes an offer may answer, each with the clipboard's change count then, and
-  // whether an offer was taken since.
+  // When this Mac last let go, the let goes an offer may answer, each with the clipboard's change count then and
+  // whether the person asked for what the other Mac copied, and whether an offer was taken since.
   private var letGo: Duration?
-  private var answering: [(at: Duration, since: Int)] = []
+  private var answering: [(at: Duration, since: Int, asked: Bool)] = []
   private var taken = false
   private var asking: FilesOffered?
   private var waiting: FetchWanted?
@@ -96,16 +97,20 @@ struct FetchQueue {
     return (session, forget())
   }
 
-  /// This Mac let go of the other: an offer may follow.
+  /// This Mac let go of the other: an offer may follow. One nobody asked for takes back what the person asked for at a
+  /// let go before it, as what the other Mac offers next may be a copy made since, which then waits for Bring.
   ///
   /// - Parameters:
   ///   - now: When, on a clock that only goes forward.
   ///   - since: This Mac's clipboard's change count now.
-  mutating func letGo(at now: Duration, since: Int) {
+  ///   - asked: Whether the person asked for what the other Mac copied as it let go (``BringRule``).
+  mutating func letGo(at now: Duration, since: Int, asked: Bool = false) {
     if taken {
       answering = []
     }
-    answering = answering.filter { now - $0.at <= BringRule.within } + [(now, since)]
+    let earlier = answering.filter { now - $0.at <= BringRule.within }
+      .map { (at: $0.at, since: $0.since, asked: $0.asked && asked) }
+    answering = earlier + [(now, since, asked)]
     letGo = now
     taken = false
   }
@@ -128,14 +133,16 @@ struct FetchQueue {
     guard serving, self.session == session else {
       return (.leave, nil, nil, nil)
     }
+    let counts = answering.filter { now - $0.at <= BringRule.within }
+    let asked = counts.contains { $0.asked }
     var choice = BringRule.choice(
       for: offered,
       alone: alone,
+      asked: asked,
       writes: writes,
       sinceLetGo: letGo.map { now - $0 },
       taken: taken
     )
-    let counts = answering.filter { now - $0.at <= BringRule.within }
     if choice == .bring, Set(counts.map(\.since)).count > 1 {
       choice = .ask
     }
@@ -151,7 +158,7 @@ struct FetchQueue {
     guard choice == .bring else {
       return (choice, nil, nil, nil)
     }
-    waiting = FetchWanted(taken: .copied(offered), since: since, asked: false)
+    waiting = FetchWanted(taken: .copied(offered), since: since, asked: asked)
     let (stop, dropped) = supersede()
     return (choice, wake, stop, dropped)
   }
@@ -409,32 +416,37 @@ struct FetchQueue {
     return true
   }
 
-  /// A fetch's run ended. Cut, it stays kept as ``CutRule`` says; else what was kept of it goes.
+  /// A fetch's run ended. Cut, it stays kept as ``CutRule`` says, unless the person cancelled it as its stream ended;
+  /// else what was kept of it goes.
   ///
   /// - Parameters:
   ///   - ended: How the run ended.
   ///   - resumed: Whether the run took the fetch up.
   ///   - sessionEnding: Whether the session is ending, as when its link dropped.
-  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, and whether a newer copy took its
-  ///   place, which ends it unseen.
+  /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, whether a newer copy took its
+  ///   place, which ends it unseen, and whether the person cancelled the cut fetch meanwhile.
   mutating func finished(
     _ ended: FetchReport.Stage,
     resumed: Bool,
     sessionEnding: Bool
-  ) -> (dropped: PartialArrival?, superseded: Bool) {
+  ) -> (dropped: PartialArrival?, superseded: Bool, cancelled: Bool) {
     let superseded = superseded
     current = nil
     cancel = nil
     self.superseded = false
     guard case .paused = ended, let held else {
-      return (nil, superseded)
+      return (nil, superseded, false)
+    }
+    guard !isCancelled else {
+      self.held = nil
+      return (held.partial, superseded, true)
     }
     switch CutRule.next(after: .cut, resumable: true, resuming: resumed, sessionEnding: sessionEnding) {
     case .keep, .resumeNow:
-      return (nil, superseded)
+      return (nil, superseded, false)
     case .end, .sendAgain:
       self.held = nil
-      return (held.partial, superseded)
+      return (held.partial, superseded, false)
     }
   }
 
