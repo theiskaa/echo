@@ -47,46 +47,54 @@ public func withDeadline<Value: Sendable, Failure: Error>(
   _ work: @escaping @Sendable () async throws(Failure) -> Value
 ) async throws(Failure) -> Value {
   let race = Race<DeadlineOutcome<Value, Failure>>()
-  // Unstructured: the work and the timer run on their own, so the first to finish settles the race at once; the race
-  // cancels both as it settles.
-  let working = Task {
-    do throws(Failure) {
-      let value = try await work()
-      if !race.settle(.worked(.success(value))) {
-        lost(value)
-      }
-    } catch {
-      race.settle(.worked(.failure(error)))
-    }
-  }
-  // Unstructured: the timer, as above.
-  let timing = Task {
-    if (try? await pause(limit)) != nil {
-      race.settle(.ended(failure))
-    }
-  }
-  // Unstructured: the early ending, as above.
-  let ending = Task {
-    for await error in early {
-      race.settle(.ended(error))
-      return
-    }
-  }
-  race.onSettle {
-    working.cancel()
-    timing.cancel()
-    ending.cancel()
-  }
+  // The handler is in place before anything starts, so a caller cancelled already settles the race first.
   let outcome = await withTaskCancellationHandler {
-    await withCheckedContinuation { (waiting: CheckedContinuation<DeadlineOutcome<Value, Failure>, Never>) in
+    guard !Task.isCancelled else {
+      return DeadlineOutcome<Value, Failure>.ended(cancelled)
+    }
+    // Unstructured: the work and the timer run on their own, so the first to finish settles the race at once; the
+    // race cancels both as it settles.
+    let working = Task {
+      do throws(Failure) {
+        let value = try await work()
+        if !race.settle(.worked(.success(value))) {
+          lost(value)
+        }
+      } catch {
+        race.settle(.worked(.failure(error)))
+      }
+    }
+    // Unstructured: the timer, as above.
+    let timing = Task {
+      if (try? await pause(limit)) != nil {
+        race.settle(.ended(failure))
+      }
+    }
+    // Unstructured: the early ending, as above.
+    let ending = Task {
+      for await error in early {
+        race.settle(.ended(error))
+        return
+      }
+    }
+    race.onSettle {
+      working.cancel()
+      timing.cancel()
+      ending.cancel()
+    }
+    let outcome = await withCheckedContinuation {
+      (waiting: CheckedContinuation<DeadlineOutcome<Value, Failure>, Never>) in
       race.wait(waiting)
     }
+    if case .worked = outcome {
+      await working.value
+    }
+    return outcome
   } onCancel: {
     race.settle(.ended(cancelled))
   }
   switch outcome {
   case .worked(let result):
-    await working.value
     return try result.get()
   case .ended(let error):
     throw error
