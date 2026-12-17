@@ -243,10 +243,25 @@ struct PictureLeftOutTests {
         .open()
     }
     #expect(await notices.next() == .pictureFailed)
-    hidden.unhide(7)
+    // The window the listings missed goes; the one they found stays, and a new filter could leave it out.
+    hidden.unhide(42)
     await eventually { await !picture.stoppedForWindow }
     await picture.finish()
     #expect(await restarts.next() != nil)
+  }
+
+  @Test("a window hidden as required while a start's listing reads is looked for afresh, and the picture starts")
+  func requiredDuringStartListing() async throws {
+    let picture = picture()
+    streams.hold(.list)
+    async let started = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    hidden.hide(7, required: true)
+    listing?.open()
+    #expect(try await started.get().display == 1)
+    #expect(await !picture.stoppedForWindow)
+    await picture.finish()
   }
 
   @Test("a stream retired over an unanswered filter leaves the stream after it no filter to set again")

@@ -207,6 +207,13 @@ actor Picture {
       hiding = read()
       answer = await listed(hiding)
     }
+    // A window hidden while the listing read wasn't looked for: it is looked for afresh before it counts as missing.
+    while case .success(let found)? = answer, !hidden.allows(found.hidden), hidden.numbers != hiding,
+      !life.isFinished, life.begun == begun
+    {
+      hiding = read()
+      answer = await listed(hiding)
+    }
     let listed = answer ?? .failure(.captureFailed)
     let listing = try listed.get()
     guard !life.isFinished, life.begun == begun else {
