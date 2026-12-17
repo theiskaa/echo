@@ -12,7 +12,7 @@ extension VisitInputTests {
     let clipboard = FakeClipboard(asks: true)
     let input = VisitInput(
       clipboard: clipboard.seam,
-      lettingGo: { told.record($0) },
+      lettingGo: { asked, _ in told.record(asked) },
       send: { sent.record($0) }
     )
     input.bring()
@@ -29,7 +29,7 @@ extension VisitInputTests {
     let clipboard = FakeClipboard(asks: true)
     let input = VisitInput(
       clipboard: clipboard.seam,
-      lettingGo: { _ in order.record("told") },
+      lettingGo: { _, _ in order.record("told") },
       send: { _ in order.record("sent") }
     )
     input.bring()

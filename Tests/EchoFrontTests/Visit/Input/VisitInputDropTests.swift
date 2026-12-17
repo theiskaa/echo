@@ -58,6 +58,31 @@ struct VisitInputDropTests {
     #expect(pasting.pasted.all.count == 2)
   }
 
+  @Test("as the device stops holding the Mac with files on their way, keys held come up and the let go waits for them")
+  func letGoWaitsForFilesOnTheirWay() async throws {
+    for back in [false, true] {
+      let clipboard = FakeClipboard()
+      let pasting = Pasting(on: clipboard)
+      let a = try #require(Key(code: 0, down: true, modifiers: []))
+      let up = try #require(Key(code: 0, down: false, modifiers: []))
+      let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+      pasting.input.hold(true)
+      pasting.input.input(.key(a))
+      clipboard.copy(Self.file)
+      pasting.input.paste(paste)
+      await eventually { pasting.pasted.all.count == 1 }
+      #expect(!pasting.input.hold(false))
+      if back {
+        pasting.input.hold(true)
+      }
+      #expect(pasting.sent.all == [.key(a), .key(up)], "back: \(back)")
+      #expect(pasting.dropped.all.isEmpty, "back: \(back)")
+      pasting.input.pasteEnded(1, Self.onClipboard)
+      let after: [InputMessage] = back ? [] : [.letGo(LetGo())]
+      #expect(pasting.sent.all == [.key(a), .key(up)] + after, "back: \(back)")
+    }
+  }
+
   @Test("a let go lets go of a copy read for a ⌘V still waiting its turn, and gives it back to the clipboard")
   func letGoLetsWaitingCopyGo() async throws {
     let clipboard = FakeClipboard()

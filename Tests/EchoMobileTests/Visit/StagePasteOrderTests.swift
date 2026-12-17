@@ -22,12 +22,22 @@ final class StagePasteOrderTests {
     var types: [[String]] = []
     var text: String?
     var handed: [HandedItem] = []
+    var picture: Data?
     var count = 1
 
     func copy(text copied: String) {
       types = [["public.utf8-plain-text"]]
       text = copied
       handed = []
+      picture = nil
+      count += 1
+    }
+
+    func copy(picture png: Data) {
+      types = [["public.png"]]
+      text = nil
+      handed = []
+      picture = png
       count += 1
     }
 
@@ -35,6 +45,7 @@ final class StagePasteOrderTests {
       types = items.map(\.types)
       text = nil
       handed = items
+      picture = nil
       count += 1
     }
   }
@@ -71,7 +82,7 @@ final class StagePasteOrderTests {
       hasPicture: { false },
       putPicture: { _ in false },
       types: { board.types },
-      picture: { nil },
+      picture: { board.picture },
       handed: { board.handed }
     )
     let dialed = Mutex(links)
@@ -157,6 +168,53 @@ final class StagePasteOrderTests {
     await eventually { !stage.pane.input.controlling }
     stage.visit.send(.control)
     await eventually { stage.pane.input.controlling }
+  }
+
+  @Test("a key that takes the stage out of front as a picture's paste goes waits behind it, and the paste lands")
+  func outOfFrontAfterPaste() async throws {
+    for back in [true, false] {
+      let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      defer { close() }
+      let (stage, _) = try await controlled(over: [link], by: host)
+      let mac = PastingMac(host, holding: "old")
+      board.copy(picture: Data([1, 2, 3]))
+      stage.pane.input.paste()
+      await mac.took(1)
+      // A window of the system's in the stage's own scene takes the key for a moment, as a key the iPad answers does.
+      stage.pane.input.keyChanged(true, inFront: false, for: stage)
+      if back {
+        stage.pane.input.keyChanged(true, for: stage)
+      }
+      await settle()
+      try await mac.land(mac.taken[0])
+      await eventually { mac.pasted.all.count == 1 }
+      await settle()
+      #expect(mac.pasted.all == [HeldPicture.name], "back: \(back)")
+      #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled("Studio"), "back: \(back)")
+      // Out of front, the let go goes once the paste ended.
+      await eventually { mac.letGone == (back ? 0 : 1) }
+      #expect(mac.letGone == (back ? 0 : 1), "back: \(back)")
+      stage.visit.disconnect()
+    }
+  }
+
+  @Test("a picture's paste on its way goes on through a pause of a quiet link, and lands")
+  func pauseKeepsPaste() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await controlled(over: [link], by: host)
+    let mac = PastingMac(host, holding: "old")
+    board.copy(picture: Data([1, 2, 3]))
+    stage.pane.input.paste()
+    await mac.took(1)
+    clock.advance(by: .milliseconds(1_250))
+    await eventually { !stage.pane.input.controlling }
+    try await mac.land(mac.taken[0])
+    await eventually { mac.pasted.all.count == 1 }
+    await settle()
+    #expect(mac.pasted.all == [HeldPicture.name])
+    #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled("Studio"))
+    stage.visit.disconnect()
   }
 
   @Test("control given back and taken again while files go, the Mac never pastes them; once it says so, ⌘V sends them")

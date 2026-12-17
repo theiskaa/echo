@@ -108,6 +108,11 @@ final class PastingMac: Sendable {
     atOnce.record(true)
   }
 
+  /// How many let goes the Mac read.
+  var letGone: Int {
+    letGoes.all.count
+  }
+
   /// The transfers taken so far, in order.
   var taken: [Taken] {
     offered.all
