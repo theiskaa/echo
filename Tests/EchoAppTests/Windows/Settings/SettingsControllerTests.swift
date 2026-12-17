@@ -1,0 +1,82 @@
+import EchoFront
+import EchoFrontTestSupport
+import EchoUI
+import Testing
+
+@testable import EchoApp
+
+/// Where each thing the person does in Settings goes: the window's own state, the sheet that pairs an iPhone or iPad,
+/// or the app's choices, as Setup and the banner hand them on.
+@MainActor
+struct SettingsControllerTests {
+  private let preferences = Preferences(PreferenceStore.inMemory())
+  private let handler: SettingsHandler
+  private let settings: SettingsController
+
+  init() {
+    handler = SettingsHandler.bare(preferences)
+    settings = SettingsController.bare(handler)
+  }
+
+  @Test("the section, back and forward, the search, the sidebar and this Mac's editor are Settings' own")
+  func ownEvents() {
+    let choices = preferences.values
+    settings.send(.choose(.keyboard))
+    #expect(settings.session.section == .keyboard)
+    settings.send(.back)
+    #expect(settings.session.section == .sharing)
+    settings.send(.forward)
+    #expect(settings.session.section == .keyboard)
+    settings.send(.search("zoom"))
+    #expect(settings.session.query == "zoom")
+    settings.send(.toggleSidebar)
+    #expect(settings.session.sidebar == .hidden)
+    settings.send(.editThisMac)
+    settings.send(.editor(.name("Desk")))
+    #expect(settings.session.editing?.name == "Desk")
+    #expect(preferences.values == choices)
+    settings.send(.editor(.save))
+    #expect(settings.session.editing == nil)
+    #expect(preferences.looks.thisDevice.name == "Desk")
+  }
+
+  @Test("turning to another section keeps this Mac's name as it shows and lets a shortcut being recorded go")
+  func turnEnds() {
+    settings.send(.recordShortcut)
+    #expect(handler.shortcut.isRecording)
+    settings.send(.editThisMac)
+    settings.send(.editor(.name("Desk")))
+    settings.send(.choose(.macs))
+    #expect(!handler.shortcut.isRecording)
+    #expect(settings.session.editing == nil)
+    #expect(preferences.looks.thisDevice.name == "Desk")
+  }
+
+  @Test("the sheet's events go to the sheet that pairs an iPhone or iPad, and to nothing else")
+  func pairCodeEvents() {
+    let session = settings.session
+    settings.send(.showPairCode)
+    #expect(settings.pairCode?.session?.isShown == true)
+    settings.send(.allowScan)
+    settings.send(.denyScan)
+    #expect(settings.pairCode?.session?.isShown == true)
+    settings.send(.closePairCode)
+    #expect(settings.pairCode?.session?.isShown != true)
+    #expect(settings.session == session)
+  }
+
+  @Test("the app's choices go to the handler, as from Setup and the banner, and leave Settings' own state as it was")
+  func appEvents() {
+    let session = settings.session
+    let newMacsControl = preferences.newMacsControl
+    settings.send(.newMacsControl(!newMacsControl))
+    settings.send(.systemShortcuts(false))
+    settings.send(.zoomToType(true))
+    settings.send(.checksForUpdates(false))
+    #expect(preferences.newMacsControl != newMacsControl)
+    #expect(!preferences.systemShortcuts)
+    #expect(preferences.zoomsToType)
+    #expect(!preferences.checksForUpdates)
+    #expect(settings.session == session)
+  }
+}

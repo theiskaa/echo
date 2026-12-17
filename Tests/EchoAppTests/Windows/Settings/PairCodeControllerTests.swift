@@ -39,7 +39,7 @@ struct PairCodeControllerTests {
     #expect(failed?.trouble == .inPicture)
     #expect(failed?.code == nil)
     #expect(bench.invites == 0)
-    bench.controller.handle(.showPairCode)
+    bench.controller.ask()
     await bench.windowWaitedOn()
     #expect(bench.invites == 0)
     try bench.pictureLeavesOut([PairCodeBench.sheet])

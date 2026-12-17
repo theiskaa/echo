@@ -59,27 +59,25 @@ final class PairCodeController {
     self.changed = changed
   }
 
-  /// Does what the person asked of the sheet.
-  ///
-  /// - Parameter event: Show Code, Done, Allow or Don't Allow.
-  func handle(_ event: SettingsEvent) {
-    switch event {
-    case .showPairCode:
-      show(fromSheet: session?.isShown == true)
-    case .closePairCode:
-      close()
-    case .allowScan:
-      // The press is read while AppKit is still handling the click or key that ran the action, if one did.
-      guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
-        return
-      }
-      press.allow(request, from: origin)
-    case .denyScan:
-      if let request = sharing.asking() {
-        press.deny(request)
-      }
-    default:
-      break
+  /// The person asked for a code in Settings: on Sharing's row, or with the sheet's own button while the sheet is up,
+  /// the only place it can be asked then.
+  func ask() {
+    show(fromSheet: session?.isShown == true)
+  }
+
+  /// Allow, on the sheet, for the device that scanned a code and waits.
+  func allow() {
+    // The press is read while AppKit is still handling the click or key that ran the action, if one did.
+    guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
+      return
+    }
+    press.allow(request, from: origin)
+  }
+
+  /// Don't Allow, on the sheet, for the device that scanned a code and waits.
+  func deny() {
+    if let request = sharing.asking() {
+      press.deny(request)
     }
   }
 
