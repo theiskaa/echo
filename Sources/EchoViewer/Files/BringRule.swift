@@ -54,6 +54,6 @@ public enum BringRule {
     if asked {
       return .bring
     }
-    return alone.takes(offered.purpose) && offered.bytes <= most ? .bring : .ask
+    return alone.takes(offered) && offered.bytes <= most ? .bring : .ask
   }
 }

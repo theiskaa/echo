@@ -11,6 +11,11 @@ struct BringRuleTests {
     )
   }
 
+  // One copy of files, by the first item's name.
+  private static func file(_ name: String, items: UInt32 = 1, bytes: UInt64 = 1) throws -> FilesOffered {
+    try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: items, bytes: bytes, name: name))
+  }
+
   private static func choice(
     _ offered: FilesOffered,
     alone: BringAlone = .anything,
@@ -68,6 +73,20 @@ struct BringRuleTests {
     #expect(Self.choice(try Self.offered((32 << 20) + 1, picture: true), alone: .picture) == .ask)
     #expect(Self.choice(try Self.offered(1), alone: .picture) == .ask)
     #expect(Self.choice(try Self.offered(32 << 20), alone: .picture) == .ask)
+  }
+
+  @Test("a device that takes a picture alone brings one picture file up to 32 MiB, and asks before any other files")
+  func pictureFileAlone() throws {
+    for name in ["Screenshot.png", "photo.JPG", "IMG_0001.heic", "scan.tiff", "loop.gif", "web.webp"] {
+      #expect(Self.choice(try Self.file(name), alone: .picture) == .bring)
+    }
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: 32 << 20), alone: .picture) == .bring)
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: (32 << 20) + 1), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photo.jpg", items: 2), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: 0), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("report.pdf"), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("drawing.svg"), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photos"), alone: .picture) == .ask)
   }
 
   @Test("a device that takes a picture alone still leaves what came without a let go and never brings one too big")

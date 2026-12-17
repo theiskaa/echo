@@ -2,7 +2,8 @@ import EchoWire
 
 /// What comes from the other Mac by itself after a let go, up to ``BringRule/most``, as the device it comes to has room
 /// for it: a Mac takes files or a picture, as either goes on its clipboard and is pasted; an iPhone or iPad takes a
-/// picture alone, onto its clipboard, and asks before files, which want a place the person chooses.
+/// picture alone, onto its clipboard, one picture file as a picture (``PictureFile``), and asks before other files,
+/// which want a place the person chooses.
 public enum BringAlone: Equatable, Sendable {
   /// Files or a picture.
   case anything
@@ -15,14 +16,23 @@ public enum BringAlone: Equatable, Sendable {
     self == .anything
   }
 
-  /// Whether what the other Mac offers for `purpose` may come by itself.
+  /// Whether what the other Mac offers may come by itself.
   ///
-  /// - Parameter purpose: What the offer is for.
+  /// - Parameter offered: The offer.
   /// - Returns: Whether it may.
-  func takes(_ purpose: FilePurpose) -> Bool {
+  func takes(_ offered: FilesOffered) -> Bool {
     switch self {
     case .anything: true
-    case .picture: purpose == .pastedPicture
+    case .picture: offered.purpose == .pastedPicture || takesAsPicture(offered)
     }
+  }
+
+  /// Whether a copy of files comes here as the picture it holds, onto the clipboard, rather than as a file: one picture
+  /// file, on a device that keeps files in a folder of its own.
+  ///
+  /// - Parameter offered: The offer.
+  /// - Returns: Whether it does.
+  func takesAsPicture(_ offered: FilesOffered) -> Bool {
+    !putsFilesOnClipboard && PictureFile.isOne(offered)
   }
 }

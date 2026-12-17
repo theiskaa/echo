@@ -144,11 +144,16 @@ extension Fetches {
     _ wanted: FetchWanted,
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
-    let picture = offer.purpose == .pastedPicture
+    // A picture, or one picture file this device takes as one, is held in memory, never written where files arrive.
+    let picture: Bool
+    switch wanted.taken {
+    case .copied(let offered): picture = offer.purpose == .pastedPicture || bringing.alone.takesAsPicture(offered)
+    case .dragged: picture = false
+    }
     let room = picture ? nil : bringing.folder.room()
     let answer =
       switch wanted.taken {
-      case .copied(let offered): TakeGate.answer(to: offer, offered: offered, room: room)
+      case .copied(let offered): TakeGate.answer(to: offer, offered: offered, room: room, held: picture)
       case .dragged(let drag, _): TakeGate.answer(to: offer, dragged: drag, room: room)
       }
     let wanted = wanted.begun(with: offer)
@@ -204,7 +209,9 @@ extension Fetches {
   ) async -> FetchReport.Stage {
     switch (arrival, into) {
     case (.arrived(let roots), .memory(let held)):
-      return await land(picture: held.bytes, named: roots.first ?? offer.name, since: wanted.since, on: stream)
+      // A picture file came as it was saved: it goes on the clipboard as the PNG made of it.
+      let picture = offer.purpose == .pastedPicture ? held.bytes : PictureFile.png(held.bytes)
+      return await land(picture: picture, named: roots.first ?? offer.name, since: wanted.since, on: stream)
     case (.arrived(let roots), .folder(let store, let folder)):
       let files = roots.map { folder.appending(path: $0) }
       if case .dragged(let drag, let delivery) = wanted.taken {
@@ -269,16 +276,17 @@ extension Fetches {
     return .placed(placement)
   }
 
-  // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, the clipboard
-  // can't be written now, or it is no longer wanted there, when it has nowhere else to go; never kept. The other Mac is
-  // told it was cancelled, so it offers the copy again at the next let go.
+  // A picture whole, nil when a file that came as one holds none: on the clipboard as the PNG it must be, unless
+  // something was copied here since, the clipboard can't be written now, or it is no longer wanted there, when it has
+  // nowhere else to go; never kept. The other Mac is told it was cancelled, so it offers the copy again at the next let
+  // go.
   private func land(
-    picture: Data,
+    picture: Data?,
     named first: String,
     since: Int,
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
-    guard HeldPicture.isPNG(picture) else {
+    guard let picture, HeldPicture.isPNG(picture) else {
       try? await stream.send(.failed(.badEntry))
       return .ended(.failed(.badEntry))
     }
