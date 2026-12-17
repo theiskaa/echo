@@ -91,10 +91,10 @@ struct MobileControllerScanTests {
   func asksOnTheTap() async throws {
     let (controller, _) = try await window(camera: .test(.notAsked, answer: .allowed))
     #expect(controller.state.scan == nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
-    #expect(controller.cameraRuns)
+    #expect(controller.scan.cameraRuns)
   }
 
   @Test("a sheet put away while the person is still asked about the camera doesn't go up once they answer")
@@ -121,6 +121,32 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan == nil)
   }
 
+  @Test("a sheet put away and asked for again while the person is still asked goes up only for the newer ask")
+  func askedAgainWhileAsked() async throws {
+    let waiting = Mutex<[CheckedContinuation<Void, Never>]>([])
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { true },
+      access: { .notAsked },
+      ask: {
+        await withCheckedContinuation { answer in
+          waiting.withLock { $0.append(answer) }
+        }
+      }
+    )
+    let (controller, _) = try await window(camera: camera)
+    controller.send(.scan(.open))
+    await eventually { waiting.withLock { $0.count } == 1 }
+    controller.send(.scan(.cancel))
+    controller.send(.scan(.open))
+    await eventually { waiting.withLock { $0.count } == 2 }
+    waiting.withLock { $0[0].resume() }
+    await settle()
+    #expect(controller.state.scan == nil)
+    waiting.withLock { $0[1].resume() }
+    await eventually { controller.state.scan != nil }
+  }
+
   @Test("a sheet put away before the person is asked about the camera never asks")
   func putAwayBeforeAsked() async throws {
     let asked = Recorder<Bool>()
@@ -145,7 +171,7 @@ struct MobileControllerScanTests {
     await eventually { controller.state.scan != nil }
     #expect(controller.state.scan?.camera == false)
     #expect(scanNote(controller) == MobileWords.cameraDenied)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
   }
 
   // What stands in the camera's place in the sheet for adding a Mac, if anything does.
@@ -198,13 +224,13 @@ struct MobileControllerScanTests {
     await eventually { controller.state.scan != nil }
     controller.send(.scan(.failed))
     #expect(controller.state.scan?.camera == false)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     #expect(scanNote(controller) == MobileWords.cameraUnavailable)
     controller.enter(.inactive)
     controller.enter(.active)
     #expect(scanNote(controller) == nil)
     #expect(controller.state.scan?.camera == true)
-    #expect(controller.cameraRuns)
+    #expect(controller.scan.cameraRuns)
   }
 
   @Test("a read that isn't an Echo code dials nothing, says so for a moment, and leaves the scanner open")
@@ -212,7 +238,7 @@ struct MobileControllerScanTests {
     let (controller, _) = try await scanning()
     controller.send(read("https://echotail.net/pair"))
     #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
-    #expect(controller.cameraRuns)
+    #expect(controller.scan.cameraRuns)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.scanNote)
     await eventually { controller.state.scan?.under == .aim(MobileWords.scanAim(.iPhone)) }
@@ -256,17 +282,17 @@ struct MobileControllerScanTests {
     let (controller, _) = try await scanning()
     for phase in [ScenePhase.inactive, .background] {
       controller.enter(phase)
-      #expect(!controller.cameraRuns)
+      #expect(!controller.scan.cameraRuns)
       controller.enter(.active)
-      #expect(controller.cameraRuns)
+      #expect(controller.scan.cameraRuns)
     }
     controller.send(.scan(.cancel))
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     #expect(controller.state.scan == nil)
     controller.send(.scan(.open))
-    await eventually { controller.cameraRuns }
+    await eventually { controller.scan.cameraRuns }
     controller.send(read(Invite.sample(for: studioKey).text))
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     #expect(controller.state.scan?.wait != nil)
   }
 
@@ -282,7 +308,7 @@ struct MobileControllerScanTests {
     #expect(controller.state.stage == .ground)
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
   }
 
   @Test("Type Your Mac's Name under the camera asks for the name's field each time it is chosen, until the sheet goes")
@@ -315,7 +341,7 @@ struct MobileControllerScanTests {
     #expect(sheet.page.typed == "studio.example")
     #expect(sheet.page.canPairTyped)
     #expect(sheet.page.link != nil)
-    #expect(controller.cameraRuns)
+    #expect(controller.scan.cameraRuns)
   }
 
   @Test("with the camera denied the sheet still opens, saying why in the camera's place, with Open Settings")
@@ -327,7 +353,7 @@ struct MobileControllerScanTests {
     #expect(!sheet.camera)
     #expect(sheet.page.scan?.note != nil)
     #expect(sheet.page.scan?.openSettings != nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
   }
 
   @Test("a Mac typed in the sheet puts it away for the visit, whose page shows the code, and its Cancel lands home")
@@ -338,7 +364,7 @@ struct MobileControllerScanTests {
     controller.send(.typed("studio.example"))
     controller.send(.pairTyped)
     #expect(controller.state.scan == nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     #expect(controller.state.front == .page)
     #expect(controller.state.selected == .add)
     controller.send(.main(.viewer(.leave)))
@@ -386,7 +412,7 @@ struct MobileControllerScanTests {
     let (controller, _) = try await scanning()
     controller.send(event)
     #expect(controller.state.scan == nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     #expect(controller.state.settings != nil || controller.state.gestures != nil)
   }
 

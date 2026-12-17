@@ -234,7 +234,7 @@ struct MobileControllerGlanceTests {
     await eventually { controller.state.scan != nil }
     controller.glance(.mac(choiceID: id(studio)))
     #expect(controller.state.scan == nil)
-    #expect(!controller.cameraRuns)
+    #expect(!controller.scan.cameraRuns)
     await dialled(["Studio.local"])
     controller.send(.main(.viewer(.leave)))
     controller.send(.openSettings)

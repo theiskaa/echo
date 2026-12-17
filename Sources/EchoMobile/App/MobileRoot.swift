@@ -154,7 +154,7 @@ struct MobileRoot: View {
 
     // The device's camera, which runs as the controller says, and tells it each code read and when it can't scan.
     private func liveCamera(of controller: MobileController) -> some View {
-      ScanCameraView(runs: controller.cameraRuns) {
+      ScanCameraView(runs: controller.scan.cameraRuns) {
         controller.send(.scan(.read(CodeText($0))))
       } failed: {
         controller.send(.scan(.failed))

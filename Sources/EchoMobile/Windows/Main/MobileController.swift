@@ -21,10 +21,8 @@ import SwiftUI
 /// keys row hides (``KeyRowShown``); so does Help › Gestures. A tap on the picture under the list puts the list away.
 /// The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by itself
 /// once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the keys row
-/// stays in its place, dimmed. Adding a Mac asks for the camera the first time and opens the sheet for adding one,
-/// which is up, its camera running, only as ``ScanSheetRule`` says; what the camera reads means what
-/// ``ScanRule`` says, and a code that is taken opens its Mac carrying the code, where the person scanned. Nothing of
-/// a code is logged.
+/// stays in its place, dimmed. Adding a Mac opens the sheet for adding one (``ScanController``), and a code it takes
+/// opens its Mac carrying the code, where the person scanned. Nothing of a code is logged.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -68,23 +66,13 @@ final class MobileController {
   // The serial of the visit the person last stepped aside from to another page, which shows in its place while the
   // choice is not its row.
   private var aside: Int?
-  // Whether the scan sheet is up and its camera runs.
-  private var scanSheet = ScanSheetRule()
-  // Whether Echo may use the camera, as the system last said; nil where the device can't scan.
-  private var cameraAccess: CameraAccess?
-  // The last read that wasn't a code to act on, while the scan sheet says so.
-  private var refused: ScanRead?
-  // What the Mac just scanned is called, which the sheet says while it waits on it.
-  private var scanned: String?
-  // Whether the sheet opened at its full height, the other ways in sight.
-  private var opensLarge = false
-  // How many times the person chose, in the scan sheet up now, to type a Mac's name rather than scan.
-  private var nameAsks = 0
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
   /// The stage's visits, while this device's key could be read.
   let stage: StageController?
+  /// The sheet for adding a Mac and its camera.
+  let scan: ScanController
   /// Settings' recorder for the control shortcut.
   let recorder: MobileShortcutRecorder
   @ObservationIgnored private let device: Result<ThisDevice, LinkError>
@@ -109,7 +97,6 @@ final class MobileController {
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
   // visit's.
   @ObservationIgnored private var visited: String?
-  @ObservationIgnored private let camera: ScanCamera
   @ObservationIgnored let clock: any Clock<Duration>
   // The date and time now, which when a Mac was last opened and when a visit was left are read against.
   @ObservationIgnored private let now: @MainActor @Sendable () -> Date
@@ -117,14 +104,7 @@ final class MobileController {
     // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
     // time the paired Macs were read, where it came before they were.
     @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
-    // How long a read waits before its dial: nothing, unless the build was launched to hold it.
-    @ObservationIgnored private let scanHold: Duration
   #endif
-  // Takes away what the scan sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
-  @ObservationIgnored private var noting: Task<Void, Never>?
-  // The wait for the person's answer about the camera before the sheet for adding a Mac goes up, cancelled as the sheet
-  // is put away or asked for again.
-  @ObservationIgnored private var askingCamera: Task<Void, Never>?
   // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
   @ObservationIgnored private var began = LeaveLanding.home
   @ObservationIgnored private(set) var letIn = false
@@ -153,19 +133,16 @@ final class MobileController {
     playsHaptics = seams.playsHaptics()
     openSettings = seams.openSettings
     version = seams.version
-    camera = seams.camera
     clock = seams.clock
     now = seams.now
     haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in
       playsHaptics
     }
-    #if DEBUG
-      scanHold = seams.scanHold
-    #endif
-    cameraAccess = seams.camera.isSupported() ? seams.camera.access() : nil
+    scan = ScanController(seams: seams, haptics: haptics)
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisDevice) = device else {
       stage = nil
+      scan.accepted = { [weak self] in self?.open($0, of: $1) }
       return
     }
     // The stage is made before this controller is whole, so what it calls finds the controller once it is.
@@ -189,6 +166,7 @@ final class MobileController {
       heardTailnet: { owner?.lookAgain() }
     )
     owner = self
+    scan.accepted = { owner?.open($0, of: $1) }
     // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
     stage?.pane.events.palette = { owner?.openPalette(typing: true) }
     follow { [weak self] in
@@ -224,7 +202,7 @@ final class MobileController {
     }
     // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
     follow { [weak self] in
-      MobilePresenter.scanNote(self?.refused)
+      MobilePresenter.scanNote(self?.scan.facts.refused)
     } apply: { note in
       if let note {
         AccessibilityNotification.Announcement(note)
@@ -251,7 +229,7 @@ final class MobileController {
     follow { [weak self] in
       self?.visit?.shown.map { ScanVisit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
     } apply: { [weak self] visit in
-      self?.scanSheet.visit(visit)
+      self?.scan.wait(on: visit)
     }
     // The card's still of the visit's picture is made, kept or let go as the home's rule says.
     follow { [weak self] in
@@ -271,12 +249,6 @@ final class MobileController {
 
   isolated deinit {
     keyboards?.cancel()
-    noting?.cancel()
-  }
-
-  /// Whether the scan sheet's camera runs now.
-  var cameraRuns: Bool {
-    scanSheet.cameraRuns
   }
 
   /// A hardware keyboard was attached, or the last one went, as GameController or Echo's own keyboard tells
@@ -332,15 +304,7 @@ final class MobileController {
         aside: aside,
         editing: settings.editing,
         typed: typed,
-        scan: ScanFacts(
-          camera: cameraAccess,
-          isUp: scanSheet.isUp,
-          showsCamera: scanSheet.showsCamera,
-          opensLarge: opensLarge,
-          nameAsks: nameAsks,
-          refused: refused,
-          waitsFor: scanSheet.waits ? scanned : nil
-        ),
+        scan: scan.facts,
         front: front,
         columns: columns
       ),
@@ -423,11 +387,7 @@ final class MobileController {
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
     inBackground = phase == .background
-    scanSheet.scene(active: isActive)
-    if isActive {
-      readCamera()
-      scanSheet.camera(cameraAccess == .allowed)
-    }
+    scan.scene(active: isActive)
     stage?.enter(phase)
     if phase == .background {
       search.stop()
@@ -484,7 +444,7 @@ final class MobileController {
           select(choiceID: choiceID)
         }
       }
-      closeScan()
+      scan.close()
       closeSettings()
       gesturesOpen = false
       _ = stage?.takeLeft(now: now())
@@ -507,7 +467,7 @@ final class MobileController {
   /// - Parameter event: What they did.
   func send(_ event: MobileEvent) {
     if ScanSheetRule.givesWay(to: event) {
-      closeScan()
+      scan.close()
     }
     switch event {
     case .main(.select(.add)):
@@ -523,7 +483,7 @@ final class MobileController {
       stage?.pane.ask(scale)
     case .main(.viewer(.scanAgain)):
       send(.main(.viewer(.leave)))
-      scan()
+      scan.open()
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()
@@ -677,142 +637,30 @@ final class MobileController {
     case .pairTyped:
       pairTyped()
     case .scan(.open):
-      scan()
+      scan.open()
     case .scan(.read(let code)):
-      read(code.text)
+      scan.read(code.text, paired: search.directory.paired)
     case .scan(.cancel):
       // Cancel while the sheet waits on the Mac just scanned withdraws the request, as the visit's own Cancel does:
       // only of a visit a scan began that its Mac hasn't let in.
-      if scanSheet.waits, let shown = visit?.shown, shown.scanned, !shown.letIn {
+      if scan.waits, let shown = visit?.shown, shown.scanned, !shown.letIn {
         send(.main(.viewer(.leave)))
       }
-      closeScan()
+      scan.close()
     case .scan(.failed):
-      cameraAccess = .unavailable
-      scanSheet.camera(false)
+      scan.failed()
     case .scan(.otherWays):
       addMac(large: true)
     case .scan(.typeName):
-      if scanSheet.isUp {
-        nameAsks += 1
-      }
+      scan.typeName()
     }
-  }
-
-  // The scan sheet comes down with nothing read, and what it said of the last read goes with it.
-  private func closeScan() {
-    askingCamera?.cancel()
-    noting?.cancel()
-    refused = nil
-    scanned = nil
-    opensLarge = false
-    nameAsks = 0
-    scanSheet.close()
   }
 
   // Adding a Mac, in its sheet: one look begins, after any look under way ends, so a Mac that turned sharing on since
   // the last one is found nearby, and the sheet goes up, at its full height where `large` says so.
   private func addMac(large: Bool = false) {
     lookForMacs(asked: true, afresh: true)
-    opensLarge = large
-    scan()
-  }
-
-  // Whether Echo may use the camera, as the system says now, kept only when it changed. An allowed camera whose
-  // scanner can't start counts as one that can't scan, so Scan Code isn't offered only to fail.
-  private func readCamera() {
-    guard cameraAccess != nil else {
-      return
-    }
-    let access = camera.access()
-    let now = access == .allowed && !camera.isAvailable() ? .unavailable : access
-    if cameraAccess != now {
-      cameraAccess = now
-    }
-  }
-
-  // The sheet for adding a Mac goes up: the person is asked for the camera the first time, and the sheet scans if the
-  // scanner can start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and
-  // still can't scan. A device with no camera has the sheet without one at once.
-  private func scan() {
-    nameAsks = 0
-    askingCamera?.cancel()
-    guard cameraAccess != nil else {
-      scanSheet.open(camera: false)
-      return
-    }
-    // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet, unless it was
-    // put away or asked for again meanwhile.
-    askingCamera = Task { [weak self, camera] in
-      if !Task.isCancelled, camera.access() == .notAsked {
-        await camera.ask()
-      }
-      guard let self, !Task.isCancelled else {
-        return
-      }
-      readCamera()
-      if cameraAccess == .allowed, !camera.isAvailable() {
-        cameraAccess = .unavailable
-      }
-      scanSheet.open(camera: cameraAccess == .allowed)
-    }
-  }
-
-  // The camera read a code while it ran: one read as the sheet is down, the scene isn't active or the person chose to
-  // type the Mac's name counts for nothing. One that isn't a code to act on is said under the camera, a newer Echo's
-  // until the next read and anything else for a moment, and nothing is opened for it. One that is stops the camera, is
-  // felt and said, and opens its Mac, the sheet staying up to wait on it.
-  private func read(_ text: String) {
-    guard scanSheet.cameraRuns, nameAsks == 0 else {
-      return
-    }
-    let read = ScanRule.read(text, paired: search.directory.paired)
-    scanSheet.read(read)
-    noting?.cancel()
-    refused = read.opensVisit ? nil : read
-    switch read {
-    case .notEcho:
-      // Unstructured: takes the note away after its moment; cancelled as another read comes or the sheet goes.
-      noting = Task { [weak self, clock] in
-        if (try? await clock.sleep(for: Motion.scanNote)) != nil {
-          self?.refused = nil
-        }
-      }
-    case .newer:
-      break
-    case .open(let mac, let invite):
-      take(invite, of: mac)
-    case .pair(let invite):
-      take(invite, of: nil)
-    }
-  }
-
-  // A code was read and taken: it is felt and said, and its Mac opens.
-  private func take(_ invite: Invite, of mac: PairedMac?) {
-    haptics.feel(.scanRead)
-    let name = name(invite, of: mac)
-    scanned = name
-    AccessibilityNotification.Announcement(MobileWords.scanned(name))
-      .post()
-    #if DEBUG
-      if scanHold > .zero {
-        // Unstructured: a debug launch holds the dial this long after the read, so a code can run out with one
-        // camera.
-        Task { [clock, scanHold] in
-          try? await clock.sleep(for: scanHold)
-          if scanSheet.waits {
-            open(invite, of: mac)
-          }
-        }
-        return
-      }
-    #endif
-    open(invite, of: mac)
-  }
-
-  // What a Mac just scanned is called: as the person knows a paired Mac, else as its code names it.
-  private func name(_ invite: Invite, of mac: PairedMac?) -> String {
-    mac?.name ?? (invite.name.isEmpty ? MobileWords.yourMac : invite.name)
+    scan.open(large: large)
   }
 
   // Opens the Mac a code is for, carrying the code. A paired Mac opens as Open opens it, its row chosen, expecting the
@@ -831,14 +679,14 @@ final class MobileController {
     aside = nil
     let dialled = invite.host ?? address
     let began = begins(at: .home) {
-      visit?.connect(to: dialled, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
+      visit?.connect(to: dialled, called: ScanController.name(invite, of: mac), expecting: mac?.key, invite: invite)
     }
     // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
     // visited shows that visit, and the sheet comes down.
     if began, let shown = visit?.shown, shown.scanned {
-      scanSheet.visit(ScanVisit(scanned: true, letIn: shown.letIn, ended: shown.ended))
+      scan.wait(on: ScanVisit(scanned: true, letIn: shown.letIn, ended: shown.ended))
     } else {
-      closeScan()
+      scan.close()
     }
   }
 
@@ -1031,8 +879,8 @@ final class MobileController {
     }
     // A Mac paired in the sheet for adding one comes back to the home, which the sheet stood over; the sheet gives way
     // to the visit, whose page shows the code to compare.
-    let place: LeaveLanding = front == .list || scanSheet.isUp ? .home : .page
-    closeScan()
+    let place: LeaveLanding = front == .list || scan.isUp ? .home : .page
+    scan.close()
     open(mac, from: place)
   }
 
@@ -1069,7 +917,7 @@ final class MobileController {
     let listed = directory.listed.first { $0.choiceID == choiceID || $0.id == address }
     chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
-    closeScan()
+    scan.close()
     aside = nil
     begins(at: .home) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
@@ -1394,7 +1242,7 @@ final class MobileController {
   func pictureCovered(in listed: [ListedMac], palette counts: Bool = true) -> Bool {
     let aside = steppedAside(in: listed)
     return listCoversPicture(steppedAside: aside) || front == .list || aside || settings.isOpen || gesturesOpen
-      || scanSheet.isUp || (counts && palette.holds)
+      || scan.isUp || (counts && palette.holds)
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
@@ -1422,7 +1270,7 @@ final class MobileController {
     return HomeLive(
       cardInSight: cardInSight,
       sceneActive: isActive,
-      covered: settings.isOpen || gesturesOpen || scanSheet.isUp,
+      covered: settings.isOpen || gesturesOpen || scan.isUp,
       picture: chrome.flatMap(HomeLive.picture),
       saving: chrome?.saving != nil
     )
