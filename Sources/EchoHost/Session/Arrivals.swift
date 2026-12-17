@@ -12,8 +12,9 @@ struct Arrivals {
   /// How a stream of files arriving begins: with an offer, or resuming a drop.
   enum Opening: Sendable {
     /// Files offered, from their start. A paste goes only while input never stopped, the viewer never let go and the
-    /// screen never locked since its offer came: `since` holds the gate's turns and the locks posting knew of then.
-    case offer(FileOffer, since: (turns: Int, locks: Int) = (0, 0))
+    /// screen never locked since its offer came: `since` holds the gate's turns and the locks posting knew of then; nil
+    /// when it came while it couldn't go, as the screen was locked or the viewer couldn't control this Mac.
+    case offer(FileOffer, since: (turns: Int, locks: Int)? = (0, 0))
     /// A drop the link cut, taken up.
     case resume(FileResume)
   }
@@ -58,7 +59,7 @@ struct Arrivals {
   // is handed over or ending, asked as the keeper begins it, so what is held stays as it is for the next.
   private func begin(
     _ offer: FileOffer,
-    since: (turns: Int, locks: Int),
+    since: (turns: Int, locks: Int)?,
     on stream: SideStream<FileMessage>
   ) async {
     guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.drops) }) else {
@@ -72,7 +73,7 @@ struct Arrivals {
 
   private func take(
     _ offer: FileOffer,
-    since: (turns: Int, locks: Int),
+    since: (turns: Int, locks: Int)?,
     on stream: SideStream<FileMessage>
   ) async -> HeldDrop? {
     // A picture is held in memory: no folder is made for it, and the disk's room isn't its limit.
@@ -86,6 +87,13 @@ struct Arrivals {
     case .dropped:
       return await drop(offer, on: stream)
     case .pastedFiles, .pastedPicture:
+      // One offered while it couldn't go never goes, though it may by now: a lock or a loss of control it came in ends
+      // as one that came after it does.
+      guard let since else {
+        Log.files.notice("A paste was refused: it came while it couldn't go")
+        try? await stream.send(.failed(.cancelled))
+        return nil
+      }
       await paste(offer, since: since, on: stream)
       return nil
     // Turned away at the door: what is dragged out of the picture goes only from this Mac.

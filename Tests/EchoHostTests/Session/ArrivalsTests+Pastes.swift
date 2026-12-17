@@ -80,6 +80,31 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 
+  @Test("a paste offered while the screen was locked never goes, though it is unlocked by the time it would")
+  func pasteOfferedLocked() async throws {
+    let hands = FakeHands()
+    hands.pastesHeld.withLock { $0.on = true }
+    let ended = Mutex(false)
+    // Unstructured: the screen unlocks while the paste waits for its turn, if it ever waits.
+    let unlocking = Task {
+      await eventually { hands.waitingPastes == 1 || ended.withLock { $0 } }
+      hands.lockState.withLock { $0.locked = false }
+      hands.letPastes()
+    }
+    let end = try await drop(
+      ["/d/report.pdf"],
+      from: Self.tree().source,
+      as: .pastedFiles,
+      hands: hands,
+      landing: FakeLanding(),
+      before: { _ in hands.lockState.withLock { $0 = (true, 1) } }
+    )
+    ended.withLock { $0 = true }
+    await unlocking.value
+    #expect(end == .failed(.cancelled))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
   @Test("a pasted picture goes onto the clipboard from memory: nothing is written, and the banner stays as it was")
   func pastedPicture() async throws {
     let hands = FakeHands()
