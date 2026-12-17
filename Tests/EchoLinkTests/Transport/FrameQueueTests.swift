@@ -1,6 +1,8 @@
-import EchoLink
+import EchoTestSupport
 import Synchronization
 import Testing
+
+@testable import EchoLink
 
 @Suite(.timeLimit(.minutes(1)))
 struct FrameQueueTests {
@@ -26,10 +28,11 @@ struct FrameQueueTests {
       var frames = queue.makeAsyncIterator()
       return await frames.next()
     }
-    await Task.yield()
+    await eventually { queue.readerWaits }
     queue.put(7)
     #expect(await reader.value == 7)
     #expect(queue.count == 0)
+    #expect(!queue.readerWaits)
   }
 
   @Test("a frame counts as outstanding until the reader comes back for the next, which tells it was passed on")
@@ -63,15 +66,19 @@ struct FrameQueueTests {
     #expect(await frames.next() == nil)
   }
 
-  @Test("a reader whose task is cancelled while it waits hears the end")
+  @Test("a reader whose task is cancelled while it waits hears the end, and no frame after goes to it")
   func cancelled() async {
     let queue = FrameQueue<Int>(startsAfresh: { _ in false })
     let reader = Task {
       var frames = queue.makeAsyncIterator()
       return await frames.next()
     }
+    await eventually { queue.readerWaits }
     reader.cancel()
     #expect(await reader.value == nil)
+    #expect(!queue.readerWaits)
+    queue.put(1)
+    #expect(queue.count == 1)
   }
 
   @Test("a reader whose task is cancelled hears the end though frames wait, rather than reading them")

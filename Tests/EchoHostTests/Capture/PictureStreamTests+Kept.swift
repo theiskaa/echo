@@ -16,7 +16,7 @@ extension Picture {
 extension PictureStreamTests {
   @Test("a start the last session began that ends after the picture was kept leaves the next session a key frame")
   func startEndsAfterKept() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let last = picture.attach()
     var frames = last.frames.makeAsyncIterator()
     streams.hold(.list)
@@ -45,11 +45,11 @@ extension PictureStreamTests {
     "a viewport the last session showed that comes once the picture was kept starts nothing, and the next session's first frame is a key frame"
   )
   func lateViewportAfterKept() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let last = picture.attach()
     var frames = last.frames.makeAsyncIterator()
     _ = try await picture.start(for: viewport)
-    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     await picture.hold()
     let late = await Result { () async throws(HostError) in try await picture.start(for: viewport, by: last.number) }
     try #require(late == .failure(.captureFailed))
@@ -66,11 +66,11 @@ extension PictureStreamTests {
     "a viewport the last session showed that comes once the next session attached starts nothing, and the next one starts on the same stream"
   )
   func lateViewportAfterNextAttached() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let last = picture.attach()
     var frames = last.frames.makeAsyncIterator()
     _ = try await picture.start(for: viewport)
-    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     await picture.hold()
     let ends = picture.attach()
     var next = ends.frames.makeAsyncIterator()
@@ -86,7 +86,7 @@ extension PictureStreamTests {
 
   @Test("each session attached is numbered after the one before, so no number is ever the same as one that went")
   func attachmentsNumbered() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let numbers = [1, 2, 3, 4].map { _ in picture.attach().number }
     #expect(numbers == numbers.sorted())
     #expect(Set(numbers).count == numbers.count)
@@ -95,7 +95,7 @@ extension PictureStreamTests {
 
   @Test("a cap heard through a session whose frames are gone never holds back a later one, whatever took their place")
   func capFromAGoneSession() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let gone = picture.attach().number
     _ = try await picture.start(for: viewport)
     await picture.hold()
@@ -110,7 +110,7 @@ extension PictureStreamTests {
 
   @Test("a cap the last session heard, dealt with after the picture was kept, never holds back the next session")
   func capAfterKept() async throws {
-    let picture = picture()
+    let picture = streams.picture(hiding: hidden)
     let last = picture.attach()
     _ = try await picture.start(for: viewport)
     await picture.hold()

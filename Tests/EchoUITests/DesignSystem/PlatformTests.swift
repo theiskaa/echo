@@ -3,8 +3,12 @@ import Testing
 @testable import EchoUI
 
 struct PlatformTests {
-  @Test("on a Mac a token takes the Mac's value")
-  func macValue() {
-    #expect(Platform.pick(mac: "the Mac's", mobile: "iOS's") == "the Mac's")
+  @Test("a token takes the Mac's value on a Mac, and the other on an iPad or a phone")
+  func platformValue() {
+    #if os(macOS)
+      #expect(Platform.pick(mac: "the Mac's", mobile: "iOS's") == "the Mac's")
+    #else
+      #expect(Platform.pick(mac: "the Mac's", mobile: "iOS's") == "iOS's")
+    #endif
   }
 }

@@ -20,17 +20,28 @@ extension Capturing {
     pointHeight: 1117
   )
 
-  /// A still screen that lists these displays.
+  /// A still screen that lists these displays, sends what is put on `frames`, starts as `start` says, and tells
+  /// `acknowledged` of each frame the viewer acknowledged.
   ///
-  /// - Parameter listing: The displays.
+  /// - Parameters:
+  ///   - listing: The displays.
+  ///   - frames: What it sends; nothing unless a test puts it there.
+  ///   - start: Starts a picture for a viewport; at once, at its size, unless said.
+  ///   - acknowledged: Told of each frame the viewer acknowledged.
   /// - Returns: The screen.
-  static func still(listing: [DisplayInfo]) -> Capturing {
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
+  static func still(
+    listing: [DisplayInfo] = [],
+    frames: FrameQueue<EncodedFrame> = FrameQueue(startsAfresh: { _ in false }),
+    start: @escaping @Sendable (Viewport) async throws(HostError) -> StreamStarted = {
+      StreamStarted(generation: 1, display: $0.display, width: $0.width, height: $0.height)
+    },
+    acknowledged: @escaping @Sendable (FrameAck, UInt64) -> Void = { _, _ in }
+  ) -> Capturing {
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     return Capturing(
       displays: { Displays(firstOf: listing) },
-      start: { StreamStarted(generation: 1, display: $0.display, width: $0.width, height: $0.height) },
-      acknowledged: { _, _ in },
+      start: start,
+      acknowledged: acknowledged,
       probed: { _, _, _ in },
       dropped: { _ in },
       blocked: { _ in },

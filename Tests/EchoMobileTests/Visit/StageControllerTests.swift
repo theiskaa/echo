@@ -212,7 +212,7 @@ struct StageControllerTests {
     let heard = try await controlling(stage, at: host)
     stage.enter(.inactive)
     stage.enter(.background)
-    #expect(await letGos(heard, untilDrained: stage) == 1)
+    #expect(await letGos(heard, untilDrained: stage, least: 1) == 1)
   }
 
   @Test(
@@ -227,7 +227,7 @@ struct StageControllerTests {
     let heard = try await controlling(stage, at: host)
     stage.visit.disconnect()
     stage.enter(.inactive)
-    #expect(await letGos(heard, untilDrained: stage) == 1)
+    #expect(await letGos(heard, untilDrained: stage, least: 1) == 1)
   }
 
   @Test(
@@ -880,9 +880,17 @@ struct StageControllerTests {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { closeFirst() }
     let script = SignalScript()
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
-      first
+    let dials = Recorder<Int>()
+    let dial: ViewerSession.Dial = { _, name, _, _, limit throws(LinkError) in
+      dials.record(1)
+      guard dials.all.count == 1 else {
+        // Nobody answers the other Mac's dial, until its visit gives it up.
+        try? await ManualClock.never(limit)
+        throw .unreachable(name)
+      }
+      return first
     }
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals, dial: dial)
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
@@ -957,7 +965,7 @@ struct StageControllerTests {
 
   // Studio's picture on the stage, controlled, with its window key; what Studio hears on its input from then on is
   // kept.
-  private func controlling(_ stage: StageController, at host: Link) async throws -> Recorder<InputMessage> {
+  private func controlling(_ stage: StageController, at host: Link) async throws -> Heard {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     try await host.showPicture()
@@ -969,26 +977,40 @@ struct StageControllerTests {
     return heard
   }
 
+  // What Studio hears on its input, kept as it comes, and when the input ended with the link.
+  private struct Heard {
+    let messages = Recorder<InputMessage>()
+    let ended = Release()
+
+    var all: [InputMessage] {
+      messages.all
+    }
+  }
+
   // What Studio hears on its input, kept as it comes.
-  private static func listen(_ host: Link) -> Recorder<InputMessage> {
-    let heard = Recorder<InputMessage>()
-    // Unstructured: reads until the link closes or the test ends.
+  private static func listen(_ host: Link) -> Heard {
+    let heard = Heard()
+    // Unstructured: reads until the link closes, then says so.
     Task {
       while let message = try? await host.input.receive() {
-        heard.record(message)
+        heard.messages.record(message)
       }
+      heard.ended.open()
     }
     return heard
   }
 
   // The let goes Studio heard once every visit left has drained, its last session ended, the stage's clock moved on
-  // until they have.
-  private func letGos(_ heard: Recorder<InputMessage>, untilDrained stage: StageController) async -> Int {
+  // until they have, and Studio read its input to the link's end. The clock moves only once the `least` let goes
+  // expected came: one sent as a visit is paused or left goes while its session lingers, which moving the clock at
+  // once would cut short.
+  private func letGos(_ heard: Heard, untilDrained stage: StageController, least: Int = 0) async -> Int {
+    await eventually { heard.all.filter(\.isLetGo).count >= least }
     await eventually {
       clock.advance(by: .seconds(1))
       return stage.visit.drainingVisits == 0
     }
-    await settle()
+    await heard.ended.wait()
     return heard.all.filter(\.isLetGo).count
   }
 

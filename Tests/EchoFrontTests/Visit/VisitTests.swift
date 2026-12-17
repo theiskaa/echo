@@ -660,7 +660,12 @@ struct VisitTests {
   func pausedSessionUnheard() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
-    let (_, visit) = try await studioOpen(mac, dials: [.success(link)])
+    // Let in without a task answering, so only the test reads what the session says.
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    await eventually { visit.shown?.letIn == true }
     let drained = visit.pause()
     // The session still runs as it drains: it hears the notice, then answers the probe after it.
     try await mac.control.send(.notice(.locked))

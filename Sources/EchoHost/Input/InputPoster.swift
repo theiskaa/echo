@@ -55,6 +55,9 @@ actor InputPoster {
   private var aim: (x: UInt16, y: UInt16)?
   private var remainder: (x: Double, y: Double) = (0, 0)
   private var scrolls = ScrollSequences()
+  #if DEBUG
+    private var scrollTimes = ScrollTimes()
+  #endif
   // How many primary presses were taken off the queue, and the one posted and still held, with its place in the queue.
   private var presses = 0
   private let pressing = Mutex<(press: HeldPress, ticket: WaitingRepeats.Ticket)?>(nil)
@@ -245,8 +248,8 @@ actor InputPoster {
     }
   }
 
-  /// Every key waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted, even
-  /// while something slow ahead of it, as a drop, still holds the queue.
+  /// Everything waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted,
+  /// even while something slow ahead of it, as a drop, still holds the queue.
   nonisolated func cut() {
     waiting.withLock { $0.cut() }
   }
@@ -569,7 +572,7 @@ actor InputPoster {
       }
       event = InputEvents.scroll(scroll, at: point, modifiers: state.modifiers, remainder: &remainder, source: source)
       if event != nil {
-        measured(scrolls.posted(scroll, at: elapsed()))
+        posted(scroll)
       }
     case .text(let text):
       // The key it may become goes down and up at once, so nothing of it is noted as held.
@@ -603,10 +606,12 @@ actor InputPoster {
     }
   }
 
-  // A debug build logs what its sequences of scrolls did, so a trial's can be read afterwards.
-  private func measured(_ lines: [String]) {
+  // A scroll was posted: what is open changes, and a debug build logs what its sequences of scrolls did, so a trial's
+  // can be read afterwards.
+  private func posted(_ scroll: Scroll) {
+    scrolls.posted(scroll)
     #if DEBUG
-      for line in lines {
+      for line in scrollTimes.posted(scroll, at: elapsed()) {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }
     #endif
@@ -619,11 +624,14 @@ actor InputPoster {
       for scroll in scrolls.closing {
         if let event = InputEvents.scroll(scroll, at: point, modifiers: [], remainder: &remainder, source: source) {
           send(event)
-          measured(scrolls.posted(scroll, at: elapsed()))
+          posted(scroll)
         }
       }
     }
     scrolls = ScrollSequences()
+    #if DEBUG
+      scrollTimes = ScrollTimes()
+    #endif
     remainder = (0, 0)
   }
 

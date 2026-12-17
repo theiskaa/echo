@@ -19,11 +19,12 @@ extension ViewerSessionTests {
     try await host.video.send(.picture())
     await held.draws.until { held.draws.all.count == 1 }
     let heard = Told<ControlMessage>()
-    let reader = Task {
+    // Ends as the lane closes, and is waited for however the test ends.
+    async let reading: Void = {
       while let message = try? await host.control.receive() {
         heard.record(message)
       }
-    }
+    }()
     let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     // Counted in turns: a session that waits on its picture before it tells the Mac never tells it while it is held.
@@ -32,7 +33,7 @@ extension ViewerSessionTests {
     await held.draws.until { held.draws.all.count == 2 }
     close()
     _ = await run
-    reader.cancel()
+    await reading
   }
 
   @Test("frames past a full queue for a stopped decoder are left out until a key frame, asked for once each time")

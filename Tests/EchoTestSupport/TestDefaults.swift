@@ -24,7 +24,7 @@ public final class TestDefaults {
 
   /// Takes a free name from the pool and makes its suite, empty.
   public init() throws {
-    hold = try #require(Hold.take(), "Every name in the pool is in use")
+    hold = try #require(try Hold.take(), "Every name in the pool is in use")
     defaults = try #require(UserDefaults(suiteName: hold.name))
     Self.clear(defaults, named: hold.name)
   }

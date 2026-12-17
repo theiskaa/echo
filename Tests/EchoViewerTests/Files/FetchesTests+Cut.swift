@@ -25,7 +25,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as this returns, however it returns, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
     let stream = try #require(await streams.next())
@@ -38,9 +40,6 @@ extension FetchesTests {
     await reports.until {
       if case .getting(let taken, _) = reports.last??.stage { taken == 100_000 } else { false }
     }
-    close()
-    serving.cancel()
-    await serving.value
     return (walk, offer)
   }
 
@@ -61,7 +60,9 @@ extension FetchesTests {
     var nextStreams = nextHost.fileStreams()
       .makeAsyncIterator()
     let nextSession = fetches.begin()
-    let nextServing = Task { await fetches.serve(next, as: nextSession) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(next, as: nextSession)
+    defer { closeNext() }
     let resuming = try #require(await nextStreams.next())
     let resume = FileResume(offer: offer)
     #expect(try await resuming.next() == .resume(resume))
@@ -78,9 +79,6 @@ extension FetchesTests {
     await resuming.end()
     #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "movie.mov")))
     #expect(fake.tree.events.contains("reopen /in/movie.mov at 100000"))
-    closeNext()
-    nextServing.cancel()
-    await nextServing.value
   }
 
   @Test(
@@ -104,14 +102,15 @@ extension FetchesTests {
     let (second, secondHost, closeSecond) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var secondStreams = secondHost.fileStreams()
       .makeAsyncIterator()
-    let secondServing = Task { await fetches.serve(second, as: fetches.begin()) }
-    let failing = try #require(await secondStreams.next())
-    #expect(try await failing.next() == .resume(resume))
-    await failing.end()
-    await waitsForEnd.until { !waitsForEnd.all.isEmpty }
-    closeSecond()
-    secondServing.cancel()
-    await secondServing.value
+    do {
+      // Cancelled and waited for as this block ends, however it ends, once the link is closed.
+      async let _: Void = fetches.serve(second, as: fetches.begin())
+      defer { closeSecond() }
+      let failing = try #require(await secondStreams.next())
+      #expect(try await failing.next() == .resume(resume))
+      await failing.end()
+      await waitsForEnd.until { !waitsForEnd.all.isEmpty }
+    }
     guard case .paused(let taken, _) = reports.last??.stage else {
       Issue.record("not waiting for the connection: \(String(describing: reports.last))")
       return
@@ -121,13 +120,12 @@ extension FetchesTests {
     let (third, thirdHost, closeThird) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var thirdStreams = thirdHost.fileStreams()
       .makeAsyncIterator()
-    let thirdServing = Task { await fetches.serve(third, as: fetches.begin()) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(third, as: fetches.begin())
+    defer { closeThird() }
     let resuming = try #require(await thirdStreams.next())
     #expect(try await resuming.next() == .resume(resume))
     await resuming.end()
-    closeThird()
-    thirdServing.cancel()
-    await thirdServing.value
   }
 
   @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")

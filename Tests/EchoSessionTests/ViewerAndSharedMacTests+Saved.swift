@@ -23,23 +23,9 @@ extension ViewerAndSharedMacTests {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
     let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let (notices, notify) = AsyncStream<Notice>.makeStream()
-    let capturing = Capturing(
-      displays: { Displays(firstOf: []) },
-      start: { StreamStarted(generation: 1, display: $0.display, width: $0.width, height: $0.height) },
-      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } },
-      probed: { _, _, _ in },
-      dropped: { _ in },
-      blocked: { _ in },
-      sideSent: { _, _ in },
-      keyFrame: { _ in },
-      finish: {
-        frames.finish()
-        notify.finish()
-      },
+    let capturing = Capturing.still(
       frames: frames,
-      notices: notices,
-      displayChanges: AsyncStream { $0.finish() }
+      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } }
     )
     let copiedThere = FileTree([
       "/d": .folder,
@@ -71,19 +57,7 @@ extension ViewerAndSharedMacTests {
       awake: .activities,
       report: { _ in }
     )
-    let (locks, report) = AsyncStream<LockNotice>.makeStream()
-    let posting = Posting(
-      post: { _ in },
-      show: { _ in },
-      mayControl: { true },
-      point: { _, _ in nil },
-      drop: { _, _ in false },
-      copied: { copies.withLock { $0.popLast() } },
-      again: {},
-      drags: .still,
-      locks: locks,
-      finish: { report.finish() }
-    )
+    let posting = Posting.still(copying: { copies.withLock { $0.popLast() } })
     async let shared: Void? = try? HostSession.run(
       host,
       capturing: capturing,

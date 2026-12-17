@@ -89,7 +89,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as this returns, however it returns, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let file = try #require(
       FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: UInt64(data.count), name: offered)
     )
@@ -97,9 +99,6 @@ extension FetchesTests {
     fetches.offer(file, from: session, writes: true, handedBack: true)
     let end = try await Self.send(data, named: sent ?? offered, as: file, on: try #require(await streams.next()))
     await reports.until { reports.last??.isOver == true }
-    close()
-    serving.cancel()
-    await serving.value
     return (end, fake, reports)
   }
 

@@ -39,7 +39,7 @@ extension HostService {
   }
 
   /// This Mac's routes that the session `number`'s viewer may be told of now, or nil: from an ask that started once
-  /// the session was let in, and only while the viewer may still hear it (``mayHear(_:key:paired:)``).
+  /// the session was let in, and only while the viewer may still be told them (``mayReceiveRoutes(_:key:paired:)``).
   ///
   /// - Parameters:
   ///   - number: The session's connection.
@@ -48,15 +48,18 @@ extension HostService {
   ///   - asksBefore: How many asks of Tailscale had started as the session was let in.
   /// - Returns: The routes, or nil.
   func tailnetRoutes(for number: Int, key: KeyHash, paired: Bool, asksBefore: Int) async -> [TailnetRoute]? {
-    guard let answer = await tailnetAnswer(after: asksBefore), await mayHear(number, key: key, paired: paired) else {
+    guard let answer = await tailnetAnswer(after: asksBefore),
+      await mayReceiveRoutes(number, key: key, paired: paired)
+    else {
       return nil
     }
     return answer.routes
   }
 
   /// The Macs on this Mac's tailnet that the session `number`'s viewer may be told of now, as it asks, or nil: from an
-  /// ask that started once it asked, and only while the viewer may still hear it (``mayHear(_:key:paired:)``). A
-  /// viewer stopped, forgotten or replaced while Tailscale answers is told nothing.
+  /// ask that started once it asked, and only while the viewer may still be told them
+  /// (``mayReceiveRoutes(_:key:paired:)``). A viewer stopped, forgotten or replaced while Tailscale answers is told
+  /// nothing.
   ///
   /// - Parameters:
   ///   - number: The session's connection.
@@ -64,7 +67,9 @@ extension HostService {
   ///   - paired: Whether the viewer was let in as a paired Mac, rather than once.
   /// - Returns: The Macs, or nil.
   func tailnetMacs(for number: Int, key: KeyHash, paired: Bool) async -> [TailnetMac]? {
-    guard let answer = await tailnetAnswer(after: tailnetAsks), await mayHear(number, key: key, paired: paired) else {
+    guard let answer = await tailnetAnswer(after: tailnetAsks),
+      await mayReceiveRoutes(number, key: key, paired: paired)
+    else {
       return nil
     }
     return answer.macs
@@ -73,7 +78,7 @@ extension HostService {
   // Whether the session `number`'s viewer may still be told of the tailnet: a viewer let in as a paired Mac still may
   // connect, then, with nothing waited on between these checks and the return, the session is still the one running
   // and isn't ending, sharing is on, and the viewer isn't stopped.
-  private func mayHear(_ number: Int, key: KeyHash, paired: Bool) async -> Bool {
+  private func mayReceiveRoutes(_ number: Int, key: KeyHash, paired: Bool) async -> Bool {
     if paired, await store.mac(with: key)?.mayConnectHere != true {
       return false
     }

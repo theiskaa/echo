@@ -93,7 +93,9 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.offered(["/d/report.pdf"])
     fetches.letGo(since: 7)
     fetches.offer(offered, from: session, writes: true)
@@ -105,9 +107,6 @@ struct FetchesTests {
     #expect(fake.tree.node("/in/report.pdf") == .file(Data("%PDF".utf8), runs: false))
     await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == end)
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a copy made here meanwhile is left alone, and the files are shown instead")
@@ -119,16 +118,15 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.offered(["/d/report.pdf"])
     fetches.letGo(since: 7)
     fetches.offer(offered, from: session, writes: true)
     let end = try await Self.send(offered, on: try #require(await streams.next()))
     #expect(end == .landed(FileLanding(outcome: .shown, name: "report.pdf")))
     #expect(fake.events.all == ["keep", "copy", "reveal"])
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a picture is put on the clipboard as it came, and one that isn't a PNG never is")
@@ -139,7 +137,9 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let png = try Self.offered([], picture: Self.png)
     fetches.letGo(since: 0)
     fetches.offer(png, from: session, writes: true)
@@ -157,9 +157,6 @@ struct FetchesTests {
     #expect(refused == .failed(.badEntry))
     #expect(fake.copied.all.count == 1)
     #expect(fake.events.all == ["copy", "placed"])
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a refusal ends the fetch with nothing kept, and nothing is tried again")
@@ -171,19 +168,20 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    fetches.letGo(since: 0)
-    fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true)
-    let stream = try #require(await streams.next())
-    _ = try await stream.next()
-    try await stream.send(.refuse(.locked))
-    await reports.until { Self.ended(reports) != nil }
-    #expect(Self.ended(reports) == .refused(.locked))
-    #expect(fake.events.all.isEmpty)
-    await stream.end()
-    close()
-    serving.cancel()
-    await serving.value
+    do {
+      // Cancelled and waited for as this block ends, however it ends, once the link is closed.
+      async let _: Void = fetches.serve(viewer, as: session)
+      defer { close() }
+      fetches.letGo(since: 0)
+      fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true)
+      let stream = try #require(await streams.next())
+      _ = try await stream.next()
+      try await stream.send(.refuse(.locked))
+      await reports.until { Self.ended(reports) != nil }
+      #expect(Self.ended(reports) == .refused(.locked))
+      #expect(fake.events.all.isEmpty)
+      await stream.end()
+    }
     let ends = reports.all.filter { if case .ended = $0?.stage { true } else { false } }
     #expect(ends.count == 1)
   }
@@ -197,19 +195,21 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    fetches.letGo(since: 0)
-    fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true)
-    let stream = try #require(await streams.next())
-    _ = try await stream.next()
-    close()
-    await reports.until { Self.ended(reports) != nil }
-    #expect(Self.ended(reports) == .dropped)
-    let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
-    fetches.letGo(since: 0)
-    fetches.offer(big, from: session, writes: true)
-    serving.cancel()
-    await serving.value
+    do {
+      // Cancelled and waited for as this block ends, however it ends, once the link is closed.
+      async let _: Void = fetches.serve(viewer, as: session)
+      defer { close() }
+      fetches.letGo(since: 0)
+      fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true)
+      let stream = try #require(await streams.next())
+      _ = try await stream.next()
+      close()
+      await reports.until { Self.ended(reports) != nil }
+      #expect(Self.ended(reports) == .dropped)
+      let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
+      fetches.letGo(since: 0)
+      fetches.offer(big, from: session, writes: true)
+    }
     #expect(reports.last??.stage == .ended(.dropped))
     #expect(fake.events.all.isEmpty)
   }
@@ -223,7 +223,9 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.offered(["/d/movie.mov"])
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -249,9 +251,6 @@ struct FetchesTests {
     }
     #expect(told == .failed(.cancelled))
     await asked.end()
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a cancel before the other Mac answers tells it at once, and one that never answers is given 5 s")
@@ -265,7 +264,9 @@ struct FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.offered(["/d/report.pdf"])
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -286,9 +287,6 @@ struct FetchesTests {
     await reports.until { reports.all.count == 4 }
     #expect(Self.ended(reports) == .notOpened)
     await silent.end()
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test(

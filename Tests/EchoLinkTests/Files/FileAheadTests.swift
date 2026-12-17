@@ -60,28 +60,24 @@ struct FileAheadTests {
     }
   }
 
+  // On the main actor, as the maker hands on and waits on the actor it is called from: told it began, the test goes on
+  // only once the maker gave the actor up, which it does first at its wait, with its step handed on.
+  @MainActor
   @Test("a sender that ends closes the way ahead, and the maker waiting for room stops", .timeLimit(.minutes(1)))
   func closed() async {
-    // The maker hands a block's worth and waits for room; the way closes. A step that reaches the sender was handed
-    // on before the close, so the maker's false then came from its wait; a close that came first is tried again.
-    var waited = false
-    for _ in 0..<100 where !waited {
-      let ahead = FileAhead()
-      let (handing, began) = AsyncStream<Void>.makeStream()
-      async let handed: Bool = {
-        var maker = ahead.maker()
-        began.yield()
-        return await maker.hand(Self.whole)
-      }()
-      var signals = handing.makeAsyncIterator()
-      await signals.next()
-      await Task.yield()
-      ahead.close()
-      let stopped = await handed == false
-      var taker = ahead.taker()
-      waited = await taker.next() != nil
-      #expect(stopped)
-    }
-    #expect(waited)
+    let ahead = FileAhead()
+    let (handing, began) = AsyncStream<Void>.makeStream()
+    async let handed: Bool = { @MainActor in
+      var maker = ahead.maker()
+      began.yield()
+      return await maker.hand(Self.whole)
+    }()
+    var signals = handing.makeAsyncIterator()
+    await signals.next()
+    ahead.close()
+    #expect(await handed == false)
+    // The step that reaches the sender was handed on before the close, so the maker's false came from its wait.
+    var taker = ahead.taker()
+    #expect(await taker.next() == Self.whole)
   }
 }
