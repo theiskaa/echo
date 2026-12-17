@@ -192,7 +192,7 @@
                 keys: keys ? "⌘I" : nil
               ),
               PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
-              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: "keyboard"),
+              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: KeyRowSymbols.keysRow),
               PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
               PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
               PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),

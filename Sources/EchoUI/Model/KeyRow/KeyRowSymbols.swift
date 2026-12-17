@@ -48,6 +48,9 @@ public enum KeyRowSymbols {
   public static let trackpadMode = "rectangle.and.hand.point.up.left"
   /// The soft keyboard.
   public static let keyboard = "keyboard"
+  /// The keys row along the picture's foot, shown or hidden: a strip at a screen's foot, apart from the keyboard's
+  /// symbol beside it in a menu.
+  public static let keysRow = "rectangle.bottomthird.inset.filled"
   /// Insert, the typing row's ↑ circle, where Messages sends.
   static let insert = "arrow.up"
   /// Insert and Return, the typing row's ↩ circle.

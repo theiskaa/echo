@@ -311,15 +311,28 @@ struct HomeList<Live: View>: View {
     }
   }
 
-  // A paired Mac's menu; a Mac not paired has none.
+  // A paired Mac's menu, each item beside its symbol; a Mac not paired has none.
   @ViewBuilder private func menu(for id: String, details: Bool) -> some View {
     if let paired = home.menu.macs[id] {
-      Button(home.menu.rename) { send(.main(.edit(.mac(id), .onRow))) }
+      Button(home.menu.rename, systemImage: Self.renameSymbol) { send(.main(.edit(.mac(id), .onRow))) }
       if details {
-        Button(home.menu.details) { send(.main(.select(.mac(id)))) }
+        Button(home.menu.details, systemImage: Self.detailsSymbol) { send(.main(.select(.mac(id)))) }
       }
-      Button(home.menu.forget, role: .destructive) { forgetting = paired }
+      Button(home.menu.forget, systemImage: Self.forgetSymbol, role: .destructive) { forgetting = paired }
     }
+  }
+
+  // The symbols beside a Mac's menu's items, as the system's own menus set them, so their names stand on one edge.
+  private static var renameSymbol: String {
+    "pencil"
+  }
+
+  private static var detailsSymbol: String {
+    "info.circle"
+  }
+
+  private static var forgetSymbol: String {
+    "trash"
   }
 
   // The open Mac's card coming in from a little above as it fades in; with Reduce Motion it only fades.

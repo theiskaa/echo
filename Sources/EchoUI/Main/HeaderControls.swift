@@ -123,7 +123,7 @@ struct HeaderControls<Lead: View, More: View>: View {
   }
 
   private static var displaySymbol: String {
-    "display"
+    ControlsMenuItems.displaySymbol
   }
 
   private static var statsSymbol: String {
