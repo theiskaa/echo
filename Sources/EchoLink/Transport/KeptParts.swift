@@ -55,19 +55,38 @@ package final class KeptParts: Sendable {
     guard forGood else {
       return false
     }
+    add(bytes) { $0.append(parts) }
+    return true
+  }
+
+  /// Adds `bytes` to the weight until the release it returns runs, as a stream being read to its end does for as long
+  /// as it lives, and fires ``filled`` when that passes ``most``. Where nothing is kept, weighs nothing.
+  ///
+  /// - Parameter bytes: What it weighs while it lasts.
+  /// - Returns: Takes the weight off again, to be run once.
+  func weigh(_ bytes: Int) -> @Sendable () -> Void {
+    guard forGood else {
+      return {}
+    }
+    add(bytes) { _ in }
+    return { [self] in
+      kept.withLock { $0.bytes -= bytes }
+    }
+  }
+
+  private func add(_ bytes: Int, keeping: (inout [any Sendable]) -> Void) {
     let crossed = kept.withLock { kept in
       let was = kept.bytes
-      kept.parts.append(parts)
+      keeping(&kept.parts)
       kept.bytes += bytes
       return was <= most && kept.bytes > most
     }
-    if crossed {
-      let (count, weight) = kept.withLock { ($0.parts.count, $0.bytes) }
-      Log.link.error(
-        "Kept too much to take new connections: \(count, privacy: .public) parts, \(weight, privacy: .public) bytes"
-      )
-      filled.finish()
+    guard crossed, filled.finish() else {
+      return
     }
-    return true
+    let (count, weight) = kept.withLock { ($0.parts.count, $0.bytes) }
+    Log.link.error(
+      "Kept too much to take new connections: \(count, privacy: .public) parts, \(weight, privacy: .public) bytes"
+    )
   }
 }

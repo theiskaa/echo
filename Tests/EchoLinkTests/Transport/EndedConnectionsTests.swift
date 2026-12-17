@@ -37,6 +37,28 @@ struct EndedConnectionsTests {
     #expect(!kept.filled.hasEnded)
   }
 
+  @Test("a weight held for a while counts toward the most until it is taken off, and none does where nothing is kept")
+  func heldWeight() {
+    let kept = KeptParts(most: 10, forGood: true)
+    let release = kept.weigh(10)
+    #expect(kept.bytes == 10)
+    #expect(kept.count == 0)
+    release()
+    #expect(kept.bytes == 0)
+    #expect(!kept.filled.hasEnded)
+    _ = kept.weigh(11)
+    #expect(kept.filled.hasEnded)
+    let none = KeptParts(most: 10, forGood: false)
+    _ = none.weigh(11)
+    #expect(none.bytes == 0)
+    #expect(!none.filled.hasEnded)
+  }
+
+  @Test("a stream read to its end after its reader gave up weighs at least the 1.31 MB a stream never read holds")
+  func drainingWeight() {
+    #expect(EndedConnections.draining >= 1_310_000)
+  }
+
   @Test("a kept connection weighs past the 15 KB one with nothing on it costs")
   func connectionWeight() {
     #expect(EndedConnections.connection >= 15_000)

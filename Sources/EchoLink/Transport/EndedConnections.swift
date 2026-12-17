@@ -24,8 +24,12 @@ package enum EndedConnections {
   /// What a kept session lane costs: a lane is read to its end, and one that carried a session's picture costs what
   /// any stream read to its end after a few MB does, 85 KB measured.
   package static let lane = 90_000
-  /// What a kept stream no session read to its end costs, read to its end first or for its second: 85 KB at most.
+  /// What a kept stream no session read to its end costs, read to its end: 85 KB at most. One still sending after its
+  /// second weighs ``draining`` more while it is read on.
   package static let unread = 90_000
+  /// What a stream weighs while it is read to its end after whoever read it gave up, for as long as that lasts: as much
+  /// as a stream never read holds, a full receive window, 1.31 MB measured, as a read in flight holds what came for it.
+  package static let draining = 1_400_000
   /// How much the shared Mac keeps before it stops taking connections. A visit keeps a connection and three lanes,
   /// weighed at 286 KB, so two Macs' panels asking a hundred times a day weigh 57 MB a day: this lasts a week of that
   /// between launches, while a flood stops it after at most some 32,000 connections.

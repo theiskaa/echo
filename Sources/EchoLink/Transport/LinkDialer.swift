@@ -249,6 +249,6 @@ public enum LinkDialer {
       throw .closed
     }
     try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream, counting: tally)
-    return LaneStream(stream: stream, counting: tally)
+    return LaneStream(stream: stream, counting: tally, receiving: .plain)
   }
 }
