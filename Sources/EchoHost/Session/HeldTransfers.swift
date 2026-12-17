@@ -13,6 +13,17 @@ actor HeldTransfers<Held: Sendable> {
     fileprivate let count: UInt64
   }
 
+  /// What a resume finds.
+  enum Found: Sendable {
+    /// What was kept, now under way again, and the ticket its end is handed over with.
+    case taken(held: Held, ticket: Ticket)
+    /// Nothing that began with the resume's offer is kept, nor under way: the viewer may send it again.
+    case gone
+    /// It is still under way past the wait, the wait was given up, or the session may no longer take it: whatever it
+    /// is stays as it is, and the viewer, told nothing, may come back for it.
+    case left
+  }
+
   // One kept transfer, the offer it began with, and the wait that throws it away.
   private struct Kept {
     let offer: FileOffer
@@ -34,7 +45,8 @@ actor HeldTransfers<Held: Sendable> {
   /// How long a resume waits for a transfer still under way to be handed over: as long as its viewer keeps trying to
   /// come back (``ComeBack/tries``). A session still ending, or a drop still being placed, hands it over however slow
   /// it is, and nothing about it is lost meanwhile; only one that isn't held at all is gone at once. A drop refused as
-  /// gone while its placement still went on would be sent again, and land twice.
+  /// gone while its placement still went on would be sent again, and land twice, so one still under way once the wait
+  /// is over is left, and never called gone.
   static var settling: Duration { ComeBack.tries }
 
   /// Whether nothing is kept or under way, for any Mac.
@@ -87,33 +99,31 @@ actor HeldTransfers<Held: Sendable> {
   }
 
   /// Takes up the transfer kept for this Mac when it began with this offer, waiting at most ``settling`` for one still
-  /// under way to be handed over, however many times another resume took it up and handed it back meanwhile. Only
-  /// while `takes` says so as it is taken, asked here, so a resume of a session handed over while it waited leaves it
-  /// for the next.
+  /// under way to be handed over, however many times another resume took it up and handed it back meanwhile, and only
+  /// until the task waiting is cancelled, as when a newer transfer came. Only while `takes` says so as it is taken,
+  /// asked here, so a resume of a session handed over while it waited leaves it for the next.
   ///
   /// - Parameters:
   ///   - key: The Mac's key.
   ///   - offer: The offer the resume carries.
   ///   - takes: Whether the resume's session may still take it up; always, unless said.
-  /// - Returns: What was kept, now under way again, and the ticket its end is handed over with; nil when nothing that
-  ///   began with this offer is kept, or the session may no longer take it, when it stays kept.
-  func take(
-    _ key: KeyHash,
-    offer: FileOffer,
-    while takes: @Sendable () -> Bool = { true }
-  ) async -> (held: Held, ticket: Ticket)? {
+  /// - Returns: What it finds: still under way is never taken for nothing kept.
+  func take(_ key: KeyHash, offer: FileOffer, while takes: @Sendable () -> Bool = { true }) async -> Found {
     if slots[key]?.underWay == true {
       await settled(key)
     }
-    guard takes(), var slot = slots[key], !slot.underWay, let kept = slot.kept, kept.offer == offer else {
-      return nil
+    guard takes(), !Task.isCancelled, slots[key]?.underWay != true else {
+      return .left
+    }
+    guard var slot = slots[key], let kept = slot.kept, kept.offer == offer else {
+      return .gone
     }
     kept.expiry.cancel()
     slot.kept = nil
     slot.count += 1
     slot.underWay = true
     slots[key] = slot
-    return (kept.held, Ticket(key: key, count: slot.count))
+    return .taken(held: kept.held, ticket: Ticket(key: key, count: slot.count))
   }
 
   /// A transfer that began with a ticket ended: what is left of it is kept, when it is still the newest that way from
@@ -182,8 +192,9 @@ actor HeldTransfers<Held: Sendable> {
     }
   }
 
-  // Returns once no transfer is under way for this Mac, or ``settling`` has passed since the wait began: one handed
-  // over and taken up again by another resume before this one looked is waited for again, within the same time.
+  // Returns once no transfer is under way for this Mac, ``settling`` has passed since the wait began, or the task
+  // waiting is cancelled, its place given up at once: one handed over and taken up again by another resume before
+  // this one looked is waited for again, within the same time.
   private func settled(_ key: KeyHash) async {
     let (settles, settle) = AsyncStream<Void>.makeStream()
     waiters += 1

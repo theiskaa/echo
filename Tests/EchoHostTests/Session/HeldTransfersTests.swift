@@ -28,12 +28,12 @@ struct HeldTransfersTests {
     let discarded = Recorder<String>()
     let keeper = HeldTransfers<String>(pause: ManualClock.never, discard: { discarded.record($0) })
     await Self.hold("cut", in: keeper, offer: try Self.offer())
-    #expect(await keeper.take(Self.other, offer: try Self.offer()) == nil)
-    #expect(await keeper.take(Self.viewer, offer: try Self.offer("b")) == nil)
-    let taken = try #require(await keeper.take(Self.viewer, offer: try Self.offer()))
+    #expect(await keeper.take(Self.other, offer: try Self.offer()).taken == nil)
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer("b")).taken == nil)
+    let taken = try #require(await keeper.take(Self.viewer, offer: try Self.offer()).taken)
     #expect(taken.held == "cut")
     await keeper.end(taken.ticket, keeping: nil)
-    #expect(await keeper.take(Self.viewer, offer: try Self.offer()) == nil)
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer()).taken == nil)
     #expect(discarded.all.isEmpty)
   }
 
@@ -60,7 +60,7 @@ struct HeldTransfersTests {
     #expect(clock.sleeping == 1 && discarded.all.isEmpty)
     clock.advance(by: .seconds(1))
     await eventually { discarded.all == ["cut"] }
-    #expect(await keeper.take(Self.viewer, offer: try Self.offer()) == nil)
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer()).taken == nil)
   }
 
   @Test("a transfer that begins that way drops the one held")
@@ -87,7 +87,7 @@ struct HeldTransfersTests {
     await Self.hold("first", in: keeper, offer: try Self.offer())
     #expect(await keeper.begin(Self.viewer, while: { false }) == nil)
     #expect(discarded.all.isEmpty)
-    #expect(await keeper.take(Self.viewer, offer: try Self.offer())?.held == "first")
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer()).taken?.held == "first")
   }
 
   @Test("a hand-over older than a transfer begun since is thrown away")
@@ -119,7 +119,7 @@ struct HeldTransfersTests {
       break
     }
     await keeper.end(ticket, keeping: ("cut", offer))
-    #expect(await taken?.held == "cut")
+    #expect(await taken.taken?.held == "cut")
   }
 
   @Test("a resume whose session may no longer take it up as the hand-over comes leaves it held for the next")
@@ -143,8 +143,8 @@ struct HeldTransfersTests {
     }
     takes.withLock { $0 = false }
     await keeper.end(ticket, keeping: ("cut", offer))
-    #expect(await replaced == nil)
-    #expect(await keeper.take(Self.viewer, offer: offer)?.held == "cut")
+    #expect(await replaced.taken == nil)
+    #expect(await keeper.take(Self.viewer, offer: offer).taken?.held == "cut")
   }
 
   @Test("a resume waits past a slow stop for a hand-over still under way, rather than find nothing while it may come")
@@ -159,10 +159,10 @@ struct HeldTransfersTests {
     clock.advance(by: .seconds(30))
     #expect(clock.sleeping == 1)
     await keeper.end(ticket, keeping: ("cut", offer))
-    #expect(await taken?.held == "cut")
+    #expect(await taken.taken?.held == "cut")
   }
 
-  @Test("a resume waits for the hand-over no longer than it is given, then finds nothing")
+  @Test("a resume waits for the hand-over no longer than it is given, then leaves it as it is, never called gone")
   func waitsNoLonger() async throws {
     let clock = ManualClock()
     let keeper = HeldTransfers<String>(pause: { try await clock.sleep(for: $0) }, discard: { _ in })
@@ -171,7 +171,33 @@ struct HeldTransfersTests {
     async let taken = keeper.take(Self.viewer, offer: offer)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: HeldTransfers<String>.settling)
-    #expect(await taken == nil)
+    let found = await taken
+    #expect(found.taken == nil)
+    #expect(!found.isGone)
+  }
+
+  @Test("a resume for nothing held and nothing under way finds it gone at once")
+  func nothingHeldIsGone() async throws {
+    let keeper = HeldTransfers<String>(pause: ManualClock.never, discard: { _ in })
+    #expect(await keeper.take(Self.viewer, offer: try Self.offer()).isGone)
+  }
+
+  @Test("a resume whose wait is given up stops waiting at once, takes nothing, and calls nothing gone")
+  func givenUpWait() async throws {
+    let clock = ManualClock()
+    let keeper = HeldTransfers<String>(pause: { try await clock.sleep(for: $0) }, discard: { _ in })
+    let ticket = await keeper.begin(Self.viewer)
+    let offer = try Self.offer()
+    let waiting = Task { await keeper.take(Self.viewer, offer: offer) }
+    await eventually { clock.sleeping == 1 }
+    waiting.cancel()
+    let found = await waiting.value
+    #expect(found.taken == nil)
+    #expect(!found.isGone)
+    await eventually { clock.sleeping == 0 }
+    // What the transfer under way hands over stays for the next resume.
+    await keeper.end(ticket, keeping: ("cut", offer))
+    #expect(await keeper.take(Self.viewer, offer: offer).taken?.held == "cut")
   }
 
   @Test("Stop drops what that Mac left, and what its ended session hands over after")

@@ -37,14 +37,20 @@ struct Arrivals {
   ///
   /// - Parameter openings: Each transfer's first message, on its stream.
   func take(_ openings: AsyncStream<(SideStream<FileMessage>, Opening)>) async {
-    for await (stream, opening) in openings {
-      switch opening {
-      case .offer(let offer, let since):
-        await begin(offer, since: since, on: stream)
-      case .resume(let resume):
-        await self.resume(resume, on: stream)
+    let line = OpeningLine<(SideStream<FileMessage>, Opening)>()
+    await withDiscardingTaskGroup { group in
+      group.addTask {
+        await line.feed(from: openings)
       }
-      await stream.end()
+      while let (stream, opening) = await line.next() {
+        switch opening {
+        case .offer(let offer, let since):
+          await begin(offer, since: since, on: stream)
+        case .resume(let resume):
+          await self.resume(resume, on: stream, before: line)
+        }
+        await stream.end()
+      }
     }
   }
 
@@ -107,16 +113,27 @@ struct Arrivals {
     return await land(received, in: arrival.folder, point: point, spot: spot, on: stream)
   }
 
-  // Takes up the drop held for this viewer that began with the resume's offer.
-  private func resume(_ resume: FileResume, on stream: SideStream<FileMessage>) async {
+  // Takes up the drop held for this viewer that began with the resume's offer. The wait for one still under way, as a
+  // drop still being placed, gives way to the next opening on the line, and one still under way once the wait is
+  // over is never called gone, as the viewer would send it again and it would land twice.
+  private func resume(
+    _ resume: FileResume,
+    on stream: SideStream<FileMessage>,
+    before line: OpeningLine<(SideStream<FileMessage>, Opening)>
+  ) async {
     // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
     guard gate.permits(.resumes) else {
       Log.files.notice("A resume was left for the next session")
       return
     }
-    guard let (held, ticket) = await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) }) else {
-      guard gate.permits(.resumes) else {
-        Log.files.notice("A resume was left for the next session")
+    let (keeper, viewer, gate) = (keeper, viewer, gate)
+    let found = await line.untilAnother {
+      await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
+    }
+    guard case .taken(let held, let ticket) = found else {
+      // Nothing held: the viewer sends it afresh. Anything else is left as it is, for the viewer to come back to.
+      guard case .gone = found, gate.permits(.resumes) else {
+        Log.files.notice("A resume was left as it is: still under way, given up, or for the next session")
         return
       }
       Log.files.notice("A resume was refused: nothing is held")

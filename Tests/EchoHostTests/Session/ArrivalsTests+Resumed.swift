@@ -220,7 +220,7 @@ extension ArrivalsTests {
       await stream.end()
       return end
     }
-    let held = await drops.take(keys.viewer, offer: paste)
+    let held = await drops.take(keys.viewer, offer: paste).taken
     #expect(held == nil)
   }
 }
