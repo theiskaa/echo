@@ -184,6 +184,8 @@ extension ViewerPresenter {
       return problem(ViewerWords.notOpened(name, file))
     case .displayChanged:
       return problem(ViewerWords.displayChanged(file))
+    case .notKept:
+      return problem(ViewerWords.notKept(name))
     }
   }
 

@@ -152,12 +152,12 @@ struct TransferQueue {
   /// - Returns: The job, or nil when nothing waits that may go.
   mutating func next() -> TransferJob? {
     let job: TransferJob
-    if let paused, paused.cut != nil || placesKnown && offerable(paused) {
+    if let paused, paused.cut != nil || placed(paused) && offerable(paused) {
       self.paused = nil
       job = paused
     } else if paused != nil {
       return nil
-    } else if let first = waiting.first, placesKnown || first.drop.purpose != .dropped, offerable(first) {
+    } else if let first = waiting.first, placed(first), offerable(first) {
       job = waiting.removeFirst()
     } else {
       return nil
@@ -179,7 +179,13 @@ struct TransferQueue {
 
   // Whether a job may be offered afresh as far as keeping goes: one asked to be kept once the session knows.
   private func offerable(_ job: TransferJob) -> Bool {
-    !job.drop.kept || keeps != nil
+    !job.drop.kept && !job.drop.placesNever || keeps != nil
+  }
+
+  // Whether a job may be offered afresh as far as its place goes: a drop let go at a place once the visit knows the
+  // display the session shows; one never placed, or no drop, at once.
+  private func placed(_ job: TransferJob) -> Bool {
+    placesKnown || job.drop.purpose != .dropped || job.drop.placesNever
   }
 
   /// Whether a drop may be offered afresh now, as the visit knows the display the session shows.

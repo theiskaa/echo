@@ -29,6 +29,9 @@ public struct FileDrop: Sendable {
   /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo, rather than placed where they
   /// work: it goes so only to a Mac that keeps files sent so, and is placed as it would be otherwise.
   public var kept = false
+  /// Whether it goes only to be kept, and is never placed: to a Mac that doesn't keep files sent so it doesn't go at
+  /// all, and ends ``EchoLink/FileEnd/notKept``. It goes at no place, so it never waits for the display shown.
+  public var placesNever = false
 
   /// Creates a drop.
   ///

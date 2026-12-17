@@ -62,3 +62,66 @@ extension TransfersTests {
     #expect(pasted.offer?.purpose == .pastedFiles)
   }
 }
+
+extension TransfersTests {
+  private static func saved() -> FileDrop {
+    var drop = FileDrop(files: [URL(filePath: "/d/b.txt")], x: 0, y: 0)
+    drop.placesNever = true
+    return drop
+  }
+
+  @Test("files sent to be saved never go to a Mac that doesn't keep them, as they would be placed there instead")
+  func savedRefusedOnOlderMac() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    transfers.otherMacKeeps(false)
+    let streams = Recorder<Int>()
+    let listening = Task {
+      for await _ in host.fileStreams() {
+        streams.record(1)
+      }
+    }
+    let serving = Task { await transfers.serve(viewer) }
+    await eventually { transfers.isServing }
+    transfers.add(Self.saved())
+    await reports.until { Self.ended(reports)["b.txt"] != nil }
+    #expect(Self.ended(reports)["b.txt"] == .notKept)
+    #expect(streams.all.isEmpty)
+    close()
+    serving.cancel()
+    listening.cancel()
+    await serving.value
+  }
+
+  @Test("files sent to be saved go so to a Mac that keeps them, before the display it shows is known")
+  func savedGoesBeforeTheDisplay() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { _ in },
+      quiet: { _ in },
+      elapsed: { .zero },
+      awaitsDisplay: true,
+      report: { reports.record($0) }
+    )
+    transfers.otherMacKeeps(true)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    await eventually { transfers.isServing }
+    #expect(transfers.keepsNow == true)
+    transfers.add(Self.saved())
+    let stream = try #require(await streams.next())
+    guard case .offer(let offer) = try await stream.next() else {
+      Issue.record("nothing was offered")
+      return
+    }
+    #expect(offer.purpose == .kept && offer.x == 0 && offer.y == 0)
+    await stream.end()
+    close()
+    serving.cancel()
+    await serving.value
+  }
+}
