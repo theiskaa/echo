@@ -90,6 +90,12 @@ extension Visit {
     return message.placed(state.watched?.stream?.place ?? 0)
   }
 
+  /// Where a place on the picture lands now (``DisplayPlace``): the display drawn and how many times another was
+  /// chosen; nil while input that lands at a place doesn't go.
+  package var place: DisplayPlace? {
+    state.place
+  }
+
   /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
   /// files and a picture alike, but for a picture larger than one is held. Only while controlling, as a visit only
   /// watched never takes what was copied there.

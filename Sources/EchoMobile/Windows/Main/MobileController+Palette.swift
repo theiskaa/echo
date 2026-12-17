@@ -93,6 +93,7 @@ extension MobileController {
     files.drop(
       x: place.x,
       y: place.y,
+      at: request.place,
       holds: { [weak visit] in request.holds(over: visit?.shown) },
       read: { dropped }
     )
@@ -139,15 +140,20 @@ extension MobileController {
     )
   }
 
-  // A row's action with what it aims at: a Show row's display by its name.
+  // A row's action with what it aims at: a Show row's display by its id.
   private func aimed(_ action: PaletteAction) -> PaletteRun {
-    PaletteRun(action, among: visit?.shown?.chrome.displays ?? [])
+    PaletteRun(action, among: displayIDs)
+  }
+
+  // The ids of the Mac's displays, in the order the palette lists them.
+  private var displayIDs: [UInt32] {
+    visit?.shown?.chrome.displayIDs ?? []
   }
 
   // A row run as the palette left, once it is gone: only if it still runs now, on the display it aimed at, wherever
   // that stands now.
   private func perform(_ run: PaletteRun) {
-    guard let action = run.action(among: visit?.shown?.chrome.displays ?? []) else {
+    guard let action = run.action(among: displayIDs) else {
       return
     }
     let rows = PalettePresenter.state(paletteFacts(listed: search.directory.listed, query: ""))
@@ -170,7 +176,9 @@ extension MobileController {
     case .toggleControl:
       send(.toggleControl)
     case .showDisplay(let index):
-      send(.main(.viewer(.showDisplay(index))))
+      if displayIDs.indices.contains(index) {
+        send(.main(.viewer(.showDisplay(displayIDs[index]))))
+      }
     case .fit:
       send(.main(.viewer(.scale(.fit))))
     case .actualSize:
@@ -200,15 +208,15 @@ extension MobileController {
   }
 
   // Opens a picker over the visit, brought back in front first where the list of Macs was over it, as the files go
-  // where its pointer is; bound to the visit and its control as they stand now.
+  // where its pointer is; bound to the visit, its control and the display it shows as they stand now.
   private func pick(_ picker: FilePicker) {
     if pictureCovered(in: search.directory.listed, palette: false) {
       send(.showVisit)
     }
-    guard let shown = visit?.shown else {
+    guard let shown = visit?.shown, let place = visit?.place else {
       return
     }
-    pickRequest = PickRequest(picker, over: shown)
+    pickRequest = PickRequest(picker, over: shown, at: place)
   }
 
   // Where the display's middle is, as a share of it either way.

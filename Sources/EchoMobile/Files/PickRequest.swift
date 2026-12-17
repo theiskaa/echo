@@ -1,7 +1,8 @@
 import EchoFront
 
-/// A system picker a palette row opened, bound to the visit and the control it was opened under: what is picked goes
-/// only while both still hold, never to a visit opened since, nor after control was given back and taken again.
+/// A system picker a palette row opened, bound to the visit, the control and the display it was opened under: what is
+/// picked goes only while all still hold, never to a visit opened since, nor after control was given back and taken
+/// again, nor to another display chosen since.
 nonisolated struct PickRequest: Equatable {
   /// The picker.
   let picker: FilePicker
@@ -9,16 +10,20 @@ nonisolated struct PickRequest: Equatable {
   let serial: Int
   /// How often the person had switched between watching and controlling as it opened.
   let switches: Int
+  /// Where the picture landed as it opened, so what is picked lands there or nowhere.
+  let place: DisplayPlace
 
   /// The request for a picker opened now over the visit as it shows.
   ///
   /// - Parameters:
   ///   - picker: The picker.
   ///   - shown: The visit as it shows.
-  init(_ picker: FilePicker, over shown: VisitShown) {
+  ///   - place: Where the picture lands now.
+  init(_ picker: FilePicker, over shown: VisitShown, at place: DisplayPlace) {
     self.picker = picker
     serial = shown.serial
     switches = shown.switches
+    self.place = place
   }
 
   /// Whether what is picked may still go to the visit as it shows now: the same visit, under way, controlled since the

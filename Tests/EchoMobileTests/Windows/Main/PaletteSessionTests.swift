@@ -87,10 +87,10 @@ struct PaletteSessionTests {
 
   @Test("a Show row runs on the display it aimed at wherever it stands once the palette is gone, and not once it went")
   func showRowFollowsItsDisplay() {
-    let run = PaletteRun(.showDisplay(1), among: ["Built-in", "Studio Display", "LG"])
-    #expect(run.action(among: ["Built-in", "Studio Display", "LG"]) == .showDisplay(1))
-    #expect(run.action(among: ["Studio Display", "LG"]) == .showDisplay(0))
-    #expect(run.action(among: ["Built-in", "LG"]) == nil)
+    let run = PaletteRun(.showDisplay(1), among: [1, 4, 7])
+    #expect(run.action(among: [1, 4, 7]) == .showDisplay(1))
+    #expect(run.action(among: [4, 7]) == .showDisplay(0))
+    #expect(run.action(among: [1, 7]) == nil)
     let fit = PaletteRun(.fit)
     #expect(fit.action(among: []) == .fit)
   }

@@ -159,12 +159,20 @@ package final class VisitFiles {
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
   ///   - y: Where they were let go down it.
+  ///   - opened: Where they were aimed, as where the picture landed as a picker for them opened; they go only while it
+  ///     still lands there. Nil for where it lands now.
   ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
   ///     asked as they are let go and again once handed over.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
-  package func drop(x: UInt16, y: UInt16, holds: @escaping () -> Bool = { true }, read: () -> Dropped?) {
+  package func drop(
+    x: UInt16,
+    y: UInt16,
+    at opened: DisplayPlace? = nil,
+    holds: @escaping () -> Bool = { true },
+    read: () -> Dropped?
+  ) {
     drag(over: false)
-    guard !covered, takesDrops(), holds(), let aimed = place() else {
+    guard !covered, takesDrops(), holds(), let aimed = landing(opened) else {
       return
     }
     switch read() {
@@ -175,6 +183,15 @@ package final class VisitFiles {
     case nil:
       break
     }
+  }
+
+  // Where a drop lands: where it was aimed, only while it still lands there; one aimed nowhere, where the picture lands
+  // now.
+  private func landing(_ opened: DisplayPlace?) -> DisplayPlace? {
+    guard let opened else {
+      return place()
+    }
+    return aimed(opened) ? opened : nil
   }
 
   // A drop that goes only while the place it was let go at still lands there.

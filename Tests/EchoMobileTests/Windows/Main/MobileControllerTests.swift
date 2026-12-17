@@ -800,6 +800,41 @@ struct MobileControllerTests {
     #expect(controller.picking == nil)
   }
 
+  @Test("a Show row shows the display it names, asked for by its id", .enabled(if: Frame.pictureDecodes))
+  func showRowAsksByID() async throws {
+    let (controller, close) = try await controllingTwoDisplays()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.showDisplay(1))))
+    controller.send(.palette(.dismissed))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    #expect(controller.stage?.visit.place?.display == 2)
+  }
+
+  @Test(
+    "files picked go nowhere once another display was chosen since the picker opened",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedAfterAnotherDisplay() async throws {
+    let (controller, close) = try await controllingTwoDisplays()
+    defer { close() }
+    let asked = Recorder<Int>()
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.send(.main(.viewer(.showDisplay(2))))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked.record(1)
+        return nil
+      }
+    )
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
   @Test(
     "files picked go nowhere once control was given back and taken again since the picker opened",
     .enabled(if: Frame.pictureDecodes)
@@ -1799,6 +1834,34 @@ struct MobileControllerTests {
     controller.send(.main(.open(id: "Studio.local")))
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
+    let input = try #require(controller.stage?.pane.input)
+    input.keyChanged(true, for: input)
+    controller.send(.toggleKeys)
+    controller.send(.toggleControl)
+    await eventually { input.controlling }
+    return (controller, close)
+  }
+
+  // A controlled visit to Studio, whose Mac lists two displays, shows the first, and answers each viewport told.
+  private func controllingTwoDisplays() async throws -> (MobileController, @Sendable () -> Void) {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let controller = try await controller(
+      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.everyMac.count == 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    let displays = [1, 2].map { id in
+      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+    }
+    try await StartingMac(host)
+      .letIn(showing: displays)
+    await eventually { controller.stage?.pane.shape != nil }
+    controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
+    await eventually { controller.stage?.visit.place != nil }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
