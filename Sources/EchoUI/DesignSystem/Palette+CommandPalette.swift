@@ -1,14 +1,25 @@
 import SwiftUI
 
 extension Palette {
-  /// The command palette's card: an opaque ground under its glass, so nothing behind it, a busy picture or the list of
-  /// Macs, ever shows through its rows, and the glass is left only its rim and shadow. White in light mode; in dark,
-  /// the system's raised dark grey, a step above the dimmed page, so the card stands off it as a popover does.
+  /// The command palette's panel: opaque, so nothing behind it, a busy picture or the list of Macs, ever shows through
+  /// its rows. White in light mode; in dark, the system's raised dark grey, a step above the dimmed window.
   static let paletteCard = adaptive(light: .white, dark: paletteCardDark)
 
-  /// A row's keys on the selection's accent: white, a step back from its name, as a menu's selected item writes them.
-  static let paletteKeysOnAccent = Color.white.opacity(0.75)
+  /// The lit row: a tint of the accent, its name keeping its own colour, as Rex lights a row.
+  static let paletteTint = adaptive(
+    light: PlatformColor.controlAccentColor.withAlphaComponent(0.14),
+    dark: PlatformColor.controlAccentColor.withAlphaComponent(0.32)
+  )
 
-  // The card's dark ground: the system's secondary background, raised, in dark mode.
+  /// The light dim over the window behind the panel, which a tap closes it on.
+  static let paletteDim = Color.black.opacity(0.18)
+
+  /// The rim of a key's cap among the hints at the panel's foot.
+  static let paletteKeyRim = adaptive(
+    light: .black.withAlphaComponent(0.25),
+    dark: .white.withAlphaComponent(0.3)
+  )
+
+  // The panel's dark ground: the system's secondary background, raised, in dark mode.
   private static let paletteCardDark = PlatformColor(hex: 0x2C2C2E)
 }

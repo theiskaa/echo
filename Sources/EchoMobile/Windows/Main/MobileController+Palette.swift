@@ -124,6 +124,7 @@ extension MobileController {
       items: visit == nil ? nil : windowItems(covered: covered),
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
+      recents: preferences.paletteRecents,
       query: query,
       chosen: palette.chosen,
       typing: palette.typing,
@@ -166,6 +167,7 @@ extension MobileController {
     guard run.runs(among: rows) else {
       return
     }
+    preferences.paletteRecents = PaletteRecents.noting(run.action, in: preferences.paletteRecents)
     switch run.action {
     case .sendFiles, .sendPhotos: break
     default: holdInputNow()

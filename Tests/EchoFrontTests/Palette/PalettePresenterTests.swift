@@ -159,6 +159,71 @@ struct PalettePresenterTests {
     #expect(PalettePresenter.chosen(after: last, step: 1) == runs.last)
   }
 
+  @Test("with nothing typed the actions run lately that run now come first under Recent, each shown once, and lit")
+  func recents() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.recents = [.toggleStats, .sendFiles, .settings]
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.first?.title == PaletteWords.recent)
+    #expect(state.sections.first?.rows.map(\.action) == [.toggleStats, .sendFiles, .settings])
+    #expect(state.rows.filter { $0.action == .sendFiles }.count == 1)
+    #expect(state.chosen == .toggleStats)
+  }
+
+  @Test("an action run lately that can't run now stays in its section rather than under Recent")
+  func recentsThatCantRun() {
+    var facts = Self.facts(Self.visit(.watching))
+    facts.recents = [.sendFiles, .gestures]
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.first?.rows.map(\.action) == [.gestures])
+    #expect(state.sections.first { $0.title == PaletteWords.files }?.rows.first?.action == .sendFiles)
+  }
+
+  @Test("while typing there is no Recent: the rows that match, in the order they match")
+  func recentsWhileTyping() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.recents = [.settings]
+    facts.query = "send"
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.map(\.title) == [nil])
+    #expect(state.rows.first?.action == .sendFiles)
+  }
+
+  @Test("a section none of whose rows can run says why once, in its own words where their reasons differ")
+  func sectionReasons() {
+    let home = PalettePresenter.state(Self.facts(nil))
+    #expect(Self.section(PaletteWords.files, home)?.reason == PaletteWords.openToUseFiles)
+    let watching = PalettePresenter.state(Self.facts(Self.visit(.watching)))
+    #expect(Self.section(PaletteWords.files, watching)?.reason == PaletteWords.takeToUseFiles)
+    let back = PalettePresenter.state(Self.facts(Self.visit(.reconnecting)))
+    #expect(Self.section(PaletteWords.files, back)?.reason == PaletteWords.reconnects("Studio"))
+    #expect(Self.section(PaletteWords.visit, back)?.reason == nil)
+    let controlling = PalettePresenter.state(Self.facts(Self.visit(.controlling)))
+    #expect(controlling.sections.allSatisfy { $0.reason == nil })
+  }
+
+  @Test("a row found by what was typed marks the letters that matched, a word's start before anywhere")
+  func matchedLetters() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.query = "stat"
+    #expect(Self.row(.toggleStats, PalettePresenter.state(facts))?.matched == 5..<9)
+    facts.query = ""
+    let rows = PalettePresenter.state(facts).rows
+    #expect(rows.allSatisfy { $0.matched == nil })
+  }
+
+  @Test("the list keeps the lit row in sight, and its top while it opened by touch with nothing lit")
+  func scrollTarget() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.chosen = .settings
+    #expect(PalettePresenter.state(facts).scrollTarget == nil)
+    facts.typing = true
+    #expect(PalettePresenter.state(facts).scrollTarget == .settings)
+    let moved = PalettePresenter.chosen(after: PalettePresenter.state(facts), step: -1)
+    facts.chosen = moved
+    #expect(PalettePresenter.state(facts).scrollTarget == moved)
+  }
+
   private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
     PaletteFacts(visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
   }
@@ -180,6 +245,10 @@ struct PalettePresenterTests {
 
   private static func row(_ action: PaletteAction, _ state: PaletteState) -> PaletteRow? {
     state.rows.first { $0.action == action }
+  }
+
+  private static func section(_ title: String, _ state: PaletteState) -> PaletteSection? {
+    state.sections.first { $0.title == title }
   }
 
   private static func reason(_ action: PaletteAction, _ state: PaletteState) -> String? {

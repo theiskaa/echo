@@ -46,6 +46,15 @@ extension MobilePreferencesTests {
     #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
   }
 
+  @Test("the actions run lately from the palette are kept on the device and read back at the next launch")
+  func paletteRecents() throws {
+    let suite = try TestDefaults()
+    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    #expect(preferences.paletteRecents.isEmpty)
+    preferences.paletteRecents = [.toggleStats, .settings]
+    #expect(MobilePreferences(suite.defaults, kind: .iPhone).paletteRecents == [.toggleStats, .settings])
+  }
+
   // ⌃⌥C, as `SavedPreferences` keeps it.
   private static let savedShortcut = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
 

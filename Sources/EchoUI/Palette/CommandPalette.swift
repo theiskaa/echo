@@ -1,39 +1,61 @@
 import SwiftUI
 
-/// The command palette: a search field over Echo's own actions, in their sections while nothing is typed and in one
-/// list, best first, while something is. One view in two containers: a sheet with All Keys' title, Done and grouped
-/// rows, or one card on glass, as Spotlight's: its field flush along its top over a hairline, the rows on one leading
-/// edge with it, and the keyboard's hints at its foot. The selected row stands on the accent; a dimmed row says why
-/// under its name. Up and Down move the selection, Return runs it, Esc empties the field
-/// and then closes, and with the list in front a letter typed starts the search. Opened by the keyboard, or once the
-/// field is tapped, the field takes the keys; opened by touch, the list shows whole with no keyboard over it.
+/// The command palette, after Rex's: one opaque panel hung near the room's top, on a phone just under the status bar.
+/// Its search field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column; on a
+/// narrow room a round close button stands beside it. Under it the actions run lately, then Echo's actions in their
+/// sections, a section that can't run saying why once; while typing, one list, best first, the matched letters bold.
+/// The lit row stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the foot, but for
+/// the accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows,
+/// Return, Esc and ⌘K, and with the list in front a letter starts the search.
 struct CommandPalette: View {
-  /// Where the keys go in it.
+  // Where the keys go in it.
   private enum Focus: Hashable {
     case field
     case list
   }
 
   let state: PaletteState
-  let place: PalettePlace
-  /// How tall the card's rows stand at most, which the window's room says (``PaletteLayout/card(room:chrome:)``).
-  var cardRows = PaletteLayout.cardRows
-  /// Told the card's height but its rows' as it lays out: its field and its hints.
-  var chrome: (CGFloat) -> Void = { _ in }
+  /// The room it stands in, clear of the bars and a keyboard.
+  let room: CGSize
   let send: (PaletteEvent) -> Void
   @FocusState private var focus: Focus?
-  // How tall the card's rows stand together, as the list lays them out; as tall as they may be until it has.
-  @State private var rowsHeight = PaletteLayout.cardRows
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: .body) private var wideWidth = PaletteLayout.width
+  @ScaledMetric(relativeTo: .body) private var field = PaletteLayout.row
+  // How tall the rows stand together, and the panel but its rows, as they last laid out.
+  @State private var rowsHeight: CGFloat = .zero
+  @State private var chrome = PaletteLayout.row * 2
 
   var body: some View {
-    Group {
-      switch place {
-      case .sheet: sheet
-      case .card: card
+    VStack(spacing: .zero) {
+      header
+        .padding(PaletteLayout.inset)
+      rows
+        .frame(height: min(max(rowsHeight, emptyHeight), place.rows))
+      if !state.hints.isEmpty, !typeSize.isAccessibilitySize {
+        Divider()
+        footer
       }
     }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.height
+    } action: { height in
+      chrome = max(height - min(max(rowsHeight, emptyHeight), place.rows), .zero)
+    }
+    .frame(width: place.width)
+    .background(Palette.paletteCard, in: shape)
+    .overlay {
+      shape.strokeBorder(Palette.groupStroke)
+    }
+    .elevation(.raised)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(state.title)
+    .accessibilityAddTraits(.isModal)
+    .accessibilityAction(.escape) { send(.close) }
+    .padding(.top, place.top)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background {
-      EscapeKey(title: state.done) { send(.escape) }
+      EscapeKey(title: state.close) { send(.escape) }
     }
     .onAppear {
       focus = state.typing ? .field : .list
@@ -51,108 +73,85 @@ struct CommandPalette: View {
     }
   }
 
-  private var sheet: some View {
-    NavigationStack {
-      list
-        .safeAreaInset(edge: .top, spacing: .zero) {
-          field
-            .padding(.horizontal, PaletteLayout.sheetMargin)
-            .padding(.vertical, Spacing.s)
-        }
-        .navigationTitle(state.title)
-        #if os(iOS)
-          .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button(state.done) { send(.close) }
-          }
-        }
-    }
+  // Where the panel stands in the room, and how tall its rows may stand.
+  private var place: (top: CGFloat, width: CGFloat, rows: CGFloat) {
+    PaletteLayout.panel(room: room, width: wideWidth, chrome: chrome)
   }
 
-  private var card: some View {
-    VStack(spacing: .zero) {
-      field
-        .padding(.horizontal, PaletteLayout.cardInset)
-      Divider()
-      list
-        .frame(height: listHeight)
-      if !state.hints.isEmpty {
-        Divider()
-        hints
-          .padding(.leading, PaletteLayout.headerInset)
-          .padding(.trailing, PaletteLayout.cardInset)
-          .padding(.vertical, PaletteLayout.hintsPadding)
+  private var compact: Bool {
+    PaletteLayout.compact(room.width)
+  }
+
+  private var radius: CGFloat {
+    compact ? PaletteLayout.compactRadius : PaletteLayout.radius
+  }
+
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: radius, style: .continuous)
+  }
+
+  // Inside the panel, concentric with it: the field's corners and the highlight's.
+  private var innerRadius: CGFloat {
+    radius - PaletteLayout.inset
+  }
+
+  private var emptyHeight: CGFloat {
+    state.empty == nil ? .zero : PaletteLayout.noMatch
+  }
+
+  private var header: some View {
+    HStack(spacing: PaletteLayout.inset) {
+      HStack(spacing: PaletteLayout.rowGap) {
+        PaletteSymbol(name: Self.searchSymbol, style: Palette.secondaryLabel)
+          .dynamicTypeSize(...PaletteLayout.largestSymbolType)
+        TextField(state.prompt, text: Binding(get: { state.query }, set: { send(.query($0)) }))
+          .textFieldStyle(.plain)
+          .font(Typography.body)
+          .focused($focus, equals: .field)
+          .autocorrectionDisabled()
+          #if os(iOS)
+            .textInputAutocapitalization(.never)
+            .submitLabel(.go)
+          #endif
+          .onSubmit { send(.runChosen) }
+          .onKeyPress(phases: .down) { press in
+            handle(press, inField: true)
+          }
+        if !state.query.isEmpty {
+          Button {
+            send(.query(""))
+          } label: {
+            Image(systemName: Self.clearSymbol)
+              .font(Typography.body)
+              .foregroundStyle(Palette.tertiaryLabel)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(state.clear)
+        }
+      }
+      .padding(.horizontal, PaletteLayout.rowInset)
+      .frame(minHeight: field)
+      .background(Palette.fill, in: RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
+      if compact {
+        PaletteCloseButton(title: state.close) { send(.close) }
+          .dynamicTypeSize(...PaletteLayout.largestSymbolType)
       }
     }
-    .frame(maxWidth: PaletteLayout.cardWidth)
-    .background(Palette.paletteCard, in: cardShape)
-    .glassEffect(.regular, in: cardShape)
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.size.height
-    } action: { height in
-      chrome(height - listHeight)
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityAddTraits(.isModal)
-    .accessibilityAction(.escape) { send(.close) }
   }
 
-  // The card's rows: only as tall as the rows shown, or the short line saying none matches, up to what the window
-  // gives them, so the card closes up under its field, which stays put. It answers typing at once, never easing.
-  private var listHeight: CGFloat {
-    guard state.empty == nil else {
-      return min(cardRows, PaletteLayout.noMatchHeight)
-    }
-    return min(cardRows, max(rowsHeight, PaletteLayout.rowHeight))
-  }
-
-  private var cardShape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: PaletteLayout.cardRadius, style: .continuous)
-  }
-
-  // The rows: each section under its title, or the one list while searching, the selected row kept in sight. A letter
-  // typed while the list has the keys starts the search.
-  private var list: some View {
+  // The rows, the lit one kept in sight, never easing: a keyboard's move answers at once.
+  private var rows: some View {
     ScrollViewReader { proxy in
-      styled(
-        List {
-          ForEach(state.sections) { section in
-            Section {
-              // On the card a title scrolls with its rows, as a plain list's pinned header would stand over them.
-              if place == .card, let title = section.title {
-                Text(title)
-                  .font(Typography.section)
-                  .foregroundStyle(Palette.secondaryLabel)
-                  .accessibilityAddTraits(.isHeader)
-                  .listRowInsets(headerInsets)
-                  .listRowBackground(Color.clear)
-                  .listRowSeparator(.hidden)
-              }
-              ForEach(section.rows) { row in
-                PaletteRowView(row: row, selected: state.lit == row.action) { send(.run(row.action)) }
-                  .frame(minHeight: rowWords)
-                  .listRowInsets(rowInsets)
-                  .listRowBackground(rowBackground(selected: state.lit == row.action))
-                  .listRowSeparator(place == .card || state.lit == row.action ? .hidden : .automatic)
-                  .id(row.action)
-              }
-            } header: {
-              if place == .sheet, let title = section.title {
-                Text(title)
-              }
-            }
-            .listSectionSeparator(.hidden)
+      ScrollView {
+        list
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+          } action: { height in
+            rowsHeight = height
           }
-        }
-      )
-      .environment(\.defaultMinListRowHeight, leastLine)
-      .onScrollGeometryChange(for: CGFloat.self) { geometry in
-        geometry.contentSize.height
-      } action: { _, height in
-        rowsHeight = height
       }
+      .scrollIndicators(.hidden)
+      .scrollBounceBehavior(.basedOnSize)
       .overlay {
         empty
       }
@@ -160,95 +159,60 @@ struct CommandPalette: View {
       .focused($focus, equals: .list)
       .focusEffectDisabled()
       .onKeyPress(phases: .down) { press in
-        listKey(press)
+        handle(press, inField: false)
       }
-      // The row lit is in sight as the palette opens, as below disabled rows it may stand past the card's foot, as it
-      // moves, and as the card's rows shorten under a keyboard coming up.
-      .onChange(of: state.lit, initial: true) { _, lit in
-        lit.map { proxy.scrollTo($0) }
+      .onChange(of: state.scrollTarget, initial: true) { _, target in
+        target.map { proxy.scrollTo($0) }
       }
-      .onScrollGeometryChange(for: CGFloat.self) { geometry in
-        geometry.containerSize.height
-      } action: { _, _ in
-        state.lit.map { proxy.scrollTo($0, anchor: .center) }
+      .onChange(of: rowsHeight) { _, _ in
+        state.scrollTarget.map { proxy.scrollTo($0) }
       }
     }
   }
 
-  // The list as its container draws it: grouped in a sheet, as All Keys; plain on the card's glass.
-  @ViewBuilder private func styled(_ list: some View) -> some View {
-    switch place {
-    case .sheet:
-      #if os(iOS)
-        list.listStyle(.insetGrouped)
-          .scrollContentBackground(.hidden)
-          .contentMargins(.horizontal, PaletteLayout.sheetMargin, for: .scrollContent)
-          .contentMargins(.top, state.sections.first?.title == nil ? Spacing.s : .zero, for: .scrollContent)
-      #else
-        list
-      #endif
-    case .card:
-      list.listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .scrollEdgeEffectHidden(true, for: .top)
-        .contentMargins(.vertical, PaletteLayout.listMargin, for: .scrollContent)
-    }
-  }
-
-  // Inside a row, the field's edges, so the symbols stand under its glyph, the names start where what is typed does,
-  // and the keys end under its clear button: on the card from the card's sides, in a sheet from the group's.
-  private var rowInsets: EdgeInsets {
-    EdgeInsets(
-      top: PaletteLayout.cardRowPadding,
-      leading: rowInset,
-      bottom: PaletteLayout.cardRowPadding,
-      trailing: rowInset
-    )
-  }
-
-  private var rowInset: CGFloat {
-    place == .card ? PaletteLayout.cardInset : PaletteLayout.sheetInset
-  }
-
-  // A row's words at least: on the card, so a row of one line stands a finger's height with its padding; in a sheet,
-  // the list's own least row does.
-  private var rowWords: CGFloat {
-    place == .card ? PaletteLayout.cardRowWords : .zero
-  }
-
-  // The least a line of the list stands: a finger's height in a sheet, as All Keys'; on the card only its own room, so
-  // a section's title stands close to its rows.
-  private var leastLine: CGFloat {
-    place == .card ? PaletteLayout.cardLeastLine : PaletteLayout.rowHeight
-  }
-
-  // Round a section's title on the card: at the symbols' edge, as Spotlight's, apart from the rows above it.
-  private var headerInsets: EdgeInsets {
-    EdgeInsets(
-      top: PaletteLayout.headerAbove,
-      leading: PaletteLayout.headerInset,
-      bottom: PaletteLayout.headerUnder,
-      trailing: PaletteLayout.cardInset
-    )
-  }
-
-  // Behind a row. In a sheet, its group, or the accent filling the row, clipped to the group's corners as a selected
-  // cell's. On the card, its glass, or one rounded highlight in the accent, in from the card's sides by as much as its
-  // corners are smaller than the card's, and as tall as the row, so the rows above and under never move.
-  @ViewBuilder private func rowBackground(selected: Bool) -> some View {
-    switch place {
-    case .sheet:
-      selected ? Color.accentColor : Palette.group
-    case .card:
-      if selected {
-        RoundedRectangle(cornerRadius: PaletteLayout.highlightRadius, style: .continuous)
-          .fill(Color.accentColor)
-          .padding(.horizontal, PaletteLayout.cardEdge)
+  private var list: some View {
+    VStack(alignment: .leading, spacing: .zero) {
+      ForEach(state.sections) { section in
+        if let title = section.title {
+          heading(title, reason: section.reason)
+        }
+        ForEach(section.rows) { row in
+          PaletteRowView(
+            row: row,
+            lit: state.lit == row.action,
+            saysWhy: section.reason == nil,
+            radius: innerRadius
+          ) {
+            send(.run(row.action))
+          }
+          .id(row.action)
+        }
       }
     }
+    .padding(.horizontal, PaletteLayout.inset)
+    .padding(.bottom, PaletteLayout.inset)
   }
 
-  // What shows in the list's place when no row matches, the list keeping its height.
+  // A section's title, at the names' edge, and under it why none of its rows can run, once.
+  private func heading(_ title: String, reason: String?) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.xxs) {
+      Text(title)
+        .font(Typography.section)
+        .foregroundStyle(Palette.secondaryLabel)
+        .accessibilityAddTraits(.isHeader)
+      if let reason {
+        Text(reason)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryLabel)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.leading, PaletteLayout.rowInset)
+    .padding(.top, PaletteLayout.headingAbove)
+    .padding(.bottom, PaletteLayout.headingUnder)
+  }
+
+  // What shows in the list's place when no row matches.
   @ViewBuilder private var empty: some View {
     if let empty = state.empty {
       Text(empty)
@@ -261,157 +225,75 @@ struct CommandPalette: View {
     }
   }
 
-  // How the keyboard drives it, at the card's foot: what Return and Esc do at the leading end, how it opens while
-  // controlling at the trailing one.
-  // On one line while they fit, else one under another, as at the accessibility sizes.
-  private var hints: some View {
+  // The keys, as caps at the trailing end, as Rex's; one under another where they don't fit on one line.
+  private var footer: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: PaletteLayout.rowGap) {
-        ForEach(state.hints.dropLast(), id: \.self) { hint in
-          Text(hint)
-        }
-        Spacer(minLength: Spacing.s)
-        if let last = state.hints.last {
-          Text(last)
-        }
+      HStack(spacing: PaletteLayout.hintGap) {
+        Spacer(minLength: .zero)
+        hintViews
       }
       .lineLimit(1)
-      VStack(alignment: .leading, spacing: Spacing.xxs) {
-        ForEach(state.hints, id: \.self) { hint in
-          Text(hint)
-        }
+      VStack(alignment: .trailing, spacing: Spacing.xs) {
+        hintViews
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, alignment: .trailing)
     }
     .font(Typography.caption)
     .foregroundStyle(Palette.secondaryLabel)
-    .accessibilityElement(children: .combine)
+    .padding(.horizontal, PaletteLayout.inset + PaletteLayout.rowInset)
+    .padding(.vertical, Spacing.s)
+    .frame(minHeight: PaletteLayout.footer)
   }
 
-  // The search field: the glyph, what was typed over "Search Actions", and a button that empties it.
-  private var field: some View {
-    HStack(spacing: PaletteLayout.rowGap) {
-      PaletteSymbol(name: Self.searchSymbol, style: Palette.secondaryLabel, font: fieldFont)
-      TextField(state.prompt, text: Binding(get: { state.query }, set: { send(.query($0)) }))
-        .textFieldStyle(.plain)
-        .font(fieldFont)
-        .focused($focus, equals: .field)
-        .autocorrectionDisabled()
-        #if os(iOS)
-          .textInputAutocapitalization(.never)
-          .submitLabel(.go)
-        #endif
-        .onSubmit { send(.runChosen) }
-        .onKeyPress(phases: .down) { press in
-          fieldKey(press)
-        }
-      if !state.query.isEmpty {
-        Button {
-          send(.query(""))
-        } label: {
-          Image(systemName: Self.clearSymbol)
-            .font(Typography.body)
-            .foregroundStyle(Palette.tertiaryLabel)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(state.clear)
-      }
+  private var hintViews: some View {
+    ForEach(state.hints, id: \.self) { hint in
+      PaletteHintView(hint: hint)
     }
-    .padding(.horizontal, fieldInset)
-    .frame(minHeight: fieldHeight)
-    .background(fieldGround, in: Capsule())
   }
 
-  // The field in its container, its glyph in the rows' symbols' column and the gap after it the rows' own, so what is
-  // typed starts where the names do: in a sheet a capsule as wide as the groups, as a search bar, the column as far in
-  // as in a row; on the card flush with it, its words larger.
-  private var fieldFont: Font {
-    place == .card ? Typography.paletteField : Typography.body
-  }
-
-  private var fieldInset: CGFloat {
-    place == .card ? .zero : PaletteLayout.sheetInset
-  }
-
-  private var fieldHeight: CGFloat {
-    place == .card ? PaletteLayout.cardFieldHeight : PaletteLayout.fieldHeight
-  }
-
-  private var fieldGround: Color {
-    place == .card ? Color.clear : Palette.fill
-  }
-
-  // A key in the field: the arrows move the selection, Esc empties it or closes, ⌘K closes, Tab stays.
-  private func fieldKey(_ press: KeyPress) -> KeyPress.Result {
-    if let moved = moved(press) {
-      return moved
-    }
-    if press.key == .tab {
-      return .handled
-    }
-    return .ignored
-  }
-
-  // A key with the list in front: as in the field, Return runs the selection, and a letter starts the search.
-  private func listKey(_ press: KeyPress) -> KeyPress.Result {
-    if let moved = moved(press) {
-      return moved
-    }
-    if press.key == .return {
-      send(.runChosen)
-      return .handled
-    }
-    let typed = press.characters
-    guard press.modifiers.isDisjoint(with: [.command, .control, .option]),
-      let first = typed.first, first.isLetter || first.isNumber || first.isPunctuation
-    else {
+  // A key pressed where the palette has the keys: what it does by its rule, else left to the field or the list.
+  private func handle(_ press: KeyPress, inField: Bool) -> KeyPress.Result {
+    let key = PaletteKey(
+      name: Self.name(press.key),
+      characters: press.characters,
+      command: press.modifiers.contains(.command),
+      controlOrOption: !press.modifiers.isDisjoint(with: [.control, .option])
+    )
+    guard let events = PaletteKeyRule.events(key, inField: inField, query: state.query) else {
       return .ignored
     }
-    send(.query(state.query + typed))
-    send(.typing(true))
+    events.forEach(send)
     return .handled
   }
 
-  // The keys the field and the list share: Up and Down, Esc, and ⌘K, which closes as it opened.
-  private func moved(_ press: KeyPress) -> KeyPress.Result? {
-    switch press.key {
-    case .downArrow:
-      send(.step(1))
-      return .handled
-    case .upArrow:
-      send(.step(-1))
-      return .handled
-    case .escape:
-      send(.escape)
-      return .handled
-    default:
-      guard press.modifiers == .command, press.characters.lowercased() == Self.closeKey else {
-        return nil
-      }
-      send(.close)
-      return .handled
+  private static func name(_ key: KeyEquivalent) -> PaletteKey.Name {
+    switch key {
+    case .upArrow: .up
+    case .downArrow: .down
+    case .return: .enter
+    case .escape: .escape
+    case .tab: .tab
+    case .delete: .delete
+    default: .other
     }
   }
 
   private static let searchSymbol = "magnifyingglass"
   private static let clearSymbol = "xmark.circle.fill"
-  private static let closeKey = "k"
 }
 
 #if DEBUG
-  #Preview("A sheet, opened by touch") {
-    CommandPalette(state: PreviewStates.palette, place: .sheet) { _ in }
+  #Preview("On a wide room, opened with ⌘K") {
+    CommandPalette(state: PreviewStates.paletteTyping, room: CGSize(width: 820, height: 1_000)) { _ in }
   }
 
-  #Preview("A card, searching") {
-    CommandPalette(state: PreviewStates.paletteSearching, place: .card) { _ in }
-      .padding()
+  #Preview("On a phone, searching") {
+    CommandPalette(state: PreviewStates.paletteSearching, room: CGSize(width: 402, height: 500)) { _ in }
   }
 
-  #Preview("A card, watching, rows dimmed") {
+  #Preview("Watching, a section greyed") {
     LightAndDark {
-      CommandPalette(state: PreviewStates.paletteWatching, place: .card) { _ in }
-        .padding()
+      CommandPalette(state: PreviewStates.paletteWatching, room: CGSize(width: 402, height: 700)) { _ in }
     }
   }
 #endif

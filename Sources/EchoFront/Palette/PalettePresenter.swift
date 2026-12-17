@@ -1,21 +1,25 @@
 import EchoUI
 import Foundation
 
-/// The command palette from the open visit and the window: Files, This visit and Echo, each row greyed under its reason
-/// while it can't run now, narrowed to what the person typed, best first, the chosen row lit for Return. Pure.
+/// The command palette from the open visit and the window: the actions run lately, then Files, This visit and Echo,
+/// each row greyed under its reason while it can't run now and a section none of whose rows can say why once,
+/// narrowed to what the person typed, best first, the letters matched marked, the chosen row lit for Return. Pure.
 package enum PalettePresenter {
   /// The palette's state.
   ///
-  /// - Parameter facts: The visit, the window's items, the keys, what was typed and the row chosen.
-  /// - Returns: What it draws: sections with no row matching left out, and the row Return runs, the one chosen while it
-  ///   still shows and runs, else the first that runs.
+  /// - Parameter facts: The visit, the window's items, the keys, the actions run lately, what was typed and the row
+  ///   chosen.
+  /// - Returns: What it draws: sections with no row left out, and the row Return runs, the one chosen while it still
+  ///   shows and runs, else the first that runs.
   package static func state(_ facts: PaletteFacts) -> PaletteState {
     let all = [
       PaletteSection(title: PaletteWords.files, rows: files(facts.visit)),
       PaletteSection(title: PaletteWords.visit, rows: visit(facts)),
       PaletteSection(title: PaletteWords.echo, rows: echo(facts)),
     ]
-    let sections = narrowed(all, to: facts.query)
+    let query = facts.query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let listed = arranged(all, recents: facts.recents)
+    let sections = query.isEmpty ? listed.map { reasoned($0, visit: facts.visit) } : narrowed(all, to: query)
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
@@ -23,12 +27,12 @@ package enum PalettePresenter {
     return PaletteState(
       title: PaletteWords.title,
       prompt: PaletteWords.prompt,
-      done: PaletteWords.done,
+      close: PaletteWords.close,
       clear: PaletteWords.clear,
       query: facts.query,
       sections: sections,
       chosen: chosen,
-      empty: sections.isEmpty ? PaletteWords.noMatch(facts.query.trimmingCharacters(in: .whitespacesAndNewlines)) : nil,
+      empty: sections.isEmpty ? PaletteWords.noMatch(query) : nil,
       hints: facts.hardwareKeyboard ? PaletteWords.hints : [],
       typing: facts.typing
     )
@@ -52,16 +56,48 @@ package enum PalettePresenter {
     return runs[min(max(now + step, .zero), runs.count - 1)]
   }
 
-  // With nothing typed, the sections with any row, in order; with something typed, one list with no header of every
-  // row that matches, best first (``PaletteMatch``), or none.
-  private static func narrowed(_ sections: [PaletteSection], to query: String) -> [PaletteSection] {
-    let shown = sections.filter { !$0.rows.isEmpty }
-    guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-      return shown
+  // With nothing typed: the actions run lately that run now first, at most ``PaletteRecents/most``, under Recent, then
+  // the sections with any row left, those rows each shown once.
+  private static func arranged(_ sections: [PaletteSection], recents: [PaletteAction]) -> [PaletteSection] {
+    let rows = sections.flatMap(\.rows)
+    let recent = recents.compactMap { action in rows.first { $0.action == action && $0.runs } }
+      .prefix(PaletteRecents.most)
+    let taken = Set(recent.map(\.action))
+    let rest = sections.map { section in
+      PaletteSection(title: section.title, rows: section.rows.filter { !taken.contains($0.action) })
     }
-    let rows = shown.flatMap(\.rows)
+    let head = recent.isEmpty ? [] : [PaletteSection(title: PaletteWords.recent, rows: Array(recent))]
+    let listed = head + rest
+    return listed.filter { !$0.rows.isEmpty }
+  }
+
+  // A section none of whose rows runs says why once: Files in its own words where its rows' differ, with no Mac open
+  // or while watching; any other where its rows share one reason.
+  private static func reasoned(_ section: PaletteSection, visit: PaletteVisit?) -> PaletteSection {
+    guard section.rows.allSatisfy({ !$0.runs }) else {
+      return section
+    }
+    var section = section
+    let reasons = Set(section.rows.compactMap(\.reason))
+    if section.title == PaletteWords.files, reasons.count > 1 {
+      section.reason = visit == nil ? PaletteWords.openToUseFiles : PaletteWords.takeToUseFiles
+    } else if reasons.count == 1 {
+      section.reason = reasons.first
+    }
+    return section
+  }
+
+  // With something typed, one list with no header of every row that matches, best first (``PaletteMatch``), the
+  // letters matched marked, or none.
+  private static func narrowed(_ sections: [PaletteSection], to query: String) -> [PaletteSection] {
+    let rows = sections.flatMap(\.rows)
     let order = PaletteMatch.order(rows.map(\.title), query)
-    return order.isEmpty ? [] : [PaletteSection(title: nil, rows: order.map { rows[$0] })]
+    let found = order.map { index in
+      var row = rows[index]
+      row.matched = PaletteMatch.letters(row.title, query)
+      return row
+    }
+    return found.isEmpty ? [] : [PaletteSection(title: nil, rows: found)]
   }
 
   // Send Files…, Send Photos… and Bring What … Copied: only while controlling, as the pointer they land under and the
