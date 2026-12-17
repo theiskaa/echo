@@ -74,6 +74,7 @@ extension Posting {
       },
       follow: { display, asking in await focus.follow(display.map(CGDisplayBounds), asking: asking) },
       look: { await focus.look($0) },
+      settled: { await poster?.settled() },
       focuses: focuses,
       refusals: refusals,
       pressed: { poster?.pressed },

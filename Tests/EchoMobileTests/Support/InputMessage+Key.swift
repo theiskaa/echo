@@ -21,9 +21,10 @@ extension InputMessage {
   ///   - text: The text.
   ///   - modifiers: The modifiers down with V.
   /// - Returns: The message.
-  /// - Throws: When V with `modifiers` is no key.
+  /// - Throws: When V with `modifiers` is no key, or can't paste.
   static func paste(_ text: ClipboardText, _ modifiers: Modifiers = .command) throws -> InputMessage {
-    .paste(PastedText(text, key: try #require(Key(code: KeyCode.v, down: true, modifiers: modifiers))))
+    let key = try #require(Key(code: KeyCode.v, down: true, modifiers: modifiers))
+    return .paste(try #require(PastedText(text, key: key)))
   }
 
   /// Whether it is a let go.

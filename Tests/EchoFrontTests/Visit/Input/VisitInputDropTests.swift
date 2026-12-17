@@ -33,8 +33,8 @@ struct VisitInputDropTests {
     }
   }
 
-  @Test("a transfer's end heard after a let go gives nothing back, so a copy read again since isn't sent a third time")
-  func staleEndGivesNothingBack() async throws {
+  @Test("files whose transfer a let go dropped go again only once their end says they didn't paste, never before")
+  func droppedFilesGoAgainByTheirEnd() async throws {
     let clipboard = FakeClipboard()
     let pasting = Pasting(on: clipboard)
     clipboard.copy(Self.file)
@@ -43,11 +43,14 @@ struct VisitInputDropTests {
     await eventually { pasting.pasted.all.count == 1 }
     pasting.input.input(.letGo(LetGo()))
     pasting.input.paste(paste)
-    await eventually { pasting.pasted.all.count == 2 }
-    pasting.input.pasteEnded(1, .cut)
-    pasting.input.pasteEnded(2, Self.onClipboard)
-    pasting.input.paste(paste)
     await eventually { pasting.sent.all.count == 2 }
+    #expect(pasting.sent.all == [.letGo(LetGo()), .key(paste)])
+    pasting.input.pasteEnded(1, .cut)
+    pasting.input.paste(paste)
+    await eventually { pasting.pasted.all.count == 2 }
+    pasting.input.pasteEnded(3, Self.onClipboard)
+    pasting.input.paste(paste)
+    await eventually { pasting.sent.all.count == 3 }
     #expect(pasting.pasted.all.count == 2)
   }
 

@@ -142,7 +142,7 @@ final class StagePasteOrderTests {
     await eventually { stage.pane.input.controlling }
   }
 
-  @Test("control given back and taken again while files go, the Mac never pastes them; the ⌘V after sends them again")
+  @Test("control given back and taken again while files go, the Mac never pastes them; once it says so, ⌘V sends them")
   func retakenWhileSent() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -155,11 +155,13 @@ final class StagePasteOrderTests {
     try handOver(handing.all[0], named: "A.pdf")
     await mac.took(1)
     await retaken(stage)
+    // The first, sent whole before the let go, is dropped by the Mac, which says so; only then is it read again.
+    try await mac.land(mac.taken[0])
+    await eventually { stage.visit.files?.transfer.map { if case .ended = $0.stage { true } else { false } } == true }
+    await settle()
     stage.pane.input.paste()
     await handing.until { [handing] in handing.all.count == 2 }
     try handOver(handing.all[1], named: "A.pdf")
-    // The first, sent whole before the let go, waits for the Mac, which drops it, before the second goes.
-    try await mac.land(mac.taken[0])
     await mac.took(2)
     try await mac.land(mac.taken[1])
     await eventually { mac.pasted.all.count == 1 }
@@ -226,7 +228,7 @@ final class StagePasteOrderTests {
     stage.visit.disconnect()
   }
 
-  @Test("text pasted twice behind files pastes it both times; files pasted after it, the next ⌘V sends that text again")
+  @Test("text pasted twice behind files waits for them, then pastes both times, and the next ⌘V pastes it there")
   func textTwiceBehindFiles() async throws {
     for lands in [false, true] {
       let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -239,18 +241,19 @@ final class StagePasteOrderTests {
       board.copy(text: "B")
       stage.pane.input.paste()
       stage.pane.input.paste()
-      await eventually { mac.pasted.all.count == 2 }
+      await settle()
+      #expect(mac.pasted.all.isEmpty, "lands: \(lands)")
       if lands {
         try await mac.land(mac.taken[0])
       } else {
         try await mac.fail(mac.taken[0])
       }
-      await eventually { stage.visit.files?.transfer.map { if case .ended = $0.stage { true } else { false } } == true }
+      await eventually { mac.pasted.all.count == (lands ? 3 : 2) }
       await settle()
       stage.pane.input.paste()
       await eventually { mac.pasted.all.count == (lands ? 4 : 3) }
       await settle()
-      let pasted = lands ? ["B", "B", "A.pdf", "B"] : ["B", "B", "B"]
+      let pasted = lands ? ["A.pdf", "B", "B", "B"] : ["B", "B", "B"]
       #expect(mac.pasted.all == pasted, "lands: \(lands)")
       #expect(mac.vsComeUp, "lands: \(lands)")
       stage.visit.disconnect()

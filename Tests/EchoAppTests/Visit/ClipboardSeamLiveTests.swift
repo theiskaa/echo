@@ -29,7 +29,8 @@ final class ClipboardSeamLiveTests {
     input.input(.key(up))
     let text = try #require(ClipboardText("copied here"))
     await eventually { recorder.all.count == 2 }
-    #expect(recorder.all == [.paste(PastedText(text, key: paste)), .key(up)])
+    let pasted = InputMessage.paste(try #require(PastedText(text, key: paste)))
+    #expect(recorder.all == [pasted, .key(up)])
   }
 
   @Test("control beginning sends a new copy only where macOS doesn't ask")

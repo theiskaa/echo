@@ -64,11 +64,22 @@
     }
 
     /// Puts text the other Mac sent on the clipboard.
-    public func write(_ text: ClipboardText) {
+    ///
+    /// - Parameters:
+    ///   - text: The text.
+    ///   - goes: Whether it may still go on, asked just before it is written: when not, nothing on the clipboard
+    ///     changes.
+    /// - Returns: Whether it went on.
+    @discardableResult
+    public func write(_ text: ClipboardText, while goes: () -> Bool = { true }) -> Bool {
+      guard goes() else {
+        return false
+      }
       pasteboard.clearContents()
-      pasteboard.setString(text.text, forType: .string)
+      let written = pasteboard.setString(text.text, forType: .string)
       seen = pasteboard.changeCount
       looked = nil
+      return written
     }
 
     /// The clipboard's change count, which macOS never asks about: a copy made since one was read changes it.

@@ -49,6 +49,9 @@ struct Posting: Sendable {
   let follow: @Sendable (_ display: UInt32?, _ asking: Bool) async -> Void
   /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
   let look: @Sendable (FocusLook) async -> Void
+  /// Waits until everything posted before now went, as a drop ahead may hold it, so a look at what it moved comes
+  /// after it; at once unless said.
+  var settled: @Sendable () async -> Void = {}
   /// The focus while followed, the newest only, so one that waits is replaced.
   let focuses: AsyncStream<Focus>
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,

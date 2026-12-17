@@ -26,7 +26,7 @@ struct VisitInputOwnCopyTests {
     return (held, hand)
   }
 
-  @Test("a ⌘V with its own copy goes with that copy alone, once its app handed it over, after the ⌘Vs before it")
+  @Test("a ⌘V with its own copy goes with that copy alone, once its app handed it over and the pastes before it ended")
   func ownCopyInTurn() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
@@ -47,6 +47,7 @@ struct VisitInputOwnCopyTests {
     #expect(recorder.all.isEmpty)
     let picture = ClipboardCopy.picture(Data([2]))
     hand.yield(PasteCopy(picture))
+    input.pasteEnded(1, .landed(FileLanding(outcome: .onClipboard, name: "a.pdf")))
     await eventually { pasted.all.count == 2 }
     #expect(pasted.all == [Self.file, picture])
     #expect(recorder.all == [letter])

@@ -33,9 +33,14 @@ struct WaitingRepeats: Equatable {
   /// - Returns: The message's ticket, for ``isStale(_:of:)`` at its turn; nil for a let go, which is the release
   ///   itself, and for a key while locked, which counts as nothing.
   mutating func queue(_ message: InputMessage) -> Ticket? {
-    switch message.postedAs {
-    case .key where locked:
+    switch message {
+    case .key where locked, .paste where locked:
       return nil
+    // A paste is a press of its own, never a repeat, whatever of its key is held.
+    case .paste(let paste):
+      queued += 1
+      down.insert(paste.key.code)
+      return Ticket(number: queued, isRepeat: false)
     case .key(let key):
       queued += 1
       let isRepeat = key.down && !down.insert(key.code).inserted

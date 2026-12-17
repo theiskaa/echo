@@ -25,12 +25,22 @@ struct InputMessageTests {
       (UInt8(9), timed([0])),
       (UInt8(9), timed([9])),
       (UInt8(10), Data([0, 0, 0, 0]) + timed([9, 0, 1, 64])),
+      (UInt8(10), Data([0, 0, 0, 0]) + timed([9, 0, 0, 8])),
+      (UInt8(10), Data([0, 0, 0, 0]) + timed([9, 0, 1, 1])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
     #expect(throws: WireError.unknownValue) {
       try InputMessage.decode(kind: kind, body: body)
     }
+  }
+
+  @Test("a paste goes only with a key going down with ⌘, made or read")
+  func pasteKey() throws {
+    let text = try #require(ClipboardText("a"))
+    #expect(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: [.command, .shift]))) != nil)
+    #expect(PastedText(text, key: try #require(Key(code: 9, down: false, modifiers: .command))) == nil)
+    #expect(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .control))) == nil)
   }
 
   @Test("modifiers, buttons or click counts this version doesn't define can't be sent")
@@ -73,7 +83,8 @@ struct InputMessageTests {
   func stamped() throws {
     let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
     let pasteKey = try #require(Key(code: 9, down: true, modifiers: .command))
-    let paste = InputMessage.paste(PastedText(try #require(ClipboardText("a")), key: pasteKey))
+    let pasted = try #require(ClipboardText("a"))
+    let paste = InputMessage.paste(try #require(PastedText(pasted, key: pasteKey)))
     let scroll = InputMessage.scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none))
     let text = InputMessage.text(try #require(TypedText("a")))
     let action = InputMessage.systemAction(SystemActionRequest(.lookUp))
@@ -99,7 +110,9 @@ struct InputMessageTests {
     #expect(!InputMessage.pointer(try #require(Pointer(x: 0, y: 0, buttons: .left))).releases)
     #expect(!InputMessage.text(try #require(TypedText("a"))).releases)
     let pasteKey = try #require(Key(code: 9, down: true, modifiers: .command))
-    #expect(!InputMessage.paste(PastedText(try #require(ClipboardText("a")), key: pasteKey)).releases)
+    let copied = try #require(ClipboardText("a"))
+    let pasted = try #require(PastedText(copied, key: pasteKey))
+    #expect(!InputMessage.paste(pasted).releases)
     #expect(!InputMessage.systemAction(SystemActionRequest(.missionControl)).releases)
   }
 

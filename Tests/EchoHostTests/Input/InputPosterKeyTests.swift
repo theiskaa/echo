@@ -106,7 +106,8 @@ final class InputPosterKeyTests {
     async let working: Void = poster.work()
     let dropped = try await downThenDrop(poster)
     let text = try #require(ClipboardText("copied there"))
-    poster.post(.paste(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .command)))))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    poster.post(.paste(try #require(PastedText(text, key: key))))
     let png = Data([0x89, 0x50, 0x4E, 0x47])
     // Unstructured: waits for its turn behind the text, while the drop ahead of both still holds the queue.
     let pasting = Task { await poster.paste({ .picture(png) }, while: { true }) }
@@ -124,10 +125,10 @@ final class InputPosterKeyTests {
   }
 
   @Test(
-    "pasted text's ⌘V, as V repeats, goes once its text is written though another key came up after it",
+    "a paste while its V is held lets V up first and goes as a press of its own, though another key came up after it",
     .enabled(if: hasDisplay)
   )
-  func pastedTextRepeatKeepsItsKey() async throws {
+  func pasteOverHeldV() async throws {
     let poster = try poster()
     async let working: Void = poster.work()
     poster.pace(try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000)))
@@ -136,13 +137,14 @@ final class InputPosterKeyTests {
     let dropped = try startDrop(poster)
     await eventually { self.dropping.all.count == 1 }
     let text = try #require(ClipboardText("copied there"))
-    poster.post(.paste(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .command)))))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    poster.post(.paste(try #require(PastedText(text, key: key))))
     try post(poster, 0, down: false)
     clock.advance(by: .milliseconds(225))
     open.yield()
     _ = await dropped.value
-    await eventually { self.events.all.count == 3 }
-    #expect(events.all == ["9 down", "9 repeat", "0 up"])
+    await eventually { self.events.all.count == 4 }
+    #expect(events.all == ["9 down", "9 up", "9 down", "0 up"])
     poster.finish()
     await working
   }

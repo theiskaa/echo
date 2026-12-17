@@ -117,13 +117,16 @@ final class StageInputPasteRaceTests {
       .count
   }
 
-  @Test("a second picture pasted while the first is on its way goes as its own, and neither sends a V")
+  @Test("a second picture pasted while the first goes waits for it to end, then goes as its own; neither sends a V")
   func secondPictureGoesAsItsOwn() async throws {
-    let (input, _) = controlling()
+    let (input, visit) = controlling()
     input.paste()
     await pasted.until { [pasted] in pasted.all.count == 1 }
     board.copy(picture: Data([2]))
     input.paste()
+    await settle()
+    #expect(pasted.all.count == 1)
+    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "picture.png")))
     await pasted.until { [pasted] in pasted.all.count == 2 }
     #expect(pasted.all == [.picture(Data([1])), .picture(Data([2]))])
     #expect(downs == 0)
@@ -151,7 +154,7 @@ final class StageInputPasteRaceTests {
     #expect(!exists(file))
   }
 
-  @Test("files a paste sent stay until their own transfer is over, while a newer paste of files goes after them")
+  @Test("files a paste sent stay until their own transfer is over, and a newer paste of files goes once they ended")
   func earlierFilesStay() async throws {
     let (input, visit) = controlling()
     board.copy([.written("first")])
@@ -159,11 +162,13 @@ final class StageInputPasteRaceTests {
     await pasted.until { [pasted] in pasted.all.count == 1 }
     board.copy([.written("second")])
     input.paste()
-    await pasted.until { [pasted] in pasted.all.count == 2 }
+    await settle()
+    #expect(pasted.all.count == 1)
     let first = try #require(pasted.all.first?.files)
+    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "first.pdf")))
+    await pasted.until { [pasted] in pasted.all.count == 2 }
     let second = try #require(pasted.all.last?.files)
     #expect(first.allSatisfy(exists))
-    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "first.pdf")))
     transfers[0].done()
     #expect(!first.contains(where: exists))
     #expect(second.allSatisfy(exists))

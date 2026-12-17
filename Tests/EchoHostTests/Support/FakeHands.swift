@@ -75,6 +75,8 @@ final class FakeHands: Sendable {
   let watchesFocus = Mutex(false)
   // Following waits until `letFollow()` while held, as a follow still on its way to the main actor does.
   private let followsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  // A wait for the input queued so far to have gone waits until `letQueueGo()` while held, as a drop ahead does.
+  private let queueHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times the input queued was cut, and how many times letting go had begun at the first.
   let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
   /// Run as the input queued is cut, as the cut happens.
@@ -256,6 +258,20 @@ final class FakeHands: Sendable {
         self.watchesFocus.withLock { $0 = display != nil }
       },
       look: { look in self.focusLooks.withLock { $0.append(look) } },
+      settled: {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+          let goes = self.queueHeld.withLock { held in
+            guard held.on else {
+              return true
+            }
+            held.waiting.append(continuation)
+            return false
+          }
+          if goes {
+            continuation.resume()
+          }
+        }
+      },
       focuses: focuses,
       refusals: refusals,
       pressed: { self.press.withLock { $0.held } },
@@ -330,6 +346,28 @@ final class FakeHands: Sendable {
   /// Lets every follow of the focus waiting, and any later, go on.
   func letFollow() {
     let waiting = followsHeld.withLock { held in
+      held.on = false
+      defer { held.waiting = [] }
+      return held.waiting
+    }
+    for continuation in waiting {
+      continuation.resume()
+    }
+  }
+
+  /// Holds the input queued from now until ``letQueueGo()``, as a drop ahead of it does.
+  func holdQueue() {
+    queueHeld.withLock { $0.on = true }
+  }
+
+  /// How many waits for the input queued to have gone are waiting.
+  var queueWaits: Int {
+    queueHeld.withLock { $0.waiting.count }
+  }
+
+  /// Lets the input queued go, and every wait for it, and any later, go on.
+  func letQueueGo() {
+    let waiting = queueHeld.withLock { held in
       held.on = false
       defer { held.waiting = [] }
       return held.waiting

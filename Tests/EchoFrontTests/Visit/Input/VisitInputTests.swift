@@ -9,8 +9,8 @@ import Testing
 
 @MainActor
 struct VisitInputTests {
-  private static let onClipboard = FileEnd.landed(FileLanding(outcome: .onClipboard, name: "a.pdf"))
-  private static let file = ClipboardCopy.files([URL(filePath: "/tmp/a.pdf")])
+  static let onClipboard = FileEnd.landed(FileLanding(outcome: .onClipboard, name: "a.pdf"))
+  static let file = ClipboardCopy.files([URL(filePath: "/tmp/a.pdf")])
 
   @Test("a paste sends what was copied here with its ⌘V as one, and input that came meanwhile after it, in order")
   func paste() async throws {
@@ -24,7 +24,7 @@ struct VisitInputTests {
     input.paste(paste)
     input.input(.key(up))
     await eventually { recorder.all.count == 2 }
-    #expect(recorder.all == [.paste(PastedText(text, key: paste)), .key(up)])
+    #expect(recorder.all == [.pasted(text, with: paste), .key(up)])
   }
 
   @Test("a paste of a new copy that can't go sends nothing, not its V down nor up, and the next paste is the Mac's own")
@@ -131,7 +131,7 @@ struct VisitInputTests {
     let down = try #require(Key(code: 9, down: true, modifiers: .command))
     input.paste(a, with: down)
     input.paste(nil, with: down)
-    #expect(recorder.all == [.paste(PastedText(a, key: down)), .key(down)])
+    #expect(recorder.all == [.pasted(a, with: down), .key(down)])
   }
 
   @Test("arriving in the window sends a new copy only where macOS doesn't ask")
@@ -150,7 +150,7 @@ struct VisitInputTests {
   }
 
   // An input on `clipboard` that records what it sends and the copies of files or a picture it pastes.
-  private func input(
+  func input(
     on clipboard: FakeClipboard,
     _ recorder: Recorder<InputMessage>,
     _ pasted: Recorder<ClipboardCopy>,
@@ -202,7 +202,7 @@ struct VisitInputTests {
     }
     await eventually { recorder.all.count == 1 }
     input.repeated(held)
-    #expect(recorder.all == [.paste(PastedText(text, key: paste))])
+    #expect(recorder.all == [.pasted(text, with: paste)])
     #expect(repeats.all == [held])
   }
 
@@ -276,26 +276,6 @@ struct VisitInputTests {
     #expect(pasted.all == [Self.file])
   }
 
-  @Test("text pasted while files are on their way is read again once the files are pasted over it there")
-  func textAfterFilesGoesAgain() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    let text = try #require(ClipboardText("newer"))
-    clipboard.copy(.text(text))
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    input.pasteEnded(1, Self.onClipboard)
-    input.paste(paste)
-    await eventually { recorder.all.count == 2 }
-    #expect(recorder.all == [.paste(PastedText(text, key: paste)), .paste(PastedText(text, key: paste))])
-  }
-
   @Test("control stopping after a paste sent since the last let go lets go, so the other Mac pastes none of it")
   func controlStoppedLetsGo() async throws {
     let recorder = Recorder<InputMessage>()
@@ -350,7 +330,7 @@ struct VisitInputTests {
     #expect(recorder.all == [.letGo(LetGo()), .key(paste), .key(up)])
   }
 
-  @Test("files pasted after others stay read once the earlier ones land, so an unchanged ⌘V doesn't send them again")
+  @Test("files pasted after others go once those end, and stay read once they land, so an unchanged ⌘V sends no files")
   func laterFilesStayRead() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
@@ -362,8 +342,8 @@ struct VisitInputTests {
     await eventually { pasted.all.count == 1 }
     clipboard.copy(.files([URL(filePath: "/tmp/b.pdf")]))
     input.paste(paste)
-    await eventually { pasted.all.count == 2 }
     input.pasteEnded(1, Self.onClipboard)
+    await eventually { pasted.all.count == 2 }
     input.pasteEnded(2, Self.onClipboard)
     input.paste(paste)
     await eventually { recorder.all.count == 1 }
@@ -371,35 +351,14 @@ struct VisitInputTests {
     #expect(pasted.all.count == 2)
   }
 
-  @Test("text pasted after files still on their way at a let go is read again, as they may land over it unheard")
-  func letGoBeforeFilesLandRereadsText() async throws {
+  @Test("text pasted after a let go waits for the end of the files the let go dropped, then goes once")
+  func textAfterLetGoWaitsForDroppedFiles() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
     let clipboard = FakeClipboard()
     let input = input(on: clipboard, recorder, pasted)
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    clipboard.copy(Self.file)
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    let text = try #require(ClipboardText("newer"))
-    clipboard.copy(.text(text))
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    input.input(.letGo(LetGo()))
-    input.pasteEnded(1, Self.onClipboard)
-    input.paste(paste)
-    await eventually { recorder.all.count == 3 }
-    let pastes = InputMessage.paste(PastedText(text, key: paste))
-    #expect(recorder.all == [pastes, .letGo(LetGo()), pastes])
-  }
-
-  @Test("a paste's end heard after a let go dropped it leaves text pasted since as read")
-  func endAfterLetGoIgnored() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let up = try #require(Key(code: 9, down: false, modifiers: .command))
     clipboard.copy(Self.file)
     input.paste(paste)
     await eventually { pasted.all.count == 1 }
@@ -407,14 +366,15 @@ struct VisitInputTests {
     let text = try #require(ClipboardText("newer"))
     clipboard.copy(.text(text))
     input.paste(paste)
-    await eventually { recorder.all.count == 2 }
-    input.pasteEnded(1, Self.onClipboard)
+    await settle()
+    #expect(recorder.all == [.letGo(LetGo())])
+    input.pasteEnded(1, .failed(.cancelled))
     input.paste(paste)
-    await eventually { recorder.all.count == 3 }
-    #expect(recorder.all == [.letGo(LetGo()), .paste(PastedText(text, key: paste)), .key(paste)])
+    await eventually { recorder.all.count == 4 }
+    #expect(recorder.all == [.letGo(LetGo()), .pasted(text, with: paste), .key(up), .key(paste)])
   }
 
-  @Test("files the other Mac never answered for aren't sent again by an unchanged ⌘V, and text pasted after them is")
+  @Test("files the other Mac never answered for aren't sent again by an unchanged ⌘V, and text pasted after waits")
   func unansweredFilesStayRead() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
@@ -434,11 +394,12 @@ struct VisitInputTests {
     let text = try #require(ClipboardText("newer"))
     clipboard.copy(.text(text))
     input.paste(paste)
-    await eventually { recorder.all.count == 2 }
+    await settle()
+    #expect(recorder.all == [.key(paste)])
     input.pasteEnded(3, .unanswered)
     input.paste(paste)
-    await eventually { recorder.all.count == 3 }
-    let pastes = InputMessage.paste(PastedText(text, key: paste))
-    #expect(recorder.all == [.key(paste), pastes, pastes])
+    await eventually { recorder.all.count == 4 }
+    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    #expect(recorder.all == [.key(paste), .pasted(text, with: paste), .key(up), .key(paste)])
   }
 }

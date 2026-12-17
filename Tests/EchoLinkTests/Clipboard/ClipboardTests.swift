@@ -235,6 +235,16 @@ final class ClipboardTests {
     #expect(pasteboard.string(forType: .string) == "newer here")
   }
 
+  @Test("text that no longer goes as it is written leaves the clipboard as it was, and text that goes says so")
+  func textWriteNoLongerGoes() throws {
+    let clipboard = clipboard()
+    copy("newer here")
+    #expect(!clipboard.write(try #require(ClipboardText("pasted there")), while: { false }))
+    #expect(pasteboard.string(forType: .string) == "newer here")
+    #expect(clipboard.write(try #require(ClipboardText("pasted there")), while: { true }))
+    #expect(pasteboard.string(forType: .string) == "pasted there")
+  }
+
   @Test("files whose paste never arrived go again with the next look, unless something newer was looked at since")
   func again() throws {
     let clipboard = clipboard()

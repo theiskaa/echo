@@ -14,13 +14,4 @@ extension FileEnd {
       true
     }
   }
-
-  /// Whether a paste that ended so may have been pasted on the other Mac, over any copy sent after it: pasted, or
-  /// unanswered once it was all there.
-  public var mayHavePasted: Bool {
-    switch self {
-    case .landed, .unanswered: true
-    case .refused, .failed, .cut, .dropped, .notOpened, .displayChanged: false
-    }
-  }
 }

@@ -103,9 +103,9 @@ struct HostSessionInputTests {
       .stamped(now)
     let text = try #require(ClipboardText("copied here"))
     let key = try #require(Key(code: 9, down: true, modifiers: .command))
-    let late = InputMessage.paste(PastedText(text, key: key))
+    let late = InputMessage.paste(try #require(PastedText(text, key: key)))
       .stamped(now &- 5_000_000_000)
-    let pasted = InputMessage.paste(PastedText(text, key: key))
+    let pasted = InputMessage.paste(try #require(PastedText(text, key: key)))
       .stamped(now)
     for message in [fresh, late, pasted] {
       try await viewer.input.send(message)

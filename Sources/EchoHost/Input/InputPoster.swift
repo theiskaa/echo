@@ -25,6 +25,7 @@ actor InputPoster {
     case drop([URL], CGPoint, WaitingRepeats.Ticket, CheckedContinuation<Bool, Never>)
     case paste(@Sendable () -> ClipboardFiles?, @Sendable () -> Bool, CheckedContinuation<FileFailure?, Never>)
     case point(UInt16, UInt16, CheckedContinuation<CGPoint?, Never>)
+    case settle(CheckedContinuation<Void, Never>)
   }
 
   private let source: CGEventSource
@@ -230,6 +231,15 @@ actor InputPoster {
     }
   }
 
+  /// Waits until everything queued before now went, or the queue ended.
+  nonisolated func settled() async {
+    await withCheckedContinuation { gone in
+      if case .terminated = orders.yield(.settle(gone)) {
+        gone.resume()
+      }
+    }
+  }
+
   /// Every key waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted, even
   /// while something slow ahead of it, as a drop, still holds the queue.
   nonisolated func cut() {
@@ -266,15 +276,9 @@ actor InputPoster {
       }
       switch message {
       case .clipboard(let text):
-        await clipboard.write(text)
+        await clipboard.write(text, while: stillGoes(ticket))
       case .paste(let paste):
-        // Its ⌘V goes in this same turn, so nothing queued after it, as a paste of files, takes the clipboard first;
-        // only while nothing cut it, nor made its V stale, as the text was written.
-        await clipboard.write(paste.text)
-        if let ticket, !goes(ticket, of: paste.key.code) {
-          return
-        }
-        deliver(.key(paste.key))
+        await post(paste, while: stillGoes(ticket))
       case .systemAction(let request):
         await carryOut(request.action, ticket)
       case .draggedOut:
@@ -319,6 +323,8 @@ actor InputPoster {
       done.resume(returning: await pasteInTurn(pasted, while: goes))
     case .point(let x, let y, let found):
       found.resume(returning: PointerMap.point(x: x, y: y, on: bounds(display)))
+    case .settle(let gone):
+      gone.resume()
     case .drop(let files, let point, let ticket, let taken):
       // The very place that was checked, and only while it is still on the display shown: a switch since would put
       // the drop somewhere nobody looked. A let go, the end of the session or a lock since it was queued cuts it, as
@@ -404,10 +410,36 @@ actor InputPoster {
 
   // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
   // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  // Whether something queued with this ticket still goes: nothing cut it since, nor, for a key, made it stale, and the
-  // screen isn't locked.
-  private nonisolated func goes(_ ticket: WaitingRepeats.Ticket, of code: UInt16? = nil) -> Bool {
-    waiting.withLock { !$0.locked && !$0.isStale(ticket, of: code) }
+  // Whether something queued with this ticket still goes: nothing cut it since, and the screen isn't locked.
+  private nonisolated func goes(_ ticket: WaitingRepeats.Ticket) -> Bool {
+    waiting.withLock { !$0.locked && !$0.isStale(ticket) }
+  }
+
+  // Whether what was queued with `ticket` still goes, asked as it is written; always for what has none.
+  private func stillGoes(_ ticket: WaitingRepeats.Ticket?) -> @Sendable () -> Bool {
+    { [weak self] in ticket.map { self?.goes($0) ?? false } ?? true }
+  }
+
+  // Pasted text goes on the clipboard and its ⌘V goes in this same turn, so nothing queued after it, as a paste of
+  // files, takes the clipboard first. The ⌘V is made first, and goes only once the text is written while it still
+  // goes; a press of its own, so a V still held here comes up before it.
+  private func post(_ paste: PastedText, while goes: @escaping @Sendable () -> Bool) async {
+    guard let down = InputEvents.key(paste.key, repeating: false, source: source) else {
+      Log.sharing.error("A paste's ⌘V couldn't be made, so nothing was pasted")
+      return
+    }
+    guard await clipboard.write(paste.text, while: goes), goes() else {
+      if goes() {
+        Log.sharing.error("A paste's text couldn't go on the clipboard, so nothing was pasted")
+      }
+      return
+    }
+    let code = paste.key.code
+    if state.keys.contains(code), let up = Key(code: code, down: false, modifiers: paste.key.modifiers) {
+      deliver(.key(up))
+    }
+    state.note(.key(paste.key))
+    send(down)
   }
 
   private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
