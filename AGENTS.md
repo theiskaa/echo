@@ -132,11 +132,11 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
 
 - `internal/scripts/tests/rules-test.sh`, proving every rule below fires on a file that breaks it;
 - `internal/scripts/rules.sh`, the rules a compiler can't see: no outside package, the levels from the manifest,
-  isolation settings on every target, imports in Wire and UI, banned calls (`print`, a `shared`
-  singleton, `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and tests, a sentence name on
-  every test, one chained call per line, one top-level type per file named after it, a reason above every
-  unstructured `Task`, unsafe code only in allowed files and no stale entry, and no number but 0, 1 or 2
-  in a view;
+  isolation settings on every target, imports in Wire and UI, each module's top-level folders and framework imports
+  as `internal/scripts/structure.txt` lists them, banned calls (`print`, a `shared` singleton, `try!`, `AnyView`,
+  `DispatchQueue.main`, sleeps) in sources and tests, a sentence name on every test, one chained call per line, one
+  top-level type per file named after it, a reason above every unstructured `Task`, unsafe code only in allowed files
+  and no stale or missing entry, and no number but 0, 1 or 2 in a view;
 - `swift test` and a release build, warnings as errors;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
 - `EchoMobile`'s tests again in an iOS simulator the step makes and deletes, where what is fenced for iOS is run and
@@ -178,7 +178,8 @@ after.
 
 The maintainers' scripts, in `internal/scripts/`:
 
-- `internal/scripts/check.sh`: the gate above.
+- `internal/scripts/check.sh`: the gate above. One runs on the Mac at a time: a second waits for the first and names
+  it, or with `--no-wait` refuses.
 - `internal/scripts/build-app.sh`: builds and signs `dist/Echo.app`, with the provisioning profile in
   `internal/signing/` (or `ECHO_PROFILE`) and the certificate it names; without one (or `ECHO_PROFILE=none`), with
   the pinned Apple Development certificate the shared Mac's consent was first given to (`ECHO_SIGN_IDENTITY`, a SHA-1,
