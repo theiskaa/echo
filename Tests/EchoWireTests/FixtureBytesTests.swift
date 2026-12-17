@@ -159,10 +159,17 @@ struct FixtureBytesTests {
   @Test("the fixture folders hold exactly the files named here, none missing and none added")
   func everyFile() throws {
     let root = try Self.fixtures
+    let prefix = root.path(percentEncoded: false).count
     let found = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]))
     let names = try found.compactMap { $0 as? URL }
-      .filter { try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true }
-      .map { String($0.path(percentEncoded: false).dropFirst(root.path(percentEncoded: false).count)) }
+      .filter { file in
+        let values = try file.resourceValues(forKeys: [.isRegularFileKey])
+        return values.isRegularFile == true
+      }
+      .map { file in
+        let path = file.path(percentEncoded: false)
+        return String(path.dropFirst(prefix))
+      }
     #expect(Set(names) == Set(Self.digests.keys))
   }
 
