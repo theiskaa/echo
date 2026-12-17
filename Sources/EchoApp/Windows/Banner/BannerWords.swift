@@ -4,14 +4,6 @@ import Foundation
 /// The banner's words.
 enum BannerWords {
   static let stop = String(localized: "Stop", comment: "Banner: ends the session")
-  static let needsScreenRecording = String(
-    localized: "Echo needs Screen Recording to share it.",
-    comment: "Banner: Screen Recording is off for Echo on this Mac, so the Mac connected sees no picture"
-  )
-  static let needsAccessibility = String(
-    localized: "To let it control this Mac, turn on Accessibility for Echo.",
-    comment: "Banner: a Mac allowed to control this one only watches, as Accessibility is off for Echo here"
-  )
 
   static func asksToHear(_ name: String) -> String {
     String(
@@ -53,19 +45,5 @@ enum BannerWords {
 
   static func watching(since time: String) -> String {
     String(localized: "Watching this Mac · since \(time)", comment: "Banner: the Mac only watches this one")
-  }
-
-  static func connected(since time: String) -> String {
-    String(
-      localized: "Connected · since \(time)",
-      comment: "Banner: a Mac connected that sees no picture, and since when"
-    )
-  }
-
-  static func watchingOnly(since time: String) -> String {
-    String(
-      localized: "Watching only · since \(time)",
-      comment: "Banner: a Mac allowed to control that only watches, as Accessibility is off here, and since when"
-    )
   }
 }

@@ -206,11 +206,11 @@ struct PanelPresenterTests {
     }
     #expect(person()?.fix == nil)
     host.controlBlocked = true
-    #expect(person()?.detail == BannerWords.watchingOnly(since: time))
-    #expect(person()?.fix == BannerWords.needsAccessibility)
+    #expect(person()?.detail == SharingWords.watchingOnly(since: time))
+    #expect(person()?.fix == SharingWords.needsAccessibility)
     host.pictureBlocked = true
-    #expect(person()?.detail == BannerWords.connected(since: time))
-    #expect(person()?.fix == BannerWords.needsScreenRecording)
+    #expect(person()?.detail == SharingWords.connected(since: time))
+    #expect(person()?.fix == SharingWords.needsScreenRecording)
     // A Mac only allowed to watch misses nothing without Accessibility.
     host.pictureBlocked = false
     host.viewerMayControl = false
