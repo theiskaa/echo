@@ -245,6 +245,16 @@ struct PalettePresenterTests {
     #expect(home.rows.map(\.action) == [.settings])
   }
 
+  @Test("on a palette just opened with Disconnect the first row that runs, Return lights the next, unless searched for")
+  func disconnectNeverLitFirst() {
+    var visit = Self.visit(.opening)
+    visit.viewer.soundTitle = nil
+    var facts = PaletteFacts(here: .mac, visit: visit, items: nil, shortcut: Self.shortcut, showsKeys: true)
+    #expect(PalettePresenter.state(facts).chosen == .settings)
+    facts.query = "disc"
+    #expect(PalettePresenter.state(facts).chosen == .disconnect)
+  }
+
   private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
     PaletteFacts(visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
   }

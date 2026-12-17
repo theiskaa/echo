@@ -10,7 +10,7 @@ package enum PalettePresenter {
   /// - Parameter facts: The visit, the window's items, the keys, the actions run lately, what was typed and the row
   ///   chosen.
   /// - Returns: What it draws: sections with no row left out, and the row Return runs, the one chosen while it still
-  ///   shows and runs, else the first that runs.
+  ///   shows and runs, else the first that runs, but Disconnect before anything is typed.
   package static func state(_ facts: PaletteFacts) -> PaletteState {
     let all = [
       PaletteSection(title: PaletteWords.files, rows: facts.here == .mac ? [] : files(facts.visit)),
@@ -23,7 +23,9 @@ package enum PalettePresenter {
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
-    let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? runs.first
+    // Return on a palette just opened never ends the visit: Disconnect is lit first only once searched for.
+    let first = query.isEmpty ? runs.first { $0 != .disconnect } : runs.first
+    let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? first
     return PaletteState(
       title: PaletteWords.title,
       prompt: PaletteWords.prompt,
