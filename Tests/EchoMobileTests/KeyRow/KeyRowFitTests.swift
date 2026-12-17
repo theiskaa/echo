@@ -94,4 +94,20 @@ struct KeyRowFitTests {
     #expect(row.whole == mine)
     #expect(row.shortcutsRoom.whole == favorites)
   }
+
+  @Test(
+    "an iPhone's Actions before the arrows leaves the middle whole keys, none under a cell, down to an SE's 359 points",
+    arguments: [(359, 4), (386, 5)]
+  )
+  func iPhoneActions(width: Int, whole: Int) {
+    let phone = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPhone)
+    let row = KeyRowFit.layout(width: CGFloat(width), key: KeyRowLayout.key, cards: phone)
+    #expect(row.right == [.palette, .arrows, .keyboard])
+    #expect(row.scrolls)
+    #expect(row.whole == whole)
+    #expect(row.cell >= KeyRowLayout.cell)
+    let largest = KeyRowFit.layout(width: CGFloat(width), key: KeyRowLayout.keyMost, cards: phone)
+    #expect(largest.whole >= 2)
+    #expect(largest.cell >= KeyRowFit.cell(KeyRowLayout.keyMost))
+  }
 }

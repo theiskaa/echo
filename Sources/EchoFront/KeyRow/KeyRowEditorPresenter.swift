@@ -11,14 +11,15 @@ package enum KeyRowEditorPresenter {
   /// - Parameters:
   ///   - choice: The person's row and shortcuts.
   ///   - width: The width the row last laid out at; nil before it showed.
+  ///   - here: The device the row shows on, whose row the preview is.
   /// - Returns: What it draws.
-  package static func state(_ choice: KeyRowChoice, width: CGFloat?) -> KeyRowEditorState {
+  package static func state(_ choice: KeyRowChoice, width: CGFloat?, here: Here = .iPad) -> KeyRowEditorState {
     let row = choice.row
     let more = KeyRowCapPresenter.cap(.more, shortcuts: [])
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
-      preview: KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true),
+      preview: KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, here: here),
       previewWidth: width,
       scrolls: KeyRowEditorWords.scrolls,
       fits: KeyRowEditorWords.fits,

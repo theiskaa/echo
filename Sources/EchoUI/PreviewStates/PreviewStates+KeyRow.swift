@@ -38,7 +38,7 @@
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
       row.left = [.escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste]
-      row.right = [.more, .keyboard]
+      row.right = [.more] + actions + [.keyboard]
       return row
     }
 
@@ -55,7 +55,7 @@
     /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
     static var keyRowHardware: KeyRowState {
       var row = keyRow
-      row.right = [.more, .arrows]
+      row.right = [.more] + actions + [.arrows]
       return row
     }
 
@@ -172,6 +172,7 @@
             isOn: swapped
           ),
           KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
+          KeyRowCap(key: .palette, face: .symbol(KeyRowSymbols.palette), name: "Actions"),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
@@ -197,10 +198,15 @@
         caps: first + functions + more + favorites,
         left: [],
         middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
-        right: [.more, .arrows, .keyboard],
+        right: [.more] + actions + [.arrows, .keyboard],
         shortcuts: favorites.map(\.key),
         swapped: swapped
       )
+    }
+
+    // Actions before the arrows, on the device whose row holds it.
+    private static var actions: [KeyRowKey] {
+      SampleDevice.current.actionsKey ? [.palette] : []
     }
 
     /// The favorites as they come, and All Keys after them, in the words iOS shows in English.

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
 /// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys' with More
-/// fixed at its end, and the tools', the arrows and the on-screen keyboard's key, a circle as tall as the row where one
-/// stands alone, all on one centre line. Every key takes one cell, its face in one box, with room round its circle.
+/// fixed at its end, and the tools', on an iPhone Actions, the arrows and the on-screen keyboard's key, a circle as
+/// tall as the row where one stands alone, all on one centre line. Every key takes one cell, its face in one box, with
+/// room round its circle.
 /// Where every card fits they stand together, centred, the keys from their card's start; where they don't, the side
 /// cards stand at the ends and the middle's keys between them scroll under a fade before More, never squeezed
 /// (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle taking room
@@ -226,6 +227,17 @@ extension KeyRow where Strip == EmptyView {
     VStack(spacing: Spacing.l) {
       ForEach([1357, 728, 377], id: \.self) { width in
         KeyRow(state: PreviewStates.keyRow) { _ in }
+          .frame(width: CGFloat(width))
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+
+  #Preview("An iPhone's row, Actions before the arrows, at an iPhone 18 Pro's width and an iPhone SE's") {
+    VStack(spacing: Spacing.l) {
+      ForEach([386, 359], id: \.self) { width in
+        KeyRow(state: SampleDevice.iPhone.samples { PreviewStates.keyRow }) { _ in }
           .frame(width: CGFloat(width))
       }
     }
