@@ -165,6 +165,11 @@ public final class HiddenWindows: Sendable {
     }
   }
 
+  /// The windows that must reach no viewer now.
+  var required: Set<UInt32> {
+    state.withLock { $0.required }
+  }
+
   /// How many wait on a window now.
   var waiting: Int {
     state.withLock { $0.waiting.count }

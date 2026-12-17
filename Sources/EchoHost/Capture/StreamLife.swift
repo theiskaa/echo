@@ -30,7 +30,7 @@ struct StreamLife<Stream> {
   /// first filter.
   private(set) var leftOut: Set<CGWindowID> = []
   /// Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
-  /// it may run again once no such window is left.
+  /// it may run again once none of the windows it stopped over is left.
   private(set) var stoppedForWindow = false
   /// A filter update running, and whether one is owed: the set changed since it was read, or applying it failed
   /// while the stream changed.
@@ -95,11 +95,11 @@ struct StreamLife<Stream> {
   /// reach no viewer may run again once none is left, which a window let back while this start was under way waited
   /// for.
   ///
-  /// - Parameter noneRequired: Whether a stream leaving nothing out may run.
+  /// - Parameter missedGone: Whether none of the windows the picture stopped over must still reach no viewer.
   /// - Returns: Whether the picture may run again.
-  mutating func startEnded(noneRequired: Bool) -> Bool {
+  mutating func startEnded(missedGone: Bool) -> Bool {
     starts -= 1
-    return mayRestart(noneRequired: noneRequired)
+    return mayRestart(missedGone: missedGone)
   }
 
   /// The capture didn't list a window that must reach no viewer, so no stream was made that might show it.
@@ -179,10 +179,10 @@ struct StreamLife<Stream> {
   /// reach no viewer may run again once none is left; and the filter is owed an update, which starts now unless one
   /// runs, which then applies the newest set before it stops, or a stream is changing, which applies it as it settles.
   ///
-  /// - Parameter noneRequired: Whether a stream leaving nothing out may run.
+  /// - Parameter missedGone: Whether none of the windows the picture stopped over must still reach no viewer.
   /// - Returns: Whether the picture may run again, and whether an update starts now.
-  mutating func windowsChanged(noneRequired: Bool) -> (restarts: Bool, updates: Bool) {
-    let restarts = mayRestart(noneRequired: noneRequired)
+  mutating func windowsChanged(missedGone: Bool) -> (restarts: Bool, updates: Bool) {
+    let restarts = mayRestart(missedGone: missedGone)
     changesHeard += 1
     owesUpdate = true
     let updates = !updating && !isChanging
@@ -190,10 +190,10 @@ struct StreamLife<Stream> {
     return (restarts, updates)
   }
 
-  // Whether a picture that stopped over a window may run again now: nothing runs or starts, and no window is left that
-  // must reach no viewer. Said once.
-  private mutating func mayRestart(noneRequired: Bool) -> Bool {
-    let restarts = stoppedForWindow && held == nil && starts == 0 && noneRequired
+  // Whether a picture that stopped over a window may run again now: nothing runs or starts, and none of the windows it
+  // stopped over must still reach no viewer, though others may. Said once.
+  private mutating func mayRestart(missedGone: Bool) -> Bool {
+    let restarts = stoppedForWindow && held == nil && starts == 0 && missedGone
     if restarts {
       stoppedForWindow = false
     }
@@ -215,15 +215,15 @@ struct StreamLife<Stream> {
   ///
   /// - Parameters:
   ///   - applied: Whether the newest set was applied.
-  ///   - noneRequired: Whether a stream leaving nothing out may run.
+  ///   - missedGone: Whether none of the windows the picture stopped over must still reach no viewer.
   /// - Returns: Whether the picture may run again.
-  mutating func updateEnded(applied: Bool, noneRequired: Bool) -> Bool {
+  mutating func updateEnded(applied: Bool, missedGone: Bool) -> Bool {
     updating = false
     guard !applied else {
       return false
     }
     owesUpdate = held != nil
-    return mayRestart(noneRequired: noneRequired)
+    return mayRestart(missedGone: missedGone)
   }
 
   /// An update that ended unapplied, as the stream it ran for was replaced, goes on for the stream that replaced it
@@ -235,6 +235,16 @@ struct StreamLife<Stream> {
     let goes = owesUpdate && !updating && !isChanging && held.map { $0.id != id } == true
     updating = updating || goes
     return goes
+  }
+
+  /// A filter the stream didn't answer in time retired it: the stream stops, and the update that ran for it ends,
+  /// owing nothing, as the stream after it starts from a listing of its own.
+  ///
+  /// - Returns: The stream to stop, with its number.
+  mutating func retire() -> Held? {
+    updating = false
+    owesUpdate = false
+    return gaveUp(missedWindow: false)
   }
 
   /// The filter couldn't be brought up to date, so the picture stops rather than show what it must leave out.

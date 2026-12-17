@@ -50,6 +50,14 @@ actor Picture {
   private var listings: UInt64 = 0
   /// How many filters in a row went unanswered, each retiring its stream; none since one was answered.
   var filtersUnanswered = 0
+  /// The streams a start or resize waits on to settle: a filter left unanswered on one of them is that start's to
+  /// deal with, as it starts again or fails, and says so.
+  var settling: Set<UInt64> = []
+  /// The stream a filter left unanswered retired last, and whether the picture stopped for good over it.
+  var retired: (stream: UInt64, stopped: Bool)?
+  /// The windows that must reach no viewer the picture stopped over, as it couldn't leave them out: it may start
+  /// again once none of them must.
+  var missed: Set<UInt32> = []
   /// The filter update running: the stream it runs for, its task, the picture's own, and its end, which a stream
   /// settling waits for.
   var filterUpdate: (stream: UInt64?, task: Task<Void, Never>, done: Ending)?
@@ -175,7 +183,7 @@ actor Picture {
     let old = change { $0.startBegan() }
     let begun = life.begun
     defer {
-      if change({ $0.startEnded(noneRequired: hidden.allows([])) }) {
+      if change({ $0.startEnded(missedGone: missedGone) }) {
         mayRestart()
       }
     }
@@ -200,6 +208,7 @@ actor Picture {
     }
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
     guard hidden.allows(listing.hidden) else {
+      missed = hidden.required.subtracting(listing.hidden)
       change { $0.missedWindow() }
       throw .captureFailed
     }
@@ -228,12 +237,23 @@ actor Picture {
     change { $0.tookFilter(listing.hidden, on: id) }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
     let settled = await settled(id, hiding: hiding)
+    // A filter left unanswered as it settled retired the stream: this start goes again on a new one, unless that
+    // stopped the picture for good.
+    if let retired, retired.stream == id {
+      guard !retired.stopped, life.begun == begun else {
+        throw .captureFailed
+      }
+      return try await start(for: viewport, by: session)
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }
     // A stream still the picture's that can't leave out what it must stops, so nothing captures on with no picture
     // reported.
     guard settled, life.holds(id) else {
+      if life.holds(id) {
+        missed = hidden.required.subtracting(life.leftOut)
+      }
       await letGo(change { $0.holds(id) ? $0.gaveUp(missedWindow: true) : nil })
       throw .captureFailed
     }
@@ -434,8 +454,12 @@ actor Picture {
     guard returned else {
       return nil
     }
-    // Any filter update owed is applied before a frame can go.
+    // Any filter update owed is applied before a frame can go. One left unanswered retired the stream: a new one
+    // starts instead, unless that stopped the picture for good.
     let settled = await settled(id, hiding: hiding)
+    if let retired, retired.stream == id, retired.stopped {
+      throw .captureFailed
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }

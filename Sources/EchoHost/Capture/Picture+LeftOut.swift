@@ -12,6 +12,8 @@ extension Picture {
   ///   - hiding: The windows it was asked to leave out as it started or changed.
   /// - Returns: False if that fails, as the stream is gone, and so is the picture.
   func settled(_ id: UInt64, hiding: Set<CGWindowID>) async -> Bool {
+    settling.insert(id)
+    defer { settling.remove(id) }
     if life.owesUpdate || hidden.numbers != hiding || !hidden.allows(life.leftOut) {
       hiddenChanged()
       if let update = filterUpdate, update.stream == id {
@@ -38,10 +40,15 @@ extension Picture {
     life.changesHeard
   }
 
-  /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none is
-  /// left.
+  /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none of
+  /// those it stopped over is left.
   var stoppedForWindow: Bool {
     life.stoppedForWindow
+  }
+
+  /// Whether none of the windows the picture stopped over must still reach no viewer.
+  var missedGone: Bool {
+    missed.isDisjoint(with: hidden.required)
   }
 
   /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
@@ -51,7 +58,7 @@ extension Picture {
   /// start of a session handed over meanwhile is cancelled with it, and its waits between looks would end at once,
   /// leaving what the stream after owes undone. ``finish()`` ends it.
   func hiddenChanged() {
-    let (restarts, updates) = change { $0.windowsChanged(noneRequired: hidden.allows([])) }
+    let (restarts, updates) = change { $0.windowsChanged(missedGone: missedGone) }
     // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
     // the picture again, so a viewer watching gets it back without asking.
     if restarts {
@@ -76,14 +83,19 @@ extension Picture {
         filterUpdate?.stream = ranFor
       }
       guard await applyOwed(on: ranFor) else {
+        // Retired over a filter left unanswered: the update ended there, owing nothing to the stream after.
+        if let retired, retired.stream == ranFor {
+          goes = false
+          continue
+        }
         // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
-        if change({ $0.updateEnded(applied: false, noneRequired: hidden.allows([])) }) {
+        if change({ $0.updateEnded(applied: false, missedGone: missedGone) }) {
           mayRestart()
         }
         goes = change { $0.takesOver(from: ranFor) }
         continue
       }
-      _ = change { $0.updateEnded(applied: true, noneRequired: hidden.allows([])) }
+      _ = change { $0.updateEnded(applied: true, missedGone: missedGone) }
       goes = false
     }
     if filterUpdate?.done === done {
@@ -153,7 +165,14 @@ extension Picture {
     guard halts == life.halts else {
       return false
     }
+    // Asked once more as it gives up over a window never found: one that went during the last look may leave the
+    // stream's filter all it must be, which then stays, and any change since is applied next.
+    if tries.missedWindow, hidden.allows(life.leftOut) {
+      tellLeftOut()
+      return true
+    }
     Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
+    missed = hidden.required.subtracting(life.leftOut)
     await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: tries.missedWindow) }
     return false
   }
@@ -162,20 +181,33 @@ extension Picture {
   // out is no longer known: the stream stops, as nothing of it may go, and the picture runs again on a new one, whose
   // filter is made from a listing read as it starts. Never a retry on top of it. After ``unansweredFilters`` in a row,
   // the picture stops instead, and the viewer is told, rather than start again and again.
+  //
+  // One rule wherever the filter was set: the update that ran for the stream ends with it, owing nothing to the
+  // stream after, which starts from a listing of its own. A start or resize waiting on the stream to settle starts
+  // again itself, or fails and says so; else the session is asked to start the picture again, or told it stopped.
   private func retire(_ id: UInt64, under halts: UInt32) async {
     guard halts == life.halts, life.holds(id) else {
       return
     }
     filtersUnanswered += 1
-    guard filtersUnanswered < Self.unansweredFilters else {
+    let stops = filtersUnanswered >= Self.unansweredFilters
+    let waited = settling.contains(id)
+    retired = (id, stops)
+    guard !stops else {
       filtersUnanswered = 0
       Log.picture.error("Capture filters went unanswered \(Self.unansweredFilters) times in a row; the picture stops")
-      await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: false) }
+      if waited {
+        await letGo(change { $0.retire() })
+      } else {
+        await stop(telling: .pictureFailed) { $0.retire() }
+      }
       return
     }
     Log.picture.error("A capture filter went unanswered for \(Self.answerLasts); the picture starts again")
-    let stopped = change { $0.stop() }
-    mayRestart()
+    let stopped = change { $0.retire() }
+    if !waited {
+      mayRestart()
+    }
     await letGo(stopped)
   }
 }
