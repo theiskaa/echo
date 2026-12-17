@@ -18,55 +18,51 @@ extension TransfersTests {
   func pastesFail() async throws {
     let reports = Told<TransferReport>()
     let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
-    _ = await transfers.paste([URL(filePath: "/d/b.txt")])
+    transfers.paste([URL(filePath: "/d/b.txt")])
     #expect(Self.ended(reports) == ["b.txt": .dropped])
   }
 
-  @Test("a paste goes as a paste of a picture, read from memory, and its ⌘V follows it onto the clipboard in time")
-  func pasteInTime() async throws {
+  @Test("a paste goes as a paste of a picture, read from memory, and ends pasted once the other Mac says so")
+  func pastePasted() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: Self.pause(on: ManualClock())) { reports.record($0) }
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
     await Self.served(transfers)
-    async let step = transfers.paste(picture: Data("png".utf8), named: "Picture.png")
+    transfers.paste(picture: Data("png".utf8), named: "Picture.png", number: 7)
     let offer = try await Self.land(try #require(await streams.next()), as: .onClipboard)
     #expect(offer?.purpose == .pastedPicture && offer?.bytes == 3)
-    #expect(await step == .paste)
     await reports.until { if case .ended = reports.last?.stage { true } else { false } }
-    let before = reports.all.dropLast()
-    #expect(before.allSatisfy { $0.hold?.isHolding == true })
-    #expect(reports.last?.hold?.step == .paste)
+    #expect(reports.all.allSatisfy { $0.paste == 7 })
+    #expect(reports.last?.stage == .ended(.landed(FileLanding(outcome: .onClipboard, name: "Picture.png"))))
     close()
     serving.cancel()
     await serving.value
   }
 
-  @Test("a paste whose patience runs out lets its input go, shows from then, and lands as late")
-  func pasteLate() async throws {
+  @Test("dropping the pastes fails one waiting behind a drop at once, never offered, while the drop goes on")
+  func pastesDropped() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let reports = Told<TransferReport>()
-    let clock = ManualClock()
-    let transfers = Transfers(source: Self.tree().source, pause: Self.pause(on: clock)) { reports.record($0) }
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
     await Self.served(transfers)
-    let step = Task { await transfers.paste([URL(filePath: "/d/b.txt")]) }
-    let offer = try await Self.land(try #require(await streams.next()), as: .onClipboard) {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: PasteHold.patience)
-      #expect(await step.value == .late)
-    }
-    #expect(offer?.purpose == .pastedFiles)
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    let first = try #require(await streams.next())
+    let finished = Recorder<Void>()
+    transfers.paste([URL(filePath: "/d/b.txt")]) { finished.record(()) }
+    await reports.until { reports.last?.waiting == 1 }
+    transfers.dropPastes()
+    #expect(finished.all.count == 1)
+    #expect(try await Self.land(first)?.name == "a.txt")
     await reports.until { if case .ended = reports.last?.stage { true } else { false } }
-    let going = reports.all.filter { report in
-      if case .ended = report.stage { false } else { report.hold?.isLate == true }
-    }
-    #expect(!going.isEmpty)
-    #expect(reports.last?.hold?.isLate == true)
+    let ends = Self.ended(reports)
+    #expect(ends["a.txt"] == .landed(FileLanding(outcome: .saved, name: "a.txt")))
+    #expect(ends["b.txt"] == .failed(.cancelled))
     close()
     serving.cancel()
     await serving.value

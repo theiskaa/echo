@@ -217,6 +217,11 @@ public enum FileSending {
     let cancel = Cancel()
     cancelling { cancel.cancel() }
     if case .offer(let offer) = opening {
+      // A cancel that came before the offer leaves nothing of it, not even its name, to go: told, or only marked where
+      // the pace looks, as the person's cancel is marked before it is told.
+      guard !cancel.isCancelled, !pace.cancelled() else {
+        return .failed(.cancelled)
+      }
       do {
         try await stream.send(.offer(offer))
       } catch {
@@ -287,6 +292,10 @@ public enum FileSending {
       listener?()
     }
 
+    var isCancelled: Bool {
+      state.withLock { $0.cancelled }
+    }
+
     func listen(_ listener: @escaping @Sendable () -> Void) {
       let cancelled = state.withLock { state in
         state.listener = listener
@@ -319,14 +328,21 @@ public enum FileSending {
     let (heard, hear) = AsyncStream<Heard>.makeStream()
     cancel.listen { hear.yield(.cancelled) }
     let watch = QuietWatch()
+    // The receiver's last word, kept as it is read, so one read while the sender gives up on it still counts.
+    let word = Mutex<FileEnd?>(nil)
     return await withTaskGroup(of: Finished.self) { group in
       // The one reader of the stream from here: credit, and the receiver's last word. Never cancelled while the
       // transfer runs, as a cancelled receive ends the stream: it ends as the receiver ends its direction, which it
       // does after its last word, or once it reads a failure.
       group.addTask {
         var reply = await Reply.next(on: parts.stream)
-        while case .message = reply {
+        while case .message(let message) = reply {
           watch.heard()
+          switch message {
+          case .landed(let landing): word.withLock { $0 = .landed(landing) }
+          case .failed(let failure): word.withLock { $0 = .failed(failure) }
+          default: break
+          }
           hear.yield(.reply(reply))
           reply = await Reply.next(on: parts.stream)
         }
@@ -370,7 +386,10 @@ public enum FileSending {
       }
       let end = await end(of: &group, lingering: parts.lingering)
       hear.finish()
-      return end
+      guard end == .unanswered, let late = word.withLock({ $0 }) else {
+        return end
+      }
+      return late
     }
   }
 

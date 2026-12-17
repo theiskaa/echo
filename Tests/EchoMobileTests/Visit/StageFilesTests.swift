@@ -133,7 +133,20 @@ struct StageFilesTests {
   // A visit to Studio on `link`, `host` showing its picture and answering, controlled with the stage in front, then
   // the stage out of front, which lets go of the Mac, so what it copies next comes here.
   func letGo(on link: Link, by host: Link, arrivals: MobileArrivals = .refusing) async throws -> StageController {
-    let stage = try await makeStage(link, arrivals: arrivals)
+    let stage = try await controlled(on: link, by: host, arrivals: arrivals)
+    stage.pane.input.keyChanged(true, inFront: false, for: stage)
+    return stage
+  }
+
+  // A visit to Studio on `link`, `host` showing its picture and answering, controlled with the stage in front; what
+  // other apps hand the stage is copied into `copies`.
+  func controlled(
+    on link: Link,
+    by host: Link,
+    arrivals: MobileArrivals = .refusing,
+    copies: URL = .temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+  ) async throws -> StageController {
+    let stage = try await makeStage(link, arrivals: arrivals, copies: copies)
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     let mac = AnsweringMac(host)
@@ -142,11 +155,10 @@ struct StageFilesTests {
     stage.pane.input.keyChanged(true, for: stage)
     stage.visit.send(.control)
     await eventually { stage.pane.input.controlling }
-    stage.pane.input.keyChanged(true, inFront: false, for: stage)
     return stage
   }
 
-  private func makeStage(_ link: Link, arrivals: MobileArrivals) async throws -> StageController {
+  private func makeStage(_ link: Link, arrivals: MobileArrivals, copies: URL) async throws -> StageController {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false))
@@ -173,7 +185,8 @@ struct StageFilesTests {
         clock: clock,
         dial: { _, _, _, _, _ throws(LinkError) in link },
         pasteboard: pasteboard,
-        arrivals: arrivals
+        arrivals: arrivals,
+        copies: copies
       ),
       uncover: {},
       onChange: {}

@@ -6,7 +6,8 @@ import Synchronization
 /// The files the person drops on the picture, or pastes, in one visit, sent one transfer at a time, a later one waiting
 /// its turn, at the side pace the visit's clock probes set. A drop the link cuts waits, with those behind it, and goes
 /// on from where it stopped on the visit's next session, as ``CutRule`` says; a paste cut, waiting as a session ends,
-/// or made while none serves fails. What still waits when the visit is over fails then.
+/// or made while none serves fails. A paste is pasted by the other Mac itself once it is whole there, so nothing here
+/// waits for it. What still waits when the visit is over fails then.
 public actor Transfers {
   // How long a link whose stream failed is given to show it ended: Network marks the connection failed as it fails
   // its streams, within milliseconds, so this only bounds the wait when the other Mac ended the stream alone.
@@ -24,7 +25,7 @@ public actor Transfers {
   // Time on the clock the pace sleeps on, which each transfer is timed by.
   let elapsed: @Sendable () -> Duration
   let pacing = SidePacing()
-  let queue = Mutex(TransferQueue())
+  let queue: Mutex<TransferQueue>
 
   /// Creates the visit's transfers, none yet.
   ///
@@ -32,10 +33,13 @@ public actor Transfers {
   ///   - source: Where dropped files are read.
   ///   - clock: What the waits between pieces, at the pace, and for the other Mac's answer sleep on, each on its own,
   ///     and what each transfer is timed by.
+  ///   - awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``displayKnown()``; it goes in
+  ///     its turn unless said.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   public init(
     source: FileSource = .disk,
     clock: any Clock<Duration> = ContinuousClock(),
+    awaitsDisplay: Bool = false,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
     self.init(
@@ -43,6 +47,7 @@ public actor Transfers {
       pause: { try await clock.sleep(for: $0) },
       quiet: { try await clock.sleep(for: $0) },
       elapsed: clock.elapsed(),
+      awaitsDisplay: awaitsDisplay,
       report: report
     )
   }
@@ -54,14 +59,17 @@ public actor Transfers {
   ///   - pause: Waits between pieces at the pace.
   ///   - quiet: Waits out how long the other Mac may say nothing.
   ///   - elapsed: Time on the clock `pause` sleeps on, which each transfer is timed by.
+  ///   - awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``displayKnown()``.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   init(
     source: FileSource,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     quiet: @escaping @Sendable (Duration) async throws -> Void,
     elapsed: @escaping @Sendable () -> Duration,
+    awaitsDisplay: Bool = false,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
+    queue = Mutex(TransferQueue(awaitsDisplay: awaitsDisplay))
     self.source = source
     self.pause = pause
     self.quiet = quiet
@@ -81,25 +89,31 @@ public actor Transfers {
     wake?()
   }
 
-  /// Sends files copied here as a paste, once the transfers before it have gone, and waits for them to be on the other
-  /// Mac's clipboard, for at most ``PasteHold/patience``.
+  /// Sends files copied here as a paste, once the transfers before it have gone; the other Mac pastes them once they
+  /// are whole there.
   ///
-  /// - Parameter files: The files and folders.
-  /// - Returns: How the hold ended, which says whether the ⌘V follows.
-  public nonisolated func paste(_ files: [URL]) async -> PasteHold.Step {
-    await paste(FileDrop(files: files, x: 0, y: 0, purpose: .pastedFiles))
+  /// - Parameters:
+  ///   - files: The files and folders.
+  ///   - number: The number of the ⌘V it is sent for, which its card carries; nil unless said.
+  ///   - finished: Called once its transfer is over, however it went; nothing unless said.
+  public nonisolated func paste(_ files: [URL], number: Int? = nil, finished: @escaping @Sendable () -> Void = {}) {
+    var drop = FileDrop(files: files, x: 0, y: 0, purpose: .pastedFiles, finished: finished)
+    drop.paste = number
+    add(drop)
   }
 
-  /// Sends a picture copied here as a paste, read from memory, as ``paste(_:)`` sends files.
+  /// Sends a picture copied here as a paste, read from memory, as ``paste(_:number:finished:)`` sends files.
   ///
   /// - Parameters:
   ///   - picture: The picture's PNG bytes.
   ///   - name: The name it goes by while it goes.
-  /// - Returns: How the hold ended, which says whether the ⌘V follows.
-  public nonisolated func paste(picture: Data, named name: String) async -> PasteHold.Step {
+  ///   - number: The number of the ⌘V it is sent for, which its card carries; nil unless said.
+  public nonisolated func paste(picture: Data, named name: String, number: Int? = nil) {
     let url = URL(filePath: "/")
       .appending(path: name, directoryHint: .notDirectory)
-    return await paste(FileDrop(files: [url], x: 0, y: 0, purpose: .pastedPicture, source: .bytes(picture, at: url)))
+    var drop = FileDrop(files: [url], x: 0, y: 0, purpose: .pastedPicture, source: .bytes(picture, at: url))
+    drop.paste = number
+    add(drop)
   }
 
   /// Cancels the transfer under way, if cancelling still changes anything, or the one waiting for the connection, whose
@@ -112,6 +126,20 @@ public actor Transfers {
       cancel?()
     case .nothing:
       break
+    }
+  }
+
+  /// Every paste waiting fails, and the one under way is cancelled, if cancelling still changes anything, as the person
+  /// let go or pasted something newer: none of them lands over what was copied there since. Drops go on.
+  public nonisolated func dropPastes() {
+    let (pastes, cancel, current) = queue.withLock { $0.droppedPastes() }
+    // The sender is told first, before the pastes that waited are ended.
+    cancel?()
+    for job in pastes {
+      end(job, .failed(.cancelled), waited: true)
+    }
+    if !pastes.isEmpty, let current {
+      report(current)
     }
   }
 
@@ -134,6 +162,12 @@ public actor Transfers {
   /// Whether a session serves now, so a paste may go.
   nonisolated var isServing: Bool {
     queue.withLock { $0.serving }
+  }
+
+  /// The visit knows which display the session shows: a drop let go at a place may be offered from now, until the
+  /// session ends, as only then can it be told whether that place is still shown.
+  public nonisolated func displayKnown() {
+    queue.withLock { $0.knowsPlaces() }?()
   }
 
   /// Sends what is dropped on the link of one session, until it is cancelled or its link ends: first the word that a
@@ -166,67 +200,12 @@ public actor Transfers {
     }
   }
 
-  private nonisolated func paste(_ drop: FileDrop) async -> PasteHold.Step {
-    let (told, tell) = AsyncStream<PasteHold.Step>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let number = queue.withLock { queue in
-      queue.hold { step in
-        if let step {
-          tell.yield(step)
-        }
-        tell.finish()
-      }
-    }
-    var drop = drop
-    drop.hold = number
-    add(drop)
-    // Whichever comes first: the transfer's end, or the patience running out.
-    return await withTaskGroup(of: PasteHold.Step?.self) { group in
-      group.addTask { [pause] in
-        try? await pause(PasteHold.patience)
-        return self.ranOut(number)
-      }
-      group.addTask {
-        for await step in told {
-          return step
-        }
-        return nil
-      }
-      var step = PasteHold.Step.missed
-      for await ended in group {
-        if let ended {
-          step = ended
-          break
-        }
-      }
-      group.cancelAll()
-      return step
-    }
-  }
-
-  // The paste's patience ran out before its transfer ended: the input it held goes on, and its chip shows from now.
-  private nonisolated func ranOut(_ number: Int) -> PasteHold.Step? {
-    let (step, shown) = queue.withLock { $0.ranOut(number) }
-    if let shown {
-      report(shown)
-    }
-    return step
-  }
-
-  // A paste's transfer ended: so does its hold, unless the patience ran out first, and the paste waiting is told.
-  private nonisolated func settle(_ drop: FileDrop, _ end: FileEnd) -> PasteHold? {
-    guard let (hold, tell) = queue.withLock({ $0.settle(drop, end) }) else {
-      return nil
-    }
-    tell()
-    return hold
-  }
-
   // Sends a job, from the start or taken up, and does what ``CutRule`` says once its stream ended: on this session at
   // once, or kept for the next.
   private func run(_ job: TransferJob, on link: Link, again: Bool = false) async {
     var job = job
     var shown = job.report
-    start(&shown, holding: job.drop.hold, again: again)
+    start(&shown, again: again)
     let resuming = job.cut != nil
     let end: FileEnd
     if let cut = job.cut {
@@ -255,7 +234,6 @@ public actor Transfers {
     job.shown = shown
     switch next {
     case .end(let end):
-      shown.hold = settle(job.drop, end)
       update(&shown, .ended(end))
       job.drop.finished()
     case .keep(let resumes):
@@ -267,6 +245,11 @@ public actor Transfers {
     case .sendAgain:
       job.cut = nil
       job.restarts += 1
+      // Sent afresh, a drop is offered at its place only once the display the session shows is known.
+      guard job.drop.purpose != .dropped || queue.withLock({ $0.mayOffer }) else {
+        keep(job, &shown)
+        return
+      }
       await run(job, on: link, again: true)
     }
   }
@@ -282,27 +265,29 @@ public actor Transfers {
       }
     shown.stage = .paused(sent: sent, of: total)
     job.shown = shown
-    if let ended = queue.withLock({ [job, shown] in $0.keep(job, shown: shown) }) {
+    switch queue.withLock({ [job, shown] in $0.keep(job, shown: shown) }) {
+    case .waits(let card):
+      report(card)
+    case .ends(let ended):
       end(job, ended)
-      return
     }
-    report(shown)
   }
 
-  // Ends a job that never runs again: its card, its paste's hold, and its copies.
-  private nonisolated func end(_ job: TransferJob, _ end: FileEnd) {
+  // Ends a job that never runs again: its card, and its copies. One that only waited leaves the card under way as it
+  // is.
+  private nonisolated func end(_ job: TransferJob, _ end: FileEnd, waited: Bool = false) {
     var shown = job.report
     shown.stage = .ended(end)
-    shown.hold = settle(job.drop, end)
-    shown.waiting = queue.withLock { $0.ended() }
-    report(shown)
+    report(queue.withLock { [shown] in $0.ended(shown, waited: waited) })
     job.drop.finished()
   }
 
-  // A new run of a transfer: nothing cancelled yet, and the paste it is, if it is one. One that had got somewhere
-  // keeps its card, which says how far, until it sends again.
-  private func start(_ shown: inout TransferReport, holding: Int?, again: Bool) {
-    queue.withLock { $0.start(holding: holding, again: again) }
+  // A run of a transfer, which became the one under way as it was taken, or runs again, keeping a cancel that came
+  // meanwhile. One that had got somewhere keeps its card, which says how far, until it sends again.
+  private func start(_ shown: inout TransferReport, again: Bool) {
+    if again {
+      queue.withLock { $0.again() }
+    }
     guard case .reading = shown.stage else {
       return
     }

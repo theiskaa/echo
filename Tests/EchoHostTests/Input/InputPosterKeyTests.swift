@@ -2,6 +2,7 @@ import AppKit
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
+import Synchronization
 import Testing
 
 @testable import EchoHost
@@ -64,6 +65,106 @@ final class InputPosterKeyTests {
     _ = await dropped.value
     await working
     #expect(events.all == ["51 down", "51 up"])
+  }
+
+  @Test(
+    "a paste goes on the clipboard and is pasted with ⌘V after the keys queued before it, before those after",
+    .enabled(if: hasDisplay)
+  )
+  func pasteInTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    try post(poster, 52, down: true)
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Unstructured: waits for its turn while the drop ahead of it still holds the queue.
+    let pasting = Task { await poster.paste({ .picture(png) }, while: { true }) }
+    await settle()
+    try post(poster, 53, down: true)
+    await settle()
+    #expect(pasteboard.data(forType: .png) == nil)
+    open.yield()
+    _ = await dropped.value
+    #expect(await pasting.value == nil)
+    await eventually { self.events.all.count == 7 }
+    // ⌘'s own key goes down and up as a change of the modifiers, which reads as no key down.
+    #expect(events.all == ["51 down", "52 down", "55 up", "9 down", "9 up", "55 up", "53 down"])
+    #expect(pasteboard.data(forType: .png) == png)
+    poster.finish()
+    await working
+  }
+
+  @Test("a paste that stops going while it is written is left on the clipboard, never pasted", .enabled(if: hasDisplay))
+  func pasteStoppedWhileWritten() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Asked before its turn's work and as it is written; a let go comes as the write ends.
+    let asks = Mutex(0)
+    let goes: @Sendable () -> Bool = {
+      asks.withLock { asks in
+        asks += 1
+        return asks <= 2
+      }
+    }
+    #expect(await poster.paste({ .picture(png) }, while: goes) == .cancelled)
+    #expect(pasteboard.data(forType: .png) == png)
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "the session's paste through the poster says nil once pasted, and cancelled only with no poster",
+    .enabled(if: hasDisplay)
+  )
+  func sessionPasteAnswers() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    #expect(await Posting.pasting(on: poster)({ .picture(png) }, { true }) == nil)
+    #expect(await Posting.pasting(on: nil)({ .picture(png) }, { true }) == .cancelled)
+    poster.finish()
+    await working
+  }
+
+  @Test("a paste that no longer goes at its turn is neither written nor pasted", .enabled(if: hasDisplay))
+  func pasteStopped() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let made = Recorder<Void>()
+    let making: @Sendable () -> ClipboardFiles? = {
+      made.record(())
+      return .picture(Data([1]))
+    }
+    let failure = await poster.paste(making, while: { false })
+    #expect(failure == .cancelled)
+    #expect(made.all.isEmpty)
+    #expect(events.all.isEmpty)
+    poster.lock(true)
+    #expect(await poster.paste({ .picture(Data([1])) }, while: { true }) == .cancelled)
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "a point is found on the display shown once what was queued before it went, not the one shown while it waits",
+    .enabled(if: hasDisplay)
+  )
+  func pointInTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    // A display that isn't there, which has no place on it, shown after the one the drop holds the queue on.
+    poster.show(UInt32.max)
+    // Unstructured: waits for the point while the drop ahead of it still holds the queue.
+    let found = Task { await poster.point(x: 0, y: 0) }
+    open.yield()
+    _ = await dropped.value
+    #expect(await found.value == nil)
+    poster.finish()
+    await working
   }
 
   @Test(

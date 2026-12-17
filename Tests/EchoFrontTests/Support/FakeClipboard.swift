@@ -3,14 +3,18 @@ import EchoWire
 
 @testable import EchoFront
 
-/// A clipboard as a visit's input reads it: each copy made on it is handed out at one look, and files or a picture
-/// handed out once more after ``ClipboardSeam/again``; where the system asks, a look that may not ask finds only that
-/// it would; files and pictures wait for a look that takes them.
+/// A clipboard as a visit's input reads it: each copy made on it is handed out at one look, numbered by the looks, and
+/// handed out once more after ``ClipboardSeam/again`` with that look's number, while no newer look or write came;
+/// where the system asks, a look that may not ask finds only that it would; files and pictures wait for a look that
+/// takes them.
 @MainActor
 final class FakeClipboard {
   private let asks: Bool
   private var made: ClipboardCopy?
   private var handed: ClipboardCopy?
+  // How many looks handed a copy out; the number of the last, while no write came since.
+  private var looks = 0
+  private var looked: Int?
   /// The text written on it so far, as copies made on the other Mac land here.
   private(set) var written: [ClipboardText] = []
   /// The files and pictures written on it so far.
@@ -38,21 +42,30 @@ final class FakeClipboard {
   /// The clipboard as the input reads and writes it.
   var seam: ClipboardSeam {
     ClipboardSeam(
-      copiedForPaste: { [self] in look(asking: true, files: true) },
+      copiedForPaste: { [self] in
+        let copy = look(asking: true, files: true)
+        return copy.map { PasteCopy($0, number: looks) }
+      },
       copiedText: { [self] in
         guard case .text(let text) = look(asking: false, files: false) else {
           return nil
         }
         return text
       },
-      again: { [self] in made = made ?? handed },
+      again: { [self] number in
+        if number == looked {
+          made = made ?? handed
+        }
+      },
       writeText: { [self] in
         written.append($0)
         count += 1
+        looked = nil
       },
       writeFiles: { [self] in
         placed.append($0)
         count += 1
+        looked = nil
         return true
       },
       count: { [self] in count },
@@ -73,10 +86,14 @@ final class FakeClipboard {
         return nil
       }
       handed = copy
-    case .text, .notAllowed, .unusable:
+    case .text:
+      handed = copy
+    case .notAllowed, .unusable:
       handed = nil
     }
     made = nil
+    looks += 1
+    looked = looks
     return copy
   }
 }

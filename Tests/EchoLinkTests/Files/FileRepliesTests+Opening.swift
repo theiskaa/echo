@@ -35,6 +35,48 @@ extension FileRepliesTests {
     #expect(finishes.all == [2])
   }
 
+  @Test("a fresh send cancelled before it opens sends nothing, not even its offer")
+  func cancelBeforeOffer() async throws {
+    let (walk, offer) = try Self.offer(Self.small)
+    let sent = Recorder<FileMessage>()
+    let (held, _) = AsyncStream<Void>.makeStream()
+    let stream = Self.receiver([], leading: 1, held: held, sent: sent, bytes: Recorder(), finishes: Recorder())
+    let end = await FileSending.send(
+      walk,
+      as: offer,
+      on: stream,
+      source: Self.small.source,
+      pace: Self.pace,
+      cancelling: { $0() },
+      lingering: Self.never,
+      progress: { _ in }
+    )
+    #expect(end == .failed(.cancelled))
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("an offer the pace says was cancelled before it went sends nothing, though the cancel wasn't told yet")
+  func paceCancelledBeforeOffer() async throws {
+    let (walk, offer) = try Self.offer(Self.small)
+    let sent = Recorder<FileMessage>()
+    let (held, _) = AsyncStream<Void>.makeStream()
+    let stream = Self.receiver([], leading: 1, held: held, sent: sent, bytes: Recorder(), finishes: Recorder())
+    var pace = Self.pace
+    pace.cancelled = { true }
+    let end = await FileSending.send(
+      walk,
+      as: offer,
+      on: stream,
+      source: Self.small.source,
+      pace: pace,
+      cancelling: { _ in },
+      lingering: Self.never,
+      progress: { _ in }
+    )
+    #expect(end == .failed(.cancelled))
+    #expect(sent.all.isEmpty)
+  }
+
   @Test("a resume opens with nothing of its own, and a cancel before the answer tells the receiver and ends it")
   func resumeOpening() async throws {
     let (walk, offer) = try Self.offer(Self.small)

@@ -52,8 +52,10 @@ public struct FetchReport: Equatable, Sendable {
       case .ended(.refused(let refusal)): "refused, \(refusal)"
       case .ended(.failed(let failure)): "failed, \(failure)"
       case .ended(.cut): "cut"
+      case .ended(.unanswered): "unanswered"
       case .ended(.dropped): "dropped"
       case .ended(.notOpened): "not opened"
+      case .ended(.displayChanged): "display changed"
       }
     }
   }

@@ -22,6 +22,14 @@
       }
     }
 
+    @Test("a copy of several things is private when any of them is marked, not only the first")
+    func privateLaterItem() {
+      let pasteboard = Pasteboard.over { board }
+      let pdf = UTType.pdf.identifier
+      board.setItems([[pdf: Data()], [pdf: Data(), "org.nspasteboard.ConcealedType": Data()]])
+      #expect(pasteboard.isPrivate())
+    }
+
     @Test("text put on it is the text read from it, and the copy moves its count")
     func text() {
       let pasteboard = Pasteboard.over { board }

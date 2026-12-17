@@ -54,7 +54,6 @@ struct HeldKeyTests {
       drop: { _, _ in false },
       copied: { nil },
       again: {},
-      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: {

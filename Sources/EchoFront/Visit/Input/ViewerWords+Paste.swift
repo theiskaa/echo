@@ -25,9 +25,9 @@ extension ViewerWords {
       )
     case .notText:
       return String(
-        localized: "The copy on \(device) isn't text, so Echo doesn't send it.",
+        localized: "Echo can't send this kind of copy from \(device).",
         comment: """
-          Keys row: the tip when Paste sent nothing, as what is copied is a picture or a file; the device is named as \
+          Keys row: the tip when Paste sent nothing, as the copy is no text, files or picture; the device is named as \
           "this iPad"
           """
       )
@@ -66,6 +66,22 @@ extension ViewerWords {
         comment: """
           Keys row: the tip when Paste sent nothing, as something new was copied during the read; the device is named \
           as "this iPad"
+          """
+      )
+    case .notReady:
+      return String(
+        localized: "Your copy wasn't ready on \(device) yet, so nothing was pasted. Paste again in a moment.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as its app didn't hand the files over in time; the device is named \
+          as "this iPad"
+          """
+      )
+    case .notCopied:
+      return String(
+        localized: "Echo couldn't keep your copy on \(device), so nothing was pasted. Paste again.",
+        comment: """
+          Keys row: the tip when Paste sent nothing, as Echo couldn't copy the files there; the device is named as \
+          "this iPad"
           """
       )
     }
@@ -108,6 +124,16 @@ extension ViewerWords {
       String(
         localized: "Your copy changed while Echo read it, so nothing was pasted on \(mac). Paste again.",
         comment: "Viewer: a note when ⌘V pasted nothing, as something new was copied during the read"
+      )
+    case .notReady:
+      String(
+        localized: "Your copy wasn't ready yet, so nothing was pasted on \(mac). Paste again in a moment.",
+        comment: "Viewer: a note when ⌘V pasted nothing, as the app didn't hand the copied files over in time"
+      )
+    case .notCopied:
+      String(
+        localized: "Echo couldn't keep your copy here, so nothing was pasted on \(mac). Paste again.",
+        comment: "Viewer: a note when ⌘V pasted nothing, as Echo couldn't copy the files"
       )
     }
   }

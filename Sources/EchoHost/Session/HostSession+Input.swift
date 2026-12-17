@@ -28,6 +28,10 @@ extension HostSession {
         freshness.heard(ack, arrived: arrived)
         continue
       }
+      // A let go ends every paste offered before it, whether it is posted or not.
+      if case .letGo = message {
+        wires.gate.viewerLetGo()
+      }
       let posted = wires.gate.admit {
         guard freshness.admits(message, arrived: arrived) else {
           return false

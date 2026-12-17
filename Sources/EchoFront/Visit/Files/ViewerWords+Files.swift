@@ -94,10 +94,24 @@ extension ViewerWords {
     )
   }
 
+  static func displayChanged(_ file: String) -> String {
+    String(
+      localized: "Another display came on screen, so \(file) wasn't dropped. Drop it again.",
+      comment: "Viewer: files dropped on the picture didn't go, as the person switched displays before they went"
+    )
+  }
+
   static func linkDropped(_ file: String) -> String {
     String(
       localized: "The connection dropped. \(file) wasn't sent.",
       comment: "Viewer: the link ended while files were going"
+    )
+  }
+
+  static func unanswered(_ name: String, _ file: String) -> String {
+    String(
+      localized: "\(name) didn't say what became of \(file). It may be there.",
+      comment: "Viewer: every file went, but the other Mac never said whether it was placed or pasted"
     )
   }
 
@@ -108,8 +122,18 @@ extension ViewerWords {
     )
   }
 
-  static func couldntRead(_ file: String) -> String {
-    String(localized: "This Mac couldn't read \(file).", comment: "Viewer: a dropped file can't be read here")
+  static func couldntRead(_ file: String, here: Here = .mac) -> String {
+    switch here {
+    case .mac:
+      String(localized: "This Mac couldn't read \(file).", comment: "Viewer: a dropped file can't be read here")
+    case .iPad:
+      String(localized: "This iPad couldn't read \(file).", comment: "Viewer on an iPad: a dropped file can't be read")
+    case .iPhone:
+      String(
+        localized: "This iPhone couldn't read \(file).",
+        comment: "Viewer on an iPhone: a dropped file can't be read"
+      )
+    }
   }
 
   static func couldntWrite(_ name: String, _ file: String) -> String {
@@ -150,15 +174,15 @@ extension ViewerWords {
       )
   }
 
-  static let pastedPicture = String(
+  package static let pastedPicture = String(
     localized: "Picture.png",
     comment: "Viewer: the name a picture copied here goes by while it is sent to the other Mac"
   )
 
-  static func copiedThere(_ name: String) -> String {
+  static func pastedThere(_ name: String) -> String {
     String(
-      localized: "Copied to \(name). Press ⌘V there to paste.",
-      comment: "Viewer: what was pasted took too long, so it is on the other Mac's clipboard without being pasted"
+      localized: "Pasted on \(name).",
+      comment: "Viewer: files or a picture pasted reached the other Mac, which pasted them where its focus was"
     )
   }
 

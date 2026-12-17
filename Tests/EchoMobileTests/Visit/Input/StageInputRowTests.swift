@@ -175,6 +175,28 @@ struct StageInputRowTests {
     )
   }
 
+  @Test("the row's Paste reads and sends nothing while a ⌘V held on the keyboard pastes, so every V down comes up")
+  func rowPasteWhileHardwarePasteHeld() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    _ = input.began(.test(leftCommand, commandFlag))
+    let before = sent.all.count
+    #expect(input.began(.test(usageV, commandFlag, "v")))
+    input.paste()
+    await eventually { sent.all.count == before + 2 }
+    board.copy("B")
+    #expect(input.pasteFromRow() == .keyHeld)
+    input.pasteMacCopy()
+    #expect(board.reads == 1)
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
+    await eventually { sent.all.count == before + 3 }
+    let a = try #require(ClipboardText("A"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+      ]
+    )
+  }
+
   @Test("a held ⌘V that pasted reads nothing as it repeats, whatever is copied meanwhile, and its V still comes up")
   func hardwarePasteRepeatsAfterCopies() async throws {
     let (input, sent, board) = controlling(copied: "A")

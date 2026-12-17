@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import CoreGraphics
 import EchoLink
 import EchoWire
@@ -7,7 +8,8 @@ import Synchronization
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
-/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Anything
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Files or a
+/// picture the viewer pasted go on the clipboard and are pasted with ⌘V in their turn, as one step. Anything
 /// that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a held key's
 /// repeat only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
 /// (``RepeatSpacing``).
@@ -20,6 +22,8 @@ actor InputPoster {
     case lock(Bool)
     case letGo
     case drop([URL], CGPoint, WaitingRepeats.Ticket, CheckedContinuation<Bool, Never>)
+    case paste(@Sendable () -> ClipboardFiles?, @Sendable () -> Bool, CheckedContinuation<FileFailure?, Never>)
+    case point(UInt16, UInt16, CheckedContinuation<CGPoint?, Never>)
   }
 
   private let source: CGEventSource
@@ -174,9 +178,9 @@ actor InputPoster {
     orders.yield(.pace(pace))
   }
 
-  /// Drops files where the viewer let them go, after the input before it; the input after it waits for it, as it
-  /// waits behind a paste. Nothing is dropped while the screen is locked, while the viewer holds a button down, or off
-  /// the display shown.
+  /// Drops files where the viewer let them go, after the input before it; the input after it waits for it, as it waits
+  /// behind a paste (``paste(_:while:)``). Nothing is dropped while the screen is locked, while the viewer holds a
+  /// button down, or off the display shown.
   ///
   /// - Parameters:
   ///   - files: The files, on this Mac.
@@ -191,14 +195,38 @@ actor InputPoster {
     }
   }
 
-  /// Where a point the viewer sent is on this Mac's screen: on the display shown, in global points.
+  /// Puts what the viewer pasted on the clipboard and pastes it with ⌘V, in turn after the input before it, as one
+  /// step nothing can come between: only while the screen is unlocked and it still goes, asked before it is made and
+  /// again as it is written. The ⌘V goes as a keyboard types it, outside what the viewer holds, on this Mac's layout.
+  ///
+  /// - Parameters:
+  ///   - pasted: Makes what goes on the clipboard, once it goes; nil when what came can't go there.
+  ///   - goes: Whether it still goes.
+  /// - Returns: Nil once pasted, else why not, as ``Posting/paste`` says.
+  nonisolated func paste(
+    _ pasted: @escaping @Sendable () -> ClipboardFiles?,
+    while goes: @escaping @Sendable () -> Bool
+  ) async -> FileFailure? {
+    await withCheckedContinuation { done in
+      if case .terminated = orders.yield(.paste(pasted, goes, done)) {
+        done.resume(returning: .cancelled)
+      }
+    }
+  }
+
+  /// Where a point the viewer sent is on this Mac's screen: on the display shown once everything queued before it was
+  /// posted, so a display shown since it was sent, or before it, counts in the order it came, in global points.
   ///
   /// - Parameters:
   ///   - x: Across the display, as a pointer's.
   ///   - y: Down the display, as a pointer's.
-  /// - Returns: The point; nil when no display is shown.
-  func point(x: UInt16, y: UInt16) -> CGPoint? {
-    PointerMap.point(x: x, y: y, on: bounds(display))
+  /// - Returns: The point; nil when no display is shown, or the queue ended first.
+  nonisolated func point(x: UInt16, y: UInt16) async -> CGPoint? {
+    await withCheckedContinuation { found in
+      if case .terminated = orders.yield(.point(x, y, found)) {
+        found.resume(returning: nil)
+      }
+    }
   }
 
   /// Every key waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted, even
@@ -278,6 +306,10 @@ actor InputPoster {
       }
     case .letGo:
       release()
+    case .paste(let pasted, let goes, let done):
+      done.resume(returning: await pasteInTurn(pasted, while: goes))
+    case .point(let x, let y, let found):
+      found.resume(returning: PointerMap.point(x: x, y: y, on: bounds(display)))
     case .drop(let files, let point, let ticket, let taken):
       // The very place that was checked, and only while it is still on the display shown: a switch since would put
       // the drop somewhere nobody looked. A let go, the end of the session or a lock since it was queued cuts it, as
@@ -296,6 +328,39 @@ actor InputPoster {
       }
       taken.resume(returning: outcome == .taken)
     }
+  }
+
+  // A paste's turn: written, then pasted, while it still goes.
+  private func pasteInTurn(
+    _ pasted: @Sendable () -> ClipboardFiles?,
+    while goes: @escaping @Sendable () -> Bool
+  ) async -> FileFailure? {
+    guard !locked, goes() else {
+      return .cancelled
+    }
+    // The ⌘V is made whole first: one missing a key would leave V down there, or paste nothing.
+    let code = table.key(for: "v", held: .command)?.code ?? UInt16(kVK_ANSI_V)
+    let keys = SystemShortcut(code: code, modifiers: .command)
+      .keys(holding: state.modifiers)
+    let events = keys.compactMap { InputEvents.key($0, repeating: false, source: source) }
+    guard events.count == keys.count else {
+      return .couldntWrite
+    }
+    guard let files = pasted() else {
+      return .badEntry
+    }
+    guard await clipboard.write(files, while: { goes() }) else {
+      return goes() ? .couldntWrite : .cancelled
+    }
+    // Asked a last time after the write's wait, with nothing to wait for between this and the ⌘V going: a let go, a
+    // lock or a stop that came meanwhile leaves the copy on the clipboard, never pasted.
+    guard !waiting.withLock({ $0.locked }), goes() else {
+      return .cancelled
+    }
+    for event in events {
+      send(event)
+    }
+    return nil
   }
 
   // Apps is opened; a shortcut macOS's list can judge goes only when it is on there, read afresh, and the others go

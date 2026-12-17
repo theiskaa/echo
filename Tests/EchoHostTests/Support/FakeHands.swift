@@ -29,10 +29,13 @@ final class FakeHands: Sendable {
   let drops = Mutex<[[URL]]>([])
   /// Whether the place under a posted drop takes it.
   let takesDrops = Mutex(false)
-  /// What each paste put on the clipboard, in turn.
+  /// What each paste put on the clipboard and pasted, in turn.
   let pasted = Mutex<[ClipboardFiles]>([])
   /// Whether the clipboard takes what is pasted.
   let takesPastes = Mutex(true)
+  /// Whether a paste waits for ``letPastes()`` before its turn, as one behind input the poster is still posting does,
+  /// and those waiting.
+  let pastesHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// What the drag pasteboard names now: a drag the test begins changes its count.
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
   /// The primary presses posted, counted in turn; the one posted and still held; and whether presses are refused, as
@@ -90,6 +93,23 @@ final class FakeHands: Sendable {
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
+  }
+
+  /// How many pastes wait, held, for ``letPastes()``.
+  var waitingPastes: Int {
+    pastesHeld.withLock { $0.waiting.count }
+  }
+
+  /// Lets every paste waiting, and any later, take its turn.
+  func letPastes() {
+    let waiting = pastesHeld.withLock { held in
+      held.on = false
+      defer { held.waiting = [] }
+      return held.waiting
+    }
+    for continuation in waiting {
+      continuation.resume()
+    }
   }
 
   /// How many lettings go wait, held, for ``letFinish()``.
@@ -176,12 +196,34 @@ final class FakeHands: Sendable {
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       again: { self.handedBack.withLock { $0 += 1 } },
-      copy: { pasted, goes in
-        guard goes() else {
-          return false
+      paste: { pasted, goes in
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+          let goes = self.pastesHeld.withLock { held in
+            guard held.on else {
+              return true
+            }
+            held.waiting.append(continuation)
+            return false
+          }
+          if goes {
+            continuation.resume()
+          }
         }
-        self.pasted.withLock { $0.append(pasted) }
-        return self.takesPastes.withLock { $0 }
+        guard goes() else {
+          return .cancelled
+        }
+        guard let files = pasted() else {
+          return .badEntry
+        }
+        // Asked again as it is written, as the clipboard asks.
+        guard goes() else {
+          return .cancelled
+        }
+        guard self.takesPastes.withLock({ $0 }) else {
+          return .couldntWrite
+        }
+        self.pasted.withLock { $0.append(files) }
+        return nil
       },
       drags: DragLook(
         count: { self.dragCount() },

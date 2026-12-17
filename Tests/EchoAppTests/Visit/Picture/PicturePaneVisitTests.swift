@@ -49,7 +49,8 @@ final class PicturePaneVisitTests {
       ),
       clock: clock,
       reduceMotion: { true },
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     let identity = Identity.sample("home")

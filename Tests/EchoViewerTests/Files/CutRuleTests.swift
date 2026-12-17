@@ -56,6 +56,13 @@ struct CutRuleTests {
     #expect(Self.next(.dropped, resumable: false, sessionEnding: true) == .end(.dropped))
   }
 
+  @Test("a drop the other Mac never answered once it had all of it is taken up as one cut, and a paste ends so")
+  func unanswered() {
+    #expect(Self.next(.unanswered) == .resumeNow)
+    #expect(Self.next(.unanswered, sessionEnding: true) == .keep(resuming: true))
+    #expect(Self.next(.unanswered, resumable: false) == .end(.unanswered))
+  }
+
   @Test("a drop that landed, failed or was refused for any other reason is over")
   func over() {
     let landing = FileLanding(outcome: .saved, name: "a")

@@ -29,6 +29,8 @@ extension MobileSeams {
   ///   - camera: The camera that scans a Mac's code.
   ///   - pasteboard: What was copied on this device; nothing unless the test copies something.
   ///   - arrivals: Where brought files go; nowhere unless the test gives a folder of its own.
+  ///   - copies: Where what other apps hand Echo is copied: a new temporary folder nothing makes unless a test drops
+  ///     or pastes files, which then gives one of its own and removes it.
   /// - Returns: The seams.
   static func test(
     system: StageSystem = .inert,
@@ -43,12 +45,14 @@ extension MobileSeams {
     keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
     camera: ScanCamera = .none,
     pasteboard: Pasteboard = .empty,
-    arrivals: MobileArrivals = .refusing
+    arrivals: MobileArrivals = .refusing,
+    copies: URL = .temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
   ) -> MobileSeams {
     MobileSeams(
       system: system,
       pasteboard: pasteboard,
       arrivals: arrivals,
+      copies: copies,
       clock: clock,
       uptime: { .zero },
       now: now,

@@ -116,7 +116,8 @@ public final class SidePacing: Sendable {
       case .landed: "sent"
       case .failed(.cancelled): "cancelled"
       case .cut: "cut"
-      case .refused, .failed, .dropped, .notOpened: "failed"
+      case .unanswered: "unanswered"
+      case .refused, .failed, .dropped, .notOpened, .displayChanged: "failed"
       }
     Log.files.notice(
       """

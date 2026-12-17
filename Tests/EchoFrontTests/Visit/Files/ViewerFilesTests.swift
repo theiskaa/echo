@@ -87,6 +87,26 @@ struct ViewerFilesTests {
     #expect(shown.note == ViewerWords.takeControlToDrop)
   }
 
+  @Test("a drag over a picture being controlled, while another display is asked for, lights no edge and says nothing")
+  func dragWhileSwitching() {
+    var files = FilesShown(dragging: true)
+    files.placed = false
+    let shown = ViewerPresenter.files(chrome(.controlling), files, control: .allowed, here: .mac)
+    #expect(!shown.dropping)
+    #expect(shown.note == nil)
+  }
+
+  @Test("a file that couldn't be read is said to be this device's, an iPad's or an iPhone's, never a Mac's on those")
+  func couldntReadHere() {
+    let unread = TransferReport(name: "report.pdf", count: 1, stage: .ended(.failed(.couldntRead)))
+    let words = [Here.mac, .iPad, .iPhone].map {
+      ViewerPresenter.transfer(unread, to: "work", control: .allowed, here: $0)
+        .line
+    }
+    #expect(words == [Here.mac, .iPad, .iPhone].map { ViewerWords.couldntRead("report.pdf", here: $0) })
+    #expect(Set(words).count == 3)
+  }
+
   @Test("a drag over a Mac that lets this one only watch isn't taken, and says why")
   func dragOverWatchOnly() {
     let watchOnly = chrome(.controlling, control: .watchOnly)
@@ -193,34 +213,24 @@ struct ViewerFilesTests {
     #expect(shown.transfer?.line == ViewerWords.getting("IMG.heic"))
   }
 
-  @Test("a paste shows nothing while its ⌘V waits, nor once pasted in time; late, it says to press ⌘V there")
+  @Test("a paste shows as it goes, and says it was pasted there once the other Mac pasted it")
   func pasteChip() {
-    var hold = PasteHold()
     let landed = FileEnd.landed(FileLanding(outcome: .onClipboard, name: "Picture.png"))
-    let going = TransferReport(name: "Picture.png", count: 1, stage: .reading, purpose: .pastedPicture, hold: hold)
-    #expect(!ViewerPresenter.shows(going))
-    var inTime = hold
-    _ = inTime.ended(landed)
-    #expect(!ViewerPresenter.shows(TransferReport(name: "a", count: 1, stage: .ended(landed), hold: inTime)))
-    _ = hold.ranOut()
-    #expect(ViewerPresenter.shows(TransferReport(name: "a", count: 1, stage: .reading, hold: hold)))
-    let late = TransferReport(name: "a", count: 1, stage: .ended(landed), purpose: .pastedPicture, hold: hold)
-    #expect(ViewerPresenter.shows(late))
-    #expect(ViewerPresenter.transfer(late, to: "work", control: .allowed).line == ViewerWords.copiedThere("work"))
+    let going = TransferReport(name: "Picture.png", count: 1, stage: .reading, purpose: .pastedPicture)
+    let shown = ViewerPresenter.files(chrome(.controlling), FilesShown(transfer: going), control: .allowed, here: .mac)
+    #expect(shown.transfer != nil)
+    let pasted = TransferReport(name: "Picture.png", count: 1, stage: .ended(landed), purpose: .pastedPicture)
+    #expect(ViewerPresenter.transfer(pasted, to: "work", control: .allowed).line == ViewerWords.pastedThere("work"))
   }
 
   @Test("a paste that didn't land shows why at once; a picture too big for the clipboard there says so")
   func pasteMissed() {
-    var hold = PasteHold()
-    _ = hold.ended(.refused(.noRoom))
     let picture = TransferReport(
       name: "Picture.png",
       count: 1,
       stage: .ended(.refused(.noRoom)),
-      purpose: .pastedPicture,
-      hold: hold
+      purpose: .pastedPicture
     )
-    #expect(ViewerPresenter.shows(picture))
     #expect(ViewerPresenter.transfer(picture, to: "work", control: .allowed).line == ViewerWords.pictureTooBig("work"))
   }
 }

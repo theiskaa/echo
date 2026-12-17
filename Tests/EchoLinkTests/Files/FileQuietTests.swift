@@ -141,7 +141,7 @@ struct FileQuietTests {
     await viewer.end()
   }
 
-  @Test("a receiver that never says what became of a transfer sent whole cuts it once its time to place it passes")
+  @Test("a receiver that never says what became of a transfer sent whole leaves it unanswered once its time passes")
   func lastWordNeverComes() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
@@ -171,7 +171,41 @@ struct FileQuietTests {
     await Self.pass(QuietWatch.looks / 2, on: clock) { ended.withLock { $0 } != nil }
     await eventually { ended.withLock { $0 } != nil }
     await sending.value
-    #expect(ended.withLock { $0 } == .cut)
+    #expect(ended.withLock { $0 } == .unanswered)
+    await host.end()
+    await viewer.end()
+  }
+
+  @Test("a receiver's last word read while the sender gives up on it, the quiet limit past, still says how it ended")
+  func lastWordWhileGivingUp() async throws {
+    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
+    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
+    let offer = try Self.offer(walk)
+    let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
+    let clock = ManualClock()
+    let lingering = Recorder<Void>()
+    async let sent = FileSending.send(
+      walk,
+      as: offer,
+      on: viewer,
+      source: source.source,
+      pace: Self.pace(on: clock),
+      cancelling: { _ in },
+      lingering: {
+        lingering.record(())
+        try? await ManualClock.never(.seconds(1))
+      },
+      progress: { _ in }
+    )
+    _ = try await host.next()
+    try await host.send(.accept)
+    while let message = try await host.next(), message != .done {}
+    await Self.pass(QuietWatch.looks * 2, on: clock) { lingering.all.count == 1 }
+    await eventually { lingering.all.count == 1 }
+    let landing = FileLanding(outcome: .onClipboard, name: "a")
+    try await host.send(.landed(landing))
+    try await host.finish()
+    #expect(await sent == .landed(landing))
     await host.end()
     await viewer.end()
   }

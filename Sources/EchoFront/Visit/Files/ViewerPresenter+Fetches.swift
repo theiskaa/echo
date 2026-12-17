@@ -96,9 +96,9 @@ extension ViewerPresenter {
       return problem(refused(refusal, report, from: name, here: here, size: size, control: control))
     case .failed(let failure):
       return problem(failed(failure, file: file, of: report.items, from: name, here: here))
-    case .cut, .dropped:
+    case .cut, .unanswered, .dropped:
       return problem(ViewerWords.droppedNotBrought(file))
-    case .notOpened:
+    case .notOpened, .displayChanged:
       return problem(ViewerWords.didntAnswer(name, file))
     }
   }

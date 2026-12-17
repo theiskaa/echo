@@ -18,8 +18,11 @@ public struct FileDrop: Sendable {
   public var missed: Int
   /// Called once its transfer is over, however it went: to remove copies made for it, as of promised files.
   public var finished: @Sendable () -> Void
-  // The paste whose ⌘V waits for it, by its number; nil for a drop.
-  var hold: Int?
+  /// For a paste, the number of the ⌘V it was sent for, which its card carries, so its end is told to that ⌘V.
+  public var paste: Int?
+  /// For a drop, whether the place it was let go at is still the one shown, asked just before it is offered: one that
+  /// is no longer never goes.
+  public var placed: @MainActor @Sendable () -> Bool = { true }
 
   /// Creates a drop.
   ///

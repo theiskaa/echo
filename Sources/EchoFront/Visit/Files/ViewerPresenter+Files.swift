@@ -24,10 +24,11 @@ extension ViewerPresenter {
   ) -> ViewerChromeState {
     var state = chrome
     if files.dragging, state.hasPicture, state.message == nil {
-      // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act.
-      let takes = InputRoute.reaches(chrome)
-      state.dropping = takes
-      state.note = takes ? ViewerWords.dropHere(chrome.name) : refusal(chrome.name, control)
+      // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act; while
+      // another display is on its way, they wait for it, and the note says nothing of control.
+      let reaches = InputRoute.reaches(chrome)
+      state.dropping = reaches && files.placed
+      state.note = state.dropping ? ViewerWords.dropHere(chrome.name) : reaches ? nil : refusal(chrome.name, control)
     }
     guard state.message == nil else {
       return state
@@ -39,14 +40,14 @@ extension ViewerPresenter {
       if case .saved = fetch.stage {
         state.transferAction = .shareFiles
       }
-    } else if let transfer = files.transfer, shows(transfer) {
-      state.transfer = Self.transfer(transfer, to: chrome.name, control: control)
+    } else if let transfer = files.transfer {
+      state.transfer = Self.transfer(transfer, to: chrome.name, control: control, here: here)
     }
     return state
   }
 
-  /// Whether the one card shows the fetch rather than the transfer: the one that began last, or the fetch when the
-  /// transfer shows nothing.
+  /// Whether the one card shows the fetch rather than the transfer: the one that began last, or the fetch when there is
+  /// no transfer.
   ///
   /// - Parameter files: What the visit's files show now.
   /// - Returns: Whether the fetch shows.
@@ -54,25 +55,7 @@ extension ViewerPresenter {
     guard files.fetch != nil else {
       return false
     }
-    return files.fetchFirst || !(files.transfer.map(shows) ?? false)
-  }
-
-  /// Whether a transfer shows its card: a paste not while its ⌘V waits for it, as the paste itself shows how it went,
-  /// nor once it was pasted in time.
-  ///
-  /// - Parameter report: Where the transfer has got to.
-  /// - Returns: Whether the card shows.
-  static func shows(_ report: TransferReport) -> Bool {
-    guard let hold = report.hold else {
-      return true
-    }
-    guard !hold.isHolding else {
-      return false
-    }
-    if case .ended(.landed) = report.stage {
-      return hold.isLate
-    }
-    return true
+    return files.fetchFirst || files.transfer == nil
   }
 
   /// What the card says of a transfer.
@@ -81,8 +64,14 @@ extension ViewerPresenter {
   ///   - report: Where it has got to.
   ///   - name: The other Mac's name.
   ///   - control: Whether the other Mac lets this one control it, which says why it refused.
+  ///   - here: The device the files went from; a Mac unless said.
   /// - Returns: The card.
-  static func transfer(_ report: TransferReport, to name: String, control: ControlLeave) -> CornerCardState {
+  static func transfer(
+    _ report: TransferReport,
+    to name: String,
+    control: ControlLeave,
+    here: Here = .mac
+  ) -> CornerCardState {
     let waiting = report.waiting > 0 ? ViewerWords.moreAfter(report.waiting) : nil
     let cancel = report.isCancellable ? ViewerWords.cancelTransfer : nil
     switch report.stage {
@@ -104,7 +93,7 @@ extension ViewerPresenter {
     case .paused(let sent, let total):
       return going(ViewerWords.waitingForConnection, sent, of: total, detail: waiting, cancel: cancel)
     case .ended(let end):
-      return ended(end, report, to: name, control: control)
+      return ended(end, report, to: name, control: control, here: here)
     }
   }
 
@@ -140,7 +129,8 @@ extension ViewerPresenter {
     _ end: FileEnd,
     _ report: TransferReport,
     to name: String,
-    control: ControlLeave
+    control: ControlLeave,
+    here: Here
   ) -> CornerCardState {
     let file = report.name
     let count = report.count
@@ -160,7 +150,7 @@ extension ViewerPresenter {
       case .saved, .opened:
         return CornerCardState(line: ViewerWords.saved(landed, count: count, on: name), detail: leftOut, mark: .done)
       case .onClipboard:
-        return CornerCardState(line: ViewerWords.copiedThere(name), detail: leftOut, mark: .done)
+        return CornerCardState(line: ViewerWords.pastedThere(name), detail: leftOut, mark: .done)
       case .shown:
         return CornerCardState(
           line: ViewerWords.shown(on: name),
@@ -175,11 +165,15 @@ extension ViewerPresenter {
       }
       return problem(refused(refusal, bytes: report.bytes, name: name, control: control))
     case .failed(let failure):
-      return problem(failed(failure, file: file, name: name))
+      return problem(failed(failure, file: file, name: name, here: here))
     case .cut, .dropped:
       return problem(ViewerWords.linkDropped(file))
+    case .unanswered:
+      return problem(ViewerWords.unanswered(name, file))
     case .notOpened:
       return problem(ViewerWords.notOpened(name, file))
+    case .displayChanged:
+      return problem(ViewerWords.displayChanged(file))
     }
   }
 
@@ -204,10 +198,10 @@ extension ViewerPresenter {
     }
   }
 
-  private static func failed(_ failure: FileFailure, file: String, name: String) -> String {
+  private static func failed(_ failure: FileFailure, file: String, name: String, here: Here) -> String {
     switch failure {
     case .cancelled: ViewerWords.cancelled(name)
-    case .couldntRead: ViewerWords.couldntRead(file)
+    case .couldntRead: ViewerWords.couldntRead(file, here: here)
     case .couldntWrite: ViewerWords.couldntWrite(name, file)
     case .noRoom: ViewerWords.couldntWrite(name, file)
     case .badEntry: ViewerWords.notSent(file, name)

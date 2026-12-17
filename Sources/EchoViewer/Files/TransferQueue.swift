@@ -1,8 +1,8 @@
 import EchoLink
 import EchoWire
 
-/// Where a visit's transfers stand: the drop a link cut, those waiting their turn, the card of the one under way, and
-/// each paste's hold. Every change is a step here that says what is left to do outside it, so the rules are kept in
+/// Where a visit's transfers stand: the drop a link cut, those waiting their turn, and the card of the one under way.
+/// Every change is a step here that says what is left to do outside it, so the rules are kept in
 /// one place and ``Transfers`` only carries them out.
 struct TransferQueue {
   /// Something to call once the step is taken: the loop's wake-up, or the sender's cancel.
@@ -16,6 +16,14 @@ struct TransferQueue {
     case underWay(Hook?)
     /// Nothing changes: nothing is under way, or cancelling no longer changes anything.
     case nothing
+  }
+
+  /// What becomes of a job kept for the next session.
+  enum Kept {
+    /// It waits, its card saying so.
+    case waits(TransferReport)
+    /// It ends instead, so.
+    case ends(FileEnd)
   }
 
   // Progress is reported each whole percent, not each piece.
@@ -32,19 +40,32 @@ struct TransferQueue {
   // When the transfer's sending was over, if the other Mac was then given time to end its side: on the clock the
   // side pace times a transfer by, for the log, and on nothing else.
   private var over: Duration?
-  // Each paste's hold until its transfer ends, with where the paste waiting on it hears how it ended, by the paste's
-  // number; the last number given, and the one under way.
-  private var holds: [Int: (hold: PasteHold, told: @Sendable (PasteHold.Step?) -> Void)] = [:]
-  private var pastes = 0
-  private var holding: Int?
+  // Why the job under way goes, from the moment it is taken from those waiting until it ends; nil while none is.
+  private var active: FilePurpose?
   private(set) var serving = false
+  // Whether a drop let go at a place waits, on each session, until the visit knows which display it shows.
+  private let awaitsDisplay: Bool
+  // Whether the visit knows which display the session shows, so a drop let go at a place may be offered; drops taken
+  // up, and pastes, need no place.
+  private var placesKnown: Bool
   // The visit is over: nothing waits from now.
   private var visitOver = false
   // The offer of a drop cancelled while it waited for the connection, whose other half is told on the next session.
   private var cancelledOffer: FileOffer?
+  // The ``TransferReport/order`` of the last card made, each in the step that made it.
+  private var made = 0
 
   /// Whether the person cancelled the transfer under way.
   private(set) var isCancelled = false
+
+  /// Creates the queue, empty.
+  ///
+  /// - Parameter awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``knowsPlaces()``; it
+  ///   goes in its turn unless said.
+  init(awaitsDisplay: Bool = false) {
+    self.awaitsDisplay = awaitsDisplay
+    placesKnown = !awaitsDisplay
+  }
 
   /// The stage of the card as last shown, which the sender's progress moves on.
   var stage: TransferReport.Stage? {
@@ -71,7 +92,7 @@ struct TransferQueue {
     }
     waiting.append(TransferJob(drop: drop))
     current?.waiting = waiting.count
-    return (wake, current)
+    return (wake, current.map { stamped($0) })
   }
 
   /// The person pressed the card's ✕.
@@ -115,15 +136,39 @@ struct TransferQueue {
     return cancelledOffer
   }
 
-  /// What the loop sends next: the drop a link cut first, then those waiting, in order.
+  /// What the loop sends next: the drop a link cut first, then those waiting, in order; any drop offered afresh only
+  /// once the visit knows the display the session shows (``mayOffer``). Taken, it is under way at once, in the same
+  /// step, so a cancel or a paste dropped from now reaches it.
   ///
-  /// - Returns: The job, or nil when nothing waits.
+  /// - Returns: The job, or nil when nothing waits that may go.
   mutating func next() -> TransferJob? {
-    if let paused {
+    let job: TransferJob
+    if let paused, paused.cut != nil || placesKnown {
       self.paused = nil
-      return paused
+      job = paused
+    } else if paused != nil {
+      return nil
+    } else if let first = waiting.first, placesKnown || first.drop.purpose != .dropped {
+      job = waiting.removeFirst()
+    } else {
+      return nil
     }
-    return waiting.isEmpty ? nil : waiting.removeFirst()
+    isCancelled = false
+    begin(job.drop.purpose)
+    return job
+  }
+
+  /// Whether a drop may be offered afresh now, as the visit knows the display the session shows.
+  var mayOffer: Bool {
+    placesKnown
+  }
+
+  /// The visit knows which display the session shows: drops let go at a place may be offered, until it ends.
+  ///
+  /// - Returns: The loop's wake-up.
+  mutating func knowsPlaces() -> Hook? {
+    placesKnown = true
+    return wake
   }
 
   /// A session's loop ended: drops wait for the next session.
@@ -133,6 +178,7 @@ struct TransferQueue {
     defer {
       waiting.removeAll { $0.drop.purpose != .dropped }
       serving = false
+      placesKnown = !awaitsDisplay
       wake = nil
     }
     return waiting.filter { $0.drop.purpose != .dropped }
@@ -147,66 +193,33 @@ struct TransferQueue {
     }
     shown.waiting = waiting.count
     current = shown
-    return shown
+    return stamped(shown)
   }
 
-  /// A paste begins to hold its ⌘V.
+  /// Every paste waiting leaves the queue, and the one under way is cancelled, from the moment it was taken, if
+  /// cancelling still changes anything; drops stay as they are.
   ///
-  /// - Parameter told: Called with how the hold ended once its transfer has, or with nil when the patience ran out
-  ///   first.
-  /// - Returns: The paste's number, which its drop carries.
-  mutating func hold(told: @escaping @Sendable (PasteHold.Step?) -> Void) -> Int {
-    pastes += 1
-    holds[pastes] = (PasteHold(), told)
-    return pastes
-  }
-
-  /// A paste's patience ran out before its transfer ended: the input it held goes on, and its chip shows from now.
-  ///
-  /// - Parameter number: The paste's number.
-  /// - Returns: What the hold does now, nil when it was over already, and its card when it is the one under way.
-  mutating func ranOut(_ number: Int) -> (step: PasteHold.Step?, shown: TransferReport?) {
-    guard let step = holds[number]?.hold.ranOut() else {
-      return (nil, nil)
+  /// - Returns: The pastes that waited, which fail, the cancel of the one under way, if it is told now, and the card
+  ///   under way, which says how many wait behind it.
+  mutating func droppedPastes() -> (waiting: [TransferJob], cancel: Hook?, current: TransferReport?) {
+    let pastes = waiting.filter { $0.drop.purpose != .dropped }
+    waiting.removeAll { $0.drop.purpose != .dropped }
+    current?.waiting = waiting.count
+    let card = current.map { stamped($0) }
+    guard let active, active != .dropped, current?.isCancellable ?? true, !isCancelled, over == nil else {
+      return (pastes, nil, card)
     }
-    guard holding == number, var current else {
-      return (step, nil)
-    }
-    current.hold = holds[number]?.hold
-    self.current = current
-    return (step, current)
+    isCancelled = true
+    return (pastes, cancel, card)
   }
 
-  /// A paste's transfer ended: so does its hold, unless the patience ran out first.
-  ///
-  /// - Parameters:
-  ///   - drop: What was sent.
-  ///   - end: How its transfer ended.
-  /// - Returns: The hold as it ended, and what tells the paste waiting on it; nil for a drop.
-  mutating func settle(_ drop: FileDrop, _ end: FileEnd) -> (hold: PasteHold, tell: Hook)? {
-    guard let number = drop.hold, var holding = holds.removeValue(forKey: number) else {
-      return nil
-    }
-    let step = holding.hold.ended(end)
-    return (holding.hold, { [told = holding.told] in told(step) })
+  /// The same transfer runs again, taken up or sent again at once: a cancel that came meanwhile is kept.
+  mutating func again() {
+    begin(active)
   }
 
-  /// A new run of a transfer: nothing cancelled yet, unless it is the same transfer again, which keeps a cancel that
-  /// came meanwhile; and the paste it is, if it is one.
-  ///
-  /// - Parameters:
-  ///   - holding: The number of the paste it is; nil for a drop.
-  ///   - again: Whether it is the run before taken up or sent again at once.
-  mutating func start(holding: Int?, again: Bool = false) {
-    isCancelled = again && isCancelled
-    cancel = nil
-    handed = 0
-    over = nil
-    self.holding = holding
-  }
-
-  /// The transfer under way shows a new stage: its card says how many wait behind it and, for a paste, how its ⌘V
-  /// waits. One that ended is under way no more.
+  /// The transfer under way shows a new stage: its card says how many wait behind it. One that ended is under way no
+  /// more.
   ///
   /// - Parameter shown: The card, at its new stage.
   /// - Returns: The card to show.
@@ -214,15 +227,12 @@ struct TransferQueue {
     let ended = if case .ended = shown.stage { true } else { false }
     var current = shown
     current.waiting = waiting.count
-    if !ended, let holding {
-      current.hold = holds[holding]?.hold
-    }
     self.current = ended ? nil : current
     if ended {
       cancel = nil
-      holding = nil
+      active = nil
     }
-    return current
+    return stamped(current)
   }
 
   /// Whether a run the person cancelled, that ended without the other Mac hearing so, as the link went first, ends
@@ -265,7 +275,7 @@ struct TransferQueue {
     }
     current.stage = .sending(sent: bytes, of: total)
     self.current = current
-    return current
+    return stamped(current)
   }
 
   /// The transfer's sending is over, and the other Mac is given time to end its side.
@@ -280,28 +290,52 @@ struct TransferQueue {
   /// - Parameters:
   ///   - job: The job, as it is taken up.
   ///   - shown: Its card.
-  /// - Returns: How it ends instead of being kept: once the visit is over, or when the person cancelled it meanwhile,
-  ///   as the other Mac is then told on the next session; nil when it is kept.
-  mutating func keep(_ job: TransferJob, shown: TransferReport) -> FileEnd? {
+  /// - Returns: Its card, kept, or how it ends instead: once the visit is over, or when the person cancelled it
+  ///   meanwhile, as the other Mac is then told on the next session.
+  mutating func keep(_ job: TransferJob, shown: TransferReport) -> Kept {
     guard !visitOver else {
-      return .dropped
+      return .ends(.dropped)
     }
     guard !cancelledRun(cut: job.cut) else {
-      return .failed(.cancelled)
+      return .ends(.failed(.cancelled))
     }
     var current = shown
     current.waiting = waiting.count
     paused = job
     self.current = current
-    return nil
+    return .waits(stamped(current))
   }
 
-  /// A job that never runs again ended: no card is under way.
+  /// A job that never runs again ended: no card is under way, unless it only waited, as a paste dropped from those
+  /// waiting, which leaves the one under way as it is.
   ///
-  /// - Returns: How many wait their turn, which its last card says.
-  mutating func ended() -> Int {
-    current = nil
-    return waiting.count
+  /// - Parameters:
+  ///   - shown: Its last card.
+  ///   - waited: Whether it only waited.
+  /// - Returns: Its last card, saying how many wait their turn.
+  mutating func ended(_ shown: TransferReport, waited: Bool = false) -> TransferReport {
+    if !waited {
+      current = nil
+    }
+    var shown = shown
+    shown.waiting = waiting.count
+    return stamped(shown)
+  }
+
+  // A run begins: no cancel can be told yet, nothing is handed, and its sending isn't over.
+  private mutating func begin(_ purpose: FilePurpose?) {
+    cancel = nil
+    handed = 0
+    over = nil
+    active = purpose
+  }
+
+  // A card, placed after every one made before it.
+  private mutating func stamped(_ card: TransferReport) -> TransferReport {
+    made += 1
+    var card = card
+    card.order = made
+    return card
   }
 
   private static func whole(_ bytes: UInt64, of total: UInt64) -> UInt64 {

@@ -42,6 +42,7 @@ package final class VisitFiles {
   var shown: FilesShown {
     FilesShown(
       dragging: dragging,
+      placed: place() != nil,
       getting: getting,
       transfer: transfer,
       fetch: fetch,
@@ -60,6 +61,8 @@ package final class VisitFiles {
   }
 
   private let takesDrops: () -> Bool
+  private let place: () -> DisplayPlace?
+  private let aimed: (DisplayPlace) -> Bool
   private let changed: () -> Void
   private let clock: any Clock<Duration>
   private var fetched: FetchReport?
@@ -69,6 +72,8 @@ package final class VisitFiles {
   private var fetchWait: Task<Void, Never>?
   private var fetchEndShown: Task<Void, Never>?
   private var transferEnd = EndSeen()
+  // The ``TransferReport/order`` of the newest transfer card shown.
+  private var transferOrder = 0
   private var fetchEnd = EndSeen()
   private var ended = false
 
@@ -76,23 +81,30 @@ package final class VisitFiles {
   ///
   /// - Parameters:
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
+  ///   - place: Where a place on the picture lands now; nil while the display asked for isn't shown, when nothing
+  ///     dropped is taken.
+  ///   - aimed: Whether what was let go at a place still lands there: false once another display was chosen.
   ///   - bringing: Where files brought from the other Mac arrive and go.
   ///   - clock: What the card's waits, and the transfers' and fetches', are timed on.
   ///   - input: Makes the visit's input over its transfers and fetches, so it pastes on them and lets go of them.
   ///   - changed: Called whenever what the window shows of them changed.
   init(
     takesDrops: @escaping () -> Bool,
+    place: @escaping () -> DisplayPlace?,
+    aimed: @escaping (DisplayPlace) -> Bool,
     bringing: Bringing,
     clock: any Clock<Duration>,
     input: (Transfers, Fetches) -> VisitInput,
     changed: @escaping () -> Void
   ) {
     let (moves, move) = AsyncStream<Moved>.makeStream()
-    transfers = Transfers(clock: clock) { move.yield(.transfer($0)) }
+    transfers = Transfers(clock: clock, awaitsDisplay: true) { move.yield(.transfer($0)) }
     fetches = Fetches(bringing: bringing, clock: clock) { move.yield(.fetch($0)) }
     folder = bringing.folder
     self.input = input(transfers, fetches)
     self.takesDrops = takesDrops
+    self.place = place
+    self.aimed = aimed
     self.changed = changed
     self.clock = clock
     // Unstructured: follows the visit's transfers and fetches in order; cancelled as the visit ends.
@@ -106,22 +118,27 @@ package final class VisitFiles {
     }
   }
 
-  /// Files or a picture copied here, sent as a paste on `transfers`.
+  /// Files or a picture copied here, sent as a paste on `transfers` for the ⌘V numbered as the copy is; what was kept
+  /// for it is let go once its transfer is over.
   ///
   /// - Parameters:
   ///   - copy: What was copied.
   ///   - transfers: The visit's transfers.
-  /// - Returns: How the paste went.
-  static func paste(_ copy: ClipboardCopy, on transfers: Transfers) async -> PasteHold.Step {
-    switch copy {
-    case .files(let files): await transfers.paste(files)
-    case .picture(let picture): await transfers.paste(picture: picture, named: ViewerWords.pastedPicture)
-    case .text, .notAllowed, .unusable: .missed
+  static func paste(_ copy: PasteCopy, on transfers: Transfers) {
+    switch copy.copy {
+    case .files(let files):
+      transfers.paste(files, number: copy.number, finished: copy.done)
+    case .picture(let picture):
+      copy.done()
+      transfers.paste(picture: picture, named: ViewerWords.pastedPicture, number: copy.number)
+    case .text, .notAllowed, .unusable:
+      copy.done()
     }
   }
 
   /// Files dragged over the picture light its edge while they would go there, and the note says so or why not. While
-  /// something covers the picture, nothing dragged there is the picture's.
+  /// something covers the picture, nothing dragged there is the picture's; while the display asked for isn't yet
+  /// shown, they wouldn't go.
   ///
   /// - Parameter over: Whether files are over the picture.
   /// - Returns: Whether they would go there if let go now.
@@ -132,11 +149,12 @@ package final class VisitFiles {
       dragging = over
       changed()
     }
-    return over && takesDrops()
+    return over && takesDrops() && place() != nil
   }
 
-  /// Files let go on the picture go to the other Mac, only while it takes them: promised ones once the app that
-  /// promised them hands them over, and only if it still takes them then.
+  /// Files let go on the picture go to the other Mac, only while it takes them and shows the display they were let go
+  /// on: promised ones once the app that promised them hands them over, and only if that is still so then; and any
+  /// only if it is still so as their turn comes behind others.
   ///
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
@@ -144,17 +162,24 @@ package final class VisitFiles {
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
   package func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
     drag(over: false)
-    guard !covered, takesDrops() else {
+    guard !covered, takesDrops(), let aimed = place() else {
       return
     }
     switch read() {
     case .files(let files):
-      transfers.add(FileDrop(files: files, x: x, y: y))
+      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed)
     case nil:
       break
     }
+  }
+
+  // A drop that goes only while the place it was let go at still lands there.
+  private func placed(_ drop: FileDrop, at place: DisplayPlace) -> FileDrop {
+    var drop = drop
+    drop.placed = { [weak self] in self?.aimed(place) ?? false }
+    return drop
   }
 
   /// Cancels whichever the card shows: the transfer under way, or the fetch, or puts away files waiting for Bring.
@@ -191,13 +216,15 @@ package final class VisitFiles {
   }
 
   // Waits for the app to hand the files over, then sends them, unless the visit ended or the picture stopped taking
-  // them meanwhile, as when control was given back; then the copies go at once.
+  // them meanwhile, as when control was given back; then the copies go at once. Sent once another display came on
+  // screen, they never go, as their turn comes (``FileDrop/placed``).
   private func receive(
     _ name: String,
     count: Int,
     _ handOver: @escaping () async -> HandedOver?,
     x: UInt16,
-    y: UInt16
+    y: UInt16,
+    at aimed: DisplayPlace
   ) {
     getting = name
     changed()
@@ -220,32 +247,29 @@ package final class VisitFiles {
         self.changed()
         return
       }
-      self.transfers.add(
-        FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
-          try? FileManager.default.removeItem(at: received.folder)
-        }
-      )
+      let drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
+        try? FileManager.default.removeItem(at: received.folder)
+      }
+      self.transfers.add(self.placed(drop, at: aimed))
       self.changed()
     }
   }
 
-  // A transfer moved on: shown as it goes, and how it ended for a few seconds once seen, unless another begins. A
-  // paste that never reached the other Mac's clipboard, in time or late, goes again with the next ⌘V when it may land
-  // then. One that landed late with a ⌘V waiting for it is pasted by that ⌘V, and shows nothing, as one in time.
+  // A transfer moved on: shown as it goes, and how it ended for a few seconds once seen, unless another begins; a card
+  // made before the one shown, though told after it, never shows. A paste's end is told to its ⌘V all the same.
   private func transferred(_ report: TransferReport) {
+    if case .ended(let end) = report.stage, let paste = report.paste {
+      input.pasteEnded(paste, end)
+    }
+    guard report.follows(transferOrder) else {
+      return
+    }
+    transferOrder = max(transferOrder, report.order)
     if transfer.map({ if case .ended = $0.stage { true } else { false } }) ?? true {
       transferNumber += 1
     }
     transfer = report
     endShown?.cancel()
-    if case .ended = report.stage, report.hold?.goesAgain == true {
-      input.again()
-    }
-    if case .ended(let end) = report.stage, report.hold?.isLate == true, input.latePasteEnded(end) {
-      transfer = nil
-      changed()
-      return
-    }
     if case .reading = report.stage {
       fetchFirst = false
     }

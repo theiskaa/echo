@@ -51,6 +51,16 @@ nonisolated struct StagePointer {
     return (Pointer.position(point.x / picture.width), Pointer.position(point.y / picture.height))
   }
 
+  /// Where something let go on the picture lands on the Mac's display, as a press there would.
+  ///
+  /// - Parameters:
+  ///   - point: Where it was let go, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: Across and down, 0 to 65,535; nil outside the picture.
+  static func place(_ point: CGPoint, in picture: CGSize) -> (x: UInt16, y: UInt16)? {
+    contains(point, picture) ? position(point, in: picture) : nil
+  }
+
   /// The pointer moved, hovering or dragging.
   ///
   /// - Parameters:

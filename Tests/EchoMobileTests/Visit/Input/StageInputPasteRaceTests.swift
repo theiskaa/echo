@@ -1,0 +1,173 @@
+import EchoFront
+import EchoLink
+import EchoTestClock
+import EchoTestSupport
+import EchoViewer
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoFront
+@testable import EchoMobile
+
+/// Pastes of files or a picture copied on this device that overlap: each ⌘V sends its own copy, in order, and no V;
+/// a let go while an app hands a copy over drops that paste, and the next ⌘V reads the copy afresh; and what one paste
+/// copied stays until its own transfer is over. Each app's hand-over and each transfer's end are held by the test
+/// apart, so they can come in any order.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+final class StageInputPasteRaceTests {
+  // A clipboard the test copies on: the types of its one item, its picture, its items, and its change count.
+  private final class Board {
+    var types: [[String]] = [["public.png"]]
+    var picture: Data? = Data([1])
+    var handed: [HandedItem] = []
+    var count = 1
+
+    func copy(picture png: Data) {
+      types = [["public.png"]]
+      picture = png
+      handed = []
+      count += 1
+    }
+
+    func copy(_ items: [HandedItem]) {
+      types = items.map(\.types)
+      picture = nil
+      handed = items
+      count += 1
+    }
+  }
+
+  // Echo's own folder for what other apps hand it, made fresh for each test and removed after it.
+  private let copies = URL.temporaryDirectory.appending(path: "Echo race \(UUID())", directoryHint: .isDirectory)
+  private let board = Board()
+  // What the hand-overs' patience is timed on.
+  private let clock = ManualClock()
+  // What the input sent the Mac, and each copy sent as a transfer.
+  private let sent = Told<InputMessage>()
+  private let pasted = Told<ClipboardCopy>()
+  // Each transfer's copy, whose `done` the test calls as the transfer is over.
+  private var transfers: [PasteCopy] = []
+
+  isolated deinit {
+    try? FileManager.default.removeItem(at: copies)
+  }
+
+  // Input controlling Studio over the board, and the visit's input under it.
+  private func controlling() -> (StageInput, VisitInput) {
+    let board = board
+    let pasteboard = Pasteboard(
+      changeCount: { board.count },
+      isPrivate: { false },
+      hasText: { false },
+      items: { board.types.count },
+      text: { nil },
+      put: { _ in },
+      hasPicture: { board.picture != nil },
+      putPicture: { _ in false },
+      types: { board.types },
+      picture: { board.picture },
+      handed: { board.handed }
+    )
+    let clock = clock
+    let clipboard = MobileClipboard(pasteboard, copies: copies) { try await clock.sleep(for: $0) }
+    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
+    let visit = VisitInput(
+      clipboard: clipboard.reader(),
+      pasting: { [self] copy in
+        transfers.append(copy)
+        pasted.record(copy.copy)
+      },
+      send: { [sent] in sent.record($0) }
+    )
+    input.begin(visit)
+    input.show(.controlling)
+    return (input, visit)
+  }
+
+  // A file whose app hands it over only when the test says: each hand-over asked for, with the folder it goes in.
+  private func held(_ name: String, into handing: Told<HandOver>) -> HandedItem {
+    HandedItem(types: ["com.adobe.pdf"], name: name, loadsPicture: false) { _, folder, _, copied in
+      handing.record(HandOver(folder: folder, copied: copied))
+      return {}
+    }
+  }
+
+  // The app hands the file over: written where it was asked to go.
+  private func handOver(_ handing: HandOver, named name: String) throws -> URL {
+    let file = handing.folder.appending(path: name)
+    try Data(name.utf8)
+      .write(to: file)
+    handing.copied(file)
+    return file
+  }
+
+  private func exists(_ file: URL) -> Bool {
+    FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+  }
+
+  private var downs: Int {
+    Self.downs(in: sent.all)
+  }
+
+  // How many V downs with ⌘ went.
+  private nonisolated static func downs(in messages: [InputMessage]) -> Int {
+    messages.filter { (try? $0 == .key(KeyCode.v, true, .command)) == true }
+      .count
+  }
+
+  @Test("a second picture pasted while the first is on its way goes as its own, and neither sends a V")
+  func secondPictureGoesAsItsOwn() async throws {
+    let (input, _) = controlling()
+    input.paste()
+    await pasted.until { [pasted] in pasted.all.count == 1 }
+    board.copy(picture: Data([2]))
+    input.paste()
+    await pasted.until { [pasted] in pasted.all.count == 2 }
+    #expect(pasted.all == [.picture(Data([1])), .picture(Data([2]))])
+    #expect(downs == 0)
+  }
+
+  @Test("a let go while an app hands a file over drops that paste; the next ⌘V reads it afresh and sends it alone")
+  func letGoWhileHandedOver() async throws {
+    let (input, visit) = controlling()
+    let handing = Told<HandOver>()
+    board.copy([held("report", into: handing)])
+    input.paste()
+    await handing.until { [handing] in handing.all.count == 1 }
+    await clock.until(asleep: MobileClipboard.patience)
+    visit.input(.letGo(LetGo()))
+    input.show(.controlling)
+    input.paste()
+    await handing.until { [handing] in handing.all.count == 2 }
+    _ = try handOver(handing.all[0], named: "report.pdf")
+    let file = try handOver(handing.all[1], named: "report.pdf")
+    await pasted.until { [pasted] in pasted.all.count == 1 }
+    await settle()
+    #expect(pasted.all == [.files([file])])
+    #expect(downs == 0)
+    transfers[0].done()
+    #expect(!exists(file))
+  }
+
+  @Test("files a paste sent stay until their own transfer is over, while a newer paste of files goes after them")
+  func earlierFilesStay() async throws {
+    let (input, visit) = controlling()
+    board.copy([.written("first")])
+    input.paste()
+    await pasted.until { [pasted] in pasted.all.count == 1 }
+    board.copy([.written("second")])
+    input.paste()
+    await pasted.until { [pasted] in pasted.all.count == 2 }
+    let first = try #require(pasted.all.first?.files)
+    let second = try #require(pasted.all.last?.files)
+    #expect(first.allSatisfy(exists))
+    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "first.pdf")))
+    transfers[0].done()
+    #expect(!first.contains(where: exists))
+    #expect(second.allSatisfy(exists))
+    transfers[1].done()
+    #expect(!second.contains(where: exists))
+  }
+}

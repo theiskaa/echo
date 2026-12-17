@@ -122,7 +122,13 @@ struct PicturePaneTests {
     let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     var shown = PaneWindow.none
     shown.window = { window }
-    let pane = PicturePane(preferences: Preferences(choices), leftOut: hidden, events: .none, window: shown)
+    let pane = PicturePane(
+      preferences: Preferences(choices),
+      leftOut: hidden,
+      events: .none,
+      window: shown,
+      heldFlags: { [] }
+    )
     pane.begin(input())
     await eventually { hidden.waiting == 1 }
     #expect(pane.metalLayer.opacity == 0)

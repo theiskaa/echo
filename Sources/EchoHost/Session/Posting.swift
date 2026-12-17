@@ -5,6 +5,13 @@ import Foundation
 
 /// This Mac's input as a session uses it: a seam, live through `CGEvent` and faked in tests.
 struct Posting: Sendable {
+  /// Puts what the viewer pasted on the clipboard and pastes it, as ``paste`` says.
+  typealias Paste =
+    @Sendable (
+      _ pasted: @escaping @Sendable () -> ClipboardFiles?,
+      _ goes: @escaping @Sendable () -> Bool
+    ) async -> FileFailure?
+
   /// Posts one message from the viewer, after those before it; never waits.
   let post: @Sendable (InputMessage) -> Void
   /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
@@ -22,9 +29,11 @@ struct Posting: Sendable {
   /// The files or picture handed out last go again at the next look, as they never reached the viewer; unless a newer
   /// copy was looked at since.
   let again: @Sendable () async -> Void
-  /// Puts what the viewer pasted on this Mac's clipboard, for the ⌘V that follows, only if it still goes as it is
-  /// written: whether it went on.
-  let copy: @Sendable (_ pasted: ClipboardFiles, _ goes: @escaping @Sendable () -> Bool) async -> Bool
+  /// Puts what the viewer pasted on this Mac's clipboard and posts ⌘V, as one step in turn with the input, only if it
+  /// still goes then and as it is written: nil once pasted; ``FileFailure/cancelled`` when it no longer went, before
+  /// `pasted` made it; ``FileFailure/badEntry`` when `pasted` made nothing; ``FileFailure/couldntWrite`` when the
+  /// clipboard didn't take it.
+  let paste: Paste
   /// What a drag on this Mac carries.
   let drags: DragLook
   /// Whether the screen is locked: now, then on every change, each notice numbered in order.

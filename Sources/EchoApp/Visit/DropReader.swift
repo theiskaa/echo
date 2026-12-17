@@ -65,7 +65,7 @@ enum DropReader {
     }
     // A promise names its files only once they are asked for, and an older one may name several, so they are counted
     // as they come.
-    let (files, missed) = await gather(results) {
+    let (files, missed) = await HandedOver.gather(results) {
       promises.reduce(0) { $0 + max(1, $1.fileNames.count) }
     }
     patience.cancel()
@@ -74,27 +74,5 @@ enum DropReader {
       return nil
     }
     return HandedOver(files: files, folder: folder, missed: missed)
-  }
-
-  /// Collects what an app hands over, each file or a failure, until as many came as it promised by then, or the
-  /// results end.
-  ///
-  /// - Parameters:
-  ///   - results: Each file handed over, or nil for one that failed.
-  ///   - promised: How many files were promised, as known so far.
-  /// - Returns: The files, and how many promised never came.
-  static func gather(_ results: AsyncStream<URL?>, promised: () -> Int) async -> (files: [URL], missed: Int) {
-    var files: [URL] = []
-    var heard = 0
-    for await url in results {
-      heard += 1
-      if let url {
-        files.append(url)
-      }
-      if heard >= promised() {
-        break
-      }
-    }
-    return (files, max(0, promised() - files.count))
   }
 }

@@ -10,17 +10,21 @@ import Testing
 
 extension TransfersTests {
   // Serves a.txt, cut once the shared Mac has written some of it, with b.txt waiting behind: what the shared Mac kept.
-  // `meanwhile` runs once the shared Mac took a.txt, before any of it is written.
-  private func cutFirst(
+  // `meanwhile` runs once the shared Mac took a.txt, before any of it is written; `placed` says whether a.txt's place
+  // is still shown.
+  func cutFirst(
     _ transfers: Transfers,
     finished: @escaping @Sendable (String) -> Void = { _ in },
+    placed: @escaping @MainActor @Sendable () -> Bool = { true },
     meanwhile: () async -> Void = {}
   ) async throws -> PartialArrival {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2) { finished("a.txt") })
+    var drop = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2) { finished("a.txt") }
+    drop.placed = placed
+    transfers.add(drop)
     transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2) { finished("b.txt") })
     let first = try #require(await streams.next())
     guard case .offer(let offer) = try await first.next() else {
@@ -73,16 +77,14 @@ extension TransfersTests {
   @Test("a paste waiting as its session ends fails, and the drop waiting for the connection shows again")
   func pasteFailsBehindACut() async throws {
     let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: Self.pause(on: ManualClock())) { reports.record($0) }
-    let pasted = Mutex<Task<PasteHold.Step, Never>?>(nil)
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
     _ = try await cutFirst(
       transfers,
       meanwhile: {
-        pasted.withLock { $0 = Task { await transfers.paste(picture: Data("png".utf8), named: "Picture.png") } }
+        transfers.paste(picture: Data("png".utf8), named: "Picture.png")
         await reports.until { reports.last?.waiting == 2 }
       }
     )
-    #expect(await pasted.withLock { $0 }?.value == .missed)
     #expect(Self.ended(reports) == ["Picture.png": .dropped])
     #expect(reports.last?.name == "a.txt")
     #expect(reports.last?.waiting == 1)

@@ -1,7 +1,7 @@
 import EchoWire
 import Testing
 
-@testable import EchoMobile
+@testable import EchoFront
 
 struct DisplayFenceTests {
   @Test("while a display is awaited, the pointer and a press go nowhere, and keys and text still go")
@@ -17,6 +17,18 @@ struct DisplayFenceTests {
     fence.displayShown()
     let moved = fence.admit(move) != nil
     #expect(moved)
+  }
+
+  @Test("Look Up, which acts where the pointer is, waits while a display is awaited, and other system actions go")
+  func lookUpWaits() {
+    var fence = DisplayFence()
+    fence.awaitDisplay()
+    let lookUp = InputMessage.systemAction(SystemActionRequest(.lookUp))
+    let missionControl = InputMessage.systemAction(SystemActionRequest(.missionControl))
+    #expect(fence.admit(lookUp) == nil)
+    #expect(fence.admit(missionControl) != nil)
+    fence.displayShown()
+    #expect(fence.admit(lookUp) != nil)
   }
 
   @Test("a press held back while a display was awaited never lets its button up, and one that went before does")

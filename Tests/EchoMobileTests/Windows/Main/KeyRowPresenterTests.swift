@@ -31,6 +31,18 @@ struct KeyRowPresenterTests {
     #expect(tip.action == .openSystemSettings)
   }
 
+  @Test("a Paste whose files weren't ready, or couldn't be kept here, says so and to paste again, not to open Settings")
+  func pasteNotReadyTip() {
+    let late = KeyRowPresenter.pasteMissedTip(.notReady, here: .iPad, mac: "Studio")
+    #expect(late.words == "Your copy wasn't ready on this iPad yet, so nothing was pasted. Paste again in a moment.")
+    #expect(late.action == .pasteMacCopy)
+    let full = KeyRowPresenter.pasteMissedTip(.notCopied, here: .iPhone, mac: "Studio")
+    #expect(full.words == "Echo couldn't keep your copy on this iPhone, so nothing was pasted. Paste again.")
+    #expect(full.action == .pasteMacCopy)
+    let onMac = ViewerWords.pasteMissed(.notReady, here: .mac, mac: "Studio")
+    #expect(!onMac.contains("Settings"))
+  }
+
   @Test("the tip about pasting stands over the row while the stage shows it")
   func pasteTip() {
     #expect(KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true).tip == nil)

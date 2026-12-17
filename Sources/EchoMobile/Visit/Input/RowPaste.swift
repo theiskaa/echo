@@ -8,4 +8,6 @@ nonisolated enum RowPaste: Equatable {
   case missed(PasteMiss)
   /// Nothing went, as the person doesn't control the Mac.
   case watching
+  /// Nothing went, as a V held on the keyboard, a ⌘V among them, comes up first.
+  case keyHeld
 }

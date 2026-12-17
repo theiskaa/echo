@@ -113,7 +113,7 @@ struct VisitClockTests {
   }
 
   @Test(
-    "a visit's transfers wait on its clock, so a paste the Mac doesn't take up holds its ⌘V until that clock passes",
+    "a visit's transfers wait on its clock, so a paste the Mac never answers ends once that clock passes its limit",
     .enabled(if: Frame.pictureDecodes)
   )
   func transfersOnTheVisitsClock() async throws {
@@ -122,13 +122,15 @@ struct VisitClockTests {
     var streams = mac.fileStreams()
       .makeAsyncIterator()
     let (_, visit, studioMac) = try await studioShown(by: mac, over: link)
-    let transfers = try #require(visit.files?.transfers)
-    async let step = transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
-    // The Mac is offered the picture and says nothing; the paste and the offer's own limit wait beside the session.
+    let files = try #require(visit.files)
+    files.transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
+    // The Mac is offered the picture and says nothing; the offer's own limit waits beside the session.
     _ = try #require(await streams.next())
-    await clock.until(asleep: PasteHold.patience)
-    await clock.pass(PasteHold.patience, answeredBy: studioMac)
-    #expect(await step == .late)
+    await clock.until(asleep: FileSending.quietLimit)
+    #expect(files.transfer.map { if case .ended = $0.stage { true } else { false } } != true)
+    // The limit passes, then the time the other Mac is given to end its side.
+    await clock.pass(FileSending.quietLimit + FileGrace.lingering + .seconds(1), answeredBy: studioMac)
+    await eventually { files.transfer.map { if case .ended = $0.stage { true } else { false } } == true }
     visit.disconnect()
   }
 

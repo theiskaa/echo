@@ -252,15 +252,6 @@ struct TransfersTests {
     #expect(finished.all == ["b.txt"])
   }
 
-  // Waits between pieces at once, and for a paste's patience on `clock`, which the test moves.
-  static func pause(on clock: ManualClock) -> @Sendable (Duration) async throws -> Void {
-    { duration in
-      if duration == PasteHold.patience {
-        try await clock.sleep(for: duration)
-      }
-    }
-  }
-
   @Test("a drop landed whose other Mac never ends its side is let go exactly ten seconds later, not a moment sooner")
   func graceAfterLanding() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

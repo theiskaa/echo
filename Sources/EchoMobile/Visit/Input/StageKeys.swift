@@ -645,13 +645,19 @@ final class StageKeys {
     row.takePaste()
   }
 
+  /// Whether a V is down on the Mac, or a ⌘V held on the keyboard pastes, until its own up: the row's Paste pastes
+  /// nothing meanwhile, as its V would go as that one's repeat, and its up would lift it or be taken for its up.
+  var holdsV: Bool {
+    passedPaste != nil || held.isDown(KeyCode.v)
+  }
+
   /// The keys row's Paste, which read what was copied here: Switch Apps' ⌘ goes up first, and nothing repeats.
   ///
   /// - Returns: The V going down with ⌘ and the latched modifiers, to send once the copy has gone, and its up after
-  ///   it; nil while watching.
+  ///   it; nil while watching, or while a V is held (``holdsV``).
   func rowPaste() -> (down: Key, up: Key)? {
     endDelete()
-    guard isControlling, let paste = row.paste(held: reader.held) else {
+    guard isControlling, !holdsV, let paste = row.paste(held: reader.held) else {
       return nil
     }
     repeater.stop()

@@ -30,6 +30,16 @@
     private var seen: Int?
     // The last copy of files or a picture handed out, which ``again()`` may send once more.
     private var handed: Int?
+    // How many looks read a copy or writes put one here, and the last one's number with the change count it saw.
+    private var looks = 0
+    private var looked: (count: Int, number: Int)?
+
+    /// The number of the last look that read a copy, which ``again(_:)`` names it by: each look and each write has a
+    /// number of its own, so a copy read for a paste that never went is read again only while it is still the last one
+    /// read, whatever the count; nil when none was read since the last write.
+    public var lastLook: Int? {
+      looked?.number
+    }
     // A copy a look that wasn't a paste found couldn't go, by its change count, and why, which stops the first paste
     // made of it.
     private var refused: (count: Int, miss: PasteMiss)?
@@ -58,6 +68,7 @@
       pasteboard.clearContents()
       pasteboard.setString(text.text, forType: .string)
       seen = pasteboard.changeCount
+      looked = nil
     }
 
     /// The clipboard's change count, which macOS never asks about: a copy made since one was read changes it.
@@ -85,6 +96,7 @@
         case .picture(let png): pasteboard.setData(png, forType: .png)
         }
       seen = pasteboard.changeCount
+      looked = nil
       return written
     }
 
@@ -92,6 +104,16 @@
     /// looked at since.
     public func again() {
       if seen == handed {
+        seen = nil
+      }
+    }
+
+    /// The copy the look numbered `number` read goes again at the next look, as it never arrived, text, files or a
+    /// picture alike; unless a newer look read one, or one was written, since.
+    ///
+    /// - Parameter number: The look's number (``lastLook``).
+    public func again(_ number: Int) {
+      if let looked, looked.number == number, seen == looked.count {
         seen = nil
       }
     }
@@ -118,6 +140,7 @@
         break
       case .alwaysDeny:
         seen = pasteboard.changeCount
+        looked = nil
         return nil
       default:
         // Not marked seen: once allowed, or when the person pastes, it is still sent.
@@ -148,6 +171,8 @@
         return asking ? .unusable(.changed) : nil
       }
       seen = count
+      looks += 1
+      looked = (count, looks)
       switch copy {
       case .files, .picture: handed = count
       case .text, .notAllowed, .unusable, nil: break

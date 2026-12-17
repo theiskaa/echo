@@ -61,6 +61,9 @@ struct VisitState {
   /// Whether nothing was asked of the window yet in this session: the first ask says it is of a new session, whichever
   /// display it is of, so the window numbers its pictures afresh.
   var freshSession = false
+  /// How many times the person chose another display than the one showing in this visit, which tells a drop aimed at
+  /// one display from one aimed at another, even one chosen and chosen back.
+  var displaySwitches = 0
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
   var onStage = false
@@ -272,6 +275,47 @@ struct VisitState {
   /// - Returns: Whether it may.
   func answersSwitch(_ start: StreamStarted) -> Bool {
     displaySwitch.map { $0.ask == nil || $0.answered(by: start) } ?? true
+  }
+
+  /// Where a place on the picture lands now: the display drawn and how many times another was chosen; nil while input
+  /// that lands at a place doesn't go.
+  var place: DisplayPlace? {
+    guard placesInput, case .connected(let watching) = phase, let drawn = watching.drawnDisplay else {
+      return nil
+    }
+    return DisplayPlace(display: drawn, switches: displaySwitches)
+  }
+
+  /// Whether input aimed at a place still lands there: only while no other display was chosen since, and the display
+  /// the session shows, or asked for, is the one it was aimed at; not the one chosen before, which may have gone, as
+  /// when the Mac fell back to its first display. While no session has said yet which display it shows, the one chosen
+  /// counts, and with none chosen it still lands, as nothing was chosen meanwhile.
+  ///
+  /// - Parameter aimed: Where it was aimed.
+  /// - Returns: Whether it still lands there.
+  func stillAimed(at aimed: DisplayPlace) -> Bool {
+    guard aimed.switches == displaySwitches else {
+      return false
+    }
+    guard let shown = shownOrAsked else {
+      return true
+    }
+    return shown == aimed.display
+  }
+
+  /// Whether the session in started the picture of the display a drop is judged against (``stillAimed(at:)``), so the
+  /// other Mac shows it: until it does, nothing is offered at a place.
+  var knowsShownDisplay: Bool {
+    startedAsked
+  }
+
+  // The display the session shows or was asked for; while none is in, the one chosen or last watched.
+  private var shownOrAsked: UInt32? {
+    if case .connected(let watching) = phase {
+      requested ?? watching.display?.id
+    } else {
+      chosenDisplay ?? watched?.display?.id
+    }
   }
 
   /// Whether the Mac started the picture of the display asked for, drawn or not: a place it names from now is of that

@@ -201,23 +201,23 @@ public struct CornerCard: View {
       .background(.teal)
   }
 
-  #Preview("A paste still going after its ⌘V stopped waiting") {
-    CornerCard(state: PreviewStates.pasteSendingLate, primary: {}, cancel: {})
+  #Preview("A paste on its way") {
+    CornerCard(state: PreviewStates.pasteSending, primary: {}, cancel: {})
       .frame(maxWidth: CornerCardLayout.width)
       .padding()
       .background(.teal)
   }
 
-  #Preview("Pasted late: press ⌘V there, light") {
-    CornerCard(state: PreviewStates.copiedThere, primary: {}, cancel: {})
+  #Preview("Pasted there, light") {
+    CornerCard(state: PreviewStates.pastedThere, primary: {}, cancel: {})
       .frame(maxWidth: CornerCardLayout.width)
       .padding()
       .background(.teal)
       .preferredColorScheme(.light)
   }
 
-  #Preview("Pasted late: press ⌘V there, dark") {
-    CornerCard(state: PreviewStates.copiedThere, primary: {}, cancel: {})
+  #Preview("Pasted there, dark") {
+    CornerCard(state: PreviewStates.pastedThere, primary: {}, cancel: {})
       .frame(maxWidth: CornerCardLayout.width)
       .padding()
       .background(.teal)

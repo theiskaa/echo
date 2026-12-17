@@ -58,9 +58,13 @@ extension FileSending {
       }
       do {
         try await stream.send(.done)
-        try await stream.finish()
       } catch {
         return .cut
+      }
+      do {
+        try await stream.finish()
+      } catch {
+        return .unanswered
       }
       return await last()
     }
@@ -193,7 +197,8 @@ extension FileSending {
     }
 
     // After done: the receiver's word, past any credit still on its way. A cancel now comes too late to change it; a
-    // receiver that says nothing for the quiet limit cuts the transfer, to be taken up as one the link cut.
+    // receiver that says nothing for the quiet limit, or whose direction ends first, leaves it unanswered, to be taken
+    // up as one the link cut.
     private mutating func last() async -> FileEnd {
       watch.begin(lasting: placing)
       defer { watch.end() }
@@ -204,16 +209,16 @@ extension FileSending {
         case .reply(.message(.failed(let failure))):
           return .failed(failure)
         case .quiet(let count) where watch.isQuiet(count):
-          return .cut
+          return .unanswered
         case .reply(.message(.credit)), .cancelled, .quiet:
           continue
         case .reply(.message):
           return .failed(.badEntry)
         case .reply(.ended), .reply(.unreadable):
-          return Reply.gone(taken: true)
+          return .unanswered
         }
       }
-      return Reply.gone(taken: true)
+      return .unanswered
     }
   }
 }

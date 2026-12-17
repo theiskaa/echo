@@ -3,35 +3,59 @@ import EchoViewer
 import EchoWire
 
 /// The person's input on its way to the shared Mac, with this device's clipboard: what was copied here goes just
-/// before the ⌘V that pastes it, and copied text as control begins if the system lets Echo read without asking. A
-/// paste is read a moment later, since the system may ask the person first and what caught the key must return at once;
-/// input that comes meanwhile waits behind it, in order. Copied files or a picture are sent as a transfer, and the ⌘V
-/// waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on their way waits for
-/// them as ``LatePaste`` says. A new copy that can't go pastes nothing, and says why.
+/// before the ⌘V that pastes it, and copied text as control begins if the system lets Echo read without asking.
+///
+/// A ⌘V's copy is read in its turn, and the input after it waits only while it is read. Text goes with its ⌘V at once.
+/// Files or a picture go as a transfer, and the ⌘V goes nowhere: the other Mac pastes them itself once they are whole
+/// there, wherever its focus is then, while the input after the ⌘V goes on; one at a time, in the order pressed. A ⌘V
+/// with nothing new copied pastes what the other Mac holds. What lands at a place is aimed at the picture shown as it
+/// comes, before any wait, so the other Mac posts it only while that picture is still its place. A let go, or control
+/// stopping, drops every
+/// paste being read or on its way, their transfers too, and what they read is read again by the next ⌘V; as control
+/// stops, a let go goes whenever anything went since the last, so the other Mac never pastes one after. A new copy
+/// that can't go pastes nothing, and says why.
 @MainActor
 package final class VisitInput {
-  // What waits behind a ⌘V being read: input, or another ⌘V, which goes only if the first did, or once a late paste
-  // lands, as otherwise it would paste what was on the other Mac's clipboard before.
+  // Where a ⌘V's copy stands: still to read from the clipboard, being handed over to it, or read, nil when nothing new
+  // was copied.
+  private enum Read {
+    case clipboard
+    case handed(HeldCopy)
+    case read(PasteCopy?)
+  }
+
+  // What waits its turn: input, aimed as it came, or a ⌘V by its number.
   private enum Held {
     case input(InputMessage)
-    case paste(Key)
+    case paste(Int, Key, Read)
   }
 
   private let clipboard: ClipboardSeam
-  private let pasting: (ClipboardCopy) async -> PasteHold.Step
+  private let pasting: (PasteCopy) -> Void
+  private let dropPastes: () -> Void
   private let missed: (PasteMiss) -> Void
-  private let aim: (InputMessage) -> InputMessage?
   private let send: (InputMessage) -> Void
   private let lettingGo: (Bool) -> Void
   private let sendRepeat: (Key) -> Void
   private let endMoves: () -> Void
-  private let held: () -> Modifiers
-  private var waiting: [Held]?
-  // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
-  private var holds = 0
-  // The key of a ⌘V whose paste sent nothing, whose up is still to come and goes nowhere.
-  private var unsentPaste: UInt16?
-  private var late = LatePaste()
+  private let aim: (InputMessage) -> InputMessage?
+  private var queue: [Held] = []
+  // The number of the ⌘V whose copy is being read or taken now.
+  private var reading: Int?
+  // The number the last ⌘V was given.
+  private var pastes = 0
+  // Counts the let goes, so a read waited on as one went never goes on.
+  private var turns = 0
+  // The clipboard's number of each copy on its way, by its ⌘V's number, which a transfer that didn't paste gives back
+  // to the clipboard to read again; let go of with a let go, which gives back what it drops.
+  private var copies: [Int: Int] = [:]
+  // The ⌘V that sent the newest copy to the other Mac, the clipboard's number of that copy, and whether it is text:
+  // text goes at once, so files or a picture sent before it and pasted after it leave the older copy on the other
+  // Mac's clipboard, and the text is read again by the next ⌘V. Files or a picture are pasted in the order sent,
+  // never before those sent ahead of them.
+  private var newest: (paste: Int, copy: Int, text: Bool)?
+  // The keys of the ⌘Vs that sent nothing, in order, each of whose up is still to come and goes nowhere.
+  private var unsent: [UInt16] = []
   /// This device's clipboard's change count as control was last let go, after which the other Mac's copy comes, text,
   /// files or a picture alike; nil before the first let go. Another let go with nothing sent between keeps the count
   /// of the first, so a copy made here between them is still newer than what the other Mac sends back.
@@ -43,9 +67,10 @@ package final class VisitInput {
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard.
-  ///   - pasting: Sends copied files or a picture, and returns how the ⌘V's wait for them ended.
+  ///   - pasting: Sends copied files or a picture as a paste, which the other Mac pastes itself; nothing unless said.
+  ///   - dropPastes: Ends every paste's transfer waiting or under way, if that still changes anything, as their ⌘Vs are
+  ///     dropped; nothing unless said.
   ///   - missed: Told why a ⌘V pasted nothing, as a new copy here couldn't go; nobody unless said.
-  ///   - held: The modifiers the person holds now; none unless said.
   ///   - sendRepeat: Sends a held key's repeat, which a newer one or the key's up replaces while it waits; as any key
   ///     unless said.
   ///   - endMoves: Sends the move waiting for the screen's next refresh now, as the pointer's motion ended; nothing
@@ -57,9 +82,9 @@ package final class VisitInput {
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
-    pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
+    pasting: @escaping (PasteCopy) -> Void = { $0.done() },
+    dropPastes: @escaping () -> Void = {},
     missed: @escaping (PasteMiss) -> Void = { _ in },
-    held: @escaping () -> Modifiers = { [] },
     sendRepeat: ((Key) -> Void)? = nil,
     endMoves: @escaping () -> Void = {},
     lettingGo: @escaping (Bool) -> Void = { _ in },
@@ -68,8 +93,8 @@ package final class VisitInput {
   ) {
     self.clipboard = clipboard
     self.pasting = pasting
+    self.dropPastes = dropPastes
     self.missed = missed
-    self.held = held
     self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.endMoves = endMoves
     self.lettingGo = lettingGo
@@ -77,37 +102,41 @@ package final class VisitInput {
     self.send = send
   }
 
-  /// Sends a message, after a paste being read. A let go given here goes at once, whatever ``LetGoRule`` says, as a
-  /// front end lets go of what may be held there while control goes on; the ⌘V being read, with the input behind it,
-  /// never goes, nor one waiting for a late paste: nothing stays held there and nothing reaches a later session.
+  /// Sends a message, in order behind the ⌘Vs whose copies are being read, aimed as it comes. A let go given here goes
+  /// at once, whatever ``LetGoRule`` says, as a front end lets go of what may be held there while control goes on; the
+  /// pastes being read or on their way, with the input behind them, never go: nothing stays held there and nothing
+  /// reaches a later session.
   ///
   /// - Parameter message: The message.
-  /// - Returns: Whether it goes, now or after the paste: false for one that lands nowhere.
+  /// - Returns: Whether it goes, now or after the ⌘Vs before it: false for one that lands nowhere, and for the up of a
+  ///   V whose paste sent nothing.
   @discardableResult
   package func input(_ message: InputMessage) -> Bool {
-    // The up of a V whose paste sent nothing goes nowhere, as its down never went.
-    if case .key(let key) = message, !key.down, key.code == unsentPaste {
-      unsentPaste = nil
-      return false
-    }
     guard case .letGo = message else {
-      if Self.movesOn(message) {
-        late.drop()
-      }
-      // Aimed as it comes, so what waits behind a paste keeps the picture it was made on; only what goes counts as
-      // sent.
+      // Aimed as it comes, so what waits behind a ⌘V keeps the picture it was made on; only what goes counts as sent.
       guard let aimed = aim(message) else {
         return false
       }
-      rule.sent()
-      if waiting == nil {
-        send(aimed)
-      } else {
-        waiting?.append(.input(aimed))
+      guard queue.isEmpty else {
+        rule.sent()
+        queue.append(.input(aimed))
+        return true
       }
-      return true
+      return deliver(aimed)
     }
     letGo()
+    return true
+  }
+
+  // Sends a message that went or waited: never the up of a V whose paste sent nothing.
+  @discardableResult
+  private func deliver(_ message: InputMessage) -> Bool {
+    if case .key(let key) = message, !key.down, let index = unsent.firstIndex(of: key.code) {
+      unsent.remove(at: index)
+      return false
+    }
+    rule.sent()
+    send(message)
     return true
   }
 
@@ -119,6 +148,9 @@ package final class VisitInput {
   @discardableResult
   package func hold(_ holding: Bool) -> Bool {
     guard rule.hold(holding) else {
+      if !holding {
+        drop()
+      }
       return false
     }
     letGo()
@@ -135,7 +167,24 @@ package final class VisitInput {
   package func release() {
     if rule.ending() {
       letGo()
+    } else {
+      drop()
     }
+  }
+
+  /// Control stopped: every paste being read or on its way is dropped, and a let go goes if anything went since the
+  /// last, as a paste made while this device didn't hold the Mac, so the other Mac pastes none of it. While it holds
+  /// the Mac, that let go comes as it stops holding it (``hold(_:)``).
+  ///
+  /// - Returns: Whether a let go went.
+  @discardableResult
+  package func controlStopped() -> Bool {
+    guard rule.sentSince, !rule.holds else {
+      drop()
+      return false
+    }
+    letGo()
+    return true
   }
 
   /// The person asked for what the shared Mac copied: a let go goes now, so it offers its copy, which then comes
@@ -144,15 +193,9 @@ package final class VisitInput {
     letGo(asked: true)
   }
 
-  // The let go goes at once, and the ⌘V being read, with the input behind it, never goes, nor one waiting for a late
-  // paste.
+  // The let go goes at once, after every paste being read or on its way is dropped.
   private func letGo(asked: Bool = false) {
-    late.drop()
-    unsentPaste = nil
-    if waiting != nil {
-      waiting = nil
-      holds += 1
-    }
+    drop()
     if rule.sentSince || released == nil {
       released = clipboard.count()
     }
@@ -161,145 +204,181 @@ package final class VisitInput {
     send(.letGo(LetGo()))
   }
 
+  // Every paste being read or on its way is dropped with the input behind it: their transfers end if that still
+  // changes anything, and what was read for them, and only that, is read again by the next ⌘V, as is text sent after
+  // one still on its way, which may yet be pasted over it unheard. What was kept for a copy read and waiting is let go
+  // of now; a copy being read is let go of as its read ends. No up of a V that sent nothing is waited for any more.
+  private func drop() {
+    if let newest, newest.text, copies.keys.contains(where: { $0 < newest.paste }) {
+      clipboard.again(newest.copy)
+    }
+    for case .paste(_, _, let read) in queue {
+      switch read {
+      case .read(let copy?):
+        clipboard.again(copy.number)
+        copy.done()
+      case .handed(let held):
+        clipboard.again(held.number)
+      case .clipboard, .read(nil):
+        break
+      }
+    }
+    for copy in copies.values {
+      clipboard.again(copy)
+    }
+    if !copies.isEmpty {
+      dropPastes()
+    }
+    queue = []
+    copies = [:]
+    newest = nil
+    reading = nil
+    unsent = []
+    turns += 1
+  }
+
   /// The pointer's motion ended, as a finger lifted off the trackpad on the glass: the move waiting for the screen's
   /// next refresh goes now, so the last true point lands at once.
   package func movesEnded() {
     endMoves()
   }
 
-  /// Sends a held key's repeat. While a paste is being read it is dropped, never kept to go after it: a repeat that
-  /// waited would land late, in a burst.
+  /// Sends a held key's repeat. While input waits behind a ⌘V being read it is dropped, never kept to go after it: a
+  /// repeat that waited would land late, in a burst.
   ///
   /// - Parameter key: The key going down again.
   package func repeated(_ key: Key) {
-    guard waiting == nil else {
+    guard queue.isEmpty else {
       return
     }
     sendRepeat(key)
   }
 
-  /// Sends what was copied here, then the ⌘V that pastes it: at once for text, and for files or a picture once they
-  /// are on the other Mac's clipboard, if that is soon enough. With nothing new copied, it waits for a late paste.
-  ///
-  /// - Parameter key: The V key going down, with ⌘.
-  package func paste(_ key: Key) {
-    guard waiting == nil else {
-      waiting?.append(.paste(key))
-      return
-    }
-    waiting = []
-    holds += 1
-    let hold = holds
-    // Unstructured: runs on the main actor once the tap or the view that caught the key has returned. It runs to its
-    // end on its own, within the hold's patience at most, and sends only while no let go cut its wait short.
-    Task {
-      guard holds == hold else {
-        return
-      }
-      let step = await pastes(clipboard.copiedForPaste(), with: key)
-      guard holds == hold else {
-        return
-      }
-      if step == .paste {
-        send(.key(key))
-      } else if step == .missed {
-        unsentPaste = key.code
-      }
-      let held = waiting ?? []
-      waiting = nil
-      for next in held {
-        switch next {
-        case .input(.key(let up)) where !up.down && up.code == unsentPaste:
-          unsentPaste = nil
-        case .input(let message):
-          if Self.movesOn(message) {
-            late.drop()
-          }
-          send(message)
-        case .paste(let other) where step == .paste: send(.key(other))
-        case .paste(let other) where step == .late: late.press(other)
-        case .paste: break
-        }
-      }
-    }
-  }
-
-  /// Sends text read on this device for one paste, then that paste's V going down with ⌘, in order behind whatever
-  /// waits: the copy is the paste's own, read as the person pasted, so no later paste changes what this one sends.
+  /// A ⌘V: what was copied here goes ahead of it, in its turn behind the ⌘Vs before it.
   ///
   /// - Parameters:
-  ///   - copy: The text to paste; nil for the ⌘V alone, which pastes what the other Mac holds.
   ///   - key: The V key going down, with ⌘.
-  package func paste(_ copy: ClipboardText?, with key: Key) {
-    if let copy {
-      late.drop()
-      input(.clipboard(copy))
-    }
-    input(.key(key))
+  ///   - copy: Files or a picture read for this ⌘V alone, as the person pasted; nil to read the clipboard, which finds
+  ///     nothing new where the front end reads it inside the paste itself.
+  package func paste(_ key: Key, copy: HeldCopy? = nil) {
+    enqueue(key, copy.map(Read.handed) ?? .clipboard)
   }
 
-  /// A paste that ran past its hold ended: the ⌘V pressed while it went goes now, if it put what was copied on the
-  /// other Mac's clipboard, and is never sent otherwise.
+  /// A ⌘V with text read on this device for it, as the person pasted: the text goes just before it, in its turn.
   ///
-  /// - Parameter end: How its transfer ended.
-  /// - Returns: Whether that ⌘V went.
-  @discardableResult
-  func latePasteEnded(_ end: FileEnd) -> Bool {
-    guard let key = late.ended(end) else {
-      return false
-    }
-    send(.key(key))
-    // Its own key up may have gone before it, with the input after it: this one keeps the V from staying down there,
-    // with the modifiers held now, so the ⌘ let go of meanwhile doesn't make the next click there a ⌘-click. Never with
-    // Fn, which only the Fn key carries.
-    var modifiers = held()
-    modifiers.remove(.function)
-    if let up = Key(code: key.code, down: false, modifiers: modifiers) {
-      send(.key(up))
-    }
-    return true
-  }
-
-  /// What was copied here and never reached the other Mac's clipboard goes again with the next ⌘V, unless something
-  /// newer was looked at since.
-  func again() {
-    clipboard.again()
-  }
-
-  // Sends a copy ahead of its ⌘V: how the ⌘V's wait for it ended. A copy newer than a late paste on its way drops the
-  // ⌘V waiting for that paste, and with nothing new the ⌘V waits for it, if one is on its way.
-  private func pastes(_ copy: ClipboardCopy?, with key: Key) async -> PasteHold.Step {
+  /// - Parameters:
+  ///   - copy: The text to paste; nil for the ⌘V alone, which pastes what the other Mac holds, as any key goes.
+  ///   - number: The number the clipboard read the text by, which a ⌘V dropped before it went gives back; 0 where
+  ///     nothing goes again.
+  ///   - key: The V key going down, with ⌘.
+  package func paste(_ copy: ClipboardText?, number: Int = 0, with key: Key) {
     guard let copy else {
-      return late.press(key) ? .late : .paste
+      input(.key(key))
+      return
     }
-    late.drop()
-    switch copy {
-    case .text(let text):
-      send(.clipboard(text))
-      return .paste
-    case .notAllowed:
-      return .paste
-    case .unusable(let miss):
-      missed(miss)
-      return .missed
-    case .files, .picture:
-      let step = await pasting(copy)
-      if step == .late {
-        late.wentLate()
+    enqueue(key, .read(PasteCopy(.text(copy), number: number)))
+  }
+
+  private func enqueue(_ key: Key, _ read: Read) {
+    rule.sent()
+    pastes += 1
+    queue.append(.paste(pastes, key, read))
+    pump()
+  }
+
+  // Sends what waits, in order, as far as it may go now: a ⌘V goes once its copy is read, and the input after it waits
+  // only until then.
+  private func pump() {
+    while let head = queue.first {
+      switch head {
+      case .input(let message):
+        queue.removeFirst()
+        deliver(message)
+      case .paste(let number, let key, .read(let copy)):
+        queue.removeFirst()
+        paste(key, copy, number: number)
+      case .paste(let number, let key, let read):
+        if reading == nil {
+          take(number, key, read)
+        }
+        return
       }
-      return step
     }
   }
 
-  // Whether the person moved on from a ⌘V waiting for a late paste: a press there, which may move the focus, or another
-  // key or text typed, as a command's letter, which the paste would land after. A release, a move, a scroll or a
-  // modifier, as the ⌘ of another ⌘V, moves nothing on.
-  private static func movesOn(_ message: InputMessage) -> Bool {
-    switch message {
-    case .click(let click): click.down
-    case .key(let key): key.down && !KeyCode.isModifier(key.code)
-    case .text: true
-    default: false
+  // Reads a ⌘V's copy a moment after it was pressed, as the system may ask the person first and what caught the key
+  // must return at once; or waits for the copy read for it while its app hands it over.
+  private func take(_ number: Int, _ key: Key, _ read: Read) {
+    reading = number
+    let turn = turns
+    // Unstructured: runs on the main actor once the tap or the view that caught the key has returned, within the
+    // copy's hand-over at most; what a let go meanwhile dropped is read again by the next ⌘V.
+    Task {
+      guard turns == turn else {
+        return
+      }
+      let copy: PasteCopy? =
+        switch read {
+        case .handed(let held): await held.take()
+        case .clipboard, .read: await clipboard.copiedForPaste()
+        }
+      guard turns == turn, case .paste(number, _, _) = queue.first else {
+        if let copy {
+          clipboard.again(copy.number)
+          copy.done()
+        }
+        return
+      }
+      reading = nil
+      queue[0] = .paste(number, key, .read(copy))
+      pump()
+    }
+  }
+
+  // A ⌘V whose turn came, with its copy: text goes with it at once, and nothing new pastes what the other Mac holds;
+  // files or a picture go as a transfer the other Mac pastes itself, and the ⌘V goes nowhere.
+  private func paste(_ key: Key, _ copy: PasteCopy?, number: Int) {
+    guard let copy else {
+      send(.key(key))
+      return
+    }
+    switch copy.copy {
+    case .text(let text):
+      copy.done()
+      newest = (number, copy.number, true)
+      send(.clipboard(text))
+      send(.key(key))
+    case .notAllowed:
+      copy.done()
+      send(.key(key))
+    case .unusable(let miss):
+      copy.done()
+      missed(miss)
+      unsent.append(key.code)
+    case .files, .picture:
+      unsent.append(key.code)
+      copies[number] = copy.number
+      newest = (number, copy.number, false)
+      pasting(PasteCopy(copy.copy, number: number, done: copy.done))
+    }
+  }
+
+  /// A paste's transfer ended: what it read goes again with the next ⌘V if it didn't paste, for a reason that may
+  /// pass; pasted after newer text went, or maybe pasted, that text does. The end of a paste a let go dropped changes
+  /// nothing.
+  ///
+  /// - Parameters:
+  ///   - number: The number of the ⌘V it was sent for.
+  ///   - end: How it ended.
+  func pasteEnded(_ number: Int, _ end: FileEnd) {
+    guard let copy = copies.removeValue(forKey: number) else {
+      return
+    }
+    if end.pastesAgain {
+      clipboard.again(copy)
+    }
+    if end.mayHavePasted, let newest, newest.text, newest.paste > number {
+      clipboard.again(newest.copy)
     }
   }
 

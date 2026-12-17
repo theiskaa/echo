@@ -3,8 +3,7 @@
 public enum PasteMiss: Error, Equatable, Sendable {
   /// Nothing is copied here, or its text is empty.
   case nothing
-  /// What is copied here is of a kind that doesn't go: anything but text on an iPhone or iPad, and anything but text,
-  /// files or a picture on a Mac.
+  /// What is copied here is of a kind that doesn't go: anything but text, files or a picture.
   case notText
   /// Its app marked the copy private, concealed or transient, so it is never read.
   case marked
@@ -16,4 +15,10 @@ public enum PasteMiss: Error, Equatable, Sendable {
   case tooLong
   /// Something new was copied while it was read, so what was read may not be what the person chose.
   case changed
+  /// The app the files or picture were copied in didn't hand them all over in time, as one still being downloaded:
+  /// none of them went, and the next paste tries again.
+  case notReady
+  /// Echo couldn't make its own copy of what was copied, as its folder couldn't be made or the app's copy of an item
+  /// failed: none of them went, and the next paste tries again.
+  case notCopied
 }
