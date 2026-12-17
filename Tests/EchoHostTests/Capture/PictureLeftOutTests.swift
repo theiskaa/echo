@@ -207,7 +207,7 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  @Test("a window that must reach no viewer closing during the last look leaves the filter as it was, and the picture on")
+  @Test("a window that must reach no viewer closing in the last look leaves the filter as it was, and the picture on")
   func missingWindowClosesInTheLastLook() async throws {
     let picture = picture()
     hidden.hide(42, required: true)
@@ -228,7 +228,7 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  @Test("a picture stopped over a window that must reach no viewer starts again once that one is gone, though others stay")
+  @Test("a picture stopped over a window that must reach no viewer starts again once it is gone, though others stay")
   func stoppedRestartsOnceItsWindowGoes() async throws {
     let picture = picture()
     let ends = picture.attach()
@@ -275,7 +275,7 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  @Test("a filter left unanswered as a start settles starts that stream again in the same start, telling nothing failed")
+  @Test("a filter left unanswered as a start settles starts a stream again in the same start, telling nothing failed")
   func unansweredAsAStartSettles() async throws {
     let picture = picture()
     let ends = picture.attach()
@@ -299,8 +299,7 @@ struct PictureLeftOutTests {
     #expect(await restarts.next() == nil)
   }
 
-
-  @Test("a window hidden to reach no viewer is never let back by a listing that misses it, though nobody waited on it yet")
+  @Test("a window hidden to reach no viewer is never let back by a listing that misses it, though none waited on it")
   func hiddenStaysLeftOut() async throws {
     let picture = picture()
     _ = try await picture.start(for: viewport)

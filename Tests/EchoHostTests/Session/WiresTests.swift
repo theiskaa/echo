@@ -24,7 +24,7 @@ struct WiresTests {
     #expect(await viewports.next() == last)
   }
 
-  @Test("a viewport is still wanted while it is the one shown last, asked again or not, and no longer once one newer is")
+  @Test("a viewport is still wanted while it is the one shown last, asked again or not, and not once a newer one is")
   func wants() {
     let wires = HostSession.Wires(gate: InputGate(true))
     let first = Viewport(display: 1, width: 1600, height: 1000)
