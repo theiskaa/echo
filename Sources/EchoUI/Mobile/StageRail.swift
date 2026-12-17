@@ -156,3 +156,28 @@ struct StageRail: View {
   private static let menuSymbol = "chevron.down"
   private static let takeSymbol = "cursorarrow"
 }
+
+#if DEBUG
+  #Preview("Beside a sideways phone's picture, on either side: controlling, then watching; light and dark") {
+    LightAndDark {
+      HStack(alignment: .top, spacing: Spacing.l) {
+        ForEach([StageStand.Side.leading, .trailing], id: \.self) { side in
+          ForEach([false, true], id: \.self) { watches in
+            StageRail(
+              bar: PreviewStates.headerOnStage,
+              items: PreviewStates.windowItems(keys: "Hide Keys", sends: !watches),
+              keys: PreviewStates.keyRow,
+              watching: watches ? PreviewStates.watchingBar : nil,
+              side: side,
+              panelWidth: 600
+            ) { _ in }
+            .coordinateSpace(KeyRowLayout.room)
+            .frame(width: RailLayout.width(key: KeyRowLayout.key) + RailLayout.side * 2, height: 390)
+          }
+        }
+      }
+      .padding(Spacing.l)
+      .background(PreviewStates.wallpaper)
+    }
+  }
+#endif

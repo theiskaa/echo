@@ -8,6 +8,7 @@ struct WaitTests {
   func keyHold() async {
     let clock = ManualClock()
     let hold = Wait.keyHold(on: clock)
+    // Owned by the test, which awaits its value.
     let held = Task { await hold.lasts() }
     await clock.untilSleeping()
     clock.advance(by: KeyRowLayout.hold - .milliseconds(1))
@@ -20,6 +21,7 @@ struct WaitTests {
   func letGo() async {
     let clock = ManualClock()
     let hold = Wait.keyHold(on: clock)
+    // Owned by the test, which cancels it as a finger letting go would.
     let held = Task { await hold.lasts() }
     await clock.untilSleeping()
     held.cancel()
@@ -32,6 +34,7 @@ struct WaitTests {
   func ownLength() async {
     let clock = ManualClock()
     let wait = Wait(.seconds(3), on: clock)
+    // Owned by the test, which awaits its value.
     let lasted = Task { await wait.lasts() }
     await clock.untilSleeping()
     clock.advance(by: .seconds(2))

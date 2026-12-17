@@ -269,13 +269,21 @@ struct KeyRail: View {
 
 #if DEBUG
   #Preview("On a sideways phone's left: the person's keys, the shortcut keys, a hardware keyboard, light and dark") {
+    rails(on: .leading)
+  }
+
+  #Preview("On a sideways phone's right: the person's keys, the shortcut keys, a hardware keyboard, light and dark") {
+    rails(on: .trailing)
+  }
+
+  @MainActor private func rails(on side: StageStand.Side) -> some View {
     LightAndDark {
       HStack(alignment: .top, spacing: Spacing.l) {
         ForEach(
           [PreviewStates.keyRow, PreviewStates.keyRowSwapped, PreviewStates.keyRowHardware],
           id: \.right
         ) { row in
-          KeyRail(state: row, side: .leading, panelWidth: 600) { _ in }
+          KeyRail(state: row, side: side, panelWidth: 600) { _ in }
             .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
         }
       }

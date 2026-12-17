@@ -87,8 +87,6 @@ enum Typography {
   static let oneLineLeastScale: CGFloat = 0.5
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
-  /// The title of the card that stands for a watched Mac's picture on iOS.
-  static let homeName = Font.title3.weight(.semibold)
   /// Echo's name beside its mark, the title at the leading end of the home's bar on iOS (``HomeLockup``): larger
   /// than the bar's own title, at its weight.
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
