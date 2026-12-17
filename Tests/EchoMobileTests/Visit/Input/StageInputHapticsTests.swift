@@ -15,11 +15,9 @@ struct StageInputHapticsTests {
   private let heard = HapticsHeard()
   private let clock = ManualClock()
 
-  // Input controlling Studio, whose haptics play to the test.
-  private func controlling() -> StageInput {
-    let (input, _) = StageInput.controlling(clock: clock)
-    input.haptics.player = heard.player
-    input.haptics.allowed = { true }
+  // Input controlling Studio, whose haptics play to the test while they are allowed.
+  private func controlling(allowed: Bool = true) -> StageInput {
+    let (input, _) = StageInput.controlling(clock: clock, haptics: heard.player) { allowed }
     return input
   }
 
@@ -149,8 +147,7 @@ struct StageInputHapticsTests {
 
   @Test("nothing plays while the person keeps haptics off")
   func off() {
-    let input = controlling()
-    input.haptics.allowed = { false }
+    let input = controlling(allowed: false)
     row(.press(.escape), on: input)
     input.touchMode = .trackpad
     input.tap(Click.primary, at: landed, in: picture, time: .zero)

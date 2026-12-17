@@ -58,7 +58,7 @@ extension MobileSeams {
       now: now,
       dial: dial,
       signals: signals,
-      playsHaptics: { playsHaptics },
+      playsHaptics: playsHaptics,
       haptics: haptics,
       openSettings: openSettings,
       hardwareKeyboard: { hardwareKeyboard },

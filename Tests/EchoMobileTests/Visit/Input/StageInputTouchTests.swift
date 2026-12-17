@@ -60,10 +60,8 @@ struct StageInputTouchTests {
   @Test("while the lesson is practised neither the pointer's moves nor a tap reach the Mac, though they pass steps")
   func practiceKeepsClicksHere() {
     let clock = ManualClock()
-    let (input, sent) = StageInput.kept(clock: clock)
     let heard = HapticsHeard()
-    input.haptics.player = heard.player
-    input.haptics.allowed = { true }
+    let (input, sent) = StageInput.kept(clock: clock, haptics: heard.player) { true }
     input.show(.controlling)
     input.touchMode = .trackpad
     input.startLesson()

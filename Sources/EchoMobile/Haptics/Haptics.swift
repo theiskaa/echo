@@ -5,10 +5,10 @@ final class Haptics {
   /// The least time between two of the same moment.
   static let least = Duration.milliseconds(100)
 
-  /// What plays them; nothing until the app gives its own.
-  var player = HapticPlayer.none
+  /// What plays them.
+  let player: HapticPlayer
   /// Whether they play now: where the device plays haptics, and for touches where the person keeps them on.
-  var allowed: () -> Bool = { false }
+  let allowed: () -> Bool
   private let now: () -> Duration
   // The moments played in strokes still under way.
   private var felt: Set<HapticMoment> = []

@@ -219,20 +219,31 @@ final class StagePane {
   ///   - refreshTime: Reads the time on the refreshes' clock: the device's media time, unless a test gives its own.
   ///   - drawn: Where the picture last drawn is kept: one that tells the main actor at once, unless a test holds what
   ///     it tells.
+  ///   - hapticPlayer: What plays what the person feels of the stage; nothing unless given.
+  ///   - playsHaptics: Whether what the person feels of the stage plays now; never unless given.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
     clock: any Clock<Duration>,
     hardwareKeyboard: Bool = false,
     refreshTime: @escaping () -> Double = { CACurrentMediaTime() },
-    drawn: DrawnPicture = DrawnPicture()
+    drawn: DrawnPicture = DrawnPicture(),
+    hapticPlayer: HapticPlayer = .none,
+    playsHaptics: @escaping () -> Bool = { false }
   ) {
     self.clock = clock
     self.refreshTime = refreshTime
     self.drawn = drawn
     still = LiveStill(of: drawn, clock: clock)
     elapsed = Self.stopwatch(clock)
-    input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)
+    input = StageInput(
+      clipboard: clipboard,
+      choice: choice,
+      clock: clock,
+      hardwareKeyboard: hardwareKeyboard,
+      hapticPlayer: hapticPlayer,
+      playsHaptics: playsHaptics
+    )
     PictureLayer.setUp(metalLayer)
     followTyping()
   }

@@ -27,7 +27,7 @@
         now: { .now },
         dial: ViewerSession.dialDirectly,
         signals: .live,
-        playsHaptics: { CHHapticEngine.capabilitiesForHardware().supportsHaptics },
+        playsHaptics: CHHapticEngine.capabilitiesForHardware().supportsHaptics,
         haptics: .live,
         openSettings: {
           if let page = URL(string: UIApplication.openSettingsURLString) {

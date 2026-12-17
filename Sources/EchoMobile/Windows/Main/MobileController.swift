@@ -79,7 +79,7 @@ final class MobileController {
   @ObservationIgnored private let kind: DeviceKind
   @ObservationIgnored let search: MacSearch
   @ObservationIgnored let preferences: MobilePreferences
-  // Whether the device plays haptics, as its hardware tells once.
+  // Whether the device plays haptics, as its hardware told as the app was put together.
   @ObservationIgnored private let playsHaptics: Bool
   // What the person feels of the window: a code read.
   @ObservationIgnored private let haptics: Haptics
@@ -130,12 +130,12 @@ final class MobileController {
     self.kind = kind
     self.search = search
     self.preferences = preferences
-    playsHaptics = seams.playsHaptics()
+    playsHaptics = seams.playsHaptics
     openSettings = seams.openSettings
     version = seams.version
     clock = seams.clock
     now = seams.now
-    haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in
+    haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics] in
       playsHaptics
     }
     scan = ScanController(seams: seams, haptics: haptics)

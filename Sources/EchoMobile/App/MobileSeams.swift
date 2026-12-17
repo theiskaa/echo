@@ -31,8 +31,8 @@ struct MobileSeams {
   var dial: ViewerSession.Dial
   /// What the device says of its heat, Low Power Mode, power and network, followed while a visit is under way.
   var signals: DeviceSignals
-  /// Whether this device plays haptics, as a phone does and an iPad doesn't.
-  var playsHaptics: @MainActor @Sendable () -> Bool
+  /// Whether this device plays haptics, as a phone does and an iPad doesn't: read once, as the app is put together.
+  var playsHaptics: Bool
   /// What plays haptics.
   var haptics: HapticPlayer
   /// Opens Echo's page in the system's Settings.
