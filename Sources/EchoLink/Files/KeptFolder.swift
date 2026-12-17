@@ -15,7 +15,8 @@ public enum KeptFolder {
   ///   - root: The kept folder.
   ///   - now: Now, which names the new folder.
   /// - Returns: Those moved, where they are now in the kept folder, and those left where they arrived, every one
-  ///   when the new folder can't be made. One moved stays moved when a later one can't be.
+  ///   when the new folder can't be made. One moved stays moved when a later one can't be; a new folder nothing
+  ///   moved into goes, so it never stands for the newest transfer when ``prune`` judges what is stale.
   public static func keep(_ items: [URL], in root: URL, now: Date) -> KeptItems {
     guard let folder = folder(in: root, for: now) else {
       return KeptItems(moved: [], left: items)
@@ -24,7 +25,11 @@ public enum KeptFolder {
       let place = folder.appending(path: item.lastPathComponent)
       return (try? FileManager.default.moveItem(at: item, to: place)) == nil ? nil : place
     }
-    return KeptItems(items, movedTo: places)
+    let kept = KeptItems(items, movedTo: places)
+    if kept.moved.isEmpty {
+      try? FileManager.default.removeItem(at: folder)
+    }
+    return kept
   }
 
   /// Throws away the folders ``Keeping`` says are stale.

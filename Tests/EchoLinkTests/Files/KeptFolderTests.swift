@@ -26,6 +26,19 @@ struct KeptFolderTests {
     #expect(first.left == [missing])
   }
 
+  @Test("a transfer's folder nothing moved into goes, so the kept folder's newest transfer stays the one before")
+  func emptyFolderGoes() throws {
+    let manager = FileManager.default
+    let root = manager.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? manager.removeItem(at: root) }
+    let kept = root.appending(path: "kept")
+    let missing = [root.appending(path: "gone.txt")]
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    #expect(KeptFolder.keep(missing, in: kept, now: now) == KeptItems(moved: [], left: missing))
+    #expect(try manager.contentsOfDirectory(atPath: kept.path(percentEncoded: false)).isEmpty)
+  }
+
   @Test("when the transfer's folder can't be made in the kept folder, every item is left where it arrived")
   func noFolder() throws {
     let manager = FileManager.default

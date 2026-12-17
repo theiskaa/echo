@@ -28,9 +28,9 @@ public struct KeptItems: Equatable, Sendable {
   ///
   /// - Parameters:
   ///   - items: The items, where they arrived.
-  ///   - places: Where each moved to, in the same order; nil for one that couldn't be moved.
+  ///   - places: Where each moved to, in the same order; nil, or none given, for one that couldn't be moved.
   public init(_ items: [URL], movedTo places: [URL?]) {
-    let pairs = zip(items, places)
+    let pairs = items.indices.map { (items[$0], places.indices.contains($0) ? places[$0] : nil) }
     moved = pairs.compactMap(\.1)
     left = pairs.filter { $0.1 == nil }
       .map(\.0)
