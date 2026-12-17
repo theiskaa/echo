@@ -14,7 +14,7 @@ import Observation
 /// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
 /// zoom the picture zooms to as the keyboard comes over text too small to type into and whether it does, how fast
 /// Trackpad mode's pointer goes, the places on Trackpad mode's pad as the person has them, the Macs each paired Mac
-/// said its tailnet has, and the actions last run from the command palette.
+/// said its tailnet has, the actions last run from the command palette, and where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -211,6 +211,13 @@ final class MobilePreferences {
       defaults.set(padPlaces.leftHanded, forKey: Key.leftHanded)
       defaults.set(padPlaces.cornerUsed, forKey: Key.padCornerUsed)
     }
+  }
+
+  /// Where files sent from a picker or pasted go on every Mac, as Settings › Macs' Sent Files says: placed where the
+  /// person works until they choose to save them in the Mac's Downloads, in Echo.
+  var sentFiles: SentFiles {
+    get { shared.sentFiles }
+    set { shared.sentFiles = newValue }
   }
 
   /// The actions run lately from the command palette on this device, latest first, which it lists first.

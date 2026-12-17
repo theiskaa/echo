@@ -361,6 +361,7 @@ final class MobileController {
             dragLock: preferences.dragLock,
             picks: preferences.pointing,
             saveEnergy: preferences.saveEnergy,
+            sentFiles: preferences.sentFiles,
             sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
             path: settings.path,
             version: version,
@@ -600,6 +601,8 @@ final class MobileController {
       preferences.padPlaces.leftHanded = on
     case .dragging(let place):
       preferences.dragLock = MobileSettingsPresenter.dragLock(place)
+    case .sentFiles(let place):
+      preferences.sentFiles = MobileSettingsPresenter.sentFiles(place)
     case .toggleControl:
       uncoverToControl()
       stage?.pane.input.toggleFromMenu()

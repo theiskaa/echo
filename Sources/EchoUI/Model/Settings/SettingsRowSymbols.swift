@@ -29,4 +29,6 @@ public enum SettingsRowSymbols {
   public static let address = "network"
   /// How fingers point on a paired Mac, on its page.
   public static let pointing = "hand.point.up.left"
+  /// Sent Files, on Macs: where files sent or pasted go on the Mac.
+  public static let sentFiles = "arrow.down.doc"
 }

@@ -86,8 +86,9 @@ extension MobileController {
   }
 
   /// What the system's picker gave: it goes where the Mac's pointer last was, or the display's middle where it was
-  /// never placed, as files let go there would, only while the visit and the control it was opened under still hold,
-  /// both now and once the files are handed over. The picker's hold on the picture's input goes.
+  /// never placed, as files let go there would, or into the Mac's Downloads when the person chose so for sent files,
+  /// only while the visit and the control it was opened under still hold, both now and once the files are handed over.
+  /// The picker's hold on the picture's input goes.
   ///
   /// - Parameter dropped: The files picked; nil for none.
   func picked(_ dropped: Dropped?) {
@@ -104,6 +105,7 @@ extension MobileController {
       y: place.y,
       at: request.place,
       holds: { [weak visit] in request.holds(over: visit?.shown) },
+      sent: true,
       read: { dropped }
     )
   }
