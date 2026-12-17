@@ -12,8 +12,11 @@ extension MenuKeys {
   static let settingsNext = MenuChord("]")
   /// Every key of Settings' items in the View menu.
   static let settingsChords = Set(settingsSections + [settingsPrevious, settingsNext])
-  /// Every key of the Mac's menus, Zoom In as its key types it included, none of which the control shortcut takes.
-  static let macChords = chords.union(settingsChords.union([zoomInTyped]))
+  /// Every key of the Mac's menus, Zoom In as its key types it included, and the palette's two, none of which the
+  /// control shortcut takes.
+  static let macChords = chords.union(
+    settingsChords.union([zoomInTyped, PaletteShortcut.menu, PaletteShortcut.menuControlling])
+  )
 
   /// Whether a key is Zoom In or Zoom Out, as the View menu matches them: by the character it types, Shift or not.
   ///

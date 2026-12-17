@@ -17,6 +17,8 @@ final class PictureView: NSView {
   var onKey: (Key, _ isPaste: Bool) -> Void = { _, _ in }
   /// Receives the code of each key up the view drops as its down never went, as the control shortcut's.
   var onLift: (UInt16) -> Void = { _ in }
+  /// Told on ⌃⌘K while input is taken, which opens the command palette rather than going to the other Mac.
+  var onPalette: () -> Void = {}
   /// Receives where the person pressed the primary button on the picture, as shares of the display, once the press
   /// went to the other Mac.
   var onClick: (CGPoint) -> Void = { _ in }
@@ -428,7 +430,8 @@ final class PictureView: NSView {
   }
 
   // Shortcuts reach the key window's views before the menu; while controlling they go to the shared Mac, all but the
-  // control shortcut, which takes control or gives it back here, by its key's place, so the menu only shows it.
+  // control shortcut, which takes control or gives it back here, by its key's place, so the menu only shows it, and
+  // ⌃⌘K, which opens the palette here as ⌘K goes there.
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     guard event.type == .keyDown else {
       return false
@@ -438,6 +441,9 @@ final class PictureView: NSView {
     }
     guard isTakingInput else {
       return controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
+    }
+    if takesPalette(event) {
+      return true
     }
     // This Mac's own repeats: the other Mac's pace makes them there.
     guard !event.isARepeat else {
@@ -530,6 +536,18 @@ final class PictureView: NSView {
     }
     if shortcutPress.pressed(event.keyCode, isRepeat: event.isARepeat) {
       events.event(.toggleControl)
+    }
+    return true
+  }
+
+  // Whether `event` is ⌃⌘K, by its key's place: its first press opens the palette, and none of it goes to the other
+  // Mac. Its key up goes to the palette, or, held past it, is dropped there as its down never went.
+  private func takesPalette(_ event: NSEvent) -> Bool {
+    guard PaletteShortcut.controlling.matches(event.keyCode, InputMapping.modifiers(event.modifierFlags)) else {
+      return false
+    }
+    if !event.isARepeat {
+      onPalette()
     }
     return true
   }

@@ -38,6 +38,8 @@ final class PaneInput {
     self?.caught(key, isPaste: isPaste)
   } onToggle: { [weak self] in
     self?.onToggle()
+  } onPalette: { [weak self] in
+    self?.palette()
   } onLift: { [weak self] code in
     self?.repeater.lifted(code)
   } onForeign: { [weak self] key in
@@ -57,6 +59,8 @@ final class PaneInput {
   var typed: () -> Void = {}
   /// Told as input starts or stops reaching the other Mac, after the window is.
   var routed: () -> Void = {}
+  /// Told on ⌃⌘K while every key goes to the other Mac, which opens the command palette.
+  var palette: () -> Void = {}
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
   /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on

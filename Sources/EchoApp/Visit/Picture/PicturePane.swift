@@ -34,6 +34,8 @@ final class PicturePane: NSView {
   var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for one of the shown Mac's displays, by its number, or forgets it at Fit.
   var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
+  /// Opens the command palette, as ⌃⌘K does while input goes to the other Mac, by the tap or the picture.
+  var openPalette: () -> Void = {}
   /// What the pane's waits are timed on.
   let clock: any Clock<Duration>
   /// Whether the person asked for less motion, so the picture moves at once.
@@ -220,6 +222,12 @@ final class PicturePane: NSView {
     }
     placing.revealed = { [weak self] generation, region in
       self?.revealed(generation, showing: region)
+    }
+    picture.onPalette = { [weak self] in
+      self?.openPalette()
+    }
+    input.palette = { [weak self] in
+      self?.openPalette()
     }
     followTyping()
     followZoom()

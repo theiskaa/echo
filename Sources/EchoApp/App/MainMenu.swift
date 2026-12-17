@@ -2,8 +2,9 @@ import AppKit
 import EchoFront
 import EchoUI
 
-/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, a visit's
-/// control, stats, sound and scale, or Settings' sections while it is key, the sidebar and full screen, the menu named
+/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, the command
+/// palette, a visit's control, stats, sound and scale, or Settings' sections while it is key, the sidebar and full
+/// screen, the menu named
 /// for the visited Mac (``MacMenu``), and Window with the main window in it. Each View item says whether it applies and
 /// is on as its menu opens. While controlling, the picture takes every shortcut but the control shortcut before the
 /// menus see it, ⌃⌘S too.
@@ -179,21 +180,51 @@ enum MainMenu {
     return items
   }
 
-  // View: a visit's items, or Settings' while it is key (``ViewMenuItems``), then the window's own.
+  // View: the command palette, a visit's items, or Settings' while it is key (``ViewMenuItems``), then the window's
+  // own.
   private static func view(_ actions: MainMenuActions, hold: ZoomKeyHold) -> NSMenuItem {
     var visit: [NSMenuItem] = []
     var settings: [NSMenuItem] = []
     let item = submenu(MenuBarWords.view) { view in
+      fillPalette(view, actions)
+      view.addItem(.separator())
+      let own = view.items.count
       fillVisit(view, actions, hold: hold)
       view.addItem(.separator())
-      visit = view.items
+      visit = Array(view.items.dropFirst(own))
       fillSettings(view, actions)
       view.addItem(.separator())
-      settings = Array(view.items.dropFirst(visit.count))
+      settings = Array(view.items.dropFirst(own + visit.count))
       fillWindowView(view, actions)
     }
     ViewMenuItems.swap(item, visit: visit, settings: settings) { actions.settingsMenu() != nil }
     return item
+  }
+
+  // Command Palette…, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other Mac, as ⌘K
+  // is that Mac's then. A hidden twin answers ⌃⌘K always.
+  private static func fillPalette(_ view: NSMenu, _ actions: MainMenuActions) {
+    let applies = { MenuAction.Look(enabled: actions.paletteApplies()) }
+    let item = MenuAction.item(
+      MainMenuWords.palette,
+      chord: PaletteShortcut.menu,
+      look: applies,
+      action: actions.palette
+    )
+    follow(actions.paletteChord) { chord in
+      item.keyEquivalent = chord.character
+      item.keyEquivalentModifierMask = chord.modifiers.eventFlags
+    }
+    let twin = MenuAction.item(
+      MainMenuWords.palette,
+      chord: PaletteShortcut.menuControlling,
+      look: applies,
+      action: actions.palette
+    )
+    twin.isHidden = true
+    twin.allowsKeyEquivalentWhenHidden = true
+    view.addItem(item)
+    view.addItem(twin)
   }
 
   // Settings' items in View: the previous and next section in the sidebar's order, then each section in that order

@@ -10,10 +10,10 @@ package enum PalettePresenter {
   /// - Parameter facts: The visit, the window's items, the keys, the actions run lately, what was typed and the row
   ///   chosen.
   /// - Returns: What it draws: sections with no row left out, and the row Return runs, the one chosen while it still
-  ///   shows and runs, else the first that runs.
+  ///   shows and runs, else the first that runs, but Disconnect before anything is typed.
   package static func state(_ facts: PaletteFacts) -> PaletteState {
     let all = [
-      PaletteSection(title: PaletteWords.files, rows: files(facts.visit)),
+      PaletteSection(title: PaletteWords.files, rows: facts.here == .mac ? [] : files(facts.visit)),
       PaletteSection(title: PaletteWords.visit, rows: visit(facts)),
       PaletteSection(title: PaletteWords.echo, rows: echo(facts)),
     ]
@@ -23,7 +23,9 @@ package enum PalettePresenter {
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
-    let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? runs.first
+    // Return on a palette just opened never ends the visit: Disconnect is lit first only once searched for.
+    let first = query.isEmpty ? runs.first { $0 != .disconnect } : runs.first
+    let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? first
     return PaletteState(
       title: PaletteWords.title,
       prompt: PaletteWords.prompt,
@@ -229,17 +231,18 @@ package enum PalettePresenter {
     return rows
   }
 
-  // Gestures, Settings and, with a visit open, the way to another Mac.
+  // Gestures, Settings and, with a visit open, the way to another Mac; on a Mac, Settings alone.
   private static func echo(_ facts: PaletteFacts) -> [PaletteRow] {
-    var rows = [
-      PaletteRow(action: .gestures, title: PaletteWords.gestures, symbol: PaletteSymbols.gestures),
-      PaletteRow(
-        action: .settings,
-        title: MenuBarWords.settings,
-        symbol: PaletteSymbols.settings,
-        keys: keys(MenuKeys.settings, facts)
-      ),
-    ]
+    let settings = PaletteRow(
+      action: .settings,
+      title: MenuBarWords.settings,
+      symbol: PaletteSymbols.settings,
+      keys: keys(MenuKeys.settings, facts)
+    )
+    guard facts.here != .mac else {
+      return [settings]
+    }
+    var rows = [PaletteRow(action: .gestures, title: PaletteWords.gestures, symbol: PaletteSymbols.gestures), settings]
     if facts.visit != nil {
       rows.append(
         PaletteRow(action: .openAnotherMac, title: PaletteWords.openAnother, symbol: PaletteSymbols.openAnother)

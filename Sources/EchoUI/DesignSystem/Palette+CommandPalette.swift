@@ -11,8 +11,9 @@ extension Palette {
     dark: PlatformColor.controlAccentColor.withAlphaComponent(0.32)
   )
 
-  /// The light dim over the window behind the panel, which a tap closes it on.
-  static let paletteDim = Color.black.opacity(0.18)
+  /// The light dim over the window behind the panel, which a tap closes it on; none on a Mac, where the panel floats
+  /// over the window as Spotlight does, and a click outside it still closes it.
+  static let paletteDim = Platform.pick(mac: Color.clear, mobile: Color.black.opacity(0.18))
 
   /// The rim of a key's cap among the hints at the panel's foot.
   static let paletteKeyRim = adaptive(

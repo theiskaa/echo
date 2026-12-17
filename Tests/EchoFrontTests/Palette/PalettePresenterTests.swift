@@ -224,6 +224,37 @@ struct PalettePresenterTests {
     #expect(PalettePresenter.state(facts).scrollTarget == moved)
   }
 
+  @Test("on a Mac only what its menus and window do are listed, with their keys: no Files, Gestures or other Mac")
+  func mac() {
+    var visit = Self.visit(.watching)
+    visit.displays = ["Built-in", "LG"]
+    visit.displayIDs = [1, 2]
+    var facts = PaletteFacts(here: .mac, visit: visit, items: nil, shortcut: Self.shortcut, showsKeys: true)
+    facts.recents = [.sendFiles, .gestures, .toggleStats]
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.map(\.title) == [PaletteWords.recent, PaletteWords.visit, PaletteWords.echo])
+    let listed: [PaletteAction] = [
+      .toggleStats, .toggleControl, .showDisplay(2), .actualSize, .toggleSound, .disconnect, .settings,
+    ]
+    #expect(state.rows.map(\.action) == listed)
+    #expect(Self.row(.toggleControl, state)?.keys == Self.shortcut.shown)
+    #expect(Self.row(.toggleStats, state)?.keys == MenuKeys.stats.shown)
+    #expect(Self.row(.settings, state)?.keys == MenuKeys.settings.shown)
+    facts.visit = nil
+    let home = PalettePresenter.state(facts)
+    #expect(home.rows.map(\.action) == [.settings])
+  }
+
+  @Test("on a palette just opened with Disconnect the first row that runs, Return lights the next, unless searched for")
+  func disconnectNeverLitFirst() {
+    var visit = Self.visit(.opening)
+    visit.viewer.soundTitle = nil
+    var facts = PaletteFacts(here: .mac, visit: visit, items: nil, shortcut: Self.shortcut, showsKeys: true)
+    #expect(PalettePresenter.state(facts).chosen == .settings)
+    facts.query = "disc"
+    #expect(PalettePresenter.state(facts).chosen == .disconnect)
+  }
+
   private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
     PaletteFacts(visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
   }

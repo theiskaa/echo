@@ -1,8 +1,11 @@
 import EchoUI
 
-/// What the command palette is drawn from: the open visit, the window's own items, the keys, the actions run lately,
-/// what was typed and the row the person chose.
+/// What the command palette is drawn from: the device it is on, the open visit, the window's own items, the keys, the
+/// actions run lately, what was typed and the row the person chose.
 package struct PaletteFacts: Equatable {
+  /// The device it is on. A Mac lists no Files, as it drags files and copies by itself, no Gestures, a touch screen's,
+  /// and no way to another Mac, which its sidebar lists.
+  package var here: Here
   /// The open visit; nil at home, or once it ended.
   package var visit: PaletteVisit?
   /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
@@ -25,6 +28,7 @@ package struct PaletteFacts: Equatable {
 
   /// Creates the facts.
   package init(
+    here: Here = .iPad,
     visit: PaletteVisit?,
     items: WindowItemsState?,
     shortcut: ControlShortcut,
@@ -35,6 +39,7 @@ package struct PaletteFacts: Equatable {
     typing: Bool = false,
     hardwareKeyboard: Bool = false
   ) {
+    self.here = here
     self.visit = visit
     self.items = items
     self.shortcut = shortcut
