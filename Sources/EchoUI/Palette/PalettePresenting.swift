@@ -2,7 +2,9 @@ import SwiftUI
 
 /// The command palette over the window while it is open, where the room puts it (``PalettePlace``): a sheet from the
 /// foot, opening at half the height and rising to the whole once its field takes the keys; or a card in the window's
-/// upper third over a light dim, rising into place, which a tap outside closes. Either says when it came on screen and
+/// upper third over a light dim, which a tap outside closes. The card comes in a short fade, settling from a touch
+/// smaller at its top, and goes in a shorter fade alone, as it answers a key pressed many times a day; with Reduce
+/// Motion it only fades. Either says when it came on screen and
 /// when it finished leaving, so what was run shows only after every one that came is gone.
 struct PalettePresenting: ViewModifier {
   let state: PaletteState?
@@ -14,7 +16,7 @@ struct PalettePresenting: ViewModifier {
   // Whether the card shows, which lags the state as the card leaves, so its leaving is told once it is done.
   @State private var cardShown = false
   // The card's height but its rows: its field and its hints, as it last laid out.
-  @State private var chrome = PaletteLayout.fieldHeight * 2
+  @State private var chrome = PaletteLayout.cardFieldHeight * 2
 
   func body(content: Content) -> some View {
     content
@@ -47,16 +49,7 @@ struct PalettePresenting: ViewModifier {
                 .contentShape(Rectangle())
                 .onTapGesture { send(.close) }
                 .accessibilityHidden(true)
-              CommandPalette(state: state, place: .card, cardRows: card.rows, send: send)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                  proxy.size.height
-                } action: { height in
-                  // Measured with nothing typed, where the rows take all they are given, so a search that closes the
-                  // card up under its field never moves it.
-                  if state.query.isEmpty {
-                    chrome = height - card.rows
-                  }
-                }
+              CommandPalette(state: state, place: .card, cardRows: card.rows, chrome: { chrome = $0 }, send: send)
                 .padding(.top, card.top)
                 .padding(.horizontal, Spacing.l)
                 .transition(cardMotion)
@@ -72,7 +65,7 @@ struct PalettePresenting: ViewModifier {
         guard shows != cardShown else {
           return
         }
-        withAnimation(reduceMotion ? Motion.strong(Motion.crossFade) : Motion.slide) {
+        withAnimation(Motion.strong(shows ? Motion.cardIn : Motion.cardOut)) {
           cardShown = shows
         } completion: {
           if !shows {
@@ -85,10 +78,15 @@ struct PalettePresenting: ViewModifier {
       }
   }
 
-  // The card rising into place: a fade and a touch of scale, a fade alone with Reduce Motion.
+  // The card settling into place from its top as it comes, and only fading as it goes; a fade alone with Reduce
+  // Motion.
   private var cardMotion: AnyTransition {
-    let rises = ScaleTransition(PaletteLayout.cardScale)
-    return reduceMotion ? AnyTransition(.opacity) : AnyTransition(rises.combined(with: .opacity))
+    let fades = AnyTransition(OpacityTransition())
+    guard !reduceMotion else {
+      return fades
+    }
+    let settles = ScaleTransition(PaletteLayout.cardScale, anchor: .top)
+    return .asymmetric(insertion: AnyTransition(settles.combined(with: .opacity)), removal: fades)
   }
 }
 

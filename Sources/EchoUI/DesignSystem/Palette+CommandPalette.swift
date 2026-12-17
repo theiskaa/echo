@@ -8,6 +8,9 @@ extension Palette {
     dark: paletteCardDark.withAlphaComponent(0.9)
   )
 
+  /// A row's keys on the selection's accent: white, a step back from its name, as a menu's selected item writes them.
+  static let paletteKeysOnAccent = Color.white.opacity(0.75)
+
   // The card's dark ground, the system's grouped list in dark mode.
   private static let paletteCardDark = PlatformColor(hex: 0x1C1C1E)
 }
