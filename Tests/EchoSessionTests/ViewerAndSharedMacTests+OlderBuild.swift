@@ -30,6 +30,7 @@ extension ViewerAndSharedMacTests {
       folder: folder,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
+      saveSent: { $0 },
       hold: { _ in nil },
       adopt: { _ in nil }
     )

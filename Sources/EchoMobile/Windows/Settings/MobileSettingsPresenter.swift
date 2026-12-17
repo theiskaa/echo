@@ -6,7 +6,8 @@ import Foundation
 /// Settings on iOS, organised as iOS's own: this device's card at the top of the first page, the Mac's own, with Edit…
 /// and the editor of its name while that is open; the first page's rows in their groups, each with where its section
 /// stands; Macs, the paired Macs, each with a page of its own, where the Mac's
-/// editor changes its name and icon, with how fingers point on it and Forget; Picture
+/// editor changes its name and icon, with how fingers point on it and Forget, and where files sent or pasted go on
+/// every Mac (``sentFilesMenu(_:)``); Picture
 /// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard
 /// (``keyboard(_:shortcut:here:menuBar:)``), with the control shortcut drawn as the Mac's Settings draws it;
 /// Touch (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
@@ -32,6 +33,7 @@ enum MobileSettingsPresenter {
   ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
   ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
+  ///   - sentFiles: Where files sent or pasted go on every Mac, as the person chose.
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
@@ -51,6 +53,7 @@ enum MobileSettingsPresenter {
     dragLock: Bool = false,
     picks: [String: TouchMode],
     saveEnergy: Bool,
+    sentFiles: SentFiles = .place,
     sleepsSooner: Bool,
     path: [MobileSettingsPage],
     version: (number: String, build: String),
@@ -105,7 +108,9 @@ enum MobileSettingsPresenter {
         pointing: Dictionary(uniqueKeysWithValues: pointingMenus),
         pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,
-        forget: MacWords.forget
+        forget: MacWords.forget,
+        sentFiles: sentFilesMenu(sentFiles),
+        sentFilesFootnote: MobileSettingsWords.sentFilesFootnote
       ),
       picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
       keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar),

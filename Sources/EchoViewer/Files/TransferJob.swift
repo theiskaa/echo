@@ -34,12 +34,14 @@ struct TransferJob {
     self.drop = drop
   }
 
-  /// Its card: where it had got to, or just read, under the name of the first thing dropped.
+  /// Its card: where it had got to, or just read, under the name of the first thing dropped, and why it goes: as it
+  /// was offered, once it was.
   var report: TransferReport {
     var report =
       shown
       ?? TransferReport(name: drop.files.first?.lastPathComponent ?? "", count: drop.files.count, stage: .reading)
-    report.purpose = drop.purpose
+    report.purpose = cut?.offer.purpose ?? drop.purpose
+    report.keepAsked = drop.kept
     report.paste = drop.paste
     return report
   }

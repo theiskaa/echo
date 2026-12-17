@@ -70,6 +70,8 @@ public enum MobileEvent: Equatable, Sendable {
   case leftHanded(Bool)
   /// When a drag on the pad drops: Dragging's choice in Settings › Touch, by its place.
   case dragging(Int)
+  /// Where files sent or pasted go on every Mac: Sent Files' choice in Settings › Macs, by its place.
+  case sentFiles(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.

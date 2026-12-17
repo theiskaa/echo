@@ -190,6 +190,22 @@ enum MobileSettingsWords {
     localized: "Drops when you tap",
     comment: "Settings › Touch › Dragging: a drag holds after the finger lifts until a tap"
   )
+  static let sentFiles = String(
+    localized: "Sent Files",
+    comment: "Settings › Macs: the menu of where files sent or pasted from this device go on the Mac"
+  )
+  static let sentFilesPlace = String(
+    localized: "Place where I'm working",
+    comment: "Settings › Macs › Sent Files: files go into the document or field in front on the Mac, as a paste does"
+  )
+  static let sentFilesSave = String(
+    localized: "Save to Downloads/Echo",
+    comment: "Settings › Macs › Sent Files: files are saved in the Echo folder in the Mac's Downloads, and put nowhere"
+  )
+  static let sentFilesFootnote = String(
+    localized: "For files you send or paste on any Mac. Files you drag onto the Mac's screen land where you drop them.",
+    comment: "Settings › Macs: under Sent Files; what it is for, and that files dragged onto the Mac's picture aren't"
+  )
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"

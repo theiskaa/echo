@@ -49,7 +49,7 @@ extension MainController {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: nowhere, kept: nowhere)
+      folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere)
     )
     if let visit {
       echo.viewer?.visit.shown = visit

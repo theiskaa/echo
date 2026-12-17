@@ -7,6 +7,7 @@ extension Landing {
       folder: .refusing,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
+      saveSent: { $0 },
       hold: { _ in nil },
       adopt: { _ in nil }
     )

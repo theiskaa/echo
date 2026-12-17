@@ -26,6 +26,9 @@ public struct FileDrop: Sendable {
   /// Whether what it was sent for still holds, as the visit and the control a picker was opened under, asked with
   /// `placed`: one that no longer holds is never offered, and ends cancelled.
   public var holds: @MainActor @Sendable () -> Bool = { true }
+  /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo, rather than placed where they
+  /// work: it goes so only to a Mac that keeps files sent so, and is placed as it would be otherwise.
+  public var kept = false
 
   /// Creates a drop.
   ///

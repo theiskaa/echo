@@ -21,6 +21,9 @@ struct Configuration {
   /// Where files another Mac dropped on this one stay once handed over, as an app that took them reads them later by
   /// their path; each drop goes after a week.
   let kept: URL
+  /// Where files another device sends to be kept go, rather than where the person works: Echo in their Downloads,
+  /// made as the first comes.
+  let sent: URL
   /// This Mac's local host name, such as "home.local", which other Macs on the network dial.
   let localHost: String?
   /// The app's version, as About shows it.
@@ -60,6 +63,8 @@ struct Configuration {
       kept: URL.applicationSupportDirectory
         .appending(path: "Echo", directoryHint: .isDirectory)
         .appending(path: "Dropped", directoryHint: .isDirectory),
+      sent: URL.downloadsDirectory
+        .appending(path: "Echo", directoryHint: .isDirectory),
       localHost: localHost(),
       version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
       build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",

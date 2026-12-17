@@ -68,7 +68,8 @@ extension EchoController {
       },
       folders: DropFolders(
         arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
+        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
       ),
       now: now,
       elapsed: elapsed,

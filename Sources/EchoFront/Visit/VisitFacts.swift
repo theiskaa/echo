@@ -13,6 +13,8 @@ package struct VisitFacts {
   package var shortcut: ControlShortcut
   /// What the device saves while it shows a Mac, and why; nil where the front end shows nothing of it.
   package var saving: SavingShown?
+  /// Where files sent from a picker or pasted go on the Mac, as the person chose.
+  package var sentFiles: SentFiles
 
   /// Creates the facts.
   ///
@@ -23,13 +25,15 @@ package struct VisitFacts {
   ///   - showsStats: Whether a visit opens with the stats showing.
   ///   - shortcut: The control shortcut.
   ///   - saving: What the device saves, where it saves; none unless given.
+  ///   - sentFiles: Where files sent or pasted go; placed where the person works unless given.
   package init(
     name: String,
     here: Here,
     looks: MacLooks,
     showsStats: Bool,
     shortcut: ControlShortcut,
-    saving: SavingShown? = nil
+    saving: SavingShown? = nil,
+    sentFiles: SentFiles = .place
   ) {
     self.name = name
     self.here = here
@@ -37,5 +41,6 @@ package struct VisitFacts {
     self.showsStats = showsStats
     self.shortcut = shortcut
     self.saving = saving
+    self.sentFiles = sentFiles
   }
 }

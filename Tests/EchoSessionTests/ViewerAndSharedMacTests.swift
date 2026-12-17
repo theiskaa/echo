@@ -156,6 +156,7 @@ struct ViewerAndSharedMacTests {
       folder: folder,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
+      saveSent: { $0 },
       hold: { _ in nil },
       adopt: { _ in nil }
     )
@@ -363,6 +364,7 @@ struct ViewerAndSharedMacTests {
       folder: folder,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
+      saveSent: { $0 },
       hold: { move($0, "/held") },
       adopt: { move($0, "/in") }
     )

@@ -45,6 +45,8 @@ extension ControlMessage: LaneMessage {
     case SoundWanted.kind: .soundWanted(try Framing.decode(SoundWanted.self, from: body))
     case SoundState.kind: .sound(try Framing.decode(SoundState.self, from: body))
     case SoundReady.kind: .soundReady(try Framing.decode(SoundReady.self, from: body))
+    case KeepsSentFiles.kind: .keepsSentFiles(try Framing.decode(KeepsSentFiles.self, from: body))
+    case KeepsSentFilesWanted.kind: .keepsSentFilesWanted(try Framing.decode(KeepsSentFilesWanted.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -84,6 +86,8 @@ extension ControlMessage: LaneMessage {
     case .soundWanted(let message): Framing.encode(message)
     case .sound(let message): Framing.encode(message)
     case .soundReady(let message): Framing.encode(message)
+    case .keepsSentFiles(let message): Framing.encode(message)
+    case .keepsSentFilesWanted(let message): Framing.encode(message)
     }
   }
 
@@ -91,10 +95,11 @@ extension ControlMessage: LaneMessage {
   public var sender: Sender {
     switch self {
     case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat, .focusWanted, .pairInvite,
-      .tailnetWanted, .keyRepeatWanted, .soundWanted, .soundReady:
+      .tailnetWanted, .keyRepeatWanted, .soundWanted, .soundReady, .keepsSentFilesWanted:
       .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
-      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound:
+      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound,
+      .keepsSentFiles:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

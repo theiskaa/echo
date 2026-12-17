@@ -64,4 +64,8 @@ public enum ControlMessage: Sendable, Equatable {
   case sound(SoundState)
   /// The viewer is ready for the sound a setup describes.
   case soundReady(SoundReady)
+  /// The shared Mac keeps files sent to be kept, for a viewer that asked.
+  case keepsSentFiles(KeepsSentFiles)
+  /// The viewer asks whether the shared Mac keeps files sent to be kept.
+  case keepsSentFilesWanted(KeepsSentFilesWanted)
 }

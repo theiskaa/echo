@@ -6,7 +6,8 @@ import Synchronization
 // One transfer on a stream of its own: walked, offered or taken up, sent at the side pace, and let go.
 extension Transfers {
   // Walks what was dropped and sends it from the start: how it ended and, once the other Mac was offered it, what a
-  // later stream takes it up with.
+  // later stream takes it up with. What the person asked to be kept goes so only to a Mac that keeps it, at no place;
+  // otherwise as it would without the ask.
   func transfer(
     _ drop: FileDrop,
     _ shown: inout TransferReport,
@@ -28,11 +29,12 @@ extension Transfers {
     guard !isCancelled else {
       return (.failed(.cancelled), nil)
     }
+    let kept = drop.kept && queue.withLock { $0.keeps } == true
     guard
       let offer = FileOffer(
-        purpose: drop.purpose,
-        x: drop.x,
-        y: drop.y,
+        purpose: kept ? .kept : drop.purpose,
+        x: kept ? 0 : drop.x,
+        y: kept ? 0 : drop.y,
         items: UInt32(walk.items.count),
         bytes: walk.bytes,
         name: shown.name
@@ -40,8 +42,9 @@ extension Transfers {
     else {
       return (.failed(.couldntRead), nil)
     }
+    shown.purpose = offer.purpose
     let cut = TransferJob.Cut(walk: walk, offer: offer, source: source)
-    let placed = drop.purpose == .dropped ? drop.placed : nil
+    let placed = offer.purpose == .dropped ? drop.placed : nil
     return (await send(cut, resuming: false, placed: placed, holds: drop.holds, &shown, on: link), cut)
   }
 

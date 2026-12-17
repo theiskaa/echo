@@ -7,18 +7,21 @@ extension Landing {
   private static let ownerOnly = 0o700
 
   /// Files that arrive in a folder of Echo's own, made as the first one comes and removed as the session ends, and kept
-  /// once whole in Echo's kept folder; a drop the link cut waits in a folder of held drops.
+  /// once whole in Echo's kept folder; a drop the link cut waits in a folder of held drops; files sent to be kept go
+  /// into the person's folder for them, as ``SavedFolder`` saves, never through a link.
   ///
   /// - Parameters:
   ///   - folder: The session's folder, inside Echo's own in Application Support.
   ///   - held: The folder where drops the link cut wait to be taken up, beside the sessions' folders.
   ///   - kept: Echo's kept folder.
+  ///   - sent: Where files sent to be kept go: Echo in the person's Downloads.
   /// - Returns: The landing.
-  static func live(at folder: URL, holding held: URL, keeping kept: URL) -> Landing {
+  static func live(at folder: URL, holding held: URL, keeping kept: URL, sending sent: URL) -> Landing {
     Landing(
       folder: .disk(at: folder, keeping: kept),
       spot: { spot(at: $0) },
       save: { save($0, into: $1) },
+      saveSent: { SavedFolder.save($0, in: sent) },
       hold: { move($0, into: held) },
       adopt: { move($0, into: folder) }
     )

@@ -13,6 +13,7 @@ extension Configuration {
       pairedMacsLock: folder.appending(path: "paired-macs.lock"),
       arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
       kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
+      sent: folder.appending(path: "Sent", directoryHint: .isDirectory),
       localHost: nil,
       version: "1.0.0",
       build: build,

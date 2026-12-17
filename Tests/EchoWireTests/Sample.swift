@@ -93,6 +93,8 @@ struct Sample: Sendable, CustomTestStringConvertible {
       )
     },
     Sample("control-key-repeat-wanted") { ControlMessage.keyRepeatWanted(KeyRepeatWanted()) },
+    Sample("control-keeps-sent-files") { ControlMessage.keepsSentFiles(KeepsSentFiles()) },
+    Sample("control-keeps-sent-files-wanted") { ControlMessage.keepsSentFilesWanted(KeepsSentFilesWanted()) },
     Sample("control-sound-wanted") {
       ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
     },
@@ -178,6 +180,9 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("file-offer-dragged") {
       FileMessage.offer(try #require(FileOffer(purpose: .dragged, items: 2, bytes: 4096, name: "report.pdf")))
+    },
+    Sample("file-offer-kept") {
+      FileMessage.offer(try #require(FileOffer(purpose: .kept, items: 3, bytes: 5_000_000_123, name: "report.pdf")))
     },
     Sample("file-accept") { FileMessage.accept },
     Sample("file-refuse") { FileMessage.refuse(.noRoom) },

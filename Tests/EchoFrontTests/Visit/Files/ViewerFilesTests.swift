@@ -180,6 +180,27 @@ struct ViewerFilesTests {
     #expect(!saved.contains("Downloads"))
   }
 
+  @Test("files kept say they are in Downloads/Echo there, and files asked to be kept that a Mac placed say to update")
+  func keptEndings() {
+    func ended(_ outcome: FileOutcome, as purpose: FilePurpose, asked: Bool = true) -> CornerCardState {
+      let landing = FileLanding(outcome: outcome, name: "report 2.pdf")
+      var report = TransferReport(name: "report.pdf", count: 1, stage: .ended(.landed(landing)), purpose: purpose)
+      report.keepAsked = asked
+      return ViewerPresenter.transfer(report, to: "work", control: .allowed)
+    }
+    #expect(ended(.saved, as: .kept).line == ViewerWords.keptThere("report 2.pdf", count: 1, on: "work"))
+    #expect(ended(.saved, as: .kept).detail == nil)
+    #expect(ended(.saved, as: .kept).mark == .done)
+    #expect(ended(.dropped, as: .dropped).line == ViewerWords.dropped("report 2.pdf", count: 1, on: "work"))
+    #expect(ended(.dropped, as: .dropped).detail == ViewerWords.updateToKeep("work"))
+    #expect(ended(.onClipboard, as: .pastedFiles).detail == ViewerWords.updateToKeep("work"))
+    #expect(ended(.dropped, as: .dropped, asked: false).detail == nil)
+    #expect(ended(.shown, as: .kept).detail == ViewerWords.keptShown)
+    let fellBack = ViewerWords.keepShown("report 2.pdf", count: 1) + " " + ViewerWords.updateToKeep("work")
+    #expect(ended(.shown, as: .dropped).detail == fellBack)
+    #expect(ended(.shown, as: .dropped, asked: false).detail == ViewerWords.keepShown("report 2.pdf", count: 1))
+  }
+
   @Test("an end that isn't a landing says why, in the other Mac's words where it refused")
   func whyNot() {
     func ended(_ end: FileEnd, bytes: UInt64 = 0) -> String {

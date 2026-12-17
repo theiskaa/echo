@@ -134,10 +134,13 @@ extension ViewerPresenter {
   ) -> CornerCardState {
     let file = report.name
     let count = report.count
-    // What didn't go with the rest: items the app never handed over, and links out of a folder.
+    // Files asked to be kept that a Mac from before placed, however they ended there.
+    let update = report.keepAsked && report.purpose != .kept ? ViewerWords.updateToKeep(name) : nil
+    // What didn't go with the rest: items the app never handed over, and links out of a folder; and the update.
     let notes = [
       report.missed > 0 ? ViewerWords.missed(report.missed) : nil,
       report.linksLeftOut > 0 ? ViewerWords.linksLeftOut(report.linksLeftOut) : nil,
+      update,
     ]
     .compactMap(\.self)
     let leftOut = notes.isEmpty ? nil : notes.joined(separator: " ")
@@ -147,15 +150,22 @@ extension ViewerPresenter {
       switch landing.outcome {
       case .dropped:
         return CornerCardState(line: ViewerWords.dropped(landed, count: count, on: name), detail: leftOut, mark: .done)
+      case .saved where report.purpose == .kept:
+        let line = ViewerWords.keptThere(landed, count: count, on: name)
+        return CornerCardState(line: line, detail: leftOut, mark: .done)
       case .saved, .opened:
         return CornerCardState(line: ViewerWords.saved(landed, count: count, on: name), detail: leftOut, mark: .done)
       case .onClipboard:
         return CornerCardState(line: ViewerWords.pastedThere(name), detail: leftOut, mark: .done)
       case .shown:
+        // Of files sent to be kept, some may be saved: only what Finder shows wasn't.
+        let shown = report.purpose == .kept ? ViewerWords.keptShown : ViewerWords.keepShown(landed, count: count)
         return CornerCardState(
           line: ViewerWords.shown(on: name),
           lineLimit: nil,
-          detail: ViewerWords.keepShown(landed, count: count),
+          detail: [shown, update]
+            .compactMap(\.self)
+            .joined(separator: " "),
           mark: .problem
         )
       }

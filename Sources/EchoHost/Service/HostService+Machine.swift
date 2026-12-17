@@ -22,8 +22,15 @@ extension HostService {
     ///   - arrivals: Echo's own folder where dropped files arrive, a folder for each session in it, and one where
     ///     drops the link cut wait to be taken up.
     ///   - kept: Echo's own folder where dropped files stay once handed over.
+    ///   - sent: Where files sent to be kept go.
     /// - Returns: The machine.
-    static func live(hiding hidden: HiddenWindows, opening: DropOpening, arrivals: URL, kept: URL) -> Machine {
+    static func live(
+      hiding hidden: HiddenWindows,
+      opening: DropOpening,
+      arrivals: URL,
+      kept: URL,
+      sent: URL
+    ) -> Machine {
       Machine(
         capturing: { pointer in Capturing.live(hiding: hidden, showingPointer: pointer) },
         posting: { await Posting.live(opening: opening, hidden: hidden) },
@@ -31,7 +38,8 @@ extension HostService {
           Landing.live(
             at: arrivals.appending(path: UUID().uuidString, directoryHint: .isDirectory),
             holding: arrivals.appending(path: "Held", directoryHint: .isDirectory),
-            keeping: kept
+            keeping: kept,
+            sending: sent
           )
         },
         locks: { LockWatch.changes },

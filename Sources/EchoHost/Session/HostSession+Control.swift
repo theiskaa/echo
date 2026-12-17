@@ -36,6 +36,9 @@ extension HostSession {
         wires.wantTailnet.yield()
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
+      // Answered as it is read, so before the reply to any clock probe the viewer sent after it.
+      case .keepsSentFilesWanted:
+        try await link.control.send(.keepsSentFiles(KeepsSentFiles()))
       case .soundWanted(let wanted):
         wires.soundGuard.asked(wanted)
       case .soundReady(let ready):
@@ -44,7 +47,7 @@ extension HostSession {
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
-        .tailnetMacs, .keyRepeatPace, .sound:
+        .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles:
         throw .garbled
       }
     }
