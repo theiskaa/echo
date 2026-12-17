@@ -251,10 +251,12 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   // The keys Settings answers itself while it is key (``SettingsKeys``): ⌘1 to ⌘N, ⌘[ and ⌘] even while a field takes
-  // the keys, ↑ and ↓ while none does. A sheet over it is key in its place, so they wait while it is up.
+  // the keys, ↑ and ↓ while none does. A sheet over it is key in its place, so they wait while it is up. Whether it is
+  // key decides, not the window a key names: one typed while the search field has the keys doesn't name this window,
+  // and went on to the field.
   private func answer(_ event: NSEvent) -> Bool {
     guard
-      event.window === window,
+      window.isKeyWindow,
       let answer = SettingsKeys.event(
         keyCode: event.keyCode,
         characters: event.charactersIgnoringModifiers,
