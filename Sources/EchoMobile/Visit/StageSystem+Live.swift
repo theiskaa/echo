@@ -8,8 +8,8 @@
     /// The app's own: its idle timer, and the time iOS gives an app going to the background.
     static let live = StageSystem(
       keepsScreenLit: { UIApplication.shared.isIdleTimerDisabled = $0 },
-      beginTime: { UIApplication.shared.beginBackgroundTask(withName: closing, expirationHandler: $0).rawValue },
-      endTime: { UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: $0)) }
+      beginTime: { BackgroundTime.begin(named: closing, ranOut: $0) },
+      endTime: { BackgroundTime.end($0) }
     )
   }
 #endif
