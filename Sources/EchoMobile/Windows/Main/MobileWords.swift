@@ -394,6 +394,13 @@ enum MobileWords {
     comment: "Picture: the words on the bar at its foot while watching a Mac that can be controlled, by Take Control"
   )
 
+  static func takeToPaste(_ name: String) -> String {
+    String(
+      localized: "Take control to paste on \(name)",
+      comment: "Picture: the passing note when ⌘V or Paste is used while watching, as Take Control bounces"
+    )
+  }
+
   static func tapsGo(_ name: String) -> String {
     String(
       localized: "Your taps and typing go to \(name) until you go back to watching.",

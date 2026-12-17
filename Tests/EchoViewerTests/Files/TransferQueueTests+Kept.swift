@@ -27,3 +27,31 @@ extension TransferQueueTests {
     #expect(queue.next()?.drop.kept == true)
   }
 }
+
+extension TransferQueueTests {
+  @Test("files sent to be saved and never placed go before the display is known, once the session knows it keeps them")
+  func savedNeverWaitsForPlaces() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    _ = queue.serve(wake: {})
+    var saved = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 0, y: 0)
+    saved.placesNever = true
+    _ = queue.add(saved)
+    #expect(queue.next() == nil)
+    _ = queue.knowsKeeping(true)
+    #expect(queue.next()?.drop.placesNever == true)
+  }
+}
+
+extension TransferQueueTests {
+  @Test("files to be saved sent again on a new session wait for it to say whether it keeps them, but not for a display")
+  func savedSentAgainWaitsForTheAnswer() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    var saved = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 0, y: 0)
+    saved.placesNever = true
+    let job = TransferJob(drop: saved)
+    #expect(!queue.mayOfferAfresh(job))
+    _ = queue.knowsKeeping(true)
+    #expect(queue.mayOfferAfresh(job))
+    #expect(!queue.mayOffer)
+  }
+}

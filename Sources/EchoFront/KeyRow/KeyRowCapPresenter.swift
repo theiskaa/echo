@@ -33,6 +33,8 @@ package enum KeyRowCapPresenter {
   ///     is open.
   ///   - choice: Where the person's keys stand, and their own shortcuts.
   ///   - isEnabled: Whether its keys send.
+  ///   - watching: What each key but Actions says to VoiceOver as the person watches, when it is drawn quiet, waiting
+  ///     for control; nil otherwise.
   ///   - tip: The tip over it, if one shows.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
@@ -48,6 +50,7 @@ package enum KeyRowCapPresenter {
     _ shown: KeyRowDisplay,
     choice: KeyRowChoice = KeyRowChoice(),
     isEnabled: Bool,
+    watching: String? = nil,
     tip: KeyRowTip? = nil,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
@@ -67,6 +70,11 @@ package enum KeyRowCapPresenter {
         .map { key in
           var cap = cap(key, shown, shortcuts: choice.shortcuts, typing: typing)
           cap.quiet = line && actsOnTheMac.contains(key)
+          if let watching, key != .palette {
+            cap.quiet = true
+            cap.hint = watching
+            cap.commands = nil
+          }
           return cap
         },
       left: cards.left,

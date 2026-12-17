@@ -5,9 +5,10 @@ import EchoWire
 
 /// The command palette: opened by touch, ⌘K or ⌃⌘K, it holds the picture's input from its open until it is gone, so
 /// nothing typed in it reaches the Mac; a row run closes it and runs once it is gone, as a picker it opens may only
-/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes; files
-/// picked go to where the Mac's pointer last was, or the display's middle, only to the visit and the control the
-/// picker was opened under.
+/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes,
+/// watching or controlling; files picked go as ``SendRule`` says: saved to the visit the picker was opened over, or
+/// placed where the Mac's pointer last was, or the display's middle, under the control the picker was opened under or
+/// that Echo takes for them as they are picked.
 extension MobileController {
   /// The palette as it draws, while open, from the visit as it stands under it.
   ///
@@ -85,29 +86,50 @@ extension MobileController {
     holdInputNow()
   }
 
-  /// What the system's picker gave: it goes where the Mac's pointer last was, or the display's middle where it was
-  /// never placed, as files let go there would, or into the Mac's Downloads when the person chose so for sent files,
-  /// only while the visit and the control it was opened under still hold, both now and once the files are handed over.
-  /// The picker's hold on the picture's input goes.
+  /// What the system's picker gave, as ``SendRule`` routes it now, only to the visit it was opened over: saved in the
+  /// Mac's Downloads, in Echo, watching or controlling, while that visit holds; or placed where the Mac's pointer last
+  /// was, or the display's middle where it was never placed, as files let go there would, on the display it was opened
+  /// over, under the control it was opened under, or, picked while watching, once Echo took control for them, which
+  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked or the
+  /// person chose Watch, nothing goes and the card says so; no take waits for later. Each holds both now and once the
+  /// files are handed over. Cancelled, nothing changes. The picker's hold on the picture's input goes.
   ///
   /// - Parameter dropped: The files picked; nil for none.
   func picked(_ dropped: Dropped?) {
     let request = pickRequest
     pickRequest = nil
     holdInputNow()
-    guard let request, let dropped, let visit, let files = visit.files else {
+    guard let request, let dropped, let visit, request.sameVisit(visit.shown), let files = visit.files,
+      let route = visit.sendRoute
+    else {
       return
     }
-    let middle = Pointer.position(Self.middleShare)
-    let place = stage?.pane.input.pointerPlace ?? PointerPlace(x: middle, y: middle)
-    files.drop(
-      x: place.x,
-      y: place.y,
-      at: request.place,
-      holds: { [weak visit] in request.holds(over: visit?.shown) },
-      sent: true,
-      read: { dropped }
-    )
+    let holds: @MainActor @Sendable () -> Bool = { [weak visit] in request.holds(over: visit?.shown) }
+    switch route {
+    case .save:
+      files.send(dropped, holds: { [weak visit] in request.sameVisit(visit?.shown) })
+    case .place where holds():
+      place(dropped, at: request.place, on: files, holds: holds)
+    case .takeThenPlace where request.mayTake(over: visit.shown) && request.place != nil:
+      guard visit.place == request.place, visit.takeForFiles() != nil else {
+        files.refuse(visit.place == request.place ? .notControlled : .displayChanged)
+        return
+      }
+      place(dropped, at: request.place, on: files, holds: holds)
+    case .place, .takeThenPlace, .refused:
+      files.refuse(.notControlled)
+    }
+  }
+
+  /// The system's Files picker failed: the card says the files couldn't be read, and control stays as it is.
+  func pickFailed() {
+    let request = pickRequest
+    pickRequest = nil
+    holdInputNow()
+    guard let request, let visit, request.sameVisit(visit.shown) else {
+      return
+    }
+    visit.files?.refuse(.failed(.couldntRead), name: MobileWords.pickedFiles, count: 1)
   }
 
   // The palette as it shows now.
@@ -185,6 +207,7 @@ extension MobileController {
     case .sendPhotos:
       pick(.photos)
     case .bringCopied:
+      revealVisit()
       visit?.bringCopied(heardSince: palette.heardAtOpen)
     case .toggleControl:
       send(.toggleControl)
@@ -218,16 +241,40 @@ extension MobileController {
     }
   }
 
+  // Places files picked where the Mac's pointer last was, or the display's middle, on the display aimed at as the
+  // picker opened, while `holds` says so; aimed at none, the card says the display changed.
+  private func place(
+    _ dropped: Dropped,
+    at aimed: DisplayPlace?,
+    on files: VisitFiles,
+    holds: @escaping @MainActor @Sendable () -> Bool
+  ) {
+    guard let aimed else {
+      files.refuse(.displayChanged)
+      return
+    }
+    let middle = Pointer.position(Self.middleShare)
+    let place = stage?.pane.input.pointerPlace ?? PointerPlace(x: middle, y: middle)
+    files.drop(x: place.x, y: place.y, at: aimed, holds: holds, sent: true) { dropped }
+  }
+
   // Opens a picker over the visit, brought back in front first where the list of Macs was over it, as the files go
-  // where its pointer is; bound to the visit, its control and the display it shows as they stand now.
+  // where its pointer is; bound to the visit, its control and the display it shows as they stand now, none while
+  // another display comes on, when what is picked can only be saved.
   private func pick(_ picker: FilePicker) {
+    revealVisit()
+    guard let shown = visit?.shown else {
+      return
+    }
+    pickRequest = PickRequest(picker, over: shown, at: visit?.place)
+  }
+
+  // Brings the visit back in front where the list of Macs was over it, so what Echo does to it, as taking control for
+  // files or Bring, happens where the person sees it.
+  private func revealVisit() {
     if pictureCovered(in: search.directory.listed, palette: false) {
       send(.showVisit)
     }
-    guard let shown = visit?.shown, let place = visit?.place else {
-      return
-    }
-    pickRequest = PickRequest(picker, over: shown, at: place)
   }
 
   // Where the display's middle is, as a share of it either way.

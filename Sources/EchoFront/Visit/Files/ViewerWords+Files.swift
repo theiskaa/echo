@@ -83,6 +83,16 @@ extension ViewerWords {
     )
   }
 
+  static func notKept(_ name: String) -> String {
+    String(
+      localized: "Nothing was sent. To save sent files in Downloads/Echo, update Echo on \(name).",
+      comment: """
+        Viewer: files sent to be saved in Downloads/Echo never went, as the other Mac's Echo is older and would have \
+        placed them where the person works there instead
+        """
+    )
+  }
+
   static func shown(on name: String) -> String {
     String(
       localized: "Shown in Finder on \(name)",

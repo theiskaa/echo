@@ -123,6 +123,26 @@ extension Visit {
     redraw()
   }
 
+  /// Takes control for something the person asked Echo for by name while watching, as files to place or what was copied
+  /// to bring: only where they could take it by hand now, and never to be taken later. The control note says Echo took
+  /// it, and why, until they choose Watch or Control themselves; it is never given back by itself.
+  ///
+  /// - Parameter reason: What it is taken for.
+  /// - Returns: Whether the person controls the Mac now; true at once where they did already.
+  @discardableResult
+  package func takeControl(for reason: TakeReason) -> Bool {
+    guard current.chosen == .watching else {
+      return InputRoute.reaches(current)
+    }
+    set(.controlling)
+    guard state.mode == .controlling else {
+      return false
+    }
+    state.takenFor = reason
+    redraw()
+    return true
+  }
+
   /// Takes control, or gives it back, as Watch · Control shows it: one that shows watching takes control, and one
   /// that shows control coming back with a paused picture gives it back.
   package func toggleControl() {

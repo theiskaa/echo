@@ -25,6 +25,8 @@ package final class VisitFiles {
   let input: VisitInput
   /// Whether files are being dragged over the picture now.
   private(set) var dragging = false
+  // Whether files over the picture would take control as they are let go, as the last drag over it found.
+  private var dropTakes = false
   /// The first promised file's name, while an app still hands over the files dropped from it.
   private(set) var getting: String?
   /// The transfer under way, or how the last one ended, for a moment.
@@ -43,6 +45,7 @@ package final class VisitFiles {
     FilesShown(
       dragging: dragging,
       placed: place() != nil,
+      takes: dropTakes,
       getting: getting,
       transfer: transfer,
       fetch: fetch,
@@ -61,7 +64,8 @@ package final class VisitFiles {
   }
 
   private let takesDrops: () -> Bool
-  private let keepsSent: () -> Bool
+  private let takesOnDrop: () -> Bool
+  private let take: () -> (@MainActor @Sendable () -> Bool)?
   private let place: () -> DisplayPlace?
   private let aimed: (DisplayPlace) -> Bool
   private let changed: () -> Void
@@ -82,8 +86,10 @@ package final class VisitFiles {
   ///
   /// - Parameters:
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
-  ///   - keepsSent: Whether files sent from a picker are asked to be kept rather than placed, as the person chose now;
-  ///     not unless said.
+  ///   - takesOnDrop: Whether files let go on the picture while it takes none take control first, so it does; not
+  ///     unless said.
+  ///   - take: Takes control for files let go so: whether control was taken, and what they go under only while it
+  ///     holds, as the same visit controlled without a break since; nil where it wasn't.
   ///   - place: Where a place on the picture lands now; nil while the display asked for isn't shown, when nothing
   ///     dropped is taken.
   ///   - aimed: Whether what was let go at a place still lands there: false once another display was chosen.
@@ -93,7 +99,8 @@ package final class VisitFiles {
   ///   - changed: Called whenever what the window shows of them changed.
   init(
     takesDrops: @escaping () -> Bool,
-    keepsSent: @escaping () -> Bool = { false },
+    takesOnDrop: @escaping () -> Bool = { false },
+    take: @escaping () -> (@MainActor @Sendable () -> Bool)? = { nil },
     place: @escaping () -> DisplayPlace?,
     aimed: @escaping (DisplayPlace) -> Bool,
     bringing: Bringing,
@@ -107,7 +114,8 @@ package final class VisitFiles {
     folder = bringing.folder
     self.input = input(transfers, fetches)
     self.takesDrops = takesDrops
-    self.keepsSent = keepsSent
+    self.takesOnDrop = takesOnDrop
+    self.take = take
     self.place = place
     self.aimed = aimed
     self.changed = changed
@@ -145,23 +153,29 @@ package final class VisitFiles {
 
   /// Files dragged over the picture light its edge while they would go there, and the note says so or why not. While
   /// something covers the picture, nothing dragged there is the picture's; while the display asked for isn't yet
-  /// shown, they wouldn't go.
+  /// shown, they wouldn't go. While the picture takes no files but letting go would take control, they would.
   ///
   /// - Parameter over: Whether files are over the picture.
   /// - Returns: Whether they would go there if let go now.
   @discardableResult
   package func drag(over: Bool) -> Bool {
     let over = over && !covered
-    if dragging != over {
+    // Whether letting go takes control is asked afresh with each move over the picture, so the edge and its words
+    // follow a switch to Watch or Control made while files are over it.
+    let takes = over && !takesDrops() && takesOnDrop()
+    if dragging != over || dropTakes != takes {
       dragging = over
+      dropTakes = takes
       changed()
     }
-    return over && takesDrops() && place() != nil
+    return over && (takesDrops() || takes) && place() != nil
   }
 
   /// Files let go on the picture go to the other Mac, only while it takes them and shows the display they were let go
   /// on: promised ones once the app that promised them hands them over, and only if that is still so then; and any
-  /// only if it is still so as their turn comes behind others.
+  /// only if it is still so as their turn comes behind others. Let go where the picture takes none but letting go
+  /// takes control, control is taken first, and they go only while it holds, unbroken; where it couldn't be taken,
+  /// nothing goes and the card says so.
   ///
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
@@ -170,8 +184,8 @@ package final class VisitFiles {
   ///     still lands there. Nil for where it lands now.
   ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
   ///     asked as they are let go and again once handed over.
-  ///   - sent: Whether they were sent from a picker rather than dropped on the picture, so go as the person chose sent
-  ///     files go; not unless said.
+  ///   - sent: Whether they were sent from a picker rather than dropped on the picture, which never takes control by
+  ///     itself; not unless said.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
   package func drop(
     x: UInt16,
@@ -181,21 +195,61 @@ package final class VisitFiles {
     sent: Bool = false,
     read: () -> Dropped?
   ) {
+    let takes = !sent && !covered && !takesDrops() && takesOnDrop() && place() != nil
     drag(over: false)
+    var holds = holds
+    if takes {
+      guard let taken = take() else {
+        refuse(.notControlled)
+        return
+      }
+      holds = { [holds] in holds() && taken() }
+    }
     guard !covered, takesDrops(), holds(), let aimed = landing(opened) else {
       return
     }
-    let kept = sent && keepsSent()
     switch read() {
     case .files(let files):
-      var drop = FileDrop(files: files, x: x, y: y)
-      drop.kept = kept
-      transfers.add(placed(drop, at: aimed, holds: holds))
+      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: holds))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds, kept: kept)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
     case nil:
       break
     }
+  }
+
+  /// Files picked to be saved in the other Mac's Downloads, in Echo: they go watching or controlling, at no place and
+  /// never placed (``FileDrop/placesNever``), so no display chosen since stops them; promised ones once the app that
+  /// promised them hands them over. They go only while what they were sent for holds, asked now and once handed over.
+  ///
+  /// - Parameters:
+  ///   - dropped: What was picked.
+  ///   - holds: Whether what they were sent for still holds, as the visit the picker was opened over.
+  package func send(_ dropped: Dropped, holds: @escaping @MainActor @Sendable () -> Bool) {
+    guard holds() else {
+      return
+    }
+    switch dropped {
+    case .files(let files):
+      var drop = FileDrop(files: files, x: .zero, y: .zero)
+      drop.kept = true
+      drop.placesNever = true
+      drop.holds = holds
+      transfers.add(drop)
+    case .promised(let name, let count, let handOver):
+      receive(name, count: count, handOver, x: .zero, y: .zero, at: nil, holds: holds)
+    }
+  }
+
+  /// Files that won't go say so on the card at once, as a transfer's end does, until it has been seen: as Echo didn't
+  /// control the Mac as they were to be placed, the display they were aimed at went, or a picker failed.
+  ///
+  /// - Parameters:
+  ///   - end: Why they won't go.
+  ///   - name: The files' name, where the card names them.
+  ///   - count: How many there are, where the card counts them.
+  package func refuse(_ end: FileEnd, name: String = "", count: Int = 0) {
+    transferred(TransferReport(name: name, count: count, stage: .ended(end)))
   }
 
   // Where a drop lands: where it was aimed, only while it still lands there; one aimed nowhere, where the picture lands
@@ -257,16 +311,16 @@ package final class VisitFiles {
   // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
   // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
   // once. Handed over once another display came on screen, they never go, and say so at once; once it comes on screen
-  // later, they never go as their turn comes (``FileDrop/placed``).
+  // later, they never go as their turn comes (``FileDrop/placed``). Aimed nowhere, they are saved, never placed, and
+  // only what they were sent for must still hold.
   private func receive(
     _ name: String,
     count: Int,
     _ handOver: @escaping () async -> HandedOver?,
     x: UInt16,
     y: UInt16,
-    at aimed: DisplayPlace,
-    holds: @escaping @MainActor @Sendable () -> Bool,
-    kept: Bool
+    at aimed: DisplayPlace?,
+    holds: @escaping @MainActor @Sendable () -> Bool
   ) {
     getting = name
     changed()
@@ -284,12 +338,12 @@ package final class VisitFiles {
         self.transferred(TransferReport(name: name, count: count, stage: .ended(.failed(.couldntRead))))
         return
       }
-      guard !self.covered, self.takesDrops(), holds() else {
+      guard aimed == nil || !self.covered && self.takesDrops(), holds() else {
         try? FileManager.default.removeItem(at: received.folder)
         self.changed()
         return
       }
-      guard self.aimed(aimed) else {
+      guard aimed.map(self.aimed) ?? true else {
         try? FileManager.default.removeItem(at: received.folder)
         self.transferred(TransferReport(name: name, count: count, stage: .ended(.displayChanged)))
         return
@@ -297,8 +351,14 @@ package final class VisitFiles {
       var drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
         try? FileManager.default.removeItem(at: received.folder)
       }
-      drop.kept = kept
-      self.transfers.add(self.placed(drop, at: aimed, holds: holds))
+      if let aimed {
+        drop = self.placed(drop, at: aimed, holds: holds)
+      } else {
+        drop.kept = true
+        drop.placesNever = true
+        drop.holds = holds
+      }
+      self.transfers.add(drop)
       self.changed()
     }
   }

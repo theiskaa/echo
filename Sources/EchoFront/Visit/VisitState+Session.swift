@@ -116,6 +116,7 @@ extension VisitState {
       switches += 1
     }
     mode = next
+    takenFor = nil
     if next == .controlling {
       tookControl = true
       if leaving != opened?.serial {

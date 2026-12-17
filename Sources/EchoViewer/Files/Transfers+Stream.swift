@@ -7,7 +7,7 @@ import Synchronization
 extension Transfers {
   // Walks what was dropped and sends it from the start: how it ended and, once the other Mac was offered it, what a
   // later stream takes it up with. What the person asked to be kept goes so only to a Mac that keeps it, at no place;
-  // otherwise as it would without the ask.
+  // otherwise as it would without the ask, but what is never to be placed doesn't go at all.
   func transfer(
     _ drop: FileDrop,
     _ shown: inout TransferReport,
@@ -29,7 +29,11 @@ extension Transfers {
     guard !isCancelled else {
       return (.failed(.cancelled), nil)
     }
-    let kept = drop.kept && queue.withLock { $0.keeps } == true
+    let keeps = queue.withLock { $0.keeps } == true
+    guard keeps || !drop.placesNever else {
+      return (.notKept, nil)
+    }
+    let kept = (drop.kept || drop.placesNever) && keeps
     guard
       let offer = FileOffer(
         purpose: kept ? .kept : drop.purpose,
@@ -178,7 +182,7 @@ extension Transfers {
   ) async -> Bool {
     switch end {
     case .cut, .unanswered, .dropped, .notOpened: await link.ends(within: linkEnding, pause: pause)
-    case .landed, .refused, .failed, .displayChanged: link.hasEnded
+    case .landed, .refused, .failed, .displayChanged, .notKept, .notControlled: link.hasEnded
     }
   }
 

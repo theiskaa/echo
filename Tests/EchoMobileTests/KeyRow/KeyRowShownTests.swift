@@ -65,6 +65,17 @@ struct KeyRowShownTests {
     #expect(shown(nil, keys: .always, keyboardUp: true, last: .touch) == .hidden)
   }
 
+  @Test("over a trackpad while watching it stands dimmed as the person watches, whether or not input would go")
+  func watchingOverThePad() {
+    let watching = ViewerChromeState.studio(.watching)
+    for sending in [false, true] {
+      let shown = KeyRowShown.of(watching, covered: false, keys: .always, helps: true, sending: sending, deck: true)
+      #expect(shown == .watching)
+    }
+    #expect(KeyRowShown.of(watching, covered: false, keys: .never, helps: true, sending: false, deck: true) == .hidden)
+    #expect(KeyRowShown.of(controlling, covered: false, keys: .always, helps: true, sending: true, deck: true) == .live)
+  }
+
   @Test("while input doesn't go to the Mac, as the window isn't key, it shows dimmed with its keys disabled")
   func notSending() {
     #expect(shown(controlling, keys: .always, sending: false) == .dimmed)

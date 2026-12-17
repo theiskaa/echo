@@ -131,13 +131,19 @@ struct KeyRowKeyFace: View {
     return ZStack {
       KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
-        .opacity(cap.quiet ? KeyRowLayout.quiet : 1)
+        // Quiet by its ink: on the row's glass the face's own opacity doesn't show.
+        .foregroundStyle(quietInk)
       Capsule()
         .fill(Palette.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
         .offset(y: ink.height / 2 + KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height / 2 - lift)
         .opacity(locked ? 1 : 0)
     }
+  }
+
+  // A quiet face's ink, faded; any other's, as the fill sets it.
+  private var quietInk: AnyShapeStyle {
+    cap.quiet ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
   }
 
   // The most a word takes across: the key's circle inside its inset.

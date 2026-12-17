@@ -280,8 +280,9 @@ public actor Transfers {
     case .sendAgain:
       job.cut = nil
       job.restarts += 1
-      // Sent afresh, a drop is offered at its place only once the display the session shows is known.
-      guard job.drop.purpose != .dropped || queue.withLock({ $0.mayOffer }) else {
+      // Sent afresh, a drop is offered at its place only once the display the session shows is known, and one to be
+      // kept only once the session knows whether the other Mac keeps it.
+      guard queue.withLock({ $0.mayOfferAfresh(job) }) else {
         keep(job, &shown)
         return
       }

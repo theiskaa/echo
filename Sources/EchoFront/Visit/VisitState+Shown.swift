@@ -120,6 +120,7 @@ extension VisitState {
         onStage: onStage,
         pulse: pulse,
         switches: switches,
+        takenFor: mode == .controlling ? takenFor : nil,
         typed: opened.typed,
         scanned: opened.scanned,
         icon: icon

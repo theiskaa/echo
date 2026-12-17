@@ -7,6 +7,9 @@ struct FilesShown: Equatable {
   var dragging = false
   /// Whether the display asked for is shown, so files let go on the picture land where they were let go.
   var placed = true
+  /// Whether files let go on the picture while input doesn't reach the Mac take control first, where the device does
+  /// that and the person could take it now.
+  var takes = false
   /// The first promised file's name while an app still hands them over.
   var getting: String?
   /// The transfer under way, or how the last one ended while that shows.

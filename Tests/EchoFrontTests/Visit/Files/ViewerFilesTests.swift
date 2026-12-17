@@ -87,6 +87,15 @@ struct ViewerFilesTests {
     #expect(shown.note == ViewerWords.takeControlToDrop)
   }
 
+  @Test("a drag while watching, where letting go takes control first, lights the edge and says it takes control")
+  func dragTakesWhileWatching() {
+    var files = FilesShown(dragging: true)
+    files.takes = true
+    let shown = ViewerPresenter.files(chrome(.watching), files, control: .allowed, here: .iPad)
+    #expect(shown.dropping)
+    #expect(shown.note == ViewerWords.dropToTake("work"))
+  }
+
   @Test("a drag over a picture being controlled, while another display is asked for, lights no edge and says nothing")
   func dragWhileSwitching() {
     var files = FilesShown(dragging: true)

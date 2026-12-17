@@ -64,8 +64,8 @@ package final class SharedPreferences {
     didSet { store.keep(zooms, forKey: Key.zooms) }
   }
 
-  /// Where files sent from a picker or pasted go on every Mac, as the person chose: placed where they work until they
-  /// choose to save them.
+  /// Where files sent from a picker or pasted go on every Mac, as the person chose: saved in the Mac's Downloads, in
+  /// Echo, until they choose to place them where they work.
   package var sentFiles: SentFiles {
     didSet { store.set(sentFiles.rawValue, forKey: Key.sentFiles) }
   }
@@ -85,10 +85,10 @@ package final class SharedPreferences {
     zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = store.kept(forKey: Key.zooms) ?? [:]
-    // A choice this build doesn't know places, as before the choice.
+    // With no choice made, or one this build doesn't know, files are saved: a choice made already is kept.
     sentFiles =
       store.string(forKey: Key.sentFiles)
-      .flatMap(SentFiles.init(rawValue:)) ?? .place
+      .flatMap(SentFiles.init(rawValue:)) ?? .save
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)

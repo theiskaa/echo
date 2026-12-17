@@ -25,10 +25,15 @@ extension ViewerPresenter {
     var state = chrome
     if files.dragging, state.hasPicture, state.message == nil {
       // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act; while
-      // another display is on its way, they wait for it, and the note says nothing of control.
+      // another display is on its way, they wait for it, and the note says nothing of control. Where letting go takes
+      // control first, they go too, and the note says so.
       let reaches = InputRoute.reaches(chrome)
-      state.dropping = reaches && files.placed
-      state.note = state.dropping ? ViewerWords.dropHere(chrome.name) : reaches ? nil : refusal(chrome.name, control)
+      let takes = !reaches && files.takes
+      state.dropping = (reaches || takes) && files.placed
+      state.note =
+        state.dropping
+        ? takes ? ViewerWords.dropToTake(chrome.name) : ViewerWords.dropHere(chrome.name)
+        : reaches ? nil : refusal(chrome.name, control)
     }
     guard state.message == nil else {
       return state
@@ -184,6 +189,10 @@ extension ViewerPresenter {
       return problem(ViewerWords.notOpened(name, file))
     case .displayChanged:
       return problem(ViewerWords.displayChanged(file))
+    case .notKept:
+      return problem(ViewerWords.notKept(name))
+    case .notControlled:
+      return problem(ViewerWords.notControlled(name))
     }
   }
 

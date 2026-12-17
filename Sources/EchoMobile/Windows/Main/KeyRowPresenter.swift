@@ -26,6 +26,21 @@ nonisolated enum KeyRowPresenter {
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
 
+  /// The tip when a key of the dimmed row is tapped while watching: keys go once control is taken, with Take Control,
+  /// which only the person's own tap of it takes, and which isn't there while the link is tried again.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac's name.
+  ///   - canTake: Whether control can be taken now.
+  /// - Returns: The tip.
+  static func watchingTip(mac: String, canTake: Bool) -> KeyRowTip {
+    KeyRowTip(
+      words: KeyRowWords.keysGoOnceTaken(mac),
+      open: canTake ? MenuBarWords.takeControl : nil,
+      action: .takeControl
+    )
+  }
+
   /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
   ///
   /// - Parameters:

@@ -28,6 +28,8 @@ final class StageKeys {
     case toggle
     /// The palette's key while controlling went down: the command palette is to open.
     case palette
+    /// ⌘V while watching, which goes on to the system as every press then does, but pastes nothing on the Mac.
+    case watchingPaste
   }
 
   private let choice: () -> KeyboardChoice
@@ -263,7 +265,7 @@ final class StageKeys {
       return .toggle
     }
     guard isControlling else {
-      return .passOn
+      return MenuKeys.isPaste(read.character, read.modifiers) ? .watchingPaste : .passOn
     }
     if palette.matches(read.code, modifiers) {
       return openPalette(read.code)

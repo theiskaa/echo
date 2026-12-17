@@ -74,6 +74,9 @@ struct VisitState {
   private(set) var pulse = 0
   /// Bumped each time the person's own choice switches between watching and controlling.
   var switches = 0
+  /// What Echo took control for, as the person asked for it by name while watching, until they choose Watch or
+  /// Control themselves or the visit ends.
+  var takenFor: TakeReason?
   /// The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
   /// stops trying.
   var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
@@ -357,6 +360,7 @@ struct VisitState {
     paused = nil
     phase = .ended(ending)
     mode = .watching
+    takenFor = nil
     first = nil
   }
 
@@ -392,6 +396,7 @@ struct VisitState {
     pairAgainFailed = nil
     paused = nil
     mode = .watching
+    takenFor = nil
     tookControl = false
   }
 

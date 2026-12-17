@@ -6,7 +6,8 @@ import SwiftUI
 /// with no give (``Motion/rowMorph``), so the glass never swings past the edges the two share, as its words fade into
 /// the keys; giving control back turns the cards into the bar again. A spring takes over from wherever the last switch
 /// stood, so a switch back halfway turns round without a jump. Both are the row's height, so the picture's room above
-/// them never changes with the switch. With Reduce Motion the two only fade.
+/// them never changes with the switch. With Reduce Motion the two only fade. Actions on the bar opens the command
+/// palette as Actions on the row does.
 struct KeyRowSlot<Strip: View>: View {
   /// The keys row, while it shows.
   let keys: KeyRowState?
@@ -23,7 +24,7 @@ struct KeyRowSlot<Strip: View>: View {
   var body: some View {
     GlassEffectContainer(spacing: KeyRowLayout.glassReach) {
       if let watching {
-        WatchingBar(bar: watching, take: take)
+        WatchingBar(bar: watching, take: take) { send(.activate(.palette)) }
           .transition(swap)
       } else if let keys {
         KeyRow(state: keys, send: send, strip: strip)

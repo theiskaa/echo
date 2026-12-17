@@ -99,22 +99,6 @@ package enum PaletteWords {
     localized: "Open a Mac to send files or photos",
     comment: "Command palette: under Files, once, why none of its rows can run with no Mac open"
   )
-  package static let takeToUseFiles = String(
-    localized: "Take control to send or bring files",
-    comment: "Command palette: under Files, once, why none of its rows can run while watching"
-  )
-  package static let takeToSendFiles = String(
-    localized: "Take control to send files",
-    comment: "Command palette: why Send Files… can't run while watching"
-  )
-  package static let takeToSendPhotos = String(
-    localized: "Take control to send photos",
-    comment: "Command palette: why Send Photos… can't run while watching"
-  )
-  package static let takeToBring = String(
-    localized: "Take control to bring what was copied",
-    comment: "Command palette: why Bring What … Copied can't run while watching"
-  )
 
   package static func lettingIn(_ name: String) -> String {
     String(

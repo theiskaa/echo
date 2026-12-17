@@ -5,9 +5,10 @@ import SwiftUI
 /// a menu of the bar's controls and the window's items; Watch · Control and the way to point side by side in one
 /// capsule; and the keys (``KeyRail``), the joystick and the keyboard's key at the foot under the thumb. While the
 /// person watches a Mac they may control it goes quiet: the ways out, the name, and at the thumb, where the keys will
-/// stand, Take Control, round, with its words under it, as the watching bar is in the keys row's place under a picture
-/// held upright (``WatchingBar``), so nothing stands over the Mac's picture. While Echo's keyboard is up, the keys
-/// leave it for the row on the keyboard, and it keeps its top.
+/// stand, Take Control, round, with its words under it, and Actions above it where the row holds it, as the watching
+/// bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's
+/// picture; while the link is tried again Take Control fades out in place and Actions stays. While Echo's keyboard is
+/// up, the keys leave it for the row on the keyboard, and it keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the name's menu and the way to point.
@@ -130,8 +131,33 @@ struct StageRail: View {
     .dynamicTypeSize(...RailLayout.largestText)
   }
 
-  // Take Control under the thumb, round, with its words under it.
+  // Actions where the row holds it, and Take Control under the thumb, round, with its words under it.
   private func watchingFoot(_ watching: WatchingBarState) -> some View {
+    VStack(spacing: WatchingBarLayout.railGap) {
+      if let actions = watching.actions {
+        Button {
+          send(.openPalette(typing: false))
+        } label: {
+          Image(systemName: KeyRowSymbols.palette)
+            .font(Typography.pageButton)
+        }
+        .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
+        .help(actions)
+        .accessibilityLabel(actions)
+        .accessibilityShowsLargeContentViewer {
+          Label(actions, systemImage: KeyRowSymbols.palette)
+        }
+      }
+      take(watching)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.bottom, RailLayout.inset)
+    .dynamicTypeSize(...RailLayout.largestText)
+    .animation(Motion.strong(Motion.crossFade), value: watching.reconnecting)
+  }
+
+  // Take Control, round, with its words under it, faded out in place while the link is tried again.
+  private func take(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
       Button {
         send(.main(.viewer(.control)))
@@ -147,9 +173,9 @@ struct StageRail: View {
         .minimumScaleFactor(WatchingBarLayout.leastScale)
         .accessibilityHidden(true)
     }
-    .frame(maxWidth: .infinity)
-    .padding(.bottom, RailLayout.inset)
-    .dynamicTypeSize(...RailLayout.largestText)
+    .opacity(watching.reconnecting ? 0 : 1)
+    .disabled(watching.reconnecting)
+    .accessibilityHidden(watching.reconnecting)
   }
 
   private static let backSymbol = "chevron.backward"

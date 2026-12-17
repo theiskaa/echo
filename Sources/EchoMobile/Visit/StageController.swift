@@ -45,6 +45,9 @@ final class StageController {
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
   @ObservationIgnored private var wasUnderWay = false
+  // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
+  // and not again as a reconnect hides and brings back why.
+  @ObservationIgnored private var taken: (serial: Int, switches: Int)?
   /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
   /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
   /// as another begins; nil while none is under way.
@@ -194,6 +197,17 @@ final class StageController {
         visit?.watchingInput()
         pane?.replayHint()
       },
+      watchingPaste: { [weak visit] in
+        // ⌘V while watching pastes nothing: the note says how it would, and Take Control bounces.
+        guard let visit, let name = visit.shown?.chrome.name else {
+          return
+        }
+        visit.watchingInput()
+        let note = MobileWords.takeToPaste(name)
+        visit.say(note)
+        AccessibilityNotification.Announcement(note)
+          .post()
+      },
       uncover: uncover,
       cutOff: { [weak visit, weak pane] cut, modifiers in
         let mac = visit?.shown?.chrome.name ?? ""
@@ -215,6 +229,8 @@ final class StageController {
     } apply: { [weak self] shown in
       self?.visitMoved()
       self?.feel(shown)
+      self?.noteTaken(shown)
+      self?.settleWatchingTip(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
     follow { [weak self] in
@@ -351,8 +367,14 @@ final class StageController {
     case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
       // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
       pasteFromRow()
-    case .openSystemSettings:
+    case .openSystemSettings, .takeControl:
       pane.hideRowTip()
+    case .watchingPress:
+      // A key of the row dimmed as the person watches sends nothing, and never takes control by itself: the tip says
+      // how its keys go, with Take Control.
+      let chrome = visit.shown?.chrome
+      let canTake = chrome.map { $0.hasPicture && $0.canControl } ?? false
+      pane.showRowTip(KeyRowPresenter.watchingTip(mac: chrome?.name ?? "", canTake: canTake))
     case .pasteMacCopy:
       pane.hideRowTip()
       pane.input.pasteMacCopy()
@@ -608,6 +630,35 @@ final class StageController {
       saving.follow()
     }
     wasUnderWay = underWay
+  }
+
+  // Echo took control for something the person asked for while they watched: the note says why, and VoiceOver
+  // speaks it, each time.
+  private func noteTaken(_ shown: VisitShown?) {
+    guard let shown, let reason = shown.takenFor else {
+      return
+    }
+    guard taken?.serial != shown.serial || taken?.switches != shown.switches else {
+      return
+    }
+    taken = (shown.serial, shown.switches)
+    let name = shown.chrome.name
+    pane.showNote()
+    AccessibilityNotification.Announcement(ViewerWords.tookControl(name, for: reason))
+      .post()
+  }
+
+  // The tip that says the row's keys go once control is taken goes once that no longer holds, as control began by
+  // whatever path, or its Take Control could no longer take it.
+  private func settleWatchingTip(_ shown: VisitShown?) {
+    guard let tip = pane.rowTip, tip.action == .takeControl else {
+      return
+    }
+    let chrome = shown?.chrome
+    let canTake = chrome.map { $0.hasPicture && $0.canControl } ?? false
+    if chrome?.chosen != .watching || tip.open != nil && !canTake {
+      pane.hideRowTip()
+    }
   }
 
   // The visit moved on: what of it is felt plays.

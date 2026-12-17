@@ -354,6 +354,8 @@ actor Offers {
     case .dropped: "dropped"
     case .notOpened: "not opened"
     case .displayChanged: "display changed"
+    case .notKept: "not kept"
+    case .notControlled: "not controlled"
     }
   }
 

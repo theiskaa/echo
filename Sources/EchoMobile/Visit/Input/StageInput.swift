@@ -378,6 +378,10 @@ final class StageInput {
     if outcome == .palette {
       events.palette()
     }
+    if outcome == .watchingPaste {
+      events.watchingPaste()
+      return true
+    }
     return outcome == .passOn
   }
 

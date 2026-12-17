@@ -51,7 +51,7 @@ struct SettledChromeTests {
     let over = { (chrome: ViewerChromeState, sending: Bool) in
       KeyRowShown.of(chrome, covered: false, keys: .always, helps: true, sending: sending, deck: true)
     }
-    #expect(over(watching, false) == .dimmed)
+    #expect(over(watching, false) == .watching)
     #expect(over(controlling, true) == .live)
     #expect(KeyRowShown.of(watching, covered: false, keys: .always, helps: true, sending: false) == .hidden)
   }

@@ -28,14 +28,16 @@ struct PalettePresenterTests {
     #expect(Self.row(.bringCopied, state)?.title == PaletteWords.bring("Studio"))
   }
 
-  @Test("while watching the file rows say to take control and Take Control itself runs")
+  @Test(
+    "while watching Send Files…, Send Photos… and Bring run, as Echo takes control for them, and so does Take Control"
+  )
   func watching() {
     let state = PalettePresenter.state(Self.facts(Self.visit(.watching)))
-    #expect(Self.reason(.sendFiles, state) == PaletteWords.takeToSendFiles)
-    #expect(Self.reason(.sendPhotos, state) == PaletteWords.takeToSendPhotos)
-    #expect(Self.reason(.bringCopied, state) == PaletteWords.takeToBring)
-    #expect(Self.row(.toggleControl, state)?.runs == true)
-    #expect(state.chosen == .toggleControl)
+    for action in Self.needsControl {
+      #expect(Self.row(action, state)?.runs == true)
+    }
+    #expect(Self.section(PaletteWords.files, state)?.reason == nil)
+    #expect(state.chosen == .sendFiles)
   }
 
   @Test("while locked, watch only or without Accessibility only the rows that need control are greyed, with why")
@@ -172,7 +174,7 @@ struct PalettePresenterTests {
 
   @Test("an action run lately that can't run now stays in its section rather than under Recent")
   func recentsThatCantRun() {
-    var facts = Self.facts(Self.visit(.watching))
+    var facts = Self.facts(Self.visit(.locked))
     facts.recents = [.sendFiles, .gestures]
     let state = PalettePresenter.state(facts)
     #expect(state.sections.first?.rows.map(\.action) == [.gestures])
@@ -193,8 +195,6 @@ struct PalettePresenterTests {
   func sectionReasons() {
     let home = PalettePresenter.state(Self.facts(nil))
     #expect(Self.section(PaletteWords.files, home)?.reason == PaletteWords.openToUseFiles)
-    let watching = PalettePresenter.state(Self.facts(Self.visit(.watching)))
-    #expect(Self.section(PaletteWords.files, watching)?.reason == PaletteWords.takeToUseFiles)
     let back = PalettePresenter.state(Self.facts(Self.visit(.reconnecting)))
     #expect(Self.section(PaletteWords.files, back)?.reason == PaletteWords.reconnects("Studio"))
     #expect(Self.section(PaletteWords.visit, back)?.reason == nil)

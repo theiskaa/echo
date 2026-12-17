@@ -348,6 +348,7 @@ final class MobileController {
           hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false,
           here: kind.here
         ),
+        actions: kind.here == .iPhone,
         picks: preferences.pointing
       )
     )
@@ -628,7 +629,14 @@ final class MobileController {
       if event == .openSystemSettings {
         openSettings()
       }
+      // As the person watches, a key sends nothing: a tap on one asks for the tip.
+      guard let event = rowShown == .watching ? KeyRowWatching.answer(event) : event else {
+        return
+      }
       stage?.keys(event)
+      if event == .takeControl {
+        send(.main(.viewer(.control)))
+      }
     case .strip(let event):
       stage?.strip(event)
     case .pictureRoom(let room):
@@ -1207,7 +1215,8 @@ final class MobileController {
     return KeyRowCapPresenter.state(
       pane.input.row,
       choice: preferences.keyRow,
-      isEnabled: shown == .live,
+      isEnabled: shown != .dimmed,
+      watching: shown == .watching ? KeyRowWords.takeToUse : nil,
       tip: pane.rowTip,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,

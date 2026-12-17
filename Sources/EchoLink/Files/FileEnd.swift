@@ -21,6 +21,11 @@ public enum FileEnd: Sendable, Equatable {
   /// Files dropped on the picture never went, as another of the other Mac's displays came on screen before their turn:
   /// the place they were let go at is no longer the one shown.
   case displayChanged
+  /// Files sent only to be kept never went, as the other Mac doesn't keep files sent so and would have placed them.
+  case notKept
+  /// Files to be placed never went, as Echo didn't control the other Mac as they were to go: control couldn't be taken
+  /// for them, or was given back meanwhile.
+  case notControlled
 
   /// Whether the other Mac took it and its stream ended before its last word, which a later stream may take up.
   public var mayBeTakenUp: Bool {

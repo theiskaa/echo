@@ -44,7 +44,7 @@ enum CutRule {
       return sessionEnding ? .keep(resuming: false) : .sendAgain
     case .dropped where sessionEnding, .notOpened where sessionEnding:
       return .keep(resuming: resuming)
-    case .landed, .refused, .failed, .dropped, .notOpened, .displayChanged, .unanswered:
+    case .landed, .refused, .failed, .dropped, .notOpened, .displayChanged, .unanswered, .notKept, .notControlled:
       return .end(end)
     }
   }
