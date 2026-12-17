@@ -37,6 +37,11 @@ extension EchoController {
   ///
   /// - Returns: Whether it closed, or when to ask again.
   func closeIfIdle() async -> IdleAnswer {
+    // A Stop still holds even with no sharing left to hold it, as after sharing failed: a new version would let its
+    // Mac straight back in.
+    if let left = stopLeft {
+      return .retry(after: left)
+    }
     let service = service
     let answer = await Self.close(
       idle: isIdle,
@@ -49,6 +54,13 @@ extension EchoController {
       sharedAsClosed = service != nil
     }
     return answer
+  }
+
+  /// How long the last Stop the person made still turns its Mac away, if it does.
+  var stopLeft: Duration? {
+    guard let stopEnds else { return nil }
+    let left = stopEnds.timeIntervalSince(now())
+    return left > 0 ? .seconds(left) : nil
   }
 
   /// An install commits: the person's sharing switch holds as it is until Echo quits or opens again, and what it stands

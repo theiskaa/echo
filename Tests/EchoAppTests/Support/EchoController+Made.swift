@@ -7,9 +7,14 @@ import Foundation
 @testable import EchoApp
 
 extension EchoController {
-  /// Echo without this Mac's key, over `preferences`: nothing is shared or opened, so only its own state moves.
-  static func keyless(_ preferences: Preferences) -> EchoController {
-    make(thisMac: .failure(.identityUnavailable), preferences: preferences)
+  /// Echo without this Mac's key, over `preferences`: nothing is shared or opened, so only its own state moves. Its
+  /// time and waits are the test's when given.
+  static func keyless(
+    _ preferences: Preferences,
+    now: @escaping () -> Date = { .now },
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) -> EchoController {
+    make(thisMac: .failure(.identityUnavailable), preferences: preferences, now: now, pause: pause)
   }
 
   /// Echo with a key and the paired Macs `store` keeps, over `preferences`.
@@ -22,7 +27,12 @@ extension EchoController {
     return make(thisMac: .success(thisMac), preferences: preferences)
   }
 
-  private static func make(thisMac: Result<ThisMac, LinkError>, preferences: Preferences) -> EchoController {
+  private static func make(
+    thisMac: Result<ThisMac, LinkError>,
+    preferences: Preferences,
+    now: @escaping () -> Date = { .now },
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) -> EchoController {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     return EchoController(
       thisMac: thisMac,
@@ -42,7 +52,9 @@ extension EchoController {
       folders: DropFolders(
         arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
         kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
-      )
+      ),
+      now: now,
+      pause: pause
     )
   }
 }

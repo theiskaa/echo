@@ -164,6 +164,41 @@ struct EchoControllerTests {
     #expect(echo.handOver() == HandoffSharing(chosen: false, serving: false))
   }
 
+  @Test("an update waits out a Stop the person made, even once the sharing that held it has gone")
+  func updateWaitsOutStop() async throws {
+    var clock = Date(timeIntervalSinceReferenceDate: 0)
+    let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory()), now: { clock })
+    try await stop(echo)
+    clock += 125
+    #expect(await echo.closeIfIdle() == .retry(after: .seconds(25)))
+    clock += 5
+    #expect(await echo.closeIfIdle() == .retry(after: .seconds(20)))
+    clock += 20
+    #expect(await echo.closeIfIdle() == .closed)
+  }
+
+  @Test("sharing that starts again while a Stop still holds waits for it to end first", .timeLimit(.minutes(1)))
+  func restartWaitsOutStop() async throws {
+    let clock = Date(timeIntervalSinceReferenceDate: 0)
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shareThisMac = true
+    let echo = EchoController.keyless(preferences, now: { clock }, pause: { try await pauses.pause($0) })
+    try await stop(echo)
+    echo.resumeSharing()
+    await pauses.asked(for: HostService.stopHolds)
+  }
+
+  // The person stops the Mac using this one, and its session ends.
+  private func stop(_ echo: EchoController) async throws {
+    var using = HostState()
+    using.viewer = "Studio"
+    await echo.heard(using)
+    echo.send(.endSession)
+    await echo.heard(HostState())
+  }
+
   @Test("as an install commits the sharing switch holds as it was, and comes back as Echo opens again")
   func handOverHolds() throws {
     let preferences = Preferences(PreferenceStore.inMemory())

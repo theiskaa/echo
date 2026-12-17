@@ -55,6 +55,8 @@ final class EchoController {
   var handingOver = false
   /// Whether this Mac was shared as Echo last closed for an update.
   var sharedAsClosed = false
+  /// When the last Stop the person made ends turning its Mac away: kept here, as sharing that fails forgets it.
+  private(set) var stopEnds: Date?
 
   /// Whether Echo is closed to sessions: reopening, or closed for an update.
   var isClosed: Bool {
@@ -200,6 +202,9 @@ final class EchoController {
     case .decline(let id):
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
+      if host.viewer != nil {
+        stopEnds = now() + TimeInterval(HostService.stopHolds.components.seconds)
+      }
       tell { await $0.stopSession() }
     case .stopSound:
       // The Mac shown as hearing now, so a click that lands after another came in stops nothing.
@@ -311,8 +316,13 @@ final class EchoController {
   // Sharing that couldn't listen is started again while the person's choice is on: soon, then less often, so a port
   // held a while or a network that came back is shared again without a click.
   private func startSharingLater() {
-    let wait = ShareAgain.wait(after: shareAgainTries)
+    let wait = max(ShareAgain.wait(after: shareAgainTries), stopLeft ?? .zero)
     shareAgainTries += 1
+    startSharing(after: wait)
+  }
+
+  // Starts sharing after `wait`, while the person's choice is still on and Echo open.
+  private func startSharing(after wait: Duration) {
     let pause = pause
     shareAgain?.cancel()
     // Unstructured: the wait runs on its own; turning sharing off or on cancels it.
@@ -346,10 +356,14 @@ final class EchoController {
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
   func resumeSharing() {
-    if preferences.shareThisMac {
-      startSharing()
-    } else {
+    if !preferences.shareThisMac {
       sharing = false
+    } else if service == nil, let left = stopLeft {
+      // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.
+      sharing = thisMac != nil
+      startSharing(after: left)
+    } else {
+      startSharing()
     }
   }
 
