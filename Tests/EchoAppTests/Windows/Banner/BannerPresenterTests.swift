@@ -110,6 +110,49 @@ struct BannerPresenterTests {
     #expect(seenOn?.fix?.action == nil)
   }
 
+  @Test("the banner says the Mac can't see, else that it only watches, else what it last dropped, else what it does")
+  func words() {
+    let since = Date(timeIntervalSinceReferenceDate: 0)
+    let time = since.formatted(date: .omitted, time: .shortened)
+    let dropped = Transferred(name: "report.pdf", count: 1, way: .arrived, number: 1)
+    let screenRecording = "Echo needs Screen Recording to share it."
+    let accessibility = "To let it control this Mac, turn on Accessibility for Echo."
+    let cases: [(HostState, MacLooks, String, String, String?, Int)] = [
+      (.using(controls: false), MacLooks(), "work is connected", "Watching this Mac · since \(time)", nil, 0),
+      (.using(controls: true), MacLooks(), "work is connected", "Controlling this Mac · since \(time)", nil, 0),
+      (
+        .using(controls: true, noControl: true, transferred: dropped), MacLooks(), "work is connected",
+        "Watching only · since \(time)", accessibility, 0
+      ),
+      (
+        .using(controls: false, noControl: true), MacLooks(), "work is connected", "Watching this Mac · since \(time)",
+        nil, 0
+      ),
+      (
+        .using(controls: false, noPicture: true), MacLooks(), "work can't see this screen", "Connected · since \(time)",
+        screenRecording, 0
+      ),
+      (
+        .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
+        "Desk can't see this screen", "Connected · since \(time)", screenRecording, 0
+      ),
+      (
+        .using(controls: true, hears: true, transferred: dropped), HostState.renamed, "Desk is connected",
+        "report.pdf arrived", nil, 1
+      ),
+      (
+        .using(controls: false, transferred: dropped), MacLooks(), "work is connected", "report.pdf arrived", nil, 1
+      ),
+    ]
+    for (host, looks, title, detail, fix, transfer) in cases {
+      let banner = BannerPresenter.banner(host, since: since, looks: looks)
+      #expect(banner?.title == title)
+      #expect(banner?.detail == detail)
+      #expect(banner?.fix?.line == fix)
+      #expect(banner?.transfer == transfer)
+    }
+  }
+
   @Test("a Mac only allowed to watch gets no fix line")
   func watchOnlyNoFix() {
     var host = HostState()
