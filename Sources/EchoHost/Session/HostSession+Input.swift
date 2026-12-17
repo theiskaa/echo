@@ -122,7 +122,17 @@ extension HostSession {
       let goes: @Sendable () -> Bool = { gate.goes(.offers, since: stops) }
       // Offers made while the copy is read or walked, as a drag, are newer than it: they stay, and it isn't offered.
       let before = await offers.issued
-      guard goes(), let copy = await posting.copied(), goes() else {
+      guard goes() else {
+        Log.sharing.notice("The copy here wasn't read at the let go: control or the screen stopped it")
+        continue
+      }
+      guard let copy = await posting.copied() else {
+        Log.sharing.info("Nothing new was copied here by the let go")
+        continue
+      }
+      Log.sharing.notice("The copy here changed: \(copy.logged, privacy: .public)")
+      guard goes() else {
+        Log.sharing.notice("The copy here wasn't sent: control or the screen stopped it as it was read")
         continue
       }
       // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
@@ -133,25 +143,31 @@ extension HostSession {
       case .text(let text):
         // Asked just before it goes; the offers it takes the place of are withdrawn only once it went.
         guard stands() else {
+          Log.sharing.notice("The copied text wasn't sent: control or the screen stopped it")
           continue
         }
         try await link.control.send(.clipboard(text))
+        Log.sharing.notice("The copied text was sent")
         await offers.withdraw(through: before)
       case .notAllowed where !saidNotAllowed:
         saidNotAllowed = true
+        Log.sharing.notice("The copy here wasn't read: Echo isn't set to Allow in Paste from Other Apps")
         try await say(.clipboardNotAllowed)
       case .files, .picture:
         guard stands() else {
+          Log.files.notice("The copy here wasn't offered: control or the screen stopped it")
           continue
         }
         // The offer standing stays fetchable through the walk, which may be long, until this one takes its place.
         let looked = Offered.look(at: copy, files: files.source)
         guard case .offered(let offered) = looked else {
+          let why = looked.isUnreadable ? "files that can't all be read, or too many" : "a picture too big to hold"
+          Log.files.notice("The copy here failed to be offered: \(why, privacy: .public)")
           // Nothing to offer: the offer before it is withdrawn all the same, as it is no longer what was copied.
           if stands() {
             await offers.withdraw(through: before)
           }
-          if case .unreadable = looked, !saidUnreadable {
+          if looked.isUnreadable, !saidUnreadable {
             saidUnreadable = true
             try await say(.filesUnreadable)
           }
@@ -160,9 +176,17 @@ extension HostSession {
         // Asked again after the walk, a last time as it stands in the place of the offer before it: an offer names
         // what was copied.
         guard let message = await offers.stand(offered, since: before, while: stands) else {
+          Log.files.notice("The copy here wasn't offered: something newer stood, or control or the screen stopped it")
           continue
         }
         try await link.control.send(.filesOffered(message))
+        Log.files.notice(
+          """
+          The copy here was offered as \(message.id, privacy: .public): \
+          \(String(describing: message.purpose), privacy: .public), \(message.items, privacy: .public) items, \
+          \(message.bytes, privacy: .public) bytes
+          """
+        )
       case .notAllowed, .unusable:
         break
       }

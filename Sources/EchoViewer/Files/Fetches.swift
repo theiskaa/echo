@@ -102,6 +102,13 @@ public actor Fetches {
   public nonisolated func offer(_ offered: FilesOffered, from session: Session, writes: Bool) {
     let now = elapsed()
     let (choice, wake, stop, dropped) = queue.withLock { $0.offer(offered, from: session, writes: writes, at: now) }
+    Log.files.notice(
+      """
+      The other Mac offered its copy: \(String(describing: offered.purpose), privacy: .public), \
+      \(offered.items, privacy: .public) items, \(offered.bytes, privacy: .public) bytes; \
+      \(String(describing: choice), privacy: .public)
+      """
+    )
     dropped?.store.discard()
     stop?()
     switch choice {
