@@ -270,11 +270,11 @@
       shown.selected = section
       return SettingsState(
         sidebar: shown,
-        history: SettingsHistoryState(
-          back: "Back",
-          forward: "Forward",
-          canGoBack: section != .sharing,
-          canGoForward: false
+        steps: SettingsStepState(
+          previous: "Previous Section",
+          next: "Next Section",
+          hasPrevious: section != .sharing,
+          hasNext: section != .about
         ),
         sectionTitle: shown.sections
           .joined()
@@ -287,8 +287,7 @@
 
     static let settingsHome = settings(.sharing)
 
-    /// "sh" searched: Sharing by its name, and the rows on Picture and Keyboard whose names hold it, gone back from
-    /// Macs.
+    /// "sh" searched: Sharing by its name, and the rows on Picture and Keyboard whose names hold it.
     static var settingsSearched: SettingsState {
       var state = settings(.sharing)
       state.sidebar.search.query = "sh"
@@ -300,8 +299,6 @@
           SettingsSectionRow(section: .keyboard, title: "Keyboard", found: ["Send system shortcuts"]),
         ],
       ]
-      state.history.canGoBack = true
-      state.history.canGoForward = true
       return state
     }
 

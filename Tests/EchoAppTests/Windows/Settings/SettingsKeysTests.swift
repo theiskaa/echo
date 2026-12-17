@@ -11,7 +11,6 @@ struct SettingsKeysTests {
     _ keyCode: UInt16,
     _ characters: String? = nil,
     held: Modifiers = [],
-    from: SettingsSection = .sharing,
     typing: Bool = false,
     recording: Bool = false
   ) -> SettingsEvent? {
@@ -20,18 +19,15 @@ struct SettingsKeysTests {
       characters: characters,
       modifiers: held,
       typing: typing,
-      recording: recording,
-      from: from
+      recording: recording
     )
   }
 
-  @Test("↑ and ↓ turn to the section before or after, staying at either end, and leave other keys to the content")
+  @Test("↑ and ↓ turn to the previous and next section, as ⌘[ and ⌘] do, and leave other keys to the content")
   func arrows() {
-    #expect(event(KeyCode.down, from: .sharing) == .choose(.macs))
-    #expect(event(KeyCode.up, from: .macs) == .choose(.sharing))
-    #expect(event(KeyCode.up, from: .sharing) == .choose(.sharing))
-    #expect(event(KeyCode.down, from: .about) == .choose(.about))
-    #expect(event(KeyCode.tab, from: .macs) == nil)
+    #expect(event(KeyCode.up) == .previous)
+    #expect(event(KeyCode.down) == .next)
+    #expect(event(KeyCode.tab) == nil)
   }
 
   @Test("an arrow with a modifier, while a field takes the keys, or while a shortcut is being recorded, goes on")
@@ -46,8 +42,8 @@ struct SettingsKeysTests {
     let sections = SettingsPresenter.sections
     #expect(sections == [.sharing, .macs, .picture, .keyboard, .about])
     for (index, section) in sections.enumerated() {
-      #expect(event(0, "\(index + 1)", held: .command, from: .about) == .choose(section))
-      #expect(event(0, "\(index + 1)", held: .command, from: .about, typing: true) == .choose(section))
+      #expect(event(0, "\(index + 1)", held: .command) == .choose(section))
+      #expect(event(0, "\(index + 1)", held: .command, typing: true) == .choose(section))
     }
   }
 
@@ -62,10 +58,10 @@ struct SettingsKeysTests {
     #expect(event(0, "2") == nil)
   }
 
-  @Test("⌘[ and ⌘] go back and forward, and no Settings key answers while a shortcut is being recorded")
-  func backForwardAndRecording() {
-    #expect(event(0, "[", held: .command, typing: true) == .back)
-    #expect(event(0, "]", held: .command) == .forward)
+  @Test("⌘[ and ⌘] turn to the previous and next section, and nothing answers while a shortcut is being recorded")
+  func previousNextAndRecording() {
+    #expect(event(0, "[", held: .command, typing: true) == .previous)
+    #expect(event(0, "]", held: .command) == .next)
     #expect(event(0, "2", held: .command, recording: true) == nil)
     #expect(event(0, "[", held: .command, recording: true) == nil)
   }

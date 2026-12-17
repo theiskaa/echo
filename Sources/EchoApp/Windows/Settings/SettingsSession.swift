@@ -2,7 +2,7 @@ import CoreGraphics
 import EchoFront
 import EchoUI
 
-/// What Settings keeps of its own: the sections visited and the one shown, what is searched, the sidebar, where the
+/// What Settings keeps of its own: the section shown, what is searched, the sidebar, where the
 /// window buttons end, and this Mac's name and icon while they are changed here.
 struct SettingsSession: Equatable {
   /// What a change to Settings' own state leaves for the window to do.
@@ -13,8 +13,8 @@ struct SettingsSession: Equatable {
     var stopsRecording = false
   }
 
-  /// The sections visited, with the one shown.
-  var history = SettingsHistory(.sharing)
+  /// The section shown.
+  var section = SettingsSection.sharing
   /// What is typed in the sidebar's search; empty while nothing is searched.
   var query = ""
   /// Beside the page or hidden.
@@ -24,12 +24,17 @@ struct SettingsSession: Equatable {
   /// This Mac's name and icon while the person changes them here.
   var editing: MacEdit?
 
-  /// The section shown.
-  var section: SettingsSection {
-    history.shown
+  /// The section above the one shown in the sidebar; nil at the first.
+  var previous: SettingsSection? {
+    neighbour(-1)
   }
 
-  /// Turns to a section, as a visit back and forward pass through. Leaving the section shown ends what was under way
+  /// The section below the one shown in the sidebar; nil at the last.
+  var next: SettingsSection? {
+    neighbour(1)
+  }
+
+  /// Turns to a section, as the previous and next section do. Leaving the section shown ends what was under way
   /// in it: a name being changed is kept as it shows, as a click away from the editor does, and a shortcut being
   /// recorded is let go. The section shown turned to again changes nothing.
   ///
@@ -40,25 +45,20 @@ struct SettingsSession: Equatable {
       return Effects()
     }
     let effects = leave()
-    history.visit(section)
+    self.section = section
     return effects
   }
 
-  /// Goes back or forward a section, where there is one, leaving the one shown as turning does.
+  /// Turns to the section above or below the one shown in the sidebar, where there is one, leaving the one shown as
+  /// turning does. At the first or last section it changes nothing: it never wraps.
   ///
-  /// - Parameter back: Whether it goes back.
+  /// - Parameter next: Whether it goes to the section below.
   /// - Returns: What leaving the section shown leaves for the window.
-  mutating func step(back: Bool) -> Effects {
-    guard (back ? history.back : history.forward) != nil else {
+  mutating func step(next: Bool) -> Effects {
+    guard let section = next ? self.next : previous else {
       return Effects()
     }
-    let effects = leave()
-    if back {
-      history.goBack()
-    } else {
-      history.goForward()
-    }
-    return effects
+    return turn(to: section)
   }
 
   /// Hides the sidebar, or shows it.
@@ -83,5 +83,13 @@ struct SettingsSession: Equatable {
 
   private mutating func leave() -> Effects {
     Effects(keep: keepEdit().keep, stopsRecording: true)
+  }
+
+  private func neighbour(_ offset: Int) -> SettingsSection? {
+    let sections = SettingsPresenter.sections
+    guard let index = sections.firstIndex(of: section), sections.indices.contains(index + offset) else {
+      return nil
+    }
+    return sections[index + offset]
   }
 }

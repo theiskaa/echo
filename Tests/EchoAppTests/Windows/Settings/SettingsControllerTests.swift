@@ -18,14 +18,14 @@ struct SettingsControllerTests {
     settings = SettingsController.bare(handler)
   }
 
-  @Test("the section, back and forward, the search, the sidebar and this Mac's editor are Settings' own")
+  @Test("the section, the previous and next one, the search, the sidebar and this Mac's editor are Settings' own")
   func ownEvents() {
     let choices = preferences.values
     settings.send(.choose(.keyboard))
     #expect(settings.session.section == .keyboard)
-    settings.send(.back)
-    #expect(settings.session.section == .sharing)
-    settings.send(.forward)
+    settings.send(.previous)
+    #expect(settings.session.section == .picture)
+    settings.send(.next)
     #expect(settings.session.section == .keyboard)
     settings.send(.search("zoom"))
     #expect(settings.session.query == "zoom")

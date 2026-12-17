@@ -23,8 +23,9 @@ extension Palette {
       Color.accentColor
     #endif
   }()
-  /// The capsule back and forward stand in: white in light, as a toolbar's control; a faint wash in dark.
-  static let historyFace = adaptive(light: .white, dark: .white.withAlphaComponent(0.08))
+  /// The capsule the previous and next section's buttons stand in: white in light, as a toolbar's control; a faint
+  /// wash in dark.
+  static let stepFace = adaptive(light: .white, dark: .white.withAlphaComponent(0.08))
   /// A sidebar's chosen row while its window isn't the one in front, which macOS draws grey rather than in the accent.
   static let choiceResting = adaptive(light: .black.withAlphaComponent(0.1), dark: .white.withAlphaComponent(0.12))
   /// A panel of its own in Settings, as the control shortcut's: a group's face on the Mac; on iOS a step off the

@@ -196,22 +196,22 @@ enum MainMenu {
     return item
   }
 
-  // Settings' items in View, as System Settings has them: back and forward through the sections visited, then each
-  // section in the sidebar's order with its key, the one shown ticked.
+  // Settings' items in View: the previous and next section in the sidebar's order, then each section in that order
+  // with its key, the one shown ticked.
   private static func fillSettings(_ view: NSMenu, _ actions: MainMenuActions) {
     view.addItem(
       MenuAction.item(
-        SettingsWords.back,
-        chord: MenuKeys.settingsBack,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoBack == true) }
-      ) { actions.settingsSend(.back) }
+        SettingsWords.previousSection,
+        chord: MenuKeys.settingsPrevious,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasPrevious == true) }
+      ) { actions.settingsSend(.previous) }
     )
     view.addItem(
       MenuAction.item(
-        SettingsWords.forward,
-        chord: MenuKeys.settingsForward,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoForward == true) }
-      ) { actions.settingsSend(.forward) }
+        SettingsWords.nextSection,
+        chord: MenuKeys.settingsNext,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasNext == true) }
+      ) { actions.settingsSend(.next) }
     )
     view.addItem(.separator())
     for (section, chord) in zip(SettingsPresenter.sections, MenuKeys.settingsSections) {

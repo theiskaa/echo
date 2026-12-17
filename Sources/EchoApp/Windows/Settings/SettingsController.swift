@@ -145,17 +145,16 @@ final class SettingsController: NSObject, NSWindowDelegate {
     redraw()
   }
 
-  /// The section shown and where back and forward go, which the View menu's Settings items say while Settings is key;
-  /// nil while it isn't.
+  /// The section shown and whether there is one above and below it, which the View menu's Settings items say while
+  /// Settings is key; nil while it isn't.
   var menu: SettingsMenuState? {
     guard window.isKeyWindow else {
       return nil
     }
-    let history = session.history
     return SettingsMenuState(
       section: session.section,
-      canGoBack: history.back != nil,
-      canGoForward: history.forward != nil
+      hasPrevious: session.previous != nil,
+      hasNext: session.next != nil
     )
   }
 
@@ -185,9 +184,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
-  /// section, back and forward, the search, the sidebar and this Mac's name and icon are the session's; the sheet that
-  /// pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest are the
-  /// app's, as from Setup and the banner.
+  /// section, the previous and next one, the search, the sidebar and this Mac's name and icon are the session's; the
+  /// sheet that pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest
+  /// are the app's, as from Setup and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
@@ -200,8 +199,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     case .search(let query):
       session.query = query
       redraw()
-    case .back, .forward:
-      apply(session.step(back: event == .back))
+    case .previous, .next:
+      apply(session.step(next: event == .next))
       redraw()
     case .editThisMac:
       let echo = handler.echo
@@ -262,8 +261,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         characters: event.charactersIgnoringModifiers,
         modifiers: Modifiers(event.modifierFlags),
         typing: window.firstResponder is NSText,
-        recording: handler.shortcut.isRecording,
-        from: session.section
+        recording: handler.shortcut.isRecording
       )
     else {
       return false

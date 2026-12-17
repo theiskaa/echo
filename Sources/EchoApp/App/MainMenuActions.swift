@@ -21,9 +21,9 @@ struct MainMenuActions {
   var sidebarShown: () -> Bool?
   /// Shows or hides that sidebar.
   var toggleSidebar: () -> Void
-  /// Settings' section and where back and forward go, while Settings is key; nil while it isn't.
+  /// Settings' section and whether there is one above and below it, while Settings is key; nil while it isn't.
   var settingsMenu: () -> SettingsMenuState?
-  /// Turns Settings to a section, or back or forward.
+  /// Turns Settings to a section, or the previous or next one.
   var settingsSend: (SettingsEvent) -> Void
   /// Brings the main window forward.
   var showWindow: () -> Void
