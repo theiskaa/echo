@@ -260,6 +260,7 @@ final class StagePasteOrderTests {
     }
   }
 
+  // The drop ahead of it went whole before the link broke and may have landed, so it never goes again.
   @Test("a drop waiting behind another as the link breaks goes once back on the same display, before its picture draws")
   func dropKeptOverReconnect() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -275,12 +276,13 @@ final class StagePasteOrderTests {
     let macAgain = PastingMac(hostAgain, holding: "old")
     macAgain.landsAtOnce()
     _ = try await shown(by: hostAgain, draws: false)
-    await eventually { macAgain.taken.count == 2 }
-    #expect(macAgain.taken.map(\.offer.name) == ["W.pdf", "X.pdf"])
+    await eventually { macAgain.taken.count == 1 }
+    await settle()
+    #expect(macAgain.taken.map(\.offer.name) == ["X.pdf"])
     stage.visit.disconnect()
   }
 
-  @Test("a drop the Mac lost as the link broke is never sent again from the start once another display was asked for")
+  @Test("a drop sent whole as the link broke is never sent again on another display, as it may have landed")
   func dropNotSentAgainElsewhere() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (again, hostAgain, closeAgain) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -296,7 +298,7 @@ final class StagePasteOrderTests {
     let macAgain = PastingMac(hostAgain, holding: "old")
     macAgain.landsAtOnce()
     _ = try await shown(by: hostAgain, streaming: 2)
-    let why = ViewerWords.displayChanged("W.pdf")
+    let why = ViewerWords.unanswered("Studio", "W.pdf")
     await eventually { stage.visit.shown?.chrome.transfer?.line == why || !macAgain.taken.isEmpty }
     await settle()
     #expect(macAgain.taken.isEmpty)
