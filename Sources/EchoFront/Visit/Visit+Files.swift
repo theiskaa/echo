@@ -19,6 +19,8 @@ extension Visit {
     }
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
+      take: { [weak self] in self?.takeForFiles() ?? false },
       keepsSent: { [weak self] in self?.keepsSent ?? false },
       place: { [weak self] in self?.state.place },
       aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
@@ -83,6 +85,34 @@ extension Visit {
     front.facts().sentFiles.keeps
   }
 
+  /// How files picked now go (``SendRule``): saved, placed, placed once control is taken, or not at all; nil with no
+  /// visit under way.
+  package var sendRoute: SendRule? {
+    paletteStanding.map { standing in
+      SendRule.route(standing, sent: front.facts().sentFiles, keeps: files?.transfers.keepsNow)
+    }
+  }
+
+  /// Takes control to place files picked or dropped while watching, as ``takeControl(for:)`` does; where it can't, the
+  /// note says nothing was sent.
+  ///
+  /// - Returns: Whether the person controls the Mac now.
+  package func takeForFiles() -> Bool {
+    guard !takeControl(for: .files) else {
+      return true
+    }
+    if let name = shown?.chrome.name {
+      say(ViewerWords.couldntTake(name))
+    }
+    return false
+  }
+
+  // Whether files let go on the picture while watching take control first: on an iPad or iPhone, where touches stay
+  // there while watching, and only while the person could take control by hand now. A Mac drops nothing so.
+  private var takesForFiles: Bool {
+    front.facts().here != .mac && paletteStanding == .watching
+  }
+
   // A move, a click or a scroll is aimed at the place of the picture shown, which the Mac posts only while its input
   // goes there; one that lands goes only while it lands on a picture of the display asked for. What lets go, a button
   // going up or a scroll or its coasting ending, goes always, so nothing stays held there.
@@ -104,7 +134,7 @@ extension Visit {
 
   /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
   /// files and a picture alike, but for a picture larger than one is held. Only while controlling, as a visit only
-  /// watched never takes what was copied there.
+  /// watched never takes what was copied there; a palette's bring takes control first (``bringCopied(heardSince:)``).
   package func bringCopied() {
     guard state.mode == .controlling else {
       return

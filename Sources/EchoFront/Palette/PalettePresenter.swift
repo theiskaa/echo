@@ -19,7 +19,7 @@ package enum PalettePresenter {
     ]
     let query = facts.query.trimmingCharacters(in: .whitespacesAndNewlines)
     let listed = arranged(all, recents: facts.recents)
-    let sections = query.isEmpty ? listed.map { reasoned($0, visit: facts.visit) } : narrowed(all, to: query)
+    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, to: query)
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
@@ -73,16 +73,16 @@ package enum PalettePresenter {
     return listed.filter { !$0.rows.isEmpty }
   }
 
-  // A section none of whose rows runs says why once: Files in its own words where its rows' differ, with no Mac open
-  // or while watching; any other where its rows share one reason.
-  private static func reasoned(_ section: PaletteSection, visit: PaletteVisit?) -> PaletteSection {
+  // A section none of whose rows runs says why once: Files in its own words where its rows' differ, with no Mac open;
+  // any other where its rows share one reason.
+  private static func reasoned(_ section: PaletteSection) -> PaletteSection {
     guard section.rows.allSatisfy({ !$0.runs }) else {
       return section
     }
     var section = section
     let reasons = Set(section.rows.compactMap(\.reason))
     if section.title == PaletteWords.files, reasons.count > 1 {
-      section.reason = visit == nil ? PaletteWords.openToUseFiles : PaletteWords.takeToUseFiles
+      section.reason = PaletteWords.openToUseFiles
     } else if reasons.count == 1 {
       section.reason = reasons.first
     }
@@ -102,8 +102,9 @@ package enum PalettePresenter {
     return found.isEmpty ? [] : [PaletteSection(title: nil, rows: found)]
   }
 
-  // Send Files…, Send Photos… and Bring What … Copied: only while controlling, as the pointer they land under and the
-  // clipboard they come from are the Mac's.
+  // Send Files…, Send Photos… and Bring What … Copied: watching or controlling, as files saved need no control and
+  // Echo takes control for those placed and for a bring, where the person sees it (``SendRule``); not where control
+  // couldn't be taken by hand.
   private static func files(_ visit: PaletteVisit?) -> [PaletteRow] {
     guard let visit else {
       return [
@@ -121,26 +122,15 @@ package enum PalettePresenter {
         ),
       ]
     }
-    let watching = visit.standing == .watching
-    let held = reason(visit, needsControl: true)
+    let held = SendRule.refuses(visit.standing) ? reason(visit, needsControl: true) : nil
     return [
-      PaletteRow(
-        action: .sendFiles,
-        title: PaletteWords.sendFiles,
-        symbol: PaletteSymbols.sendFiles,
-        reason: watching ? PaletteWords.takeToSendFiles : held
-      ),
-      PaletteRow(
-        action: .sendPhotos,
-        title: PaletteWords.sendPhotos,
-        symbol: PaletteSymbols.sendPhotos,
-        reason: watching ? PaletteWords.takeToSendPhotos : held
-      ),
+      PaletteRow(action: .sendFiles, title: PaletteWords.sendFiles, symbol: PaletteSymbols.sendFiles, reason: held),
+      PaletteRow(action: .sendPhotos, title: PaletteWords.sendPhotos, symbol: PaletteSymbols.sendPhotos, reason: held),
       PaletteRow(
         action: .bringCopied,
         title: PaletteWords.bring(visit.name),
         symbol: PaletteSymbols.bring,
-        reason: watching ? PaletteWords.takeToBring : held
+        reason: held
       ),
     ]
   }

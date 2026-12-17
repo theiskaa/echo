@@ -25,6 +25,9 @@ package struct VisitShown: Equatable {
   package let pulse: Int
   /// Bumped each time the person's own choice switches between watching and controlling.
   package let switches: Int
+  /// What Echo took control for while the person controls, as they asked for it by name while watching; nil once they
+  /// chose Watch or Control themselves, and while they watch.
+  package let takenFor: TakeReason?
   /// Whether it was opened by a name or address the person typed, so it shows where they typed it.
   package let typed: Bool
   /// Whether it began with a scan of the code on the Mac's screen, so it shows where the person scanned.
@@ -44,6 +47,7 @@ package struct VisitShown: Equatable {
     onStage: Bool,
     pulse: Int,
     switches: Int = 0,
+    takenFor: TakeReason? = nil,
     typed: Bool = false,
     scanned: Bool = false,
     icon: MacIcon = .laptop
@@ -58,6 +62,7 @@ package struct VisitShown: Equatable {
     self.onStage = onStage
     self.pulse = pulse
     self.switches = switches
+    self.takenFor = takenFor
     self.typed = typed
     self.scanned = scanned
     self.icon = icon

@@ -179,3 +179,36 @@ struct VisitPaletteBringTests {
     return (visit, studioMac, mac, close)
   }
 }
+
+extension VisitPaletteBringTests {
+  @Test(
+    "Bring What … Copied run while watching on an iPad takes control first, says so, and lets go on the Mac",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func bringWhileWatchingTakesControl() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let studio = PairedMac(
+      name: "Studio",
+      address: "Studio.local",
+      key: KeyHash.sample("Studio"),
+      mayConnectHere: false
+    )
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    front.facts.here = .iPad
+    let visit = Visit(front: front.front, clock: ManualClock())
+    visit.connect(to: "Studio.local", called: "Studio", expecting: KeyHash.sample("Studio"))
+    try await mac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    #expect(visit.shown?.chrome.chosen == .watching)
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    #expect(visit.shown?.chrome.chosen == .controlling)
+    #expect(visit.shown?.takenFor == .bring)
+    while true {
+      if case .letGo = try await mac.input.receive() {
+        break
+      }
+    }
+    visit.disconnect()
+  }
+}
