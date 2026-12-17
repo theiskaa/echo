@@ -55,9 +55,7 @@
         skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },
         keyboard: { pane?.input.toggleKeyboard() },
-        keys: { event in
-          Log.stage.notice("Would press \(String(describing: event), privacy: .public)")
-        },
+        keys: { _ in },
         mode: { mode in
           controlling = mode == .controlling
           if let pane {
