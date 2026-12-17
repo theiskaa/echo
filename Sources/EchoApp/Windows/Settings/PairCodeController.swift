@@ -88,9 +88,9 @@ final class PairCodeController {
   /// The time left to answer the device that scanned a code, counted on the clock Allow is judged by, from when the
   /// sheet began to ask.
   var left: Duration {
-    let asked = sharing.asking()
+    let shownFor = sharing.asking()
       .map { press.upFor($0) }
-    return Admission.decisionWindow - (asked ?? .zero)
+    return AllowRule.left(after: shownFor ?? .zero)
   }
 
   /// Brings the sheet up. One already up stays as it is, and only its own button starts it over, once it stopped or

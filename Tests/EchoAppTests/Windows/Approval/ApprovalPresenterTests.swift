@@ -69,49 +69,12 @@ struct ApprovalPresenterTests {
     #expect(prompt(.seconds(1)).urgent)
   }
 
-  @Test("a request that went in its last second unanswered ran out; one answered here or cancelled earlier didn't")
+  @Test("a request that ran out says nobody answered in time and that the Mac wasn't let in, with nothing to press")
   func ranOut() {
-    #expect(ApprovalPresenter.ranOut(upFor: .seconds(59), answered: false))
-    #expect(ApprovalPresenter.ranOut(upFor: .seconds(61), answered: false))
-    #expect(!ApprovalPresenter.ranOut(upFor: .seconds(60), answered: true))
-    #expect(!ApprovalPresenter.ranOut(upFor: .milliseconds(58_900), answered: false))
     let state = ApprovalPresenter.ranOut(PairingRequest(name: "work", code: SampleCode.code, device: .mac))
     #expect(state.ranOut)
     #expect(state.title == ApprovalWords.noAnswerInTime)
     #expect(state.message == ApprovalWords.wasntLetIn("work"))
-  }
-
-  @Test("a request with no code shows no card: a device that scanned is answered where the code showed")
-  func scannedShowsNoCard() {
-    let compared = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
-    #expect(ApprovalPresenter.card(compared) == compared)
-    #expect(ApprovalPresenter.card(PairingRequest(scanned: "iPhone", device: .mac)) == nil)
-    #expect(ApprovalPresenter.card(nil) == nil)
-  }
-
-  @Test("Allow doesn't count in a request's first 700 ms, nor for another request's code")
-  func allowCounts() {
-    #expect(!ApprovalPresenter.counts(id: "599397", shown: "599397", upFor: .milliseconds(699)))
-    #expect(ApprovalPresenter.counts(id: "599397", shown: "599397", upFor: .milliseconds(700)))
-    #expect(!ApprovalPresenter.counts(id: "599397", shown: "123456", upFor: .seconds(5)))
-    #expect(!ApprovalPresenter.counts(id: "599397", shown: nil, upFor: .seconds(5)))
-  }
-
-  @Test("Allow lets a Mac in at once only when the person pressed it and made every choice themselves")
-  func confirms() {
-    #expect(!ApprovalPresenter.confirms(.person, choicesByPerson: true))
-    #expect(ApprovalPresenter.confirms(.elsewhere, choicesByPerson: true))
-    #expect(ApprovalPresenter.confirms(.person, choicesByPerson: false))
-  }
-
-  @Test("a confirmed Allow counts only while the same request asks, with the choices it was confirmed for")
-  func confirmedCounts() {
-    let asked = PromptChoice(control: false, remember: false)
-    #expect(ApprovalPresenter.counts(id: "599397", asking: "599397", choice: asked, confirmedFor: asked))
-    #expect(!ApprovalPresenter.counts(id: "599397", asking: nil, choice: asked, confirmedFor: asked))
-    #expect(!ApprovalPresenter.counts(id: "599397", asking: "123456", choice: asked, confirmedFor: asked))
-    let changed = PromptChoice(control: false, remember: true)
-    #expect(!ApprovalPresenter.counts(id: "599397", asking: "599397", choice: changed, confirmedFor: asked))
   }
 
   @Test("macOS's confirmation names the Mac asking, cut like the prompt's")

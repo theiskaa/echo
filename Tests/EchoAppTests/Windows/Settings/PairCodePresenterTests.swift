@@ -74,8 +74,6 @@ struct PairCodePresenterTests {
   @Test("a request with a code to compare is the prompt's: the sheet goes on showing its code")
   func codeRequestIsThePrompts() throws {
     let compared = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
-    #expect(SettingsPresenter.scan(compared) == nil)
-    #expect(SettingsPresenter.scan(scan) == scan)
     #expect(state(showing(), request: compared)?.request == nil)
     #expect(state(showing(), request: compared)?.tile == .code(try #require(code)))
   }

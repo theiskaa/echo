@@ -134,10 +134,11 @@ final class BannerController {
       // Read first, while AppKit is still handling the click that ran the action, if one did.
       let origin = PressOrigin.now(in: window)
       let echo = handler.echo
-      let upFor = askedAt.map { Duration.seconds(-$0.timeIntervalSince(now())) } ?? .zero
+      // Counted from when the banner showed the question, its own clock.
+      let upFor = AllowRule.elapsed(since: askedAt, now: now())
       // Only the question on screen now is answered, and Allow only once it has been up a moment.
       guard shown?.ask?.id == ask, echo.host.askingToHear == ask, let key = echo.host.viewerKey,
-        let own = echo.host.viewer, !allows || ApprovalPresenter.settled(upFor)
+        let own = echo.host.viewer, !allows || AllowRule.settled(upFor)
       else {
         return
       }

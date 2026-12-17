@@ -30,7 +30,7 @@ final class ApprovalController {
   /// - Parameters:
   ///   - echo: The app's state.
   ///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
-  ///   - now: The time now, which the time left to answer is counted from.
+  ///   - now: The time now, against which the time left to answer is counted from the request's receipt.
   init(
     echo: EchoController,
     pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -57,16 +57,16 @@ final class ApprovalController {
   }
 
   private func show(_ request: PairingRequest?, choice: PromptChoice, since: Date?) {
-    guard let request = ApprovalPresenter.card(request) else {
+    guard let request = AllowRule.prompted(request) else {
       went()
       return
     }
     ranOut.stop()
     window.ignoresMouseEvents = false
     prompted = request
-    let now = now()
-    let elapsed = Duration.seconds(now.timeIntervalSince(since ?? now))
-    let state = ApprovalPresenter.prompt(request, choice: choice, left: Admission.decisionWindow - elapsed)
+    // Counted from when this Mac received the request, which is how long the Mac asking waits.
+    let left = AllowRule.left(after: AllowRule.elapsed(since: since, now: now()))
+    let state = ApprovalPresenter.prompt(request, choice: choice, left: left)
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
     // inherits the keyboard from the last: Return allows only a request the person clicked.
@@ -102,7 +102,7 @@ final class ApprovalController {
       return
     }
     defer { prompted = nil }
-    guard let request = prompted, ApprovalPresenter.ranOut(upFor: press.upFor, answered: press.answered) else {
+    guard let request = prompted, AllowRule.ranOut(upFor: press.upFor, answered: press.answered) else {
       // A prompt the person clicked goes at once, so a request that comes during a fade can't find it holding the
       // keyboard.
       if window.isKeyWindow {

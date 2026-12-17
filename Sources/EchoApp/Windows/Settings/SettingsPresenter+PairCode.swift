@@ -13,15 +13,6 @@ extension SettingsPresenter {
     show: PairCodeWords.showCode
   )
 
-  /// The device that scanned this Mac's code and waits for Allow, which the sheet asks about: a request with no code
-  /// to compare. One with a code is the prompt's.
-  ///
-  /// - Parameter request: The Mac asking, if any.
-  /// - Returns: The request, or nil when the sheet has none to ask about.
-  static func scan(_ request: PairingRequest?) -> PairingRequest? {
-    request?.code == nil ? request : nil
-  }
-
   /// The sheet.
   ///
   /// - Parameters:
@@ -53,7 +44,7 @@ extension SettingsPresenter {
       request: nil
     )
     let again = RowAction(title: PairCodeWords.showAgain, event: .showPairCode)
-    if let scan = scan(request) {
+    if let scan = AllowRule.scanned(request) {
       let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
       let name = ApprovalPresenter.shown(scan.name)
       state.request = PairAllowState(
