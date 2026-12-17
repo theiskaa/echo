@@ -89,13 +89,13 @@ extension Picture {
           continue
         }
         // Given up over a window that went meanwhile: the picture runs again, as no start is left to see to it.
-        if change({ $0.updateEnded(applied: false, missedGone: missedGone) }) {
+        if change({ $0.updateEnded(applied: false, for: ranFor, missedGone: missedGone) }) {
           mayRestart()
         }
         goes = change { $0.takesOver(from: ranFor) }
         continue
       }
-      _ = change { $0.updateEnded(applied: true, missedGone: missedGone) }
+      _ = change { $0.updateEnded(applied: true, for: ranFor, missedGone: missedGone) }
       goes = false
     }
     if filterUpdate?.done === done {

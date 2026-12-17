@@ -164,7 +164,7 @@ struct StreamLifeTests {
     let owedAgain = life.takeOwed()
     #expect(owed)
     #expect(!owedAgain)
-    _ = life.updateEnded(applied: true, missedGone: true)
+    _ = life.updateEnded(applied: true, for: life.held?.id, missedGone: true)
     let later = life.windowsChanged(missedGone: true)
     #expect(later.updates)
   }
@@ -184,12 +184,12 @@ struct StreamLifeTests {
     var (life, _) = Self.running()
     _ = life.windowsChanged(missedGone: true)
     _ = life.takeOwed()
-    _ = life.updateEnded(applied: false, missedGone: true)
+    _ = life.updateEnded(applied: false, for: life.held?.id, missedGone: true)
     #expect(life.owesUpdate)
     _ = life.windowsChanged(missedGone: true)
     _ = life.takeOwed()
     _ = life.stop()
-    _ = life.updateEnded(applied: false, missedGone: true)
+    _ = life.updateEnded(applied: false, for: life.held?.id, missedGone: true)
     #expect(!life.owesUpdate)
   }
 
@@ -260,7 +260,7 @@ struct StreamLifeTests {
     // The window goes while the update still runs: owed, and nothing restarts while the stream is held.
     let letBack = life.windowsChanged(missedGone: true)
     _ = life.gaveUp(missedWindow: true)
-    let ended = life.updateEnded(applied: false, missedGone: true)
+    let ended = life.updateEnded(applied: false, for: life.held?.id, missedGone: true)
     #expect(!life.owesUpdate)
     let again = life.windowsChanged(missedGone: true)
     #expect(!letBack.restarts)

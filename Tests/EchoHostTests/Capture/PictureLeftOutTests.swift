@@ -465,6 +465,25 @@ struct PictureLeftOutTests {
     #expect(stops == [1, 2])
   }
 
+  @Test("an update for the display before that ends once the new display's stream read every window sets it nothing")
+  func staleUpdateLeavesTheNewStream() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.list)
+    hidden.hide(7)
+    let listing = await streams.waiting(.list)
+    streams.letThrough(.list)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    let listings = streams.asked.count { if case .listed = $0 { true } else { false } }
+    listing?.open()
+    await eventually { await !picture.isUpdating }
+    await settle()
+    #expect(streams.asked.count { if case .listed = $0 { true } else { false } } == listings)
+    #expect(streams.filters.isEmpty)
+    #expect(await !picture.owesUpdate)
+    await picture.finish()
+  }
+
   @Test("a window hidden while an update for the display before still reads goes on to the new display's stream")
   func updateAfterDisplaySwitch() async throws {
     let picture = picture()

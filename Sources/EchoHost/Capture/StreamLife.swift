@@ -208,21 +208,23 @@ struct StreamLife<Stream> {
     return owesUpdate
   }
 
-  /// The update running ended. One that wasn't applied stays owed while there is a stream, so a start or resize under
-  /// way applies it as it settles, and a window to be left out is never left in by a failure that came at the wrong
-  /// moment. One that gave up over a window which must reach no viewer, while that window went, may run the picture
+  /// The update running ended. One that wasn't applied stays owed while the stream it ran for is still held, so a
+  /// resize under way applies it as it settles, and a window to be left out is never left in by a failure that came at
+  /// the wrong moment. A stream that replaced it read the windows itself as it started, and owes only what changed
+  /// since. One that gave up over a window which must reach no viewer, while that window went, may run the picture
   /// again, as nothing else is left to.
   ///
   /// - Parameters:
   ///   - applied: Whether the newest set was applied.
+  ///   - id: The stream the update ran for.
   ///   - missedGone: Whether none of the windows the picture stopped over must still reach no viewer.
   /// - Returns: Whether the picture may run again.
-  mutating func updateEnded(applied: Bool, missedGone: Bool) -> Bool {
+  mutating func updateEnded(applied: Bool, for id: UInt64?, missedGone: Bool) -> Bool {
     updating = false
     guard !applied else {
       return false
     }
-    owesUpdate = held != nil
+    owesUpdate = held != nil && (owesUpdate || held?.id == id)
     return mayRestart(missedGone: missedGone)
   }
 
