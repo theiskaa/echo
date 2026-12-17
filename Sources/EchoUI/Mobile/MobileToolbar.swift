@@ -143,16 +143,13 @@ struct MobileToolbar: ToolbarContent {
 
   // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
   // opens from it while the state has one, on the page's ground, in a popover, which a room too narrow for one shows as
-  // a sheet half the screen's height. Esc on a keyboard closes it, as a tap outside it does.
+  // a sheet as tall as the card. Esc on a keyboard closes it, as a tap outside it does.
   private func savingMark(_ saving: SavingMarkState) -> some View {
     SavingMark(state: saving) { send(.openSaving) }
       .popover(isPresented: Binding(get: { savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
         if let card = savingCard {
           SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
             .presentationBackground(Palette.page)
-            #if os(iOS)
-              .presentationDetents([.medium, .large])
-            #endif
         }
       }
   }
