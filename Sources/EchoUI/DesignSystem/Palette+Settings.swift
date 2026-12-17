@@ -14,6 +14,15 @@ extension Palette {
   static let settingsSidebarShadow = Color.black.opacity(0.08)
   /// The search field at the sidebar's top.
   static let searchField = adaptive(light: .black.withAlphaComponent(0.05), dark: .white.withAlphaComponent(0.07))
+  /// The keyboard's focus ring around a control drawn by hand, in the colour macOS draws its own in, which follows the
+  /// accent; the accent on iOS.
+  static let focusRing: Color = {
+    #if os(macOS)
+      Color(nsColor: .keyboardFocusIndicatorColor)
+    #else
+      Color.accentColor
+    #endif
+  }()
   /// The capsule back and forward stand in: white in light, as a toolbar's control; a faint wash in dark.
   static let historyFace = adaptive(light: .white, dark: .white.withAlphaComponent(0.08))
   /// A sidebar's chosen row while its window isn't the one in front, which macOS draws grey rather than in the accent.

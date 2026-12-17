@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A section's page in its column: the line saying what it is for, quietly, in line with its rows' words, and its
-/// groups, in the Mac's Settings' look (``FormLook/card``) with its push buttons. The title band names the section;
-/// the page doesn't again.
+/// groups the same apart on every page, in the Mac's Settings' look (``FormLook/card``) with its push buttons. The
+/// title band names the section; the page doesn't again.
 struct SettingsPageView: View {
   let page: SettingsPage
   let send: (SettingsEvent) -> Void
@@ -17,7 +17,9 @@ struct SettingsPageView: View {
           .fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, SettingsLayout.wordsInset)
       }
-      content
+      VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
+        content
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .environment(\.formLook, .card)

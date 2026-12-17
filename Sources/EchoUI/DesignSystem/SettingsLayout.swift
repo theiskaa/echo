@@ -2,8 +2,10 @@ import SwiftUI
 
 /// Settings' and Setup's sizes.
 public enum SettingsLayout {
-  /// Settings' window.
+  /// Settings' window, as it first opens; as System Settings', it keeps its width and grows taller.
   public static let size = CGSize(width: 912, height: 612)
+  /// The least Settings' window shrinks to: its sidebar's sections and a page's first groups.
+  public static let leastHeight: CGFloat = 480
   /// Setup's width.
   public static let setupWidth: CGFloat = 560
   /// Setup's icon, and the room above it.
@@ -40,8 +42,9 @@ public enum SettingsLayout {
   static let groupGap: CGFloat = 16
   /// The version at the sidebar's foot, in line with the sections' tiles.
   static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 4, trailing: sectionInset)
-  /// The title band over the page: back and forward, then the section's name, from the pane's edge.
-  static let barInset: CGFloat = 12
+  /// The title band over the page: back and forward, then the section's name, from the pane's edge, in line with the
+  /// page's groups under it (``columnInset``).
+  static let barInset = Spacing.xl
   static let barGap: CGFloat = 12
   /// The page's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out
   /// only the page shown.
@@ -55,13 +58,11 @@ public enum SettingsLayout {
   )
   /// Where the words of a page start inside its column: its first line, its groups' labels and its rows' tiles.
   static let wordsInset: CGFloat = 10
-  /// Between the line saying what a section is for and the page's first part, and between its parts: on the Mac a
-  /// group's label adds its own room above it (``labelRoom``); on iOS, a sheet's parts stand further apart.
-  static let leadGap: CGFloat = 10
-  static let partGap = Platform.pick(mac: Spacing.s, mobile: Spacing.l)
-  /// The room under This Mac's group at the top of Sharing, which stands apart from the settings under it as a
-  /// labelled group does.
-  static let summaryRoom = labelRoom
+  /// Between the line saying what a section is for and the page's first part, a little less than between its parts,
+  /// which stand the same apart whether a group has a label over it or not, as System Settings' do; on iOS, a sheet's
+  /// parts.
+  static let leadGap = Spacing.l
+  static let partGap = Platform.pick(mac: Spacing.xl, mobile: Spacing.l)
   /// A row in a group on the Mac's Settings: its inset, its least height, its tile, the gap after the tile, and a
   /// Mac's round tile.
   static let rowInset = EdgeInsets(top: Spacing.s, leading: wordsInset, bottom: Spacing.s, trailing: wordsInset)
@@ -74,9 +75,7 @@ public enum SettingsLayout {
   static let summaryTile: CGFloat = 40
   /// A group's corner on the Mac's Settings.
   static let groupCorner: CGFloat = 10
-  /// A group's label on the Mac's Settings: the room it adds above it, and its gap to the group under it, which its
-  /// footnote keeps too.
-  static let labelRoom = Spacing.m
+  /// A group's label on the Mac's Settings: its gap to the group under it, which its footnote keeps too.
   static let labelGap = Spacing.s
   /// A panel of its own in the column, as the shortcut's: its corner, a group's on the Mac.
   static let panelRadius = Platform.pick(mac: groupCorner, mobile: 14)

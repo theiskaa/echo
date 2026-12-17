@@ -17,7 +17,6 @@ struct SharingPage: View {
           editor: ThisMacEditor(editor: state.editor, send: send)
         )
       }
-      .padding(.bottom, SettingsLayout.summaryRoom)
       FormGroup(look: .card) {
         SwitchRow(row: state.share) { send(.share($0)) }
         if let problem = state.shareProblem {

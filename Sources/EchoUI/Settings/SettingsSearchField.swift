@@ -2,10 +2,12 @@ import SwiftUI
 
 /// The search at the top of Settings' sidebar, as System Settings has it: a capsule with the glyph, the words typed
 /// over "Search", and a button that empties it once something is typed. Return opens the first section that matches;
-/// Esc empties it.
+/// Esc empties it. While it takes the keys in the window in front, the focus ring circles it, as an AppKit field's.
 struct SettingsSearchField: View {
   let state: SettingsSearchState
   let send: (SettingsEvent) -> Void
+  @FocusState private var focused: Bool
+  @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
     HStack(spacing: Spacing.xs) {
@@ -15,6 +17,7 @@ struct SettingsSearchField: View {
         .accessibilityHidden(true)
       TextField(state.prompt, text: query)
         .textFieldStyle(.plain)
+        .focused($focused)
         .font(Typography.sidebarSearch)
         .onSubmit {
           if let first = state.firstMatch {
@@ -39,6 +42,12 @@ struct SettingsSearchField: View {
     .padding(.horizontal, SettingsLayout.searchInset)
     .frame(height: SettingsLayout.searchHeight)
     .background(Palette.searchField, in: Capsule())
+    .overlay {
+      Capsule()
+        .strokeBorder(Palette.focusRing, lineWidth: ControlLayout.focusRing)
+        .padding(-ControlLayout.focusRing)
+        .opacity(focused && appearsActive ? 1 : 0)
+    }
   }
 
   private var query: Binding<String> {

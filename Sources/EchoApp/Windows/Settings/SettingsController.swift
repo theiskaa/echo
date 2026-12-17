@@ -31,7 +31,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
-      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered,
       defer: true
     )
@@ -43,8 +43,10 @@ final class SettingsController: NSObject, NSWindowDelegate {
     window.titlebarSeparatorStyle = .none
     window.toolbar = bar
     window.toolbarStyle = .unified
-    // The window keeps its size; the content fills it.
+    // The window keeps its width and grows taller, as System Settings'; the content fills it.
     hosting.sizingOptions = []
+    window.contentMinSize = CGSize(width: SettingsLayout.size.width, height: SettingsLayout.leastHeight)
+    window.contentMaxSize = CGSize(width: SettingsLayout.size.width, height: .greatestFiniteMagnitude)
     window.contentView = hosting
     window.isReleasedWhenClosed = false
     // Over a visit in full screen on the Space the person is on, rather than taking them back to the desktop's.
@@ -53,8 +55,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
     // Centred the first time; after that it opens where the person left it, this launch and the next.
     window.center()
     window.setFrameAutosaveName(Self.placeName)
-    // A place kept by an earlier Settings of another size keeps only its origin.
-    window.setContentSize(SettingsLayout.size)
+    // A place kept by an earlier Settings keeps its origin and its height; its width is always Settings' own.
+    let height = window.contentRect(forFrameRect: window.frame).height
+    window.setContentSize(CGSize(width: SettingsLayout.size.width, height: max(height, SettingsLayout.leastHeight)))
     pairCode = PairCodeController(
       sharing: .live(handler.echo, presence: handler.presence),
       hidden: handler.hidden,
