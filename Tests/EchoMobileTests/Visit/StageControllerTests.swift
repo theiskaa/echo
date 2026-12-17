@@ -957,7 +957,7 @@ struct StageControllerTests {
 
   // Studio's picture on the stage, controlled, with its window key; what Studio hears on its input from then on is
   // kept.
-  private func controlling(_ stage: StageController, at host: Link) async throws -> Recorder<InputMessage> {
+  private func controlling(_ stage: StageController, at host: Link) async throws -> Heard {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     try await host.showPicture()
@@ -969,26 +969,37 @@ struct StageControllerTests {
     return heard
   }
 
+  // What Studio hears on its input, kept as it comes, and when the input ended with the link.
+  private struct Heard {
+    let messages = Recorder<InputMessage>()
+    let ended = Release()
+
+    var all: [InputMessage] {
+      messages.all
+    }
+  }
+
   // What Studio hears on its input, kept as it comes.
-  private static func listen(_ host: Link) -> Recorder<InputMessage> {
-    let heard = Recorder<InputMessage>()
-    // Unstructured: reads until the link closes or the test ends.
+  private static func listen(_ host: Link) -> Heard {
+    let heard = Heard()
+    // Unstructured: reads until the link closes, then says so.
     Task {
       while let message = try? await host.input.receive() {
-        heard.record(message)
+        heard.messages.record(message)
       }
+      heard.ended.open()
     }
     return heard
   }
 
   // The let goes Studio heard once every visit left has drained, its last session ended, the stage's clock moved on
-  // until they have.
-  private func letGos(_ heard: Recorder<InputMessage>, untilDrained stage: StageController) async -> Int {
+  // until they have, and Studio read its input to the link's end.
+  private func letGos(_ heard: Heard, untilDrained stage: StageController) async -> Int {
     await eventually {
       clock.advance(by: .seconds(1))
       return stage.visit.drainingVisits == 0
     }
-    await settle()
+    await heard.ended.wait()
     return heard.all.filter(\.isLetGo).count
   }
 
