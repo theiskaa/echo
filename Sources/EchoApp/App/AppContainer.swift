@@ -90,7 +90,8 @@ final class AppContainer {
       ),
       steps: .live(configuration, transport: .live()),
       quit: { NSApplication.shared.terminate(nil) },
-      warning: UpdateController.warning(paired: { echo.knownMacs }, preferences: preferences)
+      warning: UpdateController.warning(paired: { echo.knownMacs }, preferences: preferences),
+      offered: echo.readMacsIfUnknown
     )
   }
 }

@@ -27,6 +27,7 @@ final class UpdateController {
   @ObservationIgnored private var blocked: UpdateFailure?
   // A verified copy kept while something else stood in the way, so Retry checks it again and installs, without a
   // download.
+  @ObservationIgnored private let offered: () -> Void
   @ObservationIgnored private var kept: StagedUpdate?
 
   /// Creates the controller, idle.
@@ -39,6 +40,7 @@ final class UpdateController {
   ///   - quit: Quits this copy, once the new one took over.
   ///   - clock: The time, and waits on it.
   ///   - warning: What a release warns of before it installs (``UpdateWarning``), if anything.
+  ///   - offered: Called as a newer version is offered, so what the warning reads may be read again first.
   init(
     configuration: Configuration,
     preferences: Preferences,
@@ -46,7 +48,8 @@ final class UpdateController {
     steps: UpdateSteps,
     quit: @escaping () -> Void,
     clock: AppClock = .live,
-    warning: @escaping (UpdateRelease) -> String?
+    warning: @escaping (UpdateRelease) -> String?,
+    offered: @escaping () -> Void
   ) {
     source = configuration.updateSource
     build = Int(configuration.build)
@@ -58,6 +61,7 @@ final class UpdateController {
     self.quit = quit
     self.clock = clock
     warns = warning
+    self.offered = offered
   }
 
   /// What the card says before the newer version offered installs, when it changes how Echo devices talk to each
@@ -166,6 +170,9 @@ final class UpdateController {
       self.phase == .quietCheck
     } show: {
       self.phase = $0
+      if case .available = $0 {
+        self.offered()
+      }
     }
     // Unstructured: the card owns the check and the note after it, until dismissed or replaced.
     work = Task {

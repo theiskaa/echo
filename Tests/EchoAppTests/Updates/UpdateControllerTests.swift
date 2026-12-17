@@ -40,7 +40,8 @@ final class UpdateControllerTests {
     recover: @escaping () async throws(UpdateFailure) -> Bool = { true },
     quit: @escaping () -> Void = {},
     clock: AppClock? = nil,
-    warning: @escaping (UpdateRelease) -> String? = { _ in nil }
+    warning: @escaping (UpdateRelease) -> String? = { _ in nil },
+    offered: @escaping () -> Void = {}
   ) throws -> UpdateController {
     let morning = morning
     let release = release
@@ -57,7 +58,8 @@ final class UpdateControllerTests {
       ),
       quit: quit,
       clock: clock ?? AppClock(now: { morning }, pause: { _ in }),
-      warning: warning
+      warning: warning,
+      offered: offered
     )
   }
 
@@ -520,6 +522,37 @@ final class UpdateControllerTests {
     readable.withLock { $0 = true }
     try await store.remember(studio)
     await echo.refreshMacs()
+    #expect(card.warning == UpdateWarningWords.named(["Studio"]))
+  }
+
+  @Test("a newer wire offered while the paired Macs couldn't be read reads them once more, and names those behind")
+  func readsAgainOnOffer() async throws {
+    let signed = try Self.newerWire()
+    let readable = Mutex(true)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { readable.withLock { $0 } })
+    let studio = PairedMac(
+      name: "Studio",
+      address: "Studio.local",
+      key: KeyHash.sample("Studio"),
+      mayConnectHere: false
+    )
+    try await store.remember(studio)
+    readable.withLock { $0 = false }
+    let preferences = try preferences()
+    preferences.shared.opened(studio.choiceID, at: morning)
+    let echo = EchoController.keyed(store, preferences: preferences)
+    await echo.refreshMacs()
+    #expect(echo.knownMacs == nil)
+    readable.withLock { $0 = true }
+    let card = try controller(
+      FakeSessions(),
+      preferences: preferences,
+      check: { _ in signed },
+      warning: UpdateController.warning(paired: { echo.knownMacs }, preferences: preferences),
+      offered: echo.readMacsIfUnknown
+    )
+    card.check()
+    await eventually { card.warning == UpdateWarningWords.named(["Studio"]) }
     #expect(card.warning == UpdateWarningWords.named(["Studio"]))
   }
 

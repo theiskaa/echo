@@ -227,6 +227,30 @@ struct EchoControllerTests {
     await eventually { PairedMacsStore(keeping: keeping, seal: seal).loss == nil }
   }
 
+  @Test("a lost list counts as unknown until the person said Done, then Echo reads it again and knows it")
+  func listLostUnknown() async throws {
+    let (keeping, seal) = (ListKeeping.unsaved(), try await sealAfterSave())
+    let echo = try keyed(keeping, seal: seal)
+    await echo.refreshMacs()
+    #expect(echo.knownMacs == nil)
+    echo.send(.pairAgainSeen)
+    await eventually { echo.knownMacs != nil }
+    #expect(echo.knownMacs == [])
+  }
+
+  @Test("a list that couldn't be read is read once more when asked, and only while it is unknown")
+  func readsAgainIfUnknown() async throws {
+    let readable = Mutex(false)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { readable.withLock { $0 } })
+    let echo = EchoController.keyed(store, preferences: Preferences(choices))
+    await echo.refreshMacs()
+    #expect(echo.knownMacs == nil)
+    readable.withLock { $0 = true }
+    echo.readMacsIfUnknown()
+    await eventually { echo.knownMacs != nil }
+    #expect(echo.knownMacs == [])
+  }
+
   @Test("a key made anew asks to pair again, and lets the list the old key signed go at once")
   func keyMoved() async throws {
     let (keeping, seal) = (ListKeeping.unsaved(), try await sealAfterSave())

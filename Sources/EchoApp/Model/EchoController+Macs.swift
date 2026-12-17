@@ -108,6 +108,16 @@ extension EchoController {
     viewer?.visit.connect(to: address, called: dial.name, expecting: dial.expecting)
   }
 
+  /// Reads the paired Macs once more while they aren't known, as when a read failed: what a newer version's offer asks
+  /// before it warns which Macs need it too.
+  func readMacsIfUnknown() {
+    guard thisMac != nil, !macsKnown else {
+      return
+    }
+    // Unstructured: one read, whose answer the warning shows as it comes.
+    Task { await refreshMacs() }
+  }
+
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
   /// once one has.
   func refreshMacs() async {

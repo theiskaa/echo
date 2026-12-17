@@ -31,6 +31,16 @@ struct PairedMacsStoreTests {
     #expect(await store.macs.isEmpty)
   }
 
+  @Test("a list lost at launch is unknown until the loss is let go, which knows the list as it is then")
+  func lostUnknown() async throws {
+    try await PairedMacsStore(keeping: .unsaved(), seal: seal)
+      .remember(work)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    #expect(await store.knownMacs == nil)
+    await store.acceptLoss()
+    #expect(await store.knownMacs == [])
+  }
+
   @Test("the paired Macs are known only while the newest list can be read: none paired is known, none read isn't")
   func known() async throws {
     let readable = Mutex(true)

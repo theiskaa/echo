@@ -148,8 +148,11 @@ final class EchoController {
       switch PairAgain.starts(keyMoved: thisMac.keyMoved, loss: thisMac.store.loss) {
       case .keyMoved?:
         preferences.pairAgain = true
-        // Unstructured: a list signed with the old key is no use to the new one, so it is let go at once.
-        Task { await thisMac.store.acceptLoss() }
+        // Unstructured: a list signed with the old key is no use to the new one, so it is let go at once, and read again.
+        Task {
+          await thisMac.store.acceptLoss()
+          await refreshMacs()
+        }
       case .listLost?:
         preferences.listLost = true
       case nil:
@@ -236,8 +239,12 @@ final class EchoController {
     case .pairAgainSeen:
       preferences.pairAgain = false
       preferences.listLost = false
-      // Unstructured: the person has heard, so later launches stop saying it.
-      Task { await thisMac?.store.acceptLoss() }
+      // Unstructured: the person has heard, so later launches stop saying it; the list is then read again, as letting go
+      // may have found one saved since.
+      Task {
+        await thisMac?.store.acceptLoss()
+        await refreshMacs()
+      }
     }
   }
 

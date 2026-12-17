@@ -76,13 +76,13 @@ public actor PairedMacsStore {
     }
   }
 
-  /// The paired Macs, or nil while the list can't be read, as when the Keychain can't say which list is the newest:
-  /// an empty list is one known to hold no Mac.
+  /// The paired Macs, or nil while the list can't be read, as when the Keychain can't say which list is the newest, or
+  /// while a list lost at launch hasn't been let go: an empty list is one known to hold no Mac.
   public var knownMacs: [PairedMac]? {
     get async {
       await refresh()
       // A serial that couldn't be said, or a newer list that couldn't be trusted, leaves none confirmed.
-      return serial == nil ? nil : list.macs
+      return serial == nil || lossStands ? nil : list.macs
     }
   }
 
