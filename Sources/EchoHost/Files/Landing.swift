@@ -13,6 +13,9 @@ struct Landing: Sendable {
   /// Moves items into a folder, each under a free name, never replacing anything: the first one's name as it was
   /// saved, or nil when it couldn't be.
   var save: @Sendable (_ items: [URL], _ folder: URL) -> String?
+  /// Moves items sent to be kept into the folder they go to, made first when it isn't there, each under a free name,
+  /// never replacing anything: where each is now, saved there, or where it was when it couldn't be.
+  var saveSent: @Sendable (_ items: [URL]) -> [URL]
   /// Moves the folder of a drop the link cut out of the session's folder, so it outlasts the session: the store that
   /// writes there now and where it is, or nil when it couldn't be moved.
   var hold: @Sendable (URL) -> (store: FileStore, folder: URL)?

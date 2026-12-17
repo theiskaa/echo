@@ -4,8 +4,8 @@ import Observation
 
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
-/// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut and the zoom each Mac's displays were
-/// left at. Each front end gives its own first values.
+/// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, the zoom each Mac's displays were left
+/// at, and where files sent to a Mac go there. Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -17,6 +17,7 @@ package final class SharedPreferences {
     static let zoomsToType = "zoomsToType"
     static let controlShortcut = "controlShortcut"
     static let zooms = "zooms"
+    static let sentFiles = "sentFiles"
   }
 
   @ObservationIgnored private let store: PreferenceStore
@@ -63,6 +64,12 @@ package final class SharedPreferences {
     didSet { store.keep(zooms, forKey: Key.zooms) }
   }
 
+  /// Where files sent from a picker or pasted go on every Mac, as the person chose: placed where they work until they
+  /// choose to save them.
+  package var sentFiles: SentFiles {
+    didSet { store.set(sentFiles.rawValue, forKey: Key.sentFiles) }
+  }
+
   /// Reads the choices, each as `defaults` says until the person makes it. Reading writes nothing.
   ///
   /// - Parameters:
@@ -78,6 +85,10 @@ package final class SharedPreferences {
     zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = store.kept(forKey: Key.zooms) ?? [:]
+    // A choice this build doesn't know places, as before the choice.
+    sentFiles =
+      store.string(forKey: Key.sentFiles)
+      .flatMap(SentFiles.init(rawValue:)) ?? .place
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)

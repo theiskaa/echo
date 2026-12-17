@@ -26,6 +26,7 @@ struct SharedPreferencesTests {
     #expect(preferences.controlShortcut == Self.firsts.controlShortcut)
     #expect(preferences.macLooks == MacLooks())
     #expect(preferences.lastOpened.isEmpty)
+    #expect(preferences.sentFiles == .place)
     #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
   }
 
@@ -41,6 +42,16 @@ struct SharedPreferencesTests {
     #expect(again.saveEnergy)
     #expect(!again.zoomsToType)
     #expect(again.controlShortcut == chosen)
+  }
+
+  @Test("where sent files go reads back as chosen, and a choice this build doesn't know places them")
+  func keptSentFiles() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    SharedPreferences(store, defaults: Self.firsts).sentFiles = .save
+    #expect(SharedPreferences(store, defaults: Self.firsts).sentFiles == .save)
+    suite.defaults.set("elsewhere", forKey: "sentFiles")
+    #expect(SharedPreferences(store, defaults: Self.firsts).sentFiles == .place)
   }
 
   @Test("the zoom each Mac's displays were left at reads back under the key iOS kept it by, and one unread is none")

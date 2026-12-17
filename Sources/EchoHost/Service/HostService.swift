@@ -153,6 +153,7 @@ public actor HostService {
   ///   - arrivals: Echo's own folder where dropped files arrive, a folder for each session in it, and one where drops
   ///     the link cut wait to be taken up.
   ///   - kept: Echo's own folder where dropped files stay once handed over, for as long as ``KeptFolder`` keeps them.
+  ///   - sent: Where files a viewer sends to be kept go, made as the first comes: Echo in the person's Downloads.
   ///   - report: Called with every change, on no particular thread.
   public init(
     identity: Identity,
@@ -164,6 +165,7 @@ public actor HostService {
     opening: DropOpening,
     arrivals: URL,
     kept: URL,
+    sent: URL,
     report: @escaping @Sendable (HostState) -> Void
   ) {
     self.init(
@@ -173,7 +175,7 @@ public actor HostService {
       advert: advert,
       tailnet: tailnet,
       clock: ContinuousClock(),
-      machine: .live(hiding: hidden, opening: opening, arrivals: arrivals, kept: kept),
+      machine: .live(hiding: hidden, opening: opening, arrivals: arrivals, kept: kept, sent: sent),
       report: report
     )
   }

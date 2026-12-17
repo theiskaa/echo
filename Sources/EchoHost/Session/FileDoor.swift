@@ -41,7 +41,7 @@ enum FileDoor {
           case .offer(let offer) where offer.purpose == .dragged:
             try? await stream.send(.failed(.badEntry))
             await stream.end()
-          case .offer(let offer) where offer.purpose == .dropped:
+          case .offer(let offer) where offer.purpose == .dropped || offer.purpose == .kept:
             arriving.yield((stream, .offer(offer)))
           case .offer(let offer):
             arriving.yield((stream, .offer(offer, since: since())))

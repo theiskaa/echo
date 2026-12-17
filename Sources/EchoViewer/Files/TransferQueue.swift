@@ -53,6 +53,9 @@ struct TransferQueue {
   // Whether the visit knows which display the session shows, so a drop let go at a place may be offered; drops taken
   // up, and pastes, need no place.
   private var placesKnown: Bool
+  // Whether the other Mac on the session keeps files sent to be kept; nil until the session knows, while those asked
+  // to be kept wait.
+  private(set) var keeps: Bool?
   // The visit is over: nothing waits from now.
   private var visitOver = false
   // The offer of a drop cancelled while it waited for the connection, whose other half is told on the next session.
@@ -142,18 +145,19 @@ struct TransferQueue {
   }
 
   /// What the loop sends next: the drop a link cut first, then those waiting, in order; any drop offered afresh only
-  /// once the visit knows the display the session shows (``mayOffer``). Taken, it is under way at once, in the same
-  /// step, so a cancel or a paste dropped from now reaches it.
+  /// once the visit knows the display the session shows (``mayOffer``), and anything asked to be kept only once the
+  /// session knows whether the other Mac keeps it. Taken, it is under way at once, in the same step, so a cancel or a
+  /// paste dropped from now reaches it.
   ///
   /// - Returns: The job, or nil when nothing waits that may go.
   mutating func next() -> TransferJob? {
     let job: TransferJob
-    if let paused, paused.cut != nil || placesKnown {
+    if let paused, paused.cut != nil || placesKnown && offerable(paused) {
       self.paused = nil
       job = paused
     } else if paused != nil {
       return nil
-    } else if let first = waiting.first, placesKnown || first.drop.purpose != .dropped {
+    } else if let first = waiting.first, placesKnown || first.drop.purpose != .dropped, offerable(first) {
       job = waiting.removeFirst()
     } else {
       return nil
@@ -161,6 +165,21 @@ struct TransferQueue {
     isCancelled = false
     begin(job.drop.purpose)
     return job
+  }
+
+  /// The session knows whether the other Mac keeps files sent to be kept, or knows it no longer, as a new session
+  /// begins.
+  ///
+  /// - Parameter keeps: Whether it does; nil while not known.
+  /// - Returns: The loop's wake-up, once it is known.
+  mutating func knowsKeeping(_ keeps: Bool?) -> Hook? {
+    self.keeps = keeps
+    return keeps == nil ? nil : wake
+  }
+
+  // Whether a job may be offered afresh as far as keeping goes: one asked to be kept once the session knows.
+  private func offerable(_ job: TransferJob) -> Bool {
+    !job.drop.kept || keeps != nil
   }
 
   /// Whether a drop may be offered afresh now, as the visit knows the display the session shows.
@@ -184,6 +203,7 @@ struct TransferQueue {
       waiting.removeAll { $0.drop.purpose != .dropped }
       serving = false
       placesKnown = !awaitsDisplay
+      keeps = nil
       wake = nil
     }
     return waiting.filter { $0.drop.purpose != .dropped }

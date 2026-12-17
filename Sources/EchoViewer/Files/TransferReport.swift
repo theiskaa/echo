@@ -33,6 +33,9 @@ public struct TransferReport: Equatable, Sendable {
   public var purpose: FilePurpose
   /// For a paste, the number of the ⌘V it was sent for; nil for a drop.
   public var paste: Int?
+  /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo; it went so only when its
+  /// purpose says it was kept.
+  public var keepAsked = false
   /// Where it comes among the reports of a visit's transfers, which only grows as they are made, so one made before
   /// a report shown already, though told after it, is known to be stale; 0 for one made outside them.
   public internal(set) var order = 0

@@ -73,7 +73,7 @@ final class AppContainer {
           asks: ViewerAsks(present: present, download: checkUpdates, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept),
+      folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept, sent: configuration.sent),
       handingOver: handingOver
     )
     let echo = echo

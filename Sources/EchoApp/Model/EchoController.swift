@@ -283,6 +283,7 @@ final class EchoController {
         opening: opening,
         arrivals: folders.arrivals,
         kept: folders.kept,
+        sent: folders.sent,
         report: report
       )
     } heard: { [self] state in

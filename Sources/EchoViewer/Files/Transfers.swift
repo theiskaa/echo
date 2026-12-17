@@ -93,15 +93,22 @@ public actor Transfers {
   }
 
   /// Sends files copied here as a paste, once the transfers before it have gone; the other Mac pastes them once they
-  /// are whole there.
+  /// are whole there, or keeps them when asked and it keeps files sent so.
   ///
   /// - Parameters:
   ///   - files: The files and folders.
   ///   - number: The number of the ⌘V it is sent for, which its card carries; nil unless said.
+  ///   - kept: Whether the person asked for them to be kept rather than pasted; not unless said.
   ///   - finished: Called once its transfer is over, however it went; nothing unless said.
-  public nonisolated func paste(_ files: [URL], number: Int? = nil, finished: @escaping @Sendable () -> Void = {}) {
+  public nonisolated func paste(
+    _ files: [URL],
+    number: Int? = nil,
+    kept: Bool = false,
+    finished: @escaping @Sendable () -> Void = {}
+  ) {
     var drop = FileDrop(files: files, x: 0, y: 0, purpose: .pastedFiles, finished: finished)
     drop.paste = number
+    drop.kept = kept
     add(drop)
   }
 
@@ -171,6 +178,14 @@ public actor Transfers {
   /// Whether a session serves now, so a paste may go.
   nonisolated var isServing: Bool {
     queue.withLock { $0.serving }
+  }
+
+  /// Whether the other Mac on the session now keeps files sent to be kept: not known as each session begins, until
+  /// it answers the ask or shows it never will. Files asked to be kept wait until it is known.
+  ///
+  /// - Parameter keeps: Whether it does; nil while not known.
+  public nonisolated func otherMacKeeps(_ keeps: Bool?) {
+    queue.withLock { $0.knowsKeeping(keeps) }?()
   }
 
   /// The visit knows which display the session shows: a drop let go at a place may be offered from now, until the

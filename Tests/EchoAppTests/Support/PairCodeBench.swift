@@ -108,7 +108,8 @@ final class PairCodeBench {
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
       folders: DropFolders(
         arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
+        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
       )
     )
     self.tell = tell

@@ -61,6 +61,7 @@ package final class VisitFiles {
   }
 
   private let takesDrops: () -> Bool
+  private let keepsSent: () -> Bool
   private let place: () -> DisplayPlace?
   private let aimed: (DisplayPlace) -> Bool
   private let changed: () -> Void
@@ -81,6 +82,8 @@ package final class VisitFiles {
   ///
   /// - Parameters:
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
+  ///   - keepsSent: Whether files sent from a picker are asked to be kept rather than placed, as the person chose now;
+  ///     not unless said.
   ///   - place: Where a place on the picture lands now; nil while the display asked for isn't shown, when nothing
   ///     dropped is taken.
   ///   - aimed: Whether what was let go at a place still lands there: false once another display was chosen.
@@ -90,6 +93,7 @@ package final class VisitFiles {
   ///   - changed: Called whenever what the window shows of them changed.
   init(
     takesDrops: @escaping () -> Bool,
+    keepsSent: @escaping () -> Bool = { false },
     place: @escaping () -> DisplayPlace?,
     aimed: @escaping (DisplayPlace) -> Bool,
     bringing: Bringing,
@@ -103,6 +107,7 @@ package final class VisitFiles {
     folder = bringing.folder
     self.input = input(transfers, fetches)
     self.takesDrops = takesDrops
+    self.keepsSent = keepsSent
     self.place = place
     self.aimed = aimed
     self.changed = changed
@@ -119,15 +124,16 @@ package final class VisitFiles {
   }
 
   /// Files or a picture copied here, sent as a paste on `transfers` for the ⌘V numbered as the copy is; what was kept
-  /// for it is let go once its transfer is over.
+  /// for it is let go once its transfer is over. Files go to be kept when asked; a picture is always pasted.
   ///
   /// - Parameters:
   ///   - copy: What was copied.
   ///   - transfers: The visit's transfers.
-  static func paste(_ copy: PasteCopy, on transfers: Transfers) {
+  ///   - kept: Whether files are asked to be kept rather than pasted; not unless said.
+  static func paste(_ copy: PasteCopy, on transfers: Transfers, kept: Bool = false) {
     switch copy.copy {
     case .files(let files):
-      transfers.paste(files, number: copy.number, finished: copy.done)
+      transfers.paste(files, number: copy.number, kept: kept, finished: copy.done)
     case .picture(let picture):
       copy.done()
       let name = HeldPicture.name(ViewerWords.pastedPicture, for: picture)
@@ -164,23 +170,29 @@ package final class VisitFiles {
   ///     still lands there. Nil for where it lands now.
   ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
   ///     asked as they are let go and again once handed over.
+  ///   - sent: Whether they were sent from a picker rather than dropped on the picture, so go as the person chose sent
+  ///     files go; not unless said.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
   package func drop(
     x: UInt16,
     y: UInt16,
     at opened: DisplayPlace? = nil,
     holds: @escaping @MainActor @Sendable () -> Bool = { true },
+    sent: Bool = false,
     read: () -> Dropped?
   ) {
     drag(over: false)
     guard !covered, takesDrops(), holds(), let aimed = landing(opened) else {
       return
     }
+    let kept = sent && keepsSent()
     switch read() {
     case .files(let files):
-      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: holds))
+      var drop = FileDrop(files: files, x: x, y: y)
+      drop.kept = kept
+      transfers.add(placed(drop, at: aimed, holds: holds))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds, kept: kept)
     case nil:
       break
     }
@@ -253,7 +265,8 @@ package final class VisitFiles {
     x: UInt16,
     y: UInt16,
     at aimed: DisplayPlace,
-    holds: @escaping @MainActor @Sendable () -> Bool
+    holds: @escaping @MainActor @Sendable () -> Bool,
+    kept: Bool
   ) {
     getting = name
     changed()
@@ -281,9 +294,10 @@ package final class VisitFiles {
         self.transferred(TransferReport(name: name, count: count, stage: .ended(.displayChanged)))
         return
       }
-      let drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
+      var drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
         try? FileManager.default.removeItem(at: received.folder)
       }
+      drop.kept = kept
       self.transfers.add(self.placed(drop, at: aimed, holds: holds))
       self.changed()
     }

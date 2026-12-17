@@ -134,10 +134,12 @@ extension ViewerPresenter {
   ) -> CornerCardState {
     let file = report.name
     let count = report.count
-    // What didn't go with the rest: items the app never handed over, and links out of a folder.
+    // What didn't go with the rest: items the app never handed over, and links out of a folder; and files asked to be
+    // kept that a Mac from before placed.
     let notes = [
       report.missed > 0 ? ViewerWords.missed(report.missed) : nil,
       report.linksLeftOut > 0 ? ViewerWords.linksLeftOut(report.linksLeftOut) : nil,
+      report.keepAsked && report.purpose != .kept ? ViewerWords.updateToKeep(name) : nil,
     ]
     .compactMap(\.self)
     let leftOut = notes.isEmpty ? nil : notes.joined(separator: " ")
@@ -147,6 +149,9 @@ extension ViewerPresenter {
       switch landing.outcome {
       case .dropped:
         return CornerCardState(line: ViewerWords.dropped(landed, count: count, on: name), detail: leftOut, mark: .done)
+      case .saved where report.purpose == .kept:
+        let line = ViewerWords.keptThere(landed, count: count, on: name)
+        return CornerCardState(line: line, detail: leftOut, mark: .done)
       case .saved, .opened:
         return CornerCardState(line: ViewerWords.saved(landed, count: count, on: name), detail: leftOut, mark: .done)
       case .onClipboard:

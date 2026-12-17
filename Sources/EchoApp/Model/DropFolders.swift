@@ -6,4 +6,6 @@ struct DropFolders {
   let arrivals: URL
   /// Where they stay once handed over.
   let kept: URL
+  /// Where files sent to be kept go.
+  let sent: URL
 }

@@ -19,6 +19,7 @@ extension Visit {
     }
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      keepsSent: { [weak self] in self?.keepsSent ?? false },
       place: { [weak self] in self?.state.place },
       aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
       bringing: bringing,
@@ -39,7 +40,7 @@ extension Visit {
     let made = state.beginInput()
     return VisitInput(
       clipboard: front.clipboard(),
-      pasting: { VisitFiles.paste($0, on: transfers) },
+      pasting: { [weak self] in VisitFiles.paste($0, on: transfers, kept: self?.keepsSent ?? false) },
       dropPastes: { transfers.dropPastes() },
       missed: { [weak self] miss in
         guard let self, self.state.sends(input: made) else {
@@ -75,6 +76,11 @@ extension Visit {
         self.session?.send(message)
       }
     )
+  }
+
+  // Whether files sent from a picker or pasted go to be kept in the Mac's Downloads, as the person chose now.
+  private var keepsSent: Bool {
+    front.facts().sentFiles.keeps
   }
 
   // A move, a click or a scroll is aimed at the place of the picture shown, which the Mac posts only while its input

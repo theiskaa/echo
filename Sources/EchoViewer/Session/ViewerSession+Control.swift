@@ -8,6 +8,9 @@ extension ViewerSession {
     var dropped = 0
     var repeatAsked = false
     var welcomed = false
+    var keeping = KeepAsk()
+    // Files asked to be kept wait until this session knows whether the Mac keeps them.
+    transfers?.otherMacKeeps(nil)
     while true {
       // A kind a later shared Mac added is dropped.
       let message = try await link.control.receiveKnown(dropped: &dropped)
@@ -26,6 +29,11 @@ extension ViewerSession {
           repeatAsked = true
           try await link.control.send(.keyRepeatWanted(KeyRepeatWanted()))
         }
+        // Whether sent files are kept there is asked the same way, once, by an iPad or iPhone, which sends them so.
+        if keeping.asks(device != .mac && transfers != nil) {
+          try await link.control.send(.keepsSentFilesWanted(KeepsSentFilesWanted()))
+          keeping.sent(at: HostTime.now())
+        }
         // Sound is asked only of a Mac that welcomed again, which drops an ask it doesn't read.
         if !welcomed {
           welcomed = true
@@ -38,7 +46,19 @@ extension ViewerSession {
       if !spoken.hasEnded, !welcomed {
         hearSound(.spoke)
       }
+      if !spoken.hasEnded, let keeps = keeping.spoke() {
+        transfers?.otherMacKeeps(keeps)
+      }
       spoken.finish()
+      if case .keepsSentFiles = message {
+        if let keeps = keeping.answered() {
+          transfers?.otherMacKeeps(keeps)
+        }
+        continue
+      }
+      if case .clockReply(let reply) = message, let keeps = keeping.replied(reply) {
+        transfers?.otherMacKeeps(keeps)
+      }
       if case .clockProbe(let probe) = message {
         // The shared Mac times the path with these for its pacing: answered at once, from this reader.
         let received = HostTime.now()
@@ -118,11 +138,11 @@ extension ViewerSession {
     case .keyRepeatPace(let pace):
       calls.keyRepeat?(pace)
       return false
-    // Pairing ends before the session starts, a probe, a welcome, the tailnet's Macs and sound were taken by the
-    // reader, and what only a viewer sends was refused there.
+    // Pairing ends before the session starts, a probe, a welcome, the tailnet's Macs, sound and the word that files
+    // are kept were taken by the reader, and what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
-      .clockProbe, .soundWanted, .sound, .soundReady:
+      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted:
       break
     }
     return true

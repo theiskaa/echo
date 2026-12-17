@@ -53,6 +53,28 @@ extension ViewerWords {
       )
   }
 
+  static func keptThere(_ file: String, count: Int, on name: String) -> String {
+    count == 1
+      ? String(
+        localized: "\(file) is in Downloads/Echo on \(name).",
+        comment: "Viewer: the item sent or pasted was saved in the Echo folder in the other Mac's Downloads, as chosen"
+      )
+      : String(
+        localized: "\(count) items are in Downloads/Echo on \(name).",
+        comment: "Viewer: the items sent or pasted were saved in the Echo folder in the other Mac's Downloads"
+      )
+  }
+
+  static func updateToKeep(_ name: String) -> String {
+    String(
+      localized: "To save sent files in Downloads/Echo, update Echo on \(name).",
+      comment: """
+        Viewer: under where sent or pasted files went; the person chose to save them in Downloads/Echo, but the other \
+        Mac's Echo is older, so they were placed where the person works there
+        """
+    )
+  }
+
   static func shown(on name: String) -> String {
     String(
       localized: "Shown in Finder on \(name)",

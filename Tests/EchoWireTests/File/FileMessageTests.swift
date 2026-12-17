@@ -128,7 +128,9 @@ struct FileMessageTests {
 
   @Test(
     "an offer's bytes read as a resume for a drop, copied files or a picture, and a drag's are refused",
-    arguments: [(FilePurpose.dropped, true), (.pastedFiles, true), (.pastedPicture, true), (.dragged, false)]
+    arguments: [
+      (FilePurpose.dropped, true), (.pastedFiles, true), (.pastedPicture, true), (.dragged, false), (.kept, true),
+    ]
   )
   func resumeRead(_ purpose: FilePurpose, read: Bool) throws {
     let offer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 7, name: "a"))
@@ -144,12 +146,13 @@ struct FileMessageTests {
     }
   }
 
-  @Test("only a resumed drop is the shared Mac's to receive, and only it may be refused for room")
+  @Test("a resumed drop or files sent to be kept are the shared Mac's to receive and may be refused for room")
   func resumeAnswers() throws {
-    for purpose in [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged] {
+    for purpose in [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged, .kept] {
       let resume = FileResume(offer: try #require(FileOffer(purpose: purpose, items: 1, bytes: 0, name: "a")))
-      #expect(resume.sharedMacReceives == (purpose == .dropped))
-      #expect(resume.allows(.noRoom) == (purpose == .dropped))
+      let receives = purpose == .dropped || purpose == .kept
+      #expect(resume.sharedMacReceives == receives)
+      #expect(resume.allows(.noRoom) == receives)
       #expect(resume.allows(.notAllowed) && resume.allows(.locked) && resume.allows(.gone))
       #expect(!resume.allows(.cantUseFolder) && !resume.allows(.tooManyItems))
     }
@@ -180,6 +183,13 @@ struct FileMessageTests {
   // A count as the wire writes it, least significant byte first.
   private static func u32(_ value: UInt32) -> Data {
     Data([UInt8(value & 0xFF), UInt8(value >> 8 & 0xFF), UInt8(value >> 16 & 0xFF), UInt8(value >> 24)])
+  }
+
+  @Test("files sent to be kept say no place, and are never offered as copied there")
+  func keptPlaceless() {
+    #expect(FileOffer(purpose: .kept, x: 1, items: 1, bytes: 0, name: "a") == nil)
+    #expect(FileOffer(purpose: .kept, items: 2, bytes: 0, name: "a") != nil)
+    #expect(FilesOffered(id: 1, purpose: .kept, items: 1, bytes: 0, name: "a") == nil)
   }
 
   @Test("only dropped files say where they were dropped")

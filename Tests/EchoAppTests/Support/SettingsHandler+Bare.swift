@@ -31,7 +31,7 @@ extension SettingsHandler {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: nowhere, kept: nowhere)
+      folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere)
     )
     let permissions = PermissionWatch()
     let configuration = Configuration.fixture(source: nil)

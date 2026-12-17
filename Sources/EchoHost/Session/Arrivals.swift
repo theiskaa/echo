@@ -2,12 +2,13 @@ import EchoLink
 import EchoWire
 import Foundation
 
-/// Files the viewer drops on this Mac, or pastes, one transfer at a time, a later one waiting its turn: each offer
-/// checked by ``DropGate``, the files received into a folder of Echo's own and kept once whole, a pasted picture into
-/// memory; then dropped files put where the viewer let them go, as ``Placement`` says, and pasted ones on the clipboard
-/// and pasted where the focus is, and the viewer told what became of them. A drop whose stream ends before its last
-/// word is held, as ``HeldTransfers`` keeps it, for the viewer to take up on a later stream, and so is the last word of
-/// one that ended; a paste never is, as one landing late could overwrite a newer copy here.
+/// Files the viewer drops on this Mac, pastes, or sends to be kept, one transfer at a time, a later one waiting its
+/// turn: each offer checked by ``DropGate``, the files received into a folder of Echo's own and kept once whole, a
+/// pasted picture into memory; then dropped files put where the viewer let them go, as ``Placement`` says, pasted ones
+/// on the clipboard and pasted where the focus is, and those sent to be kept saved in Downloads, in Echo, and put
+/// nowhere; and the viewer told what became of them. A drop, or files sent to be kept, whose stream ends before its
+/// last word is held, as ``HeldTransfers`` keeps it, for the viewer to take up on a later stream, and so is the last
+/// word of one that ended; a paste never is, as one landing late could overwrite a newer copy here.
 struct Arrivals {
   /// How a stream of files arriving begins: with an offer, or resuming a drop.
   enum Opening: Sendable {
@@ -84,7 +85,7 @@ struct Arrivals {
       return nil
     }
     switch offer.purpose {
-    case .dropped:
+    case .dropped, .kept:
       return await drop(offer, on: stream)
     case .pastedFiles, .pastedPicture:
       // One offered while it couldn't go never goes, though it may by now: a lock or a loss of control it came in ends
@@ -103,8 +104,9 @@ struct Arrivals {
   }
 
   private func drop(_ offer: FileOffer, on stream: SideStream<FileMessage>) async -> HeldDrop? {
-    // What is under the point now, as the person let go there, before the bytes take their time.
-    let point = await posting.point(offer.x, offer.y)
+    // What is under the point now, as the person let go there, before the bytes take their time; files sent to be kept
+    // were let go nowhere.
+    let point = offer.purpose == .dropped ? await posting.point(offer.x, offer.y) : nil
     let spot = point.map(landing.spot)
     guard let arrival = landing.folder.arrival() else {
       try? await stream.send(.refuse(.cantUseFolder))
@@ -118,7 +120,7 @@ struct Arrivals {
     }
     Log.files.notice("A transfer began: \(offer.items, privacy: .public) items, \(offer.bytes, privacy: .public) bytes")
     let received = await FileReceiving.receive(offer, on: stream, into: arrival.store, elapsed: elapsed)
-    return await land(received, in: arrival.folder, point: point, spot: spot, on: stream)
+    return await land(received, offer, in: arrival.folder, point: point, spot: spot, on: stream)
   }
 
   // Takes up the drop held for this viewer that began with the resume's offer. The wait for one still under way, as a
@@ -199,14 +201,16 @@ struct Arrivals {
         until: { await line.another() },
         elapsed: elapsed
       )
-      return await land(received, in: adopted.folder, point: point, spot: spot, on: stream)
+      return await land(received, offer, in: adopted.folder, point: point, spot: spot, on: stream)
     }
   }
 
-  // What became of a drop's receive: whole, it is put where the viewer let it go and remembered by its landing; cut,
-  // its folder moves out of the session's to be held; failed, it is remembered so.
+  // What became of a drop's receive: whole, it is put where the viewer let it go, or saved where files sent to be kept
+  // go, and remembered by its landing; cut, its folder moves out of the session's to be held; failed, it is remembered
+  // so.
   private func land(
     _ received: FileArrival,
+    _ offer: FileOffer,
     in folder: URL,
     point: CGPoint?,
     spot: DropSpot?,
@@ -219,7 +223,8 @@ struct Arrivals {
       }
       // Out of the session's folder before anything is handed over: an app that takes a drop holds only its path.
       let items = landing.folder.keep(roots.map { folder.appending(path: $0) })
-      let (outcome, name) = await place(items, first, spot: spot, point: point)
+      let (outcome, name) =
+        offer.purpose == .kept ? await saveSent(items, first) : await place(items, first, spot: spot, point: point)
       Log.files.notice("A transfer arrived: \(String(describing: outcome), privacy: .public)")
       let landed = FileLanding(outcome: outcome, name: name)
       try? await stream.send(.landed(landed))
@@ -341,6 +346,20 @@ struct Arrivals {
   // A picture made a PNG away from the session's tasks and the input's turns, as a large one takes a while.
   @concurrent private static func png(of picture: HeldPicture) async -> Data? {
     HeldPicture.png(from: picture.bytes)
+  }
+
+  // Saved where files sent to be kept go, and put nowhere: no drop, no paste. What couldn't be saved there is shown
+  // where it waits, so it isn't lost.
+  private func saveSent(_ items: [URL], _ first: String) async -> (FileOutcome, String) {
+    let now = landing.saveSent(items)
+    let left = zip(items, now)
+      .filter { $0 == $1 }
+      .map(\.0)
+    guard left.isEmpty, let saved = now.first else {
+      await landing.folder.reveal(left)
+      return (.shown, first)
+    }
+    return (.saved, saved.lastPathComponent)
   }
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.
