@@ -130,7 +130,8 @@ package final class VisitFiles {
       transfers.paste(files, number: copy.number, finished: copy.done)
     case .picture(let picture):
       copy.done()
-      transfers.paste(picture: picture, named: ViewerWords.pastedPicture, number: copy.number)
+      let name = HeldPicture.name(ViewerWords.pastedPicture, for: picture)
+      transfers.paste(picture: picture, named: name, number: copy.number)
     case .text, .notAllowed, .unusable:
       copy.done()
     }

@@ -8,10 +8,10 @@ import Foundation
 /// own paste, as ⌘V goes to the Mac, and in a tap of the keys row's Paste, where iOS may ask. Each paste gets what it
 /// read back at once and carries it to the Mac for its own ⌘V, so a second paste never changes what the first sends.
 /// Each input reads through a reader of its own (``reader()``), as each input on a Mac reads afresh: a copy one visit
-/// sent goes again with the next visit's first ⌘V. Text goes, a picture as a PNG and files as copies in Echo's own
-/// folder, as a Mac sends its own (``CopyKind``); never a copy its app marked private on any of its items, never the
-/// same copy twice to one input from the stage's paste, and never what that input's Mac copy put here; a new copy that
-/// can't go pastes nothing, never the Mac's older one. Files or a picture a paste read are that paste's own
+/// sent goes again with the next visit's first ⌘V. Text goes, a picture as it was copied, and files as copies in
+/// Echo's own folder, as a Mac sends its own (``CopyKind``); never a copy its app marked private on any of its items,
+/// never the same copy twice to one input from the stage's paste, and never what that input's Mac copy put here; a new
+/// copy that can't go pastes nothing, never the Mac's older one. Files or a picture a paste read are that paste's own
 /// (``StagedCopy``), which its ⌘V takes in its turn; what a ⌘V read but never sent, or that was never pasted on the
 /// Mac, is read again by the next ⌘V while it is still the copy here. Text or a picture copied on the Mac is
 /// written here, on this device alone, the picture as a PNG, which never asks, and only while the system lets Echo

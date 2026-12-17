@@ -126,6 +126,21 @@ extension ArrivalsTests {
     #expect(heard.all.isEmpty)
   }
 
+  @Test("a pasted photo of another kind than PNG goes onto the clipboard as a PNG made of it")
+  func pastedPhoto() async throws {
+    let hands = FakeHands()
+    let end = try await drop(
+      ["/Picture.jpeg"],
+      from: .bytes(SamplePhoto.jpeg, at: URL(filePath: "/Picture.jpeg")),
+      as: .pastedPicture,
+      hands: hands,
+      landing: FakeLanding()
+    )
+    #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.jpeg")))
+    let png = try #require(HeldPicture.png(from: SamplePhoto.jpeg))
+    #expect(hands.pasted.withLock { $0 } == [.picture(png)])
+  }
+
   @Test("a paste the clipboard won't take fails, and the viewer hears so")
   func pasteNotTaken() async throws {
     let hands = FakeHands()
@@ -140,7 +155,7 @@ extension ArrivalsTests {
     #expect(end == .failed(.couldntWrite))
   }
 
-  @Test("a pasted picture that isn't a PNG fails, and nothing goes on the clipboard")
+  @Test("a pasted picture whose bytes are no picture fails, and nothing goes on the clipboard")
   func pastedNotPicture() async throws {
     let hands = FakeHands()
     let end = try await drop(

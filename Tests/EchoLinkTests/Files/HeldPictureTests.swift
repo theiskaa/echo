@@ -1,5 +1,7 @@
 import EchoLink
+import EchoTestSupport
 import Foundation
+import ImageIO
 import Testing
 
 struct HeldPictureTests {
@@ -24,5 +26,23 @@ struct HeldPictureTests {
     #expect(picture.bytes == Data("1234x".utf8))
     let read = try #require(store.read(["p"]))
     #expect(read.read(16) == Data("1234x".utf8))
+  }
+
+  @Test("a photo goes by its own kind's name, and a name stays as it is for bytes of no known kind")
+  func named() {
+    #expect(HeldPicture.name("Picture.png", for: SamplePhoto.jpeg) == "Picture.jpeg")
+    #expect(HeldPicture.name("Picture.png", for: Data("not a picture".utf8)) == "Picture.png")
+  }
+
+  @Test("a photo goes on the clipboard as a PNG made of it, upright; a PNG as it came, and no picture as nothing")
+  func madePNG() throws {
+    let png = try #require(HeldPicture.png(from: SamplePhoto.jpeg))
+    #expect(HeldPicture.isPNG(png))
+    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    #expect(image.width == 2)
+    #expect(image.height == 1)
+    #expect(HeldPicture.png(from: png) == png)
+    #expect(HeldPicture.png(from: Data("not a picture".utf8)) == nil)
   }
 }

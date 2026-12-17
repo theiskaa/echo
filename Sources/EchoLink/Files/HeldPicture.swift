@@ -21,7 +21,8 @@ public final class HeldPicture: Sendable {
     state = Mutex((Data(capacity: Int(min(bytes, Self.longest))), false))
   }
 
-  /// Whether a picture's bytes are a PNG, as the clipboard is told they are; anything else isn't put there.
+  /// Whether a picture's bytes are a PNG, as the clipboard is told they are; another kind is made one first
+  /// (``png(from:)``).
   ///
   /// - Parameter bytes: The bytes that arrived.
   /// - Returns: Whether they start as a PNG does.
