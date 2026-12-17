@@ -5,8 +5,9 @@ import SwiftUI
 /// narrow room a round close button stands beside it. Under it the actions run lately, then Echo's actions in their
 /// sections, a section that can't run saying why once; while typing, one list, best first, the matched letters bold.
 /// The lit row stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the foot, but for
-/// the accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows,
-/// Return, Esc and ⌘K, and with the list in front a letter starts the search.
+/// the accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows, held
+/// ones moving on at the system's key repeat, Return, Esc and ⌘K, and with the list in front a letter starts the
+/// search.
 struct CommandPalette: View {
   // Where the keys go in it.
   private enum Focus: Hashable {
@@ -114,7 +115,7 @@ struct CommandPalette: View {
             .submitLabel(.go)
           #endif
           .onSubmit { send(.runChosen) }
-          .onKeyPress(phases: .down) { press in
+          .onKeyPress(phases: [.down, .repeat]) { press in
             handle(press, inField: true)
           }
         if !state.query.isEmpty {
@@ -126,6 +127,7 @@ struct CommandPalette: View {
               .foregroundStyle(Palette.tertiaryLabel)
           }
           .buttonStyle(.plain)
+          .dynamicTypeSize(...PaletteLayout.largestSymbolType)
           .accessibilityLabel(state.clear)
         }
       }
@@ -158,7 +160,7 @@ struct CommandPalette: View {
       .focusable()
       .focused($focus, equals: .list)
       .focusEffectDisabled()
-      .onKeyPress(phases: .down) { press in
+      .onKeyPress(phases: [.down, .repeat]) { press in
         handle(press, inField: false)
       }
       .onChange(of: state.scrollTarget, initial: true) { _, target in
@@ -257,7 +259,8 @@ struct CommandPalette: View {
       name: Self.name(press.key),
       characters: press.characters,
       command: press.modifiers.contains(.command),
-      controlOrOption: !press.modifiers.isDisjoint(with: [.control, .option])
+      controlOrOption: !press.modifiers.isDisjoint(with: [.control, .option]),
+      repeated: press.phase == .repeat
     )
     guard let events = PaletteKeyRule.events(key, inField: inField, query: state.query) else {
       return .ignored

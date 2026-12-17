@@ -13,13 +13,14 @@ enum PaletteLayout {
   static let edge = Spacing.s
   /// How far down a wide room the panel hangs, as a share of the room's height: Rex's hangs about a seventh down.
   static let topShare: CGFloat = 1.0 / 8.0
-  /// The panel's corners on a wide room, and on a narrow one, where they near the screen's.
-  static let radius: CGFloat = 22
-  static let compactRadius: CGFloat = 32
   /// Inside the panel, around its field and its rows, so the field and the highlight stand concentric with it.
   static let inset = Spacing.s
   /// The field's height and a row's least: Rex's iPhone row, so the field is no larger than what it finds.
   static let row: CGFloat = 40
+  /// The panel's corners on a wide room, and on a narrow one, where its field, the round close button and the lit row
+  /// are capsules: a row's half height and the inset, so all three stand concentric with the panel.
+  static let radius: CGFloat = 22
+  static let compactRadius = row / 2 + inset
   /// Inside the field and a row: before the symbols' column, and after the keys and the clear button.
   static let rowInset = Spacing.m
   /// The column every symbol stands in, the field's glyph included, so the names start on one edge.
@@ -41,8 +42,8 @@ enum PaletteLayout {
   static let footer: CGFloat = 36
   /// Between the hints at the foot.
   static let hintGap = Spacing.l
-  /// The largest text size a symbol and the close button grow to, the last before the accessibility sizes: past it the
-  /// names take the room.
+  /// The largest text size a symbol, the field's clear button and the close button grow to, the last before the
+  /// accessibility sizes: past it the names and what is typed take the room.
   static let largestSymbolType = DynamicTypeSize.xxxLarge
   /// How small the panel is as it comes, from its top: a touch, so it reads as settling where it hangs.
   static let scale: CGFloat = 0.98
