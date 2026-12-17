@@ -60,12 +60,12 @@ extension Visit {
         }
         self.session?.movesEnded()
       },
-      lettingGo: { [weak self] asked in
+      lettingGo: { [weak self] asked, count in
         // The clipboard's count as each let go goes, which tells a copy made here after it, or between two.
-        guard let self, self.state.sends(input: made), let input = self.input else {
+        guard let self, self.state.sends(input: made) else {
           return
         }
-        fetches.letGo(since: input.count, asked: asked)
+        fetches.letGo(since: count, asked: asked)
       },
       aim: { [weak self] message in self?.aim(message) },
       send: { [weak self] message in

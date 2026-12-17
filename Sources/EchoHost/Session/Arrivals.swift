@@ -269,12 +269,19 @@ struct Arrivals {
       Log.files.notice("A paste ended before it arrived")
       return
     }
+    // Made ready before its turn, so the input behind it never waits on a picture made a PNG; one that can't be fails
+    // without a turn.
+    guard let ready = await pasted(roots) else {
+      Log.files.notice("A pasted picture couldn't be made a PNG")
+      try? await stream.send(.failed(.badEntry))
+      return
+    }
     let (gate, posting) = (gate, posting)
     let goes: @Sendable () -> Bool = {
       let lock = posting.lockState()
       return gate.lasts(.pastes, since: since.turns) && !lock.locked && lock.locks == since.locks
     }
-    if let failure = await posting.paste({ pasted(roots) }, goes) {
+    if let failure = await posting.paste(ready, goes) {
       // Thrown away where they arrived once cancelled. Files moved to the kept folder already, as for a paste stopped
       // as they were kept, written but not pasted, or whose write failed, stay there like any kept, until ``Keeping``
       // says they are stale.
@@ -292,14 +299,25 @@ struct Arrivals {
     }
   }
 
-  // Where a paste is written, and what it is once whole: a picture in memory, only a PNG, or files in a folder of
-  // their own, kept out of the session's folder before they go on the clipboard, only when every one moved there, as
-  // one left where it arrived goes with the session's folder; nil for anything else, which ends the paste as a bad
-  // entry (``Posting/paste``). Nil when no folder could be made.
-  private func into(_ offer: FileOffer) -> (store: FileStore, pasted: @Sendable ([String]) -> ClipboardFiles?)? {
+  // Where a paste is written, and what it is once whole, made ready before its turn: a picture in memory, made a PNG
+  // then, nil when it can't be; or files in a folder of their own, kept out of the session's folder in its turn, before
+  // they go on the clipboard, only when every one moved there, as one left where it arrived goes with the session's
+  // folder; nil for anything else, which ends the paste as a bad entry (``Posting/paste``). Nil when no folder could be
+  // made.
+  private func into(
+    _ offer: FileOffer
+  ) -> (store: FileStore, pasted: @Sendable ([String]) async -> (@Sendable () -> ClipboardFiles?)?)? {
     guard offer.purpose == .pastedFiles else {
       let picture = HeldPicture(expecting: offer.bytes)
-      return (picture.store, { _ in HeldPicture.isPNG(picture.bytes) ? .picture(picture.bytes) : nil })
+      return (
+        picture.store,
+        { _ in
+          guard let png = await Self.png(of: picture) else {
+            return nil
+          }
+          return { .picture(png) }
+        }
+      )
     }
     guard let arrival = landing.folder.arrival() else {
       return nil
@@ -308,14 +326,21 @@ struct Arrivals {
     return (
       arrival.store,
       { roots in
-        let arrived = roots.map { arrival.folder.appending(path: $0) }
-        let kept = keep(arrived)
-        // An item still where it arrived couldn't be moved.
-        let moved = Set(arrived)
-          .isDisjoint(with: kept)
-        return moved ? .files(kept) : nil
+        {
+          let arrived = roots.map { arrival.folder.appending(path: $0) }
+          let kept = keep(arrived)
+          // An item still where it arrived couldn't be moved.
+          let moved = Set(arrived)
+            .isDisjoint(with: kept)
+          return moved ? .files(kept) : nil
+        }
       }
     )
+  }
+
+  // A picture made a PNG away from the session's tasks and the input's turns, as a large one takes a while.
+  @concurrent private static func png(of picture: HeldPicture) async -> Data? {
+    HeldPicture.png(from: picture.bytes)
   }
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.

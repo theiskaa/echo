@@ -58,15 +58,17 @@ struct Liveness {
 
   /// What the silence calls for now.
   ///
-  /// - Parameter now: When.
+  /// - Parameters:
+  ///   - now: When.
+  ///   - sending: Whether a paste's bytes from here are on their way; false unless said.
   /// - Returns: What was found, or nil with a standby in hand, which giving the link up never overtakes.
-  mutating func check(at now: Duration) -> Check? {
+  mutating func check(at now: Duration, sending: Bool = false) -> Check? {
     guard !handedOver else {
       return nil
     }
     let quiet = now - lastReply
     let line = silences.checked(lastReply: lastReply, at: now)
-    let step = stall.check(silentFor: quiet, at: now)
+    let step = stall.check(silentFor: quiet, at: now, sending: sending)
     if step == .giveUp {
       // In this same step, so a standby connecting meanwhile can't take over a link already given up.
       givenUp = true
@@ -75,17 +77,19 @@ struct Liveness {
   }
 
   /// A standby connected: it takes over while the link is still silent, and is let go once the link answered again,
-  /// was given up, or the session is ending anyway.
+  /// was given up, or the session is ending anyway, or while a paste's bytes from here are on their way, which handing
+  /// over would cut for good.
   ///
   /// - Parameters:
   ///   - now: When.
   ///   - ending: Whether the session is ending.
   ///   - arrived: Frames arrived in the session so far.
+  ///   - sending: Whether a paste's bytes from here are on their way; false unless said.
   /// - Returns: What becomes of it.
-  mutating func standbyConnected(at now: Duration, ending: Bool, arrived: Int) -> Standby {
+  mutating func standbyConnected(at now: Duration, ending: Bool, arrived: Int, sending: Bool = false) -> Standby {
     let silentFor = now - lastReply
     let silent = stall.connected(silentFor: silentFor)
-    guard silent, !givenUp, !ending else {
+    guard silent, !sending, !givenUp, !ending else {
       return .letGo(answered: !silent)
     }
     handedOver = true

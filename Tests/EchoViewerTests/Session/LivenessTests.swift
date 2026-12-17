@@ -76,6 +76,17 @@ struct LivenessTests {
     #expect(!answered.handedOver && !givenUp.handedOver && !ending.handedOver)
   }
 
+  @Test(
+    "a standby that connects while a paste's bytes are on their way is let go, as handing over would cut it for good"
+  )
+  func standbyLetGoWhileSending() {
+    var liveness = Self.answered()
+    _ = liveness.check(at: .seconds(13))
+    let connected = liveness.standbyConnected(at: .milliseconds(13_400), ending: false, arrived: 0, sending: true)
+    #expect(connected == .letGo(answered: false))
+    #expect(!liveness.handedOver)
+  }
+
   @Test("after a standby that failed, the next is wanted once a second has passed since it was dialled")
   func nextStandby() {
     var liveness = Self.answered()

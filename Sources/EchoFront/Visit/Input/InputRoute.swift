@@ -13,6 +13,21 @@ package enum InputRoute {
     case everything
   }
 
+  /// Whether control stopped for good, not for a moment: the person chose to watch, though the picture is paused, or
+  /// the device is locked, asleep or switched to another user, or the visit is gone. A window behind, something over
+  /// the picture or a pause that gives control back stops it only for a moment.
+  ///
+  /// - Parameters:
+  ///   - focus: Whether the window has the person.
+  ///   - chrome: What the window shows of the visit; nil while there is none.
+  /// - Returns: Whether it did.
+  package static func stopsForGood(_ focus: WindowFocus, _ chrome: ViewerChromeState?) -> Bool {
+    guard let chrome else {
+      return true
+    }
+    return focus.isAway || chrome.chosen != .controlling
+  }
+
   /// Whether input goes to the other Mac now. The picture's view hears the pointer by where it is, not by what is
   /// drawn over it, so while something covers the picture, nothing goes.
   ///

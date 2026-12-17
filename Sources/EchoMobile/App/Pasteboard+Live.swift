@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoLink
+  import ImageIO
   import UIKit
   import UniformTypeIdentifiers
 
@@ -65,10 +66,16 @@
       )
     }
 
-    // The picture on a pasteboard as PNG: as it was copied when it is one; else made from the picture on it.
+    // The picture on a pasteboard as it was copied: a photo's own HEIC or JPEG first, else the first of its types, best
+    // first, that a picture is read from; made a PNG only when it holds none of those.
     @MainActor private static func picture(on board: UIPasteboard) -> Data? {
-      if let png = board.data(forPasteboardType: UTType.png.identifier) {
-        return png
+      let readable = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+      let photos = [UTType.heic, .heif, .jpeg].map(\.identifier)
+      let types = board.types.filter(readable.contains)
+      for type in types.filter(photos.contains) + types.filter({ !photos.contains($0) }) {
+        if let bytes = board.data(forPasteboardType: type) {
+          return bytes
+        }
       }
       return board.image?
         .pngData()

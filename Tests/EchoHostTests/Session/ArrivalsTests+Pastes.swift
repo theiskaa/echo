@@ -126,6 +126,21 @@ extension ArrivalsTests {
     #expect(heard.all.isEmpty)
   }
 
+  @Test("a pasted photo of another kind than PNG goes onto the clipboard as a PNG made of it")
+  func pastedPhoto() async throws {
+    let hands = FakeHands()
+    let end = try await drop(
+      ["/Picture.jpeg"],
+      from: .bytes(SamplePhoto.jpeg, at: URL(filePath: "/Picture.jpeg")),
+      as: .pastedPicture,
+      hands: hands,
+      landing: FakeLanding()
+    )
+    #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.jpeg")))
+    let png = try #require(HeldPicture.png(from: SamplePhoto.jpeg))
+    #expect(hands.pasted.withLock { $0 } == [.picture(png)])
+  }
+
   @Test("a paste the clipboard won't take fails, and the viewer hears so")
   func pasteNotTaken() async throws {
     let hands = FakeHands()
@@ -140,7 +155,7 @@ extension ArrivalsTests {
     #expect(end == .failed(.couldntWrite))
   }
 
-  @Test("a pasted picture that isn't a PNG fails, and nothing goes on the clipboard")
+  @Test("a pasted picture whose bytes are no picture fails before its turn with the input, and nothing is pasted")
   func pastedNotPicture() async throws {
     let hands = FakeHands()
     let end = try await drop(
@@ -152,6 +167,7 @@ extension ArrivalsTests {
     )
     #expect(end == .failed(.badEntry))
     #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(hands.pasteTurns.withLock { $0 } == 0)
   }
 
   @Test("a paste that arrives once this Mac locked leaves nothing there, and doesn't touch the clipboard")

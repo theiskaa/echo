@@ -110,6 +110,21 @@ struct InputRouteTests {
     #expect(InputRoute.caught(focused, controlling, systemShortcuts: true, covered: true) == .toggle)
   }
 
+  @Test("control stops for good as the person chooses Watch, paused or not, or the device locks, but not for a pause")
+  func stopsForGood() {
+    let away = WindowFocus(isKey: true, isOnActiveSpace: true, isAway: true)
+    let controlling = chrome(.connected(shown()), mode: .controlling)
+    let paused = chrome(.reconnecting(shown()), mode: .controlling)
+    #expect(!InputRoute.stopsForGood(focused, controlling))
+    #expect(!InputRoute.stopsForGood(unfocused, controlling))
+    #expect(!InputRoute.stopsForGood(focused, paused))
+    #expect(InputRoute.stopsForGood(focused, chrome(.connected(shown()), mode: .watching)))
+    #expect(InputRoute.stopsForGood(focused, chrome(.reconnecting(shown()), mode: .watching)))
+    #expect(InputRoute.stopsForGood(away, controlling))
+    #expect(InputRoute.stopsForGood(away, paused))
+    #expect(InputRoute.stopsForGood(focused, nil))
+  }
+
   @Test("nothing goes to the other Mac and no key is caught without a visit, however the window stands")
   func noVisit() {
     #expect(!InputRoute.isControlling(focused, nil, covered: false))

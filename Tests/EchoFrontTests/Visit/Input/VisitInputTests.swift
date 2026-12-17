@@ -196,13 +196,14 @@ struct VisitInputTests {
     let text = try #require(ClipboardText("copied here"))
     clipboard.copy(.text(text))
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    input.input(.key(held))
     input.paste(paste)
     for _ in 1...3 {
       input.repeated(held)
     }
-    await eventually { recorder.all.count == 1 }
+    await eventually { recorder.all.count == 2 }
     input.repeated(held)
-    #expect(recorder.all == [.pasted(text, with: paste)])
+    #expect(recorder.all == [.key(held), .pasted(text, with: paste)])
     #expect(repeats.all == [held])
   }
 

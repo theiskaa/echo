@@ -35,7 +35,8 @@ extension ViewerSession {
     switch dialled {
     case .success(let next):
       let arrived = framesArrived.load(ordering: .relaxed)
-      switch liveness.standbyConnected(at: elapsed(), ending: Task.isCancelled, arrived: arrived) {
+      let sending = transfers?.isSendingPaste ?? false
+      switch liveness.standbyConnected(at: elapsed(), ending: Task.isCancelled, arrived: arrived, sending: sending) {
       case .letGo(let answered):
         if answered {
           Log.viewing.notice("A standby connected after the link answered again, and is let go")
@@ -84,7 +85,7 @@ extension ViewerSession {
   // What the silence calls for now, as ``StallRule`` says. A silence noticed now is logged with what QUIC believes of
   // the path.
   private func checkSilence() -> StallRule.Step {
-    guard let check = liveness.check(at: elapsed()) else {
+    guard let check = liveness.check(at: elapsed(), sending: transfers?.isSendingPaste ?? false) else {
       return .wait
     }
     if watching?.silent != check.silent {

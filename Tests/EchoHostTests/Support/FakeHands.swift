@@ -31,6 +31,8 @@ final class FakeHands: Sendable {
   let takesDrops = Mutex(false)
   /// What each paste put on the clipboard and pasted, in turn.
   let pasted = Mutex<[ClipboardFiles]>([])
+  /// How many pastes took their turn with the input, pasted or not.
+  let pasteTurns = Mutex(0)
   /// Whether the clipboard takes what is pasted.
   let takesPastes = Mutex(true)
   /// Whether a paste waits for ``letPastes()`` before its turn, as one behind input the poster is still posting does,
@@ -209,6 +211,7 @@ final class FakeHands: Sendable {
       },
       again: { self.handedBack.withLock { $0 += 1 } },
       paste: { pasted, goes in
+        self.pasteTurns.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           let goes = self.pastesHeld.withLock { held in
             guard held.on else {

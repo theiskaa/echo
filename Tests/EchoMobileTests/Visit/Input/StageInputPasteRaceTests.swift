@@ -2,6 +2,7 @@ import EchoFront
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
+import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
@@ -47,6 +48,8 @@ final class StageInputPasteRaceTests {
   // What the input sent the Mac, and each copy sent as a transfer.
   private let sent = Told<InputMessage>()
   private let pasted = Told<ClipboardCopy>()
+  // Each time the transfers on their way were dropped.
+  private let dropped = Told<Void>()
   // Each transfer's copy, whose `done` the test calls as the transfer is over.
   private var transfers: [PasteCopy] = []
 
@@ -79,6 +82,7 @@ final class StageInputPasteRaceTests {
         transfers.append(copy)
         pasted.record(copy.copy)
       },
+      dropPastes: { [dropped] in dropped.record(()) },
       send: { [sent] in sent.record($0) }
     )
     input.begin(visit)
@@ -130,6 +134,26 @@ final class StageInputPasteRaceTests {
     await pasted.until { [pasted] in pasted.all.count == 2 }
     #expect(pasted.all == [.picture(Data([1])), .picture(Data([2]))])
     #expect(downs == 0)
+  }
+
+  @Test("a picture kept through a pause is dropped, and the let go goes, once the person chose to watch meanwhile")
+  func pauseThenWatch() async {
+    let (input, _) = controlling()
+    input.paste()
+    await pasted.until { [pasted] in pasted.all.count == 1 }
+    let paused = ViewerChromeState.studio(.controlling) { watching in
+      var silent = watching
+      silent.silent = true
+      return .connected(silent)
+    }
+    #expect(paused.controlReturns)
+    input.draw(paused)
+    #expect(!input.controlling)
+    #expect(dropped.all.isEmpty)
+    #expect(!sent.all.contains(.letGo(LetGo())))
+    input.draw(.studio(.watching))
+    #expect(dropped.all.count == 1)
+    #expect(sent.all.contains(.letGo(LetGo())))
   }
 
   @Test("a let go while an app hands a file over drops that paste; the next ⌘V reads it afresh and sends it alone")

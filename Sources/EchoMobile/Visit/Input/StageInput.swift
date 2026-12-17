@@ -541,7 +541,8 @@ final class StageInput {
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
     // A paste made since the last let go, as while the stage wasn't in front, is never pasted: a let go goes for it.
-    if visit?.controlStopped() == true {
+    // Through a pause control comes back from, transfers on their way go on.
+    if visit?.controlStopped(returns: chrome?.controlReturns == true) == true {
       noted(.letGo(LetGo()))
     }
     if pointer.isCoasting {
@@ -731,6 +732,11 @@ final class StageInput {
         follower.controlChanged(wanted)
       }
       trackpadRoomChanged()
+    }
+    // A pause that stopped control and now won't give it back, as the person chose to watch meanwhile, stops it for
+    // good: what waited on its return is dropped, and the let go goes.
+    if !controlling, chrome?.controlReturns != true, visit?.owesLetGo == true, visit?.controlStopped() == true {
+      noted(.letGo(LetGo()))
     }
     tellHold()
     // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.

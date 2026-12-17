@@ -3,13 +3,13 @@ import UniformTypeIdentifiers
 /// What a copy on this device goes to the Mac as when the person pastes it, by the types its items offer, as a Mac
 /// judges its own: files where an item names a file on the device, as a copy in Finder carries the files' names as text
 /// too; then text, as a copy with text and a picture, such as cells from a spreadsheet, is pasted as its text; then one
-/// picture, made a PNG; then files, where every item is a file or a picture (``ItemChoice``), as several photos are.
-/// Anything else doesn't go. Pure, and a table of types, so what a device shows each app copies changes a table, not
-/// the rule.
+/// picture, as it was copied; then files, where every item is a file or a picture (``ItemChoice``), as several photos
+/// are. Anything else doesn't go. Pure, and a table of types, so what a device shows each app copies changes a table,
+/// not the rule.
 nonisolated enum CopyKind: Equatable, Sendable {
   /// Its text.
   case text
-  /// Its one picture, as a PNG.
+  /// Its one picture, as it was copied.
   case picture
   /// Its items, each as a file.
   case files

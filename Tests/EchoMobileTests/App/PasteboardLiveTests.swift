@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoTestSupport
   import Testing
   import UIKit
   import UniformTypeIdentifiers
@@ -45,6 +46,13 @@
     @Test("what is written on it from the other Mac stays on this device, never going on to its other devices")
     func localOnly() {
       #expect(Pasteboard.writing[.localOnly] as? Bool == true)
+    }
+
+    @Test("a photo copied as a JPEG is read as its own bytes, never made a PNG")
+    func photoAsCopied() {
+      let pasteboard = Pasteboard.over { board }
+      board.setItems([[UTType.jpeg.identifier: SamplePhoto.jpeg]])
+      #expect(pasteboard.picture() == SamplePhoto.jpeg)
     }
 
     @Test("a picture put on it is a PNG there, which the copy moves the count for and says it holds")
