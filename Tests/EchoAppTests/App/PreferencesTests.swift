@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoTestSupport
 import EchoUI
 import Foundation

@@ -4,7 +4,7 @@ extension PreferenceStore {
   /// Kept in memory, nothing kept yet, as a first launch's; every store made so is a store of its own.
   ///
   /// - Returns: The store.
-  static func inMemory() -> PreferenceStore {
+  package static func inMemory() -> PreferenceStore {
     var kept: [String: Any] = [:]
     var registered: [String: Any] = [:]
     return PreferenceStore(

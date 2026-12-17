@@ -47,7 +47,7 @@ final class MobilePreferences {
   // The zoom to type at first: 100%.
   private static let firstTypingZoom: Double = 1
 
-  @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let defaults: PreferenceStore
   @ObservationIgnored private let kind: DeviceKind
 
   /// The choices the Mac keeps alike: when each Mac was last opened, the Macs' names and icons, Save Energy, Zoom to
@@ -229,16 +229,16 @@ final class MobilePreferences {
   /// - Parameters:
   ///   - defaults: Where they are kept.
   ///   - kind: The kind of device, whose name and icon the Macs see until the person names it.
-  init(_ defaults: UserDefaults, kind: DeviceKind) {
+  init(_ defaults: PreferenceStore, kind: DeviceKind) {
     self.defaults = defaults
     self.kind = kind
     defaults.register(
-      defaults: [
+      [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
         Key.trackingSpeed: TrackingSpeed.standard.rawValue,
       ]
     )
-    shared = SharedPreferences(.live(defaults), defaults: .mobile)
+    shared = SharedPreferences(defaults, defaults: .mobile)
     name = defaults.string(forKey: Key.name)
     let kept = defaults.string(forKey: Key.choice)
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()

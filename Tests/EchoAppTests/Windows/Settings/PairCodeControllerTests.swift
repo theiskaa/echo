@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoLink
 import EchoTestSupport
 import Testing

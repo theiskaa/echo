@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
 import EchoUI
@@ -19,7 +20,7 @@ struct MobileControllerScanTests {
     let key: KeyHash?
   }
 
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   // The waits, which pass only as a test moves it.
   private let clock = ManualClock()
   private let studioKey = KeyHash.sample("Studio")
@@ -29,10 +30,6 @@ struct MobileControllerScanTests {
 
   private var studio: PairedMac {
     PairedMac(name: "Studio", address: "studio.local", key: studioKey, mayConnectHere: false)
-  }
-
-  init() throws {
-    suite = try TestDefaults()
   }
 
   // A window whose scene is active and whose paired Macs are read, on a device that can scan; every dial is
@@ -66,7 +63,7 @@ struct MobileControllerScanTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
-      preferences: MobilePreferences(suite.defaults, kind: .iPhone),
+      preferences: MobilePreferences(choices, kind: .iPhone),
       seams: seams
     )
     controller.enter(.active)

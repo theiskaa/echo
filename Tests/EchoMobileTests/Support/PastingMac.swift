@@ -118,6 +118,17 @@ final class PastingMac: Sendable {
     offered.all
   }
 
+  /// The transfer taken at `index`, counting from 0; one not taken fails the test where it was asked for.
+  ///
+  /// - Parameters:
+  ///   - index: Its place in the order taken.
+  ///   - sourceLocation: Where the test asked.
+  /// - Returns: The transfer.
+  /// - Throws: The issue of a transfer not taken.
+  func taken(at index: Int, sourceLocation: SourceLocation = #_sourceLocation) throws -> Taken {
+    try offered.told(index, sourceLocation: sourceLocation)
+  }
+
   /// Waits until `count` transfers were taken.
   func took(_ count: Int) async {
     await offered.until { [offered] in offered.all.count >= count }
@@ -146,6 +157,11 @@ final class PastingMac: Sendable {
     try await taken.stream.send(.failed(.couldntWrite))
     try await taken.stream.finish()
     await taken.stream.end()
+  }
+
+  /// Waits until the Mac read a let go after `taken`'s offer came, and everything the viewer sent before it.
+  func readLetGo(after taken: Taken) async {
+    await letGoes.until { [letGoes] in letGoes.all.count > taken.since }
   }
 
   /// Whether every V that went down came up before the next went down, and the last came up.

@@ -30,6 +30,18 @@ public final class Told<Value: Sendable>: Sendable {
     state.withLock { $0.all.last }
   }
 
+  /// What was told at `index`, counting from 0. One not told fails the test where it was asked for, and only that test:
+  /// a wait that gave up, as at a time limit, goes on to read what never came.
+  ///
+  /// - Parameters:
+  ///   - index: Its place in the order told.
+  ///   - sourceLocation: Where the test asked.
+  /// - Returns: What was told there.
+  /// - Throws: The issue of what was never told.
+  public func told(_ index: Int, sourceLocation: SourceLocation = #_sourceLocation) throws -> Value {
+    try #require(all.dropFirst(index).first, sourceLocation: sourceLocation)
+  }
+
   /// Takes one more telling, and lets go whoever waited for it.
   public func record(_ value: Value) {
     let waiting = state.withLock { state in

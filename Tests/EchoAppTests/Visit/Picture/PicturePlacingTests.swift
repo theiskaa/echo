@@ -1,6 +1,7 @@
 import AppKit
 import CoreVideo
 import EchoFront
+import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
 import EchoViewer

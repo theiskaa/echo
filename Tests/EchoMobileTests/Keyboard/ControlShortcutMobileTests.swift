@@ -78,9 +78,9 @@ struct ControlShortcutMobileTests {
   @MainActor
   func keptOnThePaletteKeyIsDropped() throws {
     let suite = try TestDefaults()
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(.live(suite.defaults), kind: .iPad)
     preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.k, character: "ø", modifiers: .command)
-    #expect(MobilePreferences(suite.defaults, kind: .iPad).controlShortcut == .standard)
+    #expect(MobilePreferences(.live(suite.defaults), kind: .iPad).controlShortcut == .standard)
   }
 
   // Why iOS refuses a shortcut as the control shortcut, as it reads the one kept.

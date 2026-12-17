@@ -79,6 +79,7 @@ struct StatsTests {
     let summary = stats.summary(at: start + UInt64(sample.values.count) * 10 * millisecond)
     #expect(summary?.glass == sample.upper.map { .milliseconds($0.p50) })
     #expect(summary?.glassSlowest == sample.upper.map { .milliseconds($0.p95) })
+    #expect(summary?.network == sample.upper.map { .milliseconds($0.p50) })
   }
 
   @Test("sharpening steps show an old picture finer, so they stay out of glass to glass")

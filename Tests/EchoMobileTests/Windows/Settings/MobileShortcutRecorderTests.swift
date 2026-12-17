@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -8,11 +9,7 @@ import Testing
 
 @MainActor
 struct MobileShortcutRecorderTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   // `UIKeyModifierFlags`' bits and HID usages, as UIKit gives them.
   private let control = 1 << 18
@@ -102,7 +99,7 @@ struct MobileShortcutRecorderTests {
   }
 
   private func made() -> (MobileShortcutRecorder, MobilePreferences) {
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(choices, kind: .iPad)
     return (MobileShortcutRecorder(preferences: preferences), preferences)
   }
 }

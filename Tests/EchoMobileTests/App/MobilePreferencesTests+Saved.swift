@@ -11,7 +11,7 @@ extension MobilePreferencesTests {
   func savedChoicesReadBack() throws {
     let suite = try TestDefaults()
     SavedPreferences.write(into: suite.defaults, saveEnergy: false, zoomsToType: false)
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(.live(suite.defaults), kind: .iPad)
     #expect(!preferences.saveEnergy)
     #expect(!preferences.zoomsToType)
     #expect(preferences.controlShortcut == Self.savedShortcut)
@@ -25,7 +25,7 @@ extension MobilePreferencesTests {
   @Test("the choices both front ends keep are written on iOS under the keys and in the form an earlier build used")
   func savedChoicesWritten() throws {
     let suite = try TestDefaults()
-    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    let preferences = MobilePreferences(.live(suite.defaults), kind: .iPhone)
     preferences.saveEnergy = false
     preferences.zoomsToType = false
     preferences.controlShortcut = Self.savedShortcut
@@ -37,7 +37,7 @@ extension MobilePreferencesTests {
   @Test("a device with no choices kept starts with Save Energy and Zoom to Type on and ⌘/, and reading writes nothing")
   func firstChoices() throws {
     let suite = try TestDefaults()
-    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    let preferences = MobilePreferences(.live(suite.defaults), kind: .iPhone)
     #expect(preferences.saveEnergy)
     #expect(preferences.zoomsToType)
     #expect(preferences.controlShortcut == ControlShortcut(keyCode: 44, character: "/", modifiers: .command))

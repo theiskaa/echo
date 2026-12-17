@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -17,11 +18,7 @@ import Testing
 /// landing's time, so it is bounded by the test's time limit rather than by turns.
 @MainActor
 struct StagePictureShowsTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   private let viewerKey = KeyHash.sample("iPad")
   private let hostKey = KeyHash.sample("Studio")
@@ -132,7 +129,7 @@ struct StagePictureShowsTests {
     let stage = StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: .iPad,
-      preferences: MobilePreferences(suite.defaults, kind: .iPad),
+      preferences: MobilePreferences(choices, kind: .iPad),
       seams: .test(clock: clock, dial: dial),
       uncover: {},
       onChange: {}

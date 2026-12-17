@@ -1,5 +1,6 @@
 import AppKit
 import EchoFront
+import EchoFrontTestSupport
 import SwiftUI
 import Testing
 

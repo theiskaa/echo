@@ -18,11 +18,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct MobileControllerTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   // HID usages and `UIKeyModifierFlags`' bits, as UIKit gives them.
   private static let aUsage = 0x04
@@ -33,7 +29,7 @@ struct MobileControllerTests {
   private func controller(
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
-    defaults: UserDefaults? = nil,
+    defaults: PreferenceStore? = nil,
     keeping: ListKeeping = .unsaved(),
     nearby: @escaping @Sendable () async -> [FoundMac],
     browse: NearbyLook.Browse = .underWay(after: .zero),
@@ -49,7 +45,7 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: kind)
+    let preferences = MobilePreferences(defaults ?? choices, kind: kind)
     if let choice {
       preferences.choice = choice
     }
@@ -69,12 +65,12 @@ struct MobileControllerTests {
   @Test("an empty look on a network with no Mac sends nobody to Settings; one Local Network refused does")
   func localNetworkOnlyWhenRefused() async throws {
     let looks = Recorder<Int>()
-    let other = try TestDefaults()
+    let other = PreferenceStore.inMemory()
     let empty = try await controller {
       looks.record(1)
       return []
     }
-    let refused = try await controller(defaults: other.defaults, nearby: { [] }, browse: .refused)
+    let refused = try await controller(defaults: other, nearby: { [] }, browse: .refused)
     empty.enter(.active)
     refused.enter(.active)
     await eventually { looks.all.count == 1 && empty.state.home.looking == nil }
@@ -102,11 +98,11 @@ struct MobileControllerTests {
   func favoriteKept() async throws {
     let controller = try await controller(nearby: { [] })
     controller.send(.keys(.favorite(.macCommand(.redo), true)))
-    let added = MobilePreferences(suite.defaults, kind: .iPad)
+    let added = MobilePreferences(choices, kind: .iPad)
       .keyRow
     #expect(added.row.more.last == .macCommand(.redo))
     controller.send(.keys(.favorite(.macCommand(.undo), false)))
-    let removed = MobilePreferences(suite.defaults, kind: .iPad)
+    let removed = MobilePreferences(choices, kind: .iPad)
       .keyRow
     #expect(!removed.row.more.contains(.macCommand(.undo)))
     #expect(removed.row.middle == KeyRowCatalog.standard.middle)
@@ -127,14 +123,14 @@ struct MobileControllerTests {
     let controller = try await controller(nearby: { [] })
     controller.send(.customizeKeys)
     controller.send(.keyEditor(.remove(.tab)))
-    let removed = MobilePreferences(suite.defaults, kind: .iPad)
+    let removed = MobilePreferences(choices, kind: .iPad)
       .keyRow
     #expect(!removed.row.placed.contains(.tab))
     controller.send(.keyEditor(.newShortcut))
     controller.send(.shortcutEditor(.modifier(3, true)))
     controller.send(.shortcutEditor(.key(1)))
     controller.send(.shortcutEditor(.save))
-    let kept = MobilePreferences(suite.defaults, kind: .iPad).keyRow
+    let kept = MobilePreferences(choices, kind: .iPad).keyRow
     #expect(kept.shortcuts.count == 1)
     #expect(kept.row.middle.last == kept.shortcuts.first.map { KeyRowKey.shortcut($0.id) })
     #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
@@ -170,7 +166,7 @@ struct MobileControllerTests {
 
   @Test("Show Me Again closes Help › Gestures and Settings and puts the trackpad's lesson back, to play once more")
   func showLessonAgain() async throws {
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(choices, kind: .iPad)
     preferences.trackpadLessonDone = true
     let controller = try await controller(nearby: { [] })
     controller.send(.showGestures)
@@ -178,7 +174,7 @@ struct MobileControllerTests {
     controller.send(.showLesson)
     #expect(controller.state.gestures == nil)
     #expect(controller.state.settings == nil)
-    #expect(!MobilePreferences(suite.defaults, kind: .iPad).trackpadLessonDone)
+    #expect(!MobilePreferences(choices, kind: .iPad).trackpadLessonDone)
   }
 
   @Test("Show Me Again partway through the trackpad's lesson starts it over at its first step")
@@ -608,7 +604,7 @@ struct MobileControllerTests {
 
   @Test("the row chosen and the column in front are where a controller made again over the same preferences opens")
   func choiceOutlivesController() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let first = try await twoPaired(defaults: defaults)
     first.send(.main(.select(.mac("Studio.local"))))
     let next = try await twoPaired(defaults: defaults)
@@ -618,7 +614,7 @@ struct MobileControllerTests {
 
   @Test("the choice kept follows the row chosen and the column in front")
   func choiceToKeepFollows() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
     let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Studio")))
@@ -1238,7 +1234,7 @@ struct MobileControllerTests {
 
   @Test("this device's name typed in its editor shows on its card as it is typed, and Save keeps it as its name")
   func deviceNameSaved() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     controller.send(.deviceName)
@@ -1252,7 +1248,7 @@ struct MobileControllerTests {
 
   @Test("Cancel in this device's editor puts its name back, and Reset gives back its own")
   func deviceNameCancelAndReset() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Desk"))))
@@ -1336,7 +1332,7 @@ struct MobileControllerTests {
 
   @Test("Save Energy turned off on Settings' Picture page is kept, and the stats switch the page lacks changes nothing")
   func saveEnergyFromSettings() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     let before = controller.state
@@ -1351,7 +1347,7 @@ struct MobileControllerTests {
 
   @Test("Save Energy turned off is kept, and shows on Settings' Picture page and its row")
   func saveEnergyTurnedOff() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == true)
@@ -1486,7 +1482,7 @@ struct MobileControllerTests {
 
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     controller.send(.pointing(2))
@@ -1499,7 +1495,7 @@ struct MobileControllerTests {
 
   @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
   func macPointing() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
@@ -1516,7 +1512,7 @@ struct MobileControllerTests {
 
   @Test("a Mac renamed on its page in Settings shows its new name everywhere as it is typed, and Save keeps it")
   func renameAndSave() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
@@ -1548,7 +1544,7 @@ struct MobileControllerTests {
 
   @Test("Rename… in a paired Mac's row's menu opens the editor beside the row, and Save keeps the name")
   func renameFromRow() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     #expect(controller.state.home.editor?.shows(.mac("Studio.local"), at: .onRow) == true)
@@ -1565,7 +1561,7 @@ struct MobileControllerTests {
     "the pencil on a paired Mac's page opens the editor there, which Settings over the page takes, and Save keeps it"
   )
   func renameFromPage() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
     controller.send(.main(.edit(.mac("Studio.local"), .onPage)))
@@ -1604,7 +1600,7 @@ struct MobileControllerTests {
 
   @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
   func closingKeepsDraft() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
@@ -1619,7 +1615,7 @@ struct MobileControllerTests {
 
   @Test("starting to change a second Mac keeps the first one's name as it shows")
   func secondEditKeepsFirst() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.openSettings)
     let macs = try #require(controller.state.settings?.macs.list.macs)
@@ -1683,7 +1679,7 @@ struct MobileControllerTests {
 
   @Test("forgetting a Mac forgets the name chosen for it")
   func forgetForgetsLook() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
@@ -1698,7 +1694,7 @@ struct MobileControllerTests {
 
   @Test("forgetting a Mac forgets the way fingers point on it, and leaves another Mac's")
   func forgetForgetsPointing() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
     let picked = MobilePreferences(defaults, kind: .iPad)
@@ -1712,7 +1708,7 @@ struct MobileControllerTests {
 
   @Test("Forget clears a Mac's kept zooms, and leaves another Mac's")
   func forgetForgetsZooms() async throws {
-    let defaults = suite.defaults
+    let defaults = choices
     let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
     let kept = KeptZoom(zoom: 1, middle: CGPoint(x: 0.5, y: 0.5))
@@ -1735,13 +1731,13 @@ struct MobileControllerTests {
     let shown = try #require(controller.stage?.visit.shown)
     pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.3, y: 0.3))
     controller.send(.strip(.line(true)))
-    let before = MobilePreferences(suite.defaults, kind: .iPad)
+    let before = MobilePreferences(choices, kind: .iPad)
     #expect(before.lines.contains(shown.choiceID))
     controller.send(.settings(.forgetOpened(shown.choiceID)))
     await eventually { controller.state.home.everyMac.isEmpty }
     await eventually { controller.stage?.visit.shown == nil }
     await settle()
-    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.zooms[shown.choiceID] == nil)
     #expect(kept.zooms["Studio.local"] == nil)
     #expect(!kept.lines.contains(shown.choiceID))
@@ -2000,7 +1996,7 @@ struct MobileControllerTests {
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,
-    defaults: UserDefaults? = nil,
+    defaults: PreferenceStore? = nil,
     keeping: ListKeeping = .unsaved()
   ) async throws -> MobileController {
     let controller = try await controller(

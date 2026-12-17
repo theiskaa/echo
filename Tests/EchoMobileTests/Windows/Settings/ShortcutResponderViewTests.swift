@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoFront
+  import EchoFrontTestSupport
   import EchoTestSupport
   import EchoWire
   import Testing
@@ -9,15 +10,14 @@
 
   @MainActor
   struct ShortcutResponderViewTests {
-    private let suite: TestDefaults
+    private let choices = PreferenceStore.inMemory()
     private let recorder: MobileShortcutRecorder
     // ⌘Tab, which iPadOS keeps: the recorder takes it, refuses it and waits on.
     private let tab = StubPress(StubKey(.keyboardTab, .command, unmodified: "\t"))
     private let button = StubPress(nil)
 
-    init() throws {
-      suite = try TestDefaults()
-      recorder = MobileShortcutRecorder(preferences: MobilePreferences(suite.defaults, kind: .iPad))
+    init() {
+      recorder = MobileShortcutRecorder(preferences: MobilePreferences(choices, kind: .iPad))
     }
 
     // The view, inside the view that catches what it passes on, for `body`, with a window of the test's own the

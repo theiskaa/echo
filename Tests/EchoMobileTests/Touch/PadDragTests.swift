@@ -19,6 +19,12 @@ struct PadDragTests {
     #expect([inWindow, late, disarmed, corner] == [.armed, .free, .free, .free])
   }
 
+  @Test("the arm window and the drag's grace are both 350 ms, the middle of the trials weighed, until measured")
+  func trialTimes() {
+    #expect(PadDrag.armWindow == .milliseconds(350))
+    #expect(PadDrag.grace == .milliseconds(350))
+  }
+
   @Test("a drag's lift keeps the button for the grace, a finger back in it carries the press on, and its end drops")
   func graceAndRegrip() {
     var drag = PadDrag()

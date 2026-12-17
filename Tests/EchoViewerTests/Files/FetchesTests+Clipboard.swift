@@ -76,6 +76,8 @@ extension FetchesTests {
     #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
     #expect(fake.copied.all.map(\.files) == [.picture(Self.second)])
     #expect(fake.copied.last?.since == 5)
+    // The newer one's answer reaches the Mac before its end is shown here.
+    await reports.until { Self.ended(reports) != nil }
     // The older one's end is never shown, only the newer one's.
     let ends = reports.all.compactMap { report -> FileEnd? in
       guard case .ended(let end) = report?.stage else {

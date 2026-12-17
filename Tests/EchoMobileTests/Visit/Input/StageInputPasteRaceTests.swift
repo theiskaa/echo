@@ -168,8 +168,8 @@ final class StageInputPasteRaceTests {
     input.show(.controlling)
     input.paste()
     await handing.until { [handing] in handing.all.count == 2 }
-    _ = try handOver(handing.all[0], named: "report.pdf")
-    let file = try handOver(handing.all[1], named: "report.pdf")
+    _ = try handOver(handing.told(0), named: "report.pdf")
+    let file = try handOver(handing.told(1), named: "report.pdf")
     await pasted.until { [pasted] in pasted.all.count == 1 }
     await settle()
     #expect(pasted.all == [.files([file])])
