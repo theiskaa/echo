@@ -16,6 +16,9 @@ public actor Transfers {
   // A transfer taken from the start again, as one the other Mac no longer held, goes from the start this many times at
   // most on one session, so a Mac that keeps taking it and losing it can't make it go for ever.
   static let restarts = 1
+  // A transfer whose taking up met no answer this many times while its session went on, as the other Mac was still
+  // placing it, ends without word of how it went, so it never holds those behind it for good.
+  static let silences = 2
 
   let source: FileSource
   let report: @Sendable (TransferReport) -> Void
@@ -217,19 +220,30 @@ public actor Transfers {
     if let latest = queue.withLock({ $0.stage }) {
       shown.stage = latest
     }
+    // All of it went and no word of how it ended came: the other Mac may have placed it.
+    job.mayHaveLanded = job.mayHaveLanded || end == .unanswered
     let linkEnded = await Self.ended(link, after: end, pause: pause)
+    let sessionEnding = Task.isCancelled || linkEnded
     var next = CutRule.next(
       after: end,
       resumable: job.drop.purpose == .dropped,
       resuming: resuming,
-      sessionEnding: Task.isCancelled || linkEnded
+      sessionEnding: sessionEnding
     )
+    if resuming, end == .dropped, !sessionEnding {
+      job.silences += 1
+    }
     // A cancel the link cut short still ends it: nothing cancelled goes again; nor does one already sent from the start
-    // again as often as it may be.
+    // again as often as it may be. One that may have landed is never sent from the start, and one whose taking up
+    // keeps meeting no answer stops being taken up: each ends without word of how it went.
     if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
       next = .end(.failed(.cancelled))
+    } else if next == .sendAgain, job.mayHaveLanded {
+      next = .end(.unanswered)
     } else if next == .sendAgain, job.restarts >= Self.restarts {
       next = .end(.dropped)
+    } else if next == .keep(resuming: true), job.silences >= Self.silences {
+      next = .end(.unanswered)
     }
     job.shown = shown
     switch next {
