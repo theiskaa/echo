@@ -10,7 +10,7 @@ import Testing
 final class MemoryPipe: Sendable {
   private struct State {
     var waiting: [Data] = []
-    var reader: CheckedContinuation<Void, Never>?
+    var reader: CheckedContinuation<Bool, Never>?
     var closed = false
     // The sending end said it sends no more: what waits is still read, then the reader hears the end.
     var finished = false
@@ -19,7 +19,7 @@ final class MemoryPipe: Sendable {
   private let state = Mutex(State())
 
   func put(_ message: Data) throws(LinkError) {
-    let reader = try state.withLock { (state) throws(LinkError) -> CheckedContinuation<Void, Never>? in
+    let reader = try state.withLock { (state) throws(LinkError) -> CheckedContinuation<Bool, Never>? in
       guard !state.closed, !state.finished else {
         throw .closed
       }
@@ -27,14 +27,14 @@ final class MemoryPipe: Sendable {
       defer { state.reader = nil }
       return state.reader
     }
-    reader?.resume()
+    reader?.resume(returning: false)
   }
 
   /// The next message.
   ///
   /// - Parameter cancelled: Called if the take is cancelled while waiting; the lane ends.
   /// - Returns: The message.
-  /// - Throws: ``LinkError/closed`` once the pipe is closed or finished.
+  /// - Throws: ``LinkError/closed`` once the pipe is closed or finished, or while another read waits on it.
   func take(cancelled: @escaping @Sendable () -> Void) async throws(LinkError) -> Data {
     guard let message = try await next(cancelled: cancelled) else {
       throw .closed
@@ -46,7 +46,7 @@ final class MemoryPipe: Sendable {
   ///
   /// - Parameter cancelled: Called if the wait is cancelled; the lane ends.
   /// - Returns: The message, or nil at the end.
-  /// - Throws: ``LinkError/closed`` once the pipe is closed.
+  /// - Throws: ``LinkError/closed`` once the pipe is closed, or while another read waits on it.
   func next(cancelled: @escaping @Sendable () -> Void) async throws(LinkError) -> Data? {
     while true {
       let ready = try state.withLock { (state) throws(LinkError) -> Data?? in
@@ -61,25 +61,30 @@ final class MemoryPipe: Sendable {
       if let ready {
         return ready
       }
-      await withTaskCancellationHandler {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let now = state.withLock { state in
+      let refused = await withTaskCancellationHandler {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+          // Whether the read is refused, or nil while it waits.
+          let now: Bool? = state.withLock { state in
             guard state.waiting.isEmpty, !state.closed, !state.finished, !Task.isCancelled else {
+              return false
+            }
+            // One read waits at a time, as on a stream of a link: a second is refused, and the first waits on.
+            guard state.reader == nil else {
               return true
             }
-            // One read waits at a time, as on a stream of a link: a second would leave the first waiting for good.
-            if state.reader != nil {
-              Issue.record("Two reads wait on one memory lane at once")
-            }
             state.reader = continuation
-            return false
+            return nil
           }
-          if now {
-            continuation.resume()
+          if let now {
+            continuation.resume(returning: now)
           }
         }
       } onCancel: {
         cancelled()
+      }
+      if refused {
+        Issue.record("Two reads wait on one memory lane at once")
+        throw .closed
       }
     }
   }
@@ -88,16 +93,16 @@ final class MemoryPipe: Sendable {
   func finish() {
     state.withLock { $0.finished = true }
     let reader = takeReader()
-    reader?.resume()
+    reader?.resume(returning: false)
   }
 
   func close() {
     state.withLock { $0.closed = true }
     let reader = takeReader()
-    reader?.resume()
+    reader?.resume(returning: false)
   }
 
-  private func takeReader() -> CheckedContinuation<Void, Never>? {
+  private func takeReader() -> CheckedContinuation<Bool, Never>? {
     state.withLock { state in
       defer { state.reader = nil }
       return state.reader
