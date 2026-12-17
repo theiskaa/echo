@@ -57,8 +57,8 @@
     }
 
     /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
-    /// held sideways or covered so no pad shows, or off the trackpad, nothing is worked out for them as they
-    /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes, and as a
+    /// covered so no pad shows, or off the trackpad, nothing is worked out for them as they move, and the lights go
+    /// at once. Asked again as control, the mode or the picture's place changes, and as a
     /// finger lands.
     func watchFingers() {
       let placing = pane?.input.padIsLive == true && pad != nil
@@ -111,9 +111,9 @@
       return FingerStroke(spot(of: point))
     }
 
-    // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad in a roomy
-    // room, in the pad's corner, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it
-    // over one.
+    // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad in an upright
+    // roomy room, in the pad's corner, or on the trackpad. Beside the rail the picture is the pad, so no finger lands
+    // on it over one.
     private func spot(of point: CGPoint) -> TrackpadSpot {
       TrackpadSpot.of(
         point,
@@ -128,7 +128,8 @@
       PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
     }
 
-    // A finger on the picture over a pad in a roomy room puts Trackpad mode's pointer under it, felt once a stroke.
+    // A finger on the picture over a pad in an upright roomy room puts Trackpad mode's pointer under it, felt once a
+    // stroke.
     func place(at point: CGPoint) {
       let size = canvas.bounds.size
       guard let at = pane?.input.pointerPlaced(at: point, in: size) else {
@@ -519,7 +520,8 @@
     }
 
     // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past
-    // Fit keeps it; beside the rail, what shows of the picture itself; nil where none shows.
+    // Fit keeps it; beside the rail, and in Trackpad mode held sideways with no deck (``PicturePad``), what shows of
+    // the picture itself; nil where none shows.
     var pad: CGRect? {
       guard let picture = pictureFrame else {
         return nil
@@ -530,7 +532,11 @@
       if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
         return split.pad
       }
-      return DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      let deck = DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      guard pane?.input.roomIsTrackpad == true, PicturePad.holds(room: bounds.size, deck: deck) else {
+        return deck
+      }
+      return scroller.frame.intersection(bounds)
     }
 
     // Whether the picture stands beside the rail, where it is Trackpad mode's pad.

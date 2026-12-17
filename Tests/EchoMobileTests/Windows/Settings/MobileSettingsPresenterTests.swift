@@ -116,7 +116,9 @@ struct MobileSettingsPresenterTests {
       ]
     )
     let iPad = settings(here: .iPad).touch.pointingFootnote
-    #expect(iPad.contains("\nAutomatically: Trackpad when this iPad is upright, Touch when it's sideways.\n"))
+    let picks =
+      "Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad."
+    #expect(iPad.contains("\nAutomatically: \(picks)\n"))
   }
 
   @Test("Pointing's choices set Trackpad, Touch and Automatically, by their places")

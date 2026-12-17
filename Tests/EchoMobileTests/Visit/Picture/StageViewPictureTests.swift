@@ -22,6 +22,15 @@
       pointWidth: 1440,
       pointHeight: 900
     )
+    // A Mac screen taller than wide, leaving no room for the trackpad under its picture in an upright iPad's window.
+    private let tall = DisplayInfo(
+      id: 1,
+      name: "",
+      pixelWidth: 1800,
+      pixelHeight: 2880,
+      pointWidth: 900,
+      pointHeight: 1440
+    )
 
     @Test("on a stage 599 points wide a tap on the picture clicks at the pointer, never where the finger is")
     func narrowTapClicksAtThePointer() throws {
@@ -101,9 +110,9 @@
       }
     }
 
-    @Test("an upright iPad turned sideways with a tap still deciding forgets it: its lift clicks nothing anywhere")
+    @Test("a sideways iPad turned upright into Touch with a tap still deciding forgets it: its lift clicks nothing")
     func turnWithAPendingTap() throws {
-      try onStage(CGSize(width: 820, height: 1180)) { stage, pane, sent in
+      try onStage(CGSize(width: 1180, height: 820), display: tall) { stage, pane, sent in
         let input = pane.input
         let pad = try #require(stage.pad)
         let at = CGPoint(x: pad.midX, y: pad.midY)
@@ -111,7 +120,7 @@
         let picture = stage.canvas.bounds.size
         input.padLanded(FingerSample(point: at, time: .zero), stroke: .pointer(Click.primary), in: picture)
         try #require(input.padDeadline != nil)
-        resize(stage, pane, to: CGSize(width: 1180, height: 820))
+        resize(stage, pane, to: CGSize(width: 820, height: 1180))
         #expect(input.touchMode == .touch)
         #expect(input.padDeadline == nil)
         let turned = stage.canvas.bounds.size
@@ -120,11 +129,13 @@
       }
     }
 
-    // A controlled stage in a window of this size, in Trackpad mode as the room says, the Mac's picture shown at Fit
-    // where its card stands, with the room drawing the trackpad's deck under it where it has room for one.
+    // A controlled stage in a window of this size, in Trackpad mode as the room says, the Mac's picture, the studio's
+    // unless another display is given, shown at Fit where its card stands, with the room drawing the trackpad's deck
+    // under it where it has room for one.
     private func onStage(
       _ whole: CGSize,
       keyboard: CGFloat = 0,
+      display: DisplayInfo? = nil,
       _ body: (StageView, StagePane, Recorder<InputMessage>) throws -> Void
     ) throws {
       try UIWindow.test { window in
@@ -134,7 +145,7 @@
         pane.input.keyChanged(true, for: pane)
         pane.input.activeChanged(true)
         pane.room(PictureRoom(whole: whole, keyboard: keyboard, deck: true))
-        pane.show(display: studio)
+        pane.show(display: display ?? studio)
         pane.draw(.studio(.controlling))
         let stage = StageView(pane: pane)
         stage.frame = CGRect(origin: .zero, size: whole)

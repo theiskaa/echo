@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// Where the files card stands on the picture on iOS, and the room it has there, clear of what else stands on the
-/// picture: in the bottom corner the pad's corner leaves free (``CornerCardLayout/side(besideRail:leftHanded:)``), no
-/// wider than the picture less its insets and, beside the rail, the pad's corner, or where that leaves it too narrow,
-/// over the pad's corner, across the picture; and no taller than the picture less what covers its foot and its top,
-/// and the speaker over it, or the stats where they stand over that corner. Where the stats leave too little room under
-/// them, it stands at the picture's top left instead, above the stats and clear of the speaker. In a narrow room its
-/// buttons go under its words, and a card too tall for its room shows its words shorter (``CornerCardCorner``). Pure.
+/// picture: in the bottom corner the pad's corner leaves free (``CornerCardLayout/side(padOnPicture:leftHanded:)``),
+/// no wider than the picture less its insets and, where the picture is the pad, its corner, or where that leaves it
+/// too narrow, over the pad's corner, across the picture; and no taller than the picture less what covers its foot
+/// and its top, and the speaker over it, or the stats where they stand over that corner. Where the stats leave too
+/// little room under them, it stands at the picture's top left instead, above the stats and clear of the speaker. In a
+/// narrow room its buttons go under its words, and a card too tall for its room shows its words shorter
+/// (``CornerCardCorner``). Pure.
 struct CornerCardPlacement: Equatable {
   /// The side it stands at.
   var side: HorizontalEdge
@@ -29,24 +30,24 @@ struct CornerCardPlacement: Equatable {
   ///   - picture: The picture's size as it shows.
   ///   - foot: How much of the picture's foot something over it covers, as a keyboard does.
   ///   - head: How much of the picture's top something over it covers, as the bar does.
-  ///   - besideRail: Whether the picture stands beside the rail, where it is the pad.
+  ///   - padOnPicture: Whether the picture is the pad, as beside the rail (``PicturePad``).
   ///   - leftHanded: Whether the pad's corner stands on its left.
-  ///   - padCorner: Whether the pad's corner shows on the picture, beside the rail.
+  ///   - padCorner: Whether the pad's corner shows, on the picture where it is the pad.
   ///   - stats: Where the stats stand on the picture, as they were measured; nil while none show.
   /// - Returns: The place.
   static func place(
     picture: CGSize,
     foot: CGFloat = .zero,
     head: CGFloat = .zero,
-    besideRail: Bool = false,
+    padOnPicture: Bool = false,
     leftHanded: Bool = false,
     padCorner: Bool = false,
     stats: CGRect? = nil
   ) -> CornerCardPlacement {
-    let side = CornerCardLayout.side(besideRail: besideRail, leftHanded: leftHanded)
+    let side = CornerCardLayout.side(padOnPicture: padOnPicture, leftHanded: leftHanded)
     let inset = CornerCardLayout.inset
     let room = picture.width - inset * 2
-    let corner = besideRail && padCorner ? TouchLayout.padCornerPlace.width + inset : .zero
+    let corner = padOnPicture && padCorner ? TouchLayout.padCornerPlace.width + inset : .zero
     let beside = min(CornerCardLayout.width, room - corner)
     let over = corner > .zero && beside < CornerCardLayout.leastWidth
     let raise = over ? TouchLayout.padCornerPlace.height + inset : .zero

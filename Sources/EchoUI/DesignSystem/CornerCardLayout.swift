@@ -35,13 +35,13 @@ public enum CornerCardLayout {
   }
 
   /// The side of the picture's foot the card stands at on iOS: the right, as on a Mac, or the left where the pad's
-  /// corner stands at the picture's right, beside the rail, where the picture is the pad. Pure.
+  /// corner stands at the picture's right, where the picture is the pad, as beside the rail. Pure.
   ///
   /// - Parameters:
-  ///   - besideRail: Whether the picture stands beside the rail.
+  ///   - padOnPicture: Whether the picture is the pad, as beside the rail (``PicturePad``).
   ///   - leftHanded: Whether the pad's corner stands on its left.
   /// - Returns: The side.
-  static func side(besideRail: Bool, leftHanded: Bool) -> HorizontalEdge {
-    besideRail && !leftHanded ? .leading : .trailing
+  static func side(padOnPicture: Bool, leftHanded: Bool) -> HorizontalEdge {
+    padOnPicture && !leftHanded ? .leading : .trailing
   }
 }
