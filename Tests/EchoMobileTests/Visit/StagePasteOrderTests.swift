@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFrontTestSupport
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -39,17 +40,13 @@ final class StagePasteOrderTests {
     }
   }
 
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   private let clock = ManualClock()
   private let board = Board()
   private let viewerKey = KeyHash.sample("iPhone")
   private let hostKey = KeyHash.sample("Studio")
   // Echo's own folder for what other apps hand it, made fresh for each test and removed after it.
   private let copies = URL.temporaryDirectory.appending(path: "Echo order \(UUID())", directoryHint: .isDirectory)
-
-  init() throws {
-    suite = try TestDefaults()
-  }
 
   isolated deinit {
     try? FileManager.default.removeItem(at: copies)
@@ -78,7 +75,7 @@ final class StagePasteOrderTests {
     let stage = StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: .iPhone,
-      preferences: MobilePreferences(suite.defaults, kind: .iPhone),
+      preferences: MobilePreferences(choices, kind: .iPhone),
       seams: .test(
         clock: clock,
         dial: { _, name, _, _, _ throws(LinkError) in
@@ -169,18 +166,20 @@ final class StagePasteOrderTests {
     board.copy([held("A", into: handing)])
     stage.pane.input.paste()
     await handing.until { [handing] in handing.all.count == 1 }
-    try handOver(handing.all[0], named: "A.pdf")
+    try handOver(handing.told(0), named: "A.pdf")
     await mac.took(1)
     await retaken(stage)
+    let first = try mac.taken(at: 0)
+    await mac.readLetGo(after: first)
     // The first, sent whole before the let go, is dropped by the Mac, which says so; only then is it read again.
-    try await mac.land(mac.taken[0])
+    try await mac.land(first)
     await eventually { stage.visit.files?.transfer.map { if case .ended = $0.stage { true } else { false } } == true }
     await settle()
     stage.pane.input.paste()
     await handing.until { [handing] in handing.all.count == 2 }
-    try handOver(handing.all[1], named: "A.pdf")
+    try handOver(handing.told(1), named: "A.pdf")
     await mac.took(2)
-    try await mac.land(mac.taken[1])
+    try await mac.land(mac.taken(at: 1))
     await eventually { mac.pasted.all.count == 1 }
     await settle()
     #expect(mac.pasted.all == ["A.pdf"])
@@ -200,14 +199,14 @@ final class StagePasteOrderTests {
     board.copy([held("A", into: handing)])
     stage.pane.input.paste()
     await handing.until { [handing] in handing.all.count == 1 }
-    try handOver(handing.all[0], named: "A.pdf")
+    try handOver(handing.told(0), named: "A.pdf")
     await eventually { stage.visit.shown?.chrome.transfer?.detail != nil }
     await retaken(stage)
     board.copy(text: "B")
     stage.pane.input.paste()
     await eventually { mac.pasted.all.count == 1 }
     mac.landsAtOnce()
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     await settle()
     stage.pane.input.paste()
     await eventually { mac.pasted.all.count == 2 }
@@ -233,10 +232,10 @@ final class StagePasteOrderTests {
     stage.pane.input.paste()
     await eventually { mac.pasted.all.count == 1 }
     #expect(mac.pasted.all == ["old"])
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     await eventually { mac.pasted.all.count == 2 }
     await handing.until { [handing] in handing.all.count == 1 }
-    try handOver(handing.all[0], named: "B.pdf")
+    try handOver(handing.told(0), named: "B.pdf")
     mac.landsAtOnce()
     await eventually { mac.pasted.all.count == 3 }
     await settle()
@@ -261,9 +260,9 @@ final class StagePasteOrderTests {
       await settle()
       #expect(mac.pasted.all.isEmpty, "lands: \(lands)")
       if lands {
-        try await mac.land(mac.taken[0])
+        try await mac.land(mac.taken(at: 0))
       } else {
-        try await mac.fail(mac.taken[0])
+        try await mac.fail(mac.taken(at: 0))
       }
       await eventually { mac.pasted.all.count == (lands ? 3 : 2) }
       await settle()
@@ -309,7 +308,7 @@ final class StagePasteOrderTests {
     try #require(stage.visit.files)
       .drop(x: 10, y: 10, holds: { holds.withLock { $0 } }, read: { .files([file]) })
     holds.withLock { $0 = false }
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     let cancelled = ViewerWords.cancelled("Studio")
     await eventually { stage.visit.shown?.chrome.transfer?.line == cancelled || mac.taken.count > 1 }
     #expect(mac.taken.count == 1)
@@ -340,7 +339,7 @@ final class StagePasteOrderTests {
     await eventually { !FileManager.default.fileExists(atPath: folder.path) }
     #expect(!FileManager.default.fileExists(atPath: folder.path))
     #expect(mac.taken.count == 1)
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     stage.visit.disconnect()
   }
 
