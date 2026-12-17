@@ -89,6 +89,8 @@ final class MobileController {
   @ObservationIgnored private let version: (number: String, build: String)
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
+  // What the window follows of itself, its stage and its visit, which stops as it goes.
+  @ObservationIgnored private var followings: [Following] = []
   // Whether the scene is active, as a look that nobody asked for starts only then, and a still of the visit's
   // picture is made for the home's card only then.
   private var isActive = false
@@ -169,19 +171,19 @@ final class MobileController {
     scan.accepted = { owner?.open($0, of: $1) }
     // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
     stage?.pane.events.palette = { owner?.openPalette(typing: true) }
-    follow { [weak self] in
+    let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
-    follow { [weak self] in
+    let row = follow { [weak self] in
       self.map { $0.rowShown != .hidden } ?? false
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
     // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
     var said: String?
-    follow { [weak self] in
+    let stripNote = follow { [weak self] in
       self?.strip?.note
     } apply: { note in
       if let note, note != said {
@@ -192,7 +194,7 @@ final class MobileController {
     }
     // The files card's end, or what waits for the person on it, is read once for each transfer or offer, as the
     // person can see it (``CardAnnouncing``).
-    follow { [weak self] in
+    let announcement = follow { [weak self] in
       self?.visit?.announcement
     } apply: { said in
       if let said {
@@ -201,7 +203,7 @@ final class MobileController {
       }
     }
     // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
-    follow { [weak self] in
+    let scanNote = follow { [weak self] in
       MobilePresenter.scanNote(self?.scan.facts.refused)
     } apply: { note in
       if let note {
@@ -210,14 +212,14 @@ final class MobileController {
       }
     }
     // Once the device saves nothing, the mark goes and its card with it, which then stays shut until asked for again.
-    follow { [weak self] in
+    let savingGone = follow { [weak self] in
       self?.visit?.shown?.chrome.saving == nil
     } apply: { [weak self] gone in
       if gone {
         self?.savingOpen = false
       }
     }
-    follow { [weak self] in
+    let wasLetIn = follow { [weak self] in
       self?.visit?.shown?.letIn == true
     } apply: { [weak self] letIn in
       if letIn {
@@ -226,17 +228,18 @@ final class MobileController {
     }
     // The scan sheet, while it waits on the Mac just scanned, follows that Mac's visit, and comes down as the visit
     // is let in, ends or goes.
-    follow { [weak self] in
+    let scanVisit = follow { [weak self] in
       self?.visit?.shown.map { ScanVisit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
     } apply: { [weak self] visit in
       self?.scan.wait(on: visit)
     }
     // The card's still of the visit's picture is made, kept or let go as the home's rule says.
-    follow { [weak self] in
+    let still = follow { [weak self] in
       self?.live.still ?? .gone
     } apply: { [weak self] in
       self?.stage?.pane.still.want($0)
     }
+    followings = [covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still]
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -249,6 +252,9 @@ final class MobileController {
 
   isolated deinit {
     keyboards?.cancel()
+    for following in followings {
+      following.stop()
+    }
   }
 
   /// A hardware keyboard was attached, or the last one went, as GameController or Echo's own keyboard tells

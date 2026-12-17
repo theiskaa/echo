@@ -59,6 +59,8 @@ final class StageController {
   @ObservationIgnored private let saving: VisitSaving
   // Whether the screen was last kept lit, so only a change is logged.
   @ObservationIgnored private var screenLit = false
+  // What the controller follows of the visit, the pane and the person's choices, which stops as it goes.
+  @ObservationIgnored private var followings: [Following] = []
 
   /// Creates the controller; nothing is opened until the visit connects.
   ///
@@ -224,7 +226,7 @@ final class StageController {
         files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
       }
     )
-    follow { [weak self] in
+    let shown = follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] shown in
       self?.visitMoved()
@@ -233,7 +235,7 @@ final class StageController {
       self?.settleWatchingTip(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
-    follow { [weak self] in
+    let lit = follow { [weak self] in
       self.map { $0.isActive && $0.visit.screenAwake } ?? false
     } apply: { [weak self, system = seams.system] lit in
       system.keepsScreenLit(lit)
@@ -241,43 +243,55 @@ final class StageController {
     }
     // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch, or by
     // Take Control on the card before anything was used; it counts as shown only once it has shown.
-    follow { [weak pane] in
+    let gestureTip = follow { [weak pane] in
       pane?.input.controlling ?? false
-    } apply: { [weak pane] controlling in
-      guard controlling, pane?.input.lastInput != .keyOrClick, !preferences.gestureTipShown else {
+    } apply: { [weak pane, weak preferences] controlling in
+      guard controlling, pane?.input.lastInput != .keyOrClick, preferences?.gestureTipShown == false else {
         return
       }
       pane?.showGestureTip {
-        preferences.gestureTipShown = true
+        preferences?.gestureTipShown = true
       }
     }
     // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
     // asks for it; it is kept as done only once it ran to its end or was skipped.
-    follow { [weak pane] in
-      (pane?.input.padIsLive ?? false) && !preferences.trackpadLessonDone
+    let lesson = follow { [weak pane, weak preferences] in
+      (pane?.input.padIsLive ?? false) && preferences?.trackpadLessonDone == false
     } apply: { [weak pane] wanted in
       if wanted {
         pane?.input.startLesson()
       }
     }
-    follow { [weak pane] in
+    let lessonDone = follow { [weak pane] in
       pane?.input.lessonEnded ?? false
-    } apply: { ended in
+    } apply: { [weak preferences] ended in
       if ended {
-        preferences.trackpadLessonDone = true
+        preferences?.trackpadLessonDone = true
       }
     }
     // Zoom to Type, turned off in Settings, ends a zoom to type that holds at once.
-    follow { [preferences] in
-      preferences.zoomsToType
+    let zoomsToType = follow { [weak preferences] in
+      preferences?.zoomsToType ?? false
     } apply: { [weak pane] on in
       pane?.zoomsToType = on
     }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
-    follow { [preferences] in
-      preferences.saveEnergy
-    } apply: { [saving] _ in
-      saving.save()
+    let saveEnergy = follow { [weak preferences] in
+      preferences?.saveEnergy ?? true
+    } apply: { [weak saving] _ in
+      saving?.save()
+    }
+    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, saveEnergy]
+  }
+
+  // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
+  // The screen it kept lit may sleep again, as the follow that would have let it go is stopped.
+  isolated deinit {
+    for following in followings {
+      following.stop()
+    }
+    if screenLit {
+      system.keepsScreenLit(false)
     }
   }
 
