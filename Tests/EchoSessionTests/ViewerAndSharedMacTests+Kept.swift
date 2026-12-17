@@ -60,7 +60,8 @@ extension ViewerAndSharedMacTests {
       },
       saveSent: { items in
         saved.withLock { $0 += items.map(\.lastPathComponent) }
-        return items.map { URL(filePath: "/Downloads/Echo").appending(path: $0.lastPathComponent) }
+        let sent = URL(filePath: "/Downloads/Echo")
+        return items.map { sent.appending(path: $0.lastPathComponent) }
       },
       hold: { _ in nil },
       adopt: { _ in nil }
