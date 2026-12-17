@@ -13,15 +13,6 @@ extension SettingsPresenter {
     show: PairCodeWords.showCode
   )
 
-  /// The device that scanned this Mac's code and waits for Allow, which the sheet asks about: a request with no code
-  /// to compare. One with a code is the prompt's.
-  ///
-  /// - Parameter request: The Mac asking, if any.
-  /// - Returns: The request, or nil when the sheet has none to ask about.
-  static func scan(_ request: PairingRequest?) -> PairingRequest? {
-    request?.code == nil ? request : nil
-  }
-
   /// The sheet.
   ///
   /// - Parameters:
@@ -53,7 +44,7 @@ extension SettingsPresenter {
       request: nil
     )
     let again = RowAction(title: PairCodeWords.showAgain, event: .showPairCode)
-    if let scan = scan(request) {
+    if let scan = AllowRule.scanned(request) {
       let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
       let name = ApprovalPresenter.shown(scan.name)
       state.request = PairAllowState(
@@ -85,5 +76,24 @@ extension SettingsPresenter {
       state.tile = .preparing
     }
     return state
+  }
+
+  /// Settings as drawn, with the time left to answer the device that scanned the code written again: each second
+  /// while it waits only that changes, so nothing else is made again.
+  ///
+  /// - Parameters:
+  ///   - state: Settings as drawn.
+  ///   - left: The time left to answer.
+  ///   - locale: How that time is written.
+  /// - Returns: What Settings draws now.
+  static func counted(_ state: SettingsState, left: Duration, locale: Locale = .current) -> SettingsState {
+    guard state.pairCode?.request != nil else {
+      return state
+    }
+    let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
+    var counted = state
+    counted.pairCode?.request?.countdown = countdown.text
+    counted.pairCode?.request?.urgent = countdown.urgent
+    return counted
   }
 }

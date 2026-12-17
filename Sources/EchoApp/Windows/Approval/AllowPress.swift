@@ -1,14 +1,15 @@
 import EchoLink
 
 /// What a press on Allow does, wherever Allow shows: on the prompt, and on the sheet that pairs an iPhone or iPad.
-/// One rule for both. A press counts only for the request shown, once that has been up a moment. It lets the Mac in
-/// at once only when the person pressed it themselves, with their own click or key, and made every choice the same
-/// way; otherwise macOS confirms the owner first, and the Mac goes in only if the same request still asks with the
-/// same choices.
+/// One rule for both, ``AllowRule``. A press counts only for the request shown, once that has been up a moment. It
+/// lets the Mac in at once only when the person pressed it themselves, with their own click or key, and made every
+/// choice the same way; otherwise macOS confirms the owner first, and the Mac goes in only if the same request still
+/// asks with the same choices.
 final class AllowPress {
   private let echo: EchoController
-  // Which request came up last, and when, for whether a press on Allow counts.
-  private var shownAt: (id: String, at: ContinuousClock.Instant)?
+  private let elapsed: () -> Duration
+  // Which request came up last, and when on ``elapsed``, for whether a press on Allow counts.
+  private var shownAt: (id: String, at: Duration)?
   // Whether a choice beside Allow was changed other than by the person's own click or key, for the request shown.
   private var choicesElsewhere = false
   // macOS asking the owner to confirm an Allow; a second press waits for that answer rather than asking again.
@@ -18,13 +19,19 @@ final class AllowPress {
   /// Whether that answer was Allow.
   private(set) var allowed = false
 
-  init(echo: EchoController) {
+  /// Creates the rule's press, with no request shown.
+  ///
+  /// - Parameters:
+  ///   - echo: The app's state, which a press answers through.
+  ///   - elapsed: Reads the time gone by on the clock a request's time up is counted on.
+  init(echo: EchoController, elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed()) {
     self.echo = echo
+    self.elapsed = elapsed
   }
 
   /// How long the request shown has been up.
   var upFor: Duration {
-    shownAt.map { $0.at.duration(to: .now) } ?? .zero
+    shownAt.map { elapsed() - $0.at } ?? .zero
   }
 
   /// How long a request has been up here; no time when it isn't the one shown.
@@ -45,7 +52,7 @@ final class AllowPress {
     guard shownAt?.id != request.id else {
       return false
     }
-    shownAt = (request.id, .now)
+    shownAt = (request.id, elapsed())
     choicesElsewhere = false
     answered = false
     allowed = false
@@ -66,10 +73,10 @@ final class AllowPress {
   ///   - request: The request it was pressed for.
   ///   - origin: Where the press came from, read while AppKit still handles it.
   func allow(_ request: PairingRequest, from origin: PressOrigin) {
-    guard ApprovalPresenter.counts(id: request.id, shown: shownAt?.id, upFor: upFor) else {
+    guard AllowRule.counts(id: request.id, shown: shownAt?.id, upFor: upFor) else {
       return
     }
-    guard ApprovalPresenter.confirms(origin, choicesByPerson: !choicesElsewhere) else {
+    guard AllowRule.confirms(origin, choicesByPerson: !choicesElsewhere) else {
       send(request.id)
       return
     }
@@ -112,7 +119,7 @@ final class AllowPress {
       self.confirming = nil
       let asking = self.echo.host.request?.id
       let choice = self.echo.prompt
-      if confirmed, ApprovalPresenter.counts(id: id, asking: asking, choice: choice, confirmedFor: asked) {
+      if confirmed, AllowRule.counts(id: id, asking: asking, choice: choice, confirmedFor: asked) {
         self.send(id)
       }
     }

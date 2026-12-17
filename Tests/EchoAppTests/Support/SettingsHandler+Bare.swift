@@ -49,9 +49,7 @@ extension SettingsHandler {
         reopen: {},
         bringBack: { _ in }
       ),
-      shortcut: ShortcutRecorder(preferences: preferences) { [] },
-      hidden: hidden,
-      presence: Presence(from: .at(locked: false, onConsole: true))
+      shortcut: ShortcutRecorder(preferences: preferences) { [] }
     )
   }
 }

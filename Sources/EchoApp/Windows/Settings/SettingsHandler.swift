@@ -2,7 +2,7 @@ import AppKit
 import EchoHost
 import EchoUI
 
-/// What Setup and Settings do with the person's choices.
+/// What Setup, Settings and the banner do with the person's choices: the app's, and none of a window's own.
 struct SettingsHandler {
   let echo: EchoController
   let preferences: Preferences
@@ -12,10 +12,6 @@ struct SettingsHandler {
   let guide: GuideController
   /// Records the control shortcut, in Settings.
   let shortcut: ShortcutRecorder
-  /// Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
-  let hidden: HiddenWindows
-  /// Whether the person is at this Mac.
-  let presence: Presence
 
   /// Does what the person chose.
   ///
@@ -68,8 +64,9 @@ struct SettingsHandler {
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
     case .choose, .toggleSidebar, .search, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode,
       .allowScan, .denyScan, .letHear:
-      // The window's own: Settings keeps its section, back and forward, its search, its sidebar, the draft of this
-      // Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose press it reads.
+      // Settings' own, which its window answers and never hands on: its section, back and forward, its search, its
+      // sidebar, the draft of this Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose press
+      // it reads.
       break
     }
   }

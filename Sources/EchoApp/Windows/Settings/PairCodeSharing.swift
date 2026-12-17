@@ -33,7 +33,7 @@ struct PairCodeSharing {
   static func live(_ echo: EchoController, presence: Presence) -> PairCodeSharing {
     PairCodeSharing(
       isOn: { echo.sharing },
-      asking: { SettingsPresenter.scan(echo.host.request) },
+      asking: { AllowRule.scanned(echo.host.request) },
       isAway: { presence.isAway },
       newInvite: { await echo.newInvite() },
       endInvites: { echo.endInvites() },

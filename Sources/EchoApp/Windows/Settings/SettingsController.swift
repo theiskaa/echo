@@ -1,5 +1,6 @@
 import AppKit
 import EchoFront
+import EchoHost
 import EchoUI
 import EchoWire
 import SwiftUI
@@ -10,24 +11,34 @@ import SwiftUI
 final class SettingsController: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let hosting: NSHostingView<SettingsView>
+  // What the window draws now, which the countdown on the sheet writes its time into.
+  private var drawn: SettingsState
   private let handler: SettingsHandler
   // Only for its title band, which places the window buttons as the main window's.
   private let bar = NSToolbar()
   private var following: Following?
   private var activation: (any NSObjectProtocol)?
   private var keys: Any?
-  private var session = SettingsSession()
-  // The sheet that pairs an iPhone or iPad, made with the window it shows over.
-  private var pairCode: PairCodeController?
+  /// What Settings keeps of its own.
+  private(set) var session = SettingsSession()
+  /// The sheet that pairs an iPhone or iPad, made with the window it shows over.
+  private(set) var pairCode: PairCodeController?
   // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
   private let hear: HearPress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
-  init(handler: SettingsHandler) {
+  /// Creates Settings' window, not yet shown.
+  ///
+  /// - Parameters:
+  ///   - handler: What Settings does with the person's choices, as Setup and the banner do.
+  ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
+  ///   - presence: Whether the person is at this Mac.
+  init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
     self.handler = handler
     hear = HearPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
+    drawn = state
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
@@ -59,11 +70,13 @@ final class SettingsController: NSObject, NSWindowDelegate {
     let height = window.contentRect(forFrameRect: window.frame).height
     window.setContentSize(CGSize(width: SettingsLayout.size.width, height: max(height, SettingsLayout.leastHeight)))
     pairCode = PairCodeController(
-      sharing: .live(handler.echo, presence: handler.presence),
-      hidden: handler.hidden,
+      sharing: .live(handler.echo, presence: presence),
+      hidden: hidden,
       sheet: .over(window),
       press: AllowPress(echo: handler.echo)
     ) { [weak self] in
+      self?.drawCountdown()
+    } changed: { [weak self] in
       self?.redraw()
     }
   }
@@ -80,7 +93,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   func show(section: SettingsSection? = nil) {
     handler.echo.lookForMacs()
     if let section {
-      turn(to: section)
+      apply(session.turn(to: section))
     }
     if following == nil {
       following = follow { [weak self, handler] in
@@ -128,7 +141,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   /// Hides the sidebar, or shows it, from the toggle, the View menu or ⌃⌘S.
   func toggleSidebar() {
-    session.sidebar = session.sidebar == .hidden ? .shown : .hidden
+    session.toggleSidebar()
     redraw()
   }
 
@@ -147,6 +160,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func draw(_ state: SettingsState) {
+    drawn = state
     hosting.rootView = SettingsView(state: state) { [weak self] in
       self?.send($0)
     }
@@ -156,50 +170,30 @@ final class SettingsController: NSObject, NSWindowDelegate {
     draw(Self.state(handler, session: session, pairCode: pairCode?.session, left: pairCode?.left ?? .zero))
   }
 
-  // Leaving a section ends what was under way in it: a name being changed is kept as it shows, as a click away from
-  // the editor does, and a shortcut being recorded is let go. A section turned to is a visit back and forward pass
-  // through.
-  private func turn(to section: SettingsSection) {
-    guard section != session.section else {
-      return
-    }
-    leave()
-    session.history.visit(section)
+  private func drawCountdown() {
+    draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
   }
 
-  // Back or forward a section, where there is one, leaving the one shown as turning does.
-  private func step(back: Bool) {
-    guard (back ? session.history.back : session.history.forward) != nil else {
-      return
-    }
-    leave()
-    if back {
-      session.history.goBack()
-    } else {
-      session.history.goForward()
-    }
-  }
-
-  private func leave() {
-    keepLook()
-    handler.shortcut.stop()
-  }
-
-  // Keeps the name being changed as it shows, if one is.
-  private func keepLook() {
-    if let kept = MacEdit.answer(.save, to: &session.editing) {
+  // Keeps this Mac's name and icon as the session ended changing them, then lets a shortcut being recorded go.
+  private func apply(_ effects: SettingsSession.Effects) {
+    if let kept = effects.keep {
       handler.echo.send(kept.keeping)
     }
+    if effects.stopsRecording {
+      handler.shortcut.stop()
+    }
   }
 
-  /// Does what the person did in Settings, its keys and the View menu's items too. The section, back and forward, the
-  /// search, the sidebar and this Mac's name and icon are this window's own; the rest is the handler's.
+  /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
+  /// section, back and forward, the search, the sidebar and this Mac's name and icon are the session's; the sheet that
+  /// pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest are the
+  /// app's, as from Setup and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
     switch event {
     case .choose(let section):
-      turn(to: section)
+      apply(session.turn(to: section))
       redraw()
     case .toggleSidebar:
       toggleSidebar()
@@ -207,33 +201,44 @@ final class SettingsController: NSObject, NSWindowDelegate {
       session.query = query
       redraw()
     case .back, .forward:
-      step(back: event == .back)
+      apply(session.step(back: event == .back))
       redraw()
     case .editThisMac:
       let echo = handler.echo
-      keepLook()
+      apply(session.keepEdit())
       session.editing = MacEdit(.thisDevice, place: .onRow, own: echo.ownName, look: echo.looks.thisDevice)
       redraw()
     case .editor(let change):
-      if let kept = MacEdit.answer(change, to: &session.editing) {
-        handler.echo.send(kept.keeping)
-      }
+      apply(session.edit(change))
       redraw()
-    case .showPairCode, .closePairCode, .allowScan, .denyScan:
-      pairCode?.handle(event)
+    case .showPairCode:
+      pairCode?.ask()
+    case .closePairCode:
+      pairCode?.close()
+    case .allowScan:
+      pairCode?.allow()
+    case .denyScan:
+      pairCode?.deny()
     case .letHear(let row, let allows):
-      // Read first, while AppKit is still handling the click or key that ran the switch, if one did.
-      let origin = PressOrigin.now(in: window)
-      let echo = handler.echo
-      guard let mac = echo.macs.mac(row: row) else {
-        return
-      }
-      let name = echo.looks.look(of: mac)
-        .shownName(own: mac.name)
-      hear.answer(mac.key, name: name, allows: allows, from: origin)
-    default:
+      letHear(row, allows: allows)
+    case .share, .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
+      .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder,
+      .openLoginItems:
       handler.handle(event, from: .settings)
     }
+  }
+
+  // Sound on a remembered Mac, by the rule the banner's answer follows too.
+  private func letHear(_ row: String, allows: Bool) {
+    // Read first, while AppKit is still handling the click or key that ran the switch, if one did.
+    let origin = PressOrigin.now(in: window)
+    let echo = handler.echo
+    guard let mac = echo.macs.mac(row: row) else {
+      return
+    }
+    let name = echo.looks.look(of: mac)
+      .shownName(own: mac.name)
+    hear.answer(mac.key, name: name, allows: allows, from: origin)
   }
 
   // Where the window buttons end (``NSWindow/buttonsEnd``), which the toggle and the title band's words keep clear of.
@@ -273,7 +278,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
     hear.stop()
-    keepLook()
+    apply(session.keepEdit())
     following?.stop()
     following = nil
     if let activation {

@@ -39,7 +39,7 @@ struct PairCodeControllerTests {
     #expect(failed?.trouble == .inPicture)
     #expect(failed?.code == nil)
     #expect(bench.invites == 0)
-    bench.controller.handle(.showPairCode)
+    bench.controller.ask()
     await bench.windowWaitedOn()
     #expect(bench.invites == 0)
     try bench.pictureLeavesOut([PairCodeBench.sheet])
@@ -231,12 +231,38 @@ struct PairCodeControllerTests {
     #expect(bench.announced == [PairCodeWords.allow("Maya’s iPhone")])
     await bench.pauses.asked(for: PairCodeController.tick)
     bench.pauses.end(PairCodeController.tick)
-    await bench.drawn { $0?.asking != nil }
+    await bench.countedDown()
     await bench.pauses.asked(for: PairCodeController.tick)
     bench.sharing.asking = nil
     await bench.code(after: first)
     #expect(bench.pauses.holding(PairCodeController.tick) == 0)
     #expect(bench.invites == 2)
+  }
+
+  @Test("each second a device waits only the countdown is drawn again, until the device goes or the sheet closes")
+  func countdownOnly() async throws {
+    let bench = try PairCodeBench()
+    await bench.show()
+    await bench.code()
+    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
+    await bench.drawn { $0?.asking != nil }
+    let changes = bench.changes
+    for _ in 0..<3 {
+      await bench.pauses.asked(for: PairCodeController.tick)
+      bench.pauses.end(PairCodeController.tick)
+      await bench.countedDown()
+    }
+    #expect(bench.changes == changes)
+    #expect(bench.countdowns == 3)
+    let replacement = PairingRequest(scanned: "Studio", device: .iPad)
+    bench.sharing.asking = replacement
+    await bench.drawn { $0?.asking == replacement.id }
+    await bench.pauses.asked(for: PairCodeController.tick)
+    #expect(bench.pauses.holding(PairCodeController.tick) == 1)
+    bench.controller.close()
+    #expect(bench.pauses.holding(PairCodeController.tick) == 0)
+    await bench.turn()
+    #expect(bench.countdowns == 3)
   }
 
   @Test("Settings closing takes the sheet with it, and one asked for meanwhile doesn't come back")

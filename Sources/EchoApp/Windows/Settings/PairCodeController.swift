@@ -23,6 +23,7 @@ final class PairCodeController {
   private let sheet: PairCodeSheet
   private let press: AllowPress
   private let pause: (Duration) async throws -> Void
+  private let counted: () -> Void
   private let changed: () -> Void
   /// What the sheet keeps while it is up or going away; nil otherwise.
   private(set) var session: PairCodeSession?
@@ -42,6 +43,7 @@ final class PairCodeController {
   ///   - sheet: The sheet's window, as AppKit has it over Settings.
   ///   - press: What a press on Allow does.
   ///   - pause: Waits for a while, or throws once cancelled.
+  ///   - counted: Draws the time left to answer a device that scanned a code again, a second later.
   ///   - changed: Draws Settings again.
   init(
     sharing: PairCodeSharing,
@@ -49,6 +51,7 @@ final class PairCodeController {
     sheet: PairCodeSheet,
     press: AllowPress,
     pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    counted: @escaping () -> Void,
     changed: @escaping () -> Void
   ) {
     self.sharing = sharing
@@ -56,39 +59,38 @@ final class PairCodeController {
     self.sheet = sheet
     self.press = press
     self.pause = pause
+    self.counted = counted
     self.changed = changed
   }
 
-  /// Does what the person asked of the sheet.
-  ///
-  /// - Parameter event: Show Code, Done, Allow or Don't Allow.
-  func handle(_ event: SettingsEvent) {
-    switch event {
-    case .showPairCode:
-      show(fromSheet: session?.isShown == true)
-    case .closePairCode:
-      close()
-    case .allowScan:
-      // The press is read while AppKit is still handling the click or key that ran the action, if one did.
-      guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
-        return
-      }
-      press.allow(request, from: origin)
-    case .denyScan:
-      if let request = sharing.asking() {
-        press.deny(request)
-      }
-    default:
-      break
+  /// The person asked for a code in Settings: on Sharing's row, or with the sheet's own button while the sheet is up,
+  /// the only place it can be asked then.
+  func ask() {
+    show(fromSheet: session?.isShown == true)
+  }
+
+  /// Allow, on the sheet, for the device that scanned a code and waits.
+  func allow() {
+    // The press is read while AppKit is still handling the click or key that ran the action, if one did.
+    guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
+      return
+    }
+    press.allow(request, from: origin)
+  }
+
+  /// Don't Allow, on the sheet, for the device that scanned a code and waits.
+  func deny() {
+    if let request = sharing.asking() {
+      press.deny(request)
     }
   }
 
   /// The time left to answer the device that scanned a code, counted on the clock Allow is judged by, from when the
   /// sheet began to ask.
   var left: Duration {
-    let asked = sharing.asking()
+    let shownFor = sharing.asking()
       .map { press.upFor($0) }
-    return Admission.decisionWindow - (asked ?? .zero)
+    return AllowRule.left(after: shownFor ?? .zero)
   }
 
   /// Brings the sheet up. One already up stays as it is, and only its own button starts it over, once it stopped or
@@ -318,7 +320,7 @@ final class PairCodeController {
     // Unstructured: the countdown's redraws, cancelled as the request goes or the sheet closes.
     counting = Task { [weak self, pause] in
       while (try? await pause(Self.tick)) != nil, !Task.isCancelled {
-        self?.changed()
+        self?.counted()
       }
     }
   }

@@ -42,6 +42,9 @@ final class PairCodeBench {
   /// What the sheet said aloud.
   private(set) var announced: [String] = []
   private(set) var concealed = 0
+  /// How many times Settings was drawn again whole, and how many times only the countdown was.
+  private(set) var changes = 0
+  private(set) var countdowns = 0
   /// The route the next invite carries, if any.
   var route: TailnetRoute?
   /// Whether the next invite can be made.
@@ -55,6 +58,8 @@ final class PairCodeBench {
   private var ended: (@MainActor () -> Void)?
   private let drawn: AsyncStream<PairCodeSession?>
   private let draw: AsyncStream<PairCodeSession?>.Continuation
+  private let counted: AsyncStream<Void>
+  private let count: AsyncStream<Void>.Continuation
   private let waitedOn: AsyncStream<Void>
   private var picture: UInt64?
   private let echo: EchoController
@@ -82,8 +87,14 @@ final class PairCodeBench {
     ),
     press: AllowPress(echo: echo),
     pause: { [pauses] in try await pauses.pause($0) },
+    counted: { [weak self] in
+      guard let self else { return }
+      countdowns += 1
+      count.yield()
+    },
     changed: { [weak self] in
       guard let self else { return }
+      changes += 1
       draw.yield(controller.session)
     }
   )
@@ -94,6 +105,7 @@ final class PairCodeBench {
     let hidden = HiddenWindows(pause: { try await limits.pause($0) })
     self.hidden = hidden
     (drawn, draw) = AsyncStream.makeStream()
+    (counted, count) = AsyncStream.makeStream()
     (inviteAsked, tellInviteAsked) = AsyncStream.makeStream()
     let (waitedOn, tell) = AsyncStream<Void>.makeStream()
     self.waitedOn = waitedOn
@@ -199,6 +211,13 @@ final class PairCodeBench {
       return session
     }
     return nil
+  }
+
+  /// Waits for the countdown to be drawn again.
+  func countedDown() async {
+    for await _ in counted {
+      return
+    }
   }
 
   /// Waits for a code to be drawn other than `last`.
