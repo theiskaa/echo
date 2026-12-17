@@ -304,8 +304,9 @@ struct Arrivals {
         let arrived = roots.map { arrival.folder.appending(path: $0) }
         let kept = keep(arrived)
         // An item still where it arrived couldn't be moved.
-        let unmoved = Set(arrived).intersection(kept)
-        return unmoved.isEmpty ? .files(kept) : nil
+        let moved = Set(arrived)
+          .isDisjoint(with: kept)
+        return moved ? .files(kept) : nil
       }
     )
   }
