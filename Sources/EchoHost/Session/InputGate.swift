@@ -83,6 +83,21 @@ final class InputGate: Sendable {
     state.withLock { $0.held }
   }
 
+  /// Runs `body` under the gate's lock while the viewer holds this Mac and a use goes now, so what it does comes
+  /// before any let go after it.
+  ///
+  /// - Parameters:
+  ///   - use: The use.
+  ///   - body: Given ``stops`` and ``turns`` now.
+  func whileHeld(_ use: InputUse, _ body: (_ stops: Int, _ turns: Int) -> Void) {
+    state.withLock { state in
+      guard state.held, use.goes(in: state.phase), state.allowed, !state.locked else {
+        return
+      }
+      body(state.stops, state.stops + state.letGoes)
+    }
+  }
+
   /// Whether what was offered once input had stopped or been let go `turns` times still goes as this use: only while
   /// neither happened since, and the use goes now.
   ///

@@ -57,8 +57,8 @@ extension HostSession {
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {
-        wires.copy.yield(stops)
-      } else if watchesCopies, wires.gate.viewerHeld() {
+        wires.copy.yield(CopyRead(stops: stops))
+      } else if !lock.locked, watchesCopies, wires.gate.viewerHeld() {
         wires.holding.yield()
       }
     }
@@ -126,12 +126,17 @@ extension HostSession {
     let gate = wires.gate
     var saidNotAllowed = false
     var saidUnreadable = false
-    for await stops in wires.copies {
-      // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
-      let goes: @Sendable () -> Bool = { gate.goes(.offers, since: stops) }
+    let posting = posting
+    for await read in wires.copies {
+      // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second;
+      // a copy made as the viewer held this Mac only with the screen unlocked since, as posting sees it.
+      let goes: @Sendable () -> Bool = {
+        gate.goes(.offers, since: read.stops) && (read.turns == nil || posting.lockState() == (false, read.locks))
+      }
       // Offers made while the copy is read or walked, as a drag, are newer than it: they stay, and it isn't offered.
       let before = await offers.issued
-      guard goes() else {
+      // One made as the viewer held this Mac is read only while it still does: a let go since reads for itself.
+      guard goes(), read.turns.map({ gate.lasts(.offers, since: $0) }) ?? true else {
         Log.sharing.notice("The copy here wasn't read: control or the screen stopped it")
         continue
       }
@@ -146,7 +151,6 @@ extension HostSession {
       }
       // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
       // still unseen, and one read as control here ended leaves the offer as it is.
-      let posting = posting
       let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {
       case .text(let text):
@@ -205,7 +209,9 @@ extension HostSession {
   /// While an iPhone or iPad holds this Mac, each copy made here goes to it as it is made, by the read a let go makes
   /// (``clipboard(_:_:)``): the clipboard's change count is looked at every ``CopyWatch/every``, only while the viewer
   /// may control this Mac and the screen isn't locked, and read once it stood still (``CopyWatch``). Nothing is looked
-  /// at while the viewer doesn't hold this Mac, so a viewer only watching, or one that let go, costs nothing.
+  /// at while the viewer doesn't hold this Mac, so a viewer only watching, or one that let go, costs nothing. A read is
+  /// asked for under the gate's lock, so none comes after a let go to take the place of the let go's own, and goes only
+  /// while the viewer holds this Mac as it was looked at and posting saw no lock since.
   ///
   /// - Parameter wires: What the session's tasks share.
   func watchCopies(_ wires: Wires) async {
@@ -213,12 +219,16 @@ extension HostSession {
     var watch = CopyWatch()
     for await _ in wires.holdings {
       while (try? await waits.pause(CopyWatch.every)) != nil, gate.viewerHolds {
-        let stops = gate.stops
         guard gate.allows(.offers) else {
           continue
         }
-        if watch.looked(at: await posting.copyCount()) {
-          wires.copy.yield(stops)
+        let count = await posting.copyCount()
+        let lock = posting.lockState()
+        guard !lock.locked, watch.looked(at: count) else {
+          continue
+        }
+        gate.whileHeld(.offers) { stops, turns in
+          wires.copy.yield(CopyRead(stops: stops, turns: turns, locks: lock.locks))
         }
       }
     }

@@ -196,6 +196,74 @@ struct HostSessionCopiesTests {
     }
   }
 
+  @Test("a copy posting saw the screen lock across never goes as it is made, though the gate heard of no lock yet")
+  func lockPostingSawFirst() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("made as the screen locked"))
+    try await Self.session(.iPhone, hands: hands) { viewer, clock in
+      try await Self.hold(viewer, hands)
+      hands.lockState.withLock { $0 = (locked: true, locks: 1) }
+      Self.copy(.text(text), on: hands)
+      await Self.look(clock, times: 3)
+      await settle()
+      #expect(hands.looks.withLock { $0 } == 0)
+      hands.lockState.withLock { $0 = (locked: false, locks: 1) }
+      await Self.look(clock)
+      #expect(try await Self.nextCopy(on: viewer) == .clipboard(text))
+    }
+  }
+
+  @Test("input posting dropped as the screen was locked never makes an iPhone hold this Mac")
+  func lockedInputHoldsNothing() async throws {
+    let hands = FakeHands()
+    try await Self.session(.iPhone, hands: hands) { viewer, clock in
+      hands.lockState.withLock { $0 = (locked: true, locks: 1) }
+      try await Self.hold(viewer, hands)
+      hands.lockState.withLock { $0 = (locked: false, locks: 1) }
+      Self.copy(.text(try #require(ClipboardText("made after the lock"))), on: hands)
+      for _ in 0..<3 {
+        clock.advance(by: CopyWatch.every)
+        await settle()
+      }
+      #expect(hands.looks.withLock { $0 } == 0)
+    }
+  }
+
+  @Test("a look at the clipboard still under way as the viewer lets go reads nothing copied after the let go")
+  func lookAcrossLetGo() async throws {
+    let hands = FakeHands()
+    let counted = Mutex(0)
+    let release = Release()
+    let later = try #require(ClipboardText("made after the let go"))
+    hands.reads.withLock {
+      $0 = (
+        count: {
+          if counted.withLock({ count in
+            count += 1
+            return count == 2
+          }) {
+            await release.wait()
+          }
+          return 1
+        },
+        copied: { hands.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() } }
+      )
+    }
+    try await Self.session(.iPhone, hands: hands) { viewer, clock in
+      try await Self.hold(viewer, hands)
+      await Self.look(clock, times: 1)
+      clock.advance(by: CopyWatch.every)
+      await eventually { counted.withLock { $0 } == 2 }
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.looks.withLock { $0 } == 1 }
+      hands.copies.withLock { $0 = [.text(later)] }
+      release.open()
+      await settle()
+      #expect(hands.looks.withLock { $0 } == 1)
+      #expect(hands.copies.withLock { $0.count } == 1)
+    }
+  }
+
   // Waits for `wanted` among the notices the viewer hears.
   private static func notice(_ wanted: Notice, on viewer: Link) async throws {
     while true {

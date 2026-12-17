@@ -17,9 +17,9 @@ extension HostSession {
     // What the viewer last showed, which a picture that stopped itself starts for again once it may.
     private let shown = Mutex<Viewport?>(nil)
     /// An element each time what was copied here is read for the viewer: as it lets go, or as a copy is made while an
-    /// iPhone or iPad holds this Mac (``CopyWatch``); how many times input had stopped being taken then.
-    let copies: AsyncStream<Int>
-    let copy: AsyncStream<Int>.Continuation
+    /// iPhone or iPad holds this Mac (``CopyWatch``), the newest waiting.
+    let copies: AsyncStream<CopyRead>
+    let copy: AsyncStream<CopyRead>.Continuation
     /// An element each time the viewer takes hold of this Mac, holding nothing before, the newest waiting.
     let holdings: AsyncStream<Void>
     let holding: AsyncStream<Void>.Continuation
