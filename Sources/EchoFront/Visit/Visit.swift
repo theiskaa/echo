@@ -89,6 +89,8 @@ package final class Visit {
   /// The fetches of visits left, while their last copy may still come, so another visit taking the clipboard stops
   /// them.
   @ObservationIgnored var lettingGo: [ObjectIdentifier: Fetches] = [:]
+  /// Where the folders of visits left are cleared, one at a time.
+  @ObservationIgnored let clearing = FolderClearing()
   /// How many copies and offers of what was copied on the Mac the visit shown has heard, and how often the Mac said it
   /// couldn't read what was copied, so a bring the person asked for can tell whether it was answered since a moment.
   @ObservationIgnored package internal(set) var copiesHeard = 0
