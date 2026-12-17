@@ -370,7 +370,7 @@ actor InputPoster {
       return .couldntWrite
     }
     guard let files = pasted() else {
-      return .badEntry
+      return .couldntWrite
     }
     guard await clipboard.write(files, while: { goes() }) else {
       return goes() ? .couldntWrite : .cancelled

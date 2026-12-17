@@ -73,7 +73,7 @@ final class FakeBringing: Sendable {
       keep: { items in
         self.events.record("keep")
         let kept = URL(filePath: "/kept")
-        return items.map { kept.appending(path: $0.lastPathComponent) }
+        return KeptItems(moved: items.map { kept.appending(path: $0.lastPathComponent) })
       },
       reveal: reveal,
       clear: {}

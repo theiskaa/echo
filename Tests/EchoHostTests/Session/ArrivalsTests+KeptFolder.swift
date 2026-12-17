@@ -49,11 +49,9 @@ extension ArrivalsTests {
       landing: landing,
       arrived: { name, _ in heard.record(name) }
     )
-    withKnownIssue("a keep that fails hands over where the files arrived") {
-      #expect(end == .failed(.couldntWrite))
-      #expect(hands.drops.withLock { $0.isEmpty })
-      #expect(heard.all.isEmpty)
-    }
+    #expect(end == .failed(.couldntWrite))
+    #expect(hands.drops.withLock { $0.isEmpty })
+    #expect(heard.all.isEmpty)
     #expect(landing.revealed.withLock { $0.isEmpty })
     #expect(try disk.keptNames() == ["a.txt", "c.txt"])
   }
@@ -64,10 +62,8 @@ extension ArrivalsTests {
     defer { disk.remove() }
     let landing = FakeLanding(onDisk: disk)
     let end = try await drop(Self.items, from: Self.three.source, as: .kept, landing: landing)
-    withKnownIssue("a keep that fails hands over where the files arrived") {
-      #expect(end == .failed(.couldntWrite))
-      #expect(landing.sentSaved.withLock { $0.isEmpty })
-    }
+    #expect(end == .failed(.couldntWrite))
+    #expect(landing.sentSaved.withLock { $0.isEmpty })
     #expect(landing.revealed.withLock { $0.isEmpty })
   }
 }

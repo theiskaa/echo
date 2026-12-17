@@ -231,7 +231,7 @@ final class RecordedFront {
     return ArrivalFolder(
       room: { .max },
       arrival: { (tree.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { $0 },
+      keep: { KeptItems(moved: $0) },
       reveal: { _ in },
       clear: {}
     )

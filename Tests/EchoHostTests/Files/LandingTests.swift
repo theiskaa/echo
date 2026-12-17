@@ -22,12 +22,12 @@ struct LandingTests {
       sending: sent
     )
     let saved = landing.saveSent([first])
-    #expect(saved.map(\.lastPathComponent) == ["report.pdf"])
+    #expect(saved.moved.map(\.lastPathComponent) == ["report.pdf"])
     let second = kept.appending(path: "report.pdf")
     try Data("newer".utf8)
       .write(to: second)
     let again = landing.saveSent([second])
-    #expect(again.map(\.lastPathComponent) == ["report 2.pdf"])
+    #expect(again.moved.map(\.lastPathComponent) == ["report 2.pdf"])
     #expect(try Data(contentsOf: sent.appending(path: "report.pdf")) == Data("new".utf8))
     #expect(try Data(contentsOf: sent.appending(path: "report 2.pdf")) == Data("newer".utf8))
   }

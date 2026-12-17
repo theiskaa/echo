@@ -2,8 +2,8 @@ import Foundation
 
 /// Echo's kept folder, where files handed over stay for as long as ``Keeping`` says, each transfer in a
 /// folder of its own named for when it came: an app that took them may read them later by their path. Echo never
-/// takes back what it moved there: a paste that didn't go on the clipboard leaves its items there too, and ``prune``
-/// throws them away with the rest once their time is up.
+/// takes back what it moved there: a paste that didn't go on the clipboard leaves its items there too, as do those kept
+/// before one of theirs that couldn't be, and ``prune`` throws them away with the rest once their time is up.
 public enum KeptFolder {
   // Only the person here may look in.
   private static let ownerOnly = 0o700
@@ -14,15 +14,17 @@ public enum KeptFolder {
   ///   - items: The items, where they arrived.
   ///   - root: The kept folder.
   ///   - now: Now, which names the new folder.
-  /// - Returns: Where each item is now: in the kept folder, or where it arrived if it couldn't be moved.
-  public static func keep(_ items: [URL], in root: URL, now: Date) -> [URL] {
+  /// - Returns: Those moved, where they are now in the kept folder, and those left where they arrived, every one
+  ///   when the new folder can't be made. One moved stays moved when a later one can't be.
+  public static func keep(_ items: [URL], in root: URL, now: Date) -> KeptItems {
     guard let folder = folder(in: root, for: now) else {
-      return items
+      return KeptItems(moved: [], left: items)
     }
-    return items.map { item in
+    let places = items.map { item -> URL? in
       let place = folder.appending(path: item.lastPathComponent)
-      return (try? FileManager.default.moveItem(at: item, to: place)) == nil ? item : place
+      return (try? FileManager.default.moveItem(at: item, to: place)) == nil ? nil : place
     }
+    return KeptItems(items, movedTo: places)
   }
 
   /// Throws away the folders ``Keeping`` says are stale.

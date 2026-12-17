@@ -242,7 +242,7 @@ final class FakeHands: Sendable {
           return .cancelled
         }
         guard let files = pasted() else {
-          return .badEntry
+          return .couldntWrite
         }
         // Asked again as it is written, as the clipboard asks.
         guard goes() else {

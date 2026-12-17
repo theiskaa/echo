@@ -37,8 +37,8 @@ public struct KeptOnDisk: Sendable {
   /// Keeps items as a Mac does, once those named in `locked` are locked.
   ///
   /// - Parameter items: The items, where they arrived.
-  /// - Returns: Where each is now.
-  public func keep(_ items: [URL]) -> [URL] {
+  /// - Returns: Those moved and those left.
+  public func keep(_ items: [URL]) -> KeptItems {
     for item in items where locked.contains(item.lastPathComponent) {
       try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: item.path(percentEncoded: false))
     }

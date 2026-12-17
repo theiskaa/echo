@@ -235,7 +235,8 @@ extension Fetches {
   }
 
   // Files whole: kept out of the visit's folder, then on the clipboard, or shown in Finder when something was copied
-  // here since, and the other Mac told which.
+  // here since, and the other Mac told which. When any couldn't be kept, none is handed over, as one left where it
+  // arrived goes with the visit's folder: both Macs hear they couldn't be written, and those kept stay kept.
   private func land(
     files: [URL],
     named first: String,
@@ -243,9 +244,13 @@ extension Fetches {
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
     let kept = bringing.folder.keep(files)
-    let onClipboard = await bringing.copy(.files(kept), since, claim) == .placed
+    guard kept.isWhole else {
+      try? await stream.send(.failed(.couldntWrite))
+      return .ended(.failed(.couldntWrite))
+    }
+    let onClipboard = await bringing.copy(.files(kept.moved), since, claim) == .placed
     if !onClipboard {
-      await bringing.folder.reveal(kept)
+      await bringing.folder.reveal(kept.moved)
     }
     let landing = FileLanding(outcome: onClipboard ? .onClipboard : .shown, name: first)
     try? await stream.send(.landed(landing))

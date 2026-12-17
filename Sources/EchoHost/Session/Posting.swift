@@ -35,7 +35,7 @@ struct Posting: Sendable {
   var copyCount: @Sendable () async -> Int = { 0 }
   /// Puts what the viewer pasted on this Mac's clipboard and posts ⌘V, as one step in turn with the input, only if it
   /// still goes then and as it is written: nil once pasted; ``FileFailure/cancelled`` when it no longer went, before
-  /// `pasted` made it; ``FileFailure/badEntry`` when `pasted` made nothing; ``FileFailure/couldntWrite`` when the
+  /// `pasted` made it; ``FileFailure/couldntWrite`` when `pasted` made nothing, as its files couldn't be kept, or the
   /// clipboard didn't take it.
   let paste: Paste
   /// What a drag on this Mac carries.

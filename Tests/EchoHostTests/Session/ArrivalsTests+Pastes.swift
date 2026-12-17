@@ -276,9 +276,7 @@ extension ArrivalsTests {
       landing: landing,
       gate: InputGate(true)
     )
-    withKnownIssue("a paste whose files couldn't be kept is called a bad entry") {
-      #expect(end == .failed(.couldntWrite))
-    }
+    #expect(end == .failed(.couldntWrite))
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

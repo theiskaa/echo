@@ -85,7 +85,7 @@ extension StageFilesTests {
     let arriving = root.appending(path: "Arriving/visit", directoryHint: .isDirectory)
     let firstOnly = MobileArrivals { _ in
       ArrivalFolder.disk(at: arriving) { items in
-        SavedFolder.save(Array(items.prefix(1)), in: studio) + items.dropFirst()
+        KeptItems(moved: SavedFolder.save(Array(items.prefix(1)), in: studio).moved, left: Array(items.dropFirst()))
       }
     }
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -214,7 +214,7 @@ extension StageFilesTests {
           opened.record(true)
           return nil
         },
-        keep: { $0 },
+        keep: { KeptItems(moved: $0) },
         reveal: { _ in },
         clear: {}
       )

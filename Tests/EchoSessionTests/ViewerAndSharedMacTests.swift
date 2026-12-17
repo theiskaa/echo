@@ -148,7 +148,7 @@ struct ViewerAndSharedMacTests {
     let folder = ArrivalFolder(
       room: { 1 << 40 },
       arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { $0 },
+      keep: { KeptItems(moved: $0) },
       reveal: { _ in },
       clear: {}
     )
@@ -156,7 +156,7 @@ struct ViewerAndSharedMacTests {
       folder: folder,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
-      saveSent: { $0 },
+      saveSent: { KeptItems(moved: $0) },
       hold: { _ in nil },
       adopt: { _ in nil }
     )
@@ -247,7 +247,7 @@ struct ViewerAndSharedMacTests {
     let folder = ArrivalFolder(
       room: { 1 << 40 },
       arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { $0 },
+      keep: { KeptItems(moved: $0) },
       reveal: { _ in },
       clear: {}
     )
@@ -356,7 +356,7 @@ struct ViewerAndSharedMacTests {
     let folder = ArrivalFolder(
       room: { 1 << 40 },
       arrival: { (counted(target.store(at: "/in")), URL(filePath: "/in")) },
-      keep: { $0 },
+      keep: { KeptItems(moved: $0) },
       reveal: { _ in },
       clear: {}
     )
@@ -364,7 +364,7 @@ struct ViewerAndSharedMacTests {
       folder: folder,
       spot: { _ in DropSpot() },
       save: { _, _ in nil },
-      saveSent: { $0 },
+      saveSent: { KeptItems(moved: $0) },
       hold: { move($0, "/held") },
       adopt: { move($0, "/in") }
     )

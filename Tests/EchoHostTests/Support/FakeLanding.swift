@@ -46,8 +46,7 @@ final class FakeLanding: Sendable {
       saveSent: { items in
         self.sentSaved.withLock { $0.append(items) }
         let folder = URL(filePath: "/Downloads/Echo")
-        let stays = self.sentStays.withLock { $0 }
-        return items.map { stays.contains($0.lastPathComponent) ? $0 : folder.appending(path: $0.lastPathComponent) }
+        return Self.moved(items, to: folder, but: self.sentStays.withLock { $0 })
       },
       hold: { self.move($0, to: "/held") },
       adopt: { self.move($0, to: "/arriving") }
@@ -75,12 +74,17 @@ final class FakeLanding: Sendable {
         self.keeping.withLock { $0 }()
         self.kept.withLock { $0.append(items) }
         let folder = URL(filePath: "/kept")
-        let stays = self.stays.withLock { $0 }
-        return items.map { stays.contains($0.lastPathComponent) ? $0 : folder.appending(path: $0.lastPathComponent) }
+        return Self.moved(items, to: folder, but: self.stays.withLock { $0 })
       },
       reveal: reveal,
       clear: cleared
     )
+  }
+
+  // Each item moved into the folder, but those named in `stays`, which are left where they were.
+  private static func moved(_ items: [URL], to folder: URL, but stays: Set<String>) -> KeptItems {
+    let places = items.map { stays.contains($0.lastPathComponent) ? nil : folder.appending(path: $0.lastPathComponent) }
+    return KeptItems(items, movedTo: places)
   }
 
   private func move(_ folder: URL, to place: String) -> (store: FileStore, folder: URL)? {

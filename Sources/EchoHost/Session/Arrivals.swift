@@ -206,8 +206,9 @@ struct Arrivals {
   }
 
   // What became of a drop's receive: whole, it is put where the viewer let it go, or saved where files sent to be kept
-  // go, and remembered by its landing; cut, its folder moves out of the session's to be held; failed, it is remembered
-  // so.
+  // go, and remembered by its landing; whole but not all kept, nothing of it is handed over, as an item left where it
+  // arrived goes with the session's folder, and it is remembered as not written, those kept staying kept; cut, its
+  // folder moves out of the session's to be held; failed, it is remembered so.
   private func land(
     _ received: FileArrival,
     _ offer: FileOffer,
@@ -222,7 +223,13 @@ struct Arrivals {
         return nil
       }
       // Out of the session's folder before anything is handed over: an app that takes a drop holds only its path.
-      let items = landing.folder.keep(roots.map { folder.appending(path: $0) })
+      let kept = landing.folder.keep(roots.map { folder.appending(path: $0) })
+      guard kept.isWhole else {
+        Log.files.notice("A transfer couldn't all be kept: \(kept.left.count, privacy: .public) items left")
+        try? await stream.send(.failed(.couldntWrite))
+        return .failed(.couldntWrite)
+      }
+      let items = kept.moved
       let (outcome, name) =
         offer.purpose == .kept ? await saveSent(items, first) : await place(items, first, spot: spot, point: point)
       Log.files.notice("A transfer arrived: \(String(describing: outcome), privacy: .public)")
@@ -307,8 +314,7 @@ struct Arrivals {
   // Where a paste is written, and what it is once whole, made ready before its turn: a picture in memory, made a PNG
   // then, nil when it can't be; or files in a folder of their own, kept out of the session's folder in its turn, before
   // they go on the clipboard, only when every one moved there, as one left where it arrived goes with the session's
-  // folder; nil for anything else, which ends the paste as a bad entry (``Posting/paste``). Nil when no folder could be
-  // made.
+  // folder; nil otherwise, which ends the paste as not written (``Posting/paste``). Nil when no folder could be made.
   private func into(
     _ offer: FileOffer
   ) -> (store: FileStore, pasted: @Sendable ([String]) async -> (@Sendable () -> ClipboardFiles?)?)? {
@@ -332,12 +338,8 @@ struct Arrivals {
       arrival.store,
       { roots in
         {
-          let arrived = roots.map { arrival.folder.appending(path: $0) }
-          let kept = keep(arrived)
-          // An item still where it arrived couldn't be moved.
-          let moved = Set(arrived)
-            .isDisjoint(with: kept)
-          return moved ? .files(kept) : nil
+          let kept = keep(roots.map { arrival.folder.appending(path: $0) })
+          return kept.isWhole ? .files(kept.moved) : nil
         }
       }
     )
@@ -351,12 +353,9 @@ struct Arrivals {
   // Saved where files sent to be kept go, and put nowhere: no drop, no paste. What couldn't be saved there is shown
   // where it waits, so it isn't lost.
   private func saveSent(_ items: [URL], _ first: String) async -> (FileOutcome, String) {
-    let now = landing.saveSent(items)
-    let left = zip(items, now)
-      .filter { $0 == $1 }
-      .map(\.0)
-    guard left.isEmpty, let saved = now.first else {
-      await landing.folder.reveal(left)
+    let sent = landing.saveSent(items)
+    guard sent.isWhole, let saved = sent.moved.first else {
+      await landing.folder.reveal(sent.left)
       return (.shown, first)
     }
     return (.saved, saved.lastPathComponent)

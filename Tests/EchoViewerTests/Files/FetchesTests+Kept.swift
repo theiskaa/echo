@@ -75,13 +75,9 @@ extension FetchesTests {
     defer { disk.remove() }
     let fake = FakeBringing(onDisk: disk)
     let (told, here) = try await fetchThree(into: fake)
-    let handed = Self.handedOver(by: fake)
-    withKnownIssue("a keep that fails hands over where the files arrived") {
-      #expect(told == .failed(.couldntWrite))
-      #expect(here == .failed(.couldntWrite))
-      #expect(handed.isEmpty)
-      #expect(handed.allSatisfy(disk.holds))
-    }
+    #expect(told == .failed(.couldntWrite))
+    #expect(here == .failed(.couldntWrite))
+    #expect(Self.handedOver(by: fake).isEmpty)
   }
 
   @Test("one of three items that couldn't be kept hands none of them over, and the two kept stay in the kept folder")
@@ -90,11 +86,9 @@ extension FetchesTests {
     defer { disk.remove() }
     let fake = FakeBringing(onDisk: disk)
     let (told, here) = try await fetchThree(into: fake)
-    withKnownIssue("a keep that fails hands over where the files arrived") {
-      #expect(told == .failed(.couldntWrite))
-      #expect(here == .failed(.couldntWrite))
-      #expect(Self.handedOver(by: fake).isEmpty)
-    }
+    #expect(told == .failed(.couldntWrite))
+    #expect(here == .failed(.couldntWrite))
+    #expect(Self.handedOver(by: fake).isEmpty)
     #expect(try disk.keptNames() == ["a.txt", "c.txt"])
   }
 }
