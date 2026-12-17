@@ -279,7 +279,8 @@ struct Arrivals {
 
   // Where a paste is written, and what it is once whole: a picture in memory, only a PNG, or files in a folder of
   // their own, kept out of the session's folder before they go on the clipboard, only when every one moved there, as
-  // one left where it arrived goes with the session's folder; nil for anything else. Nil when no folder could be made.
+  // one left where it arrived goes with the session's folder; nil for anything else, which ends the paste as a bad
+  // entry (``Posting/paste``). Nil when no folder could be made.
   private func into(_ offer: FileOffer) -> (store: FileStore, pasted: @Sendable ([String]) -> ClipboardFiles?)? {
     guard offer.purpose == .pastedFiles else {
       let picture = HeldPicture(expecting: offer.bytes)

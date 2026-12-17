@@ -43,7 +43,7 @@ struct CutRuleTests {
   }
 
   @Test("a drop whose resume met no answer is kept to be taken up again, never sent again while it may still be placed")
-  func unanswered() {
+  func resumeUnanswered() {
     #expect(Self.next(.dropped, resuming: true) == .keep(resuming: true))
   }
 

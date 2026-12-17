@@ -20,13 +20,11 @@ extension HostSessionInputTests {
     host: Link,
     close: () -> Void
   ) async throws -> OffersTests.Fetched {
-    let gate = wires.gate
     let streams = host.fileStreams()
     let door = Task {
       await FileDoor.sort(
         streams,
         pause: ManualClock.never,
-        marking: { gate.mark(locks: 0) },
         arriving: wires.arrive,
         leaving: wires.leave
       )

@@ -235,7 +235,7 @@ extension ArrivalsTests {
       landing: landing,
       gate: InputGate(true)
     )
-    #expect(end == .failed(.couldntWrite))
+    #expect(end == .failed(.badEntry))
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }
