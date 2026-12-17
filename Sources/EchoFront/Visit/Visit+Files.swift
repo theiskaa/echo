@@ -20,8 +20,7 @@ extension Visit {
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
       takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
-      take: { [weak self] in self?.takeForFiles() ?? false },
-      keepsSent: { [weak self] in self?.keepsSent ?? false },
+      take: { [weak self] in self?.takeForFiles() },
       place: { [weak self] in self?.state.place },
       aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
       bringing: bringing,
@@ -89,22 +88,25 @@ extension Visit {
   /// visit under way.
   package var sendRoute: SendRule? {
     paletteStanding.map { standing in
-      SendRule.route(standing, sent: front.facts().sentFiles, keeps: files?.transfers.keepsNow)
+      SendRule.route(standing, sent: front.facts().sentFiles)
     }
   }
 
-  /// Takes control to place files picked or dropped while watching, as ``takeControl(for:)`` does; where it can't, the
-  /// note says nothing was sent.
+  /// Takes control to place files picked or dropped while watching, as ``takeControl(for:)`` does.
   ///
-  /// - Returns: Whether the person controls the Mac now.
-  package func takeForFiles() -> Bool {
-    guard !takeControl(for: .files) else {
-      return true
+  /// - Returns: Whether control still holds as they go: the same visit, controlled without a break since now; nil
+  ///   where control couldn't be taken.
+  package func takeForFiles() -> (@MainActor @Sendable () -> Bool)? {
+    guard takeControl(for: .files), let serial = state.opened?.serial else {
+      return nil
     }
-    if let name = shown?.chrome.name {
-      say(ViewerWords.couldntTake(name))
+    let switches = state.switches
+    return { [weak self] in
+      guard let state = self?.state else {
+        return false
+      }
+      return state.opened?.serial == serial && state.switches == switches && state.mode == .controlling
     }
-    return false
   }
 
   // Whether files let go on the picture while watching take control first: on an iPad or iPhone, where touches stay

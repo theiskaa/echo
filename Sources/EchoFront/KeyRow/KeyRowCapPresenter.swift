@@ -73,6 +73,7 @@ package enum KeyRowCapPresenter {
           if let watching, key != .palette {
             cap.quiet = true
             cap.hint = watching
+            cap.commands = nil
           }
           return cap
         },

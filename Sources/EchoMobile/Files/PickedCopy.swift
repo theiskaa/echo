@@ -31,22 +31,15 @@ nonisolated enum PickedCopy {
     }
   }
 
-  /// What a Files picker's answer gives: what was picked, to be copied once the picture takes it; nothing for nothing
-  /// picked; and for a picker that failed, a handing over that brings nothing, so the card says the files couldn't be
-  /// read rather than nothing at all.
+  /// What a Files picker picked: copied once the picture takes it; nothing for nothing picked.
   ///
-  /// - Parameter result: The picker's answer.
+  /// - Parameter urls: What was picked.
   /// - Returns: What goes to the picture; nil for nothing.
-  @MainActor static func dropped(from result: Result<[URL], any Error>) -> Dropped? {
-    switch result {
-    case .success(let urls):
-      guard let first = urls.first else {
-        return nil
-      }
-      return .promised(name: first.lastPathComponent, count: urls.count) { await lent(urls) }
-    case .failure:
-      return .promised(name: MobileWords.pickedFiles, count: 1) { nil }
+  @MainActor static func dropped(_ urls: [URL]) -> Dropped? {
+    guard let first = urls.first else {
+      return nil
     }
+    return .promised(name: first.lastPathComponent, count: urls.count) { await lent(urls) }
   }
 
   /// A new folder of Echo's own for picked files, in this launch's folder, so what a launch stopped mid-transfer left

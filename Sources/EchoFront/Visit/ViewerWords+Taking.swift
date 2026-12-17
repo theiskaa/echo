@@ -21,14 +21,15 @@ extension ViewerWords {
     }
   }
 
-  /// Files picked while watching couldn't go, as control couldn't be taken for them, as the Mac locked meanwhile.
+  /// Files to be placed never went, as Echo didn't control the Mac as they were to go: control couldn't be taken for
+  /// them, as the Mac locked meanwhile, or the person chose Watch, or gave control back and took it again.
   ///
   /// - Parameter name: The Mac's name.
   /// - Returns: The sentence.
-  package static func couldntTake(_ name: String) -> String {
+  static func notControlled(_ name: String) -> String {
     String(
-      localized: "Couldn't take control of \(name), so nothing was sent.",
-      comment: "Viewer: files picked while watching never went, as control couldn't be taken to place them"
+      localized: "Nothing was sent, as control of \(name) changed meanwhile.",
+      comment: "Viewer: files to be placed never went, as control couldn't be taken for them or was given back"
     )
   }
 

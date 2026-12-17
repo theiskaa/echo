@@ -111,7 +111,6 @@ extension TransfersTests {
       .makeAsyncIterator()
     let serving = Task { await transfers.serve(viewer) }
     await eventually { transfers.isServing }
-    #expect(transfers.keepsNow == true)
     transfers.add(Self.saved())
     let stream = try #require(await streams.next())
     guard case .offer(let offer) = try await stream.next() else {

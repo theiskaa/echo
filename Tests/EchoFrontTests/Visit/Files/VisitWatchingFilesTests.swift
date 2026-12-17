@@ -44,9 +44,6 @@ struct VisitWatchingFilesTests {
     try await mac.startPicture()
     try await mac.video.send(.picture())
     await eventually { visit.shown?.chrome.hasPicture == true }
-    if keeps {
-      await eventually { visit.files?.transfers.keepsNow == true }
-    }
     return (visit, mac, close)
   }
 
@@ -81,7 +78,7 @@ struct VisitWatchingFilesTests {
   }
 
   @Test(
-    "control isn't taken for files on a locked Mac, and the note says nothing was sent",
+    "control isn't taken for files on a locked Mac",
     .enabled(if: Frame.pictureDecodes)
   )
   func lockedTakesNothing() async throws {
@@ -89,7 +86,7 @@ struct VisitWatchingFilesTests {
     defer { close() }
     try await mac.control.send(.notice(.locked))
     await eventually { visit.paletteStanding == .locked }
-    #expect(!visit.takeForFiles())
+    #expect(visit.takeForFiles() == nil)
     #expect(visit.shown?.chrome.chosen == .watching)
     #expect(visit.shown?.takenFor == nil)
     visit.disconnect()
@@ -118,7 +115,7 @@ struct VisitWatchingFilesTests {
   }
 
   @Test(
-    "files picked while watching are saved where the person chose Save and the Mac keeps them, else placed once taken",
+    "files picked while watching are saved where the person chose Save, whether or not the Mac keeps them",
     .enabled(if: Frame.pictureDecodes)
   )
   func routeWhileWatching() async throws {
@@ -128,8 +125,24 @@ struct VisitWatchingFilesTests {
     keeping.disconnect()
     let (older, _, closeOlder) = try await watching(keeps: false)
     defer { closeOlder() }
-    #expect(older.sendRoute == .takeThenPlace)
+    #expect(older.sendRoute == .save)
     older.disconnect()
+  }
+
+  @Test(
+    "control Echo took for files holds until the person switches, and not again once they take it back by hand",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func takenControlHolds() async throws {
+    let (visit, _, close) = try await watching()
+    defer { close() }
+    let holds = try #require(visit.takeForFiles())
+    #expect(holds())
+    visit.send(.watch)
+    #expect(!holds())
+    visit.send(.control)
+    #expect(!holds())
+    visit.disconnect()
   }
 
   @Test(

@@ -188,12 +188,6 @@ public actor Transfers {
     queue.withLock { $0.knowsKeeping(keeps) }?()
   }
 
-  /// Whether the other Mac on the session now keeps files sent to be kept, as it last said; nil while not known, as
-  /// each session begins until it answers.
-  public nonisolated var keepsNow: Bool? {
-    queue.withLock { $0.keeps }
-  }
-
   /// The visit knows which display the session shows: a drop let go at a place may be offered from now, until the
   /// session ends, as only then can it be told whether that place is still shown.
   public nonisolated func displayKnown() {
@@ -286,8 +280,9 @@ public actor Transfers {
     case .sendAgain:
       job.cut = nil
       job.restarts += 1
-      // Sent afresh, a drop is offered at its place only once the display the session shows is known.
-      guard job.drop.purpose != .dropped || job.drop.placesNever || queue.withLock({ $0.mayOffer }) else {
+      // Sent afresh, a drop is offered at its place only once the display the session shows is known, and one to be
+      // kept only once the session knows whether the other Mac keeps it.
+      guard queue.withLock({ $0.mayOfferAfresh(job) }) else {
         keep(job, &shown)
         return
       }

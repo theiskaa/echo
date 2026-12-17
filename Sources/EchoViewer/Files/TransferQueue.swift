@@ -193,6 +193,15 @@ struct TransferQueue {
     placesKnown
   }
 
+  /// Whether a job sent again may be offered afresh now: as ``next()`` takes one, once its place and whether the other
+  /// Mac keeps it are known, so one to be saved never ends as not kept only because the new session hasn't said yet.
+  ///
+  /// - Parameter job: The job.
+  /// - Returns: Whether it may.
+  func mayOfferAfresh(_ job: TransferJob) -> Bool {
+    placed(job) && offerable(job)
+  }
+
   /// The visit knows which display the session shows: drops let go at a place may be offered, until it ends.
   ///
   /// - Returns: The loop's wake-up.

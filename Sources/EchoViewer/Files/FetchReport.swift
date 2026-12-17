@@ -57,6 +57,7 @@ public struct FetchReport: Equatable, Sendable {
       case .ended(.notOpened): "not opened"
       case .ended(.displayChanged): "display changed"
       case .ended(.notKept): "not kept"
+      case .ended(.notControlled): "not controlled"
       }
     }
   }

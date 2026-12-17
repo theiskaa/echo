@@ -8,7 +8,7 @@ extension FileEnd {
   public var pastesAgain: Bool {
     switch self {
     case .landed, .unanswered, .refused(.noRoom), .refused(.tooManyItems), .failed(.couldntRead), .failed(.noRoom),
-      .failed(.badEntry), .displayChanged, .notKept:
+      .failed(.badEntry), .displayChanged, .notKept, .notControlled:
       false
     case .refused, .failed, .cut, .dropped, .notOpened:
       true

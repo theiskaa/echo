@@ -98,7 +98,7 @@ extension ViewerPresenter {
       return problem(failed(failure, file: file, of: report.items, from: name, here: here))
     case .cut, .unanswered, .dropped:
       return problem(ViewerWords.droppedNotBrought(file))
-    case .notOpened, .displayChanged, .notKept:
+    case .notOpened, .displayChanged, .notKept, .notControlled:
       return problem(ViewerWords.didntAnswer(name, file))
     }
   }

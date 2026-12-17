@@ -229,7 +229,7 @@ extension MobilePresenterTests {
     #expect(try #require(shown.scan).page == page)
   }
 
-  @Test("through a reconnect the watching bar keeps the settled chrome's keys, and the picture is whole")
+  @Test("through a reconnect the watching bar keeps the settled chrome's keys, Take Control faded, the picture whole")
   func wholeReconnecting() throws {
     let settled = visit(.connected(watching), keys: "⌘ /").chrome
     let visit = visit(.reconnecting(watching), keys: "")
@@ -241,7 +241,8 @@ extension MobilePresenterTests {
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
       keys: "⌘ /",
-      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
+      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+      reconnecting: true
     )
     #expect(shown.picture == picture)
     #expect(shown.stage == .picture)

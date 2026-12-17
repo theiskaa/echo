@@ -1,7 +1,8 @@
-/// How files sent from a picker go, by where the visit stands, where the person chose sent files go, and whether the
-/// Mac keeps files sent so. Saved files never touch the Mac's pointer, so they go as the visit stands, watching or
-/// controlling; placed files land under the pointer, which only a person in control moves, so while watching Echo takes
-/// control for them first, where the person sees it. Nothing goes where control couldn't be taken by hand. Pure.
+/// How files sent from a picker go, by where the visit stands and where the person chose sent files go. Saved files
+/// never touch the Mac's pointer, so they go as the visit stands, watching or controlling, and only ever saved: a Mac
+/// that keeps none ends them unsent (``EchoLink/FileEnd/notKept``) rather than placing them. Placed files land under
+/// the pointer, which only a person in control moves, so while watching Echo takes control for them first, where the
+/// person sees it. Nothing goes where control couldn't be taken by hand. Pure.
 package enum SendRule: Equatable, Sendable {
   /// Saved in the Mac's Downloads, in Echo, and placed nowhere; control stays as it is.
   case save
@@ -17,13 +18,12 @@ package enum SendRule: Equatable, Sendable {
   /// - Parameters:
   ///   - standing: Where the visit stands.
   ///   - sent: Where the person chose sent files go.
-  ///   - keeps: Whether the Mac keeps files sent so; nil while not known.
   /// - Returns: How they go.
-  package static func route(_ standing: PaletteStanding, sent: SentFiles, keeps: Bool?) -> SendRule {
+  package static func route(_ standing: PaletteStanding, sent: SentFiles) -> SendRule {
     guard !refuses(standing) else {
       return .refused
     }
-    if sent.keeps, keeps == true {
+    if sent.keeps {
       return .save
     }
     return standing == .controlling ? .place : .takeThenPlace

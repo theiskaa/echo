@@ -925,11 +925,11 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "files picked while watching a Mac that doesn't keep them take control, say why, and are placed",
+    "files picked while watching to be placed take control, say why, and are placed",
     .enabled(if: Frame.pictureDecodes)
   )
   func pickedWhileWatchingPlaced() async throws {
-    let (controller, _, close) = try await watching()
+    let (controller, _, close) = try await watching(sent: .place)
     defer { close() }
     let asked = Recorder<Int>()
     try pickFiles(controller)
@@ -961,7 +961,7 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func pickedWhileWatchingLocked() async throws {
-    let (controller, mac, close) = try await watching()
+    let (controller, mac, close) = try await watching(sent: .place)
     defer { close() }
     let asked = Recorder<Int>()
     try pickFiles(controller)
@@ -976,6 +976,45 @@ struct MobileControllerTests {
     await settle()
     #expect(asked.all.isEmpty)
     #expect(controller.stage?.visit.shown?.chrome.mode == .watching)
+    #expect(controller.stage?.visit.shown?.takenFor == nil)
+  }
+
+  @Test(
+    "files to be placed, picked as the person controlled, go nowhere once they chose Watch, which stays",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedAfterChoosingWatch() async throws {
+    let (controller, _, close) = try await watching(sent: .place)
+    defer { close() }
+    let asked = Recorder<Int>()
+    controller.send(.main(.viewer(.control)))
+    await eventually { controller.stage?.visit.shown?.chrome.mode == .controlling }
+    try pickFiles(controller)
+    controller.send(.main(.viewer(.watch)))
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked.record(1)
+        return nil
+      }
+    )
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
+    #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
+  }
+
+  @Test(
+    "files picked to be saved on a Mac that keeps none go nowhere and leave it watched",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func savedNeverTakesControl() async throws {
+    let (controller, _, close) = try await watching()
+    defer { close() }
+    try pickFiles(controller)
+    controller.picked(.files([try Self.notes()]))
+    await settle()
+    #expect(controller.stage?.visit.sendRoute == .save)
+    #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
     #expect(controller.stage?.visit.shown?.takenFor == nil)
   }
 
@@ -1017,7 +1056,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "files picked go nowhere once control was given back and taken again since the picker opened",
+    "files picked go nowhere once control was given back and taken again since the picker opened, as the card says",
     .enabled(if: Frame.pictureDecodes)
   )
   func pickedAfterControlRetaken() async throws {
@@ -1038,7 +1077,7 @@ struct MobileControllerTests {
     )
     await settle()
     #expect(asked.all.isEmpty)
-    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+    #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
   }
 
   @Test(
@@ -1080,7 +1119,7 @@ struct MobileControllerTests {
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
-    controller.picked(PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown))))
+    controller.pickFailed()
     await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
   }
 
@@ -2007,7 +2046,7 @@ struct MobileControllerTests {
   }
 
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
-  // row. The device says what `signals` do.
+  // row, with sent files placed. The device says what `signals` do.
   private func controlling(
     signals: DeviceSignals = .cool,
     kind: DeviceKind = .iPad
@@ -2021,6 +2060,7 @@ struct MobileControllerTests {
       signals: signals,
       kind: kind
     )
+    controller.preferences.sentFiles = .place
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
@@ -2034,10 +2074,12 @@ struct MobileControllerTests {
     return (controller, close)
   }
 
-  // Studio is paired and visited, its picture drawn, in a key window; the person watches it and asked for the keys row.
-  // Studio says it keeps files sent so when `keeps`, and otherwise answers nothing of it.
+  // Studio is paired and visited, its picture drawn, in a key window; the person watches it and asked for the keys row,
+  // with sent files going as `sent`. Studio says it keeps files sent so when `keeps`, and otherwise answers nothing of
+  // it.
   private func watching(
-    keeps: Bool = false
+    keeps: Bool = false,
+    sent: SentFiles = .save
   ) async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -2046,6 +2088,7 @@ struct MobileControllerTests {
       nearby: { [] },
       dial: { _, _, _, _, _ in viewer }
     )
+    controller.preferences.sentFiles = sent
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
@@ -2064,9 +2107,6 @@ struct MobileControllerTests {
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
     await eventually { controller.stage?.visit.shown?.chrome.hasPicture == true }
-    if keeps {
-      await eventually { controller.stage?.visit.sendRoute == .save }
-    }
     return (controller, host, close)
   }
 
@@ -2090,7 +2130,8 @@ struct MobileControllerTests {
     return file
   }
 
-  // A controlled visit to Studio, whose Mac lists two displays, shows the first, and answers each viewport told.
+  // A controlled visit to Studio, whose Mac lists two displays, shows the first, and answers each viewport told; sent
+  // files are placed.
   private func controllingTwoDisplays() async throws -> (MobileController, @Sendable () -> Void) {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -2099,6 +2140,7 @@ struct MobileControllerTests {
       nearby: { [] },
       dial: { _, _, _, _, _ in viewer }
     )
+    controller.preferences.sentFiles = .place
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))

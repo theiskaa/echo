@@ -28,7 +28,7 @@ enum MobilePicturePresenter {
     } else if facts.last != .keyOrClick {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
-    let watching = watchingBar(visit, settled: facts.settled, last: facts.last, cards: preferences.rowCards)
+    let watching = watchingBar(visit, settled: facts.settled, last: facts.last, preferences: preferences)
     var picture = MobilePictureState(
       shape: fit ? facts.shape : nil,
       chrome: chrome,
@@ -50,14 +50,14 @@ enum MobilePicturePresenter {
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
-  // shows: that touches stay here, Actions where the row's cards hold it, and Take Control at the thumb, with the
-  // control shortcut beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While
-  // the link is tried again it keeps its place, Take Control faded out in it.
+  // shows: that touches stay here, Actions on an iPhone, and Take Control at the thumb, with the control shortcut
+  // beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While the link is
+  // tried again it keeps its place, Take Control faded out in it as soon as it can't take control.
   private static func watchingBar(
     _ visit: VisitShown,
     settled: ViewerChromeState?,
     last: LastInput?,
-    cards: KeyRowCards
+    preferences: PreferenceFacts
   ) -> WatchingBarState? {
     guard let chrome = SettledChrome.room(visit.chrome, settled: settled), visit.onStage, chrome.hasPicture,
       chrome.canControl, chrome.chosen == .watching
@@ -68,9 +68,9 @@ enum MobilePicturePresenter {
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
-      cards: cards,
-      actions: cards.right.contains(.palette) ? PaletteWords.title : nil,
-      reconnecting: visit.chrome.reconnecting != nil
+      cards: preferences.rowCards,
+      actions: preferences.actions ? PaletteWords.title : nil,
+      reconnecting: !visit.chrome.hasPicture || !visit.chrome.canControl
     )
   }
 

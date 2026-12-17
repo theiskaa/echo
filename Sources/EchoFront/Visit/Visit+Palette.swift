@@ -14,11 +14,12 @@ extension Visit {
   /// the palette's open let go of the Mac, come now, by Bring's own path. Otherwise the let go goes now, and unless a
   /// copy came since `since`, a line says the Mac is asked until its answer comes, or, once it could no longer come
   /// (``NothingNewRule``), that nothing new was copied there. While watching, Echo takes control for it first, where
-  /// the person sees it, as a visit only watched never takes what was copied there; on a Mac, only while controlling.
+  /// the person sees it, as a visit only watched never takes what was copied there, and never while something covers
+  /// the picture; on a Mac, only while controlling.
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
-    if state.mode == .watching, front.facts().here != .mac {
+    if state.mode == .watching, front.facts().here != .mac, !covered {
       takeControl(for: .bring)
     }
     guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {

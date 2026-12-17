@@ -41,3 +41,17 @@ extension TransferQueueTests {
     #expect(queue.next()?.drop.placesNever == true)
   }
 }
+
+extension TransferQueueTests {
+  @Test("files to be saved sent again on a new session wait for it to say whether it keeps them, but not for a display")
+  func savedSentAgainWaitsForTheAnswer() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    var saved = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 0, y: 0)
+    saved.placesNever = true
+    let job = TransferJob(drop: saved)
+    #expect(!queue.mayOfferAfresh(job))
+    _ = queue.knowsKeeping(true)
+    #expect(queue.mayOfferAfresh(job))
+    #expect(!queue.mayOffer)
+  }
+}

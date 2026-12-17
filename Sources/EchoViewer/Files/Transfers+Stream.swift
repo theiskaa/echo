@@ -182,7 +182,7 @@ extension Transfers {
   ) async -> Bool {
     switch end {
     case .cut, .unanswered, .dropped, .notOpened: await link.ends(within: linkEnding, pause: pause)
-    case .landed, .refused, .failed, .displayChanged, .notKept: link.hasEnded
+    case .landed, .refused, .failed, .displayChanged, .notKept, .notControlled: link.hasEnded
     }
   }
 
