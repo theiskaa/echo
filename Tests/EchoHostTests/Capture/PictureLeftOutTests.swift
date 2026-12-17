@@ -679,6 +679,57 @@ struct PictureLeftOutTests {
     #expect(await notices.next() == nil)
   }
 
+  @Test("the last filter left unanswered while a resize waits fails that start alone, which starts no stream after")
+  func unansweredLastDuringAResize() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    var restarts = ends.restarts.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.hide)
+    let deadlines = {
+      streams.asked.compactMap { event in
+        if case .waiting(.sleep, Picture.answerLasts, let gate) = event { gate } else { nil }
+      }
+    }
+    var hides: [FakeStreams.Gate] = []
+    for round in 1..<Picture.unansweredFilters {
+      hidden.hide(round)
+      hides += [await streams.waiting(.hide)].compactMap(\.self)
+      await eventually { deadlines().count >= 2 * round - 1 }
+      for deadline in deadlines() {
+        deadline.open()
+      }
+      #expect(await restarts.next() != nil)
+      _ = try await picture.start(for: viewport)
+    }
+    hidden.hide(Picture.unansweredFilters)
+    hides += [await streams.waiting(.hide)].compactMap(\.self)
+    await eventually { deadlines().count == 2 * Picture.unansweredFilters - 1 }
+    let filterDeadline = deadlines().last
+    streams.hold(.resize)
+    async let resized = Result { () async throws(HostError) in
+      try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    }
+    let resize = await streams.waiting(.resize)
+    let stopsBefore = stops.count
+    // The filter's time is up while the resize still waits.
+    filterDeadline?.open()
+    await eventually { stops.count > stopsBefore }
+    let streamsBefore = streams.streams
+    resize?.open()
+    for deadline in deadlines() {
+      deadline.open()
+    }
+    #expect(await resized == .failure(.captureFailed))
+    #expect(streams.streams == streamsBefore)
+    for hide in hides {
+      hide.open()
+    }
+    await picture.finish()
+    #expect(await notices.next() == nil)
+  }
+
   @Test("an update whose stream was replaced while it set a filter lets a resize of the new one wait for it")
   func replacedWhileFiltering() async throws {
     let picture = picture()

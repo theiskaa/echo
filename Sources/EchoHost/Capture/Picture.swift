@@ -459,8 +459,14 @@ actor Picture {
     forgetFrames()
     line.prepare(size, converter: converter)
     let begun = change { $0.resizeBegan(id) }
+    // A filter left unanswered while the stream resizes is this resize's to deal with, as it is once it settles.
+    settling.insert(id)
+    defer { settling.remove(id) }
     let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
     let returned = change { $0.resizeReturned(id, succeeded: resized) }
+    if let retired, retired.stream == id, retired.stopped {
+      throw .captureFailed
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }
