@@ -21,8 +21,8 @@ enum SessionFixture {
     return message.stamped(HostTime.now())
   }
 
-  /// A session on `host` for a viewer that may control unless told, on fakes, with no sound unless given, which it may
-  /// hear unless its grant says otherwise; its waits pass only as `clock` moves.
+  /// A session on `host` for a Mac viewer that may control unless told, on fakes, with no sound unless given, which it
+  /// may hear unless its grant says otherwise; its waits pass only as `clock` moves.
   static func run(
     _ host: Link,
     screen: FakeScreen = FakeScreen(),
@@ -31,7 +31,8 @@ enum SessionFixture {
     soundGrant: SoundGrant = SoundGrant(leave: true),
     mayControl: Bool = true,
     on clock: ManualClock = ManualClock(),
-    ended: AsyncStream<Closing> = AsyncStream { _ in }
+    ended: AsyncStream<Closing> = AsyncStream { _ in },
+    device: ViewerKind = .mac
   ) async {
     try? await HostSession.run(
       host,
@@ -42,7 +43,8 @@ enum SessionFixture {
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
       ended: ended,
-      told: { _ in }
+      told: { _ in },
+      device: device
     )
   }
 

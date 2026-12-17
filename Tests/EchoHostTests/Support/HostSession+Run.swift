@@ -11,7 +11,7 @@ extension HostSession {
   /// Runs a session as a test gives it. Unless said: no files land, nothing is kept of transfers from the session
   /// before, files are read from the disk, the picture stops as the session ends, this Mac has no routes, and the
   /// waits at the side pace and for a drag return at once, the viewer is never too quiet, and no time passes on
-  /// the clock each transfer is timed by.
+  /// the clock each transfer is timed by, and the viewer is a Mac.
   static func run(
     _ link: Link,
     capturing: Capturing,
@@ -33,9 +33,10 @@ extension HostSession {
     elapsed: @escaping @Sendable () -> Duration = { .zero },
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
-    after: (@Sendable () async -> Void)? = nil
+    after: (@Sendable () async -> Void)? = nil,
+    device: ViewerKind = .mac
   ) async throws(LinkError) {
-    let session = HostSession(
+    var session = HostSession(
       link: link,
       capturing: capturing,
       posting: posting,
@@ -60,6 +61,7 @@ extension HostSession {
         source: files
       )
     )
+    session.device = device
     try await session.run()
   }
 }

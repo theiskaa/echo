@@ -27,6 +27,8 @@ extension HostService {
     let link: Link
     let control: Bool
     let showingPointer: Bool
+    // What kind of device the viewer said it is.
+    let device: ViewerKind
     // Whether the viewer was let in as a paired Mac, and how many asks of Tailscale had started as it was seated.
     let paired: Bool
     let asksBefore: Int
@@ -245,6 +247,7 @@ extension HostService {
       link: link,
       control: control,
       showingPointer: showingPointer,
+      device: guest.viewer.device,
       paired: guest.paired,
       asksBefore: tailnetAsks,
       revocations: guest.revocations,
@@ -270,7 +273,7 @@ extension HostService {
       reason: "Another Mac is watching this one"
     )
     defer { ProcessInfo.processInfo.endActivity(awake) }
-    let session = HostSession(
+    var session = HostSession(
       link: seat.link,
       capturing: capturing,
       posting: seat.posting,
@@ -280,6 +283,7 @@ extension HostService {
       ties: ties(of: seat),
       files: HostSession.Files(landing: machine.landing(), drops: drops, fetches: fetches, source: .disk)
     )
+    session.device = seat.device
     do throws(LinkError) {
       try await session.run()
     } catch {
