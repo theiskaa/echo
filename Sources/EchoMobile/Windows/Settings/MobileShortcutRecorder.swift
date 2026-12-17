@@ -68,7 +68,8 @@ final class MobileShortcutRecorder {
       character: read.character,
       modifiers: read.modifiers,
       kept: ControlShortcut.iOSKept,
-      ownKeys: MobileMenuKeys.chords
+      ownKeys: MobileMenuKeys.chords,
+      ownChords: PaletteShortcut.chords
     )
     if let shortcut = recording.typed(outcome) {
       preferences.controlShortcut = shortcut

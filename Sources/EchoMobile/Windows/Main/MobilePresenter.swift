@@ -187,7 +187,8 @@ enum MobilePresenter {
       windowItems: visit == nil ? nil : overlays.windowItems,
       gestures: overlays.gestures,
       savingCard: overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
-      scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil
+      scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,
+      palette: overlays.palette
     )
   }
 

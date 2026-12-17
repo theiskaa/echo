@@ -63,6 +63,8 @@ public enum Palette {
   /// over a sheet's glass, so in a sheet that is glass at one height and opaque at another its words changed colour
   /// as it was dragged between them; this stays one colour at every height.
   static let secondaryLabel = Color(platform: .secondaryLabelColor)
+  /// Quieter still, as a dimmed row's symbol: the system's third label colour, for the same reason.
+  static let tertiaryLabel = Color(platform: .tertiaryLabelColor)
   /// A window's own background, as Setup's.
   static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.

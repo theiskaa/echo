@@ -116,12 +116,15 @@ public actor Fetches {
     }
   }
 
-  /// The person pressed Bring: the offer waiting for it is fetched.
+  /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet.
   ///
   /// - Parameter since: This Mac's clipboard's change count now.
-  public nonisolated func bring(since: Int) {
-    let wake = queue.withLock { $0.bring(since: since) }
+  /// - Returns: Whether an offer waited for it.
+  @discardableResult
+  public nonisolated func bring(since: Int) -> Bool {
+    let (asked, wake) = queue.withLock { queue in (queue.asks, queue.bring(since: since)) }
     wake?()
+    return asked
   }
 
   /// A place on this Mac took the drop of what a drag out of the picture carries: it is fetched next, on the link of

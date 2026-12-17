@@ -187,6 +187,7 @@
         PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + mobileDropWindows
+        + mobilePalettes
     }
   }
 #endif

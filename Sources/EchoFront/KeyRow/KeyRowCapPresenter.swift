@@ -247,6 +247,7 @@ package enum KeyRowCapPresenter {
     case .desktopRight: (.symbol(KeyRowSymbols.desktopRight), KeyRowKeyWords.desktopRight)
     case .lookUp: (.symbol(KeyRowSymbols.lookUp), KeyRowKeyWords.lookUp)
     case .customize: (.symbol(KeyRowSymbols.customize), KeyRowKeyWords.customize)
+    case .palette: (.symbol(KeyRowSymbols.palette), PaletteWords.title)
     case .allKeys: (.symbol(KeyRowSymbols.allKeys), KeyRowKeyWords.allKeys)
     case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), MacMenuWords.command(command))
     case .character: (.word(RowShortcutRules.face(key)), RowShortcutRules.face(key))

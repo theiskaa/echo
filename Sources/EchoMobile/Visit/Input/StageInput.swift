@@ -75,6 +75,9 @@ final class StageInput {
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
   /// any, and once the visit, its session or the display changes. Only the view ever goes back there.
   @ObservationIgnored var lastClick: CGPoint?
+  /// Where the Mac's pointer was last placed from here, by a move or a click that went there, as the wire places it;
+  /// nil before any, and once the visit, its session or the display changes. Files sent from a picker land there.
+  @ObservationIgnored var pointerPlace: PointerPlace?
   /// Where the zoom to type aims while the Mac names no caret: about the last click, once typing starts soon after it.
   @ObservationIgnored var clickAim = ClickAim()
   /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
@@ -339,6 +342,11 @@ final class StageInput {
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
+    // A press that reached the stage while something covers the picture, before the stage let go of the keys, is
+    // never known here: its up goes elsewhere, so a modifier it holds must never go down on the Mac once uncovered.
+    guard !covered else {
+      return true
+    }
     // While Switch Apps is held the row stays as it is, so the switcher keeps its ⌘, and a key goes to the Mac.
     let switching = keys.holdsSwitcher
     if !switching {
@@ -363,6 +371,9 @@ final class StageInput {
     if outcome == .toggle {
       events.toggle()
     }
+    if outcome == .palette {
+      events.palette()
+    }
     return outcome == .passOn
   }
 
@@ -370,6 +381,10 @@ final class StageInput {
   ///
   /// - Returns: Whether it goes on to the system.
   func ended(_ press: KeyPress) -> Bool {
+    // Everything held came up on the Mac as the picture was covered; an up then is none of the Mac's.
+    guard !covered else {
+      return true
+    }
     guard lineKeys.remove(press.usage) == nil else {
       return true
     }
@@ -392,6 +407,12 @@ final class StageInput {
   /// - Parameter input: The visit's input.
   func begin(_ input: VisitInput) {
     visit = input
+    input.went = { [weak self, weak input] message in
+      guard let self, let input, self.visit === input else {
+        return
+      }
+      self.went(message)
+    }
     chrome = nil
     holding = false
     route()
@@ -923,6 +944,15 @@ final class StageInput {
       return went
     default:
       return went
+    }
+  }
+
+  // A move or a click that went to the Mac, not one still waiting behind a ⌘V, places its pointer there.
+  private func went(_ message: InputMessage) {
+    switch message {
+    case .pointer(let pointer): pointerPlace = PointerPlace(x: pointer.x, y: pointer.y)
+    case .click(let click): pointerPlace = PointerPlace(x: click.x, y: click.y)
+    default: break
     }
   }
 

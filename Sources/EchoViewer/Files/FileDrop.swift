@@ -23,6 +23,9 @@ public struct FileDrop: Sendable {
   /// For a drop, whether the place it was let go at is still the one shown, asked just before it is offered: one that
   /// is no longer never goes.
   public var placed: @MainActor @Sendable () -> Bool = { true }
+  /// Whether what it was sent for still holds, as the visit and the control a picker was opened under, asked with
+  /// `placed`: one that no longer holds is never offered, and ends cancelled.
+  public var holds: @MainActor @Sendable () -> Bool = { true }
 
   /// Creates a drop.
   ///

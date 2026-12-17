@@ -18,6 +18,9 @@ public struct WindowItemsState: Equatable, Sendable {
   /// Whether they stand in a View menu of their own after the controls while the window is two columns wide, as on a
   /// device with no menu bar to hold them.
   public var ownMenu: Bool
+  /// "Actions", the item that opens the command palette, first in the menu the controls fold into and in the rail's
+  /// name's menu; nil for none.
+  public var palette: String?
   /// "Back", the way back to the list, where the window's own items stand beside a picture in place of the system's
   /// bar, which holds it otherwise; nil for none.
   public var back: String?
@@ -31,6 +34,7 @@ public struct WindowItemsState: Equatable, Sendable {
     pointing: PointingItemState? = nil,
     mac: MacItemsState? = nil,
     ownMenu: Bool = false,
+    palette: String? = nil,
     back: String? = nil
   ) {
     self.keys = keys
@@ -40,6 +44,7 @@ public struct WindowItemsState: Equatable, Sendable {
     self.pointing = pointing
     self.mac = mac
     self.ownMenu = ownMenu
+    self.palette = palette
     self.back = back
   }
 }

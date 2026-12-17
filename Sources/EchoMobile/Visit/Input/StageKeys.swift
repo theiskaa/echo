@@ -26,6 +26,8 @@ final class StageKeys {
     case handled
     /// The control shortcut went down: control is to be taken or given back.
     case toggle
+    /// The palette's key while controlling went down: the command palette is to open.
+    case palette
   }
 
   private let choice: () -> KeyboardChoice
@@ -237,6 +239,7 @@ final class StageKeys {
     let modifiers = quits ? .command : read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: true, at: press.time)
+      assumeHeld(read.modifiers)
       send(Key(code: read.code, down: true, modifiers: modifiers), from: .keyboard)
       return isControlling ? .handled : .passOn
     }
@@ -245,9 +248,14 @@ final class StageKeys {
     if reader.held.contains(.command) {
       command?.otherKey = true
     }
-    // The shortcut by the press's own modifiers is the shortcut whatever the row has latched.
+    // A chord by the press's own modifiers wins over one with the row's latched: the shortcut, then the palette's key.
     let shortcut = choice().shortcut
-    let chord = shortcut.matches(read.code, read.modifiers) ? read.modifiers : modifiers
+    let palette = PaletteShortcut.controlling
+    let exact = shortcut.matches(read.code, read.modifiers)
+    if isControlling, !exact, palette.matches(read.code, read.modifiers) {
+      return openPalette(read.code)
+    }
+    let chord = exact ? read.modifiers : modifiers
     if shortcutCatch.down(read.code, from: .keyboard, modifiers: chord, shortcut: shortcut) == .toggle {
       repeater.stop()
       return .toggle
@@ -255,6 +263,10 @@ final class StageKeys {
     guard isControlling else {
       return .passOn
     }
+    if palette.matches(read.code, modifiers) {
+      return openPalette(read.code)
+    }
+    assumeHeld(read.modifiers)
     // Told by the press's own modifiers, as only a ⌘ UIKit sees makes its paste: the row's ⌘ with a hardware V goes
     // to the Mac as its own ⌘V.
     if MenuKeys.isPaste(read.character, read.modifiers) {
@@ -284,6 +296,7 @@ final class StageKeys {
     if read.isModifier {
       noteCommand(read.code, down: false, at: press.time)
       shortcutCatch.modifiersHeld(reader.held, shortcut: choice().shortcut)
+      assumeHeld(read.modifiers)
       send(Key(code: read.code, down: false, modifiers: modifiers), from: .keyboard)
       return isControlling ? .handled : .passOn
     }
@@ -804,6 +817,22 @@ final class StageKeys {
   // lets go, then the repeats. A modifier key's change stops any repeat; the newest key down repeats unless it goes
   // once or a remap changed it. An up the remap sends in its own name, ⌥ making way for ⌘ and ⌘ coming up in ⌥'s place,
   // goes whatever holds the key, as the key it came with may be another keyboard's.
+  // The palette's own key while controlling never reaches the Mac, its up swallowed too.
+  private func openPalette(_ code: UInt16) -> Outcome {
+    repeater.stop()
+    taken.insert(code)
+    return .palette
+  }
+
+  // A modifier a press says is held whose down never came here, as one held while something covered the picture, goes
+  // down on the Mac first, so the up to come has a down to let go of; a modifier key's press tells it as an ordinary
+  // key's does.
+  private func assumeHeld(_ modifiers: Modifiers) {
+    for down in reader.assume(modifiers) {
+      send(down, from: .keyboard)
+    }
+  }
+
   private func send(_ key: Key?, from source: HeldKeys.Source, repeats: Bool = true) {
     guard let key, isControlling else {
       return

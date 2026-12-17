@@ -61,8 +61,14 @@ struct MobileToolbar: ToolbarContent {
         }
       }
     }
-    // Disconnect in a glass of its own, so a thumb going for the controls never lands on it.
+    // Where the bar has the room, the palette's button after the controls, in the accent; then Disconnect in a glass
+    // of its own, so a thumb going for either never lands on it.
     if let leave = bar.leave {
+      if layout.modeSwitch == .segments, let palette = windowItems?.palette {
+        ToolbarItem(placement: .primaryAction) {
+          paletteButton(palette)
+        }
+      }
       if layout.leaveApart {
         ToolbarSpacer(.fixed, placement: .primaryAction)
       }
@@ -81,6 +87,8 @@ struct MobileToolbar: ToolbarContent {
   private func headerControls(_ controls: ViewerChromeState) -> some View {
     HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch, middle: layout.middle) {
       send(.main($0))
+    } lead: {
+      PaletteMenuItem(title: windowItems?.palette, send: send)
     } more: {
       if let items = windowItems {
         ViewMenuItems(state: items, send: send)
@@ -96,6 +104,19 @@ struct MobileToolbar: ToolbarContent {
       .help(leave)
       .accessibilityLabel(leave)
       .accessibilityShowsLargeContentViewer()
+  }
+
+  // Actions, the round button that opens the command palette by touch, its symbol in the accent.
+  private func paletteButton(_ palette: String) -> some View {
+    Button {
+      send(.openPalette(typing: false))
+    } label: {
+      Image(systemName: KeyRowSymbols.palette)
+        .foregroundStyle(Color.accentColor)
+    }
+    .help(palette)
+    .accessibilityLabel(palette)
+    .accessibilityShowsLargeContentViewer()
   }
 
   // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their

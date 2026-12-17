@@ -42,23 +42,24 @@ extension Transfers {
     }
     let cut = TransferJob.Cut(walk: walk, offer: offer, source: source)
     let placed = drop.purpose == .dropped ? drop.placed : nil
-    return (await send(cut, resuming: false, placed: placed, &shown, on: link), cut)
+    return (await send(cut, resuming: false, placed: placed, holds: drop.holds, &shown, on: link), cut)
   }
 
   // Opens a stream and sends on it, from the start or taking up a drop the link cut, at the side pace, then lets the
   // stream go. A drop offered from the start lands where the other Mac shows as it reads the offer, so it is offered
-  // only while `placed` says that is still the place it was let go at, asked before the stream opens and again once it
-  // has, just before the offer; taken up, it keeps the place the other Mac took then. One cancelled while its stream
-  // opened sends nothing on it.
+  // only while `placed` says that is still the place it was let go at, and `holds` that what it was sent for still
+  // holds, asked before the stream opens and again once it has, just before the offer; taken up, it keeps the place
+  // the other Mac took then. One cancelled while its stream opened sends nothing on it.
   func send(
     _ job: TransferJob.Cut,
     resuming: Bool,
     placed: (@MainActor @Sendable () -> Bool)? = nil,
+    holds: @MainActor @Sendable () -> Bool = { true },
     _ shown: inout TransferReport,
     on link: Link
   ) async -> FileEnd {
-    if let placed, await !placed() {
-      return .displayChanged
+    if let withdrawn = await Self.withdrawn(placed: placed, holds: holds) {
+      return withdrawn
     }
     let stream: SideStream<FileMessage>
     do {
@@ -68,9 +69,9 @@ extension Transfers {
     } catch {
       return .dropped
     }
-    if let placed, await !placed() {
+    if let withdrawn = await Self.withdrawn(placed: placed, holds: holds) {
       await stream.end()
-      return .displayChanged
+      return withdrawn
     }
     guard !isCancelled else {
       await stream.end()
@@ -199,5 +200,17 @@ extension Transfers {
     if let shown = queue.withLock({ $0.sent(bytes, of: total) }) {
       report(shown)
     }
+  }
+
+  // How a drop offered from the start ends before its offer: where it was let go is no longer shown, or what it was
+  // sent for no longer holds; nil while it still goes.
+  private static func withdrawn(
+    placed: (@MainActor @Sendable () -> Bool)?,
+    holds: @MainActor @Sendable () -> Bool
+  ) async -> FileEnd? {
+    if let placed, await !placed() {
+      return .displayChanged
+    }
+    return await holds() ? nil : .failed(.cancelled)
   }
 }

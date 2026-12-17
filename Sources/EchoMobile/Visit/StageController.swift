@@ -364,8 +364,10 @@ final class StageController {
       pane.rowLaidOut(mode, width: width)
     case .nudged(let slid):
       showedScrolling(slid: slid)
-    case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .favorite:
-      // The window's own: it opens where the row's keys are arranged, or changes the favorites.
+    case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),
+      .lift(.palette), .cancel(.palette), .activate(.palette), .favorite:
+      // The window's own: it opens where the row's keys are arranged or the command palette, or changes the
+      // favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
       .closeCommands, .closeAllKeys:

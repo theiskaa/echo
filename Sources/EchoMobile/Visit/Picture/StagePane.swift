@@ -115,6 +115,7 @@ final class StagePane {
   // Whether one of Echo's own sheets or lists is over the picture, and whether the system's share sheet is.
   private var overPicture = false
   private var sharingFiles = false
+  private var pickerUp = false
   /// Where the picture stands on the stage at its zoom (``stands(at:)``), as the room is now; nil until the room and
   /// the display's shape are known. Told as it changes, so a room that moves the picture without covering more of it,
   /// as a keyboard coming over the trackpad's room past Fit, still lands a zoom under way where the picture now rests.
@@ -567,7 +568,7 @@ final class StagePane {
   /// - Parameter covered: Whether it is.
   func cover(_ covered: Bool) {
     overPicture = covered
-    input.cover(overPicture || sharingFiles)
+    holdInput()
   }
 
   /// Whether the system's share sheet is up over the stage, which covers the picture as Echo's own sheets do, apart
@@ -576,7 +577,21 @@ final class StagePane {
   /// - Parameter up: Whether it is.
   func sharing(_ up: Bool) {
     sharingFiles = up
-    input.cover(overPicture || sharingFiles)
+    holdInput()
+  }
+
+  /// Whether a system picker a palette row opened is up over the stage: no key, shortcut or menu item goes to the Mac
+  /// until it is gone, apart from what covers the picture, so files may still be dropped on it.
+  ///
+  /// - Parameter up: Whether it is.
+  func picker(_ up: Bool) {
+    pickerUp = up
+    holdInput()
+  }
+
+  // Nothing goes to the Mac while anything is over the picture or the stage.
+  private func holdInput() {
+    input.cover(overPicture || sharingFiles || pickerUp)
   }
 
   // The focus settled: the keyboard comes or goes, unless it stopped following the Mac's fields meanwhile.

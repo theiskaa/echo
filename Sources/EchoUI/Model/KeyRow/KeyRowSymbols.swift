@@ -85,6 +85,8 @@ public enum KeyRowSymbols {
   static let unfavorite = "star.slash"
   /// Customize, which opens where the row's keys are arranged.
   public static let customize = "slider.horizontal.3"
+  /// The command palette, Actions: a sparkle over a magnifying glass, as it finds what Echo does.
+  public static let palette = "sparkle.magnifyingglass"
   /// A placed key's menu in Customize Keys, which moves or removes it.
   static let moveMenu = "ellipsis.circle"
   /// A key's menu under Add Keys, which adds it to a part.

@@ -1,0 +1,188 @@
+import EchoUI
+import Testing
+
+@testable import EchoFront
+
+struct PalettePresenterTests {
+  private static let shortcut = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
+  private static let items = WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", palette: "Actions")
+  private static let needsControl: [PaletteAction] = [.sendFiles, .sendPhotos, .bringCopied, .toggleControl]
+
+  @Test("with no visit only Send Files… and Send Photos… are listed under Files, greyed with the way to open a Mac")
+  func noVisit() {
+    let state = PalettePresenter.state(Self.facts(nil))
+    #expect(state.sections.map(\.title) == [PaletteWords.files, PaletteWords.echo])
+    #expect(Self.reason(.sendFiles, state) == PaletteWords.openToSendFiles)
+    #expect(Self.reason(.sendPhotos, state) == PaletteWords.openToSendPhotos)
+    #expect(Self.row(.bringCopied, state) == nil)
+    #expect(Self.row(.openAnotherMac, state) == nil)
+    #expect(state.chosen == .gestures)
+  }
+
+  @Test("while controlling every row runs and the empty query shows Files, This visit and Echo")
+  func controlling() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.controlling)))
+    #expect(state.sections.map(\.title) == [PaletteWords.files, PaletteWords.visit, PaletteWords.echo])
+    #expect(state.rows.allSatisfy { $0.runs })
+    #expect(state.chosen == .sendFiles)
+    #expect(Self.row(.bringCopied, state)?.title == PaletteWords.bring("Studio"))
+  }
+
+  @Test("while watching the file rows say to take control and Take Control itself runs")
+  func watching() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.watching)))
+    #expect(Self.reason(.sendFiles, state) == PaletteWords.takeToSendFiles)
+    #expect(Self.reason(.sendPhotos, state) == PaletteWords.takeToSendPhotos)
+    #expect(Self.reason(.bringCopied, state) == PaletteWords.takeToBring)
+    #expect(Self.row(.toggleControl, state)?.runs == true)
+    #expect(state.chosen == .toggleControl)
+  }
+
+  @Test("while locked, watch only or without Accessibility only the rows that need control are greyed, with why")
+  func heldBack() {
+    let cases: [(PaletteStanding, String)] = [
+      (.locked, ViewerWords.locked("Studio")),
+      (.watchOnly, PaletteWords.watchOnly("Studio")),
+      (.needsAccessibility, PaletteWords.needsAccessibility("Studio")),
+    ]
+    for (standing, why) in cases {
+      let state = PalettePresenter.state(Self.facts(Self.visit(standing)))
+      for action in Self.needsControl {
+        #expect(Self.reason(action, state) == why)
+      }
+      #expect(Self.row(.toggleStats, state)?.runs == true)
+      #expect(Self.row(.disconnect, state)?.runs == true)
+    }
+  }
+
+  @Test("while reconnecting the rows that need control wait for it and the picture's rows still run")
+  func reconnecting() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.reconnecting)))
+    for action in Self.needsControl {
+      #expect(Self.reason(action, state) == PaletteWords.reconnects("Studio"))
+    }
+    #expect(Self.row(.actualSize, state)?.runs == true)
+    #expect(Self.row(.toggleSound, state)?.runs == true)
+  }
+
+  @Test("before the Mac lets this device in every visit row waits for it")
+  func opening() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.opening)))
+    #expect(Self.reason(.sendFiles, state) == PaletteWords.lettingIn("Studio"))
+    #expect(Self.reason(.actualSize, state) == PaletteWords.lettingIn("Studio"))
+    #expect(Self.reason(.toggleControl, state) == PaletteWords.lettingIn("Studio"))
+  }
+
+  @Test("a greyed row stays in its place rather than hiding or moving")
+  func greyedRowsKeepTheirPlace() {
+    let controlling = PalettePresenter.state(Self.facts(Self.visit(.controlling)))
+    let locked = PalettePresenter.state(Self.facts(Self.visit(.locked)))
+    #expect(controlling.rows.map(\.action) == locked.rows.map(\.action))
+  }
+
+  @Test("a Show row names its display by its id, so the row lit stays on that display as the Mac's list reorders")
+  func showRowsByID() {
+    var visit = Self.visit(.controlling)
+    visit.displays = ["Built-in", "Studio Display", "LG"]
+    visit.displayIDs = [1, 4, 7]
+    var facts = Self.facts(visit)
+    facts.typing = true
+    facts.chosen = .showDisplay(4)
+    #expect(Self.row(.showDisplay(4), PalettePresenter.state(facts))?.title == PaletteWords.show("Studio Display"))
+    visit.displays = ["Built-in", "LG", "Studio Display"]
+    visit.displayIDs = [1, 7, 4]
+    facts.visit = visit
+    let state = PalettePresenter.state(facts)
+    #expect(state.lit == .showDisplay(4))
+    #expect(Self.row(.showDisplay(4), state)?.title == PaletteWords.show("Studio Display"))
+    #expect(Self.row(.showDisplay(1), state) == nil)
+  }
+
+  @Test("a query drops the headers and lists every matching row, best first, the first that runs chosen")
+  func searching() {
+    var facts = Self.facts(Self.visit(.watching))
+    facts.query = "s"
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.count == 1)
+    #expect(state.sections.first?.title == nil)
+    #expect(state.rows.first?.action == .sendFiles)
+    #expect(state.chosen == state.rows.first(where: \.runs)?.action)
+    #expect(state.empty == nil)
+  }
+
+  @Test("a query nothing matches lists no rows and says so with what was typed")
+  func noMatch() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.query = " xyz "
+    let state = PalettePresenter.state(facts)
+    #expect(state.sections.isEmpty)
+    #expect(state.chosen == nil)
+    #expect(state.empty == PaletteWords.noMatch("xyz"))
+  }
+
+  @Test("the keys show beside a row only while Echo's items show their keys")
+  func keys() {
+    var facts = Self.facts(Self.visit(.controlling))
+    #expect(Self.row(.settings, PalettePresenter.state(facts))?.keys == MenuKeys.settings.shown)
+    #expect(Self.row(.toggleControl, PalettePresenter.state(facts))?.keys == Self.shortcut.shown)
+    facts.showsKeys = false
+    #expect(Self.row(.settings, PalettePresenter.state(facts))?.keys == nil)
+  }
+
+  @Test("the keyboard's hints show only while a hardware keyboard is attached")
+  func hints() {
+    var facts = Self.facts(Self.visit(.controlling))
+    #expect(PalettePresenter.state(facts).hints.isEmpty)
+    facts.hardwareKeyboard = true
+    #expect(PalettePresenter.state(facts).hints == PaletteWords.hints)
+  }
+
+  @Test("a chosen row stays chosen while it shows and runs, else the first that runs is")
+  func chosenKept() {
+    var facts = Self.facts(Self.visit(.controlling))
+    facts.chosen = .toggleStats
+    #expect(PalettePresenter.state(facts).chosen == .toggleStats)
+    facts.query = "send"
+    #expect(PalettePresenter.state(facts).chosen == .sendFiles)
+  }
+
+  @Test("a step moves over the rows that run only, stopping at either end")
+  func steps() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.watching)))
+    let runs = state.rows
+      .filter(\.runs)
+      .map(\.action)
+    #expect(PalettePresenter.chosen(after: state, step: -1) == runs.first)
+    #expect(PalettePresenter.chosen(after: state, step: 1) == runs[1])
+    var last = state
+    last.chosen = runs.last
+    #expect(PalettePresenter.chosen(after: last, step: 1) == runs.last)
+  }
+
+  private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
+    PaletteFacts(visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
+  }
+
+  private static func visit(_ standing: PaletteStanding) -> PaletteVisit {
+    var viewer = ViewerMenuState(
+      connected: true,
+      canControl: standing != .watchOnly,
+      controlling: standing == .controlling,
+      showsStats: false,
+      scale: .fit,
+      scales: true,
+      sends: standing == .controlling
+    )
+    viewer.soundTitle = "Hear Studio"
+    viewer.soundHears = false
+    return PaletteVisit(name: "Studio", standing: standing, viewer: viewer, leave: "Disconnect")
+  }
+
+  private static func row(_ action: PaletteAction, _ state: PaletteState) -> PaletteRow? {
+    state.rows.first { $0.action == action }
+  }
+
+  private static func reason(_ action: PaletteAction, _ state: PaletteState) -> String? {
+    row(action, state)?.reason
+  }
+}

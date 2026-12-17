@@ -87,6 +87,13 @@ package final class Visit {
   /// The fetches of visits left, while their last copy may still come, so another visit taking the clipboard stops
   /// them.
   @ObservationIgnored var lettingGo: [ObjectIdentifier: Fetches] = [:]
+  /// How many copies and offers of what was copied on the Mac the visit shown has heard, and how often the Mac said it
+  /// couldn't read what was copied, so a bring the person asked for can tell whether it was answered since a moment.
+  @ObservationIgnored package internal(set) var copiesHeard = 0
+  /// What says nothing new was copied on the Mac, once its answer to a bring the person asked for could no longer come.
+  @ObservationIgnored var bringWaits: Task<Void, Never>?
+  /// The line saying the Mac is asked for what was copied there, while a bring waits for its answer.
+  @ObservationIgnored var bringNote: String?
 
   /// Creates the visit over what a front end gives it.
   ///

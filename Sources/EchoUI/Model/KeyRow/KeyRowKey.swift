@@ -77,6 +77,8 @@ public enum KeyRowKey: Hashable, Sendable {
   case allKeys
   /// Opens the editor where the person arranges the row's keys.
   case customize
+  /// Opens the command palette, Actions, which sends nothing to the Mac.
+  case palette
 
   /// Whether it is a modifier, which latches.
   public var isModifier: Bool {

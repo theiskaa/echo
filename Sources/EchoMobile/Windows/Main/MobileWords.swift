@@ -415,4 +415,18 @@ enum MobileWords {
         """
     )
   }
+
+  /// What the files card names files the Files picker failed to hand over, as This Mac couldn't read the files you
+  /// picked.
+  static let pickedFiles = String(
+    localized: "the files you picked",
+    comment: "Files card: files the Files picker failed to hand over, in a sentence saying they couldn't be read"
+  )
+
+  static func photos(_ count: Int) -> String {
+    String(
+      localized: "^[\(count) photo](inflect: true)",
+      comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 3 photos…"
+    )
+  }
 }

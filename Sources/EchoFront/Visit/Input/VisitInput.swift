@@ -31,6 +31,9 @@ package final class VisitInput {
     case paste(Int, Key, Read)
   }
 
+  /// Told each message as it goes to the other Mac, not as it waits behind a ⌘V: what may yet never go is never told.
+  package var went: (InputMessage) -> Void = { _ in }
+
   private let clipboard: ClipboardSeam
   private let pasting: (PasteCopy) -> Void
   private let dropPastes: () -> Void
@@ -160,6 +163,7 @@ package final class VisitInput {
       break
     }
     send(message)
+    went(message)
   }
 
   /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,

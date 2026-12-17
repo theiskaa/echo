@@ -73,6 +73,7 @@ struct StageRail: View {
   // The Mac's name over where it stands, as a menu of the bar's controls and the window's items.
   private var name: some View {
     Menu {
+      PaletteMenuItem(title: items?.palette, send: send)
       if let controls = bar.controls {
         ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
       }

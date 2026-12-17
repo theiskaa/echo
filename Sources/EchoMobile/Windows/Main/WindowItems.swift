@@ -4,7 +4,7 @@ import EchoUI
 /// What the window adds after a visit's controls in the bar's View menu. Show Keys or Hide Keys and Customize Keys are
 /// always there, for the menu the controls fold into one column wide. On a device with no menu bar the bar also holds
 /// what the menu bar would: Show Keyboard or Hide Keyboard and the Mac's own items, with a View menu of their own two
-/// columns wide. Pure.
+/// columns wide. Actions, which opens the command palette, stands first in the menu the controls fold into. Pure.
 nonisolated enum WindowItems {
   /// The items.
   ///
@@ -30,6 +30,7 @@ nonisolated enum WindowItems {
         keys: keys,
         customize: KeyRowEditorWords.menuItem,
         pointing: pointing,
+        palette: PaletteWords.title,
         back: MobileWords.back
       )
     }
@@ -41,6 +42,7 @@ nonisolated enum WindowItems {
       pointing: pointing,
       mac: mac?.items,
       ownMenu: true,
+      palette: PaletteWords.title,
       back: MobileWords.back
     )
   }

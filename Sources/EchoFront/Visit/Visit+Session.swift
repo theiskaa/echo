@@ -227,11 +227,19 @@ extension Visit {
       apply(reported)
       await place(reported, in: hearing)
     case .copied(let text):
+      copiesHeard += isCurrent ? 1 : .zero
+      if isCurrent {
+        bringAnswered()
+      }
       guard state.writesCopy(from: hearing.serial) else {
         return
       }
       hearing.input?.write(text)
     case .offered(let offered, let session):
+      copiesHeard += isCurrent ? 1 : .zero
+      if isCurrent {
+        bringAnswered()
+      }
       hearing.fetches?.offer(offered, from: session, writes: state.writesCopy(from: hearing.serial))
     case .dragged(let drag, let session):
       // A drag is the person's act under the press they still hold, so it goes only to the visit on screen.
@@ -317,6 +325,11 @@ extension Visit {
       files?.transfers.displayKnown()
     }
     let name = state.macs(front.facts()).name
+    // The Mac saying it couldn't read what was copied answers a bring as a copy does.
+    if heard.clipboardUnread || heard.filesUnread {
+      copiesHeard += 1
+      bringAnswered()
+    }
     if heard.clipboardUnread {
       showNote(ViewerWords.clipboardNotAllowed(name))
     }

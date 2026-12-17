@@ -11,6 +11,8 @@ package struct PreferenceDefaults: Sendable {
   package var systemKeeps: Set<KeyChord>
   /// The keys of Echo's own menus, which a kept control shortcut can't be either.
   package var ownKeys: Set<MenuChord>
+  /// Echo's own shortcuts told by where their key is, which a kept control shortcut can't be either.
+  package var ownChords: Set<KeyChord>
 
   /// Makes the first values.
   ///
@@ -20,17 +22,20 @@ package struct PreferenceDefaults: Sendable {
   ///   - controlShortcut: The shortcut that takes control and gives it back.
   ///   - systemKeeps: The shortcuts the system keeps for itself.
   ///   - ownKeys: The keys of Echo's own menus.
+  ///   - ownChords: Echo's own shortcuts told by where their key is.
   package init(
     saveEnergy: Bool,
     zoomsToType: Bool,
     controlShortcut: ControlShortcut,
     systemKeeps: Set<KeyChord>,
-    ownKeys: Set<MenuChord>
+    ownKeys: Set<MenuChord>,
+    ownChords: Set<KeyChord> = []
   ) {
     self.saveEnergy = saveEnergy
     self.zoomsToType = zoomsToType
     self.controlShortcut = controlShortcut
     self.systemKeeps = systemKeeps
     self.ownKeys = ownKeys
+    self.ownChords = ownChords
   }
 }

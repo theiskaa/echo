@@ -19,6 +19,7 @@ struct MobileShortcutRecorderTests {
   private let option = 1 << 19
   private let command = 1 << 20
   private let c = 0x06
+  private let k = 0x0E
   private let tab = 0x2B
   private let escape = 0x29
   private let period = 0x37
@@ -43,6 +44,17 @@ struct MobileShortcutRecorderTests {
     _ = recorder.began(.test(tab, command, "\t"))
     let kept = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
     #expect(recorder.last == .refused(kept, .systemKeeps))
+    #expect(recorder.isRecording)
+    #expect(preferences.controlShortcut == .standard)
+  }
+
+  @Test("⌘ on the key where K is is refused as the palette's, whatever the layout types there, and it waits on")
+  func refusesThePaletteKey() throws {
+    let (recorder, preferences) = made()
+    recorder.toggle()
+    _ = recorder.began(.test(k, command, "ø"))
+    let typed = ControlShortcut(keyCode: KeyCode.k, character: "ø", modifiers: .command)
+    #expect(recorder.last == .refused(typed, .echoUses))
     #expect(recorder.isRecording)
     #expect(preferences.controlShortcut == .standard)
   }

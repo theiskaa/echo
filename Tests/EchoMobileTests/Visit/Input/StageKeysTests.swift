@@ -26,6 +26,7 @@ struct StageKeysTests {
   private let rightShift = 0xE5
   private let rightCommand = 0xE7
   private let period = 0x37
+  private let k = 0x0E
 
   @Test("the control shortcut takes control while watching, and its up is swallowed")
   func shortcutWhileWatching() {
@@ -61,6 +62,148 @@ struct StageKeysTests {
     #expect(keys.ended(.test(a)) == .handled)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: false)])
     #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
+  }
+
+  @Test("while controlling ⌃⌘K opens the palette and neither its down nor its up reaches the Mac")
+  func paletteWhileControlling() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    #expect(keys.began(.test(k, control | command, "k")) == .palette)
+    #expect(keys.ended(.test(k, control | command, "k")) == .handled)
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("with ⌃ latched on the row, a hardware ⌘K opens the palette while controlling, and no K reaches the Mac")
+  func paletteWithALatch() {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    keys.row { $0.press(.control, at: .zero, held: $1) }
+    keys.row { $0.lift(.control, at: .milliseconds(100), held: $1) }
+    _ = keys.began(.test(leftCommand, command))
+    #expect(keys.began(.test(k, command, "k")) == .palette)
+    #expect(keys.ended(.test(k, command, "k")) == .handled)
+    #expect(!sent.all.contains { if case .key(let key) = $0 { key.code == KeyCode.k } else { false } })
+  }
+
+  @Test("a hardware ⌃⌘K opens the palette over a shortcut matched with the row's latched ⇧, and ⌘K reaches the Mac")
+  func hardwarePaletteBeforeALatchedShortcut() throws {
+    let shortcut = ControlShortcut(keyCode: KeyCode.k, character: "k", modifiers: [.shift, .control, .command])
+    let keys = StageKeys(choice: { KeyboardChoice(shortcut: shortcut) }, clock: ManualClock())
+    let sent = Recorder<InputMessage>()
+    keys.start(input(sent))
+    keys.row { $0.press(.shift, at: .zero, held: $1) }
+    keys.row { $0.lift(.shift, at: .milliseconds(100), held: $1) }
+    #expect(keys.began(.test(k, control | command, "k")) == .palette)
+    #expect(keys.ended(.test(k, control | command, "k")) == .handled)
+    let plain = StageKeys(choice: { KeyboardChoice(shortcut: shortcut) }, clock: ManualClock())
+    let typed = Recorder<InputMessage>()
+    plain.start(input(typed))
+    #expect(plain.began(.test(k, command, "k")) == .handled)
+    #expect(plain.ended(.test(k, command, "k")) == .handled)
+    #expect(try typed.all == [key(KeyCode.k, down: true, .command), key(KeyCode.k, down: false, .command)])
+  }
+
+  @Test("a ⌘ held while the keys went elsewhere goes down on the Mac with the next key, and comes up with its own up")
+  func modifierHeldAcrossACover() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    let before = sent.all.count
+    #expect(keys.began(.test(a, command, "a")) == .handled)
+    #expect(keys.ended(.test(a, command, "a")) == .handled)
+    #expect(keys.ended(.test(leftCommand, 0)) == .handled)
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        key(KeyCode.leftCommand, down: true, .command), key(0x00, down: true, .command),
+        key(0x00, down: false, .command), key(KeyCode.leftCommand, down: false),
+      ]
+    )
+  }
+
+  @Test("a right ⌘ held while the keys went elsewhere lets go of the ⌘ that stood for it as it comes up")
+  func rightModifierHeldAcrossACover() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(rightCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    _ = keys.began(.test(a, command, "a"))
+    _ = keys.ended(.test(a, command, "a"))
+    _ = keys.ended(.test(rightCommand, 0))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+    #expect(keys.heldModifiers.isEmpty)
+  }
+
+  @Test("a ⌘ held while the keys went elsewhere goes down on the Mac with a modifier's press too, so its up lets it go")
+  func modifierHeldAcrossACoverThenAModifier() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftShift, shift | command))
+    _ = keys.ended(.test(leftShift, shift | command))
+    _ = keys.ended(.test(leftCommand, command))
+    #expect(commandsDown(sent.all).isEmpty)
+    let last = try #require(lastModifiers(sent.all))
+    #expect(!last.contains(.command))
+  }
+
+  @Test("both ⌘ keys held, the one taken as held across a cover and the other pressed after, keep ⌘ till both are up")
+  func bothSidesOfAnAssumedModifier() throws {
+    for (first, second) in [(leftCommand, rightCommand), (rightCommand, leftCommand)] {
+      let (keys, sent) = stage()
+      keys.start(input(sent))
+      _ = keys.began(.test(first, command))
+      keys.stop()
+      keys.forgetHeld()
+      keys.start(input(sent))
+      _ = keys.began(.test(a, command, "a"))
+      _ = keys.ended(.test(a, command, "a"))
+      _ = keys.began(.test(second, command))
+      _ = keys.ended(.test(first, command))
+      #expect(!commandsDown(sent.all).isEmpty, "first: \(first)")
+      _ = keys.ended(.test(second, command))
+      #expect(commandsDown(sent.all).isEmpty, "first: \(first)")
+      let last = try #require(lastModifiers(sent.all))
+      #expect(!last.contains(.command), "first: \(first)")
+    }
+  }
+
+  // The ⌘ keys down on the Mac after what was sent to it.
+  private func commandsDown(_ messages: [InputMessage]) -> Set<UInt16> {
+    messages.reduce(into: Set<UInt16>()) { down, message in
+      guard case .key(let key) = message, key.code == KeyCode.leftCommand || key.code == KeyCode.rightCommand else {
+        return
+      }
+      if key.down {
+        down.insert(key.code)
+      } else {
+        down.remove(key.code)
+      }
+    }
+  }
+
+  // The modifiers the last key sent went with, which the Mac's next click takes.
+  private func lastModifiers(_ messages: [InputMessage]) -> Modifiers? {
+    messages.reversed()
+      .lazy
+      .compactMap { message -> Modifiers? in
+        if case .key(let key) = message { key.modifiers } else { nil }
+      }
+      .first
+  }
+
+  @Test("while watching ⌃⌘K goes on to the system, where the menu's ⌘K opens the palette")
+  func paletteWhileWatching() {
+    let (keys, sent) = stage()
+    #expect(keys.began(.test(k, control | command, "k")) == .passOn)
+    #expect(sent.all.isEmpty)
   }
 
   @Test("while controlling only ⌘V goes on to the system, and its paste sends the V with ⌘, its up after")

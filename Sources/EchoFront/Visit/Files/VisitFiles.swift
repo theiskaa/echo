@@ -159,26 +159,50 @@ package final class VisitFiles {
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
   ///   - y: Where they were let go down it.
+  ///   - opened: Where they were aimed, as where the picture landed as a picker for them opened; they go only while it
+  ///     still lands there. Nil for where it lands now.
+  ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
+  ///     asked as they are let go and again once handed over.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
-  package func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
+  package func drop(
+    x: UInt16,
+    y: UInt16,
+    at opened: DisplayPlace? = nil,
+    holds: @escaping @MainActor @Sendable () -> Bool = { true },
+    read: () -> Dropped?
+  ) {
     drag(over: false)
-    guard !covered, takesDrops(), let aimed = place() else {
+    guard !covered, takesDrops(), holds(), let aimed = landing(opened) else {
       return
     }
     switch read() {
     case .files(let files):
-      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed))
+      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: holds))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y, at: aimed)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
     case nil:
       break
     }
   }
 
-  // A drop that goes only while the place it was let go at still lands there.
-  private func placed(_ drop: FileDrop, at place: DisplayPlace) -> FileDrop {
+  // Where a drop lands: where it was aimed, only while it still lands there; one aimed nowhere, where the picture lands
+  // now.
+  private func landing(_ opened: DisplayPlace?) -> DisplayPlace? {
+    guard let opened else {
+      return place()
+    }
+    return aimed(opened) ? opened : nil
+  }
+
+  // A drop that goes only while the place it was let go at still lands there, and what it was sent for holds.
+  private func placed(
+    _ drop: FileDrop,
+    at place: DisplayPlace,
+    holds: @escaping @MainActor @Sendable () -> Bool
+  ) -> FileDrop {
     var drop = drop
     drop.placed = { [weak self] in self?.aimed(place) ?? false }
+    drop.holds = holds
     return drop
   }
 
@@ -194,7 +218,9 @@ package final class VisitFiles {
   /// Brings the files waiting for Bring.
   ///
   /// - Parameter since: This device's clipboard's change count now.
-  func bring(since: Int) {
+  /// - Returns: Whether files waited for it.
+  @discardableResult
+  func bring(since: Int) -> Bool {
     fetches.bring(since: since)
   }
 
@@ -215,16 +241,18 @@ package final class VisitFiles {
     fetchEndShown?.cancel()
   }
 
-  // Waits for the app to hand the files over, then sends them, unless the visit ended or the picture stopped taking
-  // them meanwhile, as when control was given back; then the copies go at once. Sent once another display came on
-  // screen, they never go, as their turn comes (``FileDrop/placed``).
+  // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
+  // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
+  // once. Handed over once another display came on screen, they never go, and say so at once; once it comes on screen
+  // later, they never go as their turn comes (``FileDrop/placed``).
   private func receive(
     _ name: String,
     count: Int,
     _ handOver: @escaping () async -> HandedOver?,
     x: UInt16,
     y: UInt16,
-    at aimed: DisplayPlace
+    at aimed: DisplayPlace,
+    holds: @escaping @MainActor @Sendable () -> Bool
   ) {
     getting = name
     changed()
@@ -242,15 +270,20 @@ package final class VisitFiles {
         self.transferred(TransferReport(name: name, count: count, stage: .ended(.failed(.couldntRead))))
         return
       }
-      guard !self.covered, self.takesDrops() else {
+      guard !self.covered, self.takesDrops(), holds() else {
         try? FileManager.default.removeItem(at: received.folder)
         self.changed()
+        return
+      }
+      guard self.aimed(aimed) else {
+        try? FileManager.default.removeItem(at: received.folder)
+        self.transferred(TransferReport(name: name, count: count, stage: .ended(.displayChanged)))
         return
       }
       let drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
         try? FileManager.default.removeItem(at: received.folder)
       }
-      self.transfers.add(self.placed(drop, at: aimed))
+      self.transfers.add(self.placed(drop, at: aimed, holds: holds))
       self.changed()
     }
   }

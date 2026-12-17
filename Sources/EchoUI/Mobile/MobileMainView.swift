@@ -110,6 +110,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .presentationSizing(.form)
       }
     }
+    .modifier(PalettePresenting(state: state.palette, place: PalettePlace(oneColumn: oneColumn)) { send(.palette($0)) })
     .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
       if let scan = state.scan {
         // The window's width, not the sheet's own, which a form makes compact, says which sheet it is.

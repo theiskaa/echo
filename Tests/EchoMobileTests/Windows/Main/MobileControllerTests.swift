@@ -24,6 +24,12 @@ struct MobileControllerTests {
     suite = try TestDefaults()
   }
 
+  // HID usages and `UIKeyModifierFlags`' bits, as UIKit gives them.
+  private static let aUsage = 0x04
+  private static let kUsage = 0x0E
+  private static let controlFlag = 1 << 18
+  private static let commandFlag = 1 << 20
+
   private func controller(
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
@@ -35,6 +41,7 @@ struct MobileControllerTests {
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
     clock: any Clock<Duration> = ManualClock(),
+    kind: DeviceKind = .iPad,
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -42,13 +49,13 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: kind)
     if let choice {
       preferences.choice = choice
     }
     return MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
-      kind: .iPad,
+      kind: kind,
       search: MacSearch(
         nearby: Nearby { NearbyLook(macs: await nearby(), browse: browse) },
         tailnet: Tailnet(macs: { [] }),
@@ -696,6 +703,322 @@ struct MobileControllerTests {
     #expect(controller.state.keys == nil)
     controller.send(.showVisit)
     await eventually { !input.covered }
+  }
+
+  @Test(
+    "the palette covers a controlled Mac's picture, so nothing typed in it goes there, and once gone gives it back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteCoversPicture() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: true))
+    controller.send(.palette(.appeared))
+    #expect(controller.state.palette?.typing == true)
+    #expect(input.covered)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    controller.send(.palette(.query("send")))
+    #expect(controller.state.palette?.query == "send")
+    controller.send(.palette(.escape))
+    controller.send(.palette(.escape))
+    #expect(controller.state.palette == nil)
+    await settle()
+    #expect(!input.controlling)
+    controller.send(.palette(.dismissed))
+    #expect(input.controlling)
+  }
+
+  @Test(
+    "the palette closed before it ever came on screen gives the picture back at once, and opens again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteClosedUnshown() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette(typing: false))
+    #expect(input.controlling)
+    controller.send(.openPalette(typing: false))
+    #expect(controller.state.palette != nil)
+  }
+
+  @Test(
+    "⌃⌘K holds the picture's input in the same turn, so a key typed right after it never reaches the Mac",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteHoldsInputAtOnce() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    #expect(!input.began(.test(Self.kUsage, Self.controlFlag | Self.commandFlag, "k")))
+    #expect(controller.state.palette != nil)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    #expect(input.began(.test(Self.aUsage, 0, "a")))
+    #expect(input.ended(.test(Self.aUsage, 0, "a")))
+  }
+
+  @Test(
+    "Send Files… in the palette brings up the Files picker only once the palette has gone",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteRunsAfterLeaving() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    #expect(controller.state.palette == nil)
+    #expect(controller.picking == nil)
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .files)
+    controller.picked(nil)
+    #expect(controller.picking == nil)
+  }
+
+  @Test(
+    "the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickerHoldsInput() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    let files = try #require(controller.stage?.visit.files)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendPhotos)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .photos)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    #expect(controller.menu.mac?.items.sends == false)
+    await settle()
+    #expect(!input.controlling)
+    #expect(files.drag(over: true))
+    files.drag(over: false)
+    controller.picked(nil)
+    #expect(input.controlling)
+    #expect(controller.menu.mac?.items.sends == true)
+  }
+
+  @Test(
+    "Show Keyboard run from the palette on a phone brings the keyboard up over the picture once the palette is gone",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteShowsTheKeyboard() async throws {
+    let (controller, close) = try await controlling(kind: .iPhone)
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.keyboard(attached: false)
+    controller.send(.toggleKeys)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    #expect(controller.state.palette?.rows.contains { $0.action == .toggleKeyboard && $0.runs } == true)
+    controller.send(.palette(.run(.toggleKeyboard)))
+    controller.send(.palette(.dismissed))
+    #expect(input.typing)
+  }
+
+  @Test(
+    "Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteToggleKeepsItsAim() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.toggleControl)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    await settle()
+    #expect(!input.controlling)
+    #expect(controller.stage?.visit.shown?.chrome.mode != .controlling)
+  }
+
+  @Test(
+    "a row run as the palette leaves doesn't run once it is gone if it no longer can, as after Watch",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteRowRevalidates() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == nil)
+  }
+
+  @Test("a Show row shows the display it names, asked for by its id", .enabled(if: Frame.pictureDecodes))
+  func showRowAsksByID() async throws {
+    let (controller, close) = try await controllingTwoDisplays()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.showDisplay(2))))
+    controller.send(.palette(.dismissed))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    #expect(controller.stage?.visit.place?.display == 2)
+  }
+
+  @Test(
+    "files picked go nowhere once another display was chosen since the picker opened",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedAfterAnotherDisplay() async throws {
+    let (controller, close) = try await controllingTwoDisplays()
+    defer { close() }
+    let asked = Recorder<Int>()
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.send(.main(.viewer(.showDisplay(2))))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked.record(1)
+        return nil
+      }
+    )
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
+  @Test(
+    "files picked go nowhere once control was given back and taken again since the picker opened",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedAfterControlRetaken() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let asked = Recorder<Int>()
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.main(.viewer(.control)))
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked.record(1)
+        return nil
+      }
+    )
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
+  @Test(
+    "files picked and copied while control was given back and taken again never go, and their copies are removed",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickedCopiesDroppedAfterControlRetaken() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let folder = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: "Notes.txt")
+    try Data("notes".utf8)
+      .write(to: file)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) { @MainActor in
+        controller.send(.main(.viewer(.watch)))
+        controller.send(.main(.viewer(.control)))
+        return HandedOver(files: [file], folder: folder, missed: 0)
+      }
+    )
+    await eventually { !FileManager.default.fileExists(atPath: folder.path) }
+    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+  }
+
+  @Test(
+    "a Files picker that failed says on the files card that the files couldn't be read, rather than nothing",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func failedPickerShowsOnTheCard() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    controller.picked(PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown))))
+    await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
+  }
+
+  @Test(
+    "Send Files… chosen with the list of Macs in front of a controlled visit brings the visit back before its picker",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pickingFromTheList() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.goBack)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.sendFiles)))
+    controller.send(.palette(.dismissed))
+    #expect(controller.picking == .files)
+    #expect(controller.state.front == .page)
+  }
+
+  @Test("a key from a keyboard GameController missed shows the palette's keyboard hints, as the stage knows it")
+  func paletteHintsFollowAKeyTyped() async throws {
+    let controller = try await controller(nearby: { [] })
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.toggleKeys)
+    controller.keyboard(attached: false)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    #expect(controller.state.palette?.hints.isEmpty == true)
+    controller.send(.palette(.close))
+    controller.send(.palette(.dismissed))
+    _ = input.began(.test(Self.aUsage, 0, "a"))
+    _ = input.ended(.test(Self.aUsage, 0, "a"))
+    controller.send(.openPalette(typing: true))
+    #expect(controller.state.palette?.hints.isEmpty == false)
+  }
+
+  @Test(
+    "with the list of Macs over a controlled visit the keys stay here, so ⌘K opens Actions",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func coveredVisitLeavesTheKeysHere() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    #expect(!controller.menu.showsKeys)
+    controller.send(.goBack)
+    #expect(controller.menu.showsKeys)
+    #expect(PaletteShortcut.chord(showsKeys: controller.menu.showsKeys) == PaletteShortcut.menu)
+  }
+
+  @Test("Return in a palette opened by touch runs the row it would light, as the keyboard takes over")
+  func returnAfterTouchRunsChosen() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    #expect(controller.state.palette?.lit == nil)
+    let chosen = try #require(controller.state.palette?.chosen)
+    #expect(chosen == .gestures)
+    controller.send(.palette(.runChosen))
+    #expect(controller.state.palette == nil)
+    controller.send(.palette(.dismissed))
+    #expect(controller.state.gestures != nil)
   }
 
   @Test(
@@ -1562,20 +1885,52 @@ struct MobileControllerTests {
 
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
   // row. The device says what `signals` do.
-  private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {
+  private func controlling(
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad
+  ) async throws -> (MobileController, @Sendable () -> Void) {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     let controller = try await controller(
       paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
       nearby: { [] },
       dial: { _, _, _, _, _ in viewer },
-      signals: signals
+      signals: signals,
+      kind: kind
     )
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
+    let input = try #require(controller.stage?.pane.input)
+    input.keyChanged(true, for: input)
+    controller.send(.toggleKeys)
+    controller.send(.toggleControl)
+    await eventually { input.controlling }
+    return (controller, close)
+  }
+
+  // A controlled visit to Studio, whose Mac lists two displays, shows the first, and answers each viewport told.
+  private func controllingTwoDisplays() async throws -> (MobileController, @Sendable () -> Void) {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let controller = try await controller(
+      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.everyMac.count == 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    let displays = [1, 2].map { id in
+      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+    }
+    try await StartingMac(host)
+      .letIn(showing: displays)
+    await eventually { controller.stage?.pane.shape != nil }
+    controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
+    await eventually { controller.stage?.visit.place != nil }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)

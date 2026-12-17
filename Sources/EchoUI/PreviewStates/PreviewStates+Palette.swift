@@ -1,0 +1,180 @@
+#if DEBUG
+  extension PreviewStates {
+    /// The command palette while the person controls Studio, opened by touch, nothing typed.
+    static var palette: PaletteState {
+      paletteState(
+        files: [
+          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc"),
+          PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo"),
+          PaletteRow(action: .bringCopied, title: "Bring What Studio Copied", symbol: "square.and.arrow.down"),
+        ],
+        control: PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "eye", keys: "⌘/"),
+        chosen: .sendFiles
+      )
+    }
+
+    /// The command palette opened with ⌃⌘K, "sen" typed: Send Files… lit for Return.
+    static var paletteSearching: PaletteState {
+      var state = palette
+      state.query = "sen"
+      state.typing = true
+      // Typed on the on-screen keyboard, so no hardware keyboard's hints.
+      state.hints = []
+      state.sections = [
+        PaletteSection(title: nil, rows: Array(palette.sections[0].rows.prefix(2)))
+      ]
+      return state
+    }
+
+    /// The command palette with "xyz" typed, which nothing matches.
+    static var paletteNoMatch: PaletteState {
+      var state = palette
+      state.query = "xyz"
+      state.typing = true
+      state.hints = []
+      state.sections = []
+      state.chosen = nil
+      state.empty = "No actions match “xyz”"
+      return state
+    }
+
+    /// The window while the person controls Studio, the command palette open over it, as each palette sample.
+    static var mobilePalettes: [PreviewSample<MobileMainState>] {
+      [
+        PreviewSample(name: "palette", state: mobileWithPalette(mobileControlling, palette)),
+        PreviewSample(name: "palette-searching", state: mobileWithPalette(mobileControlling, paletteSearching)),
+        PreviewSample(name: "palette-typing", state: mobileWithPalette(mobileControlling, paletteTyping)),
+        PreviewSample(name: "palette-no-match", state: mobileWithPalette(mobileControlling, paletteNoMatch)),
+        PreviewSample(name: "palette-watching", state: mobileWithPalette(mobileWatching, paletteWatching)),
+        PreviewSample(
+          name: "palette-watching-typing",
+          state: mobileWithPalette(mobileWatching, paletteWatchingTyping)
+        ),
+        PreviewSample(
+          name: "palette-reconnecting",
+          state: mobileWithPalette(mobileShowing(mobilePaused), paletteReconnecting)
+        ),
+      ]
+    }
+
+    /// The command palette opened with ⌘K, nothing typed yet: its field has the keys, the first row selected.
+    static var paletteTyping: PaletteState {
+      var state = palette
+      state.typing = true
+      return state
+    }
+
+    private static func mobileWithPalette(_ window: MobileMainState, _ palette: PaletteState) -> MobileMainState {
+      var state = window
+      state.palette = palette
+      return state
+    }
+
+    /// The command palette while the person watches Studio: what needs control greyed under why.
+    static var paletteWatching: PaletteState {
+      paletteState(
+        files: [
+          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: "Take control to send files"),
+          PaletteRow(
+            action: .sendPhotos,
+            title: "Send Photos…",
+            symbol: "photo",
+            reason: "Take control to send photos"
+          ),
+          PaletteRow(
+            action: .bringCopied,
+            title: "Bring What Studio Copied",
+            symbol: "square.and.arrow.down",
+            reason: "Take control to bring what was copied"
+          ),
+        ],
+        control: PaletteRow(action: .toggleControl, title: "Take Control", symbol: "cursorarrow", keys: "⌘/"),
+        keys: true,
+        chosen: .toggleControl
+      )
+    }
+
+    /// The command palette opened with ⌘K while the person watches Studio: Take Control lit, under the greyed rows.
+    static var paletteWatchingTyping: PaletteState {
+      var state = paletteWatching
+      state.typing = true
+      return state
+    }
+
+    /// The command palette while the link to Studio is tried again.
+    static var paletteReconnecting: PaletteState {
+      let reason = "Back when Studio reconnects"
+      return paletteState(
+        files: [
+          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: reason),
+          PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo", reason: reason),
+          PaletteRow(
+            action: .bringCopied,
+            title: "Bring What Studio Copied",
+            symbol: "square.and.arrow.down",
+            reason: reason
+          ),
+        ],
+        control: PaletteRow(
+          action: .toggleControl,
+          title: "Give Back Control",
+          symbol: "eye",
+          keys: "⌘/",
+          reason: reason
+        ),
+        chosen: .toggleKeys
+      )
+    }
+
+    private static func paletteState(
+      files: [PaletteRow],
+      control: PaletteRow,
+      keys: Bool = false,
+      chosen: PaletteAction
+    ) -> PaletteState {
+      PaletteState(
+        title: "Actions",
+        prompt: "Search Actions",
+        done: "Done",
+        clear: "Clear",
+        sections: [
+          PaletteSection(title: "Files", rows: files),
+          PaletteSection(
+            title: "This visit",
+            rows: [
+              control,
+              PaletteRow(action: .showDisplay(1), title: "Show Studio Display", symbol: "display"),
+              PaletteRow(
+                action: .actualSize,
+                title: "Actual Size",
+                symbol: "1.magnifyingglass",
+                keys: keys ? "⌘1" : nil
+              ),
+              PaletteRow(
+                action: .toggleStats,
+                title: "Show Stats",
+                symbol: "waveform.path.ecg",
+                keys: keys ? "⌘I" : nil
+              ),
+              PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
+              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: "keyboard"),
+              PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
+              PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
+              PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),
+            ]
+          ),
+          PaletteSection(
+            title: "Echo",
+            rows: [
+              PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
+              PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: keys ? "⌘," : nil),
+              PaletteRow(action: .openAnotherMac, title: "Open Another Mac…", symbol: "laptopcomputer"),
+            ]
+          ),
+        ],
+        chosen: chosen,
+        hints: ["Return runs it", "Esc closes", "⌃⌘K while you control a Mac"]
+      )
+    }
+  }
+#endif

@@ -45,13 +45,18 @@ package struct ControlShortcut: Equatable, Sendable {
   ///   - kept: The shortcuts the system keeps for itself: those it has on now, as far as they can be read, with those
   ///     it ships with.
   ///   - ownKeys: The keys of Echo's own menus, which the shortcut can't be either.
+  ///   - ownChords: Echo's own shortcuts told by where their key is, as the palette's, caught by that place whatever
+  ///     the layout types there, which the shortcut can't be either.
   /// - Returns: The refusal.
-  package func refusal(kept: Set<KeyChord>, ownKeys: Set<MenuChord>) -> Refusal? {
+  package func refusal(kept: Set<KeyChord>, ownKeys: Set<MenuChord>, ownChords: Set<KeyChord> = []) -> Refusal? {
     if modifiers.isDisjoint(with: [.command, .control, .option]) {
       return .needsModifier
     }
     if kept.contains(keyChord) {
       return .systemKeeps
+    }
+    if ownChords.contains(keyChord) {
+      return .echoUses
     }
     guard character.count == 1, let key = character.first else {
       return nil
