@@ -243,14 +243,10 @@ extension Visit {
       if isCurrent {
         bringAnswered()
       }
-      // Given back only in the visit shown, as a pause cuts it off: a let go only covering the picture leaves it
-      // controlling.
-      let handedBack = isCurrent && state.chosen == .watching
       hearing.fetches?.offer(
         offered,
         from: session,
         writes: state.writesCopy(from: hearing.serial),
-        handedBack: handedBack,
         holding: isCurrent ? hearing.input?.holding : nil
       )
     case .dragged(let drag, let session):

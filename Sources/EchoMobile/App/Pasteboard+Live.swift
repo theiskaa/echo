@@ -5,16 +5,19 @@
   import UniformTypeIdentifiers
 
   extension Pasteboard {
-    /// The general pasteboard, written only while one of Echo's scenes is on screen and the device's data is open.
+    /// The general pasteboard, written only while one of Echo's scenes is on screen, or while it holds the time a
+    /// paused visit was given in the background (``BackgroundTime``), and the device's data is open.
     static let live = over({ .general }, writable: { echoMayWrite })
 
-    // Whether Echo may write the clipboard now: while one of its scenes is on screen, beside another app or not, and
-    // the device's data is open.
+    // Whether Echo may write the clipboard now: while one of its scenes is on screen, beside another app or not, or a
+    // paused visit still lets go of its Mac in the time the system gave it, so a copy made there just before the
+    // person went to another app lands for them to paste there; and only while the device's data is open.
     @MainActor private static var echoMayWrite: Bool {
       UIApplication.shared.isProtectedDataAvailable
-        && UIApplication.shared.connectedScenes.contains { scene in
-          scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive
-        }
+        && (BackgroundTime.isHeld
+          || UIApplication.shared.connectedScenes.contains { scene in
+            scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive
+          })
     }
 
     /// How what comes from the other Mac is written: on this device alone, never on to its other devices, as it came

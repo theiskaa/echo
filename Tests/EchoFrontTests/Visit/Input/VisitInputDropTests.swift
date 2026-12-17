@@ -123,6 +123,28 @@ struct VisitInputDropTests {
     }
   }
 
+  @Test("a let go owed behind files that control stopping sends at once counts the clipboard as it was owed")
+  func owedLetGoKeepsItsCount() async throws {
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    for released in [false, true] {
+      let clipboard = FakeClipboard()
+      let pasting = Pasting(on: clipboard)
+      pasting.input.hold(true)
+      clipboard.copy(Self.file)
+      pasting.input.paste(paste)
+      await eventually { pasting.pasted.all.count == 1 }
+      #expect(!pasting.input.hold(false))
+      let owed = clipboard.count
+      clipboard.copy(.text(try #require(ClipboardText("copied here after"))))
+      if released {
+        pasting.input.release()
+      } else {
+        #expect(pasting.input.controlStopped())
+      }
+      #expect(pasting.input.released == owed, "released: \(released)")
+    }
+  }
+
   @Test("a held key's repeat goes nowhere once its up went as the let go waited behind files, nor after the let go")
   func noRepeatAfterOwedUp() async throws {
     let clipboard = FakeClipboard()

@@ -11,9 +11,10 @@ extension Visit {
   }
 
   /// Brings what was copied on the Mac, as the palette's row asks. Files the Mac offered already, waiting for Bring as
-  /// the palette's open let go of the Mac, come now, by Bring's own path. Otherwise the let go goes now, and unless a
-  /// copy came since `since`, a line says the Mac is asked until its answer comes, or, once it could no longer come
-  /// (``NothingNewRule``), that nothing new was copied there. Only while controlling.
+  /// the palette's open let go of the Mac, come now, by Bring's own path. A copy that came since `since` came already,
+  /// by itself, and nothing more is asked for, so no later copy comes as asked. Otherwise the let go goes now, and a
+  /// line says the Mac is asked until its answer comes, or, once it could no longer come (``NothingNewRule``), that
+  /// nothing new was copied there. Only while controlling.
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
@@ -22,7 +23,7 @@ extension Visit {
     }
     // A bring before this one stops waiting, and its line goes with it, whatever this one says.
     bringAnswered()
-    if files?.bring(since: input?.count ?? .zero) == true {
+    if files?.bring(since: input?.count ?? .zero) == true || copiesHeard != since {
       return
     }
     bringCopied()

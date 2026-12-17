@@ -96,7 +96,7 @@ extension FetchesTests {
       FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: UInt64(data.count), name: offered)
     )
     fetches.letGo(since: 4)
-    fetches.offer(file, from: session, writes: true, handedBack: true)
+    fetches.offer(file, from: session, writes: true)
     let end = try await Self.send(data, named: sent ?? offered, as: file, on: try #require(await streams.next()))
     await reports.until { reports.last??.isOver == true }
     return (end, fake, reports)

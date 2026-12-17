@@ -102,19 +102,17 @@ public actor Fetches {
   ///   - offered: The offer.
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
-  ///   - handedBack: Whether the person gave control back, rather than the picture only being covered for a moment.
   ///   - holding: This device's clipboard's change count now, while it holds the other Mac, as an offer then is a copy
   ///     made as it held it; nil while it doesn't.
   public nonisolated func offer(
     _ offered: FilesOffered,
     from session: Session,
     writes: Bool,
-    handedBack: Bool = false,
     holding: Int? = nil
   ) {
     let now = elapsed()
     let (choice, wake, stop, dropped, hides) = queue.withLock {
-      $0.offer(offered, from: session, writes: writes, handedBack: handedBack, holding: holding, at: now)
+      $0.offer(offered, from: session, writes: writes, holding: holding, at: now)
     }
     Log.files.notice(
       """
@@ -145,13 +143,6 @@ public actor Fetches {
     if queue.withLock({ $0.textCopied() }) {
       report(nil)
     }
-  }
-
-  /// The person gave control back: one picture file waiting for Bring, offered as the picture was only covered, comes
-  /// by itself now.
-  public nonisolated func handedBack() {
-    let now = elapsed()
-    queue.withLock { $0.handedBack(at: now) }?()
   }
 
   /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet.

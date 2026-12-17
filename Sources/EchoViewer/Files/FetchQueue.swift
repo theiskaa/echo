@@ -144,7 +144,6 @@ struct FetchQueue {
   ///   - offered: The offer.
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes.
-  ///   - handedBack: Whether the person gave control back with the let go it answers.
   ///   - holding: This device's clipboard's change count now, while it holds the other Mac; nil while it doesn't.
   ///   - now: When, on the clock ``letGo(at:since:)`` was told by.
   /// - Returns: What becomes of it, the loop's wake-up when it is fetched now, and whether the card of an offer that
@@ -153,7 +152,6 @@ struct FetchQueue {
     _ offered: FilesOffered,
     from session: Fetches.Session,
     writes: Bool,
-    handedBack: Bool = false,
     holding: Int? = nil,
     at now: Duration
   ) -> (choice: BringRule.Choice, wake: Hook?, stop: Hook?, dropped: PartialArrival?, hides: Bool) {
@@ -169,7 +167,6 @@ struct FetchQueue {
       for: offered,
       alone: alone,
       asked: asked,
-      handedBack: handedBack,
       writes: writes,
       holding: made != nil,
       sinceLetGo: letGo.map { now - $0 },
@@ -237,23 +234,6 @@ struct FetchQueue {
   /// Whether an offer waits for Bring.
   var asks: Bool {
     asking != nil
-  }
-
-  /// The person gave control back: one picture file waiting for Bring, as a let go before only covered the picture,
-  /// comes by itself now, as it would have with that let go.
-  ///
-  /// - Parameter now: When, on the clock ``letGo(at:since:)`` was told by.
-  /// - Returns: The loop's wake-up, when it comes.
-  mutating func handedBack(at now: Duration) -> Hook? {
-    let counts = answering.filter { now - $0.at <= BringRule.within }
-    guard let asking, alone.takesAsPicture(asking), let since = counts.first?.since,
-      Set(counts.map(\.since)).count == 1
-    else {
-      return nil
-    }
-    self.asking = nil
-    waiting = FetchWanted(taken: .copied(asking), since: since, asked: false)
-    return wake
   }
 
   /// The person pressed Bring: the offer waiting for it is fetched.

@@ -7,7 +7,7 @@ import EchoWire
 /// and it is only what the device it comes to takes by itself (``BringAlone``). After a let go the person asked for,
 /// as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that takes copies
 /// as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a copy made as it held
-/// it, judged as if control had been given back: what comes by itself comes, and the rest waits for Bring.
+/// it: what comes by itself comes, and the rest waits for Bring.
 public enum BringRule {
   /// What becomes of an offer.
   public enum Choice: Equatable, Sendable {
@@ -35,7 +35,6 @@ public enum BringRule {
   ///   - alone: What this device takes by itself.
   ///   - asked: Whether the person asked for what the other Mac copied as this Mac let go: then it all comes without
   ///     the Bring step, whatever its size, but for a picture larger than one is held.
-  ///   - handedBack: Whether the person gave control back with that let go, rather than only covering the picture.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
   ///   - holding: Whether this device holds the other Mac now, on a device that takes copies as they are made: then
   ///     no let go is waited for, and nothing counts as asked.
@@ -46,7 +45,6 @@ public enum BringRule {
     for offered: FilesOffered,
     alone: BringAlone,
     asked: Bool,
-    handedBack: Bool = false,
     writes: Bool,
     holding: Bool = false,
     sinceLetGo: Duration?,
@@ -63,6 +61,6 @@ public enum BringRule {
     if asked, !asMade {
       return .bring
     }
-    return alone.takes(offered, handedBack: handedBack || asMade) && offered.bytes <= most ? .bring : .ask
+    return alone.takes(offered) && offered.bytes <= most ? .bring : .ask
   }
 }

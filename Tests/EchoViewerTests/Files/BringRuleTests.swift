@@ -20,7 +20,6 @@ struct BringRuleTests {
     _ offered: FilesOffered,
     alone: BringAlone = .anything,
     asked: Bool = false,
-    handedBack: Bool = false,
     writes: Bool = true,
     since: Duration? = .seconds(1)
   ) -> BringRule.Choice {
@@ -28,7 +27,6 @@ struct BringRuleTests {
       for: offered,
       alone: alone,
       asked: asked,
-      handedBack: handedBack,
       writes: writes,
       sinceLetGo: since,
       taken: false
@@ -84,20 +82,18 @@ struct BringRuleTests {
     #expect(Self.choice(try Self.offered(32 << 20), alone: .picture) == .ask)
   }
 
-  @Test("a device that takes a picture alone brings one picture file up to 32 MiB once control is given back")
+  @Test("a device that takes a picture alone brings one picture file up to 32 MiB after any let go")
   func pictureFileAlone() throws {
     for name in ["Screenshot.png", "photo.JPG", "IMG_0001.heic", "scan.tiff", "loop.gif", "web.webp"] {
-      #expect(Self.choice(try Self.file(name), alone: .picture, handedBack: true) == .bring)
+      #expect(Self.choice(try Self.file(name), alone: .picture) == .bring)
     }
-    #expect(Self.choice(try Self.file("photo.jpg", bytes: 32 << 20), alone: .picture, handedBack: true) == .bring)
-    #expect(Self.choice(try Self.file("photo.jpg", bytes: (32 << 20) + 1), alone: .picture, handedBack: true) == .ask)
-    #expect(Self.choice(try Self.file("photo.jpg", items: 2), alone: .picture, handedBack: true) == .ask)
-    #expect(Self.choice(try Self.file("photo.jpg", bytes: 0), alone: .picture, handedBack: true) == .ask)
-    #expect(Self.choice(try Self.file("report.pdf"), alone: .picture, handedBack: true) == .ask)
-    #expect(Self.choice(try Self.file("drawing.svg"), alone: .picture, handedBack: true) == .ask)
-    #expect(Self.choice(try Self.file("photos"), alone: .picture, handedBack: true) == .ask)
-    // A let go that only covered the picture, as the palette does, leaves even one picture file waiting for Bring.
-    #expect(Self.choice(try Self.file("Screenshot.png"), alone: .picture, handedBack: false) == .ask)
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: 32 << 20), alone: .picture) == .bring)
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: (32 << 20) + 1), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photo.jpg", items: 2), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photo.jpg", bytes: 0), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("report.pdf"), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("drawing.svg"), alone: .picture) == .ask)
+    #expect(Self.choice(try Self.file("photos"), alone: .picture) == .ask)
   }
 
   @Test("a device that takes a picture alone still leaves what came without a let go and never brings one too big")

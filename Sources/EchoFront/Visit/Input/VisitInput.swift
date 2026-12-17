@@ -273,7 +273,7 @@ package final class VisitInput {
   /// since the last, and none for a visit only watched.
   package func release() {
     if rule.ending() {
-      letGo()
+      letGo(since: owed)
     } else {
       drop()
     }
@@ -299,7 +299,7 @@ package final class VisitInput {
       owe()
       return false
     }
-    letGo()
+    letGo(since: owed)
     return true
   }
 
@@ -578,7 +578,7 @@ package final class VisitInput {
   /// nothing was copied here since that let go, so a newer copy here is never replaced. On a device that takes copies
   /// as they are made, text that comes while it holds the Mac was copied there just now, and goes on whatever was
   /// copied here; while a let go waits for transfers, only when nothing was copied here since it stopped holding
-  /// (``holding``).
+  /// (``holding``). Never while the clipboard can't be written, as files aren't.
   ///
   /// - Parameters:
   ///   - text: The text.
@@ -587,7 +587,7 @@ package final class VisitInput {
   @discardableResult
   func write(_ text: ClipboardText, asMade: Bool = false) -> Bool {
     let count = clipboard.count()
-    guard released == count || asMade && holding == count else {
+    guard released == count || asMade && holding == count, clipboard.writable() else {
       return false
     }
     clipboard.writeText(text)
