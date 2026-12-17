@@ -23,6 +23,7 @@ final class PairCodeController {
   private let sheet: PairCodeSheet
   private let press: AllowPress
   private let pause: (Duration) async throws -> Void
+  private let counted: () -> Void
   private let changed: () -> Void
   /// What the sheet keeps while it is up or going away; nil otherwise.
   private(set) var session: PairCodeSession?
@@ -42,6 +43,7 @@ final class PairCodeController {
   ///   - sheet: The sheet's window, as AppKit has it over Settings.
   ///   - press: What a press on Allow does.
   ///   - pause: Waits for a while, or throws once cancelled.
+  ///   - counted: Draws the time left to answer a device that scanned a code again, a second later.
   ///   - changed: Draws Settings again.
   init(
     sharing: PairCodeSharing,
@@ -49,6 +51,7 @@ final class PairCodeController {
     sheet: PairCodeSheet,
     press: AllowPress,
     pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    counted: @escaping () -> Void,
     changed: @escaping () -> Void
   ) {
     self.sharing = sharing
@@ -56,6 +59,7 @@ final class PairCodeController {
     self.sheet = sheet
     self.press = press
     self.pause = pause
+    self.counted = counted
     self.changed = changed
   }
 
@@ -316,7 +320,7 @@ final class PairCodeController {
     // Unstructured: the countdown's redraws, cancelled as the request goes or the sheet closes.
     counting = Task { [weak self, pause] in
       while (try? await pause(Self.tick)) != nil, !Task.isCancelled {
-        self?.changed()
+        self?.counted()
       }
     }
   }

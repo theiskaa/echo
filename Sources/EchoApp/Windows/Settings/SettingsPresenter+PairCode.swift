@@ -86,4 +86,23 @@ extension SettingsPresenter {
     }
     return state
   }
+
+  /// Settings as drawn, with the time left to answer the device that scanned the code written again: each second
+  /// while it waits only that changes, so nothing else is made again.
+  ///
+  /// - Parameters:
+  ///   - state: Settings as drawn.
+  ///   - left: The time left to answer.
+  ///   - locale: How that time is written.
+  /// - Returns: What Settings draws now.
+  static func counted(_ state: SettingsState, left: Duration, locale: Locale = .current) -> SettingsState {
+    guard state.pairCode?.request != nil else {
+      return state
+    }
+    let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
+    var counted = state
+    counted.pairCode?.request?.countdown = countdown.text
+    counted.pairCode?.request?.urgent = countdown.urgent
+    return counted
+  }
 }

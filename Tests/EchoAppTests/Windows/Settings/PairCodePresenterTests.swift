@@ -118,34 +118,42 @@ struct PairCodePresenterTests {
     #expect(state(session)?.action == RowAction(title: PairCodeWords.showAgain, event: .showPairCode))
   }
 
+  // Settings, made whole, with the sheet as `session` keeps it.
+  private func settings(
+    _ session: PairCodeSession?,
+    request: PairingRequest? = nil,
+    left: Duration = .zero
+  ) -> SettingsState {
+    SettingsPresenter.state(
+      session: SettingsSession(),
+      facts: SettingsFacts(
+        sharing: true,
+        name: "Home",
+        macs: [],
+        preferences: PreferenceValues(
+          newMacsControl: true,
+          showStats: false,
+          saveEnergy: true,
+          systemShortcuts: true,
+          zoomsToType: false,
+          checksForUpdates: true,
+          controlShortcut: .standard,
+          asked: []
+        ),
+        permissions: [:],
+        openAtLogin: false,
+        version: ("1.0", "1"),
+        updates: false,
+        macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
+        pairCode: session,
+        request: request,
+        left: left
+      )
+    )
+  }
+
   @Test("Sharing has the row that shows the code, and Settings draws the sheet while it is up and as it goes away")
   func inSettings() {
-    func settings(_ session: PairCodeSession?) -> SettingsState {
-      SettingsPresenter.state(
-        session: SettingsSession(),
-        facts: SettingsFacts(
-          sharing: true,
-          name: "Home",
-          macs: [],
-          preferences: PreferenceValues(
-            newMacsControl: true,
-            showStats: false,
-            saveEnergy: true,
-            systemShortcuts: true,
-            zoomsToType: false,
-            checksForUpdates: true,
-            controlShortcut: .standard,
-            asked: []
-          ),
-          permissions: [:],
-          openAtLogin: false,
-          version: ("1.0", "1"),
-          updates: false,
-          macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
-          pairCode: session
-        )
-      )
-    }
     #expect(SettingsPresenter.pairCodeRow.show == PairCodeWords.showCode)
     #expect(settings(nil).pairCode == nil)
     #expect(!settings(nil).showsPairCode)
@@ -154,5 +162,26 @@ struct PairCodePresenterTests {
     going.isShown = false
     #expect(!settings(going).showsPairCode)
     #expect(settings(going).pairCode != nil)
+  }
+
+  @Test("the countdown's time written into Settings as drawn is Settings made whole, at every second to the end")
+  func countedIsWhole() {
+    var asking = showing()
+    asking.code = nil
+    asking.asking = scan.id
+    var drawn = settings(asking, request: scan, left: .seconds(60))
+    for left in [Duration.seconds(52), .milliseconds(10_400), .milliseconds(9_600), .zero, .seconds(-2)] {
+      drawn = SettingsPresenter.counted(drawn, left: left)
+      #expect(drawn == settings(asking, request: scan, left: left))
+    }
+    #expect(drawn.pairCode?.request?.urgent == true)
+  }
+
+  @Test("with no device waiting on the sheet, or no sheet, the countdown changes nothing")
+  func countedWithoutRequest() {
+    let shown = settings(showing())
+    #expect(SettingsPresenter.counted(shown, left: .seconds(3)) == shown)
+    let none = settings(nil)
+    #expect(SettingsPresenter.counted(none, left: .seconds(3)) == none)
   }
 }
