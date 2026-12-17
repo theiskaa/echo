@@ -13,6 +13,13 @@ private func aimed(_ fields: [UInt8]) -> Data {
 }
 
 struct InputMessageTests {
+  @Test("a kind the input lane doesn't carry is refused, as no reader of the input lane skips one")
+  func unknownKind() {
+    #expect(throws: WireError.unknownKind(200)) {
+      try InputMessage.decode(kind: 200, body: Data())
+    }
+  }
+
   @Test(
     "a modifier, button, click count, scroll phase, momentum or system action this version doesn't define is refused",
     arguments: [
