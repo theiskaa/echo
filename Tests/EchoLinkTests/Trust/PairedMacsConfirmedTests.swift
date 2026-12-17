@@ -144,6 +144,70 @@ struct PairedMacsConfirmedTests {
     #expect(await store.confirmed(work.key) == work)
   }
 
+  @Test("the list is read from the Keychain on the store's own queue, never on the threads every task shares")
+  func readsOnOwnQueue() async throws {
+    let mark = DispatchSpecificKey<Void>()
+    let reads = Mutex<[Bool]>([])
+    let record: @Sendable () -> Void = {
+      reads.withLock { $0.append(DispatchQueue.getSpecific(key: mark) != nil) }
+    }
+    let seal = try Self.seal(
+      recording: { true },
+      reading: { serial in
+        record()
+        return serial
+      }
+    )
+    let kept = ListKeeping.unsaved()
+    let keeping = ListKeeping(
+      read: {
+        record()
+        return kept.read()
+      },
+      write: kept.write
+    )
+    let store = PairedMacsStore(keeping: keeping, seal: seal)
+    store.queue.setSpecific(key: mark, value: ())
+    reads.withLock { $0.removeAll() }
+    #expect(await store.confirmed(work.key) == nil)
+    let onQueue = reads.withLock { $0 }
+    #expect(onQueue.count >= 2)
+    #expect(onQueue.allSatisfy { $0 })
+  }
+
+  @Test("a Forget here while a confirmation waits on the Keychain stands, and turns the Mac away from then on")
+  func forgetWhileConfirming() async throws {
+    let seal = try Self.seal(recording: { true }, reading: { $0 })
+    let kept = ListKeeping.unsaved()
+    let slow = Atomic(false)
+    let (reading, entered) = AsyncStream<Void>.makeStream()
+    let release = DispatchSemaphore(value: 0)
+    let keeping = ListKeeping(
+      read: {
+        if slow.exchange(false, ordering: .relaxed) {
+          entered.yield()
+          release.wait()
+        }
+        return kept.read()
+      },
+      write: kept.write
+    )
+    let store = PairedMacsStore(keeping: keeping, seal: seal)
+    try await store.remember(work)
+    slow.store(true, ordering: .relaxed)
+    async let confirming = store.confirmed(work.key)
+    var waits = reading.makeAsyncIterator()
+    _ = await waits.next()
+    async let forgetting: Void = store.stopAllowing(work.key)
+    release.signal()
+    _ = await confirming
+    try await forgetting
+    #expect(!store.allowedHere.contains(work.key))
+    #expect(await store.confirmed(work.key)?.mayConnectHere == false)
+    let relaunched = PairedMacsStore(keeping: kept, seal: seal)
+    #expect(await relaunched.confirmed(work.key)?.mayConnectHere == false)
+  }
+
   private static func seal(
     recording: @escaping @Sendable () -> Bool,
     reading read: @escaping @Sendable (UInt64) -> UInt64?

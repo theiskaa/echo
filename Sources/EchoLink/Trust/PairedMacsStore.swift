@@ -20,6 +20,9 @@ public actor PairedMacsStore {
   public nonisolated let allowedHere = AllowedKeys()
   // Whether the lost list is still what the copies hold, as no list was saved since.
   private var lossStands: Bool
+  // Where the store runs (``unownedExecutor``): every read and save of the list waits on the Keychain, which answers
+  // by a call to another process, and must hold none of the threads every task shares while it does.
+  nonisolated let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.paired-list", qos: .userInitiated)
 
   /// Reads the list: the newer of the Keychain's and the file's copies that this Mac signed and that is no older than
   /// the newest it saved, which both copies then hold. One gone or untrusted in both, though a list was saved, is
