@@ -275,7 +275,7 @@
             )
           ])
         },
-        start: { viewport async throws(HostError) in try await picture.start(for: viewport, by: streams.number) },
+        start: { viewport, _ async throws(HostError) in try await picture.start(for: viewport, by: streams.number) },
         acknowledged: { picture.hear(.acknowledged($0, at: $1)) },
         probed: { picture.hear(.probed($0, oneWay: $1, at: $2)) },
         dropped: { picture.hear(.dropped($0)) },

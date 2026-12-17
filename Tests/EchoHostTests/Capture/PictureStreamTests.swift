@@ -206,6 +206,26 @@ struct PictureStreamTests {
     await picture.finish()
   }
 
+  @Test("a start whose listing goes unanswered after the viewer moved on fails at once, listing nothing again")
+  func listingUnansweredMovedOn() async throws {
+    let picture = picture()
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    let starting = Task { try await picture.start(for: viewport, while: { false }) }
+    let (late, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    streams.letThrough(.list)
+    deadline?.open()
+    await #expect(throws: HostError.captureFailed) {
+      try await starting.value
+    }
+    let listings = streams.asked.filter { event in
+      if case .listed = event { true } else { false }
+    }
+    #expect(listings.count == 1)
+    late?.open()
+    await picture.finish()
+  }
+
   @Test("a listing that never answers keeps no finished picture")
   func unansweredListingKeepsNothing() async throws {
     weak var gone: Picture?

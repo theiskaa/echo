@@ -65,7 +65,8 @@ extension HostSession {
     for await viewport in wires.viewports where !wires.gate.isShut {
       var picture = viewport
       picture.ask = 0
-      switch await Result(catching: { () async throws(HostError) in try await capturing.start(picture) }) {
+      let wanted: @Sendable () -> Bool = { wires.wants(viewport) }
+      switch await Result(catching: { () async throws(HostError) in try await capturing.start(picture, wanted) }) {
       case .success(var started):
         started.answers = viewport.ask
         if started.display != placed {

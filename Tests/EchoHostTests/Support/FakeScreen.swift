@@ -79,7 +79,7 @@ final class FakeScreen: Sendable {
           DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
         ])
       },
-      start: { viewport in
+      start: { viewport, _ in
         self.starts.withLock { $0 += 1 }
         self.started.withLock { $0.append(viewport) }
         return StreamStarted(

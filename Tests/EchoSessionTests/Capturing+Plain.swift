@@ -4,7 +4,8 @@ import EchoWire
 @testable import EchoHost
 
 extension Capturing {
-  /// A screen as a test of two sessions gives it: one that hears no cap, never stops by itself, and can't be kept.
+  /// A screen as a test of two sessions gives it: one that hears no cap, never stops by itself, can't be kept, and
+  /// starts without asking whether the viewer still wants what it starts.
   init(
     displays: @escaping @Sendable () async throws(HostError) -> Displays,
     start: @escaping @Sendable (Viewport) async throws(HostError) -> StreamStarted,
@@ -21,7 +22,7 @@ extension Capturing {
   ) {
     self.init(
       displays: displays,
-      start: start,
+      start: { viewport, _ async throws(HostError) in try await start(viewport) },
       acknowledged: acknowledged,
       probed: probed,
       dropped: dropped,

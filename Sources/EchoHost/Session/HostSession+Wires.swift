@@ -102,6 +102,18 @@ extension HostSession {
       }
     }
 
+    /// Whether the viewer still shows this viewport, asked again or not: none newer was shown since.
+    ///
+    /// - Parameter viewport: The viewport.
+    /// - Returns: Whether it is the one shown last.
+    func wants(_ viewport: Viewport) -> Bool {
+      shown.withLock { shown in
+        var asked = viewport
+        asked.ask = shown?.ask ?? asked.ask
+        return shown == asked
+      }
+    }
+
     /// The picture, stopped by itself, may run again: it starts for what the viewer last showed, read and published
     /// under the lock ``show(_:)`` holds, so a newer viewport shown meanwhile is never replaced by it.
     func showAgain() {

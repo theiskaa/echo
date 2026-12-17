@@ -163,9 +163,15 @@ actor Picture {
   /// - Parameters:
   ///   - viewport: The display the viewer shows, and how many pixels it shows it in.
   ///   - session: The session that asks, by the number ``attach()`` gave it; nil for none.
+  ///   - wanted: Whether the viewer still wants this viewport, asked before a listing that went unanswered is asked
+  ///     for again: one it moved on from waits for nothing.
   /// - Returns: The new stream.
   /// - Throws: ``HostError`` when it can't start.
-  func start(for viewport: Viewport, by session: UInt64?) async throws(HostError) -> StreamStarted {
+  func start(
+    for viewport: Viewport,
+    by session: UInt64?,
+    while wanted: @Sendable () -> Bool = { true }
+  ) async throws(HostError) -> StreamStarted {
     guard !life.isFinished, session == attached else {
       throw .captureFailed
     }
@@ -193,11 +199,11 @@ actor Picture {
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
-    // One that went unanswered is asked once more, afresh, while this start still goes: a Mac just awake may list
-    // slowly, and nothing else would ask again for this viewport.
+    // One that went unanswered is asked once more, afresh, while this start still goes and the viewer still wants this
+    // viewport: a Mac just awake may list slowly, and nothing else would ask again for it.
     var hiding = read()
     var answer = await listed(hiding)
-    if answer == nil, !life.isFinished, life.begun == begun {
+    if answer == nil, !life.isFinished, life.begun == begun, wanted() {
       hiding = read()
       answer = await listed(hiding)
     }
@@ -243,7 +249,7 @@ actor Picture {
       guard !retired.stopped, life.begun == begun else {
         throw .captureFailed
       }
-      return try await start(for: viewport, by: session)
+      return try await start(for: viewport, by: session, while: wanted)
     }
     guard life.begun == begun else {
       throw .captureFailed

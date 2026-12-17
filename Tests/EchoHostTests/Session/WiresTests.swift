@@ -23,4 +23,17 @@ struct WiresTests {
     wires.showAgain()
     #expect(await viewports.next() == last)
   }
+
+  @Test("a viewport is still wanted while it is the one shown last, asked again or not, and no longer once one newer is")
+  func wants() {
+    let wires = HostSession.Wires(gate: InputGate(true))
+    let first = Viewport(display: 1, width: 1600, height: 1000)
+    var askedAgain = first
+    askedAgain.ask = 3
+    wires.show(first)
+    #expect(wires.wants(first))
+    #expect(wires.wants(askedAgain))
+    wires.show(Viewport(display: 2, width: 1600, height: 1000))
+    #expect(!wires.wants(first))
+  }
 }
