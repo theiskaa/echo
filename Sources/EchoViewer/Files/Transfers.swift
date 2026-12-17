@@ -162,6 +162,12 @@ public actor Transfers {
     pacing.heard(roundTrip, at: at)
   }
 
+  /// Whether a paste's bytes are on their way now, sent at the pace: they queue ahead of the clock probes on a slow
+  /// link, so the link may seem silent while they go, and a paste the link cuts is never taken up again, as a drop is.
+  nonisolated var isSendingPaste: Bool {
+    pacing.isSending && queue.withLock { $0.sendsPaste }
+  }
+
   /// Whether a session serves now, so a paste may go.
   nonisolated var isServing: Bool {
     queue.withLock { $0.serving }

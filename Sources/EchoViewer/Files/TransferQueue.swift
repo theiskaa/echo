@@ -43,6 +43,11 @@ struct TransferQueue {
   // Why the job under way goes, from the moment it is taken from those waiting until it ends; nil while none is.
   private var active: FilePurpose?
   private(set) var serving = false
+
+  /// Whether the job under way is a paste, which a cut ends for good, as it never takes one up again.
+  var sendsPaste: Bool {
+    active == .pastedFiles || active == .pastedPicture
+  }
   // Whether a drop let go at a place waits, on each session, until the visit knows which display it shows.
   private let awaitsDisplay: Bool
   // Whether the visit knows which display the session shows, so a drop let go at a place may be offered; drops taken

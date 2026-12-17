@@ -2,6 +2,7 @@ import EchoLink
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
+import Foundation
 import Synchronization
 import Testing
 
@@ -26,6 +27,41 @@ extension ViewerSessionTests {
     #expect(await session.inHand?.peer == standbyKey)
     close()
     closeStandby()
+  }
+
+  @Test("a link silent while a paste's bytes go dials no standby, and is still given up past five seconds")
+  func noStandbyWhileSending() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let tree = FileTree(["/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false)])
+    let transfers = Transfers(source: tree.source, pause: { _ in }, report: { _ in })
+    let clock = ManualClock()
+    let dials = Recorder<Void>()
+    let session = try makeSession(clock: clock, transfers: transfers) { _ in }
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    async let run = Result { () async throws(LinkError) in
+      try await session.run(viewer, name: "work") { _ async throws(LinkError) in
+        dials.record(())
+        throw .closed
+      }
+    }
+    try await host.control.send(.notice(.locked))
+    // A paste goes only while a session serves.
+    await eventually { transfers.isServing }
+    transfers.paste([URL(filePath: "/d/a.txt")])
+    // The offer is never answered, so the transfer stays on its way.
+    let stream = try #require(await streams.next())
+    _ = try await stream.next()
+    #expect(transfers.isSendingPaste)
+    // Just past five seconds, a quarter second at a time; the session then ends by itself.
+    for _ in 0..<21 {
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(250))
+    }
+    let ended = await run
+    #expect(throws: LinkError.closed) { try ended.get() }
+    #expect(dials.all.isEmpty)
+    close()
   }
 
   @Test("a standby that connects after the link answered again is let go, and the session goes on on its link")
