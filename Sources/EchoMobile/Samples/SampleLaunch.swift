@@ -3,9 +3,9 @@
   import EchoWire
   import Foundation
 
-  /// A debug build launched to draw one of the window's sample states in place of the app, read once from the launch's
-  /// arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names the
-  /// sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide,
+  /// A debug build launched to draw one of the window's sample states in place of the app, read from the launch's
+  /// arguments (``MobileConfiguration``): `-sample <name>` names the sample, `-width <points>` draws it that wide, as
+  /// in a narrower window, `-compact YES` as one column wide,
   /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, `-screen white` or `-screen
   /// black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's screen that
   /// shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the sample's
@@ -60,39 +60,36 @@
     /// How the live stage's pad holds a drag's button with no finger, "grace" or "locked"; nil for not at all.
     let held: String?
 
-    /// The launch's sample, if it asked for one.
-    static let current: SampleLaunch? = {
-      let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+    /// The sample a launch's arguments ask for.
+    ///
+    /// - Parameter arguments: The launch's arguments, by name; nil when they name no sample.
+    init?(arguments: [String: Any]) {
       guard let name = arguments["sample"] as? String else {
         return nil
       }
-      let width = (arguments["width"] as? String)
+      self.name = name
+      width = (arguments["width"] as? String)
         .flatMap(Double.init)
         .map { CGFloat($0) }
-      let shape = (arguments["shape"] as? String)
-        .flatMap { screen(shaped: $0) }
-      return SampleLaunch(
-        name: name,
-        width: width,
-        compact: arguments["compact"] as? String == "YES",
-        keyboard: arguments["keyboard"] as? String,
-        screen: arguments["screen"] as? String,
-        shape: shape,
-        stage: arguments["stage"] as? String,
-        watch: arguments["watch"] as? String == "YES",
-        frames: arguments["frames"] as? String == "YES",
-        caret: arguments["caret"] as? String == "YES",
-        zoomsToType: arguments["zoomToType"] as? String != "NO",
-        lesson: arguments["lesson"] as? String == "YES",
-        left: arguments["left"] as? String == "YES",
-        switching: arguments["switch"] as? String == "YES",
-        slow: arguments["slow"] as? String == "YES",
-        cursor: (arguments["cursor"] as? String)
-          .flatMap { cursor(named: $0) },
-        pointing: arguments["pointing"] as? String,
-        held: arguments["held"] as? String
-      )
-    }()
+      compact = arguments["compact"] as? String == "YES"
+      keyboard = arguments["keyboard"] as? String
+      screen = arguments["screen"] as? String
+      shape = (arguments["shape"] as? String)
+        .flatMap { Self.screen(shaped: $0) }
+      stage = arguments["stage"] as? String
+      watch = arguments["watch"] as? String == "YES"
+      frames = arguments["frames"] as? String == "YES"
+      caret = arguments["caret"] as? String == "YES"
+      zoomsToType = arguments["zoomToType"] as? String != "NO"
+      lesson = arguments["lesson"] as? String == "YES"
+      left = arguments["left"] as? String == "YES"
+      switching = arguments["switch"] as? String == "YES"
+      slow = arguments["slow"] as? String == "YES"
+      cursor = (arguments["cursor"] as? String)
+        .flatMap { Self.cursor(named: $0) }
+      pointing = arguments["pointing"] as? String
+      held = arguments["held"] as? String
+    }
 
     // The copy's and the link's pointers by name, any shape by its number on the wire.
     private static func cursor(named name: String) -> PointerShape? {

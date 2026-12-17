@@ -9,12 +9,14 @@
     /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
     /// the device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics,
     /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, the hardware keyboards
-    /// GameController sees come and go, the device's camera, the version and build in the app's bundle, the path's
+    /// GameController sees come and go, the device's camera, the version and build the app read, the path's
     /// interfaces as Network first gives them, where a tunnel shows as one of type `other`, and the device's speaker.
     ///
-    /// - Parameter speakers: The audio session the app's speakers share, made once for the app's life.
+    /// - Parameters:
+    ///   - speakers: The audio session the app's speakers share, made once for the app's life.
+    ///   - version: The app's version and build, as its configuration read them.
     /// - Returns: The seams.
-    static func live(speakers: SpeakerSession) -> MobileSeams {
+    static func live(speakers: SpeakerSession, version: (number: String, build: String)) -> MobileSeams {
       MobileSeams(
         system: .live,
         pasteboard: .live,
@@ -35,10 +37,7 @@
         hardwareKeyboard: { GCKeyboard.coalesced != nil },
         hardwareKeyboardChanges: { KeyboardWatch.changes(in: .default) { GCKeyboard.coalesced != nil } },
         camera: .live,
-        version: (
-          Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
-          Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        ),
+        version: version,
         tunnel: {
           for await path in NWPathMonitor() {
             return path.availableInterfaces.contains { $0.type == .other }
