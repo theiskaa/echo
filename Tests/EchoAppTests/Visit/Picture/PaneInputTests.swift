@@ -124,6 +124,53 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("a Mac viewer choosing Watch with files on their way drops them and lets go at once, from a pause too")
+  func watchDropsPaste() async throws {
+    let paste = try #require(Key(code: KeyCode.v, down: true, modifiers: .command))
+    let file = ClipboardCopy.files([URL(filePath: "/tmp/a.pdf")])
+    var watching = PreviewStates.controlling
+    watching.mode = .watching
+    for paused in [false, true] {
+      let choices = PreferenceStore.inMemory()
+      let preferences = Preferences(choices)
+      let window = KeyWindow()
+      let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+      let routing = PaneInput(
+        picture: picture,
+        preferences: preferences,
+        window: { window },
+        onToggle: {},
+        controlChanged: {},
+        catchesKeys: { false },
+        heldFlags: { [] }
+      )
+      let recorder = Recorder<InputMessage>()
+      let pasted = Recorder<Void>()
+      let dropped = Recorder<Void>()
+      let input = VisitInput(
+        clipboard: .live(Clipboard(pasteboard) { .ask }),
+        pasting: { _ in pasted.record(()) },
+        dropPastes: { dropped.record(()) },
+        send: { recorder.record($0) }
+      )
+      let letGoes = { recorder.all.filter { $0 == .letGo(LetGo()) }.count }
+      routing.begin(input)
+      routing.route(PreviewStates.controlling, covered: false)
+      try #require(routing.controlling)
+      input.paste(paste, copy: HeldCopy { PasteCopy(file) })
+      await eventually { pasted.all.count == 1 }
+      if paused {
+        routing.route(PreviewStates.paused, covered: false)
+        #expect(letGoes() == 0)
+        #expect(dropped.all.isEmpty)
+      }
+      routing.route(watching, covered: false)
+      #expect(letGoes() == 1, "paused: \(paused)")
+      #expect(dropped.all.count == 1, "paused: \(paused)")
+      routing.end()
+    }
+  }
+
   @Test("a shortcut held on a Mac viewer, as ⌘Z, never sends this Mac's own repeats either")
   func ownShortcutRepeatStays() throws {
     let choices = PreferenceStore.inMemory()

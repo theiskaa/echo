@@ -68,6 +68,10 @@ package final class VisitInput {
   private var unsent: [UInt16] = []
   // The keys whose down went to the other Mac and whose up hasn't: their up always goes.
   private var held: Set<UInt16> = []
+  // The buttons whose press went to the other Mac and whose release hasn't, each with the press, and where the pointer
+  // last went with one held, where a release this device makes for them lands.
+  private var pressed: [UInt8: Click] = [:]
+  private var pressedAt: Pointer?
   // The let go owed as this device stopped holding the Mac while transfers were on their way, with this device's
   // clipboard's change count then; nil while none is owed.
   private var owed: Int?
@@ -167,8 +171,19 @@ package final class VisitInput {
       held.remove(key.code)
     case .paste(let paste):
       held.insert(paste.key.code)
+    case .click(let click) where click.down:
+      if pressed.isEmpty {
+        pressedAt = nil
+      }
+      pressed[click.button] = click
+    case .click(let click):
+      pressed[click.button] = nil
+    case .pointer(let pointer) where !pressed.isEmpty:
+      pressedAt = pointer
     case .letGo:
       held = []
+      pressed = [:]
+      pressedAt = nil
     default:
       break
     }
@@ -178,23 +193,30 @@ package final class VisitInput {
 
   /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,
   /// with its window in front. As it stops, one let go goes, however many of those come together (``LetGoRule``):
-  /// at once, unless transfers of pastes pressed before it are on their way and nothing waits to be read, when it waits
-  /// for them to end, so they land; held again before then, none goes.
+  /// at once, unless it stops only for a moment and transfers of pastes pressed before it are on their way with nothing
+  /// waiting to be read, when it waits for them to end, so they land; held again before then, none goes. Stopping for
+  /// good, as the person chose to watch or the device locked, drops those transfers and lets go at once, a let go
+  /// owed too.
   ///
-  /// - Parameter holding: Whether it does.
+  /// - Parameters:
+  ///   - holding: Whether it does.
+  ///   - forGood: Whether it stopped for good (``InputRoute/stopsForGood(_:_:)``); only for a moment unless said.
   /// - Returns: Whether a let go went now.
   @discardableResult
-  package func hold(_ holding: Bool) -> Bool {
+  package func hold(_ holding: Bool, forGood: Bool = false) -> Bool {
     guard rule.hold(holding) else {
       if holding {
         // Back before the transfers ended: they go on, and the let go is owed no more.
         owed = nil
+      } else if let owed, forGood {
+        letGo(since: owed)
+        return true
       } else if owed == nil {
         drop()
       }
       return false
     }
-    guard pastesOnTheirWay else {
+    guard pastesOnTheirWay, !forGood else {
       letGo()
       return true
     }
@@ -213,13 +235,24 @@ package final class VisitInput {
   }
 
   // The let go waits behind the transfers on their way, pressed before it: what went down on the Mac comes up now, as
-  // nothing here follows it any more, and the let go goes once they ended (``payOwed()``).
+  // nothing here follows it any more, a button where the pointer last went, and the let go goes once they ended
+  // (``payOwed()``).
   private func owe() {
     owed = clipboard.count()
     for code in held.sorted() {
       if let up = Key(code: code, down: false, modifiers: []) {
         transmit(.key(up))
       }
+    }
+    let at = pressedAt
+    for (button, press) in pressed.sorted(by: { $0.key < $1.key }) {
+      let x = at?.x ?? press.x
+      let y = at?.y ?? press.y
+      guard var up = Click(button: button, down: false, count: press.count, x: x, y: y) else {
+        continue
+      }
+      up.place = at?.place ?? press.place
+      transmit(.click(up))
     }
   }
 
@@ -332,14 +365,20 @@ package final class VisitInput {
   }
 
   /// Sends a held key's repeat. While input waits behind a ⌘V being read it is dropped, never kept to go after it: a
-  /// repeat that waited would land late, in a burst.
+  /// repeat that waited would land late, in a burst. Once the key's up went, as a let go waited behind files, none
+  /// goes, so a repeat never puts the key back down there, and the repeats should stop.
   ///
   /// - Parameter key: The key going down again.
-  package func repeated(_ key: Key) {
-    guard queue.isEmpty else {
-      return
+  /// - Returns: Whether the key is still down there.
+  @discardableResult
+  package func repeated(_ key: Key) -> Bool {
+    guard held.contains(key.code) else {
+      return false
     }
-    sendRepeat(key)
+    if queue.isEmpty {
+      sendRepeat(key)
+    }
+    return true
   }
 
   /// A ⌘V: what was copied here goes ahead of it, in its turn behind the ⌘Vs before it.

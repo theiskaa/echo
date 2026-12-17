@@ -103,8 +103,10 @@ final class StageKeys {
     repeater = KeyRepeater(clock: clock)
     // A repeat is the key as it went, remapped already.
     repeater.send = { [weak self] in
-      self?.goAgain($0)
-      self?.row.repeated($0.code)
+      guard let self, goAgain($0) else {
+        return
+      }
+      row.repeated($0.code)
     }
   }
 
@@ -951,9 +953,14 @@ final class StageKeys {
     sent(.text(text))
   }
 
-  // A held key's repeat goes as one, so a stall never replays a burst of them.
-  private func goAgain(_ key: Key) {
-    input?.repeated(key)
+  // A held key's repeat goes as one, so a stall never replays a burst of them; once the key's up went there, as a let
+  // go waited behind files, it repeats no more.
+  private func goAgain(_ key: Key) -> Bool {
+    guard input?.repeated(key) == true else {
+      repeater.stop()
+      return false
+    }
     sent(.key(key))
+    return true
   }
 }

@@ -260,6 +260,11 @@ final class PaneInput {
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered)
     defer { catchKeys() }
     guard wanted != controlling else {
+      // Control that stopped for a moment, as the picture paused, stops for good as the person chooses to watch or this
+      // Mac locks: the let go that waited behind files goes now, and they are dropped.
+      if !wanted, input?.owesLetGo == true, InputRoute.stopsForGood(focus, chrome) {
+        input?.hold(false, forGood: true)
+      }
       return
     }
     controlling = wanted
@@ -336,10 +341,11 @@ final class PaneInput {
     input?.input(.letGo(LetGo()))
   }
 
-  // Control stopped: nothing repeats, and the visit's input lets go of the other Mac as this Mac stops holding it.
+  // Control stopped: nothing repeats, and the visit's input lets go of the other Mac as this Mac stops holding it, at
+  // once when it stopped for good.
   private func stopHolding() {
     forgetHeld()
-    input?.hold(false)
+    input?.hold(false, forGood: InputRoute.stopsForGood(focus, chrome))
   }
 
   private func forgetHeld() {
@@ -382,7 +388,11 @@ final class PaneInput {
     guard controlling else {
       return
     }
-    input?.repeated(key)
+    // A key whose up went there, as a let go waited behind files, repeats no more.
+    guard input?.repeated(key) == true else {
+      repeater.stop()
+      return
+    }
     tellTyping(key)
   }
 
