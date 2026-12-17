@@ -73,9 +73,9 @@ nonisolated struct PressReader: Equatable {
     )
   }
 
-  /// Once the modifier keys held stopped being known, the first key's press tells them, a modifier key's too: each modifier it goes with
-  /// that no modifier key held here holds was held down while the keys went elsewhere, and its left key stands for it
-  /// until either of its keys comes up (``ModifierKeys/assume(_:)``).
+  /// Once the modifier keys held stopped being known, the first key's press tells them, a modifier key's too: each
+  /// modifier it goes with that no modifier key held here holds was held down while the keys went elsewhere, and its
+  /// left key stands for it until either of its keys comes up (``ModifierKeys/assume(_:)``).
   ///
   /// - Parameter modifiers: The modifiers the press goes with.
   /// - Returns: A down for each key taken as held, to go to the Mac before the press.

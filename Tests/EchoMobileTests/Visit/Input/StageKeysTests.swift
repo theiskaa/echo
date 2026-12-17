@@ -150,7 +150,8 @@ struct StageKeysTests {
     _ = keys.ended(.test(leftShift, shift | command))
     _ = keys.ended(.test(leftCommand, command))
     #expect(commandsDown(sent.all).isEmpty)
-    #expect(lastModifiers(sent.all)?.contains(.command) == false)
+    let last = try #require(lastModifiers(sent.all))
+    #expect(!last.contains(.command))
   }
 
   @Test("both ⌘ keys held, the one taken as held across a cover and the other pressed after, keep ⌘ till both are up")
@@ -169,7 +170,8 @@ struct StageKeysTests {
       #expect(!commandsDown(sent.all).isEmpty, "first: \(first)")
       _ = keys.ended(.test(second, command))
       #expect(commandsDown(sent.all).isEmpty, "first: \(first)")
-      #expect(lastModifiers(sent.all)?.contains(.command) == false, "first: \(first)")
+      let last = try #require(lastModifiers(sent.all))
+      #expect(!last.contains(.command), "first: \(first)")
     }
   }
 
