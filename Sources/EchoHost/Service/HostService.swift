@@ -26,12 +26,13 @@ public actor HostService {
     let done: AsyncStream<Void>
   }
 
-  /// How the service listens: given whether a key may connect here, and the work for each connected Mac, until
-  /// cancelled.
+  /// How the service listens: given whether a key may connect here, the work for each connected Mac, and what to call
+  /// once it listens, until cancelled.
   typealias Listen =
     @Sendable (
       @escaping @Sendable (KeyHash) async -> Bool,
-      @escaping @Sendable (Link) async -> Void
+      @escaping @Sendable (Link) async -> Void,
+      _ opened: @escaping @Sendable () -> Void
     ) async throws(LinkError) -> Void
 
   /// What the person chose beyond allowing a Mac.
@@ -242,9 +243,9 @@ public actor HostService {
 
   // Listens on Echo's port, as this Mac.
   private static func listening(as identity: Identity, advert: Advert?) -> Listen {
-    { paired, session throws(LinkError) in
+    { paired, session, opened throws(LinkError) in
       try await LinkListener(identity: identity, advert: advert, paired: paired)
-        .run(session)
+        .run(session, opened: opened)
     }
   }
 
@@ -282,7 +283,10 @@ public actor HostService {
     while true {
       let began = elapsed()
       do throws(LinkError) {
-        try await listen(paired, session)
+        try await listen(paired, session) { [weak self] in
+          // Unstructured: the listener says it opened from Network's queue; the service hears it on its own.
+          Task { await self?.listened() }
+        }
         return
       } catch .cantListen {
         // A listener that ran a while before it failed starts its tries again: they are for one outage, not for the

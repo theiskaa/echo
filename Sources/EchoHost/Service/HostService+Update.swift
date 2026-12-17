@@ -27,6 +27,19 @@ extension HostService {
     return answer
   }
 
+  /// Holds the service shut to every Mac, as once closed for an app update, while this copy waits to take over from the
+  /// one an update replaces; or opens it once it has.
+  ///
+  /// - Parameter held: Whether it is held shut.
+  public func hold(_ held: Bool) {
+    closedForUpdate = held
+  }
+
+  // The listener opened on Echo's port: sharing says it listens, as a new copy waits for before it takes over.
+  func listened() {
+    state.isListening = true
+  }
+
   /// A Mac connected: it is served, unless sharing closed for an app update, when it is turned away before a word.
   ///
   /// - Parameter link: The new link.

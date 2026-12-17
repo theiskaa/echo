@@ -20,7 +20,7 @@ struct HostServiceDoorTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: Self.allowed, mayConnectHere: true))
     try await store.remember(PairedMac(name: "Studio", address: "studio.local", key: Self.opened, mayConnectHere: true))
     let told = Mutex<(@Sendable (KeyHash) async -> Bool)?>(nil)
-    let service = Self.service(on: store) { paired, _ throws(LinkError) in
+    let service = Self.service(on: store) { paired, _, _ throws(LinkError) in
       told.withLock { $0 = paired }
       try? await ManualClock.never(.seconds(1))
       throw .closed
