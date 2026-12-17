@@ -119,6 +119,8 @@ extension Picture {
   private func applyHidden(on stream: UInt64?) async -> Bool {
     let halts = life.halts
     var tries = FilterTries()
+    // The windows that must reach no viewer the last listing missed, which kept its filter from being set.
+    var blocking: Set<UInt32>?
     while tries.goesOn {
       guard let (id, running) = life.held, id == stream, halts == life.halts, !life.isChanging else {
         return false
@@ -157,6 +159,7 @@ extension Picture {
         tellLeftOut()
         return true
       }
+      blocking = hidden.required.subtracting(listing.hidden)
       tries.missed()
       guard (try? await streaming.pause(FilterTries.lookEvery)) != nil else {
         return false
@@ -172,7 +175,7 @@ extension Picture {
       return true
     }
     Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
-    missed = hidden.required.subtracting(life.leftOut)
+    missed = blocking ?? hidden.required.subtracting(life.leftOut)
     await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: tries.missedWindow) }
     return false
   }
