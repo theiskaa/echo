@@ -54,12 +54,20 @@ public final class HiddenWindows: Sendable {
 
   /// Leaves a window out of the picture from now on.
   ///
-  /// - Parameter number: Its window number.
-  public func hide(_ number: Int) {
+  /// A window hidden as required is required in the same step, before any listing read after can let it back: from
+  /// then until ``unhide(_:)`` no filter that misses it is given to a stream that leaves it out, and a stream that
+  /// can't leave it out stops, as ``whenLeftOut(_:)`` says. One hidden otherwise is left out as listings find it.
+  ///
+  /// - Parameters:
+  ///   - number: Its window number.
+  ///   - required: Whether what it shows must reach no viewer.
+  public func hide(_ number: Int, required: Bool = false) {
     let number = UInt32(truncatingIfNeeded: number)
     change { state in
+      let newlyRequired = required && state.required.insert(number).inserted
+      // One hidden already and required now is looked at again by every picture, as a wait for it would have them.
       guard state.numbers.insert(number).inserted else {
-        return false
+        return newlyRequired
       }
       state.revision += 1
       state.hiddenAt[number] = state.revision
