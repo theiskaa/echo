@@ -18,7 +18,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
     fetches.letGo(since: 0)
     fetches.offer(big, from: session, writes: true)
@@ -48,9 +50,6 @@ extension FetchesTests {
     fetches.offer(offered, from: session, writes: true)
     let next = try await Self.send(offered, on: try #require(await streams.next()))
     #expect(next == .landed(FileLanding(outcome: .onClipboard, name: "report.pdf")))
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("an offer from a session that ended is never fetched, on the next session's link or any")
@@ -61,12 +60,15 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let first = fetches.begin()
-    let ending = Task { await fetches.serve(viewer, as: first) }
-    fetches.letGo(since: 0)
-    ending.cancel()
-    await ending.value
+    do {
+      // Cancelled and waited for as this block ends, however it ends.
+      async let _: Void = fetches.serve(viewer, as: first)
+      fetches.letGo(since: 0)
+    }
     let second = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: second) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: second)
+    defer { close() }
     let old = try #require(FilesOffered(id: 9, purpose: .pastedFiles, items: 1, bytes: 4, name: "report.pdf"))
     fetches.offer(old, from: first, writes: true)
     fetches.letGo(since: 0)
@@ -75,9 +77,6 @@ extension FetchesTests {
     // The first stream opened is the second session's fetch, of its own number.
     let stream = try #require(await streams.next())
     #expect(try await Self.send(offered, on: stream) == .landed(FileLanding(outcome: .onClipboard, name: "report.pdf")))
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("an offer to ask about while a fetch is under way is left, so its card never takes the fetch's place")
@@ -89,7 +88,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.offered(["/d/report.pdf"])
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -100,9 +101,6 @@ extension FetchesTests {
     fetches.offer(big, from: session, writes: true)
     #expect(!reports.all.contains { $0?.stage == .asking })
     await stream.end()
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("an offer waiting for Bring that the person puts away leaves no card, and Bring then fetches nothing")

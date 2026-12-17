@@ -43,7 +43,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let item = try #require(DragItem(.file, named: "report.pdf"))
     let drag = try #require(DragOffered(id: 2, items: [item]))
     let delivered = Recorder<[URL]>()
@@ -62,9 +64,6 @@ extension FetchesTests {
     #expect(delivered.all == [[URL(filePath: "/in/report.pdf")]])
     #expect(fake.events.all.isEmpty)
     await reports.until { reports.last??.stage == .placed(placement) }
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a drag placed only in part tells the other Mac it wasn't saved, and says how much was placed")
@@ -76,7 +75,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let items = [try #require(DragItem(.file, named: "report.pdf")), try #require(DragItem(.file, named: "movie.mov"))]
     let drag = try #require(DragOffered(id: 2, items: items))
     let placement = try #require(DragPlacement(folder: "Projects", first: "report.pdf", placed: 1, asked: 2))
@@ -86,9 +87,6 @@ extension FetchesTests {
     let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
     #expect(end == .failed(.couldntWrite))
     await reports.until { reports.last??.stage == .placed(placement) }
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a drag whose items at the top aren't the ones offered is a bad entry, and its promises fail")
@@ -99,7 +97,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let first = try #require(DragItem(.file, named: "report.pdf"))
     let second = try #require(DragItem(.file, named: "notes"))
     let drag = try #require(DragOffered(id: 2, items: [first, second]))
@@ -116,9 +116,6 @@ extension FetchesTests {
     let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
     #expect(end == .failed(.badEntry))
     await failed.until { failed.all == [true] }
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a newer drag fails the one waiting, and so do leaving, a new session, and a session that ended")

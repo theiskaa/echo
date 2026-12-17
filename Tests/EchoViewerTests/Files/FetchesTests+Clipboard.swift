@@ -28,7 +28,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let offered = try Self.picture(1, Self.first)
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -37,9 +39,6 @@ extension FetchesTests {
     await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == .failed(.cancelled))
     #expect(!fake.events.all.contains("placed"))
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a newer picture offered while an older one still comes stops the older, and only the newer is pasted here")
@@ -51,7 +50,9 @@ extension FetchesTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
     let older = try Self.picture(1, Self.first)
     fetches.letGo(since: 5)
     fetches.offer(older, from: session, writes: true)
@@ -86,8 +87,5 @@ extension FetchesTests {
       return end
     }
     #expect(ends == [.landed(FileLanding(outcome: .onClipboard, name: "Picture.png"))])
-    close()
-    serving.cancel()
-    await serving.value
   }
 }

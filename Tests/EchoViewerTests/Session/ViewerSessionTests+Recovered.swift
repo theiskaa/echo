@@ -16,17 +16,18 @@ extension ViewerSessionTests {
     let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)
     let heard = Told<ControlMessage>()
-    let reader = Task {
+    // Ends as the lane closes, and is waited for however the test ends.
+    async let reading: Void = {
       while let message = try? await host.control.receive() {
         heard.record(message)
       }
-    }
+    }()
     await heard.until { heard.all.contains(.viewport(viewport)) }
     try await host.control.send(.notice(.pictureFailed))
     try await host.control.send(.displays(Displays(firstOf: [display])))
     await heard.until { heard.all.filter { $0 == .viewport(viewport) }.count == 2 }
     close()
     _ = await run
-    reader.cancel()
+    await reading
   }
 }
