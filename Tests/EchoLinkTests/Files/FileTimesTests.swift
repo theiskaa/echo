@@ -1,9 +1,26 @@
+import EchoTestSupport
 import Synchronization
 import Testing
 
 @testable import EchoLink
 
 struct FileTimesTests {
+  @Test(
+    "the sender's median and 95th percentile of credit back take the loop with that share of the loops below it",
+    arguments: RankSample.all
+  )
+  func upperRank(_ sample: RankSample) {
+    let now = Mutex(Duration.zero)
+    var times = FileTimes(now: { now.withLock { $0 } })
+    for value in sample.values {
+      times.left(1)
+      now.withLock { $0 += .milliseconds(value) }
+      times.given(1)
+    }
+    let (p50, p95) = sample.upper ?? (0, 0)
+    #expect(times.sending.contains("credit back p50 \(p50) ms, p95 \(p95) ms, \(sample.values.count) loops"))
+  }
+
   @Test("a sender's line with no credit back yet gives its median and 95th percentile as none")
   func noLoops() {
     let now = Mutex(Duration.seconds(3))

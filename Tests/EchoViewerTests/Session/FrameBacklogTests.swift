@@ -27,6 +27,12 @@ struct FrameBacklogTests {
     #expect(FrameBacklog.draws(behind: 5, undrawn: nil))
   }
 
+  @Test("a backlog that never drains still shows ten pictures a second: 100 ms undrawn draws, 99 ms doesn't")
+  func tenASecond() {
+    #expect(!FrameBacklog.draws(behind: 5, undrawn: .milliseconds(99)))
+    #expect(FrameBacklog.draws(behind: 5, undrawn: .milliseconds(100)))
+  }
+
   @Test("half a second of frames waiting says the decoder can't keep up, and fewer don't")
   func deepBacklog() {
     #expect(!FrameBacklog.overruns(29))
