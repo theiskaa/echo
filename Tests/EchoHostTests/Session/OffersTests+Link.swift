@@ -35,30 +35,11 @@ extension OffersTests {
 
   @Test("a viewer that fetches and never reads leaves the session answering")
   func neverReads() async throws {
-    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let hands = FakeHands()
-    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      files: big.source,
-      paceWait: { _ in }
-    )
+    let hands = Self.copyingBig()
+    async let session: Void = Self.serve(host, hands: hands, files: Self.big.source)
     try await Self.answered(on: viewer)
-    let offered = try await Self.offered(viewer)
-    let stream = try await viewer.openFileStream()
-    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer = try await stream.next() else {
-      Issue.record("no offer came")
-      return
-    }
-    try await stream.send(.accept)
+    let (stream, _) = try await Self.fetchAccepted(on: viewer)
     #expect(try await Self.answered(on: viewer))
     close()
     _ = await session
@@ -69,32 +50,18 @@ extension OffersTests {
     "while a fetch goes to a viewer that says its probes come slower, this Mac still probes, as the fetch's pace reads them"
   )
   func probesWhileSending() async throws {
-    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let hands = FakeHands()
-    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
+    let hands = Self.copyingBig()
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
+    async let session: Void = Self.serve(
       host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
+      hands: hands,
       pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      files: big.source,
-      paceWait: { _ in }
+      files: Self.big.source
     )
     try await viewer.control.send(.beat(try #require(Beat(every: 1_000))))
     try await Self.answered(on: viewer)
-    let offered = try await Self.offered(viewer)
-    let stream = try await viewer.openFileStream()
-    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer = try await stream.next() else {
-      Issue.record("no offer came")
-      return
-    }
-    try await stream.send(.accept)
+    let (stream, _) = try await Self.fetchAccepted(on: viewer)
     // The first of the copy's bytes came, so it is being sent; it stops there, as the viewer gives no more credit.
     _ = try await stream.next()
     // A tick of the probes' clock at a time, until this Mac's own probe comes before the answer to the viewer's.
@@ -158,7 +125,7 @@ extension OffersTests {
       host,
       hands: hands,
       fetches: fetches,
-      files: files,
+      files: files.source,
       ended: ended,
       paceWait: { _ in
         if passed.hasEnded {
@@ -187,7 +154,7 @@ extension OffersTests {
     }
     await stream.end()
     let (next, nextHost, closeNext) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let second: Void = Self.serve(nextHost, hands: hands, fetches: fetches, files: files, after: after)
+    async let second: Void = Self.serve(nextHost, hands: hands, fetches: fetches, files: files.source, after: after)
     _ = try await Self.answered(on: next)
     let resuming = try await next.openFileStream()
     try await resuming.send(.resume(FileResume(offer: offer)))
@@ -200,32 +167,6 @@ extension OffersTests {
     await resuming.end()
     closeNext()
     _ = await second
-  }
-
-  // A session that may control, offering `files` copied here and holding the fetches the link cuts in `fetches`, its
-  // sends paced by `paceWait`, ended from here through `ended`, and posting only once `after` returns.
-  private static func serve(
-    _ host: Link,
-    hands: FakeHands,
-    fetches: HeldTransfers<Offered>,
-    files: FileTree,
-    ended: AsyncStream<Closing> = AsyncStream { _ in },
-    after: (@Sendable () async -> Void)? = nil,
-    paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in }
-  ) async {
-    _ = try? await HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in },
-      fetches: fetches,
-      files: files.source,
-      paceWait: paceWait,
-      after: after
-    )
   }
 
   // A store that calls `passed` once more than `bytes` were written through it, and writes on.
