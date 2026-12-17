@@ -38,4 +38,35 @@ struct OutputMarkTests {
     #expect(!pressed.gone(losses: 3) { _ in true })
     #expect(pressed.gone(losses: 4) { _ in true })
   }
+
+  @Test("AirPods still there while the Mac moved its sound to its speakers is leaving them, as is any other device")
+  func personalLeftForAnother() {
+    let airPods = OutputMark.personal(1)
+    #expect(airPods.leftPersonal(for: .on(2)))
+    #expect(airPods.leftPersonal(for: .personal(2)))
+    #expect(airPods.leftPersonal(for: OutputMark(output: .unknown)))
+    #expect(airPods.leftPersonal(for: OutputMark()))
+  }
+
+  @Test("headphones out of a built-in output that stays, its speakers playing in their place, is leaving them")
+  func personalLeftForRoomOnSameDevice() {
+    let headphones = OutputMark.personal(1)
+    #expect(headphones.leftPersonal(for: .on(1)))
+  }
+
+  @Test("the same headphones or AirPods still playing never left, whatever else changed")
+  func personalKept() {
+    let airPods = OutputMark.personal(1)
+    #expect(!airPods.leftPersonal(for: .personal(1)))
+  }
+
+  @Test("an output that played into the room never leaves this way, as headphones put in carry the sound on there")
+  func roomNeverLeaves() {
+    let speakers = OutputMark.on(1)
+    #expect(!speakers.leftPersonal(for: .personal(2)))
+    #expect(!speakers.leftPersonal(for: .on(2)))
+    #expect(!speakers.leftPersonal(for: OutputMark(output: .unknown)))
+    let unnamed = OutputMark()
+    #expect(!unnamed.leftPersonal(for: .on(2)))
+  }
 }

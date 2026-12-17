@@ -12,8 +12,9 @@ import EchoWire
 /// (``SpeakerSession``), and stopping lets other apps have it back, unless a newer speaker holds it by then. It ends
 /// itself, once, when the output changes under it,
 /// as when headphones are taken out, another app interrupts or the media services restart: it watches for that before
-/// it starts. On a Mac only the device it played on going away ends it; a new output carries the sound on, as
-/// ``OutputChange`` says, and the press is told the output it plays on from then.
+/// it starts. On a Mac the device it played on going away ends it, as does the output moving off headphones or AirPods
+/// still there; a new output carries the sound on, as ``OutputChange`` says, and the press is told the output it plays
+/// on from then.
 actor SoundSpeaker {
   private let engine = AVAudioEngine()
   private let source: AVAudioSourceNode
@@ -35,6 +36,8 @@ actor SoundSpeaker {
     private var restarted: Duration?
     // Whether a change of output is being looked at: changes meanwhile are part of it.
     private var settling = false
+    // What the device it plays on plays from, watched where it has such a choice, as a built-in output's jack.
+    private var sourceWatch: OutputSourceWatch?
   #endif
 
   /// A speaker for sound of this many channels, not yet started; nil when there is no such format.
@@ -108,6 +111,7 @@ actor SoundSpeaker {
       try engine.start()
       #if os(macOS)
         playsOn = MacOutputs.mark(of: engine.outputNode.auAudioUnit.deviceID)
+        watchSource()
       #endif
       return true
     } catch {
@@ -127,6 +131,10 @@ actor SoundSpeaker {
       NotificationCenter.default.removeObserver(watch)
     }
     watches = []
+    #if os(macOS)
+      sourceWatch?.stop()
+      sourceWatch = nil
+    #endif
     engine.stop()
     session?.letGo(for: ObjectIdentifier(self))
   }
@@ -184,8 +192,9 @@ actor SoundSpeaker {
   }
 
   #if os(macOS)
-    // The output changed under the engine, which stopped: once it settles, the device it played on gone ends the
-    // speaker, and otherwise it starts again on the output there is now, with what waits to play.
+    // The output changed under the engine, which stopped: once it settles, the device it played on gone, or the
+    // default output, which the engine follows, moved off the headphones or AirPods it played on, ends the speaker,
+    // and otherwise it starts again on the output there is now, with what waits to play.
     private func outputChanged() async {
       guard !settling, !stopped, !endedSaid else {
         return
@@ -198,7 +207,9 @@ actor SoundSpeaker {
       }
       // A device that can't be told counts as gone: muting is the safe way.
       let gone = playsOn.gone(losses: 0, isThere: MacOutputs.isThere)
-      switch OutputChange.after(deviceGone: gone, restarted: restarted, now: Hearing.uptime()) {
+      // AirPods taken out of the ears or put in their case stay there a while, the Mac already playing on its speakers.
+      let left = playsOn.leftPersonal(for: MacOutputs.current())
+      switch OutputChange.after(deviceGone: gone, leftPersonal: left, restarted: restarted, now: Hearing.uptime()) {
       case .end:
         end()
       case .restart:
@@ -220,6 +231,7 @@ actor SoundSpeaker {
       do {
         try engine.start()
         playsOn = MacOutputs.mark(of: engine.outputNode.auAudioUnit.deviceID)
+        watchSource()
         // Told as the engine follows it, so the press names the output that plays, not the one it began on.
         moved(playsOn)
         Log.sound.info("The speaker went on to a new output")
@@ -227,6 +239,38 @@ actor SoundSpeaker {
         Log.sound.error("The speaker didn't start again: \(error, privacy: .public)")
         end()
       }
+    }
+
+    // Watches what the device it plays on plays from, where it has such a choice, in place of any device before.
+    private func watchSource() {
+      sourceWatch?.stop()
+      sourceWatch = nil
+      guard case .device(let device) = playsOn.output else {
+        return
+      }
+      sourceWatch = OutputSourceWatch(device: device.id) { [weak self] in
+        // Unstructured: notices come on any thread; the speaker looks at what changed from its actor.
+        Task { await self?.sourceChanged() }
+      }
+    }
+
+    // What the device it plays on plays from changed while the device stayed, which the engine may never tell: off
+    // the headphones in a built-in output's jack, its speakers playing in their place, ends the speaker; otherwise it
+    // plays on, and the press is told what it plays on from then.
+    private func sourceChanged() {
+      guard !stopped, !endedSaid, case .device(let device) = playsOn.output else {
+        return
+      }
+      let now = MacOutputs.mark(of: device.id)
+      guard !playsOn.leftPersonal(for: now) else {
+        end()
+        return
+      }
+      guard now != playsOn else {
+        return
+      }
+      playsOn = now
+      moved(now)
     }
   #endif
 }
