@@ -21,6 +21,10 @@ struct MainMenuActions {
   var sidebarShown: () -> Bool?
   /// Shows or hides that sidebar.
   var toggleSidebar: () -> Void
+  /// Settings' section and where back and forward go, while Settings is key; nil while it isn't.
+  var settingsMenu: () -> SettingsMenuState?
+  /// Turns Settings to a section, or back or forward.
+  var settingsSend: (SettingsEvent) -> Void
   /// Brings the main window forward.
   var showWindow: () -> Void
   /// The name of the menu named for the visited Mac; nil without a visit under way.

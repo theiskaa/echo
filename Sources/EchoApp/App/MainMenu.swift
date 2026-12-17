@@ -3,9 +3,10 @@ import EchoFront
 import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, a visit's
-/// control, stats, sound and scale, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and
-/// Window with the main window in it. Each View item says whether it applies and is on as its menu opens. While
-/// controlling, the picture takes every shortcut but the control shortcut before the menus see it, ⌃⌘S too.
+/// control, stats, sound and scale, or Settings' sections while it is key, the sidebar and full screen, the menu named
+/// for the visited Mac (``MacMenu``), and Window with the main window in it. Each View item says whether it applies and
+/// is on as its menu opens. While controlling, the picture takes every shortcut but the control shortcut before the
+/// menus see it, ⌃⌘S too.
 enum MainMenu {
   /// Builds the menus, and makes Window the menu AppKit lists the windows in.
   ///
@@ -16,13 +17,7 @@ enum MainMenu {
     let menu = MainMenuBar(hold: hold)
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
-    menu.addItem(
-      submenu(MenuBarWords.view) { view in
-        fillVisit(view, actions, hold: hold)
-        view.addItem(.separator())
-        fillWindowView(view, actions)
-      }
-    )
+    menu.addItem(view(actions, hold: hold))
     menu.addItem(MacMenu.item(actions))
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
@@ -182,6 +177,55 @@ enum MainMenu {
       view.addItem(item)
     }
     return items
+  }
+
+  // View: a visit's items, or Settings' while it is key (``ViewMenuItems``), then the window's own.
+  private static func view(_ actions: MainMenuActions, hold: ZoomKeyHold) -> NSMenuItem {
+    var visit: [NSMenuItem] = []
+    var settings: [NSMenuItem] = []
+    let item = submenu(MenuBarWords.view) { view in
+      fillVisit(view, actions, hold: hold)
+      view.addItem(.separator())
+      visit = view.items
+      fillSettings(view, actions)
+      view.addItem(.separator())
+      settings = Array(view.items.dropFirst(visit.count))
+      fillWindowView(view, actions)
+    }
+    ViewMenuItems.swap(item, visit: visit, settings: settings) { actions.settingsMenu() != nil }
+    return item
+  }
+
+  // Settings' items in View, as System Settings has them: back and forward through the sections visited, then each
+  // section in the sidebar's order with its key, the one shown ticked.
+  private static func fillSettings(_ view: NSMenu, _ actions: MainMenuActions) {
+    view.addItem(
+      MenuAction.item(
+        SettingsWords.back,
+        chord: MenuKeys.settingsBack,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoBack == true) }
+      ) { actions.settingsSend(.back) }
+    )
+    view.addItem(
+      MenuAction.item(
+        SettingsWords.forward,
+        chord: MenuKeys.settingsForward,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoForward == true) }
+      ) { actions.settingsSend(.forward) }
+    )
+    view.addItem(.separator())
+    for (section, chord) in zip(SettingsPresenter.sections, MenuKeys.settingsSections) {
+      view.addItem(
+        MenuAction.item(
+          section.title,
+          chord: chord,
+          look: {
+            let shown = actions.settingsMenu()?.section
+            return MenuAction.Look(enabled: shown != nil, on: shown == section)
+          }
+        ) { actions.settingsSend(.choose(section)) }
+      )
+    }
   }
 
   // The window's own items in View: the sidebar and full screen.

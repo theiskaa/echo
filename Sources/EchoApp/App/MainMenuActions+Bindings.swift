@@ -3,7 +3,7 @@ import EchoFront
 extension MainMenuActions {
   /// The main menu's items bound to the app: a visit's commands go through the main window's controller, as the menu
   /// gives them, the picture's own through its pane, and the sidebar's item to Settings or the main window, whichever
-  /// is key.
+  /// is key, and Settings' own items to Settings.
   ///
   /// - Parameters:
   ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
@@ -36,6 +36,8 @@ extension MainMenuActions {
           main.toggleSidebar()
         }
       },
+      settingsMenu: { settings.menu },
+      settingsSend: { settings.send($0) },
       showWindow: showWindow,
       macName: { echo.viewer?.visit.macMenuName },
       macAvailability: { echo.viewer?.visit.macAvailability(reaches: pane.isControlling, holding: pane.holdsKeys) },
