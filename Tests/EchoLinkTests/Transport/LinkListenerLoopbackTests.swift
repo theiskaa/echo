@@ -449,6 +449,86 @@
       await eventually(turns: 100_000_000) { Self.inUse() - before < 100_000 }
     }
 
+    @Test(
+      "a storm of connections hung up as they connect, as their streams arrive or as their lanes open, as a viewer's standby dials over a failing network leave, never stops the shared Mac taking sessions",
+      .timeLimit(.minutes(3)),
+      arguments: Self.rules
+    )
+    func storm(forGood: Bool) async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
+      // Paired, so no connection waits at the door, and each that opens its lanes has a session that ends with it.
+      let listening = Task {
+        defer { arrived.finish() }
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood), pairing: true)
+          .run { link in
+            arrived.yield(link.peer)
+            await link.untilClosed()
+          }
+      }
+      defer { listening.cancel() }
+      var sessions = peers.makeAsyncIterator()
+      let viewer = Identity.sample("viewer")
+      // Dialled first, so the listener is known to be up before the storm.
+      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
+      #expect(await sessions.next() == viewer.keyHash)
+      for _ in 0..<Self.stormRounds {
+        await withTaskGroup(of: Void.self) { group in
+          for stage in 0..<Self.stormWidth {
+            group.addTask {
+              await Self.hangUp(port, as: viewer, after: stage % 6)
+            }
+          }
+        }
+      }
+      let last = Identity.sample("last")
+      let after = try await Self.dial("127.0.0.1", port: port, as: last)
+      var lastIn = false
+      while !lastIn, let peer = await sessions.next() {
+        lastIn = peer == last.keyHash
+      }
+      #expect(lastIn)
+      after.discard()
+      first.discard()
+    }
+
+    // Connections a storm makes at once, and how many times.
+    private static let stormWidth = 12
+    private static let stormRounds = 25
+
+    // A connection let go at one of six stages: before its handshake ends, once it opened a stream that carries
+    // nothing, once one carries an unknown lane's byte, or once one, two or all three of its lanes are open.
+    private static func hangUp(_ port: UInt16, as viewer: Identity, after stage: Int) async {
+      let connection = NetworkConnection<QUIC>(
+        to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
+        using: LinkParameters.parameters(viewer) { _ in true }
+      )
+      guard stage > 0 else {
+        // Unstructured: the handshake starts, and the connection is let go while it runs.
+        let opening = Task { try? await connection.openStream() }
+        await Task.yield()
+        opening.cancel()
+        return
+      }
+      let bytes: [Data] =
+        switch stage {
+        case 1: [Data()]
+        case 2: [Data([0xFF])]
+        default:
+          [Lane.control, .input, .video]
+            .prefix(stage - 2)
+            .map { Data([$0.rawValue]) }
+        }
+      var streams: [QUIC.Stream<QUICStream>] = []
+      for byte in bytes {
+        guard let stream = try? await connection.openStream(), (try? await stream.send(byte)) != nil else {
+          break
+        }
+        streams.append(stream)
+      }
+      withExtendedLifetime((connection, streams)) {}
+    }
+
     @Test("the listener ends in closed once cancelled", .timeLimit(.minutes(1)))
     func cancelled() async throws {
       let port = UInt16.random(in: 40_000...60_000)
