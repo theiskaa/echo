@@ -30,7 +30,7 @@ extension ViewerSession {
           try await link.control.send(.keyRepeatWanted(KeyRepeatWanted()))
         }
         // Whether sent files are kept there is asked the same way, once, by an iPad or iPhone, which sends them so.
-        if keeping.asks(device != .mac && transfers != nil) {
+        if keeping.asks(KeepAsk.isAsked(by: device) && transfers != nil) {
           try await link.control.send(.keepsSentFilesWanted(KeepsSentFilesWanted()))
           keeping.sent(at: HostTime.now())
         }

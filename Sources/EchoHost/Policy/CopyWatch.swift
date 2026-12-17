@@ -20,7 +20,10 @@ struct CopyWatch {
   /// - Parameter device: What kind of device the viewer is.
   /// - Returns: Whether it is.
   static func watches(_ device: ViewerKind) -> Bool {
-    device != .mac
+    switch device {
+    case .mac: false
+    case .iPhone, .iPad: true
+    }
   }
 
   /// A look found this count: whether the clipboard is read now, as it stood still since the look before and wasn't

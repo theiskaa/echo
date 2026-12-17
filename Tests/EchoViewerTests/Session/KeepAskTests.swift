@@ -8,6 +8,11 @@ struct KeepAskTests {
     ClockReply(answering: ClockProbe(id: 1, sent: sent), received: sent + 1, replied: sent + 2)
   }
 
+  @Test("only an iPhone or iPad asks whether the Mac keeps sent files, never a Mac")
+  func isAsked() {
+    #expect(ViewerKind.allCases.map(KeepAsk.isAsked) == [false, true, true])
+  }
+
   @Test("an answer to the ask says the Mac keeps sent files, and nothing after changes it")
   func answered() {
     var ask = KeepAsk()

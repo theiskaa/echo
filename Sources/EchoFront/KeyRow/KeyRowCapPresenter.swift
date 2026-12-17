@@ -19,11 +19,23 @@ package enum KeyRowCapPresenter {
   package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool, here: Here = .iPad) -> KeyRowCards {
     let row = choice.row
     let placed = row.left + row.middle + row.more
-    let actions = here == .iPhone && !placed.contains(.palette)
+    let actions = holdsActions(here) && !placed.contains(.palette)
     let tools: [KeyRowKey] =
       (actions ? [.palette] : []) + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let right: [KeyRowKey] = [.more] + tools
     return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
+  }
+
+  /// Whether the row on this device holds the way to the palette: an iPhone's, as it has no menu bar and its bar no
+  /// room for the palette's button; an iPad's bar and a Mac's menus hold it.
+  ///
+  /// - Parameter here: The device the row shows on.
+  /// - Returns: Whether it does.
+  package static func holdsActions(_ here: Here) -> Bool {
+    switch here {
+    case .iPhone: true
+    case .mac, .iPad: false
+    }
   }
 
   /// The row's state.
