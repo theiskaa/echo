@@ -7,9 +7,9 @@ import EchoWire
 /// succession are read once, the newest; and each count only once. A Mac viewer pastes on its own Mac after it lets go,
 /// so its copies wait for that. Pure.
 struct CopyWatch {
-  /// How long between looks at the clipboard's change count: a copy is read 200–400 ms after it was made, before a
-  /// person has left Echo, which takes longer than that. Not measured: a guess, and a look costs one read of a count.
-  static let every = Duration.milliseconds(200)
+  /// How long between looks at the clipboard's change count: a copy is read 100–200 ms after it was made, as early in
+  /// the second or so a person takes to leave Echo as the look costs nothing for: one read of a count. Not measured.
+  static let every = Duration.milliseconds(100)
 
   // The count at the look before, and the count last read.
   private var last: Int?
