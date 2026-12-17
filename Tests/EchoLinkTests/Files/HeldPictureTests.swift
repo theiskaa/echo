@@ -45,4 +45,22 @@ struct HeldPictureTests {
     #expect(HeldPicture.png(from: png) == png)
     #expect(HeldPicture.png(from: Data("not a picture".utf8)) == nil)
   }
+
+  @Test("a picture is made a PNG only within the pixels and the PNG's bytes allowed, and none past them")
+  func madeWithinLimits() throws {
+    #expect(HeldPicture.png(from: SamplePhoto.jpeg, mostPixels: 2) != nil)
+    #expect(HeldPicture.png(from: SamplePhoto.jpeg, mostPixels: 1) == nil)
+    let made = try #require(HeldPicture.png(from: SamplePhoto.jpeg))
+    #expect(HeldPicture.png(from: SamplePhoto.jpeg, mostBytes: made.count) == made)
+    #expect(HeldPicture.png(from: SamplePhoto.jpeg, mostBytes: made.count - 1) == nil)
+  }
+
+  @Test("a picture of several is made a PNG of the one it shows, not the first")
+  func madeOfShown() throws {
+    let png = try #require(HeldPicture.png(from: SamplePhoto.burst))
+    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    #expect(image.width == 32)
+    #expect(image.height == 48)
+  }
 }

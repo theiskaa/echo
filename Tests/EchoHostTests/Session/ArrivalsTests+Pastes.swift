@@ -155,7 +155,7 @@ extension ArrivalsTests {
     #expect(end == .failed(.couldntWrite))
   }
 
-  @Test("a pasted picture whose bytes are no picture fails, and nothing goes on the clipboard")
+  @Test("a pasted picture whose bytes are no picture fails before its turn with the input, and nothing is pasted")
   func pastedNotPicture() async throws {
     let hands = FakeHands()
     let end = try await drop(
@@ -167,6 +167,7 @@ extension ArrivalsTests {
     )
     #expect(end == .failed(.badEntry))
     #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(hands.pasteTurns.withLock { $0 } == 0)
   }
 
   @Test("a paste that arrives once this Mac locked leaves nothing there, and doesn't touch the clipboard")

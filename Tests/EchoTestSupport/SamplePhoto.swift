@@ -36,4 +36,33 @@ public enum SamplePhoto {
     CGImageDestinationAddImage(destination, image, properties as CFDictionary)
     return CGImageDestinationFinalize(destination) ? bytes as Data : Data()
   }()
+
+  /// A HEIC of two pictures, as a burst keeps them: one 64 pixels square, then the one it shows, 32 wide and 48 high.
+  public static let burst: Data = {
+    let bytes = NSMutableData()
+    guard let first = filled(width: 64, height: 64), let shown = filled(width: 32, height: 48),
+      let destination = CGImageDestinationCreateWithData(bytes, UTType.heic.identifier as CFString, 2, nil)
+    else {
+      return Data()
+    }
+    CGImageDestinationAddImage(destination, first, nil)
+    CGImageDestinationAddImage(destination, shown, [kCGImagePropertyPrimaryImage: true] as CFDictionary)
+    return CGImageDestinationFinalize(destination) ? bytes as Data : Data()
+  }()
+
+  // A picture of one colour.
+  private static func filled(width: Int, height: Int) -> CGImage? {
+    let context = CGContext(
+      data: nil,
+      width: width,
+      height: height,
+      bitsPerComponent: 8,
+      bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )
+    context?.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+    context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return context?.makeImage()
+  }
 }

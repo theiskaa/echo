@@ -24,20 +24,38 @@ extension HeldPicture {
       .lastPathComponent
   }
 
+  /// The most pixels a picture made a PNG may have: a 48-megapixel photo's, whole, and its pixels held at once take
+  /// about 200 MB.
+  public static let mostPixels = 50_000_000
+  /// The most bytes a PNG made of a picture may take.
+  public static let mostPNGBytes = 256 << 20
+
   /// A picture's bytes as a PNG, as the clipboard is told they are: a PNG as it came, a picture of another kind made
-  /// one, upright as its orientation says; nil for bytes that are no picture.
+  /// one of the picture it shows, upright as its orientation says; nil for bytes that are no picture, and for one with
+  /// more pixels than `mostPixels`, read before any is, or whose PNG would take more than `mostBytes`.
   ///
-  /// - Parameter bytes: The bytes that arrived.
+  /// - Parameters:
+  ///   - bytes: The bytes that arrived.
+  ///   - mostPixels: The most pixels it may have; ``mostPixels`` unless said.
+  ///   - mostBytes: The most bytes its PNG may take; ``mostPNGBytes`` unless said.
   /// - Returns: The PNG's bytes.
-  public static func png(from bytes: Data) -> Data? {
+  public static func png(from bytes: Data, mostPixels: Int = mostPixels, mostBytes: Int = mostPNGBytes) -> Data? {
     if isPNG(bytes) {
       return bytes
     }
-    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) > 0,
-      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) > 0 else {
+      return nil
+    }
+    let index = CGImageSourceGetPrimaryImageIndex(source)
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
       let width = properties[kCGImagePropertyPixelWidth] as? Int,
-      let height = properties[kCGImagePropertyPixelHeight] as? Int
+      let height = properties[kCGImagePropertyPixelHeight] as? Int,
+      width > 0, height > 0
     else {
+      return nil
+    }
+    let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+    guard !overflow, pixels <= mostPixels else {
       return nil
     }
     // A thumbnail as large as the picture is the picture turned upright, which a plain read of it isn't.
@@ -46,7 +64,7 @@ extension HeldPicture {
       kCGImageSourceCreateThumbnailWithTransform: true,
       kCGImageSourceThumbnailMaxPixelSize: max(width, height),
     ]
-    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
       return nil
     }
     let png = NSMutableData()
@@ -54,6 +72,9 @@ extension HeldPicture {
       return nil
     }
     CGImageDestinationAddImage(destination, image, nil)
-    return CGImageDestinationFinalize(destination) ? png as Data : nil
+    guard CGImageDestinationFinalize(destination), png.length <= mostBytes else {
+      return nil
+    }
+    return png as Data
   }
 }
