@@ -72,7 +72,8 @@ struct Posting: Sendable {
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
   /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
   var lockNotice: @Sendable () -> LockNotice = { .none }
-  /// Drops every key still waiting to be posted, at once, as the session ends, before it waits for anything.
+  /// Drops everything still waiting to be posted, keys, clicks, text and drops alike, at once, as the session ends,
+  /// before it waits for anything.
   var cut: @Sendable () -> Void = {}
 
   /// Lets go of every key and button held and ends the posting's queue, as the session ends, before anything else is

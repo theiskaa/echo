@@ -16,7 +16,7 @@ struct WaitingRepeats: Equatable {
 
   // The keys down as queued, so far.
   private var down: Set<UInt16> = []
-  // How many key messages and let goes have been queued, which numbers each repeat.
+  // How many messages, other things and cuts have been queued, which numbers each ticket.
   private var queued = 0
   // For each key, the number of the newest message queued that makes the repeats before it stale.
   private var newest: [UInt16: Int] = [:]
@@ -80,7 +80,8 @@ struct WaitingRepeats: Equatable {
     self.locked = locked
   }
 
-  /// Everything queued so far is let go, as the session ends: no key waiting goes.
+  /// Everything queued so far is cut, as at a let go, a lock or the session's end: nothing waiting goes, and no key
+  /// counts as down.
   mutating func cut() {
     queued += 1
     letGo = queued
