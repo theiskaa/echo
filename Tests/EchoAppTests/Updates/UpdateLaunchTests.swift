@@ -1,4 +1,5 @@
 import EchoFront
+import EchoHost
 import Foundation
 import Testing
 
@@ -18,12 +19,12 @@ struct UpdateLaunchTests {
       let transaction = try UpdateTransaction.begin(staged, sharing: nil)
       try transaction.exchange()
       guard
-        case .handingOver(let handshake) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
+        case .handingOver(let handoff) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
       else {
         Issue.record("The new copy didn't register")
         return
       }
-      #expect(UpdateLaunch.confirm(handshake) { _ in true })
+      #expect(await UpdateLaunch.confirm(handoff.handshake) { _ in true })
       #expect(transaction.handshake.acknowledged)
     }
   }
@@ -34,7 +35,7 @@ struct UpdateLaunchTests {
       let transaction = try UpdateTransaction.begin(staged, sharing: HandoffSharing(chosen: true, serving: true))
       try transaction.exchange()
       guard
-        case .handingOver(let handshake) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
+        case .handingOver(let handoff) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
       else {
         Issue.record("The new copy didn't register")
         return
@@ -43,8 +44,55 @@ struct UpdateLaunchTests {
         .appending(path: UUID().uuidString)
         .appendingPathExtension("plist")
       let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory(), saved: missing))
-      #expect(!UpdateLaunch.confirm(handshake, takesOver: echo.takesOver))
+      #expect(await !UpdateLaunch.confirm(handoff.handshake, takesOver: echo.takesOver) { _ in })
       #expect(!transaction.handshake.acknowledged)
+    }
+  }
+
+  @Test(
+    "a new copy taking over from one that shared says it is ready only once its own sharing listens",
+    .timeLimit(.minutes(1))
+  )
+  func readyOnceListening() async throws {
+    try await InstallFixture.withInstall { staged in
+      let transaction = try UpdateTransaction.begin(staged, sharing: HandoffSharing(chosen: true, serving: true))
+      try transaction.exchange()
+      guard
+        case .handingOver(let handoff) = UpdateLaunch.register(try configuration(staged, launching: transaction.id))
+      else {
+        Issue.record("The new copy didn't register")
+        return
+      }
+      let preferences = Preferences(PreferenceStore.inMemory())
+      preferences.shareThisMac = true
+      let echo = EchoController.keyless(preferences)
+      let pauses = HeldPauses()
+      defer { pauses.cancelAll() }
+      // Unstructured: the confirmation waits on the listener while the test opens it.
+      let confirming = Task {
+        await UpdateLaunch.confirm(handoff.handshake, takesOver: echo.takesOver) { try await pauses.pause($0) }
+      }
+      await pauses.asked(for: UpdateLaunch.listenLimit)
+      #expect(!transaction.handshake.acknowledged)
+      var listening = HostState()
+      listening.isListening = true
+      await echo.heard(listening)
+      #expect(await confirming.value)
+      #expect(transaction.handshake.acknowledged)
+    }
+  }
+
+  @Test("a copy opened for an install whose journal can't be read quits, never starting as any copy beside it")
+  func unreadableJournal() async throws {
+    try await InstallFixture.withInstall { staged in
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
+      try transaction.exchange()
+      try Data("{".utf8)
+        .write(to: transaction.folder.appending(path: UpdateFiles.journal))
+      guard case .quit = UpdateLaunch.register(try configuration(staged, launching: transaction.id)) else {
+        Issue.record("The new copy didn't quit")
+        return
+      }
     }
   }
 

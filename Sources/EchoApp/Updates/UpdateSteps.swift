@@ -12,7 +12,7 @@ struct UpdateSteps {
   /// Swaps a staged copy in and opens it: the staged copy, the release the feed signed, where it came from, and what
   /// holds this Mac's sharing and says it as the install commits (``SessionGate/handOver``).
   let install: (StagedUpdate, UpdateRelease, UpdateSource, () -> HandoffSharing) async throws(UpdateFailure) -> Void
-  /// Returns once no copy of Echo but this one runs in this account, or once cancelled.
+  /// Returns once the copies running from the installed app, as an install opened them, have gone, or once cancelled.
   let othersGone: () async -> Void
   /// Finishes or undoes an install left pending, as the next launch would, returning whether the previous version was
   /// put back.
@@ -48,11 +48,13 @@ struct UpdateSteps {
           launch: HandoffLaunch.launching(signer: source.signer)
         )
       },
-      othersGone: OtherCopies.gone,
+      othersGone: { await OtherCopies.ended(OtherCopies.running(from: installed)) },
       recover: { () throws(UpdateFailure) in
         // Only a build that names its signature installs, so there is always one here.
         guard let signer else { throw .restore }
-        return try await UpdateRecovery.recover(at: installed) { await signer.isSigned($0) }
+        return try await UpdateRecovery.recover(at: installed, keep: Preferences.keepSharing) {
+          await signer.isSigned($0)
+        }
       }
     )
   }

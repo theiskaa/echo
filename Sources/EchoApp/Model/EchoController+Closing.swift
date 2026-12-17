@@ -59,8 +59,8 @@ extension EchoController {
   /// How long the last Stop the person made still turns its Mac away, if it does.
   var stopLeft: Duration? {
     guard let stopEnds else { return nil }
-    let left = stopEnds.timeIntervalSince(now())
-    return left > 0 ? .seconds(left) : nil
+    let left = stopEnds - elapsed()
+    return left > .zero ? left : nil
   }
 
   /// An install commits: the person's sharing switch holds as it is until Echo quits or opens again, and what it stands
@@ -102,6 +102,20 @@ extension EchoController {
     }
     await letGo()
     return .closed
+  }
+
+  /// This copy, opened by an update, takes over once the copy it replaces has gone: its switch, its Macs and its visits
+  /// open, with the person's sharing read again as that copy left it.
+  func takeOver() {
+    preferences.readSharingAgain()
+    handingOver = false
+    shutForUpdate(false)
+    if preferences.shareThisMac {
+      tell { await $0.hold(false) }
+    } else {
+      stopSharing()
+    }
+    resumeSharing()
   }
 
   /// An update that closed Echo didn't install: sessions open again, and sharing comes back as the person left it.

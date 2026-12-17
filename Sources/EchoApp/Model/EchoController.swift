@@ -55,8 +55,9 @@ final class EchoController {
   var handingOver = false
   /// Whether this Mac was shared as Echo last closed for an update.
   var sharedAsClosed = false
-  /// When the last Stop the person made ends turning its Mac away: kept here, as sharing that fails forgets it.
-  private(set) var stopEnds: Date?
+  /// When the last Stop the person made ends turning its Mac away, on ``elapsed``: kept here, as sharing that fails
+  /// forgets it.
+  private(set) var stopEnds: Duration?
 
   /// Whether Echo is closed to sessions: reopening, or closed for an update.
   var isClosed: Bool {
@@ -86,6 +87,8 @@ final class EchoController {
   @ObservationIgnored private let folders: DropFolders
   /// The time now, for when a Mac began to ask or to use this one.
   @ObservationIgnored let now: () -> Date
+  /// The time gone by on a clock that never jumps, as the service tells a Stop's hold by.
+  @ObservationIgnored let elapsed: () -> Duration
   /// The service sharing this Mac, while it is shared.
   @ObservationIgnored private(set) var service: HostService?
   // The task the service runs in, which turning sharing off cancels.
@@ -116,7 +119,10 @@ final class EchoController {
   ///   - folders: Where files another Mac drops arrive and stay: what a session left arriving goes now, and so do
   ///     those kept past their time.
   ///   - now: The time now; the real clock unless given.
+  ///   - elapsed: The time gone by, on a clock that never jumps; the continuous clock unless given.
   ///   - pause: Waits; the clock's sleep unless given.
+  ///   - handingOver: Whether this copy was opened by an update to take over from the copy it replaces, so its switch,
+  ///     its Macs and its visits stay shut until ``takeOver()``.
   init(
     thisMac: Result<ThisMac, LinkError>,
     tailnet: Tailnet,
@@ -126,10 +132,13 @@ final class EchoController {
     makeViewer: (ThisMac, _ onChange: @escaping () -> Void) -> ViewerController,
     folders: DropFolders,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    handingOver: Bool = false
   ) {
     self.folders = folders
     self.now = now
+    self.elapsed = elapsed
     self.pause = pause
     shareWanted = preferences.shareThisMac
     HostService.clearArrivals(folders.arrivals, kept: folders.kept)
@@ -164,6 +173,10 @@ final class EchoController {
     case .failure(let error):
       self.thisMac = nil
       failure = .link(error)
+    }
+    if handingOver {
+      self.handingOver = true
+      shutForUpdate(true)
     }
     if preferences.shareThisMac {
       startSharing()
@@ -207,7 +220,7 @@ final class EchoController {
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
       if host.viewer != nil {
-        stopEnds = now() + TimeInterval(HostService.stopHolds.components.seconds)
+        stopEnds = elapsed() + HostService.stopHolds
       }
       tell { await $0.stopSession() }
     case .stopSound:
@@ -280,12 +293,16 @@ final class EchoController {
       report.yield($0)
     }
     let previous = sharingTask
+    let held = closedForUpdate
     self.service = service
     sharing = true
     // Unstructured: sharing lasts until the person turns it off, which cancels it. It starts listening only once the
-    // previous listener has let go of the port.
+    // previous listener has let go of the port; started while Echo is closed for an update, it lets no Mac in.
     sharingTask = Task {
       await previous?.value
+      if held {
+        await service.hold(true)
+      }
       await withDiscardingTaskGroup { group in
         group.addTask {
           do throws(LinkError) {
@@ -364,6 +381,7 @@ final class EchoController {
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
   func resumeSharing() {
+    shareWanted = preferences.shareThisMac
     if !preferences.shareThisMac {
       sharing = false
     } else if service == nil, let left = stopLeft {

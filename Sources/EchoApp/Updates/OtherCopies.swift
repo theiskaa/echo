@@ -2,16 +2,35 @@ import AppKit
 
 /// The other copies of Echo running in this account, as the system lists running apps.
 enum OtherCopies {
-  /// Returns once no copy of Echo but this one runs in this account, or once cancelled: woken by the system's list of
-  /// running apps as it changes, never by asking again and again.
-  static func gone() async {
-    let (changes, changed) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let watch = NSWorkspace.shared.observe(\.runningApplications, options: [.initial, .new]) { _, _ in
-      changed.yield()
+  /// The copies of Echo but this one running in this account from `bundle`: those an install opened from the app it
+  /// installed, or the copy it replaces, never one installed elsewhere.
+  ///
+  /// - Parameter bundle: The app bundle.
+  /// - Returns: The copies.
+  static func running(from bundle: URL) -> [NSRunningApplication] {
+    let copies = NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
+      .filter { has($0) && !$0.isTerminated }
+    var paths: [pid_t: String] = [:]
+    for copy in copies {
+      paths[copy.processIdentifier] = RunningCopies.executable(of: copy.processIdentifier)
     }
-    defer { watch.invalidate() }
-    for await _ in changes where !running() {
-      return
+    let inside = RunningCopies.inside(bundle.resolvingSymlinksInPath(), besides: getpid(), among: paths)
+    return copies.filter { inside.contains($0.processIdentifier) }
+  }
+
+  /// Returns once each of `copies` has ended, or once cancelled: woken as each ends, never by asking again and again.
+  ///
+  /// - Parameter copies: The copies.
+  static func ended(_ copies: [NSRunningApplication]) async {
+    for copy in copies {
+      let (ends, ended) = AsyncStream<Void>.makeStream()
+      let watch = copy.observe(\.isTerminated, options: [.initial, .new]) { copy, _ in
+        if copy.isTerminated {
+          ended.finish()
+        }
+      }
+      for await _ in ends {}
+      watch.invalidate()
     }
   }
 
@@ -32,10 +51,5 @@ enum OtherCopies {
   /// - Returns: Whether it is.
   nonisolated static func isOne(pid: pid_t, bundleID: String?, besides own: pid_t) -> Bool {
     pid != own && bundleID == Configuration.bundleID
-  }
-
-  private static func running() -> Bool {
-    NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
-      .contains { has($0) && !$0.isTerminated }
   }
 }

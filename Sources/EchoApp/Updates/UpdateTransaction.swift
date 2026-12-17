@@ -22,6 +22,8 @@ nonisolated struct UpdateTransaction: Sendable {
   var folder: URL { UpdateFiles.pending(for: installed) }
   /// The copy not installed: the staged one before the swap, the previous one after it.
   var backup: URL { folder.appending(path: UpdateFiles.app, directoryHint: .isDirectory) }
+  /// This Mac's sharing as the install committed; nil in a journal an older copy wrote.
+  var sharing: HandoffSharing? { record.sharing }
   /// How the new copy and this one agree that it took over.
   var handshake: UpdateHandshake { UpdateHandshake(id: id, folder: folder) }
   private let record: Record

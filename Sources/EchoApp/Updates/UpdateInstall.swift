@@ -106,8 +106,8 @@ struct UpdateInstall {
     }
   }
 
-  // A new copy that may still share this Mac: Echo stays closed, the card saying so, until no other copy runs; then
-  // the install is finished or undone as the next launch would, and the Mac given back.
+  // A new copy that may still share this Mac: Echo stays closed, the card saying so, until the copies the install
+  // opened have gone; then the install is undone as the next launch would, and the Mac given back.
   private func settle(_ release: UpdateRelease) async -> Outcome {
     show(.failed(.unstopped, release))
     await steps.othersGone()

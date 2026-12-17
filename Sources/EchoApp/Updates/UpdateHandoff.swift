@@ -65,7 +65,8 @@ enum UpdateHandoff {
       await transaction.retire()
       throw error
     }
-    // The replacement owns sharing once it is ready.
+    // Retiring the install accepts the handoff for good, this copy's last step: the replacement takes sharing over
+    // once this copy has gone.
     await transaction.retire(keepingFiles: true)
   }
 }

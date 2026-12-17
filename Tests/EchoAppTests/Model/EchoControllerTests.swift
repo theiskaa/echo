@@ -167,25 +167,35 @@ struct EchoControllerTests {
 
   @Test("an update waits out a Stop the person made, even once the sharing that held it has gone")
   func updateWaitsOutStop() async throws {
-    var clock = Date(timeIntervalSinceReferenceDate: 0)
-    let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory()), now: { clock })
+    var gone = Duration.zero
+    let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory()), elapsed: { gone })
     try await stop(echo)
-    clock += 125
+    gone += .seconds(125)
     #expect(await echo.closeIfIdle() == .retry(after: .seconds(25)))
-    clock += 5
+    gone += .seconds(5)
     #expect(await echo.closeIfIdle() == .retry(after: .seconds(20)))
-    clock += 20
+    gone += .seconds(20)
     #expect(await echo.closeIfIdle() == .closed)
+  }
+
+  @Test("a Stop holds for its whole time though the Mac's clock is set forward meanwhile")
+  func stopOutlastsClockChange() async throws {
+    var date = Date(timeIntervalSinceReferenceDate: 0)
+    var gone = Duration.zero
+    let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory()), now: { date }, elapsed: { gone })
+    try await stop(echo)
+    date += 3_600
+    gone += .seconds(125)
+    #expect(await echo.closeIfIdle() == .retry(after: .seconds(25)))
   }
 
   @Test("sharing that starts again while a Stop still holds waits for it to end first", .timeLimit(.minutes(1)))
   func restartWaitsOutStop() async throws {
-    let clock = Date(timeIntervalSinceReferenceDate: 0)
     let pauses = HeldPauses()
     defer { pauses.cancelAll() }
     let preferences = Preferences(PreferenceStore.inMemory())
     preferences.shareThisMac = true
-    let echo = EchoController.keyless(preferences, now: { clock }, pause: { try await pauses.pause($0) })
+    let echo = EchoController.keyless(preferences, elapsed: { .zero }, pause: { try await pauses.pause($0) })
     try await stop(echo)
     echo.resumeSharing()
     await pauses.asked(for: HostService.stopHolds)

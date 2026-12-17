@@ -20,8 +20,8 @@ extension EchoController {
   }
 
   /// Whether this copy may take over from the copy an update replaces, by what that copy said of its sharing: only when
-  /// it recovered the same choice, and shares whenever that copy did; never when what it said can't be read; and with
-  /// no word from it, as from an older copy, when it shares as chosen (``sharesAsChosen``).
+  /// it recovered the same choice, and listens whenever that copy shared; never when what it said can't be read; and
+  /// with no word from it, as from an older copy, when it shares as chosen (``sharesAsChosen``).
   ///
   /// - Parameter handed: What the copy before it said, as the install committed.
   /// - Returns: Whether it may say it is ready.
@@ -32,7 +32,7 @@ extension EchoController {
     case .unreadable:
       false
     case .said(let before):
-      !preferences.choicesUnread && preferences.shareThisMac == before.chosen && (!before.serving || service != nil)
+      !preferences.choicesUnread && preferences.shareThisMac == before.chosen && (!before.serving || host.isListening)
     }
   }
 

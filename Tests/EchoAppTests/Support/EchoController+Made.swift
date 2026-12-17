@@ -9,13 +9,23 @@ import Foundation
 
 extension EchoController {
   /// Echo without this Mac's key, over `preferences`: nothing is shared or opened, so only its own state moves. Its
-  /// time is the test's when given, and its waits end only when cancelled unless given.
+  /// times are the test's when given, and its waits end only when cancelled unless given; one opened to take over
+  /// from the copy an update replaces stays shut until it does.
   static func keyless(
     _ preferences: Preferences,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    handingOver: Bool = false
   ) -> EchoController {
-    make(thisMac: .failure(.identityUnavailable), preferences: preferences, now: now, pause: pause)
+    make(
+      thisMac: .failure(.identityUnavailable),
+      preferences: preferences,
+      now: now,
+      elapsed: elapsed,
+      pause: pause,
+      handingOver: handingOver
+    )
   }
 
   /// Echo with a key and the paired Macs `store` keeps, over `preferences`.
@@ -32,7 +42,9 @@ extension EchoController {
     thisMac: Result<ThisMac, LinkError>,
     preferences: Preferences,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    handingOver: Bool = false
   ) -> EchoController {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     return EchoController(
@@ -55,7 +67,9 @@ extension EchoController {
         kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
       ),
       now: now,
-      pause: pause
+      elapsed: elapsed,
+      pause: pause,
+      handingOver: handingOver
     )
   }
 }
