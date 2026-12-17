@@ -98,11 +98,13 @@ extension HostSession {
       guard let message = await offers.stand(drag: files, while: goes) else {
         continue
       }
+      // Asked once more just before it goes, as the stand above was asked on the offers' side.
       guard goes() else {
-        await offers.withdraw(message.id)
+        await offers.undo(message.id)
         continue
       }
       try await link.control.send(.dragOffered(message))
+      await offers.offered(message.id)
     }
   }
 
@@ -134,35 +136,43 @@ extension HostSession {
       let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {
       case .text(let text):
-        guard await offers.withdraw(through: before, while: stands) else {
+        // Asked just before it goes; the offers it takes the place of are withdrawn only once it went.
+        guard stands() else {
           continue
         }
         try await link.control.send(.clipboard(text))
+        await offers.withdraw(through: before)
       case .notAllowed where !saidNotAllowed:
         saidNotAllowed = true
         try await say(.clipboardNotAllowed)
       case .files, .picture:
-        guard await offers.withdraw(through: before, while: stands) else {
+        guard stands() else {
           continue
         }
-        switch Offered.look(at: copy, files: files.source) {
-        case .offered(let offered):
-          // Asked again after the walk, which may have been long: an offer names what was copied. Asked once more
-          // after, when one that went stale is withdrawn, and only it, and what it took the place of stands again.
-          guard let message = await offers.stand(offered, since: before, while: stands) else {
-            continue
+        // The offer standing stays fetchable through the walk, which may be long, until this one takes its place.
+        let looked = Offered.look(at: copy, files: files.source)
+        guard case .offered(let offered) = looked else {
+          // Nothing to offer: the offer before it is withdrawn all the same, as it is no longer what was copied.
+          if stands() {
+            await offers.withdraw(through: before)
           }
-          guard stands() else {
-            await offers.withdraw(message.id)
-            continue
+          if case .unreadable = looked, !saidUnreadable {
+            saidUnreadable = true
+            try await say(.filesUnreadable)
           }
-          try await link.control.send(.filesOffered(message))
-        case .unreadable where !saidUnreadable:
-          saidUnreadable = true
-          try await say(.filesUnreadable)
-        case .unreadable, .none:
-          break
+          continue
         }
+        // Asked again after the walk: an offer names what was copied. Asked once more just before it goes, when one
+        // that went stale leaves what it took the place of standing again.
+        guard let message = await offers.stand(offered, since: before, while: stands) else {
+          continue
+        }
+        guard stands() else {
+          await offers.undo(message.id)
+          continue
+        }
+        try await link.control.send(.filesOffered(message))
+        await offers.offered(message.id)
       case .notAllowed, .unusable:
         break
       }
