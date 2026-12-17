@@ -29,7 +29,7 @@ struct InputState: Equatable {
       }
       return false
     // A system action's shortcut goes down and up as one unit with its own modifiers, so nothing of it is held.
-    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .text, .systemAction:
+    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction:
       return false
     }
   }

@@ -107,12 +107,13 @@ extension HostSession {
     }
   }
 
-  /// Each look at the focus waits for the app to have moved it; one that comes once the focus isn't followed finds
-  /// nothing to look at.
+  /// Each look at the focus waits for the input that brought it to be posted, behind whatever held it, as a drop, then
+  /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at.
   ///
   /// - Parameter wires: What the session's tasks share.
   func lookAtFocus(_ wires: Wires) async {
     for await look in wires.looks {
+      await posting.settled()
       guard (try? await waits.pause(Self.lookAfter)) != nil else {
         return
       }

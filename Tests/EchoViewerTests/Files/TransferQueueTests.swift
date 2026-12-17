@@ -17,10 +17,29 @@ struct TransferQueueTests {
     _ = queue.serve(wake: {})
     _ = queue.add(drop("a.txt"))
     var shown = queue.next()?.report ?? TransferReport(name: "", count: 0, stage: .reading)
-    queue.start(holding: nil)
     shown.stage = .sending(sent: 0, of: 1_000)
     shown = queue.show(shown)
     return (queue, shown)
+  }
+
+  // How a job kept for the next session ends instead; nil when it waits.
+  private static func end(of kept: TransferQueue.Kept) -> FileEnd? {
+    guard case .ends(let end) = kept else {
+      return nil
+    }
+    return end
+  }
+
+  @Test("a card of the drop under way made as a paste is dropped, though told after the drop's end, never follows it")
+  func staleCardNeverFollows() {
+    var (queue, shown) = Self.sending()
+    _ = queue.add(Self.drop("b.png", purpose: .pastedPicture))
+    let stale = queue.droppedPastes().current
+    shown.stage = .ended(.landed(FileLanding(outcome: .dropped, name: "a.txt")))
+    let ended = queue.show(shown)
+    #expect(ended.follows(0))
+    #expect(stale?.follows(ended.order) == false)
+    #expect(stale?.follows(0) == true)
   }
 
   @Test(
@@ -69,7 +88,8 @@ struct TransferQueueTests {
       Issue.record("cancelled twice")
       return
     }
-    queue.start(holding: nil)
+    _ = queue.add(Self.drop("b.txt"))
+    _ = queue.next()
     #expect(!queue.isCancelled)
     _ = queue.sent(1_000, of: 1_000)
     guard case .nothing = queue.cancelled() else {
@@ -84,7 +104,6 @@ struct TransferQueueTests {
     _ = queue.serve(wake: {})
     _ = queue.add(Self.drop("empty.txt"))
     var shown = queue.next()?.report ?? TransferReport(name: "", count: 0, stage: .reading)
-    queue.start(holding: nil)
     shown.stage = .sending(sent: 0, of: 0)
     _ = queue.show(shown)
     guard case .underWay = queue.cancelled() else {
@@ -104,10 +123,10 @@ struct TransferQueueTests {
     job.cut = TransferJob.Cut(walk: FileWalk([URL(filePath: "/d/a.txt")], source: source), offer: offer, source: source)
     shown.stage = .paused(sent: 10, of: 1_000)
     job.shown = shown
-    var ended = queue.keep(job, shown: shown)
+    var ended = Self.end(of: queue.keep(job, shown: shown))
     #expect(ended == nil && queue.stage == .paused(sent: 10, of: 1_000))
     #expect(queue.next()?.drop.files == [URL(filePath: "/d/a.txt")])
-    ended = queue.keep(job, shown: shown)
+    ended = Self.end(of: queue.keep(job, shown: shown))
     #expect(ended == nil)
     guard case .waiting(let waited) = queue.cancelled() else {
       Issue.record("the drop waiting for the connection wasn't cancelled")
@@ -125,39 +144,80 @@ struct TransferQueueTests {
     shown.stage = .paused(sent: 0, of: 1_000)
     var job = TransferJob(drop: Self.drop("a.txt"))
     job.shown = shown
-    var ended = queue.keep(job, shown: shown)
+    var ended = Self.end(of: queue.keep(job, shown: shown))
     #expect(ended == nil)
     _ = queue.add(Self.drop("b.txt"))
-    #expect(queue.ended() == 1)
+    #expect(queue.ended(shown).waiting == 1)
     #expect(queue.stage == nil)
     #expect(queue.showPaused()?.waiting == 1)
     #expect(queue.stage == .paused(sent: 0, of: 1_000))
     _ = queue.closed()
-    ended = queue.keep(job, shown: shown)
+    ended = Self.end(of: queue.keep(job, shown: shown))
     #expect(ended == .dropped)
   }
 
-  @Test("a paste's card says how its ⌘V waits, and its hold ends once, by its transfer or its patience")
-  func holds() {
+  @Test("a paste taken from those waiting is under way at once, so dropping pastes cancels it before its run begins")
+  func pasteTakenIsCancelled() {
     var queue = TransferQueue()
     _ = queue.serve(wake: {})
-    let told = Recorder<PasteHold.Step?>()
-    let number = queue.hold { told.record($0) }
-    var drop = Self.drop("b.png", purpose: .pastedPicture)
-    drop.hold = number
-    _ = queue.add(drop)
-    var shown = queue.next()?.report ?? TransferReport(name: "", count: 0, stage: .reading)
-    queue.start(holding: number)
-    shown = queue.show(shown)
-    #expect(shown.hold?.isHolding == true)
-    let late = queue.ranOut(number)
-    #expect(late.step == .late && late.shown?.hold?.isLate == true)
-    #expect(queue.ranOut(number).step == nil)
-    let settled = queue.settle(drop, .landed(FileLanding(outcome: .onClipboard, name: "b.png")))
-    settled?.tell()
-    #expect(settled?.hold.isLate == true)
-    #expect(told.all == [nil])
-    #expect(queue.settle(drop, .dropped) == nil)
+    _ = queue.add(Self.drop("b.png", purpose: .pastedPicture))
+    #expect(queue.next() != nil)
+    let dropped = queue.droppedPastes()
+    #expect(dropped.waiting.isEmpty)
+    #expect(queue.isCancelled)
+    #expect(queue.cancelling {})
+  }
+
+  @Test("a drop let go at a place waits until the session's display is known, and again on the next session")
+  func dropWaitsForItsDisplay() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    let woken = Recorder<Bool>()
+    _ = queue.serve { woken.record(true) }
+    _ = queue.add(Self.drop("a.txt"))
+    _ = queue.add(Self.drop("b.txt"))
+    #expect(queue.next() == nil)
+    queue.knowsPlaces()?()
+    #expect(woken.all == [true])
+    #expect(queue.next()?.drop.files == [URL(filePath: "/d/a.txt")])
+    _ = queue.stopServing()
+    _ = queue.serve(wake: {})
+    #expect(queue.next() == nil)
+    _ = queue.knowsPlaces()
+    #expect(queue.next()?.drop.files == [URL(filePath: "/d/b.txt")])
+  }
+
+  @Test("a drop kept to go afresh, never taken by the other Mac, waits for the next session's display as a new one")
+  func keptFreshWaitsForItsDisplay() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    _ = queue.serve(wake: {})
+    _ = queue.knowsPlaces()
+    _ = queue.add(Self.drop("a.txt"))
+    let job = queue.next()
+    #expect(job != nil)
+    let shown = TransferReport(name: "a.txt", count: 1, stage: .paused(sent: 0, of: 1))
+    #expect(Self.end(of: queue.keep(TransferJob(drop: Self.drop("a.txt")), shown: shown)) == nil)
+    _ = queue.stopServing()
+    _ = queue.serve(wake: {})
+    #expect(queue.next() == nil)
+    #expect(!queue.mayOffer)
+    _ = queue.knowsPlaces()
+    #expect(queue.next()?.drop.files == [URL(filePath: "/d/a.txt")])
+  }
+
+  @Test("a paste dropped while it waited leaves the drop under way, its card and its cancel, as they were")
+  func droppedPasteLeavesTheDrop() {
+    var (queue, shown) = Self.sending()
+    _ = queue.add(Self.drop("b.png", purpose: .pastedPicture))
+    let dropped = queue.droppedPastes()
+    #expect(dropped.waiting.count == 1)
+    #expect(dropped.cancel == nil)
+    #expect(!queue.isCancelled)
+    #expect(queue.ended(shown, waited: true).waiting == 0)
+    #expect(queue.stage == .sending(sent: 0, of: 1_000))
+    guard case .underWay = queue.cancelled() else {
+      Issue.record("the drop under way can no longer be cancelled")
+      return
+    }
   }
 
   @Test("pastes still waiting as a session ends fail, and drops wait for the next")
@@ -179,12 +239,13 @@ struct TransferQueueTests {
       Issue.record("the cancel didn't reach the run under way")
       return
     }
-    queue.start(holding: nil, again: true)
+    queue.again()
     #expect(queue.isCancelled)
     shown.stage = .paused(sent: 10, of: 1_000)
-    let ended = queue.keep(TransferJob(drop: Self.drop("a.txt")), shown: shown)
+    let ended = Self.end(of: queue.keep(TransferJob(drop: Self.drop("a.txt")), shown: shown))
     #expect(ended == .failed(.cancelled))
-    queue.start(holding: nil)
+    _ = queue.add(Self.drop("b.txt"))
+    _ = queue.next()
     #expect(!queue.isCancelled)
   }
 

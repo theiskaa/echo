@@ -25,7 +25,8 @@ struct PaneInputTests {
       preferences: preferences,
       window: { nil },
       onToggle: {},
-      controlChanged: {}
+      controlChanged: {},
+      heldFlags: { [] }
     )
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     let key = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
@@ -48,7 +49,8 @@ struct PaneInputTests {
       preferences: preferences,
       window: { nil },
       onToggle: {},
-      controlChanged: {}
+      controlChanged: {},
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -98,7 +100,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: clock,
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -152,7 +155,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: clock,
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -187,7 +191,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: ManualClock(),
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -215,7 +220,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: ManualClock(),
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -525,6 +531,34 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("the modifiers held as control begins are only those the pane's own source says, never this Mac's keyboard")
+  func heldOnlyFromItsSource() throws {
+    for held in [NSEvent.ModifierFlags(), .command] {
+      let recorder = Recorder<InputMessage>()
+      let preferences = Preferences(PreferenceStore.inMemory())
+      let window = KeyWindow()
+      let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+      let flags = NSEvent.ModifierFlags(rawValue: held.rawValue | (held.isEmpty ? 0 : 0x08))
+      let pane = PaneInput(
+        picture: picture,
+        preferences: preferences,
+        window: { window },
+        onToggle: {},
+        controlChanged: {},
+        clock: ManualClock(),
+        catchesKeys: { false },
+        heldFlags: { flags }
+      )
+      pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+      pane.route(PreviewStates.controlling, covered: false)
+      try #require(pane.controlling)
+      let command = try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))
+      let downs = recorder.all.filter { if case .key = $0 { true } else { false } }
+      #expect(downs == (held.isEmpty ? [] : [.key(command)]), "held: \(held.rawValue)")
+      pane.end()
+    }
+  }
+
   @Test("Shift held with ⌘Esc as it takes control goes down on the other Mac, the shortcut's own ⌘ doesn't")
   func onlyTheShortcutsModifiersKeptBack() throws {
     let recorder = Recorder<InputMessage>()
@@ -699,7 +733,8 @@ struct PaneInputTests {
       onToggle: {},
       controlChanged: {},
       clock: clock,
-      catchesKeys: { false }
+      catchesKeys: { false },
+      heldFlags: { [] }
     )
     var told = 0
     routing.typed = { told += 1 }

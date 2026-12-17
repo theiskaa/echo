@@ -19,6 +19,8 @@ final class InputGate: Sendable {
     var lockNumber: UInt64
     /// How many times input stopped being taken.
     var stops = 0
+    /// How many times the viewer let go.
+    var letGoes = 0
   }
 
   // Internal, not private, so a test can see that posting holds it.
@@ -48,6 +50,28 @@ final class InputGate: Sendable {
   /// the last stop is no longer the viewer's.
   var stops: Int {
     state.withLock { $0.stops }
+  }
+
+  /// How many times input stopped being taken or the viewer let go: a paste offered before the last goes no more, as
+  /// what the person copied since, there or here, is newer.
+  var turns: Int {
+    state.withLock { $0.stops + $0.letGoes }
+  }
+
+  /// The viewer let go, as the person left for their own device, or before giving control back.
+  func viewerLetGo() {
+    state.withLock { $0.letGoes += 1 }
+  }
+
+  /// Whether what was offered once input had stopped or been let go `turns` times still goes as this use: only while
+  /// neither happened since, and the use goes now.
+  ///
+  /// - Parameters:
+  ///   - use: The use.
+  ///   - turns: ``turns`` as it was offered.
+  /// - Returns: Whether it goes.
+  func lasts(_ use: InputUse, since turns: Int) -> Bool {
+    state.withLock { $0.stops + $0.letGoes == turns && use.goes(in: $0.phase) && $0.allowed && !$0.locked }
   }
 
   /// Where the session stands.

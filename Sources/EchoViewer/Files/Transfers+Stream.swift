@@ -41,17 +41,25 @@ extension Transfers {
       return (.failed(.couldntRead), nil)
     }
     let cut = TransferJob.Cut(walk: walk, offer: offer, source: source)
-    return (await send(cut, resuming: false, &shown, on: link), cut)
+    let placed = drop.purpose == .dropped ? drop.placed : nil
+    return (await send(cut, resuming: false, placed: placed, &shown, on: link), cut)
   }
 
   // Opens a stream and sends on it, from the start or taking up a drop the link cut, at the side pace, then lets the
-  // stream go.
+  // stream go. A drop offered from the start lands where the other Mac shows as it reads the offer, so it is offered
+  // only while `placed` says that is still the place it was let go at, asked before the stream opens and again once it
+  // has, just before the offer; taken up, it keeps the place the other Mac took then. One cancelled while its stream
+  // opened sends nothing on it.
   func send(
     _ job: TransferJob.Cut,
     resuming: Bool,
+    placed: (@MainActor @Sendable () -> Bool)? = nil,
     _ shown: inout TransferReport,
     on link: Link
   ) async -> FileEnd {
+    if let placed, await !placed() {
+      return .displayChanged
+    }
     let stream: SideStream<FileMessage>
     do {
       stream = try await link.openFileStream()
@@ -59,6 +67,14 @@ extension Transfers {
       return .notOpened
     } catch {
       return .dropped
+    }
+    if let placed, await !placed() {
+      await stream.end()
+      return .displayChanged
+    }
+    guard !isCancelled else {
+      await stream.end()
+      return .failed(.cancelled)
     }
     let total = job.walk.bytes
     let before =
@@ -68,7 +84,9 @@ extension Transfers {
       }
     update(&shown, .sending(sent: before, of: total))
     let unreadableRoot = Mutex<String?>(nil)
-    let end = await send(job, resuming: resuming, on: stream) { root in unreadableRoot.withLock { $0 = root } }
+    let end = await send(job, resuming: resuming, on: stream) { root in
+      unreadableRoot.withLock { $0 = root }
+    }
     // A file that couldn't be read is named by what was dropped that holds it, not by the first dropped.
     if let root = unreadableRoot.withLock({ $0 }) {
       shown.name = root
@@ -155,8 +173,8 @@ extension Transfers {
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async -> Bool {
     switch end {
-    case .cut, .dropped, .notOpened: await link.ends(within: linkEnding, pause: pause)
-    case .landed, .refused, .failed: link.hasEnded
+    case .cut, .unanswered, .dropped, .notOpened: await link.ends(within: linkEnding, pause: pause)
+    case .landed, .refused, .failed, .displayChanged: link.hasEnded
     }
   }
 

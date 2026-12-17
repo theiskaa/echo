@@ -80,7 +80,13 @@ struct HostSession: Sendable {
         group.addTask { try await answerSound(wires) }
         group.addTask { await sendSound(wires) }
         group.addTask {
-          await FileDoor.sort(streams, pause: waits.pause, arriving: wires.arrive, leaving: wires.leave)
+          await FileDoor.sort(
+            streams,
+            pause: waits.pause,
+            since: { [gate = wires.gate, posting] in (gate.turns, posting.lockState().locks) },
+            arriving: wires.arrive,
+            leaving: wires.leave
+          )
         }
         group.addTask { await arrivals.take(wires.arriving) }
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }

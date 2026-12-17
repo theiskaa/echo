@@ -4,15 +4,16 @@ import Foundation
 
 /// Files the viewer drops on this Mac, or pastes, one transfer at a time, a later one waiting its turn: each offer
 /// checked by ``DropGate``, the files received into a folder of Echo's own and kept once whole, a pasted picture into
-/// memory; then dropped files put where the viewer let them go, as ``Placement`` says, and pasted ones on the
-/// clipboard, and the viewer told what became of them. A drop whose stream ends before its last word is held, as
-/// ``HeldTransfers`` keeps it, for the viewer to take up on a later stream, and so is the last word of one that
-/// ended; a paste never is, as one landing late could overwrite a newer copy here.
+/// memory; then dropped files put where the viewer let them go, as ``Placement`` says, and pasted ones on the clipboard
+/// and pasted where the focus is, and the viewer told what became of them. A drop whose stream ends before its last
+/// word is held, as ``HeldTransfers`` keeps it, for the viewer to take up on a later stream, and so is the last word of
+/// one that ended; a paste never is, as one landing late could overwrite a newer copy here.
 struct Arrivals {
   /// How a stream of files arriving begins: with an offer, or resuming a drop.
   enum Opening: Sendable {
-    /// Files offered, from their start.
-    case offer(FileOffer)
+    /// Files offered, from their start. A paste goes only while input never stopped, the viewer never let go and the
+    /// screen never locked since its offer came: `since` holds the gate's turns and the locks posting knew of then.
+    case offer(FileOffer, since: (turns: Int, locks: Int) = (0, 0))
     /// A drop the link cut, taken up.
     case resume(FileResume)
   }
@@ -38,8 +39,8 @@ struct Arrivals {
   func take(_ openings: AsyncStream<(SideStream<FileMessage>, Opening)>) async {
     for await (stream, opening) in openings {
       switch opening {
-      case .offer(let offer):
-        await begin(offer, on: stream)
+      case .offer(let offer, let since):
+        await begin(offer, since: since, on: stream)
       case .resume(let resume):
         await self.resume(resume, on: stream)
       }
@@ -49,17 +50,25 @@ struct Arrivals {
 
   // A new transfer from the viewer drops what it left, before the room is judged. Nothing new begins once the session
   // is handed over or ending, asked as the keeper begins it, so what is held stays as it is for the next.
-  private func begin(_ offer: FileOffer, on stream: SideStream<FileMessage>) async {
+  private func begin(
+    _ offer: FileOffer,
+    since: (turns: Int, locks: Int),
+    on stream: SideStream<FileMessage>
+  ) async {
     guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.drops) }) else {
       Log.files.notice("A transfer was refused: the session isn't taking new ones")
       try? await stream.send(.refuse(.notAllowed))
       return
     }
-    let kept = await take(offer, on: stream)
+    let kept = await take(offer, since: since, on: stream)
     await keeper.end(ticket, keeping: kept.map { ($0, offer) })
   }
 
-  private func take(_ offer: FileOffer, on stream: SideStream<FileMessage>) async -> HeldDrop? {
+  private func take(
+    _ offer: FileOffer,
+    since: (turns: Int, locks: Int),
+    on stream: SideStream<FileMessage>
+  ) async -> HeldDrop? {
     // A picture is held in memory: no folder is made for it, and the disk's room isn't its limit.
     let room = offer.purpose == .pastedPicture ? nil : landing.folder.room()
     if let refusal = DropGate.refusal(for: offer, mayDrop: gate.may(.drops), locked: gate.isLocked, room: room) {
@@ -71,7 +80,7 @@ struct Arrivals {
     case .dropped:
       return await drop(offer, on: stream)
     case .pastedFiles, .pastedPicture:
-      await paste(offer, on: stream)
+      await paste(offer, since: since, on: stream)
       return nil
     // Turned away at the door: what is dragged out of the picture goes only from this Mac.
     case .dragged:
@@ -195,10 +204,16 @@ struct Arrivals {
     }
   }
 
-  // Pasted: files received into a folder of Echo's own and kept as a drop's are, a picture into memory; then put on
-  // the clipboard, for the ⌘V the viewer sends once it hears so. Only a paste of files shows on the banner: a picture
-  // only changes the clipboard, as pasted text does.
-  private func paste(_ offer: FileOffer, on stream: SideStream<FileMessage>) async {
+  // Pasted: files received into a folder of Echo's own, a picture into memory; then, once whole, put on the clipboard
+  // and pasted with ⌘V where the focus is, as one step in turn with the viewer's input (``Posting/paste``). Only a
+  // paste of files shows on the banner: a picture only changes the clipboard, as pasted text does. A paste goes only
+  // while the viewer still controls this Mac, with no let go, lock or stop since its offer came, asked again as it is
+  // written: otherwise what came is thrown away, as it could overwrite a newer copy, and the viewer hears so.
+  private func paste(
+    _ offer: FileOffer,
+    since: (turns: Int, locks: Int),
+    on stream: SideStream<FileMessage>
+  ) async {
     guard let (store, pasted) = into(offer) else {
       try? await stream.send(.refuse(.cantUseFolder))
       return
@@ -218,27 +233,23 @@ struct Arrivals {
       Log.files.notice("A paste ended before it arrived")
       return
     }
-    // As at the offer: a viewer that may no longer control this Mac, a screen locked since, or a session whose tasks
-    // ended meanwhile, takes nothing here, as a late paste could overwrite a newer copy.
-    guard gate.allows(.pastes) else {
-      store.discard()
-      try? await stream.send(.failed(.cancelled))
+    let (gate, posting) = (gate, posting)
+    let goes: @Sendable () -> Bool = {
+      let lock = posting.lockState()
+      return gate.lasts(.pastes, since: since.turns) && !lock.locked && lock.locks == since.locks
+    }
+    if let failure = await posting.paste({ pasted(roots) }, goes) {
+      // Thrown away where they arrived once cancelled. Files moved to the kept folder already, as for a paste stopped
+      // as they were kept, written but not pasted, or whose write failed, stay there like any kept, until ``Keeping``
+      // says they are stale.
+      if failure == .cancelled {
+        store.discard()
+      }
+      Log.files.notice("A paste didn't go: \(String(describing: failure), privacy: .public)")
+      try? await stream.send(.failed(failure))
       return
     }
-    // A picture that isn't the PNG it goes on the clipboard as is never put there.
-    guard let pasted = pasted(roots) else {
-      try? await stream.send(.failed(.badEntry))
-      return
-    }
-    // Asked again as it is written, after the files were kept, which takes its time.
-    let gate = gate
-    guard await posting.copy(pasted, { gate.allows(.pastes) }) else {
-      let goes = gate.allows(.pastes)
-      Log.files.error("A paste couldn't go on the clipboard, input still going: \(goes, privacy: .public)")
-      try? await stream.send(.failed(goes ? .couldntWrite : .cancelled))
-      return
-    }
-    Log.files.notice("A paste is on the clipboard")
+    Log.files.notice("A paste was pasted")
     try? await stream.send(.landed(FileLanding(outcome: .onClipboard, name: first)))
     if offer.purpose == .pastedFiles {
       await arrived(first, roots.count)

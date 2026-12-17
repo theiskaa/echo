@@ -23,11 +23,14 @@ enum FileDoor {
   /// - Parameters:
   ///   - streams: The file lane's streams.
   ///   - pause: Waits out ``firstWord``; the clock's sleep outside tests.
+  ///   - since: How many times input stopped or the viewer let go (``InputGate/turns``), and how many times the screen
+  ///     locked as posting knows it, taken for a paste as its offer comes.
   ///   - arriving: Where an offer, or the resume of a drop, goes, with its stream.
   ///   - leaving: Where a fetch, or the resume of one, goes, with its stream.
   static func sort(
     _ streams: AsyncStream<SideStream<FileMessage>>,
     pause: @escaping @Sendable (Duration) async throws -> Void,
+    since: @escaping @Sendable () -> (turns: Int, locks: Int) = { (0, 0) },
     arriving: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.Continuation,
     leaving: AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.Continuation
   ) async {
@@ -38,8 +41,10 @@ enum FileDoor {
           case .offer(let offer) where offer.purpose == .dragged:
             try? await stream.send(.failed(.badEntry))
             await stream.end()
-          case .offer(let offer):
+          case .offer(let offer) where offer.purpose == .dropped:
             arriving.yield((stream, .offer(offer)))
+          case .offer(let offer):
+            arriving.yield((stream, .offer(offer, since: since())))
           case .fetch(let fetch):
             leaving.yield((stream, .fetch(fetch)))
           case .resume(let resume) where resume.sharedMacReceives:

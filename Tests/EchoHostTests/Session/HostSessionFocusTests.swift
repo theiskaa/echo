@@ -208,6 +208,32 @@ struct HostSessionFocusTests {
     _ = await session
   }
 
+  @Test("the look a paste brings waits until the input queued before it, as a drop, has gone, then a moment more")
+  func lookAfterQueuedInput() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, hands: hands, on: clock)
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    _ = try await SessionFixture.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    try await viewer.control.send(.focusWanted(FocusWanted(true)))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    await eventually { clock.sleeping == 2 }
+    hands.holdQueue()
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    let text = try #require(ClipboardText("copied here"))
+    let paste = InputMessage.paste(try #require(PastedText(text, key: key)))
+    try await viewer.input.send(paste.stamped(HostTime.now()))
+    await eventually { hands.queueWaits == 1 }
+    #expect(clock.sleeping == 2)
+    hands.letQueueGo()
+    await eventually { clock.sleeping == 3 }
+    clock.advance(by: .milliseconds(100))
+    await eventually { hands.focusLooks.withLock { $0 } == [.keys] }
+    close()
+    _ = await session
+  }
+
   @Test("a system action this Mac couldn't carry out goes back to the viewer as action off, each time")
   func actionOff() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

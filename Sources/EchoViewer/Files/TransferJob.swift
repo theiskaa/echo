@@ -35,6 +35,7 @@ struct TransferJob {
       shown
       ?? TransferReport(name: drop.files.first?.lastPathComponent ?? "", count: drop.files.count, stage: .reading)
     report.purpose = drop.purpose
+    report.paste = drop.paste
     return report
   }
 }

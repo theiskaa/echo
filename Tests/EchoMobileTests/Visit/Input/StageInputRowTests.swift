@@ -74,11 +74,11 @@ struct StageInputRowTests {
     input.tapRow(.option)
     let before = sent.all.count
     #expect(input.pasteFromRow() == .pasted)
-    await eventually { sent.all.count == before + 3 }
+    await eventually { sent.all.count == before + 2 }
     let text = try #require(ClipboardText("hello"))
     #expect(
       try Array(sent.all.dropFirst(before)) == [
-        .clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .option),
+        .paste(text), .key(KeyCode.v, false, .option),
       ]
     )
     #expect(input.row.latches[.option] == .once)
@@ -130,13 +130,13 @@ struct StageInputRowTests {
     #expect(input.pasteFromRow() == .pasted)
     board.copy("B")
     #expect(input.pasteFromRow() == .pasted)
-    await eventually { sent.all.count == 6 }
+    await eventually { sent.all.count == 4 }
     let a = try #require(ClipboardText("A"))
     let b = try #require(ClipboardText("B"))
     #expect(
       try sent.all == [
-        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
-        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+        .paste(a), .key(KeyCode.v, false),
+        .paste(b), .key(KeyCode.v, false),
       ]
     )
   }
@@ -149,7 +149,7 @@ struct StageInputRowTests {
     board.refused = true
     #expect(input.pasteFromRow() == .missed(.unreadable))
     let a = try #require(ClipboardText("A"))
-    #expect(try sent.all == [.clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+    #expect(try sent.all == [.paste(a), .key(KeyCode.v, false)])
   }
 
   @Test("two hardware ⌘Vs in a row each send the copy their own paste read, never the other's")
@@ -164,13 +164,35 @@ struct StageInputRowTests {
     #expect(input.began(.test(usageV, commandFlag, "v")))
     input.paste()
     #expect(input.ended(.test(usageV, commandFlag, "v")))
-    await eventually { sent.all.count == before + 6 }
+    await eventually { sent.all.count == before + 4 }
     let a = try #require(ClipboardText("A"))
     let b = try #require(ClipboardText("B"))
     #expect(
       try Array(sent.all.dropFirst(before)) == [
-        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
-        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+        .paste(a), .key(KeyCode.v, false, .command),
+        .paste(b), .key(KeyCode.v, false, .command),
+      ]
+    )
+  }
+
+  @Test("the row's Paste reads and sends nothing while a ⌘V held on the keyboard pastes, so every V down comes up")
+  func rowPasteWhileHardwarePasteHeld() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    _ = input.began(.test(leftCommand, commandFlag))
+    let before = sent.all.count
+    #expect(input.began(.test(usageV, commandFlag, "v")))
+    input.paste()
+    await eventually { sent.all.count == before + 1 }
+    board.copy("B")
+    #expect(input.pasteFromRow() == .keyHeld)
+    input.pasteMacCopy()
+    #expect(board.reads == 1)
+    #expect(input.ended(.test(usageV, commandFlag, "v")))
+    await eventually { sent.all.count == before + 2 }
+    let a = try #require(ClipboardText("A"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .paste(a), .key(KeyCode.v, false, .command),
       ]
     )
   }
@@ -197,13 +219,13 @@ struct StageInputRowTests {
     #expect(input.began(.test(usageV, commandFlag, "v")))
     input.paste()
     #expect(input.ended(.test(usageV, commandFlag, "v")))
-    await eventually { sent.all.count == before + 6 }
+    await eventually { sent.all.count == before + 4 }
     let a = try #require(ClipboardText("A"))
     let b = try #require(ClipboardText("B"))
     #expect(
       try Array(sent.all.dropFirst(before)) == [
-        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
-        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .command),
+        .paste(a), .key(KeyCode.v, false, .command),
+        .paste(b), .key(KeyCode.v, false, .command),
       ]
     )
   }

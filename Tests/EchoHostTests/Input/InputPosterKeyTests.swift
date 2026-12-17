@@ -2,6 +2,7 @@ import AppKit
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
+import Synchronization
 import Testing
 
 @testable import EchoHost
@@ -11,9 +12,12 @@ import Testing
 /// test's own.
 @MainActor
 final class InputPosterKeyTests {
-  private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+  private let pasteboardName = NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())")
+  private lazy var pasteboard = NSPasteboard(name: pasteboardName)
   private let clock = ManualClock()
   private let events = Recorder<String>()
+  // The text on the clipboard as each V went down.
+  private let textAtV = Recorder<String?>()
   private let dropping = Recorder<Void>()
   // Whether each drop still went once the test let it go on, as its press would be posted.
   private let stillGoes = Recorder<Bool>()
@@ -64,6 +68,158 @@ final class InputPosterKeyTests {
     _ = await dropped.value
     await working
     #expect(events.all == ["51 down", "51 up"])
+  }
+
+  @Test(
+    "a paste goes on the clipboard and is pasted with ⌘V after the keys queued before it, before those after",
+    .enabled(if: hasDisplay)
+  )
+  func pasteInTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    try post(poster, 52, down: true)
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Unstructured: waits for its turn while the drop ahead of it still holds the queue.
+    let pasting = Task { await poster.paste({ .picture(png) }, while: { true }) }
+    await settle()
+    try post(poster, 53, down: true)
+    await settle()
+    #expect(pasteboard.data(forType: .png) == nil)
+    open.yield()
+    _ = await dropped.value
+    #expect(await pasting.value == nil)
+    await eventually { self.events.all.count == 7 }
+    // ⌘'s own key goes down and up as a change of the modifiers, which reads as no key down.
+    #expect(events.all == ["51 down", "52 down", "55 up", "9 down", "9 up", "55 up", "53 down"])
+    #expect(pasteboard.data(forType: .png) == png)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "pasted text goes on the clipboard and its ⌘V goes in the same turn, before a paste of files queued after it",
+    .enabled(if: hasDisplay)
+  )
+  func pastedTextInOneTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    let text = try #require(ClipboardText("copied there"))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    poster.post(.paste(try #require(PastedText(text, key: key))))
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Unstructured: waits for its turn behind the text, while the drop ahead of both still holds the queue.
+    let pasting = Task { await poster.paste({ .picture(png) }, while: { true }) }
+    await settle()
+    #expect(pasteboard.string(forType: .string) == nil)
+    open.yield()
+    _ = await dropped.value
+    #expect(await pasting.value == nil)
+    await eventually { self.events.all.count == 4 }
+    #expect(events.all == ["51 down", "9 down", "9 down", "9 up"])
+    #expect(textAtV.all == ["copied there", nil])
+    #expect(pasteboard.data(forType: .png) == png)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "a paste while its V is held lets V up first and goes as a press of its own, though another key came up after it",
+    .enabled(if: hasDisplay)
+  )
+  func pasteOverHeldV() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    poster.pace(try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000)))
+    try post(poster, 9, down: true)
+    await eventually { self.events.all.count == 1 }
+    let dropped = try startDrop(poster)
+    await eventually { self.dropping.all.count == 1 }
+    let text = try #require(ClipboardText("copied there"))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    poster.post(.paste(try #require(PastedText(text, key: key))))
+    try post(poster, 0, down: false)
+    clock.advance(by: .milliseconds(225))
+    open.yield()
+    _ = await dropped.value
+    await eventually { self.events.all.count == 4 }
+    #expect(events.all == ["9 down", "9 up", "9 down", "0 up"])
+    poster.finish()
+    await working
+  }
+
+  @Test("a paste that stops going while it is written is left on the clipboard, never pasted", .enabled(if: hasDisplay))
+  func pasteStoppedWhileWritten() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Asked before its turn's work and as it is written; a let go comes as the write ends.
+    let asks = Mutex(0)
+    let goes: @Sendable () -> Bool = {
+      asks.withLock { asks in
+        asks += 1
+        return asks <= 2
+      }
+    }
+    #expect(await poster.paste({ .picture(png) }, while: goes) == .cancelled)
+    #expect(pasteboard.data(forType: .png) == png)
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "the session's paste through the poster says nil once pasted, and cancelled only with no poster",
+    .enabled(if: hasDisplay)
+  )
+  func sessionPasteAnswers() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    #expect(await Posting.pasting(on: poster)({ .picture(png) }, { true }) == nil)
+    #expect(await Posting.pasting(on: nil)({ .picture(png) }, { true }) == .cancelled)
+    poster.finish()
+    await working
+  }
+
+  @Test("a paste that no longer goes at its turn is neither written nor pasted", .enabled(if: hasDisplay))
+  func pasteStopped() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let made = Recorder<Void>()
+    let making: @Sendable () -> ClipboardFiles? = {
+      made.record(())
+      return .picture(Data([1]))
+    }
+    let failure = await poster.paste(making, while: { false })
+    #expect(failure == .cancelled)
+    #expect(made.all.isEmpty)
+    #expect(events.all.isEmpty)
+    poster.lock(true)
+    #expect(await poster.paste({ .picture(Data([1])) }, while: { true }) == .cancelled)
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "a point is found on the display shown once what was queued before it went, not the one shown while it waits",
+    .enabled(if: hasDisplay)
+  )
+  func pointInTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    // A display that isn't there, which has no place on it, shown after the one the drop holds the queue on.
+    poster.show(UInt32.max)
+    // Unstructured: waits for the point while the drop ahead of it still holds the queue.
+    let found = Task { await poster.point(x: 0, y: 0) }
+    open.yield()
+    _ = await dropped.value
+    #expect(await found.value == nil)
+    poster.finish()
+    await working
   }
 
   @Test(
@@ -164,6 +320,8 @@ final class InputPosterKeyTests {
 
   private func poster() throws -> InputPoster {
     let events = events
+    let textAtV = textAtV
+    let name = pasteboardName
     let dropping = dropping
     let stillGoes = stillGoes
     let opened = opened
@@ -181,7 +339,14 @@ final class InputPosterKeyTests {
         return .notPosted
       },
       clock: clock,
-      send: { events.record(Self.described($0)) }
+      send: { event in
+        let described = Self.described(event)
+        if described == "9 down" {
+          let board = NSPasteboard(name: name)
+          textAtV.record(board.string(forType: .string))
+        }
+        events.record(described)
+      }
     )
     return try #require(poster)
   }

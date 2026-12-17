@@ -8,7 +8,7 @@ extension ViewerWordsTests {
   func onADevice() {
     let said: [(PasteMiss, String)] = [
       (.nothing, "Nothing copied on this iPad to paste."),
-      (.notText, "The copy on this iPad isn't text, so Echo doesn't send it."),
+      (.notText, "Echo can't send this kind of copy from this iPad."),
       (.marked, "Its app marked the copy on this iPad private, so Echo doesn't send it."),
       (.several, "The copy on this iPad holds several things. Copy one at a time."),
       (.unreadable, "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo."),

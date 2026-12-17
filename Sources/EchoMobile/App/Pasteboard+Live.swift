@@ -33,9 +33,10 @@
     ) -> Pasteboard {
       Pasteboard(
         changeCount: { board().changeCount },
+        // Any of its items marked: a copy of several holds a marker on the item it marks, not on the first alone.
         isPrivate: {
           board()
-            .contains(pasteboardTypes: ClipboardMarkers.privateCopy)
+            .contains(pasteboardTypes: ClipboardMarkers.privateCopy, inItemSet: nil)
         },
         hasText: { board().hasStrings },
         items: { board().numberOfItems },
@@ -51,8 +52,26 @@
           pasteboard.setItems([[UTType.png.identifier: png]], options: writing)
           return pasteboard.changeCount != count
         },
-        writable: writable
+        writable: writable,
+        types: {
+          board()
+            .types(forItemSet: nil) ?? []
+        },
+        picture: { picture(on: board()) },
+        handed: {
+          board().itemProviders
+            .map(HandedItem.live)
+        }
       )
+    }
+
+    // The picture on a pasteboard as PNG: as it was copied when it is one; else made from the picture on it.
+    @MainActor private static func picture(on board: UIPasteboard) -> Data? {
+      if let png = board.data(forPasteboardType: UTType.png.identifier) {
+        return png
+      }
+      return board.image?
+        .pngData()
     }
   }
 #endif

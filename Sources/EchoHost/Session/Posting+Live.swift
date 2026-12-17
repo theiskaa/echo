@@ -63,7 +63,7 @@ extension Posting {
       drop: { files, point in await poster?.drop(files, at: point) ?? false },
       copied: { await clipboard.copied(asking: false, files: true) },
       again: { await clipboard.again() },
-      copy: { pasted, goes in await clipboard.write(pasted, while: goes) },
+      paste: pasting(on: poster),
       drags: drags,
       locks: locks,
       pointerShape: { await PointerShapes.current() },
@@ -74,6 +74,7 @@ extension Posting {
       },
       follow: { display, asking in await focus.follow(display.map(CGDisplayBounds), asking: asking) },
       look: { await focus.look($0) },
+      settled: { await poster?.settled() },
       focuses: focuses,
       refusals: refusals,
       pressed: { poster?.pressed },
@@ -97,5 +98,18 @@ extension Posting {
         exit.finish()
       }
     )
+  }
+
+  /// Pastes on `poster` as ``paste`` says, its answer kept as it is: nil once pasted. With no poster nothing goes.
+  ///
+  /// - Parameter poster: The poster, if macOS gave an event source.
+  /// - Returns: The paste.
+  static func pasting(on poster: InputPoster?) -> Paste {
+    { pasted, goes in
+      guard let poster else {
+        return .cancelled
+      }
+      return await poster.paste(pasted, while: goes)
+    }
   }
 }

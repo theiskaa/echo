@@ -228,7 +228,7 @@ actor Offers {
       )
     }
     await ended(offered, end, since: stops, sent: sent)
-    return end == .cut ? (offered, offer) : nil
+    return end.mayBeTakenUp ? (offered, offer) : nil
   }
 
   // What stands, walked: a copy as it was, a drag now; nil for a drag that can't all be looked at, or is more than a
@@ -289,7 +289,7 @@ actor Offers {
       )
     }
     await ended(offered, end, since: stops, sent: sent)
-    await keeper.end(ticket, keeping: end == .cut ? (offered, resume.offer) : nil)
+    await keeper.end(ticket, keeping: end.mayBeTakenUp ? (offered, resume.offer) : nil)
   }
 
   // What became of a fetch: landed, the banner names the files that went; a copy stopped here as the screen locked or

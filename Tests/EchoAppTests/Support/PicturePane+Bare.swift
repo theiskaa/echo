@@ -15,6 +15,6 @@ extension PicturePane {
     leftOut: HiddenWindows = HiddenWindows(),
     events: PaneEvents = .none
   ) -> PicturePane {
-    PicturePane(preferences: preferences, leftOut: leftOut, events: events, window: .none)
+    PicturePane(preferences: preferences, leftOut: leftOut, events: events, window: .none, heldFlags: { [] })
   }
 }

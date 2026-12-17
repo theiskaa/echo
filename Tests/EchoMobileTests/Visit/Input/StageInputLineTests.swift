@@ -147,7 +147,13 @@ struct StageInputLineTests {
     input.line = false
     input.paste()
     let messages = sent()
-    #expect(messages.contains(.clipboard(try #require(ClipboardText("hello")))))
+    let pasted = messages.contains { message in
+      guard case .paste(let paste) = message else {
+        return false
+      }
+      return paste.text.text == "hello"
+    }
+    #expect(pasted)
   }
 
   @Test("the row's Delete, Space and Return write a waiting line, and none of them reaches the Mac")

@@ -313,6 +313,9 @@ extension Visit {
     if let ask = heard.ask {
       show(ask)
     }
+    if state.knowsShownDisplay {
+      files?.transfers.displayKnown()
+    }
     let name = state.macs(front.facts()).name
     if heard.clipboardUnread {
       showNote(ViewerWords.clipboardNotAllowed(name))

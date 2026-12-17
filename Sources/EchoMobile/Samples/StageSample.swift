@@ -249,6 +249,7 @@
       case .key: "a key"
       case .text: "typed text"
       case .clipboard: "a copy"
+      case .paste: "a paste"
       case .systemAction(let request): "the system action \(request.action)"
       case .letGo: "a let go"
       case .frameAck, .draggedOut: "a message"

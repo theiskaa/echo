@@ -39,7 +39,13 @@ final class AppContainer {
     let presence = Presence(from: .at(locked: LockWatch.isLocked, onConsole: LockWatch.isOnConsole))
     self.presence = presence
     let preferences = preferences
-    let pane = PicturePane(preferences: preferences, leftOut: hidden, events: .telling(visit), window: window)
+    let pane = PicturePane(
+      preferences: preferences,
+      leftOut: hidden,
+      events: .telling(visit),
+      window: window,
+      heldFlags: PaneInput.heldHere
+    )
     self.pane = pane
     echo = EchoController(
       thisMac: Result { () throws(LinkError) in try ThisMac(configuration) },

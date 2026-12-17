@@ -141,6 +141,7 @@ extension VisitState {
     // it (``DisplaySwitch``), after whatever of the switch before already went out.
     if let watching = watched, pendingSwitch != nil || watching.stream?.display != chosen.id {
       switchDisplay(to: chosen.id)
+      displaySwitches += 1
     }
     chosenDisplay = chosen.id
     requested = chosen.id

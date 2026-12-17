@@ -93,6 +93,29 @@ struct HostSessionInputTests {
     _ = await session
   }
 
+  @Test("a paste that waited out a stall leaves its text on the clipboard there, but its ⌘V isn't posted")
+  func stalledPaste() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    let now = HostTime.now()
+    let fresh = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+      .stamped(now)
+    let text = try #require(ClipboardText("copied here"))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    let late = InputMessage.paste(try #require(PastedText(text, key: key)))
+      .stamped(now &- 5_000_000_000)
+    let pasted = InputMessage.paste(try #require(PastedText(text, key: key)))
+      .stamped(now)
+    for message in [fresh, late, pasted] {
+      try await viewer.input.send(message)
+    }
+    await eventually { hands.posted.withLock { $0.count } == 3 }
+    #expect(hands.posted.withLock { $0 } == [fresh, .clipboard(text), pasted])
+    close()
+    _ = await session
+  }
+
   @Test("without leave to control this Mac, input is dropped and the viewer is told once")
   func notAllowed() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

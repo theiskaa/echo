@@ -10,13 +10,16 @@ extension ClipboardSeam {
   static func live(_ clipboard: Clipboard = Clipboard(skipsCurrent: false)) -> ClipboardSeam {
     ClipboardSeam(
       copiedForPaste: {
-        let copy = clipboard.copied(asking: true, files: true)
+        guard let copy = clipboard.copied(asking: true, files: true) else {
+          return nil
+        }
         // The paste pastes nothing, which the person hears, as for any paste that can't be made; the note over the
         // picture says why.
         if case .unusable = copy {
           NSSound.beep()
         }
-        return copy
+        // By the look that read it, which a paste that never got there gives back.
+        return PasteCopy(copy, number: clipboard.lastLook ?? 0)
       },
       copiedText: {
         guard case .text(let text) = clipboard.copied(asking: false, files: false) else {
@@ -24,7 +27,7 @@ extension ClipboardSeam {
         }
         return text
       },
-      again: { clipboard.again() },
+      again: { clipboard.again($0) },
       writeText: { clipboard.write($0) },
       writeFiles: { clipboard.write($0) },
       count: { clipboard.count }

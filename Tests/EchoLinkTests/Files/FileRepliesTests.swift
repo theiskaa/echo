@@ -164,9 +164,9 @@ struct FileRepliesTests {
   }
 
   @Test(
-    "after done, the end, a failed read or a malformed reply cuts the transfer, and an odd message fails it unsaid",
+    "after done, the end, a failed read or a malformed reply leave it unanswered, and an odd message fails it unsaid",
     arguments: [
-      (Reply.ended, FileEnd.cut), (.failed, .cut), (.malformed, .cut),
+      (Reply.ended, FileEnd.unanswered), (.failed, .unanswered), (.malformed, .unanswered),
       (.message(.accept), .failed(.badEntry)), (.message(.done), .failed(.badEntry)),
     ]
   )

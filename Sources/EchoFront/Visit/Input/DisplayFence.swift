@@ -1,32 +1,35 @@
 import EchoWire
 
 /// What waits while another of the Mac's displays is asked for and the Mac hasn't yet said it shows it: input that
-/// lands at a place, the pointer's moves, a button going down and a scroll, would land on whichever display the Mac
-/// posts to by then, at a place the person saw on another, so none of it goes. Keys and text go as ever, and so does
-/// what ends something begun before: a button's release and a scroll's end. A button whose press waited never comes
-/// up, as it never went down, nor is it held in the pointer's moves after; a scroll or a coast whose beginning waited
-/// never steps or ends, as it never began. Pure.
-nonisolated struct DisplayFence: Equatable {
+/// lands at a place, the pointer's moves, a button going down, a scroll and Look Up, would land on whichever display
+/// the Mac posts to by then, at a place the person saw on another, so none of it goes. Keys and text go as ever, and
+/// so does what ends something begun before: a button's release and a scroll's end. A button whose press waited never
+/// comes up, as it never went down, nor is it held in the pointer's moves after; a scroll or a coast whose beginning
+/// waited never steps or ends, as it never began. Pure.
+package nonisolated struct DisplayFence: Equatable {
   /// Whether a display asked for isn't yet shown.
-  private(set) var awaits = false
+  package private(set) var awaits = false
   // The buttons whose press waited, whose release goes nowhere.
   private var heldBack: Set<UInt8> = []
   // Whether the fingers' scroll and the coast after it began on the Mac and haven't ended there.
   private var scrolling = false
   private var coasting = false
 
+  /// Nothing awaited, held back or open.
+  package init() {}
+
   /// Another display is asked for: what lands at a place waits until it shows.
-  mutating func awaitDisplay() {
+  package mutating func awaitDisplay() {
     awaits = true
   }
 
   /// The Mac shows the display asked for.
-  mutating func displayShown() {
+  package mutating func displayShown() {
     awaits = false
   }
 
   /// Everything held goes up: no press waits any longer, and no scroll or coast is open.
-  mutating func letGo() {
+  package mutating func letGo() {
     heldBack = []
     scrolling = false
     coasting = false
@@ -36,7 +39,7 @@ nonisolated struct DisplayFence: Equatable {
   ///
   /// - Parameter message: The message.
   /// - Returns: It, without the buttons whose press waited; nil when none of it goes.
-  mutating func admit(_ message: InputMessage) -> InputMessage? {
+  package mutating func admit(_ message: InputMessage) -> InputMessage? {
     switch message {
     case .pointer(let pointer):
       return awaits ? nil : .pointer(withoutHeldBack(pointer))
@@ -49,6 +52,8 @@ nonisolated struct DisplayFence: Equatable {
       return heldBack.remove(click.button) == nil ? message : nil
     case .scroll(let scroll):
       return admits(scroll) ? message : nil
+    case .systemAction(let request) where request.action == .lookUp:
+      return awaits ? nil : message
     case .letGo:
       letGo()
       return message

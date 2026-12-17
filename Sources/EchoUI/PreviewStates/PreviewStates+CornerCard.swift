@@ -29,8 +29,8 @@
       detail: "report.pdf couldn't go there. Move it to keep it: it goes in a week.",
       mark: .problem
     )
-    static let copiedThere = CornerCardState(line: "Copied to Studio. Press ⌘V there to paste.", mark: .done)
-    static let pasteSendingLate = CornerCardState(
+    static let pastedThere = CornerCardState(line: "Pasted on Studio.", mark: .done)
+    static let pasteSending = CornerCardState(
       line: "Sending Picture.png to Studio…",
       progress: 0.55,
       percent: "55%",

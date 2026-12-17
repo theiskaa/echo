@@ -8,10 +8,11 @@ import SwiftUI
 import os
 
 /// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
-/// person's choices, with this device's clipboard and its folders for brought files, which Share… hands on. The
-/// control shortcut and the remaps are read afresh each time. As the scene moves between phases it does as
-/// ``SceneRule`` says. Nothing watches the device's heat, power and network through a pause, the background or with no
-/// visit, and the heat step held cools by that time at the next reading (``HeatSteps``).
+/// person's choices, with this device's clipboard and its folders for brought files, which Share… hands on, and for
+/// what other apps drop on the picture. The control shortcut and the remaps are read afresh each time. As the scene
+/// moves between phases it does as ``SceneRule`` says. Nothing watches the device's heat, power and network through a
+/// pause, the background or with no visit, and the heat step held cools by that time at the next reading
+/// (``HeatSteps``).
 @Observable
 final class StageController {
   // What Instruments calls the interval from a visit beginning to its first picture.
@@ -80,7 +81,8 @@ final class StageController {
     heardTailnet: @escaping () -> Void = {}
   ) {
     let clock = seams.clock
-    let clipboard = MobileClipboard(seams.pasteboard)
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    let clipboard = MobileClipboard(seams.pasteboard, copies: seams.copies, pause: pause)
     let pane = StagePane(
       clipboard: clipboard,
       choice: { preferences.keyboard },
@@ -197,7 +199,15 @@ final class StageController {
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
       focusWanted: { [weak visit] in visit?.wantFocus($0) },
-      noPicture: { [weak visit] in visit?.pictureNeverDrew() }
+      noPicture: { [weak visit] in visit?.pictureNeverDrew() },
+      dragging: { [weak visit] over in
+        let files = visit?.files
+        return files?.drag(over: over) ?? false
+      },
+      dropped: { [weak visit, copies = seams.copies] x, y, items in
+        let files = visit?.files
+        files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
+      }
     )
     follow { [weak self] in
       self?.visit.shown
@@ -411,7 +421,7 @@ final class StageController {
     case .missed(let miss):
       showPasteMissed(miss, rowSeen: true)
       return
-    case .watching:
+    case .watching, .keyHeld:
       return
     case .pasted:
       if pane.rowTip?.action == .pasteMacCopy {

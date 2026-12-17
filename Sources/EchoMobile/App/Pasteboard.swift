@@ -1,7 +1,7 @@
 import Foundation
 
-/// The system's clipboard as Echo reads and writes text and pictures on it: a seam, the general pasteboard on iOS, and
-/// a test's own elsewhere.
+/// The system's clipboard as Echo reads and writes text and pictures on it, and reads files: a seam, the general
+/// pasteboard on iOS, and a test's own elsewhere.
 nonisolated struct Pasteboard: Sendable {
   /// Its change count, which a copy changes, read without asking.
   var changeCount: @MainActor @Sendable () -> Int
@@ -23,4 +23,12 @@ nonisolated struct Pasteboard: Sendable {
   /// Whether Echo may write it now: while one of its scenes is on screen, beside another app or not, and the device's
   /// data is open; always, unless said.
   var writable: @MainActor @Sendable () -> Bool = { true }
+  /// The types of each item of the copy on it, best first, read without asking; none unless said.
+  var types: @MainActor @Sendable () -> [[String]] = { [] }
+  /// The picture on it as PNG bytes, if any: reading asks the person, unless it is read inside their own paste; none
+  /// unless said.
+  var picture: @MainActor @Sendable () -> Data? = { nil }
+  /// The items of the copy on it, whose files can be copied: reading asks the person, unless it is read inside their
+  /// own paste; none unless said.
+  var handed: @MainActor @Sendable () -> [HandedItem] = { [] }
 }

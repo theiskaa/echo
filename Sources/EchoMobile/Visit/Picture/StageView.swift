@@ -185,6 +185,7 @@
       addScrolls()
       addFingers()
       addPencil()
+      addDrops()
       gestures.beside = { [weak self] in
         self?.onPicture($0) == false
       }

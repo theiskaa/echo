@@ -208,6 +208,42 @@ struct VisitStateTests {
     #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: true, actualSize: false))
   }
 
+  @Test("a chosen display gone after a reconnect no longer takes what was aimed at it, and the one shown instead does")
+  func aimedAtFallback() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: second.id)
+    _ = state.connected(watching(second))
+    let atSecond = DisplayPlace(display: second.id, switches: state.displaySwitches)
+    #expect(state.stillAimed(at: atSecond))
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    state.retry(from: watching(second))
+    state.startSession()
+    _ = state.connected(unplugged)
+    #expect(!state.stillAimed(at: atSecond))
+    #expect(state.stillAimed(at: DisplayPlace(display: first.id, switches: state.displaySwitches)))
+  }
+
+  @Test("a new session knows its display only once the Mac started its picture, and a drop waits till then")
+  func displayKnownOnlyOnceStarted() {
+    var state = VisitState()
+    var started = watching(first)
+    started.stream = StreamStarted(generation: 1, display: first.id, width: 64, height: 64)
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(started)
+    #expect(state.knowsShownDisplay)
+    state.retry(from: started)
+    #expect(!state.knowsShownDisplay)
+    state.startSession()
+    _ = state.connected(watching())
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(watching(first))
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(started)
+    #expect(state.knowsShownDisplay)
+  }
+
   @Test("a display asked for that goes before it is shown gives way to the one the session goes on showing")
   func askedDisplayGoneBeforeShown() {
     var state = VisitState()

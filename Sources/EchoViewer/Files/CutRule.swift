@@ -4,7 +4,8 @@ import EchoWire
 /// What becomes of a transfer once its stream ended. One the other Mac took and the link cut is kept, to be taken up on
 /// the next session, or at once on the same one if it still stands, but only once there, so a Mac that keeps ending
 /// streams can't make this one loop; one the other Mac no longer holds, or that met no answer, goes again from the
-/// start; one the session ended before the other Mac took it waits and goes from the start then. A paste isn't
+/// start; one the session ended before the other Mac took it waits and goes from the start then; one the other Mac
+/// never answered once it had all of it is taken up as one the link cut, to be told where it stands. A paste isn't
 /// resumable: one landing late could overwrite a newer copy on the other Mac.
 enum CutRule {
   /// What to do with the transfer.
@@ -31,7 +32,7 @@ enum CutRule {
     guard resumable else {
       return .end(end == .cut ? .dropped : end)
     }
-    switch end {
+    switch end == .unanswered ? .cut : end {
     case .cut where sessionEnding:
       return .keep(resuming: true)
     case .cut:
@@ -42,7 +43,7 @@ enum CutRule {
       return sessionEnding ? .keep(resuming: false) : .sendAgain
     case .dropped where sessionEnding, .notOpened where sessionEnding:
       return .keep(resuming: resuming)
-    case .landed, .refused, .failed, .dropped, .notOpened:
+    case .landed, .refused, .failed, .dropped, .notOpened, .displayChanged, .unanswered:
       return .end(end)
     }
   }

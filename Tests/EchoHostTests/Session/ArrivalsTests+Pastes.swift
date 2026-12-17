@@ -30,6 +30,56 @@ extension ArrivalsTests {
     #expect(heard.all == ["report.pdf 1"])
   }
 
+  @Test("a paste let go of while it waits its turn is never pasted, nothing of it is kept, and the viewer hears so")
+  func pasteLetGoSince() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    hands.pastesHeld.withLock { $0.on = true }
+    let viewer = Mutex<Link?>(nil)
+    // Unstructured: lets go on the input lane while the paste waits for its turn behind the input before it.
+    let lettingGo = Task {
+      await eventually { hands.waitingPastes == 1 }
+      let link = viewer.withLock { $0 }
+      try? await link?.input.send(.letGo(LetGo()))
+      await eventually { hands.posted.withLock { $0.contains(.letGo(LetGo())) } }
+      hands.letPastes()
+    }
+    let end = try await drop(
+      ["/d/report.pdf"],
+      from: Self.tree().source,
+      as: .pastedFiles,
+      hands: hands,
+      landing: landing,
+      before: { link in viewer.withLock { $0 = link } }
+    )
+    await lettingGo.value
+    #expect(end == .failed(.cancelled))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(landing.kept.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste is never pasted once the screen locked since its offer, even before the session hears of the lock")
+  func pasteLockedSince() async throws {
+    let hands = FakeHands()
+    hands.pastesHeld.withLock { $0.on = true }
+    // Unstructured: the screen locks and unlocks as posting knows it, while the paste waits for its turn.
+    let locking = Task {
+      await eventually { hands.waitingPastes == 1 }
+      hands.lockState.withLock { $0.locks += 1 }
+      hands.letPastes()
+    }
+    let end = try await drop(
+      ["/d/report.pdf"],
+      from: Self.tree().source,
+      as: .pastedFiles,
+      hands: hands,
+      landing: FakeLanding()
+    )
+    await locking.value
+    #expect(end == .failed(.cancelled))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
   @Test("a pasted picture goes onto the clipboard from memory: nothing is written, and the banner stays as it was")
   func pastedPicture() async throws {
     let hands = FakeHands()

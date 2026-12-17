@@ -80,7 +80,6 @@ extension ViewerAndSharedMacTests {
       drop: { _, _ in false },
       copied: { copies.withLock { $0.popLast() } },
       again: {},
-      copy: { _, _ in false },
       drags: .still,
       locks: locks,
       finish: { report.finish() }

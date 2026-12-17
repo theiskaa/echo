@@ -20,6 +20,15 @@ struct StagePointerTests {
     #expect(second.last == (try click(down: true, count: 2, half, half)))
   }
 
+  @Test("files let go on the picture land where a press there would, and nowhere when let go beside it")
+  func dropPlace() {
+    let place = StagePointer.place(middle, in: picture)
+    #expect(place?.x == half)
+    #expect(place?.y == half)
+    #expect(StagePointer.place(CGPoint(x: -10, y: 10), in: picture) == nil)
+    #expect(StagePointer.place(CGPoint(x: 500, y: 600), in: picture) == nil)
+  }
+
   @Test("a press outside the picture sends nothing, nor does its release; a press inside is released even outside it")
   func outsideAndRelease() throws {
     var pointer = StagePointer()

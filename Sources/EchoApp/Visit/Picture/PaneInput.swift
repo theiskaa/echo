@@ -76,7 +76,8 @@ final class PaneInput {
   ///   - controlChanged: Called as control starts or stops reaching the other Mac.
   ///   - clock: What held keys' repeats are timed on.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on.
-  ///   - heldFlags: The modifier flags held on this Mac now, with their device-dependent bits.
+  ///   - heldFlags: The modifier flags held on this Mac now, with their device-dependent bits: ``heldHere()`` in the
+  ///     app; a test gives its own, so the keyboard of the Mac it runs on never reaches it.
   init(
     picture: PictureView,
     preferences: Preferences,
@@ -85,9 +86,7 @@ final class PaneInput {
     controlChanged: @escaping () -> Void,
     clock: any Clock<Duration> = ContinuousClock(),
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
-    heldFlags: @escaping () -> NSEvent.ModifierFlags = {
-      NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.combinedSessionState).rawValue))
-    }
+    heldFlags: @escaping () -> NSEvent.ModifierFlags
   ) {
     self.catchesKeys = catchesKeys
     self.heldFlags = heldFlags
@@ -106,6 +105,13 @@ final class PaneInput {
     picture.onLift = { [weak self] in
       self?.repeater.lifted($0)
     }
+  }
+
+  /// The modifier flags held on this Mac's keyboard now, with their device-dependent bits.
+  ///
+  /// - Returns: The flags.
+  static func heldHere() -> NSEvent.ModifierFlags {
+    NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.combinedSessionState).rawValue))
   }
 
   /// Whether a held key repeats now, on the clock its repeats are timed on.

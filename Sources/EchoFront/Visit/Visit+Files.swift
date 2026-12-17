@@ -19,6 +19,8 @@ extension Visit {
     }
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      place: { [weak self] in self?.state.place },
+      aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
       bringing: bringing,
       clock: clock,
       input: { transfers, fetches in makeInput(pasting: transfers, lettingGo: fetches) },
@@ -37,7 +39,8 @@ extension Visit {
     let made = state.beginInput()
     return VisitInput(
       clipboard: front.clipboard(),
-      pasting: { await VisitFiles.paste($0, on: transfers) },
+      pasting: { VisitFiles.paste($0, on: transfers) },
+      dropPastes: { transfers.dropPastes() },
       missed: { [weak self] miss in
         guard let self, self.state.sends(input: made) else {
           return
@@ -45,7 +48,6 @@ extension Visit {
         let macs = self.state.macs(self.front.facts())
         self.say(ViewerWords.pasteMissed(miss, here: macs.here, mac: macs.name))
       },
-      held: front.surface.held,
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {
           return

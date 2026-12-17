@@ -180,4 +180,38 @@ struct VisitDropTests {
     #expect(visit.shown?.chrome.transfer.map { $0.line != getting } == true)
     visit.disconnect()
   }
+
+  @Test(
+    "promised files handed over once another display came on screen are let go, and the card says to drop them again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func promisedRefusedOnAnotherDisplay() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    let displays = [1, 2].map { id in
+      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+    }
+    try await mac.control.send(.displays(Displays(firstOf: displays)))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    let files = try #require(visit.files)
+    let hand = dropPromised(on: files)
+    await eventually { visit.shown?.chrome.transfer != nil }
+    visit.send(.showDisplay(2))
+    #expect(!files.drag(over: true))
+    let file = try handedOver()
+    hand.yield(file)
+    await eventually { !exists(file.folder) }
+    #expect(!exists(file.folder))
+    let why = ViewerWords.displayChanged("Notes.txt")
+    await eventually { visit.shown?.chrome.transfer?.line == why }
+    #expect(visit.shown?.chrome.transfer?.line == why)
+    visit.disconnect()
+  }
 }
