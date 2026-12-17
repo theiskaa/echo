@@ -248,6 +248,17 @@ struct StageInputTests {
     #expect(sent.all.count == before)
   }
 
+  @Test("a modifier pressed while something covers the picture never goes down on the Mac once it is uncovered")
+  func coveredModifierStaysHere() throws {
+    let (input, sent) = made()
+    input.show(.controlling)
+    input.cover(true)
+    _ = input.began(.test(leftCommand, command))
+    input.cover(false)
+    #expect(input.controlling)
+    #expect(try !sent.all.contains(commandDown()))
+  }
+
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
   private let leftCommand = 0xE3
   private let command = 1 << 20

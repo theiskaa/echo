@@ -54,16 +54,31 @@ nonisolated struct ModifierKeys: Equatable {
     return down || modifiers.contains(modifier) ? flags.union(modifier) : flags.subtracting(modifier)
   }
 
-  /// The key a modifier key's press counts as: itself, or, while its modifier is only taken as held from a press's
-  /// flags, the key taken as held for it, so its up lets that one go and its down goes no second time.
+  /// The key a modifier key's press counts as, while its modifier is only taken as held from a press's flags: an up of
+  /// a key not held counts as the key taken as held for it, so it lets that one go; a down of the key taken as held
+  /// counts as the other key of its pair, the one held all along, which goes down now, so each key's own up lets its
+  /// own go. Any other press is itself, a fresh down of the other key among them.
   ///
-  /// - Parameter code: The key's code.
+  /// - Parameters:
+  ///   - code: The key's code.
+  ///   - down: Whether it went down.
   /// - Returns: The key it counts as.
-  func counted(_ code: UInt16) -> UInt16 {
-    guard !held.contains(code), let modifier = ModifierSides.modifier(code) else {
+  mutating func counted(_ code: UInt16, down: Bool) -> UInt16 {
+    guard let modifier = ModifierSides.modifier(code) else {
       return code
     }
-    return assumed.first { ModifierSides.modifier($0) == modifier } ?? code
+    guard down else {
+      guard !held.contains(code) else {
+        return code
+      }
+      return assumed.first { ModifierSides.modifier($0) == modifier } ?? code
+    }
+    let other = ModifierSides.sides.first { $0.value == modifier && $0.key != code }?.key
+    guard assumed.contains(code), let other, !held.contains(other) else {
+      return code
+    }
+    assumed.remove(code)
+    return other
   }
 
   /// Takes each modifier a press's flags hold that no key held here does as held, by its left key: one held down while

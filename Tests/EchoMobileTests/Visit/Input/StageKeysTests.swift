@@ -85,6 +85,24 @@ struct StageKeysTests {
     #expect(!sent.all.contains { if case .key(let key) = $0 { key.code == KeyCode.k } else { false } })
   }
 
+  @Test("a hardware ⌃⌘K opens the palette over a shortcut matched with the row's latched ⇧, and ⌘K reaches the Mac")
+  func hardwarePaletteBeforeALatchedShortcut() throws {
+    let shortcut = ControlShortcut(keyCode: KeyCode.k, character: "k", modifiers: [.shift, .control, .command])
+    let keys = StageKeys(choice: { KeyboardChoice(shortcut: shortcut) }, clock: ManualClock())
+    let sent = Recorder<InputMessage>()
+    keys.start(input(sent))
+    keys.row { $0.press(.shift, at: .zero, held: $1) }
+    keys.row { $0.lift(.shift, at: .milliseconds(100), held: $1) }
+    #expect(keys.began(.test(k, control | command, "k")) == .palette)
+    #expect(keys.ended(.test(k, control | command, "k")) == .handled)
+    let plain = StageKeys(choice: { KeyboardChoice(shortcut: shortcut) }, clock: ManualClock())
+    let typed = Recorder<InputMessage>()
+    plain.start(input(typed))
+    #expect(plain.began(.test(k, command, "k")) == .handled)
+    #expect(plain.ended(.test(k, command, "k")) == .handled)
+    #expect(try typed.all == [key(KeyCode.k, down: true, .command), key(KeyCode.k, down: false, .command)])
+  }
+
   @Test("a ⌘ held while the keys went elsewhere goes down on the Mac with the next key, and comes up with its own up")
   func modifierHeldAcrossACover() throws {
     let (keys, sent) = stage()
@@ -118,6 +136,65 @@ struct StageKeysTests {
     _ = keys.ended(.test(rightCommand, 0))
     #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
     #expect(keys.heldModifiers.isEmpty)
+  }
+
+  @Test("a ⌘ held while the keys went elsewhere goes down on the Mac with a modifier's press too, so its up lets it go")
+  func modifierHeldAcrossACoverThenAModifier() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    keys.stop()
+    keys.forgetHeld()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftShift, shift | command))
+    _ = keys.ended(.test(leftShift, shift | command))
+    _ = keys.ended(.test(leftCommand, command))
+    #expect(commandsDown(sent.all).isEmpty)
+    #expect(lastModifiers(sent.all)?.contains(.command) == false)
+  }
+
+  @Test("both ⌘ keys held, the one taken as held across a cover and the other pressed after, keep ⌘ till both are up")
+  func bothSidesOfAnAssumedModifier() throws {
+    for (first, second) in [(leftCommand, rightCommand), (rightCommand, leftCommand)] {
+      let (keys, sent) = stage()
+      keys.start(input(sent))
+      _ = keys.began(.test(first, command))
+      keys.stop()
+      keys.forgetHeld()
+      keys.start(input(sent))
+      _ = keys.began(.test(a, command, "a"))
+      _ = keys.ended(.test(a, command, "a"))
+      _ = keys.began(.test(second, command))
+      _ = keys.ended(.test(first, command))
+      #expect(!commandsDown(sent.all).isEmpty, "first: \(first)")
+      _ = keys.ended(.test(second, command))
+      #expect(commandsDown(sent.all).isEmpty, "first: \(first)")
+      #expect(lastModifiers(sent.all)?.contains(.command) == false, "first: \(first)")
+    }
+  }
+
+  // The ⌘ keys down on the Mac after what was sent to it.
+  private func commandsDown(_ messages: [InputMessage]) -> Set<UInt16> {
+    messages.reduce(into: Set<UInt16>()) { down, message in
+      guard case .key(let key) = message, key.code == KeyCode.leftCommand || key.code == KeyCode.rightCommand else {
+        return
+      }
+      if key.down {
+        down.insert(key.code)
+      } else {
+        down.remove(key.code)
+      }
+    }
+  }
+
+  // The modifiers the last key sent went with, which the Mac's next click takes.
+  private func lastModifiers(_ messages: [InputMessage]) -> Modifiers? {
+    messages.reversed()
+      .lazy
+      .compactMap { message -> Modifiers? in
+        if case .key(let key) = message { key.modifiers } else { nil }
+      }
+      .first
   }
 
   @Test("while watching ⌃⌘K goes on to the system, where the menu's ⌘K opens the palette")

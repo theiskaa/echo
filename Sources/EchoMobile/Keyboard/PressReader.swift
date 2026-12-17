@@ -48,7 +48,7 @@ nonisolated struct PressReader: Equatable {
     }
     let flags = ModifierKeys.modifiers(press.flags)
     if KeyCode.isModifier(code) {
-      let code = keys.counted(code)
+      let code = keys.counted(code, down: down)
       let modifiers = keys.note(code, down: down, flags: flags)
       return Read(code: code, modifiers: modifiers, isModifier: true, character: "")
     }
@@ -73,7 +73,7 @@ nonisolated struct PressReader: Equatable {
     )
   }
 
-  /// Once the modifier keys held stopped being known, the first key's press tells them: each modifier it goes with
+  /// Once the modifier keys held stopped being known, the first key's press tells them, a modifier key's too: each modifier it goes with
   /// that no modifier key held here holds was held down while the keys went elsewhere, and its left key stands for it
   /// until either of its keys comes up (``ModifierKeys/assume(_:)``).
   ///
