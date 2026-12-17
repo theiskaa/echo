@@ -380,7 +380,8 @@ final class MobileController {
         padPlaces: preferences.padPlaces,
         rowCards: KeyRowCapPresenter.cards(
           preferences.keyRow,
-          hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
+          hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false,
+          here: kind.here
         ),
         picks: preferences.pointing
       )
@@ -1353,7 +1354,8 @@ final class MobileController {
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
       hardwareKeyboard: pane.input.hardwareKeyboard,
-      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret
+      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret,
+      here: kind.here
     )
   }
 

@@ -762,6 +762,38 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "an iPhone's keys row has Actions right before the arrows, which opens the palette and holds the picture's input",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func actionsKeyOpensPalette() async throws {
+    let (controller, close) = try await controlling(kind: .iPhone)
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    let right = try #require(controller.state.keys?.right)
+    let arrows = try #require(right.firstIndex(of: .arrows))
+    #expect(arrows > right.startIndex)
+    #expect(right[arrows - 1] == .palette)
+    #expect(controller.state.keys?.cap(for: .palette)?.name == "Actions")
+    controller.send(.keys(.press(.palette)))
+    #expect(controller.state.palette == nil)
+    #expect(input.controlling)
+    controller.send(.keys(.lift(.palette)))
+    #expect(controller.state.palette?.typing == false)
+    #expect(!input.controlling)
+    #expect(!input.takesKeys)
+    controller.send(.palette(.close))
+    controller.send(.palette(.dismissed))
+    #expect(input.controlling)
+  }
+
+  @Test("an iPad's keys row has no Actions key", .enabled(if: Frame.pictureDecodes))
+  func noActionsKeyOnIPad() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    #expect(controller.state.keys?.right.contains(.palette) == false)
+  }
+
+  @Test(
     "Send Files… in the palette brings up the Files picker only once the palette has gone",
     .enabled(if: Frame.pictureDecodes)
   )

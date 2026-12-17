@@ -9,7 +9,8 @@ import SwiftUI
 /// (``KeyRowTouch``), so a finger that scrolls them presses nothing. More swaps the middle's keys for the shortcut keys
 /// in their cells, and back, More and the tools staying where they stand; lines that scroll keep each page's place,
 /// and only lines with a key of the page showing are scrolled to. More's line ends the keys' card and stays in view as
-/// the lines above it scroll, All Keys beside More while the shortcut keys show, and opens the list of every key from
+/// the lines above it scroll, beside More Actions on the person's page where the row holds it, and
+/// All Keys while the shortcut keys show, which opens the list of every key from
 /// itself
 /// (``AllKeysAnchor``). The row's tip grows from beside the keys' card over the picture's near side, its foot on More's
 /// line; the panel of the Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its commands and

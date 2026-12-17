@@ -16,7 +16,7 @@ extension MobileSettingsPresenter {
   /// - Parameters:
   ///   - keys: The person's choices, and whether the device plays haptics.
   ///   - shortcut: The control shortcut's card.
-  ///   - here: The device, whose system the footnotes name.
+  ///   - here: The device, whose system the footnotes name and whose row Customize Keys shows.
   ///   - menuBar: Whether the device has a menu bar.
   /// - Returns: What it draws.
   static func keyboard(
@@ -28,7 +28,7 @@ extension MobileSettingsPresenter {
     MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
       customize: KeyRowEditorWords.title,
-      editor: KeyRowEditorPresenter.state(keys.keyRow, width: keys.rowWidth),
+      editor: KeyRowEditorPresenter.state(keys.keyRow, width: keys.rowWidth, here: here),
       shortcutForm: keys.shortcut.map { ShortcutEditorPresenter.state($0, choice: keys.keyRow, mac: keys.mac) },
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,

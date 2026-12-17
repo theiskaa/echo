@@ -248,4 +248,33 @@ struct KeyRowCapPresenterTests {
     #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
   }
 
+  @Test("on an iPhone Actions stands right before the arrows in the tools' card, named Actions, the palette's symbol")
+  func iPhoneActionsAfterArrows() throws {
+    let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
+    #expect(state.right == [.more, .palette, .arrows, .keyboard])
+    #expect(try cap(.palette, in: state).face == .symbol(KeyRowSymbols.palette))
+    #expect(try cap(.palette, in: state).name == "Actions")
+    let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true, here: .iPhone)
+    #expect(hardware.right == [.more, .palette, .arrows])
+  }
+
+  @Test("an iPad's row holds no Actions key, and an iPhone's leads its tools with it where the arrows are hidden")
+  func actionsOnlyOnIPhone() {
+    let iPad = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPad)
+    #expect(iPad.right == [.more, .arrows, .keyboard])
+    let hidden = KeyRowArrangement(left: [], middle: [.tab], more: [], arrows: false)
+    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: hidden), hardwareKeyboard: false, here: .iPhone)
+    #expect(cards.right == [.more, .palette, .keyboard])
+  }
+
+  @Test("an iPhone's row adds no second Actions where the person placed one among their keys or favorites")
+  func actionsNeverTwice() {
+    for row in [
+      KeyRowArrangement(left: [], middle: [.tab, .palette], more: [], arrows: true),
+      KeyRowArrangement(left: [], middle: [.tab], more: [.palette], arrows: true),
+    ] {
+      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false, here: .iPhone)
+      #expect(cards.right == [.more, .arrows, .keyboard])
+    }
+  }
 }

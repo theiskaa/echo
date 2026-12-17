@@ -2,19 +2,26 @@ import EchoUI
 
 /// The keys row's keys as they show, on the row, in the list of every key, on the panel of the Mac's commands and in
 /// Customize Keys: the person's keys card by card, each key's face, its VoiceOver words and, for a modifier, its latch;
-/// More, the arrows and the Keyboard key on the right side, and the shortcut keys More swaps into the middle. Pure.
+/// More, on an iPhone Actions, the arrows and the Keyboard key on the right side, and the shortcut keys More swaps
+/// into the middle. Pure.
 package enum KeyRowCapPresenter {
   /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
-  /// swaps into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys, the
-  /// arrows unless hidden and the Keyboard key unless a hardware keyboard is attached.
+  /// swaps into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys: on
+  /// an iPhone Actions unless the person placed it among their own keys, the arrows unless hidden, and the Keyboard
+  /// key unless a hardware keyboard is attached. An iPhone has no menu bar and its bar no room for the
+  /// palette's button, so its row holds the way to the palette.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached, which leaves the Keyboard key out.
+  ///   - here: The device the row shows on.
   /// - Returns: The cards.
-  package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
+  package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool, here: Here = .iPad) -> KeyRowCards {
     let row = choice.row
-    let tools: [KeyRowKey] = (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    let placed = row.left + row.middle + row.more
+    let actions = here == .iPhone && !placed.contains(.palette)
+    let tools: [KeyRowKey] =
+      (actions ? [.palette] : []) + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let right: [KeyRowKey] = [.more] + tools
     return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
   }
@@ -35,6 +42,7 @@ package enum KeyRowCapPresenter {
   ///   - line: Whether Line owns the edits, on with the keyboard up for a field that isn't a password field, when the
   ///     left card's and the middle's keys, which write the line or do nothing rather than edit the Mac, go quiet;
   ///     More, the arrows and the Keyboard key stay as they are.
+  ///   - here: The device the row shows on, an iPhone's holding Actions before the arrows.
   /// - Returns: What the row draws.
   package static func state(
     _ shown: KeyRowDisplay,
@@ -45,9 +53,10 @@ package enum KeyRowCapPresenter {
     nudges: Bool = false,
     typing: Bool = false,
     hardwareKeyboard: Bool = false,
-    line: Bool = false
+    line: Bool = false,
+    here: Here = .iPad
   ) -> KeyRowState {
-    let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
+    let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard, here: here)
     let actsOnTheMac = cards.left + cards.middle
     // Whether ⌘ offers the commands follows the person's choice as it is now, which Settings may have changed since
     // the row's last press.

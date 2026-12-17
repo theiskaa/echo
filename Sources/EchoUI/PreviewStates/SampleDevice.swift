@@ -16,6 +16,8 @@
     let trackpad: Bool
     /// What Settings › Touch says Automatically picks on it.
     let automatically: String
+    /// Whether the keys row's tools card holds Actions before the arrows, as an iPhone's does.
+    let actionsKey: Bool
 
     /// An iPad.
     public static let iPad = SampleDevice(
@@ -24,7 +26,8 @@
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
       trackpad: false,
-      automatically: "Trackpad when this iPad is upright, Touch when it's sideways"
+      automatically: "Trackpad when this iPad is upright, Touch when it's sideways",
+      actionsKey: false
     )
     /// An iPhone.
     public static let iPhone = SampleDevice(
@@ -33,7 +36,8 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
-      automatically: "Trackpad on this iPhone"
+      automatically: "Trackpad on this iPhone",
+      actionsKey: true
     )
 
     /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.
@@ -47,7 +51,8 @@
         symbol: symbol,
         menuBar: menuBar,
         trackpad: trackpad,
-        automatically: automatically
+        automatically: automatically,
+        actionsKey: actionsKey
       )
     }
 
