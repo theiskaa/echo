@@ -100,6 +100,18 @@ struct VisitInputTests {
     #expect(clipboard.written == [text])
   }
 
+  @Test("text from the Mac is never written while this device's clipboard can't be written, as while it is locked")
+  func textNotWrittenWhileUnwritable() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    input.input(.letGo(LetGo()))
+    clipboard.writable = false
+    #expect(!input.write(try #require(ClipboardText("copied on the Mac"))))
+    #expect(clipboard.written.isEmpty)
+    clipboard.writable = true
+    #expect(input.write(try #require(ClipboardText("copied on the Mac"))))
+  }
+
   @Test("text from the Mac's let go that comes once the device holds it again never replaces a copy made here between")
   func lateLetGoTextKeepsNewerCopy() throws {
     let clipboard = FakeClipboard()
