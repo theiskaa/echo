@@ -139,9 +139,12 @@ public actor Fetches {
     }
   }
 
-  /// Text copied on the other Mac came: an offer standing unseen goes, as it is no longer what was copied there.
+  /// Text copied on the other Mac came: on a device that takes copies as they are made, the offer waiting for Bring
+  /// goes, its card too, as it is no longer what was copied there.
   public nonisolated func textCopied() {
-    queue.withLock { $0.textCopied() }
+    if queue.withLock({ $0.textCopied() }) {
+      report(nil)
+    }
   }
 
   /// The person gave control back: one picture file waiting for Bring, offered as the picture was only covered, comes

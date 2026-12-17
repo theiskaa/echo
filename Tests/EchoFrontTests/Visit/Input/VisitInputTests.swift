@@ -88,12 +88,30 @@ struct VisitInputTests {
     let clipboard = FakeClipboard()
     let input = VisitInput(clipboard: clipboard.seam) { _ in }
     let text = try #require(ClipboardText("copied on the Mac"))
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
     clipboard.copy(.text(try #require(ClipboardText("copied here before"))))
     #expect(!input.write(text, asMade: true))
     input.hold(true)
+    // Held with nothing sent yet, the Mac doesn't hold it: what comes answers the let go before.
+    #expect(!input.write(text, asMade: true))
+    input.input(.key(key))
     #expect(!input.write(text))
     #expect(input.write(text, asMade: true))
     #expect(clipboard.written == [text])
+  }
+
+  @Test("text from the Mac's let go that comes once the device holds it again never replaces a copy made here between")
+  func lateLetGoTextKeepsNewerCopy() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
+    input.hold(true)
+    input.input(.key(key))
+    input.hold(false)
+    clipboard.copy(.text(try #require(ClipboardText("copied here meanwhile"))))
+    input.hold(true)
+    #expect(!input.write(try #require(ClipboardText("copied on the Mac before")), asMade: true))
+    #expect(clipboard.written.isEmpty)
   }
 
   @Test("a second let go with nothing between, as the visit is left, keeps a copy made here after the first")

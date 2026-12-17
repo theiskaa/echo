@@ -103,6 +103,26 @@ struct VisitInputDropTests {
     }
   }
 
+  @Test("text copied on the Mac as the let go waits behind files goes on, unless something was copied here since")
+  func textAsMadeWhileOwed() async throws {
+    let text = try #require(ClipboardText("copied on the Mac"))
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    for copiedHere in [false, true] {
+      let clipboard = FakeClipboard()
+      let pasting = Pasting(on: clipboard)
+      pasting.input.hold(true)
+      clipboard.copy(Self.file)
+      pasting.input.paste(paste)
+      await eventually { pasting.pasted.all.count == 1 }
+      #expect(!pasting.input.hold(false))
+      #expect(pasting.input.owesLetGo)
+      if copiedHere {
+        clipboard.copy(.text(try #require(ClipboardText("copied here"))))
+      }
+      #expect(pasting.input.write(text, asMade: true) == !copiedHere, "copied here: \(copiedHere)")
+    }
+  }
+
   @Test("a held key's repeat goes nowhere once its up went as the let go waited behind files, nor after the let go")
   func noRepeatAfterOwedUp() async throws {
     let clipboard = FakeClipboard()

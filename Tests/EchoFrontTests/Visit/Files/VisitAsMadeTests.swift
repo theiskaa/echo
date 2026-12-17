@@ -25,8 +25,9 @@ struct VisitAsMadeTests {
     try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))
   }
 
-  // A visit on a phone that took control of Studio and holds it, with Studio's end of the link.
+  // A visit on a phone that took control of Studio and holds it, a key sent, with Studio's end of the link.
   private func holding() async throws -> (Visit, Link, @Sendable () -> Void) {
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
     front.arrives = true
@@ -37,6 +38,7 @@ struct VisitAsMadeTests {
     await eventually { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     visit.input?.hold(true)
+    visit.input?.input(.key(key))
     return (visit, mac, close)
   }
 

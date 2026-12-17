@@ -160,8 +160,10 @@ struct FetchQueue {
     guard serving, self.session == session else {
       return (.leave, nil, nil, nil, false)
     }
-    let made = alone.asMade ? holding : nil
-    let counts = made == nil ? answering.filter { now - $0.at <= BringRule.within } : []
+    let fresh = answering.filter { now - $0.at <= BringRule.within }
+    // What the person asked for at a let go is answered first, whether the device holds the Mac again by then or not.
+    let made = alone.asMade && !fresh.contains(where: \.asked) ? holding : nil
+    let counts = made == nil ? fresh : []
     let asked = counts.contains { $0.asked }
     var choice = BringRule.choice(
       for: offered,
@@ -171,7 +173,8 @@ struct FetchQueue {
       writes: writes,
       holding: made != nil,
       sinceLetGo: letGo.map { now - $0 },
-      taken: taken
+      // A copy made as the device held the Mac may come after the let go, before the let go's own, which is newer.
+      taken: taken && !alone.asMade
     )
     if choice == .bring, Set(counts.map(\.since)).count > 1 {
       choice = .ask
@@ -180,27 +183,39 @@ struct FetchQueue {
       return (choice, nil, nil, nil, false)
     }
     let since = made ?? counts.first?.since ?? answering.last?.since ?? 0
-    taken = taken || made == nil
+    if made == nil {
+      taken = true
+      answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
+    }
     let shown = asking != nil && !unseen && !asksLater
     asking = choice == .ask ? offered : nil
     unseen = choice == .ask && made != nil
     asksLater = choice == .ask && current != nil && !unseen
+    // On a device that takes copies as they are made, a newer copy waiting for Bring stops an older one coming by
+    // itself, so it never lands over the newer copy the person may bring.
+    let (stop, dropped) = choice == .bring || alone.asMade ? supersede() : (nil, nil)
     if asksLater || unseen {
-      return (.leave, nil, nil, nil, shown && unseen)
+      return (.leave, nil, stop, dropped, shown && unseen)
     }
     guard choice == .bring else {
-      return (choice, nil, nil, nil, false)
+      return (choice, nil, stop, dropped, false)
     }
     waiting = FetchWanted(taken: .copied(offered), since: since, asked: asked)
-    let (stop, dropped) = supersede()
     return (choice, wake, stop, dropped, false)
   }
 
-  /// Text copied on the other Mac came: an offer standing unseen is no longer what was copied there, and goes.
-  mutating func textCopied() {
-    if unseen {
-      asking = nil
+  /// Text copied on the other Mac came, on a device that takes copies as they are made: the offer waiting for Bring
+  /// is no longer what was copied there, and goes.
+  ///
+  /// - Returns: Whether its card showed, and goes too.
+  mutating func textCopied() -> Bool {
+    guard alone.asMade, asking != nil else {
+      return false
     }
+    let shown = !unseen && !asksLater
+    asking = nil
+    asksLater = false
+    return shown
   }
 
   // A newer copy comes by itself: an older one that came by itself, under way or kept for the connection, is no longer
