@@ -822,7 +822,7 @@ struct MobileControllerTests {
     let recent = controller.state.palette?.sections.first
     #expect(recent?.title == PaletteWords.recent)
     #expect(recent?.rows.map(\.action) == [.toggleStats])
-    #expect(MobilePreferences(suite.defaults, kind: .iPad).paletteRecents == [.toggleStats])
+    #expect(MobilePreferences(choices, kind: .iPad).paletteRecents == [.toggleStats])
   }
 
   @Test(
