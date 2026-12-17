@@ -18,6 +18,9 @@ extension LinkListener {
     private let now: @Sendable () -> Duration
     private let health: @Sendable () async -> LinkHealth?
     private let sides: SideArrivals
+    // How its streams are read: shielded where they are kept for good, as a cancelled read cancels its stream, which
+    // stops the process on macOS 26.2 once Network is ending the connection (`ShieldedReceive`).
+    private let receiving: ShieldedReceive
     private let tally = LinkTally()
 
     /// A connection just taken.
@@ -49,6 +52,7 @@ extension LinkListener {
       self.pause = pause
       self.now = now
       self.health = health
+      receiving = kept.forGood ? ShieldedReceive(ending: ending, pause: pause) : .plain
       sides = SideArrivals(keptBy: kept) { Self.grantStreams($0, on: connection, unless: ending) }
     }
 
@@ -93,10 +97,12 @@ extension LinkListener {
       // kept, as are those of a lane this version doesn't know, which end that stream only, so a later viewer's extra
       // lanes don't end the link. Read as bytes: a stream that ends empty hands back none, which Network's typed
       // receive traps on.
-      let byte = await Self.within(Self.unreadLimit - (now() - arrived), pause: pause) {
-        try await stream.receive(exactly: 1)
-          .content
-          .first
+      let byte = await Self.within(Self.unreadLimit - (now() - arrived), pause: pause) { [receiving] in
+        try await receiving.receive {
+          try await stream.receive(exactly: 1)
+            .content
+            .first
+        }
       }
       guard let byte = byte ?? nil, let lane = try? Lane(byte: byte) else {
         await keepUnread(stream, since: arrived)
@@ -140,9 +146,9 @@ extension LinkListener {
           Link(
             local: local,
             peer: peer,
-            control: LaneStream(stream: streams.control, counting: tally),
-            input: LaneStream(stream: streams.input, counting: tally),
-            video: LaneStream(stream: streams.video, counting: tally),
+            control: LaneStream(stream: streams.control, counting: tally, receiving: receiving),
+            input: LaneStream(stream: streams.input, counting: tally, receiving: receiving),
+            video: LaneStream(stream: streams.video, counting: tally, receiving: receiving),
             datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
             ending: ending,
             arrivals: sides,
@@ -188,10 +194,12 @@ extension LinkListener {
       guard left > .zero else {
         return
       }
-      await Self.readToEnd(within: left, pause: pause) {
-        try await stream.receive(atMost: Self.unreadChunk)
-          .metadata
-          .endOfStream
+      await Self.readToEnd(within: left, pause: pause) { [receiving] in
+        try await receiving.receive {
+          try await stream.receive(atMost: Self.unreadChunk)
+            .metadata
+            .endOfStream
+        }
       }
     }
 
@@ -206,7 +214,7 @@ extension LinkListener {
         leftover: { await drain($0) }
       )
       await sides.arrived(stream, reading: reading) { hold in
-        SideStream(holding: hold, counting: tally)
+        SideStream(holding: hold, counting: tally, receiving: receiving)
       }
     }
 

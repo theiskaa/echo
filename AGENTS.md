@@ -72,10 +72,11 @@ Four things decide every change, in this order when they conflict:
 - Structured concurrency. An unstructured `Task` needs a comment starting `// Unstructured:` with its
   reason. One that lives with something is cancelled by its owner; a short one that runs to its end on its
   own, such as a hop to the main actor or a timer that only acts while what it serves still stands, says so
-  in that comment. Three are left running on purpose because waiting for them is the bug: `ShieldedSend`'s
-  send (Network traps on a send from a cancelled task), the loser of `withDeadline` (a dial slow to stop must
-  not hold the deadline), and `Nearby.live`'s browse (a browse waiting on Local Network consent is slow to
-  stop). Clocks are injected; no sleeps on the wall clock in tests.
+  in that comment. Four are left running on purpose because waiting for them is the bug: `ShieldedSend`'s
+  send (Network traps on a send from a cancelled task), `ShieldedReceive`'s receive (a cancelled receive on the
+  shared Mac traps below macOS 27 once Network is ending its connection), the loser of `withDeadline` (a dial
+  slow to stop must not hold the deadline), and `Nearby.live`'s browse (a browse waiting on Local Network
+  consent is slow to stop). Clocks are injected; no sleeps on the wall clock in tests.
 - Shipped targets build with strict memory safety, so the compiler makes every unsafe expression say
   `unsafe`. That, `@unchecked Sendable` and `nonisolated(unsafe)` appear only in the files listed in
   `internal/scripts/unsafe-allowlist.txt`, each with a comment saying why it is safe.
@@ -90,7 +91,8 @@ Four things decide every change, in this order when they conflict:
 ## The frame and input paths
 
 - Never cancel a pending receive on a lane that stays in use: on QUIC it ends the stream. Each lane has one
-  reader for the session's life; `Link.untilClosed()` notices the other Mac leaving without reading.
+  reader for the session's life; `Link.untilClosed()` notices the other Mac leaving without reading. The shared
+  Mac reads every stream through `ShieldedReceive`, so no cancellation reaches a receive where it keeps streams.
 - A frame stays on one serial queue from capture to encode, and on one from decode to draw. It never
   touches the main actor.
 - Pixels are never copied in our code: they move as `CVPixelBuffer` and `CMSampleBuffer`. Compressed
