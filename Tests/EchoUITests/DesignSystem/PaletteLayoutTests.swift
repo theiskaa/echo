@@ -34,4 +34,10 @@ struct PaletteLayoutTests {
     let place = PaletteLayout.panel(room: CGSize(width: 402, height: 120), width: PaletteLayout.width, chrome: 110)
     #expect(place.rows == PaletteLayout.least)
   }
+
+  @Test("on a narrow room the capsule field, close button and lit row stand concentric with the panel's corners")
+  func concentricOnAPhone() {
+    let inner = PaletteLayout.compactRadius - PaletteLayout.inset
+    #expect(inner == PaletteLayout.row / 2)
+  }
 }
