@@ -1,3 +1,5 @@
+import EchoLink
+
 @testable import EchoHost
 
 extension Posting {
@@ -12,7 +14,16 @@ extension Posting {
     still(unlocked: true)
   }
 
-  private static func still(unlocked: Bool) -> Posting {
+  /// Input that posts nothing, and hands out what `copied` gives at each look at this Mac's clipboard.
+  ///
+  /// - Parameter copied: What was copied since the last look.
+  /// - Returns: The input.
+  static func still(copying copied: @escaping @Sendable () async -> ClipboardCopy?) -> Posting {
+    still(unlocked: false, copied: copied)
+  }
+
+  private static func still(unlocked: Bool, copied: @escaping @Sendable () async -> ClipboardCopy? = { nil }) -> Posting
+  {
     let (locks, unlock) = AsyncStream<LockNotice>.makeStream()
     if unlocked {
       unlock.yield(LockNotice(locked: false, number: 1))
@@ -23,7 +34,7 @@ extension Posting {
       mayControl: { true },
       point: { _, _ in nil },
       drop: { _, _ in false },
-      copied: { nil },
+      copied: copied,
       again: {},
       drags: .still,
       locks: locks,
