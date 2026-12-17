@@ -96,7 +96,7 @@ struct PicturePageSwitchesTests {
   // The Mac's Picture page, as its Settings draws it from the person's choices.
   private func macPage(_ preferences: Preferences) -> PicturePageState? {
     let state = SettingsPresenter.state(
-      session: SettingsSession(history: SettingsHistory(.picture), query: ""),
+      session: SettingsSession(section: .picture, query: ""),
       facts: SettingsFacts(
         sharing: true,
         name: "Home",

@@ -25,11 +25,11 @@ enum SettingsPresenter {
     }
     return SettingsState(
       sidebar: sidebar(session, pages: pages, facts),
-      history: SettingsHistoryState(
-        back: SettingsWords.back,
-        forward: SettingsWords.forward,
-        canGoBack: session.history.back != nil,
-        canGoForward: session.history.forward != nil
+      steps: SettingsStepState(
+        previous: SettingsWords.previousSection,
+        next: SettingsWords.nextSection,
+        hasPrevious: session.previous != nil,
+        hasNext: session.next != nil
       ),
       sectionTitle: session.section.title,
       pages: pages,

@@ -42,8 +42,8 @@ public enum SettingsLayout {
   static let groupGap: CGFloat = 16
   /// The version at the sidebar's foot, in line with the sections' tiles.
   static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 4, trailing: sectionInset)
-  /// The title band over the page: back and forward, then the section's name, from the pane's edge, in line with the
-  /// page's groups under it (``columnInset``).
+  /// The title band over the page: the previous and next section's buttons, then the section's name, from the pane's
+  /// edge, in line with the page's groups under it (``columnInset``).
   static let barInset = Spacing.xl
   static let barGap: CGFloat = 12
   /// The page's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out

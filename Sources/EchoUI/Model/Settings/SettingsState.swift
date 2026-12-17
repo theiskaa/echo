@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// What Settings draws: the sidebar, back and forward with the section's name in the title band, and every section's
-/// page, of which the chosen one shows.
+/// What Settings draws: the sidebar, the previous and next section's buttons with the section's name in the title
+/// band, and every section's page, of which the chosen one shows.
 public struct SettingsState: Equatable, Sendable {
   /// The sidebar, with the section chosen.
   public var sidebar: SettingsSidebarState
-  /// Back and forward through the sections visited, before the section's name.
-  public var history: SettingsHistoryState
+  /// The previous and next section's buttons, before the section's name.
+  public var steps: SettingsStepState
   /// The chosen section's name, in the title band.
   public var sectionTitle: String
   /// Every section's page, in the sidebar's order. All are kept, so turning to another section only shows its page.
@@ -22,7 +22,7 @@ public struct SettingsState: Equatable, Sendable {
   /// Creates the state.
   public init(
     sidebar: SettingsSidebarState,
-    history: SettingsHistoryState,
+    steps: SettingsStepState,
     sectionTitle: String,
     pages: [SettingsPage],
     windowButtons: CGPoint,
@@ -32,7 +32,7 @@ public struct SettingsState: Equatable, Sendable {
     self.pairCode = pairCode
     self.showsPairCode = showsPairCode
     self.sidebar = sidebar
-    self.history = history
+    self.steps = steps
     self.sectionTitle = sectionTitle
     self.pages = pages
     self.windowButtons = windowButtons

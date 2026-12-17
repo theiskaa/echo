@@ -6,7 +6,7 @@ extension Typography {
   static let settingsLead = Platform.pick(mac: Font.system(size: 11), mobile: Font.subheadline)
   /// The control shortcut's line under its title.
   static let cardDetail = Font.system(size: 11.5)
-  /// The section's name in the Mac's Settings' title band, after back and forward.
+  /// The section's name in the Mac's Settings' title band, after the previous and next section's buttons.
   static let settingsTitle = Font.system(size: 15, weight: .bold)
   /// A row's name in a group on the Mac's Settings, and This Mac's name at the top of Sharing.
   static let settingName = Font.system(size: 13)

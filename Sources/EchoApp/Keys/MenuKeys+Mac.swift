@@ -4,14 +4,14 @@ import EchoWire
 extension MenuKeys {
   /// Zoom In as a US keyboard types ⌘+, recorded by its key: ⇧⌘=.
   static let zoomInTyped = MenuChord("=", [.shift, .command])
-  /// Settings' sections in its sidebar's order, ⌘1 to ⌘N, and back and forward through those visited, ⌘[ and ⌘], as
-  /// System Settings has them. They answer while Settings is key.
+  /// Settings' sections in its sidebar's order, ⌘1 to ⌘N, and the section above and below the one shown, ⌘[ and ⌘].
+  /// They answer while Settings is key.
   static let settingsSections = SettingsPresenter.sections.indices.prefix(9)
     .map { MenuChord(Character("\($0 + 1)")) }
-  static let settingsBack = MenuChord("[")
-  static let settingsForward = MenuChord("]")
+  static let settingsPrevious = MenuChord("[")
+  static let settingsNext = MenuChord("]")
   /// Every key of Settings' items in the View menu.
-  static let settingsChords = Set(settingsSections + [settingsBack, settingsForward])
+  static let settingsChords = Set(settingsSections + [settingsPrevious, settingsNext])
   /// Every key of the Mac's menus, Zoom In as its key types it included, none of which the control shortcut takes.
   static let macChords = chords.union(settingsChords.union([zoomInTyped]))
 

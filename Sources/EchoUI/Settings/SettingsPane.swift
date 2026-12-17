@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Settings' page beside the sidebar, on the window's white pane, under back and forward and the section's name. Every
-/// section's page stays laid out, and the chosen one shows: turning to another section only swaps which is seen, at
-/// once, and each keeps where it was scrolled.
+/// Settings' page beside the sidebar, on the window's white pane, under the previous and next section's buttons and the
+/// section's name. Every section's page stays laid out, and the chosen one shows: turning to another section only
+/// swaps which is seen, at once, and each keeps where it was scrolled.
 struct SettingsPane: View {
   let state: SettingsState
   let slide: SidebarSlide
@@ -12,7 +12,7 @@ struct SettingsPane: View {
     VStack(spacing: .zero) {
       SettingsHeader(
         section: state.sectionTitle,
-        history: state.history,
+        steps: state.steps,
         leading: leading(slide.drawn),
         hold: hold,
         send: send

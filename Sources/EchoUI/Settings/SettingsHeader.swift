@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The title band over Settings' page, on the window buttons' line: back and forward in their capsule, then the
-/// section's name, as System Settings' toolbar has them. It moves in to sit after the toggle as the sidebar folds
-/// away, as the main window's header does. The window can be dragged by it.
+/// The title band over Settings' page, on the window buttons' line: the previous and next section's buttons in their
+/// capsule, then the section's name, as System Settings' toolbar has them. It moves in to sit after the toggle as the
+/// sidebar folds away, as the main window's header does. The window can be dragged by it.
 struct SettingsHeader: View {
   /// The section's name.
   let section: String
-  /// Back and forward.
-  let history: SettingsHistoryState
+  /// The previous and next section's buttons.
+  let steps: SettingsStepState
   /// The inset before it: a little in from the page's edge beside the sidebar, clear of the window buttons and the
   /// toggle without it.
   let leading: CGFloat
@@ -17,7 +17,7 @@ struct SettingsHeader: View {
 
   var body: some View {
     HStack(spacing: SettingsLayout.barGap) {
-      SettingsHistoryButtons(state: history, send: send)
+      SettingsStepButtons(state: steps, send: send)
       Text(section)
         .font(Typography.settingsTitle)
         .accessibilityAddTraits(.isHeader)
@@ -43,13 +43,13 @@ struct SettingsHeader: View {
     VStack(spacing: 0) {
       SettingsHeader(
         section: settings.sectionTitle,
-        history: settings.history,
+        steps: settings.steps,
         leading: SettingsLayout.barInset,
         hold: 0
       ) { _ in }
       SettingsHeader(
         section: settings.sectionTitle,
-        history: settings.history,
+        steps: settings.steps,
         leading: PreviewStates.headerBesideToggle,
         hold: 0
       ) { _ in }

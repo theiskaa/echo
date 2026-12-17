@@ -25,7 +25,6 @@ struct SettingsPresenterTests {
 
   private func state(
     _ section: SettingsSection,
-    history: SettingsHistory? = nil,
     query: String = "",
     sharing: Bool = true,
     macs: [PairedMac] = [],
@@ -33,7 +32,7 @@ struct SettingsPresenterTests {
     updates: Bool = false
   ) -> SettingsState {
     SettingsPresenter.state(
-      session: SettingsSession(history: history ?? SettingsHistory(section), query: query),
+      session: SettingsSession(section: section, query: query),
       facts: SettingsFacts(
         sharing: sharing,
         name: "Home",
@@ -190,18 +189,17 @@ struct SettingsPresenterTests {
     #expect(listed.allSatisfy { $0.found.isEmpty })
   }
 
-  @Test("back and forward are offered only where there is a section to go to")
-  func history() {
-    var visited = SettingsHistory(.sharing)
-    #expect(state(.sharing, history: visited).history.canGoBack == false)
-    visited.visit(.macs)
-    visited.visit(.about)
-    visited.goBack()
-    let shown = state(.sharing, history: visited)
-    #expect(shown.sectionTitle == SettingsSection.macs.title)
-    #expect(shown.sidebar.selected == .macs)
-    #expect(shown.history.canGoBack)
-    #expect(shown.history.canGoForward)
+  @Test("the previous section's button is offered below the first section and the next one above the last")
+  func steps() {
+    let first = state(.sharing).steps
+    #expect(!first.hasPrevious)
+    #expect(first.hasNext)
+    let between = state(.picture).steps
+    #expect(between.hasPrevious)
+    #expect(between.hasNext)
+    let last = state(.about).steps
+    #expect(last.hasPrevious)
+    #expect(!last.hasNext)
   }
 
   @Test("the Macs' lists, their Forget questions and this Mac's panel use the names and icons chosen")

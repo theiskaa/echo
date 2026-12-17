@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Settings, as System Settings stands, in the main window's own parts: on a white pane, the sections in a sidebar
 /// floating at its side that folds away with the toggle beside the window buttons, and the chosen section's page
-/// beside it under back and forward and the section's name. A section turns at once, with no motion.
+/// beside it under the previous and next section's buttons and the section's name. A section turns at once, with no
+/// motion.
 public struct SettingsView: View {
   let state: SettingsState
   let send: (SettingsEvent) -> Void

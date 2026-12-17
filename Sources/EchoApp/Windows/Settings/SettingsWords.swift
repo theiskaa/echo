@@ -10,8 +10,14 @@ enum SettingsWords {
     localized: "No Results",
     comment: "Settings: the sidebar when nothing matches the search"
   )
-  static let back = String(localized: "Back", comment: "Settings: goes back to the section visited before")
-  static let forward = String(localized: "Forward", comment: "Settings: goes forward to the section gone back from")
+  static let previousSection = String(
+    localized: "Previous Section",
+    comment: "Settings: turns to the section above the one shown in the sidebar"
+  )
+  static let nextSection = String(
+    localized: "Next Section",
+    comment: "Settings: turns to the section below the one shown in the sidebar"
+  )
   static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
   static let otherSharing = String(localized: "Sharing", comment: "Settings: another Mac found that is shared")
   static let sharingLead = String(
