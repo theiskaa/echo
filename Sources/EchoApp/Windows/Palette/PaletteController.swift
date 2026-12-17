@@ -131,9 +131,13 @@ final class PaletteController {
     )
   }
 
-  // Echo's own items show their keys but while the keys go to the other Mac.
+  // Echo's own items show their keys but while the keys go to the other Mac. Read from what the window shows, so a
+  // menu following it hears each change.
   private var showsKeys: Bool {
-    echo.viewer?.visit.menu.sends != true
+    guard let shown = echo.viewer?.visit.shown, !shown.ended else {
+      return true
+    }
+    return !InputRoute.reaches(shown.chrome)
   }
 
   // The visit under the palette, while one is under way.
@@ -190,8 +194,9 @@ final class PaletteController {
     }
   }
 
-  // Drawn anew while the palette is open or leaving; once it is gone, its window goes, the main window has the keys
-  // back, and the row run, if any, runs.
+  // Drawn anew while the palette is open or leaving; once it is gone, its window goes, and the main window has the keys
+  // back if the palette still had them, not when another window or app took them. The row run, if any, runs then,
+  // only with the main window key.
   private func finish(_ run: PaletteRun?) {
     guard !session.holds else {
       draw(state)
@@ -206,12 +211,14 @@ final class PaletteController {
     watches = []
     draw(nil)
     let host = host()
+    let hadKeys = window.isKeyWindow
     host?.removeChildWindow(window)
     window.orderOut(nil)
-    if NSApplication.shared.isActive, host?.isVisible == true {
-      host?.makeKey()
+    guard hadKeys, let host, host.isVisible else {
+      return
     }
-    if let run {
+    host.makeKey()
+    if let run, host.isKeyWindow {
       perform(run)
     }
   }
