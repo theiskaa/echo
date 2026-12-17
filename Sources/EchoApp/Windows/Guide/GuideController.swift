@@ -8,11 +8,6 @@ import SwiftUI
 /// the permission on), moves on once one is on, and keeps a mark so a guide cut short by Quit & Reopen picks up
 /// again. It never asks macOS itself and never touches System Settings: the person allows Echo there.
 final class GuideController {
-  /// How long a permission's tick shows before the guide moves on: long enough to see it land.
-  static let tickShown = Duration.milliseconds(1200)
-  /// The card's opacity while the person drags Echo, so it steps back from the list.
-  static let dimmed: CGFloat = 0.5
-
   private let echo: EchoController
   private let permissions: PermissionWatch
   private let preferences: Preferences
@@ -209,7 +204,7 @@ final class GuideController {
     moving?.cancel()
     // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
     moving = Task { [weak self, pause = clock.pause] in
-      guard (try? await pause(Self.tickShown)) != nil, let self else {
+      guard (try? await pause(Motion.guideTickShown)) != nil, let self else {
         return
       }
       self.moveOn()
@@ -260,7 +255,7 @@ final class GuideController {
     NSAnimationContext.runAnimationGroup { context in
       context.duration = Motion.crossFade
       context.timingFunction = .strong
-      window.animator().alphaValue = dragging ? Self.dimmed : 1
+      window.animator().alphaValue = dragging ? GuideLayout.dragging : 1
     }
   }
 

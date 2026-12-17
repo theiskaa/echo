@@ -26,4 +26,12 @@ public enum PanelLayout {
   static let calloutMargin = EdgeInsets(top: 2, leading: 4, bottom: 6, trailing: 4)
   /// The callout's warning symbol, drawn 16 pt wide.
   static let calloutSymbol: CGFloat = 13
+  /// The mark's height in the menu bar.
+  public static let glyph: CGFloat = 13
+  /// The In use capsule's height.
+  public static let glyphCapsule: CGFloat = 18
+  /// The mark's height in the In use capsule.
+  public static let glyphCapsuleMark: CGFloat = 11
+  /// The room either side of the mark in the In use capsule.
+  public static let glyphCapsulePadding: CGFloat = 6
 }
