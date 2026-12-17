@@ -12,9 +12,10 @@ import EchoWire
 /// nothing new copied pastes what the other Mac holds. What lands at a place is aimed at the picture shown as it comes,
 /// before any wait, so the other Mac posts it only while that picture is still its place. A let go, or control
 /// stopping, drops every paste being read or waiting, and the transfers on their way, and what was read is read afresh
-/// by the next ⌘V: text goes again, and files whose transfer landed only once copied anew. As control stops, a let go
-/// goes whenever anything went since the last, so the other Mac never pastes one after. A new copy that can't go pastes
-/// nothing, and says why. Every V whose down went comes up there, whatever paste was pressed over it.
+/// by the next ⌘V, once those transfers ended: text goes again, and files whose transfer landed only once copied anew,
+/// so it never pastes the other Mac's older copy in their place. As control stops, a let go goes whenever anything
+/// went since the last, so the other Mac never pastes one after. A new copy that can't go pastes nothing, and says why.
+/// Every V whose down went comes up there, whatever paste was pressed over it.
 @MainActor
 package final class VisitInput {
   // Where a ⌘V's copy stands: still to read from the clipboard, being handed over to it, or read, nil when nothing new
@@ -50,6 +51,9 @@ package final class VisitInput {
   // The clipboard's number of each copy on its way, by its ⌘V's number, which a transfer that didn't paste gives back
   // to the clipboard to read again; kept past a let go until each one's end is heard.
   private var copies: [Int: Int] = [:]
+  // The ⌘V numbers of the copies a let go dropped on their way, until each one's end is heard: a ⌘V reading the
+  // clipboard meanwhile waits to read it, as that end says whether they are read again or went.
+  private var dropped: Set<Int> = []
   // The pastes whose copies were read while files were on their way, or behind those that were, in the order pressed:
   // each goes once the files before it ended. A ⌘V with nothing new copied waits only behind another paste waiting.
   private var waiting: [(number: Int, key: Key, copy: PasteCopy?)] = []
@@ -228,9 +232,9 @@ package final class VisitInput {
 
   // Every paste being read or waiting is dropped with the input behind it, and the transfers on their way end if that
   // still changes anything. What was read is read afresh by the next ⌘V: text the last ⌘V sent, and what the pastes
-  // dropped read; files on their way as their end says (``pasteEnded(_:_:)``), so files that landed stay read. What
-  // was kept for a copy read and waiting is let go of now; a copy being read is let go of as its read ends. No up of a
-  // V that sent nothing is waited for any more.
+  // dropped read; files on their way as their end says (``pasteEnded(_:_:)``), so files that landed stay read, and the
+  // next ⌘V reads the clipboard only once that end came. What was kept for a copy read and waiting is let go of now; a
+  // copy being read is let go of as its read ends. No up of a V that sent nothing is waited for any more.
   private func drop() {
     if let lastText {
       clipboard.again(lastText)
@@ -251,6 +255,7 @@ package final class VisitInput {
       }
     }
     if !copies.isEmpty {
+      dropped.formUnion(copies.keys)
       dropPastes()
     }
     queue = []
@@ -324,7 +329,8 @@ package final class VisitInput {
         unsent.append(key.code)
         waiting.append((number, key, copy))
       case .paste(let number, let key, let read):
-        if reading == nil {
+        let waitsForDropped = if case .clipboard = read { !dropped.isEmpty } else { false }
+        if reading == nil, !waitsForDropped {
           take(number, key, read)
         }
         return
@@ -442,7 +448,8 @@ package final class VisitInput {
   }
 
   /// A paste's transfer ended, a let go's drop among them: what it read goes again with the next ⌘V if it didn't
-  /// paste, for a reason that may pass; and the pastes that waited for it go.
+  /// paste, for a reason that may pass; and the pastes that waited for it go, a ⌘V that waited to read the clipboard
+  /// once the last a let go dropped ended among them.
   ///
   /// - Parameters:
   ///   - number: The number of the ⌘V it was sent for.
@@ -455,6 +462,9 @@ package final class VisitInput {
       clipboard.again(copy)
     }
     goOn()
+    if dropped.remove(number) != nil, dropped.isEmpty {
+      pump()
+    }
   }
 
   /// Control began: text copied here goes ahead, if the system lets Echo read it without asking.

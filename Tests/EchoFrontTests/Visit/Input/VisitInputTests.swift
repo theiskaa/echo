@@ -358,7 +358,6 @@ struct VisitInputTests {
     let clipboard = FakeClipboard()
     let input = input(on: clipboard, recorder, pasted)
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    let up = try #require(Key(code: 9, down: false, modifiers: .command))
     clipboard.copy(Self.file)
     input.paste(paste)
     await eventually { pasted.all.count == 1 }
@@ -369,9 +368,10 @@ struct VisitInputTests {
     await settle()
     #expect(recorder.all == [.letGo(LetGo())])
     input.pasteEnded(1, .failed(.cancelled))
+    await eventually { recorder.all.count == 2 }
     input.paste(paste)
-    await eventually { recorder.all.count == 4 }
-    #expect(recorder.all == [.letGo(LetGo()), .pasted(text, with: paste), .key(up), .key(paste)])
+    await eventually { recorder.all.count == 3 }
+    #expect(recorder.all == [.letGo(LetGo()), .pasted(text, with: paste), .key(paste)])
   }
 
   @Test("files the other Mac never answered for aren't sent again by an unchanged ⌘V, and text pasted after waits")

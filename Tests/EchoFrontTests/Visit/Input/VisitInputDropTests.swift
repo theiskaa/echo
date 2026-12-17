@@ -33,24 +33,28 @@ struct VisitInputDropTests {
     }
   }
 
-  @Test("files whose transfer a let go dropped go again only once their end says they didn't paste, never before")
+  @Test("a ⌘V after a let go waits for the files it dropped to end, then sends them again only if they didn't paste")
   func droppedFilesGoAgainByTheirEnd() async throws {
     let clipboard = FakeClipboard()
     let pasting = Pasting(on: clipboard)
     clipboard.copy(Self.file)
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let move = InputMessage.pointer(try #require(Pointer(x: 10, y: 10, buttons: [])))
     pasting.input.paste(paste)
     await eventually { pasting.pasted.all.count == 1 }
     pasting.input.input(.letGo(LetGo()))
     pasting.input.paste(paste)
-    await eventually { pasting.sent.all.count == 2 }
-    #expect(pasting.sent.all == [.letGo(LetGo()), .key(paste)])
+    pasting.input.input(move)
+    await settle()
+    #expect(pasting.sent.all == [.letGo(LetGo())])
     pasting.input.pasteEnded(1, .cut)
-    pasting.input.paste(paste)
     await eventually { pasting.pasted.all.count == 2 }
-    pasting.input.pasteEnded(3, Self.onClipboard)
+    #expect(pasting.sent.all == [.letGo(LetGo()), move])
+    pasting.input.input(.letGo(LetGo()))
     pasting.input.paste(paste)
-    await eventually { pasting.sent.all.count == 3 }
+    pasting.input.pasteEnded(2, Self.onClipboard)
+    await eventually { pasting.sent.all.count == 4 }
+    #expect(pasting.sent.all == [.letGo(LetGo()), move, .letGo(LetGo()), .key(paste)])
     #expect(pasting.pasted.all.count == 2)
   }
 
