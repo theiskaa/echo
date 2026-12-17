@@ -81,14 +81,17 @@ public actor Fetches {
     return session
   }
 
-  /// This Mac let go of the other: an offer may follow.
+  /// This Mac let go of the other: an offer may follow, and the card of one standing unseen, made as this device held
+  /// the other Mac, shows now.
   ///
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now, which tells a copy made here after.
   ///   - asked: Whether the person asked for what the other Mac copied, which then comes without Bring.
   public nonisolated func letGo(since: Int, asked: Bool = false) {
     let now = elapsed()
-    queue.withLock { $0.letGo(at: now, since: since, asked: asked) }
+    if let unseen = queue.withLock({ $0.letGo(at: now, since: since, asked: asked) }) {
+      report(FetchReport(unseen, stage: .asking))
+    }
   }
 
   /// The other Mac offered what was copied there: fetched now, shown with Bring, or left, as ``BringRule`` says. One
@@ -100,11 +103,18 @@ public actor Fetches {
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
   ///   - handedBack: Whether the person gave control back, rather than the picture only being covered for a moment.
-  public nonisolated func offer(_ offered: FilesOffered, from session: Session, writes: Bool, handedBack: Bool = false)
-  {
+  ///   - holding: This device's clipboard's change count now, while it holds the other Mac, as an offer then is a copy
+  ///     made as it held it; nil while it doesn't.
+  public nonisolated func offer(
+    _ offered: FilesOffered,
+    from session: Session,
+    writes: Bool,
+    handedBack: Bool = false,
+    holding: Int? = nil
+  ) {
     let now = elapsed()
-    let (choice, wake, stop, dropped) = queue.withLock {
-      $0.offer(offered, from: session, writes: writes, handedBack: handedBack, at: now)
+    let (choice, wake, stop, dropped, hides) = queue.withLock {
+      $0.offer(offered, from: session, writes: writes, handedBack: handedBack, holding: holding, at: now)
     }
     Log.files.notice(
       """
@@ -122,9 +132,16 @@ public actor Fetches {
       report(FetchReport(offered, stage: .asking))
     case .tooBig:
       report(FetchReport(offered, stage: .tooBig))
+    case .leave where hides:
+      report(nil)
     case .leave:
       break
     }
+  }
+
+  /// Text copied on the other Mac came: an offer standing unseen goes, as it is no longer what was copied there.
+  public nonisolated func textCopied() {
+    queue.withLock { $0.textCopied() }
   }
 
   /// The person gave control back: one picture file waiting for Bring, offered as the picture was only covered, comes

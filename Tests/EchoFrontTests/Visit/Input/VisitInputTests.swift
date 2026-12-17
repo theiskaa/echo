@@ -83,6 +83,19 @@ struct VisitInputTests {
     #expect(clipboard.written == [first, second])
   }
 
+  @Test("on a phone holding the other Mac, its copy is written here with no let go, over a copy made here")
+  func writesAsMade() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    let text = try #require(ClipboardText("copied on the Mac"))
+    clipboard.copy(.text(try #require(ClipboardText("copied here before"))))
+    #expect(!input.write(text, asMade: true))
+    input.hold(true)
+    #expect(!input.write(text))
+    #expect(input.write(text, asMade: true))
+    #expect(clipboard.written == [text])
+  }
+
   @Test("a second let go with nothing between, as the visit is left, keeps a copy made here after the first")
   func secondLetGoKeepsNewerCopy() throws {
     let clipboard = FakeClipboard()

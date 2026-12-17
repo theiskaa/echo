@@ -231,10 +231,13 @@ extension Visit {
       if isCurrent {
         bringAnswered()
       }
+      if isCurrent {
+        hearing.fetches?.textCopied()
+      }
       guard state.writesCopy(from: hearing.serial) else {
         return
       }
-      hearing.input?.write(text)
+      hearing.input?.write(text, asMade: isCurrent && front.bringAlone.asMade)
     case .offered(let offered, let session):
       copiesHeard += isCurrent ? 1 : .zero
       if isCurrent {
@@ -247,7 +250,8 @@ extension Visit {
         offered,
         from: session,
         writes: state.writesCopy(from: hearing.serial),
-        handedBack: handedBack
+        handedBack: handedBack,
+        holding: isCurrent ? hearing.input?.holding : nil
       )
     case .dragged(let drag, let session):
       // A drag is the person's act under the press they still hold, so it goes only to the visit on screen.

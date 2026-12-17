@@ -8,7 +8,9 @@ import EchoWire
 /// An offer can't say which let go it answers. It is judged by the first of the let goes it may answer, those within
 /// ``BringRule/within`` since the last offer taken; where a copy was made here between them, which of them it answers
 /// is unknown, so it waits for Bring rather than come by itself. Where the person asked for what the other Mac copied
-/// as any of them went, it comes as theirs, without Bring. A newer copy that comes by itself takes the place of
+/// as any of them went, it comes as theirs, without Bring. On a device that takes copies as they are made, an offer
+/// that comes while it holds the other Mac answers no let go (``BringRule``): what waits for Bring then stands unseen,
+/// for the palette's Bring, and its card shows at the next let go. A newer copy that comes by itself takes the place of
 /// an older one still coming by itself, which then never reaches the clipboard. Cancelling and taking the clipboard
 /// are one decision here, whichever comes first. Once closed, nothing cut is kept.
 struct FetchQueue {
@@ -51,7 +53,15 @@ struct FetchQueue {
   private var letGo: Duration?
   private var answering: [(at: Duration, since: Int, asked: Bool)] = []
   private var taken = false
-  private var asking: FilesOffered?
+  private var asking: FilesOffered? {
+    didSet {
+      if asking == nil {
+        unseen = false
+      }
+    }
+  }
+  // Whether the offer waiting for Bring came as it was made, its card not shown until the next let go.
+  private var unseen = false
   // Whether the offer waiting for Bring came while a fetch was under way, so its card shows once that fetch ends.
   private var asksLater = false
   private var waiting: FetchWanted?
@@ -106,7 +116,10 @@ struct FetchQueue {
   ///   - now: When, on a clock that only goes forward.
   ///   - since: This Mac's clipboard's change count now.
   ///   - asked: Whether the person asked for what the other Mac copied as it let go (``BringRule``).
-  mutating func letGo(at now: Duration, since: Int, asked: Bool = false) {
+  /// - Returns: The offer that stood unseen, as it came while this device held the other Mac, whose card shows now;
+  ///   once a fetch under way ends, when one is.
+  @discardableResult
+  mutating func letGo(at now: Duration, since: Int, asked: Bool = false) -> FilesOffered? {
     if taken {
       answering = []
     }
@@ -115,6 +128,12 @@ struct FetchQueue {
     answering = earlier + [(now, since, asked)]
     letGo = now
     taken = false
+    guard unseen else {
+      return nil
+    }
+    unseen = false
+    asksLater = current != nil
+    return asksLater ? nil : asking
   }
 
   /// The other Mac offered what was copied there, as ``BringRule`` says. One from a session that ended is left. One to
@@ -126,19 +145,23 @@ struct FetchQueue {
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes.
   ///   - handedBack: Whether the person gave control back with the let go it answers.
+  ///   - holding: This device's clipboard's change count now, while it holds the other Mac; nil while it doesn't.
   ///   - now: When, on the clock ``letGo(at:since:)`` was told by.
-  /// - Returns: What becomes of it, and the loop's wake-up when it is fetched now.
+  /// - Returns: What becomes of it, the loop's wake-up when it is fetched now, and whether the card of an offer that
+  ///   waited for Bring goes, as one made while this device held the other Mac takes its place unseen.
   mutating func offer(
     _ offered: FilesOffered,
     from session: Fetches.Session,
     writes: Bool,
     handedBack: Bool = false,
+    holding: Int? = nil,
     at now: Duration
-  ) -> (choice: BringRule.Choice, wake: Hook?, stop: Hook?, dropped: PartialArrival?) {
+  ) -> (choice: BringRule.Choice, wake: Hook?, stop: Hook?, dropped: PartialArrival?, hides: Bool) {
     guard serving, self.session == session else {
-      return (.leave, nil, nil, nil)
+      return (.leave, nil, nil, nil, false)
     }
-    let counts = answering.filter { now - $0.at <= BringRule.within }
+    let made = alone.asMade ? holding : nil
+    let counts = made == nil ? answering.filter { now - $0.at <= BringRule.within } : []
     let asked = counts.contains { $0.asked }
     var choice = BringRule.choice(
       for: offered,
@@ -146,6 +169,7 @@ struct FetchQueue {
       asked: asked,
       handedBack: handedBack,
       writes: writes,
+      holding: made != nil,
       sinceLetGo: letGo.map { now - $0 },
       taken: taken
     )
@@ -153,21 +177,30 @@ struct FetchQueue {
       choice = .ask
     }
     guard choice != .leave else {
-      return (choice, nil, nil, nil)
+      return (choice, nil, nil, nil, false)
     }
-    let since = counts.first?.since ?? answering.last?.since ?? 0
-    taken = true
+    let since = made ?? counts.first?.since ?? answering.last?.since ?? 0
+    taken = taken || made == nil
+    let shown = asking != nil && !unseen && !asksLater
     asking = choice == .ask ? offered : nil
-    asksLater = choice == .ask && current != nil
-    if asksLater {
-      return (.leave, nil, nil, nil)
+    unseen = choice == .ask && made != nil
+    asksLater = choice == .ask && current != nil && !unseen
+    if asksLater || unseen {
+      return (.leave, nil, nil, nil, shown && unseen)
     }
     guard choice == .bring else {
-      return (choice, nil, nil, nil)
+      return (choice, nil, nil, nil, false)
     }
     waiting = FetchWanted(taken: .copied(offered), since: since, asked: asked)
     let (stop, dropped) = supersede()
-    return (choice, wake, stop, dropped)
+    return (choice, wake, stop, dropped, false)
+  }
+
+  /// Text copied on the other Mac came: an offer standing unseen is no longer what was copied there, and goes.
+  mutating func textCopied() {
+    if unseen {
+      asking = nil
+    }
   }
 
   // A newer copy comes by itself: an older one that came by itself, under way or kept for the connection, is no longer
@@ -497,7 +530,8 @@ struct FetchQueue {
       wake = nil
     }
     let left = dragging ?? waiting
-    let shown = asking.map { FetchReport($0, stage: .ended(.dropped)) } ?? left?.report(.ended(.dropped))
+    let asked = unseen ? nil : asking.map { FetchReport($0, stage: .ended(.dropped)) }
+    let shown = asked ?? left?.report(.ended(.dropped))
     return (shown, forget())
   }
 

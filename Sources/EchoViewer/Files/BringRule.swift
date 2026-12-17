@@ -5,7 +5,9 @@ import EchoWire
 /// Mac let go, in a visit where the person took control, and one offer a let go: the other Mac can't push offers at
 /// will. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste them there;
 /// and it is only what the device it comes to takes by itself (``BringAlone``). After a let go the person asked for,
-/// as to bring what the other Mac copied, it all comes without Bring, as they chose it.
+/// as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that takes copies
+/// as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a copy made as it held
+/// it, judged as if control had been given back: what comes by itself comes, and the rest waits for Bring.
 public enum BringRule {
   /// What becomes of an offer.
   public enum Choice: Equatable, Sendable {
@@ -35,6 +37,8 @@ public enum BringRule {
   ///     the Bring step, whatever its size, but for a picture larger than one is held.
   ///   - handedBack: Whether the person gave control back with that let go, rather than only covering the picture.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
+  ///   - holding: Whether this device holds the other Mac now, on a device that takes copies as they are made: then
+  ///     no let go is waited for, and nothing counts as asked.
   ///   - sinceLetGo: How long ago this Mac last let go; nil if it never did.
   ///   - taken: Whether an offer was already taken since that let go.
   /// - Returns: What becomes of it.
@@ -44,18 +48,21 @@ public enum BringRule {
     asked: Bool,
     handedBack: Bool = false,
     writes: Bool,
+    holding: Bool = false,
     sinceLetGo: Duration?,
     taken: Bool
   ) -> Choice {
-    guard writes, let sinceLetGo, sinceLetGo <= within, !taken else {
+    let asMade = holding && alone.asMade
+    let answers = sinceLetGo.map { $0 <= within && !taken } ?? false
+    guard writes, asMade || answers else {
       return .leave
     }
     if offered.purpose == .pastedPicture, offered.bytes > HeldPicture.longest {
       return .tooBig
     }
-    if asked {
+    if asked, !asMade {
       return .bring
     }
-    return alone.takes(offered, handedBack: handedBack) && offered.bytes <= most ? .bring : .ask
+    return alone.takes(offered, handedBack: handedBack || asMade) && offered.bytes <= most ? .bring : .ask
   }
 }
