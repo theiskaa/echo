@@ -12,9 +12,12 @@ import Testing
 /// test's own.
 @MainActor
 final class InputPosterKeyTests {
-  private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+  private let pasteboardName = NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())")
+  private lazy var pasteboard = NSPasteboard(name: pasteboardName)
   private let clock = ManualClock()
   private let events = Recorder<String>()
+  // The text on the clipboard as each V went down.
+  private let textAtV = Recorder<String?>()
   private let dropping = Recorder<Void>()
   // Whether each drop still went once the test let it go on, as its press would be posted.
   private let stillGoes = Recorder<Bool>()
@@ -89,6 +92,32 @@ final class InputPosterKeyTests {
     await eventually { self.events.all.count == 7 }
     // ⌘'s own key goes down and up as a change of the modifiers, which reads as no key down.
     #expect(events.all == ["51 down", "52 down", "55 up", "9 down", "9 up", "55 up", "53 down"])
+    #expect(pasteboard.data(forType: .png) == png)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "pasted text goes on the clipboard and its ⌘V goes in the same turn, before a paste of files queued after it",
+    .enabled(if: hasDisplay)
+  )
+  func pastedTextInOneTurn() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    let text = try #require(ClipboardText("copied there"))
+    poster.post(.paste(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .command)))))
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    // Unstructured: waits for its turn behind the text, while the drop ahead of both still holds the queue.
+    let pasting = Task { await poster.paste({ .picture(png) }, while: { true }) }
+    await settle()
+    #expect(pasteboard.string(forType: .string) == nil)
+    open.yield()
+    _ = await dropped.value
+    #expect(await pasting.value == nil)
+    await eventually { self.events.all.count == 4 }
+    #expect(events.all == ["51 down", "9 down", "9 down", "9 up"])
+    #expect(textAtV.all == ["copied there", nil])
     #expect(pasteboard.data(forType: .png) == png)
     poster.finish()
     await working
@@ -265,6 +294,8 @@ final class InputPosterKeyTests {
 
   private func poster() throws -> InputPoster {
     let events = events
+    let textAtV = textAtV
+    let name = pasteboardName
     let dropping = dropping
     let stillGoes = stillGoes
     let opened = opened
@@ -282,7 +313,14 @@ final class InputPosterKeyTests {
         return .notPosted
       },
       clock: clock,
-      send: { events.record(Self.described($0)) }
+      send: { event in
+        let described = Self.described(event)
+        if described == "9 down" {
+          let board = NSPasteboard(name: name)
+          textAtV.record(board.string(forType: .string))
+        }
+        events.record(described)
+      }
     )
     return try #require(poster)
   }

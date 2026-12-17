@@ -33,7 +33,7 @@ struct WaitingRepeats: Equatable {
   /// - Returns: The message's ticket, for ``isStale(_:of:)`` at its turn; nil for a let go, which is the release
   ///   itself, and for a key while locked, which counts as nothing.
   mutating func queue(_ message: InputMessage) -> Ticket? {
-    switch message {
+    switch message.postedAs {
     case .key where locked:
       return nil
     case .key(let key):

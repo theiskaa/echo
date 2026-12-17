@@ -8,8 +8,9 @@ import Synchronization
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
-/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Files or a
-/// picture the viewer pasted go on the clipboard and are pasted with ⌘V in their turn, as one step. Anything
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Text the
+/// viewer pasted goes on the clipboard with its ⌘V, and files or a picture it pasted go on the clipboard and are pasted
+/// with ⌘V, each in its turn as one step. Anything
 /// that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a held key's
 /// repeat only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
 /// (``RepeatSpacing``).
@@ -60,7 +61,7 @@ actor InputPoster {
   /// Creates the poster; fails when macOS gives no event source.
   ///
   /// - Parameters:
-  ///   - clipboard: Where text the viewer copied goes, before the ⌘V that pastes it.
+  ///   - clipboard: Where text the viewer copied goes, with the ⌘V that pastes it.
   ///   - opening: Opens the app a system action is.
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
@@ -266,6 +267,14 @@ actor InputPoster {
       switch message {
       case .clipboard(let text):
         await clipboard.write(text)
+      case .paste(let paste):
+        // Its ⌘V goes in this same turn, so nothing queued after it, as a paste of files, takes the clipboard first;
+        // only while nothing cut it as the text was written.
+        await clipboard.write(paste.text)
+        if let ticket, !goes(ticket) {
+          return
+        }
+        deliver(.key(paste.key))
       case .systemAction(let request):
         await carryOut(request.action, ticket)
       case .draggedOut:
@@ -401,7 +410,7 @@ actor InputPoster {
   }
 
   private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
-    guard case .key(let key) = message else {
+    guard case .key(let key) = message.postedAs else {
       return !waiting.withLock { $0.isStale(ticket) }
     }
     guard !waiting.withLock({ $0.isStale(ticket, of: key.code) }) else {
@@ -533,7 +542,7 @@ actor InputPoster {
     case .letGo:
       release()
       return
-    case .frameAck, .clipboard, .draggedOut, .systemAction:
+    case .frameAck, .clipboard, .paste, .draggedOut, .systemAction:
       return
     }
     if let event {

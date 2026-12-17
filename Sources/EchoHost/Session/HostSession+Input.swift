@@ -32,9 +32,16 @@ extension HostSession {
       if case .letGo = message {
         wires.gate.viewerLetGo()
       }
+      var went = message
       let posted = wires.gate.admit {
         guard freshness.admits(message, arrived: arrived) else {
-          return false
+          // A late paste leaves its text on the clipboard, as its ⌘V, late, isn't posted.
+          guard case .paste(let paste) = message else {
+            return false
+          }
+          went = .clipboard(paste.text)
+          post(went, wires)
+          return true
         }
         post(message, wires)
         return true
@@ -42,7 +49,7 @@ extension HostSession {
       guard let stops = posted else {
         continue
       }
-      if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
+      if wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
         wires.look.yield(found)
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.

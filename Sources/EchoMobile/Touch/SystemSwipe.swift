@@ -90,7 +90,7 @@ nonisolated struct SystemSwipe {
       case .showDesktop, .apps, .notificationCenter, .lookUp:
         forget()
       }
-    case .frameAck, .key, .click, .scroll, .letGo, .draggedOut, .clipboard, .text:
+    case .frameAck, .key, .click, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text:
       forget()
     }
   }

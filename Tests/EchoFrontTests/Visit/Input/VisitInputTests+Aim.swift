@@ -27,8 +27,8 @@ extension VisitInputTests {
     input.input(press)
     // Another display shows, at another place, while the ⌘V's copy is still read.
     place.withLock { $0 = 2 }
-    await eventually { recorder.all.count == 3 }
-    #expect(recorder.all == [.clipboard(text), .key(paste), press.placed(1)])
+    await eventually { recorder.all.count == 2 }
+    #expect(recorder.all == [.paste(PastedText(text, key: paste)), press.placed(1)])
   }
 
   @Test("input that lands nowhere as it comes is never sent, even once the ⌘V it waited behind goes")
@@ -47,8 +47,8 @@ extension VisitInputTests {
     #expect(!input.input(.click(try #require(Click(button: 0, down: true, count: 1, x: 10, y: 10)))))
     let key = try #require(Key(code: 0, down: true, modifiers: []))
     #expect(input.input(.key(key)))
-    await eventually { recorder.all.count == 3 }
-    #expect(recorder.all == [.clipboard(text), .key(paste), .key(key)])
+    await eventually { recorder.all.count == 2 }
+    #expect(recorder.all == [.paste(PastedText(text, key: paste)), .key(key)])
   }
 
   @Test("input that lands nowhere sends nothing, so a let go after it keeps a copy made here after the first")

@@ -24,6 +24,7 @@ struct InputMessageTests {
       (UInt8(5), aimed([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4])),
       (UInt8(9), timed([0])),
       (UInt8(9), timed([9])),
+      (UInt8(10), Data([0, 0, 0, 0]) + timed([9, 0, 1, 64])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
@@ -67,15 +68,18 @@ struct InputMessageTests {
   }
 
   @Test(
-    "keys, moves, clicks, scrolls, typed text and system actions carry the time they were stamped with; others carry none"
+    "keys, moves, clicks, scrolls, pastes, typed text and system actions carry the time they were stamped with; others none"
   )
   func stamped() throws {
     let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
+    let pasteKey = try #require(Key(code: 9, down: true, modifiers: .command))
+    let paste = InputMessage.paste(PastedText(try #require(ClipboardText("a")), key: pasteKey))
     let scroll = InputMessage.scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none))
     let text = InputMessage.text(try #require(TypedText("a")))
     let action = InputMessage.systemAction(SystemActionRequest(.lookUp))
     let letGo = InputMessage.letGo(LetGo())
     #expect(key.stamped(42).sent == 42)
+    #expect(paste.stamped(42).sent == 42)
     #expect(scroll.stamped(42).sent == 42)
     #expect(text.stamped(42).sent == 42)
     #expect(action.stamped(42).sent == 42)
@@ -94,6 +98,8 @@ struct InputMessageTests {
     #expect(!InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: []))).releases)
     #expect(!InputMessage.pointer(try #require(Pointer(x: 0, y: 0, buttons: .left))).releases)
     #expect(!InputMessage.text(try #require(TypedText("a"))).releases)
+    let pasteKey = try #require(Key(code: 9, down: true, modifiers: .command))
+    #expect(!InputMessage.paste(PastedText(try #require(ClipboardText("a")), key: pasteKey)).releases)
     #expect(!InputMessage.systemAction(SystemActionRequest(.missionControl)).releases)
   }
 

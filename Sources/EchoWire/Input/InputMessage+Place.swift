@@ -6,7 +6,7 @@ extension InputMessage {
     case .pointer(let pointer): pointer.place
     case .click(let click): click.place
     case .scroll(let scroll): scroll.place
-    case .frameAck, .key, .letGo, .draggedOut, .clipboard, .text, .systemAction: nil
+    case .frameAck, .key, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction: nil
     }
   }
 
@@ -25,7 +25,7 @@ extension InputMessage {
     case .scroll(var scroll):
       scroll.place = place
       return .scroll(scroll)
-    case .frameAck, .key, .letGo, .draggedOut, .clipboard, .text, .systemAction:
+    case .frameAck, .key, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction:
       return self
     }
   }

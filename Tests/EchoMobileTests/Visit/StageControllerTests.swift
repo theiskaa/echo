@@ -389,14 +389,15 @@ struct StageControllerTests {
     stage.keys(.showCommands)
     stage.keys(.command(.paste))
     let text = try #require(ClipboardText("hello"))
-    await eventually { sent.all.count == 3 }
-    #expect(try sent.all == [.clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+    await eventually { sent.all.count == 2 }
+    #expect(try sent.all == [.paste(text), .key(KeyCode.v, false)])
     #expect(board.reads == 1)
     stage.keys(.press(.escape))
     stage.keys(.lift(.escape))
     await settle(turns: 100)
     #expect(board.reads == 1)
-    #expect(sent.all.filter { $0 == .clipboard(text) }.count == 1)
+    let pasted = try InputMessage.paste(text)
+    #expect(sent.all.filter { $0 == pasted }.count == 1)
   }
 
   @Test(
@@ -428,7 +429,7 @@ struct StageControllerTests {
     } else {
       let text = try #require(ClipboardText("hello"))
       #expect(board.reads == 1)
-      #expect(try sent.all == held + [.clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+      #expect(try sent.all == held + [.paste(text), .key(KeyCode.v, false)])
       #expect(stage.pane.input.row.commands == nil)
     }
   }

@@ -17,7 +17,7 @@ final class ClipboardSeamLiveTests {
     pasteboard.releaseGlobally()
   }
 
-  @Test("a paste sends what was copied here before its ⌘V, and input that came meanwhile after it, in order")
+  @Test("a paste sends what was copied here with its ⌘V as one, and input that came meanwhile after it, in order")
   func paste() async throws {
     let recorder = Recorder<InputMessage>()
     let input = VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) }
@@ -28,8 +28,8 @@ final class ClipboardSeamLiveTests {
     input.paste(paste)
     input.input(.key(up))
     let text = try #require(ClipboardText("copied here"))
-    await eventually { recorder.all.count == 3 }
-    #expect(recorder.all == [.clipboard(text), .key(paste), .key(up)])
+    await eventually { recorder.all.count == 2 }
+    #expect(recorder.all == [.paste(PastedText(text, key: paste)), .key(up)])
   }
 
   @Test("control beginning sends a new copy only where macOS doesn't ask")

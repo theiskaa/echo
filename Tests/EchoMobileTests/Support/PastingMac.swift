@@ -49,6 +49,10 @@ final class PastingMac: Sendable {
           letGoes.record(())
         case .clipboard(let text):
           clipboard.record(text.text)
+        case .paste(let paste):
+          clipboard.record(paste.text.text)
+          pasted.record(paste.text.text)
+          vs.record(true)
         case .key(let key) where key.down && key.code == KeyCode.v && key.modifiers.contains(.command):
           pasted.record(clipboard.last ?? "")
           vs.record(true)

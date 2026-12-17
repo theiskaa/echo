@@ -25,7 +25,7 @@ struct RepeatCheck: Equatable {
       self.locks = locks
       down = []
     }
-    switch message {
+    switch message.postedAs {
     case _ where locked:
       break
     case .key(let key) where key.code == Self.capsLock:

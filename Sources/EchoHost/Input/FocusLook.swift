@@ -19,7 +19,7 @@ enum FocusLook: Equatable {
   /// - Parameter message: The input posted.
   /// - Returns: The look; nil for none.
   static func after(_ message: InputMessage) -> FocusLook? {
-    switch message {
+    switch message.postedAs {
     case .click(let click) where click.button == Click.primary && !click.down:
       .click(x: click.x, y: click.y)
     case .key(let key) where key.down:

@@ -163,6 +163,11 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("control-clipboard") { ControlMessage.clipboard(try #require(ClipboardText("hi é\n"))) },
     Sample("input-clipboard") { InputMessage.clipboard(try #require(ClipboardText("hi é\n"))) },
+    Sample("input-paste") {
+      let key = try #require(Key(code: 9, down: true, modifiers: .command))
+      return InputMessage.paste(PastedText(try #require(ClipboardText("hi é\n")), key: key))
+        .stamped(7_000_000_007)
+    },
     Sample("file-offer") {
       FileMessage.offer(
         try #require(

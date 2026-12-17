@@ -2,10 +2,11 @@ import EchoLink
 import EchoViewer
 import EchoWire
 
-/// The person's input on its way to the shared Mac, with this device's clipboard: what was copied here goes just
-/// before the ⌘V that pastes it, and copied text as control begins if the system lets Echo read without asking.
+/// The person's input on its way to the shared Mac, with this device's clipboard: what was copied here goes with the
+/// ⌘V that pastes it, and copied text as control begins if the system lets Echo read without asking.
 ///
-/// A ⌘V's copy is read in its turn, and the input after it waits only while it is read. Text goes with its ⌘V at once.
+/// A ⌘V's copy is read in its turn, and the input after it waits only while it is read. Text goes with its ⌘V at once,
+/// as one message.
 /// Files or a picture go as a transfer, and the ⌘V goes nowhere: the other Mac pastes them itself once they are whole
 /// there, wherever its focus is then, while the input after the ⌘V goes on; one at a time, in the order pressed. A ⌘V
 /// with nothing new copied pastes what the other Mac holds. What lands at a place is aimed at the picture shown as it
@@ -335,8 +336,9 @@ package final class VisitInput {
     }
   }
 
-  // A ⌘V whose turn came, with its copy: text goes with it at once, and nothing new pastes what the other Mac holds;
-  // files or a picture go as a transfer the other Mac pastes itself, and the ⌘V goes nowhere.
+  // A ⌘V whose turn came, with its copy: text goes with it at once, as one message the other Mac posts in one turn, so
+  // no paste of files lands between the text and its ⌘V there; nothing new pastes what the other Mac holds; files or a
+  // picture go as a transfer the other Mac pastes itself, and the ⌘V goes nowhere.
   private func paste(_ key: Key, _ copy: PasteCopy?, number: Int) {
     guard let copy else {
       send(.key(key))
@@ -346,8 +348,7 @@ package final class VisitInput {
     case .text(let text):
       copy.done()
       newest = (number, copy.number, true)
-      send(.clipboard(text))
-      send(.key(key))
+      send(.paste(PastedText(text, key: key)))
     case .notAllowed:
       copy.done()
       send(.key(key))
