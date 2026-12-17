@@ -20,7 +20,8 @@ extension SoundOutput {
   #else
     /// This Mac's speaker. A Mac has no audio session to share: a press marks the default output it was made on, moved
     /// on as the speaker follows a new one, and that output, or a device it plays through, no longer there is its
-    /// going away; one that couldn't be read never plays.
+    /// going away, as is the default output moving off the headphones or AirPods it was; one that couldn't be read
+    /// never plays.
     public static let live =
       SoundOutput(
         open: { channels, pull, ended, moved in
@@ -32,7 +33,9 @@ extension SoundOutput {
           return SoundSink { await speaker.stop() }
         },
         mark: { MacOutputs.current() },
-        lost: { mark in mark.gone(losses: 0, isThere: MacOutputs.isThere) }
+        lost: { mark in
+          mark.gone(losses: 0, isThere: MacOutputs.isThere) || mark.leftPersonal(for: MacOutputs.current())
+        }
       )
   #endif
 }

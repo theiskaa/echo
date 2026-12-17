@@ -1,7 +1,8 @@
 /// The output a press plays on, read as the person pressed and moved on with the speaker as it follows a new output:
 /// what tells, later, whether that output went away, as headphones taken out do, so a press never goes on to play
 /// from the speaker beside the person. A move to another output while the one before is still there isn't its
-/// going, as the speaker playing goes on to it.
+/// going, as the speaker playing goes on to it, unless the one before played to the person alone, as headphones and
+/// AirPods do: then the move is as good as its going, so the room never hears what was meant for them.
 struct OutputMark: Sendable, Equatable {
   /// A device the output is, and the devices it plays through when it gathers several.
   struct Device: Sendable, Equatable {
@@ -9,15 +10,19 @@ struct OutputMark: Sendable, Equatable {
     let id: UInt32
     /// The devices it plays through, when it gathers several; empty when it is one.
     let members: Set<UInt32>
+    /// Whether it plays to the person alone, as headphones and AirPods do, rather than into the room, as it was read.
+    let personal: Bool
 
     /// A device, and those it plays through.
     ///
     /// - Parameters:
     ///   - id: The device.
     ///   - members: Those it plays through when it gathers several.
-    init(_ id: UInt32, members: Set<UInt32> = []) {
+    ///   - personal: Whether it plays to the person alone.
+    init(_ id: UInt32, members: Set<UInt32> = [], personal: Bool = false) {
       self.id = id
       self.members = members
+      self.personal = personal
     }
   }
 
@@ -62,5 +67,21 @@ struct OutputMark: Sendable, Equatable {
     case .device(let device): !isThere(device)
     case .unknown: true
     }
+  }
+
+  /// Whether the output now is no longer the one it played on to the person alone: once it played to headphones or
+  /// AirPods, any other device now, the same one turned to play into the room, or an output that can't be read, is
+  /// as good as that one going, though it may still be there. One that played into the room never left this way.
+  ///
+  /// - Parameter now: The output now.
+  /// - Returns: Whether it left the person's own output.
+  func leftPersonal(for now: OutputMark) -> Bool {
+    guard case .device(let device) = output, device.personal else {
+      return false
+    }
+    guard case .device(let current) = now.output else {
+      return true
+    }
+    return current.id != device.id || !current.personal
   }
 }
