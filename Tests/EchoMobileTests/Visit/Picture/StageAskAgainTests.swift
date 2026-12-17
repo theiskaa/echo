@@ -1,3 +1,4 @@
+import EchoFrontTestSupport
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -14,11 +15,7 @@ import Testing
 /// the number it was first asked at, so the start that comes, whenever it does, answers the switch.
 @MainActor
 struct StageAskAgainTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   private let hostKey = KeyHash.sample("Studio")
   private let clock = ManualClock()
@@ -64,7 +61,7 @@ struct StageAskAgainTests {
     return StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: .iPad,
-      preferences: MobilePreferences(suite.defaults, kind: .iPad),
+      preferences: MobilePreferences(choices, kind: .iPad),
       seams: .test(clock: clock, dial: dial),
       uncover: {},
       onChange: {}

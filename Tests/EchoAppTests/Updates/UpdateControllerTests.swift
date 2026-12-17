@@ -1,5 +1,6 @@
 import CryptoKit
 import EchoFront
+import EchoFrontTestSupport
 import EchoHost
 import EchoLink
 import EchoTestSupport

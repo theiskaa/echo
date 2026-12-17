@@ -1,4 +1,5 @@
 import EchoFront
+import EchoFrontTestSupport
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -24,15 +25,11 @@ struct StageFilesTests {
     var pictures: [Data] = []
   }
 
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   let clock = ManualClock()
   private let board = Board()
   let viewerKey = KeyHash.sample("iPhone")
   let hostKey = KeyHash.sample("Studio")
-
-  init() throws {
-    suite = try TestDefaults()
-  }
 
   @Test(
     "a picture copied on the Mac comes by itself after a let go and lands on this device's clipboard exactly once",
@@ -180,7 +177,7 @@ struct StageFilesTests {
     return StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: .iPhone,
-      preferences: MobilePreferences(suite.defaults, kind: .iPhone),
+      preferences: MobilePreferences(choices, kind: .iPhone),
       seams: .test(
         clock: clock,
         dial: { _, _, _, _, _ throws(LinkError) in link },

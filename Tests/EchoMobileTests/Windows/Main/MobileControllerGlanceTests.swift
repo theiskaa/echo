@@ -13,7 +13,7 @@ import Testing
 
 @MainActor
 struct MobileControllerGlanceTests {
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   // The waits, and the time a scene is away, which pass only as a test moves it.
   private let clock = ManualClock()
   private let dials = Recorder<String>()
@@ -27,10 +27,6 @@ struct MobileControllerGlanceTests {
   // Longer than a visit left carries on for.
   private let long = SceneRule.lasting + .seconds(1)
   private let soon = Duration.seconds(30)
-
-  init() throws {
-    suite = try TestDefaults()
-  }
 
   private func id(_ mac: PairedMac) -> String {
     ListedMac.choiceID(key: mac.key)
@@ -47,7 +43,7 @@ struct MobileControllerGlanceTests {
     for mac in paired ?? [studio, mini] {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    let preferences = MobilePreferences(choices, kind: .iPhone)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,

@@ -1,3 +1,4 @@
+import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
 import EchoUI
@@ -12,13 +13,9 @@ import Testing
 /// on iPhone and iPad.
 @MainActor
 struct MobileControllerMacsTests {
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
   private let mini = PairedMac(name: "Mini", address: "Mini.local", key: .sample("Mini"), mayConnectHere: false)
-
-  init() throws {
-    suite = try TestDefaults()
-  }
 
   // A window over these paired Macs whose preferences were first set by `before`, its scene active and its paired Macs
   // read.
@@ -31,7 +28,7 @@ struct MobileControllerMacsTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(choices, kind: .iPad)
     before(preferences)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
@@ -66,7 +63,7 @@ struct MobileControllerMacsTests {
     #expect(preferences.macLooks.look(of: studio) == MacLook(name: "Desk", icon: .iMac))
     #expect(preferences.macLooks.look("Studio.local") == MacLook())
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Desk"])
-    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(of: studio) == MacLook(name: "Desk", icon: .iMac))
   }
 
@@ -83,7 +80,7 @@ struct MobileControllerMacsTests {
     }
     controller.send(.settings(.forgetOpened(studio.choiceID)))
     await eventually { controller.state.home.everyMac.count == 1 }
-    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     for key in [studio.choiceID, "Studio.local"] {
       #expect(kept.macLooks.look(key) == MacLook())
       #expect(kept.pointing[key] == nil)
