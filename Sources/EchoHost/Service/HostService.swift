@@ -232,9 +232,8 @@ public actor HostService {
     self.store = store
     self.advert = advert
     self.tailnet = tailnet
-    let origin = clock.now
     pause = { try await clock.sleep(for: $0) }
-    elapsed = { origin.duration(to: clock.now) }
+    elapsed = clock.elapsed()
     self.machine = machine
     drops = HeldTransfers(pause: pause, discard: { $0.discard() })
     fetches = HeldTransfers(pause: pause)
