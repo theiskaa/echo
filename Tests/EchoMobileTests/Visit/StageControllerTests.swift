@@ -212,7 +212,7 @@ struct StageControllerTests {
     let heard = try await controlling(stage, at: host)
     stage.enter(.inactive)
     stage.enter(.background)
-    #expect(await letGos(heard, untilDrained: stage) == 1)
+    #expect(await letGos(heard, untilDrained: stage, least: 1) == 1)
   }
 
   @Test(
@@ -227,7 +227,7 @@ struct StageControllerTests {
     let heard = try await controlling(stage, at: host)
     stage.visit.disconnect()
     stage.enter(.inactive)
-    #expect(await letGos(heard, untilDrained: stage) == 1)
+    #expect(await letGos(heard, untilDrained: stage, least: 1) == 1)
   }
 
   @Test(
@@ -1000,8 +1000,11 @@ struct StageControllerTests {
   }
 
   // The let goes Studio heard once every visit left has drained, its last session ended, the stage's clock moved on
-  // until they have, and Studio read its input to the link's end.
-  private func letGos(_ heard: Heard, untilDrained stage: StageController) async -> Int {
+  // until they have, and Studio read its input to the link's end. The clock moves only once the `least` let goes
+  // expected came: one sent as a visit is paused or left goes while its session lingers, which moving the clock at
+  // once would cut short.
+  private func letGos(_ heard: Heard, untilDrained stage: StageController, least: Int = 0) async -> Int {
+    await eventually { heard.all.filter(\.isLetGo).count >= least }
     await eventually {
       clock.advance(by: .seconds(1))
       return stage.visit.drainingVisits == 0
