@@ -11,10 +11,11 @@ extension HostSession {
   /// Acknowledgements are stamped here, as they arrive, and input is handed to the poster without waiting on it, only
   /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
   /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
-  /// task so a long copy never holds input back; a drag the pointer carries out is the poster's to hand on, in turn
-  /// (``drags(_:_:)``). What is posted goes on to the look at the focus it may bring, while the focus is followed, and
-  /// the first key down after every key was up has this Mac's key repeat read again. Input is posted under the gate's
-  /// lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
+  /// task so a long copy never holds input back; input of its own makes an iPhone or iPad hold this Mac, which looks
+  /// for copies as they are made (``watchCopies(_:)``). A drag the pointer carries out is the poster's to hand on, in
+  /// turn (``drags(_:_:)``). What is posted goes on to the look at the focus it may bring, while the focus is
+  /// followed, and the first key down after every key was up has this Mac's key repeat read again. Input is posted
+  /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -56,9 +57,16 @@ extension HostSession {
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {
-        wires.copy.yield(stops)
+        wires.copy.yield(CopyRead(stops: stops))
+      } else if !lock.locked, watchesCopies, wires.gate.viewerHeld() {
+        wires.holding.yield()
       }
     }
+  }
+
+  // Whether each copy here is looked for as it is made, for an iPhone or iPad.
+  private var watchesCopies: Bool {
+    CopyWatch.watches(device)
   }
 
   /// A drag here is offered as the viewer's pointer leaves the picture, once a press, only when it began under that
@@ -103,9 +111,10 @@ extension HostSession {
     }
   }
 
-  /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
-  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and again
-  /// as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
+  /// What was copied here goes as the viewer lets go, and to an iPhone or iPad also as it is made
+  /// (``watchCopies(_:)``): text as it is, files or a picture as an offer the viewer may fetch, only while it may
+  /// control this Mac and the screen isn't locked, checked before the read, after it and again as it goes,
+  /// Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
   /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy that goes withdraws the offer
   /// standing. Each notice of a copy that can't go is said once a session.
   ///
@@ -117,17 +126,22 @@ extension HostSession {
     let gate = wires.gate
     var saidNotAllowed = false
     var saidUnreadable = false
-    for await stops in wires.copies {
-      // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
-      let goes: @Sendable () -> Bool = { gate.goes(.offers, since: stops) }
+    let posting = posting
+    for await read in wires.copies {
+      // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second;
+      // a copy made as the viewer held this Mac only with the screen unlocked since, as posting sees it.
+      let goes: @Sendable () -> Bool = {
+        gate.goes(.offers, since: read.stops) && (read.turns == nil || posting.lockState() == (false, read.locks))
+      }
       // Offers made while the copy is read or walked, as a drag, are newer than it: they stay, and it isn't offered.
       let before = await offers.issued
-      guard goes() else {
-        Log.sharing.notice("The copy here wasn't read at the let go: control or the screen stopped it")
+      // One made as the viewer held this Mac is read only while it still does: a let go since reads for itself.
+      guard goes(), read.turns.map({ gate.lasts(.offers, since: $0) }) ?? true else {
+        Log.sharing.notice("The copy here wasn't read: control or the screen stopped it")
         continue
       }
       guard let copy = await posting.copied() else {
-        Log.sharing.info("Nothing new was copied here by the let go")
+        Log.sharing.info("Nothing new was copied here")
         continue
       }
       Log.sharing.notice("The copy here changed: \(copy.logged, privacy: .public)")
@@ -137,7 +151,6 @@ extension HostSession {
       }
       // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
       // still unseen, and one read as control here ended leaves the offer as it is.
-      let posting = posting
       let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {
       case .text(let text):
@@ -189,6 +202,34 @@ extension HostSession {
         )
       case .notAllowed, .unusable:
         break
+      }
+    }
+  }
+
+  /// While an iPhone or iPad holds this Mac, each copy made here goes to it as it is made, by the read a let go makes
+  /// (``clipboard(_:_:)``): the clipboard's change count is looked at every ``CopyWatch/every``, only while the viewer
+  /// may control this Mac and the screen isn't locked, and read once it stood still (``CopyWatch``). Nothing is looked
+  /// at while the viewer doesn't hold this Mac, so a viewer only watching, or one that let go, costs nothing. A read is
+  /// asked for under the gate's lock, so none comes after a let go to take the place of the let go's own, and goes only
+  /// while the viewer holds this Mac as it was looked at and posting saw no lock since.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func watchCopies(_ wires: Wires) async {
+    let gate = wires.gate
+    var watch = CopyWatch()
+    for await _ in wires.holdings {
+      while (try? await waits.pause(CopyWatch.every)) != nil, gate.viewerHolds {
+        guard gate.allows(.offers) else {
+          continue
+        }
+        let count = await posting.copyCount()
+        let lock = posting.lockState()
+        guard !lock.locked, watch.looked(at: count) else {
+          continue
+        }
+        gate.whileHeld(.offers) { stops, turns in
+          wires.copy.yield(CopyRead(stops: stops, turns: turns, locks: lock.locks))
+        }
       }
     }
   }

@@ -607,7 +607,10 @@ struct PictureLeftOutTests {
     for round in 1...Picture.unansweredFilters {
       hidden.hide(round)
       hides += [await streams.waiting(.hide)].compactMap(\.self)
-      await eventually { deadlines().count >= 2 * round - 1 }
+      // Each deadline is logged before it is told, so one still missing is yet to be told.
+      while deadlines().count < 2 * round - 1 {
+        _ = await streams.sleeping(Picture.answerLasts)
+      }
       for deadline in deadlines() {
         deadline.open()
       }
@@ -642,7 +645,10 @@ struct PictureLeftOutTests {
     for round in 1..<Picture.unansweredFilters {
       hidden.hide(round)
       hides += [await streams.waiting(.hide)].compactMap(\.self)
-      await eventually { deadlines().count >= 2 * round - 1 }
+      // Each deadline is logged before it is told, so one still missing is yet to be told.
+      while deadlines().count < 2 * round - 1 {
+        _ = await streams.sleeping(Picture.answerLasts)
+      }
       for deadline in deadlines() {
         deadline.open()
       }
@@ -689,7 +695,10 @@ struct PictureLeftOutTests {
     for round in 1..<Picture.unansweredFilters {
       hidden.hide(round)
       hides += [await streams.waiting(.hide)].compactMap(\.self)
-      await eventually { deadlines().count >= 2 * round - 1 }
+      // Each deadline is logged before it is told, so one still missing is yet to be told.
+      while deadlines().count < 2 * round - 1 {
+        _ = await streams.sleeping(Picture.answerLasts)
+      }
       for deadline in deadlines() {
         deadline.open()
       }

@@ -78,6 +78,8 @@ final class RecordedFront {
   @ObservationIgnored let arrived = FileTree()
   /// Whether what the other Mac sends may arrive, set before the front is given: refused unless a test says.
   @ObservationIgnored var arrives = false
+  /// What comes here by itself: what a Mac takes, unless a test plays an iPhone or iPad.
+  @ObservationIgnored var alone = BringAlone.anything
   /// How many times a visit read ``facts``, as it does for each chrome it builds, the files drawn over it among them.
   @ObservationIgnored private(set) var factsRead = 0
   /// This device's name and the person's choices, as the visit reads them now.
@@ -160,7 +162,7 @@ final class RecordedFront {
       awake: awake,
       clipboard: { [clipboard] in clipboard.seam },
       arriving: { [self] _ in arrives ? arrivalFolder : .refusing },
-      bringAlone: .anything,
+      bringAlone: alone,
       surface: VisitSurface(
         renderer: { [self] in
           record(.renderer)

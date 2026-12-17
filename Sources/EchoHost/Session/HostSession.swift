@@ -26,6 +26,8 @@ struct HostSession: Sendable {
   let ties: Ties
   /// Where files the viewer drops arrive, and where files copied here are read.
   let files: Files
+  /// What kind of device the viewer is: an iPhone or iPad is sent each copy here as it is made (``CopyWatch``).
+  var device = ViewerKind.mac
 
   static let recheck = Duration.seconds(1)
 
@@ -151,12 +153,15 @@ struct HostSession: Sendable {
     group.addTask { try await refusals(wires) }
   }
 
-  // The input lane's reader, and what input brings: a drag carried out, what was copied here, and whether input may
-  // be posted at all.
+  // The input lane's reader, and what input brings: a drag carried out, what was copied here, looked for as it is
+  // made for an iPhone or iPad, and whether input may be posted at all.
   private func addInput(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires, _ offers: Offers) {
     group.addTask { try await input(wires) }
     group.addTask { try await drags(wires, offers) }
     group.addTask { try await clipboard(wires, offers) }
+    if CopyWatch.watches(device) {
+      group.addTask { await watchCopies(wires) }
+    }
     group.addTask { try await followAccessibility(wires) }
   }
 

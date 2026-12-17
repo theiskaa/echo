@@ -16,10 +16,13 @@ extension HostSession {
     private let show: AsyncStream<Viewport>.Continuation
     // What the viewer last showed, which a picture that stopped itself starts for again once it may.
     private let shown = Mutex<Viewport?>(nil)
-    /// An element each time the viewer lets go, when what was copied here goes with it: how many times input had
-    /// stopped being taken as the let go was posted.
-    let copies: AsyncStream<Int>
-    let copy: AsyncStream<Int>.Continuation
+    /// An element each time what was copied here is read for the viewer: as it lets go, or as a copy is made while an
+    /// iPhone or iPad holds this Mac (``CopyWatch``), the newest waiting.
+    let copies: AsyncStream<CopyRead>
+    let copy: AsyncStream<CopyRead>.Continuation
+    /// An element each time the viewer takes hold of this Mac, holding nothing before, the newest waiting.
+    let holdings: AsyncStream<Void>
+    let holding: AsyncStream<Void>.Continuation
     /// The file lane's streams that bring a drop, and those that ask for a fetch.
     let arriving: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>
     let arrive: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.Continuation
@@ -78,6 +81,7 @@ extension HostSession {
       self.gate = gate
       (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (copies, copy) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (holdings, holding) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (arriving, arrive) = AsyncStream.makeStream()
       (leaving, leave) = AsyncStream.makeStream()
       (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -140,6 +144,7 @@ extension HostSession {
     func finish() {
       show.finish()
       copy.finish()
+      holding.finish()
       follow.finish()
       look.finish()
       wantTailnet.finish()

@@ -10,6 +10,12 @@ public enum BringAlone: Equatable, Sendable {
   /// A picture alone: files wait for Bring.
   case picture
 
+  /// Whether what is copied on the other Mac comes as it is made while this device holds that Mac, rather than only
+  /// after a let go: on an iPhone or iPad, whose person leaves Echo for another app without giving control back.
+  public var asMade: Bool {
+    self == .picture
+  }
+
   /// Whether files brought here go on this device's clipboard, to be pasted, as on a Mac; else they are saved in a
   /// folder of this device's for the Mac they came from, where the person opens them, as on an iPhone or iPad.
   var putsFilesOnClipboard: Bool {

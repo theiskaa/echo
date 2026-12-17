@@ -21,6 +21,8 @@ final class InputGate: Sendable {
     var stops = 0
     /// How many times the viewer let go.
     var letGoes = 0
+    /// Whether the viewer holds this Mac: input of its own was posted since it last let go.
+    var held = false
   }
 
   // Internal, not private, so a test can see that posting holds it.
@@ -60,7 +62,40 @@ final class InputGate: Sendable {
 
   /// The viewer let go, as the person left for their own device, or before giving control back.
   func viewerLetGo() {
-    state.withLock { $0.letGoes += 1 }
+    state.withLock { state in
+      state.letGoes += 1
+      state.held = false
+    }
+  }
+
+  /// Input of the viewer's own other than a let go was posted: it holds this Mac until it lets go.
+  ///
+  /// - Returns: Whether it took hold now, holding nothing before.
+  func viewerHeld() -> Bool {
+    state.withLock { state in
+      defer { state.held = true }
+      return !state.held
+    }
+  }
+
+  /// Whether the viewer holds this Mac: input of its own was posted since it last let go.
+  var viewerHolds: Bool {
+    state.withLock { $0.held }
+  }
+
+  /// Runs `body` under the gate's lock while the viewer holds this Mac and a use goes now, so what it does comes
+  /// before any let go after it.
+  ///
+  /// - Parameters:
+  ///   - use: The use.
+  ///   - body: Given ``stops`` and ``turns`` now.
+  func whileHeld(_ use: InputUse, _ body: (_ stops: Int, _ turns: Int) -> Void) {
+    state.withLock { state in
+      guard state.held, use.goes(in: state.phase), state.allowed, !state.locked else {
+        return
+      }
+      body(state.stops, state.stops + state.letGoes)
+    }
   }
 
   /// Whether what was offered once input had stopped or been let go `turns` times still goes as this use: only while

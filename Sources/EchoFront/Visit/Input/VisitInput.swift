@@ -575,13 +575,19 @@ package final class VisitInput {
   }
 
   /// Puts text copied on the shared Mac on this device's clipboard, which it sends as control is let go: only when
-  /// nothing was copied here since that let go, so a newer copy here is never replaced.
+  /// nothing was copied here since that let go, so a newer copy here is never replaced. On a device that takes copies
+  /// as they are made, text that comes while it holds the Mac was copied there just now, and goes on whatever was
+  /// copied here; while a let go waits for transfers, only when nothing was copied here since it stopped holding
+  /// (``holding``).
   ///
-  /// - Parameter text: The text.
+  /// - Parameters:
+  ///   - text: The text.
+  ///   - asMade: Whether this device takes copies as they are made (``BringAlone/asMade``).
   /// - Returns: Whether it went on.
   @discardableResult
-  func write(_ text: ClipboardText) -> Bool {
-    guard let released, released == clipboard.count() else {
+  func write(_ text: ClipboardText, asMade: Bool = false) -> Bool {
+    let count = clipboard.count()
+    guard released == count || asMade && holding == count else {
       return false
     }
     clipboard.writeText(text)
@@ -620,5 +626,13 @@ package final class VisitInput {
   /// This device's clipboard's change count, which tells a copy made here since.
   var count: Int {
     clipboard.count()
+  }
+
+  /// This device's clipboard's change count as of which what the other Mac sends was copied as this device held it:
+  /// now, while it holds the Mac with input sent since the last let go, as the Mac then holds it too; as it stopped
+  /// holding, while the let go waits for transfers on their way and the Mac still holds; nil otherwise, as what comes
+  /// then answers a let go.
+  var holding: Int? {
+    rule.holds && rule.sentSince ? clipboard.count() : owed
   }
 }

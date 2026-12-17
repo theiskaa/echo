@@ -62,6 +62,7 @@ extension Posting {
       drop: { files, point in await poster?.drop(files, at: point) ?? false },
       copied: { await clipboard.copied(asking: false, files: true) },
       again: { await clipboard.again() },
+      copyCount: { await clipboard.count },
       paste: pasting(on: poster),
       drags: drags,
       locks: locks,

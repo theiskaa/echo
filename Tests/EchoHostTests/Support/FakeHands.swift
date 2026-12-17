@@ -21,6 +21,11 @@ final class FakeHands: Sendable {
   let copies = Mutex<[ClipboardCopy?]>([])
   /// How many times the clipboard was looked at.
   let looks = Mutex(0)
+  /// The clipboard's change count, which a test moves on as it makes a copy.
+  let clipboardCount = Mutex(0)
+  /// A clipboard read in place of `copies` and `clipboardCount` when given, as a real one over a pasteboard of the
+  /// test's own.
+  let reads = Mutex<(count: @Sendable () async -> Int, copied: @Sendable () async -> ClipboardCopy?)?>(nil)
   /// Whether a look at the clipboard waits for ``letRead()``, as a read macOS is slow to give, and the looks waiting.
   let readsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
   /// How many times files or a picture were handed back to go again.
@@ -195,6 +200,9 @@ final class FakeHands: Sendable {
       },
       copied: {
         self.looks.withLock { $0 += 1 }
+        if let reads = self.reads.withLock({ $0 }) {
+          return await reads.copied()
+        }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           let goes = self.readsHeld.withLock { held in
             guard held.on else {
@@ -210,6 +218,12 @@ final class FakeHands: Sendable {
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
       again: { self.handedBack.withLock { $0 += 1 } },
+      copyCount: {
+        guard let reads = self.reads.withLock({ $0 }) else {
+          return self.clipboardCount.withLock { $0 }
+        }
+        return await reads.count()
+      },
       paste: { pasted, goes in
         self.pasteTurns.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
