@@ -139,7 +139,8 @@ struct EchoControllerTests {
     #expect(echoOff.takesOver(.unsaid))
     let on = Preferences(PreferenceStore.inMemory())
     on.shareThisMac = true
-    #expect(!(try keyless(on)).takesOver(.unsaid))
+    let echoOn = try keyless(on)
+    #expect(!echoOn.takesOver(.unsaid))
   }
 
   @Test("a new copy that can't read what the copy before said of sharing takes nothing over, whatever it chose")

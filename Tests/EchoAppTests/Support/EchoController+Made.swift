@@ -1,6 +1,7 @@
 import EchoFront
 import EchoHost
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import Foundation
 
@@ -8,11 +9,11 @@ import Foundation
 
 extension EchoController {
   /// Echo without this Mac's key, over `preferences`: nothing is shared or opened, so only its own state moves. Its
-  /// time and waits are the test's when given.
+  /// time is the test's when given, and its waits end only when cancelled unless given.
   static func keyless(
     _ preferences: Preferences,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> EchoController {
     make(thisMac: .failure(.identityUnavailable), preferences: preferences, now: now, pause: pause)
   }
@@ -31,7 +32,7 @@ extension EchoController {
     thisMac: Result<ThisMac, LinkError>,
     preferences: Preferences,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> EchoController {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     return EchoController(
