@@ -113,10 +113,10 @@ final class MobileController {
   @ObservationIgnored let clock: any Clock<Duration>
   // The date and time now, which when a Mac was last opened and when a visit was left are read against.
   @ObservationIgnored private let now: @MainActor @Sendable () -> Date
-  // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
-  // time the paired Macs were read, where it came before they were.
-  @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
   #if DEBUG
+    // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
+    // time the paired Macs were read, where it came before they were.
+    @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
     // How long a read waits before its dial: nothing, unless the build was launched to hold it.
     @ObservationIgnored private let scanHold: Duration
   #endif
@@ -433,70 +433,74 @@ final class MobileController {
       search.stop()
     }
     if isActive {
-      settleGlance()
+      #if DEBUG
+        settleGlance()
+      #endif
       lookForMacs(asked: false)
     }
   }
 
-  /// What the ask kept from outside the window comes to now (``GlanceRule``).
-  var glanceStep: GlanceStep? {
-    glanceKept.map { kept in
-      GlanceRule.step(
-        for: kept.ask,
-        age: kept.since(),
-        sceneActive: isActive,
-        paired: pairedRead ? search.directory.paired.map(\.choiceID) : nil,
-        lastOpened: preferences.lastOpened,
-        visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
-        left: preferences.left,
-        now: now()
-      )
-    }
-  }
-
-  /// Does what an ask from outside the window came to. A Mac is opened as its row's Open opens it, whatever the last
-  /// look said of it, and leaving its visit lands on the home. Whatever stood over the window gives way, the scan
-  /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer.
-  ///
-  /// - Parameters:
-  ///   - step: What it came to.
-  ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
-  func take(_ step: GlanceStep, counting first: FirstPicture) {
-    switch step {
-    case .wait, .drop:
-      return
-    case .show:
-      showVisit()
-    case .add:
-      front = .list
-    case .home:
-      front = .list
-    case .page(let choiceID):
-      select(choiceID: choiceID)
-    case .open(let choiceID, let scale):
-      if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
-        open(mac, from: .home, at: scale, counting: first)
-      } else {
-        // A paired Mac whose address another now answers at has no dial: its page says so.
-        select(choiceID: choiceID)
+  #if DEBUG
+    /// What the ask kept from outside the window comes to now (``GlanceRule``).
+    var glanceStep: GlanceStep? {
+      glanceKept.map { kept in
+        GlanceRule.step(
+          for: kept.ask,
+          age: kept.since(),
+          sceneActive: isActive,
+          paired: pairedRead ? search.directory.paired.map(\.choiceID) : nil,
+          lastOpened: preferences.lastOpened,
+          visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
+          left: preferences.left,
+          now: now()
+        )
       }
     }
-    closeScan()
-    closeSettings()
-    gesturesOpen = false
-    _ = stage?.takeLeft(now: now())
-    // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
-    if step == .add {
-      addMac()
-    }
-  }
 
-  // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.
-  private func select(choiceID: String) {
-    if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }) {
-      select(mac.id)
+    /// Does what an ask from outside the window came to. A Mac is opened as its row's Open opens it, whatever the last
+    /// look said of it, and leaving its visit lands on the home. Whatever stood over the window gives way, the scan
+    /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer.
+    ///
+    /// - Parameters:
+    ///   - step: What it came to.
+    ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
+    func take(_ step: GlanceStep, counting first: FirstPicture) {
+      switch step {
+      case .wait, .drop:
+        return
+      case .show:
+        showVisit()
+      case .add:
+        front = .list
+      case .home:
+        front = .list
+      case .page(let choiceID):
+        select(choiceID: choiceID)
+      case .open(let choiceID, let scale):
+        if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
+          open(mac, from: .home, at: scale, counting: first)
+        } else {
+          // A paired Mac whose address another now answers at has no dial: its page says so.
+          select(choiceID: choiceID)
+        }
+      }
+      closeScan()
+      closeSettings()
+      gesturesOpen = false
+      _ = stage?.takeLeft(now: now())
+      // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
+      if step == .add {
+        addMac()
+      }
     }
-  }
+
+    // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.
+    private func select(choiceID: String) {
+      if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }) {
+        select(mac.id)
+      }
+    }
+  #endif
 
   /// Does what the person asks.
   ///
@@ -1161,9 +1165,13 @@ final class MobileController {
           // With no Mac to list, the first thing in front is the home, which says how to add one.
           front = .list
         }
-        if !settleGlanceOnList() {
+        #if DEBUG
+          if !settleGlanceOnList() {
+            openLeft()
+          }
+        #else
           openLeft()
-        }
+        #endif
       }
       // Never while the scene is away, which it may have left during the read.
       guard isActive, asked || visit?.shown == nil else {
