@@ -26,40 +26,34 @@ extension FetchQueueTests {
     return (queue, session, woken)
   }
 
-  @Test("one picture file comes by itself only once control was given back, never as the picture was only covered")
-  func pictureFileAfterGiveBack() throws {
-    var (given, givenSession, _) = Self.phone()
-    let brought = given.offer(try Self.screenshot(), from: givenSession, writes: true, handedBack: true, at: .zero)
+  @Test("one picture file comes by itself after a phone let go, however it let go, and several files wait for Bring")
+  func pictureFileAfterLetGo() throws {
+    var (queue, session, woken) = Self.phone()
+    let brought = queue.offer(try Self.screenshot(), from: session, writes: true, at: .zero)
     #expect(brought.choice == .bring)
-    var (covered, session, woken) = Self.phone()
-    let asked = covered.offer(try Self.screenshot(), from: session, writes: true, handedBack: false, at: .zero)
-    #expect(asked.choice == .ask && asked.wake == nil)
-    // Control given back afterwards brings the file waiting for Bring, as the let go it answered would have.
-    covered.handedBack(at: .seconds(1))?()
+    brought.wake?()
     #expect(woken.all.count == 1)
-    guard case .fetch(let wanted) = covered.next(), case .copied(let offered) = wanted.taken else {
-      Issue.record("the picture file wasn't fetched once control was given back")
+    guard case .fetch(let wanted) = queue.next(), case .copied(let offered) = wanted.taken else {
+      Issue.record("the picture file wasn't fetched")
       return
     }
     #expect(offered.id == 1 && !wanted.asked && wanted.since == 3)
-    // Several files waiting for Bring stay there as control is given back.
     var (files, filesSession, filesWoken) = Self.phone()
-    _ = files.offer(try Self.several(1), from: filesSession, writes: true, handedBack: false, at: .zero)
-    #expect(files.handedBack(at: .seconds(1)) == nil)
+    #expect(files.offer(try Self.several(1), from: filesSession, writes: true, at: .zero).choice == .ask)
     #expect(filesWoken.all.isEmpty && files.asks)
   }
 
   @Test("files to ask about offered while a fetch is under way wait for Bring, and their card shows once it ends")
   func asksAfterFetch() throws {
     var (queue, session, _) = Self.phone()
-    _ = queue.offer(try Self.screenshot(1), from: session, writes: true, handedBack: true, at: .zero)
+    _ = queue.offer(try Self.screenshot(1), from: session, writes: true, at: .zero)
     guard case .fetch(let wanted) = queue.next() else {
       Issue.record("the picture file wasn't fetched")
       return
     }
     _ = queue.began(wanted, from: 0)
     queue.letGo(at: .seconds(1), since: 3)
-    let later = queue.offer(try Self.several(2), from: session, writes: true, handedBack: true, at: .seconds(1))
+    let later = queue.offer(try Self.several(2), from: session, writes: true, at: .seconds(1))
     #expect(later.choice == .leave)
     #expect(queue.asks)
     let finished = queue.finished(.ended(.dropped), resumed: false, sessionEnding: false)

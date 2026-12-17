@@ -27,6 +27,12 @@ struct VisitAsMadeTests {
 
   // A visit on a phone that took control of Studio and holds it, a key sent, with Studio's end of the link.
   private func holding() async throws -> (Visit, Link, @Sendable () -> Void) {
+    let (visit, mac, close, _) = try await held()
+    return (visit, mac, close)
+  }
+
+  // As ``holding()``, with the front the visit writes the clipboard through.
+  private func held() async throws -> (Visit, Link, @Sendable () -> Void, RecordedFront) {
     let key = try #require(Key(code: 1, down: true, modifiers: []))
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
@@ -39,7 +45,7 @@ struct VisitAsMadeTests {
     visit.send(.control)
     visit.input?.hold(true)
     visit.input?.input(.key(key))
-    return (visit, mac, close)
+    return (visit, mac, close, front)
   }
 
   @Test(
@@ -81,5 +87,47 @@ struct VisitAsMadeTests {
     visit.input?.hold(false)
     await eventually { visit.files?.shown.fetch?.stage == .asking }
     visit.disconnect()
+  }
+
+  @Test(
+    "one picture file the Mac offers just after a phone let go of it comes by itself, as it would have while held",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pictureFileAfterLetGo() async throws {
+    let (visit, mac, close) = try await holding()
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    visit.input?.hold(false)
+    let offered = try #require(
+      FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: 400, name: "Screenshot.png")
+    )
+    try await mac.control.send(.filesOffered(offered))
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 1)
+    await stream.end()
+    visit.disconnect()
+  }
+
+  @Test(
+    "a picture still coming as a phone leaves the visit lands on its clipboard once it comes",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pictureLandsAfterPause() async throws {
+    let (visit, mac, close, front) = try await held()
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    let offered = try SideStream<FileMessage>.offered(1, picture: .png)
+    try await mac.control.send(.filesOffered(offered))
+    let stream = try #require(await streams.next())
+    #expect(visit.pause() != nil)
+    let end = try await stream.sendPicture(.png, as: offered)
+    #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "Picture.png")))
+    #expect(front.clipboard.placed.count == 1)
   }
 }

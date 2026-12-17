@@ -268,11 +268,7 @@ extension Visit {
     guard shown.hasPicture, next == .watching || shown.canControl else {
       return
     }
-    let gaveBack = next == .watching && shown.chosen == .controlling
     state.choose(next)
-    if gaveBack {
-      files?.fetches.handedBack()
-    }
     if next == .controlling {
       input?.tookControl()
       // This visit has the clipboard now: what the visits left behind still bring by themselves stops.
