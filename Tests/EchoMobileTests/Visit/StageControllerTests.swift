@@ -878,10 +878,17 @@ struct StageControllerTests {
   @Test("another Mac opened in place of the visit while the heat cools keeps the one follow and the step's wait")
   func replacedWhileCooling() async throws {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { closeFirst() }
+    // The other Mac's own link, which it never answers on.
+    let (second, _, closeSecond) = Link.memoryPair(viewer: viewerKey, host: KeyHash.sample("Office"))
+    defer {
+      closeFirst()
+      closeSecond()
+    }
     let script = SignalScript()
+    let dials = Recorder<Int>()
     let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
-      first
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
     }
     try await open(stage, at: host)
     await eventually { script.isFollowed }
