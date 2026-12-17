@@ -9,9 +9,13 @@ extension SideStream {
   /// - Parameters:
   ///   - hold: What holds the stream, and lets it go.
   ///   - tally: Counts each message and each direction's end.
-  ///   - receiving: How the stream is read. A shielded read given up on hands the stream back to `hold` while it runs
+  ///   - receiving: How the stream is read. A shielded read given up on hands the stream back to `hold` while it reads
   ///     on, which only the shared Mac does, where the stream is kept for good from the moment it arrives.
-  init(holding hold: SideHold<QUIC.Stream<QUICStream>>, counting tally: LinkTally, receiving: ShieldedReceive) {
+  init(
+    holding hold: SideHold<QUIC.Stream<QUICStream>>,
+    counting tally: LinkTally,
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
+  ) {
     self.init(
       send: { (message: Data) async throws(LinkError) in
         guard !hold.isFinished else {
@@ -89,14 +93,14 @@ extension SideStream {
   private static func read(
     _ count: Int,
     from hold: SideHold<QUIC.Stream<QUICStream>>,
-    receiving: ShieldedReceive
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
   ) async throws(LinkError) -> Data? {
     guard !hold.hasHeardEnd else {
       return nil
     }
     let received = await hold.lending { stream -> (content: Data, ended: Bool)? in
       do {
-        return try await receiving.receive {
+        return try await receiving.receive(on: stream) { stream in
           let received = try await stream.receive(exactly: count)
           return (received.content, received.metadata.endOfStream)
         }

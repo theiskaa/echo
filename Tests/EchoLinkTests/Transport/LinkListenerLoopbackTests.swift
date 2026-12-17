@@ -303,6 +303,46 @@
     }
 
     @Test(
+      "where streams are kept, one still sending when its reader gave up is read on to its end, and weighed only while it is",
+      .timeLimit(.minutes(1))
+    )
+    func givenUpReadToEnd() async throws {
+      let viewer = Identity.sample("viewer")
+      let port = UInt16.random(in: 40_000...60_000)
+      let kept = Self.keeping()
+      // The shared Mac's time, which only this test moves.
+      let clock = ManualClock()
+      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
+      let listening = Task {
+        defer { arrived.finish() }
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept, clock: clock)
+          .run { link in arrived.yield(link.peer) }
+      }
+      defer { listening.cancel() }
+      var sessions = peers.makeAsyncIterator()
+      // Dialled first, so the listener is known to be up before the probe connects.
+      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
+      #expect(await sessions.next() == viewer.keyHash)
+      let before = kept.bytes
+      let probe = NetworkConnection<QUIC>(
+        to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
+        using: LinkParameters.parameters(viewer) { _ in true }
+      )
+      let sending = try await probe.openStream()
+      try await sending.send(Data([0xFF]) + Data(count: 1_000))
+      // The connection and the stream kept, then the stream read for its second, which ends as the clock moves.
+      let weighed = before + EndedConnections.connection + EndedConnections.unread
+      await eventually(turns: 50_000_000) { kept.bytes == weighed }
+      let second = clock.now.advanced(by: LinkListener.Taken.unreadLimit)
+      await eventually(turns: 50_000_000) { clock.sleeps(until: second) }
+      clock.advance(by: LinkListener.Taken.unreadLimit)
+      await eventually(turns: 50_000_000) { kept.bytes == weighed + EndedConnections.draining }
+      try await sending.send(Data(count: 200_000), endOfStream: true)
+      await eventually(turns: 50_000_000) { kept.bytes == weighed }
+      withExtendedLifetime((first, probe, sending)) {}
+    }
+
+    @Test(
       "past what it may keep the shared Mac takes no new connection, while the running session goes on to its end, and then stops",
       .timeLimit(.minutes(1))
     )

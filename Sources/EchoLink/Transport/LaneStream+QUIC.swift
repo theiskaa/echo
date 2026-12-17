@@ -9,7 +9,11 @@ extension LaneStream {
   ///   - stream: The stream.
   ///   - tally: Counts each message.
   ///   - receiving: How the stream is read.
-  init(stream: QUIC.Stream<QUICStream>, counting tally: LinkTally, receiving: ShieldedReceive) {
+  init(
+    stream: QUIC.Stream<QUICStream>,
+    counting tally: LinkTally,
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
+  ) {
     self.init(
       send: { (message: Data) async throws(LinkError) in
         try await ShieldedSend.send(message, on: stream, counting: tally)
@@ -27,9 +31,9 @@ extension LaneStream {
   private static func read(
     _ count: Int,
     from stream: QUIC.Stream<QUICStream>,
-    receiving: ShieldedReceive
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
   ) async throws(LinkError) -> Data {
-    let content = try await receiving.receive {
+    let content = try await receiving.receive(on: stream) { stream in
       try await stream.receive(exactly: count)
         .content
     }

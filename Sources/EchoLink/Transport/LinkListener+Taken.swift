@@ -19,8 +19,9 @@ extension LinkListener {
     private let health: @Sendable () async -> LinkHealth?
     private let sides: SideArrivals
     // How its streams are read: shielded where they are kept for good, as a cancelled read cancels its stream, which
-    // stops the process on macOS 26.2 once Network is ending the connection (`ShieldedReceive`).
-    private let receiving: ShieldedReceive
+    // stops the process on macOS 26.2 once Network is ending the connection; a stream whose reader gave up is read to
+    // its end there (`ShieldedReceive`).
+    private let receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
     private let tally = LinkTally()
 
     /// A connection just taken.
@@ -52,7 +53,7 @@ extension LinkListener {
       self.pause = pause
       self.now = now
       self.health = health
-      receiving = kept.forGood ? ShieldedReceive(ending: ending, pause: pause) : .plain
+      receiving = kept.forGood ? ShieldedReceive(kept: kept) { try await Self.dropChunk(from: $0) } : .plain
       sides = SideArrivals(keptBy: kept) { Self.grantStreams($0, on: connection, unless: ending) }
     }
 
@@ -98,7 +99,7 @@ extension LinkListener {
       // lanes don't end the link. Read as bytes: a stream that ends empty hands back none, which Network's typed
       // receive traps on.
       let byte = await Self.within(Self.unreadLimit - (now() - arrived), pause: pause) { [receiving] in
-        try await receiving.receive {
+        try await receiving.receive(on: stream) { stream in
           try await stream.receive(exactly: 1)
             .content
             .first
@@ -171,9 +172,10 @@ extension LinkListener {
       throw .closed
     }
 
-    // A stream no session reads is weighed as it is kept, then read to its end where it is kept, for what is left of
-    // its time since it arrived, what it carried dropped, so what it holds is the stream and not what the other Mac
-    // sent on it, which no one would ever read (`EndedConnections`). Weighed first, so streams still being read count
+    // A stream no session reads is weighed as it is kept, then read to its end where it is kept, what it carried
+    // dropped, so what it holds is the stream and not what the other Mac sent on it, which no one would ever read
+    // (`EndedConnections`). The handler waits for what is left of its time since it arrived; one still sending then is
+    // read on to its end by the read it left (`ShieldedReceive`). Weighed first, so streams still being read count
     // toward the most kept.
     private func keepUnread(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
       kept.keep(stream, weighing: EndedConnections.unread)
@@ -182,7 +184,7 @@ extension LinkListener {
       }
     }
 
-    // A stream kept from before, which no one reads from now on, is read to its end for a second from now.
+    // A stream kept from before, which no one reads from now on, is read to its end, waited on for a second from now.
     private func drain(_ stream: QUIC.Stream<QUICStream>) async {
       if kept.forGood {
         await readToEnd(stream, since: now())
@@ -195,11 +197,7 @@ extension LinkListener {
         return
       }
       await Self.readToEnd(within: left, pause: pause) { [receiving] in
-        try await receiving.receive {
-          try await stream.receive(atMost: Self.unreadChunk)
-            .metadata
-            .endOfStream
-        }
+        try await receiving.receive(on: stream) { try await Self.dropChunk(from: $0) }
       }
     }
 
@@ -218,6 +216,13 @@ extension LinkListener {
       }
     }
 
+    // Reads what came on a stream and drops it, saying whether the stream ended.
+    private static func dropChunk(from stream: QUIC.Stream<QUICStream>) async throws -> Bool {
+      try await stream.receive(atMost: unreadChunk)
+        .metadata
+        .endOfStream
+    }
+
     // Lets the viewer open `more` streams. Network grants a new one only as an earlier one is let go, which this side
     // never does where it keeps them, so there it raises the limit itself, in turn with every other grant on the
     // connection (`SideArrivals`); with the connection ended there is nothing to grant.
@@ -230,10 +235,9 @@ extension LinkListener {
       quic.localMaxStreamsBidirectional += more
     }
 
-    /// How long a stream no session reads is read before it is kept: a second. One that ends, as an unknown lane's or a
-    /// probe's does, ends a round trip after its last byte, which on a network Echo crosses takes well under that; one
-    /// still sending after it means to keep sending, and reading it longer only gives it more of this Mac's time, as
-    /// its connection holds no more than QUIC's window unread on it.
+    /// How long the handler of a stream no session reads waits for it to end before it goes on: a second. One that
+    /// ends, as an unknown lane's or a probe's does, ends a round trip after its last byte, which on a network Echo
+    /// crosses takes well under that; one still sending after it is read on to its end by the read the handler left.
     static let unreadLimit = Duration.seconds(1)
     // What one read takes at most, dropped as it comes.
     private static let unreadChunk = 65_536
