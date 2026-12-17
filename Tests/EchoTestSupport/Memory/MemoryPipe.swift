@@ -1,6 +1,7 @@
 import EchoLink
 import Foundation
 import Synchronization
+import Testing
 
 /// Messages from one end of an in-memory lane to the other, in order. A class, because its `Mutex` can't be copied.
 ///
@@ -65,6 +66,10 @@ final class MemoryPipe: Sendable {
           let now = state.withLock { state in
             guard state.waiting.isEmpty, !state.closed, !state.finished, !Task.isCancelled else {
               return true
+            }
+            // One read waits at a time, as on a stream of a link: a second would leave the first waiting for good.
+            if state.reader != nil {
+              Issue.record("Two reads wait on one memory lane at once")
             }
             state.reader = continuation
             return false
