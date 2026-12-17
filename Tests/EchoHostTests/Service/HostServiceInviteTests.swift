@@ -65,7 +65,7 @@ struct HostServiceInviteTests {
     let invite = try #require(await service.newInvite())
     let (viewer, host, close) = Link.memoryPair(viewer: phone, host: invite.keyHash)
     async let served: Void = service.serve(host)
-    try await viewer.control.send(.hello(Hello(name: "iPhone")))
+    try await viewer.control.send(.hello(Hello(name: "iPhone", device: .iPhone)))
     guard case .welcome(let welcome) = try await viewer.control.receive(), !welcome.paired else {
       Issue.record("The device wasn't welcomed as a new one")
       return

@@ -115,7 +115,7 @@ extension HostServiceTests {
     let (service, _, _, states) = try make()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    try await viewer.control.send(.hello(Hello(name: "Home")))
+    try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
     guard case .welcome(let welcome) = try await viewer.control.receive(), !welcome.paired else {
       Issue.record("The Mac wasn't welcomed as a new one")
       return

@@ -404,6 +404,7 @@ struct AdmissionTests {
           viewer,
           calling: "work",
           as: "Home",
+          device: .mac,
           knowsMac: knowsMac,
           pause: ManualClock.never
         ) { _ in true }
