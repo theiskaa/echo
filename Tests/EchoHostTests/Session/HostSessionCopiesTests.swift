@@ -234,6 +234,7 @@ struct HostSessionCopiesTests {
     let hands = FakeHands()
     let counted = Mutex(0)
     let release = Release()
+    let earlier = try #require(ClipboardText("made before the let go"))
     let later = try #require(ClipboardText("made after the let go"))
     hands.reads.withLock {
       $0 = (
@@ -254,10 +255,14 @@ struct HostSessionCopiesTests {
       await Self.look(clock, times: 1)
       clock.advance(by: CopyWatch.every)
       await eventually { counted.withLock { $0 } == 2 }
+      // The let go reads what was copied before it, which the viewer hears once that read is over.
+      hands.copies.withLock { $0 = [.text(earlier)] }
       try await viewer.input.send(.letGo(LetGo()))
-      await eventually { hands.looks.withLock { $0 } == 1 }
+      #expect(try await Self.nextCopy(on: viewer) == .clipboard(earlier))
       hands.copies.withLock { $0 = [.text(later)] }
       release.open()
+      // The look under way ends, and the watch waits for the next, the viewer holding the Mac no more.
+      await clock.until(asleep: CopyWatch.every)
       await settle()
       #expect(hands.looks.withLock { $0 } == 1)
       #expect(hands.copies.withLock { $0.count } == 1)
