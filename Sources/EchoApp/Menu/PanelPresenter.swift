@@ -81,23 +81,20 @@ enum PanelPresenter {
   }
 
   private static func person(_ host: HostState, since: Date, looks: MacLooks) -> PanelPerson? {
-    guard let own = host.viewer else {
+    guard let person = SharingPerson(host, since: since, looks: looks) else {
       return nil
     }
-    let look = host.viewerKey.map(looks.look(ofKey:)) ?? MacLook()
-    let time = since.formatted(date: .omitted, time: .shortened)
     // What this Mac can't give, as the banner says it.
     let (detail, fix): (String, String?) =
-      if host.pictureBlocked {
-        (BannerWords.connected(since: time), BannerWords.needsScreenRecording)
-      } else if host.controlBlocked, host.viewerMayControl {
-        (BannerWords.watchingOnly(since: time), BannerWords.needsAccessibility)
-      } else {
-        (host.viewerMayControl ? MenuWords.controlling(since: time) : MenuWords.watching(since: time), nil)
+      switch person.condition {
+      case .unseen: (SharingWords.connected(since: person.since), SharingWords.needsScreenRecording)
+      case .watchingOnly: (SharingWords.watchingOnly(since: person.since), SharingWords.needsAccessibility)
+      case .controlling: (MenuWords.controlling(since: person.since), nil)
+      case .watching: (MenuWords.watching(since: person.since), nil)
       }
     return PanelPerson(
-      name: look.shownName(own: own),
-      symbol: look.shownIcon(own: own, device: host.viewerDevice).symbol,
+      name: person.name,
+      symbol: person.icon.symbol,
       detail: detail,
       stop: MenuWords.stop,
       fix: fix,

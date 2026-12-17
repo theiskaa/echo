@@ -206,16 +206,55 @@ struct PanelPresenterTests {
     }
     #expect(person()?.fix == nil)
     host.controlBlocked = true
-    #expect(person()?.detail == BannerWords.watchingOnly(since: time))
-    #expect(person()?.fix == BannerWords.needsAccessibility)
+    #expect(person()?.detail == SharingWords.watchingOnly(since: time))
+    #expect(person()?.fix == SharingWords.needsAccessibility)
     host.pictureBlocked = true
-    #expect(person()?.detail == BannerWords.connected(since: time))
-    #expect(person()?.fix == BannerWords.needsScreenRecording)
+    #expect(person()?.detail == SharingWords.connected(since: time))
+    #expect(person()?.fix == SharingWords.needsScreenRecording)
     // A Mac only allowed to watch misses nothing without Accessibility.
     host.pictureBlocked = false
     host.viewerMayControl = false
     #expect(person()?.detail == MenuWords.watching(since: time))
     #expect(person()?.fix == nil)
+  }
+
+  @Test("the person row says the Mac sees nothing, else that it only watches, else whether it controls, never a drop")
+  func personWords() {
+    let since = Date(timeIntervalSinceReferenceDate: 0)
+    let time = since.formatted(date: .omitted, time: .shortened)
+    let dropped = Transferred(name: "report.pdf", count: 1, way: .arrived, number: 1)
+    let screenRecording = "Echo needs Screen Recording to share it."
+    let accessibility = "To let it control this Mac, turn on Accessibility for Echo."
+    let cases: [(HostState, MacLooks, String, String, String?, String?)] = [
+      (.using(controls: false), MacLooks(), "work", "Watching · since \(time)", nil, nil),
+      (.using(controls: true), MacLooks(), "work", "Controlling · since \(time)", nil, nil),
+      (
+        .using(controls: true, noControl: true), MacLooks(), "work", "Watching only · since \(time)", accessibility, nil
+      ),
+      (.using(controls: false, noControl: true), MacLooks(), "work", "Watching · since \(time)", nil, nil),
+      (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", screenRecording, nil),
+      (
+        .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
+        "Desk", "Connected · since \(time)", screenRecording, "Hears this Mac's sound"
+      ),
+      (
+        .using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil, nil
+      ),
+      (
+        .using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", nil,
+        "Hears this Mac's sound"
+      ),
+    ]
+    for (host, looks, name, detail, fix, hearing) in cases {
+      let person = PanelPresenter.state(
+        PanelFacts(sharing: true, host: host, since: since, macs: [], connection: .idle, looks: looks, now: .now)
+      )
+      .person
+      #expect(person?.name == name)
+      #expect(person?.detail == detail)
+      #expect(person?.fix == fix)
+      #expect(person?.hearing == hearing)
+    }
   }
 
   @Test("the glyph is in use while a Mac is on this one, breathing while one asks or opens, dim when wanted but off")

@@ -28,12 +28,10 @@ enum BannerPresenter {
     reopening: Bool = false,
     looks: MacLooks = MacLooks()
   ) -> BannerState? {
-    guard let own = host.viewer else {
+    guard let person = SharingPerson(host, since: since, looks: looks) else {
       return nil
     }
-    let look = host.viewerKey.map(looks.look(ofKey:)) ?? MacLook()
-    let viewer = look.shownName(own: own)
-    var banner = session(host, viewer: viewer, since: since) { permission, line in
+    var banner = session(person, transferred: host.transferred) { permission, line in
       let status = SettingsPresenter.status(
         permission,
         on: permissions[permission] ?? false,
@@ -50,7 +48,7 @@ enum BannerPresenter {
     if let asking = host.askingToHear {
       banner.ask = BannerState.Ask(
         id: asking,
-        line: BannerWords.asksToHear(ApprovalPresenter.shown(viewer)),
+        line: BannerWords.asksToHear(ApprovalPresenter.shown(person.name)),
         deny: ApprovalWords.deny,
         allow: ApprovalWords.allow
       )
@@ -58,43 +56,47 @@ enum BannerPresenter {
     return banner
   }
 
-  // What the session does here, or what this Mac can't give it with the step that fixes it, or what it last dropped.
+  // What this Mac can't give the session with the step that fixes it, or what it last dropped, or what it does here.
   private static func session(
-    _ host: HostState,
-    viewer: String,
-    since: Date,
+    _ person: SharingPerson,
+    transferred: Transferred?,
     fix: (Permission, String) -> BannerState.Fix
   ) -> BannerState {
-    let time = since.formatted(date: .omitted, time: .shortened)
-    if host.pictureBlocked {
-      return BannerState(
-        title: BannerWords.cantSeeScreen(viewer),
-        detail: BannerWords.connected(since: time),
+    switch (person.condition, transferred) {
+    case (.unseen, _):
+      BannerState(
+        title: BannerWords.cantSeeScreen(person.name),
+        detail: SharingWords.connected(since: person.since),
         stop: BannerWords.stop,
-        fix: fix(.screenRecording, BannerWords.needsScreenRecording)
+        fix: fix(.screenRecording, SharingWords.needsScreenRecording)
       )
-    }
-    if host.controlBlocked, host.viewerMayControl {
-      return BannerState(
-        title: BannerWords.connected(viewer),
-        detail: BannerWords.watchingOnly(since: time),
+    case (.watchingOnly, _):
+      BannerState(
+        title: BannerWords.connected(person.name),
+        detail: SharingWords.watchingOnly(since: person.since),
         stop: BannerWords.stop,
-        fix: fix(.accessibility, BannerWords.needsAccessibility)
+        fix: fix(.accessibility, SharingWords.needsAccessibility)
       )
-    }
-    if let transferred = host.transferred {
-      return BannerState(
-        title: BannerWords.connected(viewer),
+    case (_, let transferred?):
+      BannerState(
+        title: BannerWords.connected(person.name),
         detail: BannerWords.transferred(transferred.name, count: transferred.count, way: transferred.way),
         stop: BannerWords.stop,
         transfer: transferred.number
       )
+    case (.controlling, nil):
+      BannerState(
+        title: BannerWords.connected(person.name),
+        detail: BannerWords.controlling(since: person.since),
+        stop: BannerWords.stop
+      )
+    case (.watching, nil):
+      BannerState(
+        title: BannerWords.connected(person.name),
+        detail: BannerWords.watching(since: person.since),
+        stop: BannerWords.stop
+      )
     }
-    return BannerState(
-      title: BannerWords.connected(viewer),
-      detail: host.viewerMayControl ? BannerWords.controlling(since: time) : BannerWords.watching(since: time),
-      stop: BannerWords.stop
-    )
   }
 
   /// The banner's one step for a permission, as its row offers it: Allow…, or Reopen once Screen Recording was asked
