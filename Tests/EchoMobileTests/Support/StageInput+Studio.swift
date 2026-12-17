@@ -14,13 +14,23 @@ extension StageInput {
   ///   - clipboard: What was copied here; nothing by default.
   ///   - choice: The person's choice of keys.
   ///   - clock: The clock keys repeat by.
+  ///   - haptics: What plays what the person feels; nothing unless given.
+  ///   - playsHaptics: Whether it plays now; never unless given.
   /// - Returns: The input and what it sent.
   static func kept(
     clipboard: MobileClipboard = MobileClipboard(.empty),
     choice: KeyboardChoice = KeyboardChoice(),
-    clock: ManualClock = ManualClock()
+    clock: ManualClock = ManualClock(),
+    haptics: HapticPlayer = .none,
+    playsHaptics: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
-    let input = StageInput(clipboard: clipboard, choice: { choice }, clock: clock)
+    let input = StageInput(
+      clipboard: clipboard,
+      choice: { choice },
+      clock: clock,
+      hapticPlayer: haptics,
+      playsHaptics: playsHaptics
+    )
     let sent = Recorder<InputMessage>()
     input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
     return (input, sent)
@@ -28,10 +38,17 @@ extension StageInput {
 
   /// Input over a visit controlling Studio, whose messages are kept.
   ///
-  /// - Parameter clock: The clock keys repeat by, and a held Delete waits on.
+  /// - Parameters:
+  ///   - clock: The clock keys repeat by, and a held Delete waits on.
+  ///   - haptics: What plays what the person feels; nothing unless given.
+  ///   - playsHaptics: Whether it plays now; never unless given.
   /// - Returns: The input and what it sent.
-  static func controlling(clock: ManualClock = ManualClock()) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = kept(clock: clock)
+  static func controlling(
+    clock: ManualClock = ManualClock(),
+    haptics: HapticPlayer = .none,
+    playsHaptics: @escaping () -> Bool = { false }
+  ) -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics)
     input.show(.controlling)
     return (input, sent)
   }

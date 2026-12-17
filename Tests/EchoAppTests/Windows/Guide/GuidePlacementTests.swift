@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoUI
 import Testing
 
 @testable import EchoApp
@@ -12,17 +13,17 @@ struct GuidePlacementTests {
   func right() {
     let settings = CGRect(x: 200, y: 300, width: 700, height: 600)
     let origin = GuidePlacement.beside(card: card, settings: settings, visible: visible)
-    #expect(origin == CGPoint(x: settings.maxX + GuidePlacement.gap, y: settings.maxY - card.height))
+    #expect(origin == CGPoint(x: settings.maxX + GuideLayout.besideGap, y: settings.maxY - card.height))
   }
 
   @Test("with no room right it sits left, and with neither at the screen's left edge")
   func leftOrEdge() {
     let wide = CGRect(x: 1000, y: 300, width: 700, height: 600)
     let left = GuidePlacement.beside(card: card, settings: wide, visible: visible)
-    #expect(left.x == wide.minX - GuidePlacement.gap - card.width)
+    #expect(left.x == wide.minX - GuideLayout.besideGap - card.width)
     let full = CGRect(x: 100, y: 300, width: 1600, height: 600)
     let edge = GuidePlacement.beside(card: card, settings: full, visible: visible)
-    #expect(edge.x == visible.minX + GuidePlacement.sideGap)
+    #expect(edge.x == visible.minX + GuideLayout.asideGap)
   }
 
   @Test("it stays within the screen")
@@ -31,7 +32,7 @@ struct GuidePlacementTests {
     let origin = GuidePlacement.beside(card: card, settings: short, visible: visible)
     #expect(origin.y == visible.minY)
     let aside = GuidePlacement.aside(card: card, visible: visible)
-    #expect(aside == CGPoint(x: GuidePlacement.sideGap, y: visible.midY - card.height / 2))
+    #expect(aside == CGPoint(x: GuideLayout.asideGap, y: visible.midY - card.height / 2))
   }
 
   @Test("small moves jump, large ones glide, tiny ones stay")

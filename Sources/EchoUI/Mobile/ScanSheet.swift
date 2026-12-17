@@ -16,11 +16,10 @@ import SwiftUI
 /// has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
-  /// Whether it rises from the foot, as in a window of a compact width; in a regular width the system makes it a form
-  /// in the middle.
-  let rises: Bool
   let send: (MobileEvent) -> Void
   let camera: Camera
+  // When the height it left goes, and when the field for a Mac's name takes the keyboard.
+  private let timing = ScanSheetTiming()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The height it stands at where it fits what it shows, as last measured, and the one it is leaving: the sheet
   // moves between two heights it has, where a height it no longer has would leave it at once.
@@ -38,12 +37,10 @@ struct ScanSheet<Camera: View>: View {
 
   init(
     state: ScanSheetState,
-    rises: Bool = true,
     send: @escaping (MobileEvent) -> Void,
     @ViewBuilder camera: () -> Camera
   ) {
     self.state = state
-    self.rises = rises
     self.send = send
     self.camera = camera()
   }
@@ -151,17 +148,15 @@ struct ScanSheet<Camera: View>: View {
     }
     // Once the move is over the height it left goes, so there is one height to stand at.
     .task(id: height) {
-      guard (try? await Task.sleep(for: .seconds(Motion.slideDuration))) != nil else {
-        return
+      if await timing.letsGoOfLeftHeight() {
+        left = nil
       }
-      left = nil
     }
     // The field for a Mac's name takes the keyboard once the sheet has moved to fit it.
     .task(id: state.nameAsks) {
-      guard typesName, (try? await Task.sleep(for: .seconds(Motion.slideDuration))) != nil else {
-        return
+      if let asks = await timing.nameAsks(state.nameAsks, typesName: typesName) {
+        nameAsked = asks
       }
-      nameAsked = state.nameAsks
     }
   }
 

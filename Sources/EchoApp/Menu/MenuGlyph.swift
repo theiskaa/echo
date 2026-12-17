@@ -5,12 +5,6 @@ import SwiftUI
 /// The glyph's images: the Echo mark as a template, so it takes the menu bar's own colour, except In use, a white mark
 /// on a system-blue capsule like the camera and screen recording indicators.
 enum MenuGlyph {
-  // The mark's height in the menu bar, and in the In use capsule.
-  private static let height: CGFloat = 13
-  private static let capsuleHeight: CGFloat = 18
-  private static let capsuleMark: CGFloat = 11
-  private static let capsulePadding: CGFloat = 6
-
   // A rep for 1x and 2x screens.
   private static let scales = [1.0, 2.0]
 
@@ -28,7 +22,10 @@ enum MenuGlyph {
   }
 
   private static func template(active: Bool) -> NSImage {
-    let image = render(mark(active: active, height: height, color: .black), size: markSize(height))
+    let image = render(
+      mark(active: active, height: PanelLayout.glyph, color: Palette.glyphTemplate),
+      size: markSize(PanelLayout.glyph)
+    )
     image.isTemplate = true
     return image
   }
@@ -36,15 +33,19 @@ enum MenuGlyph {
   // The capsule is drawn when shown, so its system blue follows a switch between light and dark; the white mark on it
   // is drawn once.
   private static func capsule() -> NSImage {
-    let markSize = markSize(capsuleMark)
-    let white = render(mark(active: true, height: capsuleMark, color: .white), size: markSize)
-    let size = CGSize(width: markSize.width + capsulePadding * 2, height: capsuleHeight)
+    let markSize = markSize(PanelLayout.glyphCapsuleMark)
+    let white = render(
+      mark(active: true, height: PanelLayout.glyphCapsuleMark, color: Palette.glyphOnCapsule),
+      size: markSize
+    )
+    let padding = PanelLayout.glyphCapsulePadding
+    let size = CGSize(width: markSize.width + padding * 2, height: PanelLayout.glyphCapsule)
     return NSImage(size: size, flipped: false) { bounds in
-      NSColor.systemBlue.setFill()
+      Palette.glyphCapsule.setFill()
       NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         .fill()
       white.draw(
-        in: NSRect(origin: NSPoint(x: capsulePadding, y: (bounds.height - markSize.height) / 2), size: markSize)
+        in: NSRect(origin: NSPoint(x: padding, y: (bounds.height - markSize.height) / 2), size: markSize)
       )
       return true
     }

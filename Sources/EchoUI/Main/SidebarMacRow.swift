@@ -18,29 +18,19 @@ struct SidebarMacRow: View {
 
   var body: some View {
     row
-      .contextMenu {
-        Button(rename) { send(.edit(target, .inPlace)) }
-        Button(editLook) { send(.edit(target, .onRow)) }
+      .macEditing(editor, for: target, rename: rename, editLook: editLook, send: send) {
         if let forget {
           Divider()
           Button(forget.title, role: .destructive) { forgetting = forget.mac }
         }
       }
-      .macEditor(editor, for: target, at: .onRow, arrowEdge: .trailing) { send(.editor($0)) }
       .forgetQuestion($forgetting, forget: forget?.confirm ?? "") { send(.forget($0)) }
   }
 
   @ViewBuilder private var row: some View {
     if let editor, editor.shows(target, at: .inPlace) {
       MacRowLabel(symbol: mac.symbol, detail: mac.detail, dot: mac.dot?.color, isDimmed: mac.isDimmed) {
-        RenameField(
-          text: editor.name,
-          placeholder: editor.placeholder,
-          label: editor.nameLabel,
-          change: { send(.editor(.name($0))) },
-          save: { send(.editor(.save)) },
-          cancel: { send(.editor(.cancel)) }
-        )
+        MacRenameField(editor: editor) { send(.editor($0)) }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, MainLayout.rowInset)

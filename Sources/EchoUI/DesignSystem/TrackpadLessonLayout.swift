@@ -11,6 +11,14 @@ public enum TrackpadLessonLayout {
     case card
   }
 
+  /// How the lesson is drawn where it stands.
+  enum Look: Equatable {
+    /// On the pad, filling it.
+    case pad
+    /// In a card over the picture's foot.
+    case card
+  }
+
   /// The least height of the pad the lesson stands on: its dots, its picture and its two lines, with room round them.
   static let roomy: CGFloat = 260
   /// The picture of the gesture, on the pad, smaller on a pad with less room, and in the card.
@@ -51,7 +59,7 @@ public enum TrackpadLessonLayout {
   ///
   /// - Parameter look: Where it stands.
   /// - Returns: The ways, in order.
-  static func fits(_ look: TrackpadLessonView.Look) -> [LessonFit] {
+  static func fits(_ look: Look) -> [LessonFit] {
     switch look {
     case .pad:
       [

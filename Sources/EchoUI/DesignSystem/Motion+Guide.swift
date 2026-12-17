@@ -15,4 +15,6 @@ extension Motion {
   static let ghostShrink = 0.15
   /// How often the ghost is drawn while it moves: smooth enough for a demonstration, and light.
   static let ghostFrame: TimeInterval = 1.0 / 30
+  /// How long a permission's tick shows before the guide moves on: long enough to see it land.
+  public static let guideTickShown = Duration.milliseconds(1200)
 }

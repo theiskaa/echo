@@ -1,15 +1,15 @@
-/// What the panel's keyboard lands on: the Macs that can be opened, then Pair iPhone or iPad… where it shows,
-/// Settings… and Quit, wrapping at either end, one row lit at a time as in a menu.
+/// What the panel's keyboard lands on: the Macs that can be opened, then the panel's last rows in their order
+/// (``PanelState/menu``), wrapping at either end, one row lit at a time as in a menu.
 public enum PanelSelection {
   /// The rows the keyboard can land on, in order.
   ///
   /// - Parameters:
   ///   - macs: The panel's Macs.
-  ///   - pairs: Whether Pair iPhone or iPad… shows.
+  ///   - menu: The panel's last rows.
   /// - Returns: The Macs that can be opened, then the menu's rows.
-  public static func rows(_ macs: [PanelMac], pairs: Bool) -> [PanelRow] {
+  public static func rows(_ macs: [PanelMac], menu: [PanelMenuEntry]) -> [PanelRow] {
     macs.filter(\.canOpen)
-      .map { PanelRow.mac($0.id) } + (pairs ? [.pairCode] : []) + [.settings, .checkUpdates, .quit]
+      .map { PanelRow.mac($0.id) } + menu.map(\.row)
   }
 
   /// The row after `current`, `step` rows on.
@@ -29,27 +29,22 @@ public enum PanelSelection {
     return rows[(index + step + rows.count) % rows.count]
   }
 
-  /// What Return does on the lit row: opens its Mac, the code to pair, or Settings, or quits; nothing on a Mac that
-  /// can't be opened.
+  /// What Return does on the lit row: opens its Mac, or does what its entry of the menu does; nothing on a Mac that
+  /// can't be opened, or on an entry the menu no longer has.
   ///
   /// - Parameters:
   ///   - row: The lit row, if any.
   ///   - macs: The panel's Macs.
+  ///   - menu: The panel's last rows.
   /// - Returns: The event, or nil.
-  public static func event(for row: PanelRow?, in macs: [PanelMac]) -> PanelEvent? {
-    let openable = rows(macs, pairs: false)
-    return switch row {
-    case .pairCode:
-      .pairCode
-    case .settings:
-      .settings
-    case .checkUpdates:
-      .checkUpdates
-    case .quit:
-      .quit
-    case .mac(let id) where openable.contains(.mac(id)):
-      .open(id: id)
-    case .mac, nil:
+  public static func event(for row: PanelRow?, in macs: [PanelMac], menu: [PanelMenuEntry]) -> PanelEvent? {
+    switch row {
+    case .mac(let id):
+      macs.contains { $0.id == id && $0.canOpen } ? .open(id: id) : nil
+    case let row?:
+      menu.first { $0.row == row }?
+        .event
+    case nil:
       nil
     }
   }

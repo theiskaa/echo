@@ -528,6 +528,24 @@ struct StageControllerTests {
     #expect(heard.played == [.light])
   }
 
+  @Test("a key of the row plays nothing while the person keeps haptics off, and plays again once they turn them on")
+  func rowKeyFollowsChoice() async throws {
+    let heard = HapticsHeard()
+    let (stage, preferences) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    _ = controlling(stage)
+    preferences.haptics = false
+    stage.keys(.landed(.tab))
+    stage.keys(.press(.tab))
+    stage.keys(.lift(.tab))
+    #expect(heard.played.isEmpty)
+    preferences.haptics = true
+    clock.advance(by: .seconds(1))
+    stage.keys(.landed(.tab))
+    stage.keys(.press(.tab))
+    stage.keys(.lift(.tab))
+    #expect(heard.played == [.light])
+  }
+
   @Test("a Mac that never answers the open is felt once as failed")
   func unansweredFails() async throws {
     let heard = HapticsHeard()

@@ -6,10 +6,19 @@ struct PanelSelectionTests {
     PanelMac(id: id, name: id, detail: "", symbol: "", dot: nil, hint: nil, isDimmed: false, reach: reach, open: "")
   }
 
+  // The panel's last rows, with the row that pairs an iPhone or iPad where `pairs` says so.
+  private func menu(pairs: Bool = false) -> [PanelMenuEntry] {
+    (pairs ? [PanelMenuEntry(row: .pairCode, title: "Pair", event: .pairCode)] : []) + [
+      PanelMenuEntry(row: .settings, title: "Settings", keys: "⌘,", shortcut: ",", event: .settings),
+      PanelMenuEntry(row: .checkUpdates, title: "Check", event: .checkUpdates),
+      PanelMenuEntry(row: .quit, title: "Quit", keys: "⌘Q", shortcut: "q", event: .quit),
+    ]
+  }
+
   @Test("the keyboard lands on Macs that can be opened, then the menu commands, one at a time, wrapping round")
   func rows() {
     let macs = [mac("a", .open), mac("b", .closed), mac("c", .opening), mac("d", .open)]
-    let rows = PanelSelection.rows(macs, pairs: false)
+    let rows = PanelSelection.rows(macs, menu: menu())
     #expect(rows == [.mac("a"), .mac("d"), .settings, .checkUpdates, .quit])
     #expect(PanelSelection.next(after: nil, step: 1, in: rows) == .mac("a"))
     #expect(PanelSelection.next(after: .mac("d"), step: 1, in: rows) == .settings)
@@ -20,10 +29,11 @@ struct PanelSelectionTests {
 
   @Test("the row that pairs an iPhone or iPad is landed on above Settings, only where it shows, and Return opens it")
   func pairs() {
-    let rows = PanelSelection.rows([mac("a", .open)], pairs: true)
+    let rows = PanelSelection.rows([mac("a", .open)], menu: menu(pairs: true))
     #expect(rows == [.mac("a"), .pairCode, .settings, .checkUpdates, .quit])
     #expect(PanelSelection.next(after: .mac("a"), step: 1, in: rows) == .pairCode)
-    #expect(PanelSelection.event(for: .pairCode, in: []) == .pairCode)
+    #expect(PanelSelection.event(for: .pairCode, in: [], menu: menu(pairs: true)) == .pairCode)
+    #expect(PanelSelection.event(for: .pairCode, in: [], menu: menu()) == nil)
   }
 
   @Test(
@@ -31,11 +41,12 @@ struct PanelSelectionTests {
   )
   func returnKey() {
     let macs = [mac("quit", .open), mac("b", .closed)]
-    #expect(PanelSelection.event(for: .mac("quit"), in: macs) == .open(id: "quit"))
-    #expect(PanelSelection.event(for: .quit, in: macs) == .quit)
-    #expect(PanelSelection.event(for: .checkUpdates, in: macs) == .checkUpdates)
-    #expect(PanelSelection.event(for: .settings, in: macs) == .settings)
-    #expect(PanelSelection.event(for: .mac("b"), in: macs) == nil)
-    #expect(PanelSelection.event(for: nil, in: macs) == nil)
+    #expect(PanelSelection.event(for: .mac("quit"), in: macs, menu: menu()) == .open(id: "quit"))
+    #expect(PanelSelection.event(for: .quit, in: macs, menu: menu()) == .quit)
+    #expect(PanelSelection.event(for: .checkUpdates, in: macs, menu: menu()) == .checkUpdates)
+    #expect(PanelSelection.event(for: .settings, in: macs, menu: menu()) == .settings)
+    #expect(PanelSelection.event(for: .mac("b"), in: macs, menu: menu()) == nil)
+    #expect(PanelSelection.event(for: .mac("gone"), in: macs, menu: menu()) == nil)
+    #expect(PanelSelection.event(for: nil, in: macs, menu: menu()) == nil)
   }
 }

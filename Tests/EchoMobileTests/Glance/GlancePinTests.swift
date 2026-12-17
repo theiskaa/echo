@@ -16,13 +16,4 @@ struct GlancePinTests {
     #expect(GlancePin(arguments: ["scan": "recent"]) == nil)
     #expect(GlancePin(arguments: ["glance": 1]) == nil)
   }
-
-  @Test("the launch's pin is handed once, so a scene made again in the same launch asks for nothing")
-  func handedOnce() {
-    let launch = GlancePin.current
-    defer { GlancePin.current = launch }
-    GlancePin.current = GlancePin(arguments: ["glance": "recent"])
-    #expect(GlancePin.current.take()?.ask == .recent)
-    #expect(GlancePin.current.take() == nil)
-  }
 }

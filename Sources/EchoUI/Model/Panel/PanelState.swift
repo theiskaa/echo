@@ -52,6 +52,16 @@ public struct PanelState: Equatable, Sendable {
     macs.isEmpty && !isLooking
   }
 
+  /// The panel's last rows, in order: Pair iPhone or iPad… where it shows, Settings…, the update command and Quit.
+  public var menu: [PanelMenuEntry] {
+    let pair = pairCode.map { PanelMenuEntry(row: .pairCode, title: $0, event: .pairCode) }
+    return [pair].compactMap(\.self) + [
+      PanelMenuEntry(row: .settings, title: settings, keys: settingsKeys, shortcut: settingsKey, event: .settings),
+      PanelMenuEntry(row: .checkUpdates, title: checkUpdates, event: .checkUpdates),
+      PanelMenuEntry(row: .quit, title: quit, keys: quitKeys, shortcut: quitKey, event: .quit),
+    ]
+  }
+
   /// Creates the state.
   public init(
     shareTitle: String,

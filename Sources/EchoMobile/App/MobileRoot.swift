@@ -13,12 +13,14 @@ import SwiftUI
 /// nothing. Its bar stays across its top (``BarOnTop``). The scan sheet holds the device's camera, which runs as the
 /// controller says and hands it each code read. A debug build launched as a sample draws it instead
 /// (``SampleRoot``), and one launched to scan with no camera stands a stand-in where the camera is, which reads the
-/// launch's text (``ScanPin``).
+/// launch's text (``ScanPin``). What the launch asks for once, the first window takes from the app's configuration.
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
   /// The audio session the app's speakers share, made once for the app's life.
   let speakers: SpeakerSession
+  /// What the app read of its bundle and its launch, once for the app's life.
+  @Binding var configuration: MobileConfiguration
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
   @State private var controller: MobileController?
   // Whether the window fills its screen, as the scene last said, and not before it has.
@@ -57,7 +59,7 @@ struct MobileRoot: View {
 
   @ViewBuilder private var content: some View {
     #if DEBUG && os(iOS)
-      if let sample = SampleLaunch.current {
+      if let sample = configuration.sample {
         SampleRoot(sample: sample, kind: kind)
       } else {
         window
@@ -109,18 +111,24 @@ struct MobileRoot: View {
       guard controller == nil else {
         return
       }
-      let made = Self.controller(kind: kind, speakers: speakers)
+      #if DEBUG && os(iOS)
+        // A launch that checks the speaker alone does so as its first window shows (``SpeakerProbeLaunch``).
+        if let probe = configuration.speakerProbe.take() {
+          probe.start(sharing: speakers)
+        }
+      #endif
+      let made = Self.controller(kind: kind, speakers: speakers, configuration: configuration)
       controller = made
       #if DEBUG
         // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
         // and once: a scene made again later in the launch asks for nothing (``GlancePin``).
-        if let pin = GlancePin.current.take() {
+        if let pin = configuration.glance.take() {
           made?.glance(pin.ask)
         }
       #endif
       made?.enter(phase)
       #if DEBUG
-        if ScanPin.current?.text != nil {
+        if configuration.scan?.text != nil {
           made?.send(.scan(.open))
         }
       #endif
@@ -133,7 +141,7 @@ struct MobileRoot: View {
     @ViewBuilder
     private func camera(of controller: MobileController) -> some View {
       #if DEBUG
-        if let text = ScanPin.current?.text {
+        if let text = configuration.scan?.text {
           ScanStandIn()
             .task { controller.send(.scan(.read(CodeText(text)))) }
         } else {
@@ -146,7 +154,7 @@ struct MobileRoot: View {
 
     // The device's camera, which runs as the controller says, and tells it each code read and when it can't scan.
     private func liveCamera(of controller: MobileController) -> some View {
-      ScanCameraView(runs: controller.cameraRuns) {
+      ScanCameraView(runs: controller.scan.cameraRuns) {
         controller.send(.scan(.read(CodeText($0))))
       } failed: {
         controller.send(.scan(.failed))
@@ -157,19 +165,21 @@ struct MobileRoot: View {
   // This device's key and paired Macs, the look for Macs on this network, and the person's choices, over the app's
   // own seams. iOS can't list Tailscale's devices, so the tailnet is the Macs the paired Macs handed over, asked while
   // a tunnel is up. Off iOS, where only tests build this, there is none.
-  private static func controller(kind: DeviceKind, speakers: SpeakerSession) -> MobileController? {
+  private static func controller(
+    kind: DeviceKind,
+    speakers: SpeakerSession,
+    configuration: MobileConfiguration
+  ) -> MobileController? {
     #if os(iOS)
       let preferences = MobilePreferences(.standard, kind: kind)
-      var seams = MobileSeams.live(speakers: speakers)
+      var seams = MobileSeams.live(speakers: speakers, version: configuration.version)
       #if DEBUG
         // A launch that pins a saving step holds it whatever the device says (``SavingPin``).
-        if let pin = SavingPin.current {
+        if let pin = configuration.saving {
           seams.signals = pin.signals
         }
-        // A launch that checks the speaker alone does so as it starts (``SpeakerProbeLaunch``).
-        SpeakerProbeLaunch.start(sharing: speakers)
         // A launch that scans with no camera, or holds a read, does so whatever the device has (``ScanPin``).
-        if let pin = ScanPin.current {
+        if let pin = configuration.scan {
           seams.scanHold = pin.hold
           if pin.text != nil {
             seams.camera = ScanPin.camera

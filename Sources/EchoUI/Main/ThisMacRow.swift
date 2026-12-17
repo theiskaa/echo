@@ -29,11 +29,7 @@ struct ThisMacRow: View {
       .padding(.horizontal, MainLayout.rowInset)
       .frame(height: MainLayout.rowHeight)
       .contentShape(Rectangle())
-      .contextMenu {
-        Button(rename) { send(.edit(.thisMac, .inPlace)) }
-        Button(editLook) { send(.edit(.thisMac, .onRow)) }
-      }
-      .macEditor(editor, for: .thisMac, at: .onRow, arrowEdge: .trailing) { send(.editor($0)) }
+      .macEditing(editor, for: .thisMac, rename: rename, editLook: editLook, send: send)
       if let person = thisMac.person {
         PanelPersonRow(person: person) { send(.panel($0)) }
       }
@@ -52,14 +48,7 @@ struct ThisMacRow: View {
 
   @ViewBuilder private var name: some View {
     if let editor, editor.shows(.thisMac, at: .inPlace) {
-      RenameField(
-        text: editor.name,
-        placeholder: editor.placeholder,
-        label: editor.nameLabel,
-        change: { send(.editor(.name($0))) },
-        save: { send(.editor(.save)) },
-        cancel: { send(.editor(.cancel)) }
-      )
+      MacRenameField(editor: editor) { send(.editor($0)) }
     } else {
       Text(thisMac.name)
         .font(Typography.name)

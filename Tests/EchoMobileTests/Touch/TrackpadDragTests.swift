@@ -281,8 +281,8 @@ struct TrackpadDragTests {
 
   @Test("a grab is felt once at the real press, a drop the person made once, and a cut or a pause nothing")
   func feelsOnlyWhatHappened() {
-    let (input, _) = trackpad()
-    let heard = hear(input)
+    let heard = HapticsHeard()
+    let (input, _) = trackpad(heard: heard)
     tap(input, landing: .zero, lifting: .milliseconds(60))
     land(input, at: .milliseconds(200))
     _ = input.padWoke(at: rests, in: travel)
@@ -295,12 +295,12 @@ struct TrackpadDragTests {
     #expect(paused == [.light])
     #expect(lifted == [.light, .rigid])
     #expect(heard.played == [.light, .rigid, .soft])
-    let (cut, _) = trackpad()
-    let cutHeard = hear(cut)
+    let cutHeard = HapticsHeard()
+    let (cut, _) = trackpad(heard: cutHeard)
     drag(cut)
     _ = cut.padJoined(in: travel, at: .milliseconds(500))
-    let (cancelled, _) = trackpad()
-    let cancelledHeard = hear(cancelled)
+    let cancelledHeard = HapticsHeard()
+    let (cancelled, _) = trackpad(heard: cancelledHeard)
     drag(cancelled)
     _ = cancelled.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: true, in: travel)
     #expect(cutHeard.played == [.light, .rigid])
@@ -309,15 +309,15 @@ struct TrackpadDragTests {
 
   @Test("a tap that drops is felt as a drop, not a click, and a let go of control is felt as nothing")
   func tapDropFeelsADrop() {
-    let (input, _) = trackpad()
-    let heard = hear(input)
+    let heard = HapticsHeard()
+    let (input, _) = trackpad(heard: heard)
     drag(input)
     _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
     land(input, at: .milliseconds(600))
     _ = input.padLifted(sample(.zero, at: .milliseconds(660)), cancelled: false, in: travel)
     #expect(heard.played == [.light, .rigid, .soft])
-    let (lost, _) = trackpad()
-    let lostHeard = hear(lost)
+    let lostHeard = HapticsHeard()
+    let (lost, _) = trackpad(heard: lostHeard)
     drag(lost)
     lost.letGo()
     #expect(lostHeard.played == [.light, .rigid])
@@ -325,13 +325,17 @@ struct TrackpadDragTests {
 
   @Test("a hold that only picks an app in the Mac's switcher, and a tap the display fence holds back, feel nothing")
   func nothingFeltForWhatNeverWent() {
-    let (input, _) = trackpad()
+    let heard = HapticsHeard()
+    // Heard only from after the switcher's press.
+    var hearing = false
+    let (input, _) = StageInput.controlling(haptics: heard.player) { hearing }
+    input.touchMode = .trackpad
     input.row(.press(.switchApps), at: .zero)
-    let heard = hear(input)
+    hearing = true
     land(input, at: .zero)
     _ = input.padWoke(at: OneFinger.holdTime, in: travel)
-    let (fenced, sent) = trackpad()
-    let fencedHeard = hear(fenced)
+    let fencedHeard = HapticsHeard()
+    let (fenced, sent) = trackpad(heard: fencedHeard)
     fenced.fence.awaitDisplay()
     tap(fenced, landing: .zero, lifting: .milliseconds(60))
     #expect(!heard.played.contains(.rigid))
@@ -410,8 +414,9 @@ struct TrackpadDragTests {
     PadTravel(picture: picture, display: picture, width: picture.width)
   }
 
-  private func trackpad() -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = StageInput.controlling()
+  // Input controlling Studio in Trackpad mode, whose haptics play to `heard` where one is given.
+  private func trackpad(heard: HapticsHeard? = nil) -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = StageInput.controlling(haptics: heard?.player ?? .none) { heard != nil }
     input.touchMode = .trackpad
     return (input, sent)
   }
@@ -442,14 +447,6 @@ struct TrackpadDragTests {
     land(input, at: start + .milliseconds(200), locks: locks)
     _ = input.padWoke(at: start + rests, in: travel)
     _ = input.padMoved([sample(CGPoint(x: distance, y: 0), at: start + rests + .milliseconds(16))], in: travel)
-  }
-
-  // Haptics the input plays to the test.
-  private func hear(_ input: StageInput) -> HapticsHeard {
-    let heard = HapticsHeard()
-    input.haptics.player = heard.player
-    input.haptics.allowed = { true }
-    return heard
   }
 
   // The trackpad's lesson practised up to its drag, each step passed as the person would and seen first.

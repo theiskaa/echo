@@ -286,17 +286,21 @@ final class StageInput {
   ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What key repeats are timed on.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
+  ///   - hapticPlayer: What plays what the person feels; nothing unless given.
+  ///   - playsHaptics: Whether what the person feels plays now; never unless given.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
     clock: any Clock<Duration>,
-    hardwareKeyboard: Bool = false
+    hardwareKeyboard: Bool = false,
+    hapticPlayer: HapticPlayer = .none,
+    playsHaptics: @escaping () -> Bool = { false }
   ) {
     self.clipboard = clipboard
     self.choice = choice
     self.hardwareKeyboard = hardwareKeyboard
     elapsed = clock.elapsed()
-    haptics = Haptics(now: elapsed)
+    haptics = Haptics(now: elapsed, player: hapticPlayer, allowed: playsHaptics)
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
       self?.feel($0)

@@ -15,11 +15,10 @@ struct StageInputCommandsTests {
     var haptics: [Haptic] = []
   }
 
-  private func felt(_ input: StageInput) -> Played {
-    let played = Played()
-    input.haptics.player = HapticPlayer(prepare: { _ in }, play: { haptic, _ in played.haptics.append(haptic) })
-    input.haptics.allowed = { true }
-    return played
+  // Input controlling Studio, whose haptics play to `played`.
+  private func felt(by played: Played, clock: ManualClock) -> (StageInput, Recorder<InputMessage>) {
+    let player = HapticPlayer(prepare: { _ in }, play: { haptic, _ in played.haptics.append(haptic) })
+    return StageInput.controlling(clock: clock, haptics: player) { true }
   }
 
   // ⌘'s ups sent so far.
@@ -32,8 +31,8 @@ struct StageInputCommandsTests {
   @Test("⌘ held still on the row for half a second opens the panel over the pad, and ⌘ comes up as it opens")
   func panelOpens() async throws {
     let clock = ManualClock()
-    let (input, sent) = StageInput.controlling(clock: clock)
-    let played = felt(input)
+    let played = Played()
+    let (input, sent) = felt(by: played, clock: clock)
     input.row(.press(.command), at: .seconds(1))
     input.row(.moved(.command, CGPoint(x: 10, y: 10)), at: .seconds(1))
     #expect(try sent.all.last == .key(KeyCode.leftCommand, true, .command))
@@ -132,8 +131,8 @@ struct StageInputCommandsTests {
   @Test("each step of a slide while Switch Apps is held is felt as a picker's tick")
   func stepsFelt() {
     let clock = ManualClock()
-    let (input, _) = StageInput.controlling(clock: clock)
-    let played = felt(input)
+    let played = Played()
+    let (input, _) = felt(by: played, clock: clock)
     input.row(.press(.switchApps), at: .zero)
     input.slideSwitcher(by: 40)
     clock.advance(by: .milliseconds(200))

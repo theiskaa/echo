@@ -118,7 +118,7 @@ public struct ViewerOverlay: View {
   // the same width on every side, its corners following the picture's.
   private var controlRing: some View {
     ring
-      .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
+      .stroke(Palette.acting, lineWidth: ViewerLayout.ring * 2)
       .clipShape(ring)
       .opacity(state.showsRing(drawn: drawsRing) ? 1 : 0)
       .animation(ringChange, value: state.mode)

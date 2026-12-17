@@ -6,16 +6,8 @@ import SwiftUI
 /// its words read the same on any picture, its gesture on a small pad of its own. Only Skip takes a touch: a finger on
 /// the rest of it is on the trackpad under it, doing the step. A new step fades in where the last stood.
 struct TrackpadLessonView: View {
-  /// Where it stands.
-  enum Look: Equatable {
-    /// On the pad, filling it.
-    case pad
-    /// In a card over the picture's foot.
-    case card
-  }
-
   let lesson: TrackpadLessonState
-  let look: Look
+  let look: TrackpadLessonLayout.Look
   let skip: () -> Void
 
   var body: some View {
