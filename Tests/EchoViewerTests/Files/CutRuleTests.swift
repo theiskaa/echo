@@ -36,11 +36,15 @@ struct CutRuleTests {
     #expect(Self.next(.notOpened, resuming: true) == .end(.notOpened))
   }
 
-  @Test("a drop the other Mac no longer holds, or whose resume met no answer, goes again from the start")
+  @Test("a drop the other Mac says it no longer holds goes again from the start")
   func notHeld() {
     #expect(Self.next(.refused(.gone), resuming: true) == .sendAgain)
-    #expect(Self.next(.dropped, resuming: true) == .sendAgain)
     #expect(Self.next(.refused(.gone), resuming: true, sessionEnding: true) == .keep(resuming: false))
+  }
+
+  @Test("a drop whose resume met no answer is kept to be taken up again, never sent again while it may still be placed")
+  func resumeUnanswered() {
+    #expect(Self.next(.dropped, resuming: true) == .keep(resuming: true))
   }
 
   @Test("a drop the session ended before the other Mac took it waits, and goes from the start then")

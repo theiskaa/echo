@@ -206,6 +206,72 @@ extension TransfersTests {
     await serving.value
   }
 
+  @Test("a drop whose taking up meets no answer twice on a live session ends unconfirmed, and the one behind it goes")
+  func silentResumesEnd() async throws {
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
+      report: { reports.record($0) }
+    )
+    _ = try await cutFirst(transfers)
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    // Each time the shared Mac, still placing it, ends the resume without a word.
+    for _ in 0..<2 {
+      let resuming = try #require(await streams.next())
+      guard case .resume = try await resuming.next() else {
+        Issue.record("no resume came")
+        return
+      }
+      try await resuming.finish()
+      await resuming.end()
+    }
+    let next = try await Self.land(try #require(await streams.next()))
+    #expect(next?.name == "b.txt")
+    #expect(Self.ended(reports)["a.txt"] == .unanswered)
+    close()
+    serving.cancel()
+    await serving.value
+  }
+
+  @Test("a drop sent whole before its link went is never sent afresh once the other Mac no longer holds it")
+  func sentWholeNotSentAgain() async throws {
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (first, firstHost, closeFirst) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var firstStreams = firstHost.fileStreams()
+      .makeAsyncIterator()
+    let firstServing = Task { await transfers.serve(first) }
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
+    // The whole of it arrives, and the link goes before its landing is said.
+    _ = try? await Self.land(try #require(await firstStreams.next()), before: { closeFirst() })
+    await firstServing.value
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    let resuming = try #require(await streams.next())
+    guard case .resume = try await resuming.next() else {
+      Issue.record("no resume came")
+      return
+    }
+    try await resuming.send(.refuse(.gone))
+    try await resuming.finish()
+    await resuming.end()
+    let next = try await Self.land(try #require(await streams.next()))
+    #expect(next?.name == "b.txt")
+    #expect(Self.ended(reports)["a.txt"] == .unanswered)
+    close()
+    serving.cancel()
+    await serving.value
+  }
+
   @Test("a drop the other Mac keeps losing goes again from the start once on a session, then ends as dropped")
   func notHeldAgain() async throws {
     let reports = Told<TransferReport>()

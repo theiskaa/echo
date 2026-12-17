@@ -41,6 +41,8 @@ actor Offers {
   // Hands the copy last offered back to the clipboard, to be offered again at the next look.
   private let again: @Sendable () async -> Void
   private let files: FileSource
+  // The numbers given so far, each to one offer that stood, and the one offer a fetch may take: the last that stood,
+  // which is the last the viewer is told of, until it is fetched or withdrawn.
   private var count: UInt32 = 0
   private var standing: (id: UInt32, offer: Standing)?
 
@@ -65,7 +67,7 @@ actor Offers {
     files = session.files.source
   }
 
-  /// The number of the last offer made; 0 before the first.
+  /// The number of the last offer that stood; 0 before the first. One that didn't go counts for nothing.
   var issued: UInt32 {
     count
   }
@@ -75,30 +77,30 @@ actor Offers {
     standing?.id
   }
 
-  /// Makes a copy the offer standing, in place of any before it, only while it still goes, asked as it takes the
-  /// place, and only when no offer was made since it was read, as a drag begun while it was walked is newer: one that
-  /// doesn't go leaves what stands as it is.
+  /// Makes a copy stand in the place of the offer before it, at once, only while it still goes, asked as it stands,
+  /// and only when no offer stood since it was read, as a drag begun while it was walked is newer: one that doesn't go
+  /// leaves what stands as it is. One that stands is the only one a fetch takes from now, as its message goes to the
+  /// viewer next.
   ///
   /// - Parameters:
   ///   - offered: The copy, walked.
-  ///   - before: The number of the last offer made, as ``issued`` said before the copy was read.
+  ///   - before: The number of the last offer that stood, as ``issued`` said before the copy was read.
   ///   - goes: Whether it still goes.
   /// - Returns: The message that offers it to the viewer; nil when it doesn't go.
   func stand(_ offered: Offered, since before: UInt32, while goes: @Sendable () -> Bool) -> FilesOffered? {
     guard count == before, let message = offered.message(count + 1), goes() else {
       return nil
     }
-    count += 1
-    standing = (count, .copied(offered))
+    stand(.copied(offered))
     return message
   }
 
-  /// Makes a drag the offer standing, in place of any before it: each item by the name and the kind its walk will
-  /// send it as, a folder for anything that walks as one, an app or a package among them, as a link at the top is
-  /// followed.
+  /// Makes a drag stand in the place of the offer before it, at once, as a copy does: each item by the name and the
+  /// kind its walk will send it as, a folder for anything that walks as one, an app or a package among them, as a link
+  /// at the top is followed.
   ///
-  /// Only while the drag still goes, asked as it takes the place: one that no longer goes, as its press was let go of,
-  /// leaves what stands as it is.
+  /// Only while the drag still goes, asked as it stands: one that no longer goes, as its press was let go of, leaves
+  /// what stands as it is.
   ///
   /// - Parameters:
   ///   - urls: The files at the top of the drag.
@@ -106,13 +108,18 @@ actor Offers {
   /// - Returns: The message that offers it to the viewer; nil, leaving what stands as it is, when it doesn't go, or
   ///   when an item isn't a file or a folder that can be looked at, or has no name that may be sent.
   func stand(drag urls: [URL], while goes: @Sendable () -> Bool) -> DragOffered? {
-    // Looked at first, as that takes time, so the drag is asked after just as it takes the place.
+    // Looked at first, as that takes time, so the drag is asked after just as it stands.
     guard let items = items(of: urls), let message = DragOffered(id: count + 1, items: items), goes() else {
       return nil
     }
-    count += 1
-    standing = (count, .dragged(urls))
+    stand(.dragged(urls))
     return message
+  }
+
+  // An offer stands under the next number, in the place of the one before.
+  private func stand(_ offer: Standing) {
+    count += 1
+    standing = (count, offer)
   }
 
   // A drag's items, each by the name and the kind its walk will send it as; nil when one can't be offered.
@@ -136,8 +143,8 @@ actor Offers {
     return items
   }
 
-  /// Withdraws the offer standing when it is `id` or older, as something newer was copied, or as the offer `id` no
-  /// longer goes: a newer one stays.
+  /// Withdraws the offer standing if it is `id` or older, as text sent to the viewer since took its place. A newer
+  /// offer stays.
   ///
   /// - Parameter id: The newest offer withdrawn.
   func withdraw(through id: UInt32) {
@@ -156,14 +163,20 @@ actor Offers {
     _ openings: AsyncStream<(SideStream<FileMessage>, Opening)>,
     sent: @escaping @Sendable (String, Int) async -> Void
   ) async {
-    for await (stream, opening) in openings {
-      switch opening {
-      case .fetch(let fetch):
-        await begin(fetch, on: stream, sent: sent)
-      case .resume(let resume):
-        await self.resume(resume, on: stream, sent: sent)
+    let line = OpeningLine<(SideStream<FileMessage>, Opening)>()
+    await withDiscardingTaskGroup { group in
+      group.addTask {
+        await line.feed(from: openings)
       }
-      await stream.end()
+      while let (stream, opening) = await line.next() {
+        switch opening {
+        case .fetch(let fetch):
+          await begin(fetch, on: stream, sent: sent)
+        case .resume(let resume):
+          await self.resume(resume, on: stream, before: line, sent: sent)
+        }
+        await stream.end()
+      }
     }
   }
 
@@ -197,7 +210,7 @@ actor Offers {
       mayControl: gate.may(.fetches),
       locked: gate.isLocked
     )
-    let taken = fetch.id == standing?.id ? standing?.offer : nil
+    let taken = standing?.id == fetch.id ? standing?.offer : nil
     if taken != nil {
       standing = nil
     }
@@ -244,9 +257,11 @@ actor Offers {
 
   // Takes up the fetch held for this viewer that began with the resume's offer, only while the viewer may control this
   // Mac and the screen isn't locked; refused for that, the copy is offered again once it may be, as a fetch's is.
+  // The wait for one still under way gives way to the next opening on the line.
   private func resume(
     _ resume: FileResume,
     on stream: SideStream<FileMessage>,
+    before line: OpeningLine<(SideStream<FileMessage>, Opening)>,
     sent: @Sendable (String, Int) async -> Void
   ) async {
     let stops = gate.stops
@@ -255,7 +270,16 @@ actor Offers {
       Log.files.notice("A resume was left for the next session")
       return
     }
-    guard let (offered, ticket) = await keeper.take(viewer, offer: resume.offer) else {
+    let (keeper, viewer, gate) = (keeper, viewer, gate)
+    let found = await line.untilAnother {
+      await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
+    }
+    guard case .taken(let offered, let ticket) = found else {
+      // Nothing held: the viewer fetches it afresh. Anything else is left as it is, for the viewer to come back to.
+      guard case .gone = found, gate.permits(.resumes) else {
+        Log.files.notice("A resume was left as it is: still under way, given up, or for the next session")
+        return
+      }
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
       return
@@ -289,7 +313,10 @@ actor Offers {
       )
     }
     await ended(offered, end, since: stops, sent: sent)
-    await keeper.end(ticket, keeping: end.mayBeTakenUp ? (offered, resume.offer) : nil)
+    // The viewer took the fetch before a link cut it, so one gone again before it said what it holds still keeps what
+    // came: a fetch dropped as it is taken up stays held, as one cut is.
+    let held = end.mayBeTakenUp || end == .dropped
+    await keeper.end(ticket, keeping: held ? (offered, resume.offer) : nil)
   }
 
   // What became of a fetch: landed, the banner names the files that went; a copy stopped here as the screen locked or

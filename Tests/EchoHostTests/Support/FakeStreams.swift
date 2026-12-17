@@ -72,6 +72,9 @@ final class FakeStreams: Sendable {
   let converts = Mutex(true)
   /// Whether the frames encoded decode alone when asked to, as an encoder does, or never.
   let makesKeyFrames = Mutex(true)
+  /// Calls that, once held, wait for their gate even as their task is cancelled, as a ScreenCaptureKit call that never
+  /// answers does.
+  let deaf = Mutex<Set<Call>>([])
   /// Host time, which only a test moves.
   let now = Mutex<UInt64>(0)
 
@@ -133,6 +136,21 @@ final class FakeStreams: Sendable {
     await next { event in
       if case .waiting(call, _, let gate) = event { gate } else { nil }
     }
+  }
+
+  /// The gates of the next held call of a kind and of the deadline it is waited for with, which come in either order.
+  func held(_ call: Call, until limit: Duration) async -> (Gate?, Gate?) {
+    var held: Gate?
+    var deadline: Gate?
+    while held == nil || deadline == nil {
+      switch await next({ $0 }) {
+      case .waiting(call, _, let gate): held = gate
+      case .waiting(.sleep, limit, let gate): deadline = gate
+      case nil: return (held, deadline)
+      default: continue
+      }
+    }
+    return (held, deadline)
   }
 
   /// The gate of the next sleep of exactly this long.
@@ -308,14 +326,27 @@ final class FakeStreams: Sendable {
   }
 
   // Goes on at once unless calls of this kind are held: then once its gate is opened, or, false, as its task is
-  // cancelled.
+  // cancelled; false at once, never held, in a task cancelled before it, as a sleep throws at once there.
   @discardableResult
   private func pass(_ call: Call, for duration: Duration = .zero) async -> Bool {
     guard held.withLock({ $0.contains(call) }) else {
       return true
     }
+    guard !Task.isCancelled else {
+      return false
+    }
     let (wakes, wake) = AsyncStream<Void>.makeStream()
     note(.waiting(call, for: duration, Gate(wake: wake)))
+    guard !deaf.withLock({ $0.contains(call) }) else {
+      // Unstructured: a wait the caller's cancellation never reaches.
+      return await Task {
+        for await _ in wakes {
+          return true
+        }
+        return false
+      }
+      .value
+    }
     for await _ in wakes {
       return true
     }

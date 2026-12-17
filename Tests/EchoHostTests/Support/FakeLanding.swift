@@ -18,6 +18,8 @@ final class FakeLanding: Sendable {
   let cleared = Mutex(0)
   /// Runs as files are kept, while they move.
   let keeping = Mutex<@Sendable () -> Void>({})
+  /// The names of items that can't be moved to be kept, which stay where they arrived.
+  let stays = Mutex<Set<String>>([])
 
   var landing: Landing {
     let folder = ArrivalFolder(
@@ -27,7 +29,8 @@ final class FakeLanding: Sendable {
         self.keeping.withLock { $0 }()
         self.kept.withLock { $0.append(items) }
         let folder = URL(filePath: "/kept")
-        return items.map { folder.appending(path: $0.lastPathComponent) }
+        let stays = self.stays.withLock { $0 }
+        return items.map { stays.contains($0.lastPathComponent) ? $0 : folder.appending(path: $0.lastPathComponent) }
       },
       reveal: { items in self.revealed.withLock { $0.append(items) } },
       clear: { self.cleared.withLock { $0 += 1 } }

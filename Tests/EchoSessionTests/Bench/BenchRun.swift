@@ -275,14 +275,14 @@
             )
           ])
         },
-        start: { viewport async throws(HostError) in try await picture.start(for: viewport) },
+        start: { viewport, _ async throws(HostError) in try await picture.start(for: viewport, by: streams.number) },
         acknowledged: { picture.hear(.acknowledged($0, at: $1)) },
         probed: { picture.hear(.probed($0, oneWay: $1, at: $2)) },
         dropped: { picture.hear(.dropped($0)) },
         blocked: { picture.hear(.blocked(at: $0)) },
         sideSent: { picture.hear(.sideSent($0, at: $1)) },
         keyFrame: { picture.hear(.keyFrame($0)) },
-        cap: { [frames = streams.frames] in picture.hear(.cap($0, from: ObjectIdentifier(frames))) },
+        cap: { picture.hear(.cap($0, from: streams.number)) },
         finish: { await picture.finish() },
         frames: streams.frames,
         notices: streams.notices,

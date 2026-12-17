@@ -46,13 +46,21 @@ extension HostSession {
     var said: PointerShape?
     var beat = Self.pointerBeat
     while (try? await waits.pause(beat)) != nil {
-      guard gate.allows(.keys) else {
+      // Asked again once read, as the read may be slow: a shape read across a lock or the session handed over is
+      // never told.
+      let stops = gate.stops
+      guard gate.goes(.keys, since: stops) else {
         said = nil
         beat = Self.recheck
         continue
       }
       beat = Self.pointerBeat
       let shape = await read()
+      guard gate.goes(.keys, since: stops) else {
+        said = nil
+        beat = Self.recheck
+        continue
+      }
       if shape != said {
         try await link.control.send(.pointerShape(shape))
         said = shape
@@ -108,16 +116,23 @@ extension HostSession {
   }
 
   /// Each look at the focus waits for the input that brought it to be posted, behind whatever held it, as a drop, then
-  /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at.
+  /// for the app to have moved it; one that comes once the focus isn't followed finds nothing to look at, and one made
+  /// once input stopped being taken since its input, as the session is handed over or across a lock and an unlock, the
+  /// gate's or posting's own, isn't made: asked as the wait ends, and again just before the look.
   ///
   /// - Parameter wires: What the session's tasks share.
   func lookAtFocus(_ wires: Wires) async {
-    for await look in wires.looks {
+    let gate = wires.gate
+    let posting = posting
+    for await (look, stops, locks) in wires.looks {
       await posting.settled()
       guard (try? await waits.pause(Self.lookAfter)) != nil else {
         return
       }
-      await posting.look(look)
+      let goes: @Sendable () -> Bool = { gate.goes(.keys, since: stops) && posting.lockState() == (false, locks) }
+      if goes() {
+        await posting.look(look, goes)
+      }
     }
   }
 

@@ -20,12 +20,13 @@ extension FileSending {
       case fails(FileFailure)
     }
 
-    /// How long the receiver may say nothing before it answers: the quiet limit, and for a resume the time it takes
-    /// to read back what it holds.
+    /// How long the receiver may say nothing before it answers: the quiet limit, and for a resume as long as the
+    /// receiver waits for a transfer of it still under way to be handed over, as a drop still being placed, then the
+    /// time it takes to read back what it holds.
     var limit: Duration {
       switch self {
       case .offer: quietLimit
-      case .resume(let resume): quietLimit(for: resume.offer.bytes)
+      case .resume(let resume): ComeBack.tries + quietLimit(for: resume.offer.bytes)
       }
     }
 

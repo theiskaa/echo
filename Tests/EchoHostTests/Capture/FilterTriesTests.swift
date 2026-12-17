@@ -33,11 +33,14 @@ struct FilterTriesTests {
     #expect(looking < HiddenWindows.longestWait)
   }
 
-  @Test("a listing that misses a window which must reach no viewer goes to the stream only if the stream shows it too")
+  @Test(
+    "a listing that misses a window which must reach no viewer goes to the stream only if the stream shows it too, and loses none it keeps out"
+  )
   func takes() {
-    #expect(FilterTries.takes(allowed: true, runningAllowed: true))
-    #expect(FilterTries.takes(allowed: true, runningAllowed: false))
-    #expect(FilterTries.takes(allowed: false, runningAllowed: false))
-    #expect(!FilterTries.takes(allowed: false, runningAllowed: true))
+    #expect(FilterTries.takes(allowed: true, runningAllowed: true, keepsLeftOut: true))
+    #expect(FilterTries.takes(allowed: true, runningAllowed: false, keepsLeftOut: true))
+    #expect(FilterTries.takes(allowed: false, runningAllowed: false, keepsLeftOut: true))
+    #expect(!FilterTries.takes(allowed: false, runningAllowed: false, keepsLeftOut: false))
+    #expect(!FilterTries.takes(allowed: false, runningAllowed: true, keepsLeftOut: true))
   }
 }

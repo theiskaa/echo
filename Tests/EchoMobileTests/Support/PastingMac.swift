@@ -10,7 +10,8 @@ import Testing
 /// the viewer's input as it comes, as a Mac posts it; the test lands or fails each transfer it took when it chooses, so
 /// a transfer's end and the input around it can come in any order, or has it land each at once from some point. A
 /// paste lands, on the clipboard and pasted, only while no let go came since its offer, as a Mac's does. A drop it held
-/// as the link went, which the viewer takes up again, it no longer holds, so that goes again from the start.
+/// as the link went, which the viewer takes up again, it no longer holds: one it read whole, which may have landed,
+/// never goes again.
 final class PastingMac: Sendable {
   /// A transfer the Mac took, every piece read, which waits for the test to land or fail it.
   struct Taken: Sendable {

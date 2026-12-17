@@ -1,3 +1,4 @@
+import CoreGraphics
 import Dispatch
 import EchoLink
 import EchoWire
@@ -13,14 +14,18 @@ actor Picture {
     let display: Listing.Display
   }
 
-  // The ends the session using the picture reads its frames and the problems it is told about from: new ones for each
-  // session it is handed over to warm.
-  private let outputs = Mutex<
-    (
-      frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>.Continuation,
-      restarts: AsyncStream<Void>.Continuation
-    )?
-  >(nil)
+  // The ends one session using the picture reads its frames and the problems it is told about from, numbered in the
+  // order sessions attached, so nothing a session since gone asked is taken for the next one's.
+  private struct Ends {
+    let frames: FrameQueue<EncodedFrame>
+    let notices: AsyncStream<Notice>.Continuation
+    let restarts: AsyncStream<Void>.Continuation
+    let number: UInt64
+  }
+
+  // The ends of the session using the picture: new ones for each session it is handed over to warm; and how many
+  // sessions attached so far.
+  private let outputs = Mutex<(ends: Ends?, attached: UInt64)>((nil, 0))
   // What the session tells of the link and the viewer, handed over in order by the task that listens.
   private let events: AsyncStream<Event>
   private let send: AsyncStream<Event>.Continuation
@@ -40,12 +45,34 @@ actor Picture {
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
   /// The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
+  // The listings waited on, by number, and how many were asked for.
+  private var listingWaits: [UInt64: CheckedContinuation<Result<Listing, HostError>?, Never>] = [:]
+  private var listings: UInt64 = 0
+  /// How many filters in a row went unanswered, each retiring its stream; none since one was answered.
+  var filtersUnanswered = 0
+  /// The streams a start or resize waits on to settle: a filter left unanswered on one of them is that start's to
+  /// deal with, as it starts again or fails, and says so.
+  var settling: Set<UInt64> = []
+  /// The stream a filter left unanswered retired last, and whether the picture stopped for good over it.
+  var retired: (stream: UInt64, stopped: Bool)?
+  /// The windows that must reach no viewer the picture stopped over, as it couldn't leave them out: it may start
+  /// again once none of them must.
+  var missed: Set<UInt32> = []
+  /// The filter update running: the stream it runs for, its task, the picture's own, and its end, which a stream
+  /// settling waits for.
+  var filterUpdate: (stream: UInt64?, task: Task<Void, Never>, done: Ending)?
 
   /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
   /// 30 ms a start takes, and a start that delivers pictures first counts as begun at its first.
   static let startLasts = Duration.seconds(10)
-  /// How long a stream's resize or stop is waited for before the picture goes on without its answer.
+  /// How long a stream's resize, filter or stop is waited for before the picture goes on without its answer.
   static let answerLasts = Duration.seconds(2)
+  /// How many filters in a row may go unanswered, each retiring its stream for a new one, before the picture stops
+  /// rather than start again and again.
+  static let unansweredFilters = 3
+  /// How long a listing is waited for before it counts as failed: well past the tens of milliseconds one takes. Not
+  /// measured on a Mac just woken, where the first may take longer.
+  static let listingLasts = Duration.seconds(5)
 
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -61,10 +88,10 @@ actor Picture {
 
   /// Ends for the session that uses the picture from now: its first, or the one a kept picture goes to.
   ///
-  /// - Returns: Encoded frames, in order, problems the viewer is told about, and an element whenever the picture,
-  ///   stopped by itself, may run again.
+  /// - Returns: Encoded frames, in order, problems the viewer is told about, an element whenever the picture, stopped
+  ///   by itself, may run again, and the session's number, which what it asks of the picture goes by.
   nonisolated func attach() -> (
-    frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
+    frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>, number: UInt64
   ) {
     // A frame the session passed on to the link wakes the picture, which makes none while one is outstanding.
     let frames = FrameQueue<EncodedFrame>(
@@ -73,19 +100,22 @@ actor Picture {
     )
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (restarts, restart) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let last = outputs.withLock { outputs in
-      defer { outputs = (frames, notify, restart) }
-      return outputs
+    let (last, number) = outputs.withLock { outputs in
+      let last = outputs.ends
+      outputs.attached += 1
+      outputs.ends = Ends(frames: frames, notices: notify, restarts: restart, number: outputs.attached)
+      return (last, outputs.attached)
     }
     last?.frames.finish()
     last?.notices.finish()
     last?.restarts.finish()
-    return (frames, notices, restarts)
+    return (frames, notices, restarts, number)
   }
 
-  /// The session the picture's ends go to now, by its frames; nil while none, as once the picture was kept.
-  nonisolated var attached: ObjectIdentifier? {
-    outputs.withLock { $0.map { ObjectIdentifier($0.frames) } }
+  /// The session the picture's ends go to now, by the number ``attach()`` gave it; nil while none, as once the picture
+  /// was kept.
+  nonisolated var attached: UInt64? {
+    outputs.withLock { $0.ends?.number }
   }
 
   /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
@@ -120,19 +150,29 @@ actor Picture {
 
   // The session's ends finish: nothing more goes to it.
   private func detach() {
-    let last = outputs.withLock { $0.take() }
+    let last = outputs.withLock { $0.ends.take() }
     last?.frames.finish()
     last?.notices.finish()
     last?.restarts.finish()
   }
 
-  /// Starts the picture for what the viewer shows, replacing a running one; its first frame is a key frame.
+  /// Starts the picture for what the viewer shows, replacing a running one; its first frame is a key frame. Only the
+  /// session attached now starts it: one the picture was kept from since it asked starts nothing, so the picture stays
+  /// held for the session it goes to, whose first frame is a key frame.
   ///
-  /// - Parameter viewport: The display the viewer shows, and how many pixels it shows it in.
+  /// - Parameters:
+  ///   - viewport: The display the viewer shows, and how many pixels it shows it in.
+  ///   - session: The session that asks, by the number ``attach()`` gave it; nil for none.
+  ///   - wanted: Whether the viewer still wants this viewport, asked before a listing that went unanswered is asked
+  ///     for again: one it moved on from waits for nothing.
   /// - Returns: The new stream.
   /// - Throws: ``HostError`` when it can't start.
-  func start(for viewport: Viewport) async throws(HostError) -> StreamStarted {
-    guard !life.isFinished else {
+  func start(
+    for viewport: Viewport,
+    by session: UInt64?,
+    while wanted: @Sendable () -> Bool = { true }
+  ) async throws(HostError) -> StreamStarted {
+    guard !life.isFinished, session == attached else {
       throw .captureFailed
     }
     listen()
@@ -149,7 +189,7 @@ actor Picture {
     let old = change { $0.startBegan() }
     let begun = life.begun
     defer {
-      if change({ $0.startEnded(noneRequired: hidden.allows([])) }) {
+      if change({ $0.startEnded(missedGone: missedGone) }) {
         mayRestart()
       }
     }
@@ -159,13 +199,29 @@ actor Picture {
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
-    let hiding = read()
-    let listing = try await streaming.list(hiding)
+    // One that went unanswered is asked once more, afresh, while this start still goes and the viewer still wants this
+    // viewport: a Mac just awake may list slowly, and nothing else would ask again for it.
+    var hiding = read()
+    var answer = await listed(hiding)
+    if answer == nil, !life.isFinished, life.begun == begun, wanted() {
+      hiding = read()
+      answer = await listed(hiding)
+    }
+    // A window hidden while the listing read wasn't looked for: it is looked for afresh before it counts as missing.
+    while case .success(let found)? = answer, !hidden.allows(found.hidden), hidden.numbers != hiding,
+      !life.isFinished, life.begun == begun
+    {
+      hiding = read()
+      answer = await listed(hiding)
+    }
+    let listed = answer ?? .failure(.captureFailed)
+    let listing = try listed.get()
     guard !life.isFinished, life.begun == begun else {
       throw .captureFailed
     }
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
     guard hidden.allows(listing.hidden) else {
+      missed = hidden.required.subtracting(listing.hidden)
       change { $0.missedWindow() }
       throw .captureFailed
     }
@@ -194,12 +250,23 @@ actor Picture {
     change { $0.tookFilter(listing.hidden, on: id) }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
     let settled = await settled(id, hiding: hiding)
+    // A filter left unanswered as it settled retired the stream: this start goes again on a new one, unless that
+    // stopped the picture for good.
+    if let retired, retired.stream == id {
+      guard !retired.stopped, life.begun == begun else {
+        throw .captureFailed
+      }
+      return try await start(for: viewport, by: session, while: wanted)
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }
     // A stream still the picture's that can't leave out what it must stops, so nothing captures on with no picture
     // reported.
     guard settled, life.holds(id) else {
+      if life.holds(id) {
+        missed = hidden.required.subtracting(life.leftOut)
+      }
       await letGo(change { $0.holds(id) ? $0.gaveUp(missedWindow: true) : nil })
       throw .captureFailed
     }
@@ -305,7 +372,7 @@ actor Picture {
 
   // What `work` answers within ``answerLasts``; nil when it hasn't, as ScreenCaptureKit's calls can't be cancelled and
   // one that never answers must hold up neither the picture nor the end of a session. Past it, the work runs on.
-  private func answered<Value: Sendable>(_ work: sending @escaping () async -> Value) async -> Value? {
+  func answered<Value: Sendable>(_ work: sending @escaping () async -> Value) async -> Value? {
     let (answers, answer) = AsyncStream<Value?>.makeStream(bufferingPolicy: .bufferingNewest(1))
     // Unstructured: the work runs to its end on its own, waited for only until the deadline.
     Task { answer.yield(await work()) }
@@ -321,6 +388,48 @@ actor Picture {
       return first
     }
     return nil
+  }
+
+  /// What the capture lists, looking for the windows to leave out, within ``listingLasts``: ScreenCaptureKit's
+  /// listing can't be cancelled, and one that never answers must hold up neither a start, nor a filter update a stream
+  /// settles on, nor the picture's end. Past it it goes unanswered, once the caller is cancelled it fails, and either
+  /// way its answer goes nowhere. The listing holds the picture only weakly while it runs, so one that never answers
+  /// never keeps a finished picture.
+  ///
+  /// - Parameter hiding: The windows to look for.
+  /// - Returns: The listing, or why there is none; nil when it went unanswered in time.
+  func listed(_ hiding: Set<CGWindowID>) async -> Result<Listing, HostError>? {
+    listings += 1
+    let number = listings
+    let list = streaming.list
+    let pause = streaming.pause
+    // Unstructured: the deadline, cancelled once the listing is answered.
+    let deadline = Task {
+      if (try? await pause(Self.listingLasts)) != nil {
+        Log.picture.error("A capture listing went unanswered for \(Self.listingLasts)")
+        self.listed(number, nil)
+      }
+    }
+    defer { deadline.cancel() }
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { answer in
+        listingWaits[number] = answer
+        // Unstructured: the listing runs to its end on its own, and its answer goes only to a wait still there.
+        Task { [weak self] in
+          let listing = await Result { () async throws(HostError) in try await list(hiding) }
+          await self?.listed(number, listing)
+        }
+      }
+    } onCancel: {
+      // Unstructured: a hop to this actor from the cancellation, which can't wait.
+      Task { await self.listed(number, .failure(.captureFailed)) }
+    }
+  }
+
+  // A listing waited on ends, if it still waits.
+  private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>?) {
+    listingWaits.removeValue(forKey: number)?
+      .resume(returning: listing)
   }
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
@@ -350,16 +459,26 @@ actor Picture {
     forgetFrames()
     line.prepare(size, converter: converter)
     let begun = change { $0.resizeBegan(id) }
+    // A filter left unanswered while the stream resizes is this resize's to deal with, as it is once it settles.
+    settling.insert(id)
+    defer { settling.remove(id) }
     let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
     let returned = change { $0.resizeReturned(id, succeeded: resized) }
+    if let retired, retired.stream == id, retired.stopped {
+      throw .captureFailed
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }
     guard returned else {
       return nil
     }
-    // Any filter update owed is applied before a frame can go.
+    // Any filter update owed is applied before a frame can go. One left unanswered retired the stream: a new one
+    // starts instead, unless that stopped the picture for good.
     let settled = await settled(id, hiding: hiding)
+    if let retired, retired.stream == id, retired.stopped {
+      throw .captureFailed
+    }
     guard life.begun == begun else {
       throw .captureFailed
     }
@@ -433,6 +552,10 @@ actor Picture {
       hidden.unwatch(watching)
     }
     watching = nil
+    // A filter update still out ends with the picture, and a stream settling on it waits no more.
+    filterUpdate?.task.cancel()
+    filterUpdate?.done.finish()
+    filterUpdate = nil
     let held = change { $0.finish() }
     await letGo(held)
     send.finish()
@@ -485,7 +608,7 @@ actor Picture {
 
   /// Tells the session a picture that stopped itself may run again.
   func mayRestart() {
-    let restart = outputs.withLock { $0?.restarts }
+    let restart = outputs.withLock { $0.ends?.restarts }
     restart?.yield()
   }
 
@@ -493,13 +616,13 @@ actor Picture {
   ///
   /// - Parameter notice: The problem.
   func notify(_ notice: Notice) {
-    let notify = outputs.withLock { $0?.notices }
+    let notify = outputs.withLock { $0.ends?.notices }
     notify?.yield(notice)
   }
 
   /// How many encoded frames the session hasn't yet passed on to the link, waiting or being handed over.
   var leaving: Int {
-    outputs.withLock { $0?.frames.outstanding } ?? 0
+    outputs.withLock { $0.ends?.frames.outstanding } ?? 0
   }
 
   /// Hands a frame to the session. A key frame takes the place of frames still waiting for the link, which then never
@@ -507,7 +630,7 @@ actor Picture {
   ///
   /// - Parameter frame: The frame.
   func emit(_ frame: EncodedFrame) {
-    let output = outputs.withLock { $0?.frames }
+    let output = outputs.withLock { $0.ends?.frames }
     for left in output?.put(frame) ?? [] {
       line.schedule.superseded(left.id)
     }

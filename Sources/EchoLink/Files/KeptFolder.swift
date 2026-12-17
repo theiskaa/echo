@@ -1,7 +1,9 @@
 import Foundation
 
 /// Echo's kept folder, where files handed over stay for as long as ``Keeping`` says, each transfer in a
-/// folder of its own named for when it came: an app that took them may read them later by their path.
+/// folder of its own named for when it came: an app that took them may read them later by their path. Echo never
+/// takes back what it moved there: a paste that didn't go on the clipboard leaves its items there too, and ``prune``
+/// throws them away with the rest once their time is up.
 public enum KeptFolder {
   // Only the person here may look in.
   private static let ownerOnly = 0o700

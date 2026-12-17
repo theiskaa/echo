@@ -24,13 +24,13 @@ enum FileDoor {
   ///   - streams: The file lane's streams.
   ///   - pause: Waits out ``firstWord``; the clock's sleep outside tests.
   ///   - since: How many times input stopped or the viewer let go (``InputGate/turns``), and how many times the screen
-  ///     locked as posting knows it, taken for a paste as its offer comes.
+  ///     locked as posting knows it, taken for a paste as its offer comes; nil when a paste couldn't go then.
   ///   - arriving: Where an offer, or the resume of a drop, goes, with its stream.
   ///   - leaving: Where a fetch, or the resume of one, goes, with its stream.
   static func sort(
     _ streams: AsyncStream<SideStream<FileMessage>>,
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    since: @escaping @Sendable () -> (turns: Int, locks: Int) = { (0, 0) },
+    since: @escaping @Sendable () -> (turns: Int, locks: Int)? = { (0, 0) },
     arriving: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.Continuation,
     leaving: AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.Continuation
   ) async {

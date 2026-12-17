@@ -68,7 +68,7 @@ struct FileQuietTests {
     await viewer.end()
   }
 
-  @Test("a resume waits past the quiet limit for as long as a large transfer's bytes take to read, then is dropped")
+  @Test("a resume waits as long as the receiver waits for one under way, and a large transfer's read, then is dropped")
   func largeResumeWaitsToBeRead() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
@@ -90,7 +90,7 @@ struct FileQuietTests {
       ended.withLock { $0 = end }
     }
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: FileSending.quietLimit)
+    clock.advance(by: ComeBack.tries + FileSending.quietLimit)
     await eventually { clock.sleeping == 1 }
     #expect(ended.withLock { $0 } == nil)
     clock.advance(by: FileSending.quietLimit(for: large.bytes) - FileSending.quietLimit)

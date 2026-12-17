@@ -182,6 +182,50 @@ struct OffersTests {
     }
   }
 
+  @Test("a newer copy whose walk outlasts control here leaves the files offered before it standing, fetched")
+  func newerCopyWalkOutlastsControl() async throws {
+    let hands = FakeHands()
+    let looks = Mutex(0)
+    var walking = Self.files.source
+    let look = walking.look
+    walking.look = { url in
+      // Control goes as the second copy is walked: the next ask of Accessibility says so.
+      if looks.withLock({ looks in
+        looks += 1
+        return looks
+      }) > 1 {
+        hands.answers.withLock { $0 = [false] }
+      }
+      return look(url)
+    }
+    try await session(copies: [Self.report, Self.report], hands: hands, files: walking) { viewer in
+      let offered = try await Self.offered(viewer)
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.copies.withLock { $0.isEmpty } && hands.answers.withLock { $0.isEmpty } }
+      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
+        Issue.record("the files offered weren't sent")
+        return
+      }
+    }
+  }
+
+  @Test("text copied once control here ended never goes, and leaves the files offered before it standing, fetched")
+  func textThatCantGoLeavesTheOffer() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("after"))
+    try await session(copies: [Self.report, .text(text)], hands: hands) { viewer in
+      let offered = try await Self.offered(viewer)
+      // Control goes before the text is read: the next ask of Accessibility says so.
+      hands.answers.withLock { $0 = [false] }
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.answers.withLock { $0.isEmpty } }
+      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
+        Issue.record("the files offered weren't sent")
+        return
+      }
+    }
+  }
+
   @Test("a copy that can't be read isn't offered, and the viewer is told once a session")
   func unreadable() async throws {
     let missing = ClipboardCopy.files([URL(filePath: "/d/gone")])

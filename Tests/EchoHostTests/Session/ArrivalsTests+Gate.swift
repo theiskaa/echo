@@ -74,6 +74,48 @@ extension ArrivalsTests {
     return end
   }
 
+  @Test("a resume waiting for a drop still being placed gives way at once to the next transfer, and says nothing")
+  func waitingResumeGivesWay() async throws {
+    let clock = ManualClock()
+    let keeper = HeldTransfers<HeldDrop>(pause: { try await clock.sleep(for: $0) }, discard: { $0.discard() })
+    // Still being placed on a session before, so a resume waits for it.
+    _ = await keeper.begin(keys.viewer)
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    defer { close() }
+    let arrivals = Arrivals(
+      viewer: keys.viewer,
+      keeper: keeper,
+      landing: FakeLanding().landing,
+      posting: FakeHands().posting,
+      gate: InputGate(true),
+      arrived: { _, _ in },
+      elapsed: { .zero }
+    )
+    let (arriving, arrive) = AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.makeStream()
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    async let taken: Void = arrivals.take(arriving)
+    let offer = try #require(FileOffer(purpose: .dropped, x: 10, y: 20, items: 1, bytes: 4, name: "a"))
+    let first = try await viewer.openFileStream()
+    try await first.send(.resume(FileResume(offer: offer)))
+    let resumed = try #require(await streams.next())
+    _ = try? await resumed.next()
+    arrive.yield((resumed, .resume(FileResume(offer: offer))))
+    await eventually { clock.sleeping == 1 }
+    // The viewer gave that resume up and took the drop up again on a new stream, as after a cancel.
+    let second = try await viewer.openFileStream()
+    try await second.send(.resume(FileResume(offer: offer)))
+    let again = try #require(await streams.next())
+    _ = try? await again.next()
+    arrive.yield((again, .resume(FileResume(offer: offer))))
+    #expect(try await first.next() == nil)
+    arrive.finish()
+    _ = await taken
+    #expect(try await second.next() == nil)
+    await first.end()
+    await second.end()
+  }
+
   // A keeper holding a drop that failed, for the viewer to take up.
   private func holding() async throws -> (keeper: HeldTransfers<HeldDrop>, offer: FileOffer) {
     let keeper = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
@@ -114,7 +156,7 @@ extension ArrivalsTests {
       keeper: keeper
     )
     #expect(end == .refused(.notAllowed))
-    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
+    #expect(await keeper.take(keys.viewer, offer: offer).taken != nil)
   }
 
   @Test("a resume on a session handed over isn't taken up: the drop the link cut stays held for the next session")
@@ -126,7 +168,7 @@ extension ArrivalsTests {
     let gate = InputGate(true)
     gate.close()
     try await resumed(offer, keeper: keeper, landing: landing, gate: gate)
-    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
+    #expect(await keeper.take(keys.viewer, offer: offer).taken != nil)
     #expect(landing.tree.node("/held/big") != nil)
   }
 
@@ -148,7 +190,7 @@ extension ArrivalsTests {
     #expect(try await session(drops: keeper, landing: landing) { try await Self.cutDrop($0, $1) } == .cut)
     let offer = try Self.bigDrop().offer
     // Under way again, as on a session before that hasn't handed it over yet, so the resume waits for it.
-    let (held, ticket) = try #require(await keeper.take(keys.viewer, offer: offer))
+    let (held, ticket) = try #require(await keeper.take(keys.viewer, offer: offer).taken)
     let gate = InputGate(true)
     try await resumed(offer, keeper: keeper, landing: landing, gate: gate) {
       for await _ in waits {
@@ -157,7 +199,7 @@ extension ArrivalsTests {
       gate.close()
       await keeper.end(ticket, keeping: (held, offer))
     }
-    #expect(await keeper.take(keys.viewer, offer: offer) != nil)
+    #expect(await keeper.take(keys.viewer, offer: offer).taken != nil)
     #expect(landing.tree.node("/held/big") != nil)
   }
 

@@ -3,15 +3,20 @@ import EchoWire
 
 extension HostService {
   // A picture its session left running is kept a moment for the same viewer, unless sharing is stopping, the viewer
-  // was stopped or forgotten, or it can't be kept; whatever it took the place of, or whatever is still kept when its
-  // time runs out, stops.
-  func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool) async {
+  // was stopped, or forgotten since `revoked`, as it said hello, or it can't be kept; whatever it took the place of,
+  // or whatever is still kept when its time runs out, stops. Asked again once it is ready to keep, as Stop, sharing
+  // turned off or a Forget meanwhile cleared what was kept already: then it stops instead.
+  func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool, since revoked: Int) async {
     let allowed = await store.mac(with: key)?.mayConnectHere == true
-    guard !sharingStops, stopped[key] == nil, allowed, let keeping = capturing.keep else {
+    guard keeps(key, since: revoked), allowed, let keeping = capturing.keep else {
       await capturing.finish()
       return
     }
     let kept = await keeping()
+    guard keeps(key, since: revoked) else {
+      await kept.finish()
+      return
+    }
     let pause = pause
     // Unstructured: the keeping's time, cancelled once the picture is taken or stops.
     let timer = Task { [weak self] in
@@ -22,6 +27,12 @@ extension HostService {
     }
     let replaced = warm.keep(kept, for: key, showingPointer: showingPointer, timer: timer)
     await replaced?.finish()
+  }
+
+  // Whether a picture may still be kept for the viewer: sharing goes on, and the viewer wasn't stopped, nor forgotten
+  // since `revoked`.
+  private func keeps(_ key: KeyHash, since revoked: Int) -> Bool {
+    !sharingStops && stopped[key] == nil && revocations.count(of: key) == revoked
   }
 
   func ranOut() async {

@@ -56,7 +56,7 @@ extension Posting {
     let (focuses, focused) = AsyncStream<Focus>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let focus = FocusWatch(source: .live) { focused.yield($0) }
     return Posting(
-      post: { poster?.post($0) },
+      post: { poster?.post($0) ?? (false, 0) },
       show: { poster?.show($0, place: $1) },
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },
@@ -73,7 +73,14 @@ extension Posting {
         return pace
       },
       follow: { display, asking in await focus.follow(display.map(CGDisplayBounds), asking: asking) },
-      look: { await focus.look($0) },
+      look: { look, goes in
+        await MainActor.run {
+          // Asked here, on the main actor, as the session may be handed over on the way.
+          if goes() {
+            focus.look(look)
+          }
+        }
+      },
       settled: { await poster?.settled() },
       focuses: focuses,
       refusals: refusals,

@@ -377,8 +377,9 @@ public actor HostService {
   /// Ends the current session, telling the viewer, and returns once it is over: what turning sharing off does before
   /// it stops listening, so the viewer hears the session ended instead of trying to reconnect.
   public func stop() async {
-    current?.soundGrant.withdraw()
     sharingStops = true
+    // Before anything is waited for: the session, or one seated and waiting to start, ends now, and its input with it.
+    endSession()
     endInvites()
     stopWarm()
     await drops.close()

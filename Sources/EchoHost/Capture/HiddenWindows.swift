@@ -54,12 +54,20 @@ public final class HiddenWindows: Sendable {
 
   /// Leaves a window out of the picture from now on.
   ///
-  /// - Parameter number: Its window number.
-  public func hide(_ number: Int) {
+  /// A window hidden as required is required in the same step, before any listing read after can let it back: from
+  /// then until ``unhide(_:)`` no filter that misses it is given to a stream that leaves it out, and a stream that
+  /// can't leave it out stops, as ``whenLeftOut(_:)`` says. One hidden otherwise is left out as listings find it.
+  ///
+  /// - Parameters:
+  ///   - number: Its window number.
+  ///   - required: Whether what it shows must reach no viewer.
+  public func hide(_ number: Int, required: Bool = false) {
     let number = UInt32(truncatingIfNeeded: number)
     change { state in
+      let newlyRequired = required && state.required.insert(number).inserted
+      // One hidden already and required now is looked at again by every picture, as a wait for it would have them.
       guard state.numbers.insert(number).inserted else {
-        return false
+        return newlyRequired
       }
       state.revision += 1
       state.hiddenAt[number] = state.revision
@@ -157,6 +165,11 @@ public final class HiddenWindows: Sendable {
     }
   }
 
+  /// The windows that must reach no viewer now.
+  var required: Set<UInt32> {
+    state.withLock { $0.required }
+  }
+
   /// How many wait on a window now.
   var waiting: Int {
     state.withLock { $0.waiting.count }
@@ -168,6 +181,18 @@ public final class HiddenWindows: Sendable {
   /// - Returns: Whether nothing that must reach no viewer would show.
   func allows(_ found: Set<UInt32>) -> Bool {
     state.withLock { $0.required.isSubset(of: found) }
+  }
+
+  /// Whether a filter that leaves these windows out keeps out every window waited on that a stream leaves out now.
+  ///
+  /// - Parameters:
+  ///   - found: The windows the filter would leave out.
+  ///   - leftOut: The windows the stream leaves out now.
+  /// - Returns: Whether no window kept out now would show.
+  func keeps(_ found: Set<UInt32>, from leftOut: Set<UInt32>) -> Bool {
+    let required = state.withLock { $0.required }
+    return required.intersection(leftOut)
+      .isSubset(of: found)
   }
 
   /// What a picture leaves out now, said by the picture as its stream takes each set: the windows the capture found

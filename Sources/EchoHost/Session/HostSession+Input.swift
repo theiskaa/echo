@@ -33,6 +33,7 @@ extension HostSession {
         wires.gate.viewerLetGo()
       }
       var went = message
+      var lock = (locked: false, locks: 0)
       let posted = wires.gate.admit {
         guard freshness.admits(message, arrived: arrived) else {
           // A late paste leaves its text on the clipboard, as its ⌘V, late, isn't posted.
@@ -40,17 +41,18 @@ extension HostSession {
             return false
           }
           went = .clipboard(paste.text)
-          post(went, wires)
+          lock = post(went, wires)
           return true
         }
-        post(message, wires)
+        lock = post(message, wires)
         return true
       }
       guard let stops = posted else {
         continue
       }
-      if wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
-        wires.look.yield(found)
+      // Input posting dropped, as the screen locked before the gate heard of it, moved no focus to look at.
+      if !lock.locked, wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
+        wires.look.yield((found, stops, lock.locks))
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {
@@ -93,11 +95,8 @@ extension HostSession {
       }
       offered = press.number
       let goes: @Sendable () -> Bool = { holds() && gate.allows(.offers) && posting.mayControl() }
+      // Stands in the place of the offer before it as it is asked a last time, then goes.
       guard let message = await offers.stand(drag: files, while: goes) else {
-        continue
-      }
-      guard goes() else {
-        await offers.withdraw(through: message.id)
         continue
       }
       try await link.control.send(.dragOffered(message))
@@ -107,8 +106,8 @@ extension HostSession {
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
   /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and again
   /// as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
-  /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing.
-  /// Each notice of a copy that can't go is said once a session.
+  /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy that goes withdraws the offer
+  /// standing. Each notice of a copy that can't go is said once a session.
   ///
   /// - Parameters:
   ///   - wires: What the session's tasks share.
@@ -126,38 +125,44 @@ extension HostSession {
       guard goes(), let copy = await posting.copied(), goes() else {
         continue
       }
-      // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.
+      // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
+      // still unseen, and one read as control here ended leaves the offer as it is.
+      let posting = posting
+      let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
       switch copy {
       case .text(let text):
-        await offers.withdraw(through: before)
-        guard goes(), posting.mayControl() else {
+        // Asked just before it goes; the offers it takes the place of are withdrawn only once it went.
+        guard stands() else {
           continue
         }
         try await link.control.send(.clipboard(text))
+        await offers.withdraw(through: before)
       case .notAllowed where !saidNotAllowed:
         saidNotAllowed = true
         try await say(.clipboardNotAllowed)
       case .files, .picture:
-        await offers.withdraw(through: before)
-        switch Offered.look(at: copy, files: files.source) {
-        case .offered(let offered):
-          // Asked again after the walk, which may have been long: an offer names what was copied.
-          let posting = posting
-          let stands: @Sendable () -> Bool = { goes() && posting.mayControl() }
-          guard let message = await offers.stand(offered, since: before, while: stands) else {
-            continue
-          }
-          guard stands() else {
-            await offers.withdraw(through: message.id)
-            continue
-          }
-          try await link.control.send(.filesOffered(message))
-        case .unreadable where !saidUnreadable:
-          saidUnreadable = true
-          try await say(.filesUnreadable)
-        case .unreadable, .none:
-          break
+        guard stands() else {
+          continue
         }
+        // The offer standing stays fetchable through the walk, which may be long, until this one takes its place.
+        let looked = Offered.look(at: copy, files: files.source)
+        guard case .offered(let offered) = looked else {
+          // Nothing to offer: the offer before it is withdrawn all the same, as it is no longer what was copied.
+          if stands() {
+            await offers.withdraw(through: before)
+          }
+          if case .unreadable = looked, !saidUnreadable {
+            saidUnreadable = true
+            try await say(.filesUnreadable)
+          }
+          continue
+        }
+        // Asked again after the walk, a last time as it stands in the place of the offer before it: an offer names
+        // what was copied.
+        guard let message = await offers.stand(offered, since: before, while: stands) else {
+          continue
+        }
+        try await link.control.send(.filesOffered(message))
       case .notAllowed, .unusable:
         break
       }
@@ -190,13 +195,15 @@ extension HostSession {
     } while (try? await waits.pause(Self.recheck)) != nil && !Task.isCancelled
   }
 
-  // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again.
-  private func post(_ message: InputMessage, _ wires: Wires) {
-    posting.post(message)
-    let lock = posting.lockState()
+  // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again:
+  // whether the screen was locked as it went, which drops it, and how many times it had locked.
+  @discardableResult
+  private func post(_ message: InputMessage, _ wires: Wires) -> (locked: Bool, locks: Int) {
+    let lock = posting.post(message)
     if wires.repeatCheck.withLock({ $0.posted(message, locked: lock.locked, locks: lock.locks) }) {
       wires.checkRepeat.yield()
     }
+    return lock
   }
 
   /// The gate and the sound follow the lock at once, from the one reader of it, and the viewer is told in order

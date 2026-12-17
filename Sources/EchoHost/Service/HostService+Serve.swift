@@ -30,6 +30,9 @@ extension HostService {
     // Whether the viewer was let in as a paired Mac, and how many asks of Tailscale had started as it was seated.
     let paired: Bool
     let asksBefore: Int
+    // How many times its key had been taken back here as it said hello: a Forget begun since keeps its picture from
+    // being kept as it ends.
+    let revocations: Int
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
     let ended: AsyncStream<Closing>
@@ -70,15 +73,32 @@ extension HostService {
         for await _ in previous.done {}
       }
     }
-    // Ended from here while it waited: it never starts, and ends as a session that ran does, so Stop and updates go on.
-    guard ending[number] == nil else {
-      await seat.posting.close()
-      await HostSession.sayGoodbye(on: link, pause: pause)
-      over(number)
+    guard await !endedBeforeStart(seat) else {
       return
     }
-    await run(seat)
+    // A picture kept that doesn't fit this session stops before it starts: one ended from here meanwhile never starts
+    // either. One that fits is taken only after that last wait, so nothing waits between it and the start.
+    let (taken, unfit) = warm.take(for: link.peer, showingPointer: seat.showingPointer)
+    if let unfit {
+      await unfit.finish()
+      guard await !endedBeforeStart(seat) else {
+        return
+      }
+    }
+    await run(seat, kept: taken)
     over(number)
+  }
+
+  // Whether the session was ended from here, or sharing turned off, while it waited to start: then it never starts,
+  // and ends as a session that ran does, so Stop and updates go on.
+  private func endedBeforeStart(_ seat: Seat) async -> Bool {
+    guard ending[seat.number] != nil || sharingStops else {
+      return false
+    }
+    await seat.posting.close()
+    await HostSession.sayGoodbye(on: seat.link, pause: pause)
+    over(seat.number)
+    return true
   }
 
   // Lets the Mac in, by its place among the paired Macs or by the person's answer; nil when it wasn't, once it was
@@ -227,6 +247,7 @@ extension HostService {
       showingPointer: showingPointer,
       paired: guest.paired,
       asksBefore: tailnetAsks,
+      revocations: guest.revocations,
       posting: posting,
       ended: ended,
       soundGrant: soundGrant,
@@ -239,9 +260,7 @@ extension HostService {
   // Runs the session on the picture kept for it, or a new one, until it ends. Stop, Forget, a newer session or sharing
   // turned off ends it from here, through `ended`: the session stops posting and showing at once and tells the
   // viewer, so it ends the visit rather than connecting again.
-  private func run(_ seat: Seat) async {
-    let (taken, unfit) = warm.take(for: seat.link.peer, showingPointer: seat.showingPointer)
-    await unfit?.finish()
+  private func run(_ seat: Seat, kept taken: Kept?) async {
     let kept = taken?.handOver()
     let capturing = kept ?? machine.capturing(seat.showingPointer)
     Log.sharing.notice("A session started\(kept == nil ? "" : ", its picture kept running", privacy: .public)")
@@ -271,7 +290,7 @@ extension HostService {
   // What ties the session to this service: its end from here, what it reports, and its picture kept as it ends.
   private func ties(of seat: Seat) -> HostSession.Ties {
     let (number, key, showingPointer) = (seat.number, seat.link.peer, seat.showingPointer)
-    let (paired, asksBefore) = (seat.paired, seat.asksBefore)
+    let (paired, asksBefore, revocations) = (seat.paired, seat.asksBefore, seat.revocations)
     return HostSession.Ties(
       ended: seat.ended,
       after: seat.lettingGo.before.map { before in { @Sendable in await before.wait() } },
@@ -280,7 +299,7 @@ extension HostService {
           await capturing.finish()
           return
         }
-        await self.keep(capturing, for: key, showingPointer: showingPointer)
+        await self.keep(capturing, for: key, showingPointer: showingPointer, since: revocations)
       },
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },

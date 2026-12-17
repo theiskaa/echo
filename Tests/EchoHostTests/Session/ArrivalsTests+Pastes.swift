@@ -80,6 +80,31 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 
+  @Test("a paste offered while the screen was locked never goes, though it is unlocked by the time it would")
+  func pasteOfferedLocked() async throws {
+    let hands = FakeHands()
+    hands.pastesHeld.withLock { $0.on = true }
+    let ended = Mutex(false)
+    // Unstructured: the screen unlocks while the paste waits for its turn, if it ever waits.
+    let unlocking = Task {
+      await eventually { hands.waitingPastes == 1 || ended.withLock { $0 } }
+      hands.lockState.withLock { $0.locked = false }
+      hands.letPastes()
+    }
+    let end = try await drop(
+      ["/d/report.pdf"],
+      from: Self.tree().source,
+      as: .pastedFiles,
+      hands: hands,
+      landing: FakeLanding(),
+      before: { _ in hands.lockState.withLock { $0 = (true, 1) } }
+    )
+    ended.withLock { $0 = true }
+    await unlocking.value
+    #expect(end == .failed(.cancelled))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
   @Test("a pasted picture goes onto the clipboard from memory: nothing is written, and the banner stays as it was")
   func pastedPicture() async throws {
     let hands = FakeHands()
@@ -172,6 +197,70 @@ extension ArrivalsTests {
     let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
     #expect(end == .failed(.cancelled))
     #expect(landing.kept.withLock { $0.count } == 1)
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste the clipboard won't take leaves its files kept, for the kept folder's own time, and takes none back")
+  func pasteNotTakenStaysKept() async throws {
+    let hands = FakeHands()
+    hands.takesPastes.withLock { $0 = false }
+    let landing = FakeLanding()
+    let end = try await arrived(
+      ["/d/report.pdf"],
+      as: .pastedFiles,
+      hands: hands,
+      landing: landing,
+      gate: InputGate(true)
+    )
+    #expect(end == .failed(.couldntWrite))
+    #expect(landing.kept.withLock { $0 } == [[URL(filePath: "/arriving/report.pdf")]])
+  }
+
+  @Test("a paste across a lock and an unlock while it arrives never goes on the clipboard, though it would go now")
+  func pasteAcrossALock() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate) {
+      gate.lock(true)
+      gate.lock(false)
+    }
+    #expect(end == .failed(.cancelled))
+    #expect(gate.allows(.pastes))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+    #expect(landing.kept.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste whose control goes and comes back while its files are kept never goes on the clipboard")
+  func pasteControlBackWhileKept() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    let gate = InputGate(true)
+    landing.keeping.withLock {
+      $0 = {
+        gate.set(false)
+        gate.set(true)
+      }
+    }
+    let end = try await arrived(["/d/report.pdf"], as: .pastedFiles, hands: hands, landing: landing, gate: gate)
+    #expect(end == .failed(.cancelled))
+    #expect(gate.allows(.pastes))
+    #expect(hands.pasted.withLock { $0.isEmpty })
+  }
+
+  @Test("a paste whose items couldn't all be kept never goes on the clipboard, pointing at where they arrived")
+  func pasteNotAllKept() async throws {
+    let hands = FakeHands()
+    let landing = FakeLanding()
+    landing.stays.withLock { $0 = ["report.pdf"] }
+    let end = try await arrived(
+      ["/d/report.pdf"],
+      as: .pastedFiles,
+      hands: hands,
+      landing: landing,
+      gate: InputGate(true)
+    )
+    #expect(end == .failed(.badEntry))
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

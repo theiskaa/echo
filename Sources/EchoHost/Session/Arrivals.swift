@@ -12,8 +12,9 @@ struct Arrivals {
   /// How a stream of files arriving begins: with an offer, or resuming a drop.
   enum Opening: Sendable {
     /// Files offered, from their start. A paste goes only while input never stopped, the viewer never let go and the
-    /// screen never locked since its offer came: `since` holds the gate's turns and the locks posting knew of then.
-    case offer(FileOffer, since: (turns: Int, locks: Int) = (0, 0))
+    /// screen never locked since its offer came: `since` holds the gate's turns and the locks posting knew of then; nil
+    /// when it came while it couldn't go, as the screen was locked or the viewer couldn't control this Mac.
+    case offer(FileOffer, since: (turns: Int, locks: Int)? = (0, 0))
     /// A drop the link cut, taken up.
     case resume(FileResume)
   }
@@ -37,14 +38,20 @@ struct Arrivals {
   ///
   /// - Parameter openings: Each transfer's first message, on its stream.
   func take(_ openings: AsyncStream<(SideStream<FileMessage>, Opening)>) async {
-    for await (stream, opening) in openings {
-      switch opening {
-      case .offer(let offer, let since):
-        await begin(offer, since: since, on: stream)
-      case .resume(let resume):
-        await self.resume(resume, on: stream)
+    let line = OpeningLine<(SideStream<FileMessage>, Opening)>()
+    await withDiscardingTaskGroup { group in
+      group.addTask {
+        await line.feed(from: openings)
       }
-      await stream.end()
+      while let (stream, opening) = await line.next() {
+        switch opening {
+        case .offer(let offer, let since):
+          await begin(offer, since: since, on: stream)
+        case .resume(let resume):
+          await self.resume(resume, on: stream, before: line)
+        }
+        await stream.end()
+      }
     }
   }
 
@@ -52,7 +59,7 @@ struct Arrivals {
   // is handed over or ending, asked as the keeper begins it, so what is held stays as it is for the next.
   private func begin(
     _ offer: FileOffer,
-    since: (turns: Int, locks: Int),
+    since: (turns: Int, locks: Int)?,
     on stream: SideStream<FileMessage>
   ) async {
     guard let ticket = await keeper.begin(viewer, while: { [gate] in gate.permits(.drops) }) else {
@@ -66,7 +73,7 @@ struct Arrivals {
 
   private func take(
     _ offer: FileOffer,
-    since: (turns: Int, locks: Int),
+    since: (turns: Int, locks: Int)?,
     on stream: SideStream<FileMessage>
   ) async -> HeldDrop? {
     // A picture is held in memory: no folder is made for it, and the disk's room isn't its limit.
@@ -80,6 +87,13 @@ struct Arrivals {
     case .dropped:
       return await drop(offer, on: stream)
     case .pastedFiles, .pastedPicture:
+      // One offered while it couldn't go never goes, though it may by now: a lock or a loss of control it came in ends
+      // as one that came after it does.
+      guard let since else {
+        Log.files.notice("A paste was refused: it came while it couldn't go")
+        try? await stream.send(.failed(.cancelled))
+        return nil
+      }
       await paste(offer, since: since, on: stream)
       return nil
     // Turned away at the door: what is dragged out of the picture goes only from this Mac.
@@ -107,29 +121,46 @@ struct Arrivals {
     return await land(received, in: arrival.folder, point: point, spot: spot, on: stream)
   }
 
-  // Takes up the drop held for this viewer that began with the resume's offer.
-  private func resume(_ resume: FileResume, on stream: SideStream<FileMessage>) async {
+  // Takes up the drop held for this viewer that began with the resume's offer. The wait for one still under way, as a
+  // drop still being placed, gives way to the next opening on the line, and one still under way once the wait is
+  // over is never called gone, as the viewer would send it again and it would land twice.
+  private func resume(
+    _ resume: FileResume,
+    on stream: SideStream<FileMessage>,
+    before line: OpeningLine<(SideStream<FileMessage>, Opening)>
+  ) async {
     // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
     guard gate.permits(.resumes) else {
       Log.files.notice("A resume was left for the next session")
       return
     }
-    guard let (held, ticket) = await keeper.take(viewer, offer: resume.offer) else {
+    let (keeper, viewer, gate) = (keeper, viewer, gate)
+    let found = await line.untilAnother {
+      await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
+    }
+    guard case .taken(let held, let ticket) = found else {
+      // Nothing held: the viewer sends it afresh. Anything else is left as it is, for the viewer to come back to.
+      guard case .gone = found, gate.permits(.resumes) else {
+        Log.files.notice("A resume was left as it is: still under way, given up, or for the next session")
+        return
+      }
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
       return
     }
-    let kept = await goOn(with: held, resume, on: stream)
+    let kept = await goOn(with: held, resume, on: stream, before: line)
     await keeper.end(ticket, keeping: kept.map { ($0, resume.offer) })
   }
 
   // A held drop: its last word said again, or what arrived of it gone on with, judged again as an offer is, with only
   // what is still to come needing room. A refusal a resume can't carry, as for a folder that can't be used, says gone,
-  // which is then true. A cancel told this way still reads back what arrived before it reads the cancel.
+  // which is then true. Reading back what arrived gives way to a cancel told this way, and to the next opening on the
+  // line, which then finds what arrived held as it was.
   private func goOn(
     with held: HeldDrop,
     _ resume: FileResume,
-    on stream: SideStream<FileMessage>
+    on stream: SideStream<FileMessage>,
+    before line: OpeningLine<(SideStream<FileMessage>, Opening)>
   ) async -> HeldDrop? {
     let offer = resume.offer
     switch held {
@@ -162,7 +193,12 @@ struct Arrivals {
       }
       let (item, offset) = partial.held
       Log.files.notice("A transfer resumed at item \(item, privacy: .public), \(offset, privacy: .public) bytes in")
-      let received = await FileReceiving.resume(partial.moved(to: adopted.store), on: stream, elapsed: elapsed)
+      let received = await FileReceiving.resume(
+        partial.moved(to: adopted.store),
+        on: stream,
+        until: { await line.another() },
+        elapsed: elapsed
+      )
       return await land(received, in: adopted.folder, point: point, spot: spot, on: stream)
     }
   }
@@ -256,8 +292,10 @@ struct Arrivals {
     }
   }
 
-  // Where a paste is written, and what it is once whole: a picture in memory, nil unless a PNG, or files in a folder
-  // of their own, kept out of the session's folder before they go on the clipboard. Nil when no folder could be made.
+  // Where a paste is written, and what it is once whole: a picture in memory, only a PNG, or files in a folder of
+  // their own, kept out of the session's folder before they go on the clipboard, only when every one moved there, as
+  // one left where it arrived goes with the session's folder; nil for anything else, which ends the paste as a bad
+  // entry (``Posting/paste``). Nil when no folder could be made.
   private func into(_ offer: FileOffer) -> (store: FileStore, pasted: @Sendable ([String]) -> ClipboardFiles?)? {
     guard offer.purpose == .pastedFiles else {
       let picture = HeldPicture(expecting: offer.bytes)
@@ -266,8 +304,18 @@ struct Arrivals {
     guard let arrival = landing.folder.arrival() else {
       return nil
     }
-    let folder = landing.folder
-    return (arrival.store, { roots in .files(folder.keep(roots.map { arrival.folder.appending(path: $0) })) })
+    let keep = landing.folder.keep
+    return (
+      arrival.store,
+      { roots in
+        let arrived = roots.map { arrival.folder.appending(path: $0) }
+        let kept = keep(arrived)
+        // An item still where it arrived couldn't be moved.
+        let moved = Set(arrived)
+          .isDisjoint(with: kept)
+        return moved ? .files(kept) : nil
+      }
+    )
   }
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.

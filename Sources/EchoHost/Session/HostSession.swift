@@ -83,7 +83,15 @@ struct HostSession: Sendable {
           await FileDoor.sort(
             streams,
             pause: waits.pause,
-            since: { [gate = wires.gate, posting] in (gate.turns, posting.lockState().locks) },
+            since: { [gate = wires.gate, posting] in
+              let lock = posting.lockState()
+              // Not while the screen is locked, as posting or the gate knows it, nor while the viewer may not control
+              // this Mac: the unlock, or control back, moves no count on.
+              guard !lock.locked, !gate.isLocked, gate.may(.drops) else {
+                return nil
+              }
+              return (gate.turns, lock.locks)
+            },
             arriving: wires.arrive,
             leaving: wires.leave
           )

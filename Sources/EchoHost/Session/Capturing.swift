@@ -5,8 +5,9 @@ import EchoWire
 struct Capturing: Sendable {
   /// The displays to tell the viewer about.
   let displays: @Sendable () async throws(HostError) -> Displays
-  /// Starts the picture for what the viewer shows, replacing a running one.
-  let start: @Sendable (Viewport) async throws(HostError) -> StreamStarted
+  /// Starts the picture for what the viewer shows, replacing a running one, trying again only while the viewer still
+  /// wants it, as `wanted` says.
+  let start: @Sendable (Viewport, _ wanted: @escaping @Sendable () -> Bool) async throws(HostError) -> StreamStarted
   /// The viewer received a frame; the time is when its acknowledgement arrived here.
   let acknowledged: @Sendable (FrameAck, UInt64) -> Void
   /// One of this Mac's clock probes came back: its round trip, less the time the viewer held it, its one-way delay

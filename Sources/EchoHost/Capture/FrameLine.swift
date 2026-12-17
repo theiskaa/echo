@@ -214,11 +214,12 @@ struct FrameLine {
     }
     failures = 0
     remakes = 0
-    // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before.
-    // Its picture is still the newest the screen showed, so the key frame that viewer gets is made of it, unless a
-    // newer capture came.
+    // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before,
+    // nor, a key frame too, while no session has said what it shows, as it would go nowhere and count as sent on a
+    // link nobody answers on. Its picture is still the newest the screen showed, so the key frame that viewer gets is
+    // made of it, unless a newer capture came.
     if awaitingKey {
-      guard frame.isKey else {
+      guard frame.isKey, !schedule.isHeld else {
         if !request.sharpening, newest == nil {
           retry = held
         }

@@ -11,7 +11,7 @@ extension OffersTests {
   func standsOnlyWhileItGoes() async throws {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     defer { close() }
-    let session = Self.made(host, fetches: HeldTransfers<Offered>(pause: ManualClock.never))
+    let session = SessionFixture.made(host, files: Self.files.source)
     let offers = Offers(for: session, HostSession.Wires(gate: InputGate(true)))
     let first = try #require(await offers.stand(drag: [URL(filePath: "/d/report.pdf")], while: { true }))
     #expect(await offers.stand(drag: [URL(filePath: "/d/notes")], while: { false }) == nil)
@@ -26,7 +26,7 @@ extension OffersTests {
   func unofferableDragLeavesStanding() async throws {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     defer { close() }
-    let session = Self.made(host, fetches: HeldTransfers<Offered>(pause: ManualClock.never))
+    let session = SessionFixture.made(host, files: Self.files.source)
     let offers = Offers(for: session, HostSession.Wires(gate: InputGate(true)))
     let first = try #require(await offers.stand(drag: [URL(filePath: "/d/report.pdf")], while: { true }))
     #expect(await offers.stand(drag: [URL(filePath: "/d/gone")], while: { true }) == nil)
@@ -38,7 +38,7 @@ extension OffersTests {
   func copyAfterANewerDrag() async throws {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     defer { close() }
-    let session = Self.made(host, fetches: HeldTransfers<Offered>(pause: ManualClock.never))
+    let session = SessionFixture.made(host, files: Self.files.source)
     let offers = Offers(for: session, HostSession.Wires(gate: InputGate(true)))
     guard case .offered(let copy) = Offered.look(at: Self.report, files: Self.files.source) else {
       Issue.record("the copy wasn't offered")

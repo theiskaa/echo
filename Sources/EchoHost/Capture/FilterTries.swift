@@ -1,6 +1,7 @@
-/// One go at bringing a running stream's filter up to the windows now hidden, and when it gives up: a filter the
-/// stream didn't take is tried again once, and a window that must reach no viewer is looked for again while the
-/// capture doesn't list it. A picture that can't leave out what it must stops rather than show it.
+/// One go at bringing a running stream's filter up to the windows now hidden, and when it gives up: a listing that
+/// failed or a filter the stream refused is tried again once, and a window that must reach no viewer is looked for
+/// again while the capture doesn't list it. A picture that can't leave out what it must stops rather than show it. A
+/// filter the stream never answered isn't tried again on it: that stream is retired instead.
 struct FilterTries {
   // Tries at a listing and a filter the stream takes: one retry covers a stream busy with a change already under
   // way; more would only keep another Mac's screen on longer.
@@ -37,15 +38,17 @@ struct FilterTries {
   }
 
   /// Whether the stream is given a listing's filter: always one that leaves out every window which must reach no
-  /// viewer. One that misses such a window never takes the place of a filter that leaves it out; where the stream
-  /// doesn't leave it out yet, nothing in it is to be kept from a viewer yet either, and the rest is left out
+  /// viewer. One that misses such a window never takes the place of a filter that leaves it out, nor loses any such
+  /// window the stream leaves out already; where it keeps every one the stream already did, and the stream doesn't
+  /// leave out the missed one yet, nothing in that one is to be kept from a viewer yet either, and the rest is left out
   /// meanwhile.
   ///
   /// - Parameters:
   ///   - allowed: Whether the listing found every window that must reach no viewer.
   ///   - runningAllowed: Whether the stream leaves every such window out now.
+  ///   - keepsLeftOut: Whether the listing found every such window the stream leaves out now.
   /// - Returns: Whether the filter goes to the stream.
-  static func takes(allowed: Bool, runningAllowed: Bool) -> Bool {
-    allowed || !runningAllowed
+  static func takes(allowed: Bool, runningAllowed: Bool, keepsLeftOut: Bool) -> Bool {
+    allowed || (!runningAllowed && keepsLeftOut)
   }
 }

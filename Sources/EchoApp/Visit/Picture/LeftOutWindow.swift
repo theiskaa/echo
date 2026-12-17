@@ -38,7 +38,8 @@ final class LeftOutWindow: NSObject {
     self.window = window
     let number = window.windowNumber
     self.number = number
-    leftOut.hide(number)
+    // Required at once: no listing read before the wait below begins may let it back.
+    leftOut.hide(number, required: true)
     let leftOut = leftOut
     // Unstructured: the visit's own wait, cancelled as the window goes back or the next visit begins.
     confirming = Task { [weak self] in

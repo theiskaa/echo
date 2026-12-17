@@ -1,5 +1,4 @@
 import EchoLink
-import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Synchronization
@@ -12,7 +11,7 @@ extension HostSessionEndTests {
   func shutAtCut() {
     let (_, host, _) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    let session = Self.made(host, hands: hands, after: nil)
+    let session = SessionFixture.made(host, hands: hands)
     let wires = HostSession.Wires(gate: InputGate(true))
     let shutAtCut = Mutex<Bool?>(nil)
     hands.cutting.withLock { $0 = { shutAtCut.withLock { $0 = wires.gate.admit { true } == nil } } }
@@ -29,7 +28,7 @@ extension HostSessionEndTests {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     hands.lock(true)
-    let session = Self.made(host, hands: hands, after: {})
+    let session = SessionFixture.made(host, hands: hands, after: {})
     let gate = session.startingGate()
     #expect(gate.isLocked)
     #expect(!gate.allows(.resumes) && gate.phase == .waiting)
@@ -43,7 +42,7 @@ extension HostSessionEndTests {
     // Told before the session reads the lock, so both are still queued once it started from the second.
     hands.lock(false)
     hands.lock(true)
-    let session = Self.made(host, hands: hands, after: nil)
+    let session = SessionFixture.made(host, hands: hands)
     let wires = HostSession.Wires(gate: session.startingGate())
     #expect(wires.gate.isLocked)
     await withTaskGroup(of: Void.self) { group in
@@ -64,7 +63,7 @@ extension HostSessionEndTests {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     let before = Ending()
-    let session = Self.made(host, hands: hands) { await before.wait() }
+    let session = SessionFixture.made(host, hands: hands) { await before.wait() }
     let wires = HostSession.Wires(gate: InputGate(true, waiting: true))
     // Unstructured: the test cancels the session as its parent task would be.
     let running = Task { try? await session.run(wires) }
@@ -104,44 +103,5 @@ extension HostSessionEndTests {
     letStop.yield()
     await session.value
     #expect(hands.cleanups.withLock { $0 } == 1)
-  }
-
-  // A session on `host` posting through `hands`, which waits for `after` before it posts, when given.
-  private static func made(
-    _ host: Link,
-    hands: FakeHands,
-    after: (@Sendable () async -> Void)?
-  ) -> HostSession {
-    HostSession(
-      link: host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      sounding: .none,
-      mayControl: true,
-      waits: HostSession.Waits(
-        pause: ManualClock.never,
-        pace: ManualClock.never,
-        quiet: ManualClock.never,
-        elapsed: { .zero },
-        drag: ManualClock.never
-      ),
-      ties: HostSession.Ties(
-        ended: AsyncStream { _ in },
-        after: after,
-        retire: { _ in },
-        told: { _ in },
-        arrived: { _, _ in },
-        sent: { _, _ in },
-        routes: nil,
-        tailnetMacs: nil,
-        soundGrant: SoundGrant(leave: true)
-      ),
-      files: HostSession.Files(
-        landing: .refusing,
-        drops: HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
-        fetches: HeldTransfers(pause: ManualClock.never),
-        source: .disk
-      )
-    )
   }
 }

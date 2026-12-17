@@ -12,8 +12,10 @@ struct Posting: Sendable {
       _ goes: @escaping @Sendable () -> Bool
     ) async -> FileFailure?
 
-  /// Posts one message from the viewer, after those before it; never waits.
-  let post: @Sendable (InputMessage) -> Void
+  /// Posts one message from the viewer, after those before it; never waits. Returns whether the screen was locked, and
+  /// how many times it had locked, as posting knew them as the message was queued: a lock or an unlock right after it
+  /// never shows as the one it was posted under.
+  let post: @Sendable (InputMessage) -> (locked: Bool, locks: Int)
   /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
   /// place lands nowhere.
   let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void
@@ -47,8 +49,9 @@ struct Posting: Sendable {
   /// viewer wants the focus, rather than only the part of the display it shows, so a Chromium app in front is asked
   /// for its accessibility tree.
   let follow: @Sendable (_ display: UInt32?, _ asking: Bool) async -> Void
-  /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
-  let look: @Sendable (FocusLook) async -> Void
+  /// Looks at the focus followed, a moment after the viewer's input that may have moved it, only if it still goes just
+  /// before the look.
+  let look: @Sendable (FocusLook, _ goes: @escaping @Sendable () -> Bool) async -> Void
   /// Waits until everything posted before now went, as a drop ahead may hold it, so a look at what it moved comes
   /// after it; at once unless said.
   var settled: @Sendable () async -> Void = {}

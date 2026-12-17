@@ -65,6 +65,25 @@ struct FrameLineTests {
     #expect(keyAsked.capturedAt == 2)
   }
 
+  @Test(
+    "a key frame whose encode came back once the picture was kept, before the next session says what it shows, goes nowhere and costs the link nothing"
+  )
+  func keyHeldWhileKept() throws {
+    var line = FrameLine()
+    Self.running(&line)
+    _ = line.arrived(try Self.capture(at: 1), at: 1)
+    let (first, asked, step) = try #require(Self.encode(line.next(at: 1)))
+    #expect(asked.key)
+    line.kept()
+    let outcome = line.encoded(Self.frame(of: asked), as: asked, of: first, for: step)
+    #expect(Self.heldBack(outcome))
+    #expect(line.schedule.inFlight(at: 1) == 0)
+    line.schedule.viewerShows()
+    let (_, keyAsked, _) = try #require(Self.encode(line.next(at: 2)))
+    #expect(keyAsked.key)
+    #expect(keyAsked.capturedAt == 1)
+  }
+
   // What an encode step asks, if it is one.
   private static func encode(
     _ step: FrameLine.Step

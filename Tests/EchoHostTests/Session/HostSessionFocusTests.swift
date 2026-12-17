@@ -234,6 +234,65 @@ struct HostSessionFocusTests {
     _ = await session
   }
 
+  @Test("a click that came as the screen locked, before the session heard of it, brings no look, though it unlocks")
+  func noLookForALockedClick() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, hands: hands, on: clock)
+    let locked = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 0, y: 0)))
+    let after = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 5, y: 0)))
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    _ = try await SessionFixture.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    try await viewer.control.send(.focusWanted(FocusWanted(true)))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    await eventually { clock.sleeping == 2 }
+    // Posting knows of the lock, which drops the click; the session's gate hasn't heard of it yet.
+    hands.lockState.withLock { $0 = (true, 1) }
+    try await viewer.input.send(locked.stamped(HostTime.now()))
+    await eventually { hands.posted.withLock { $0.count } == 1 }
+    hands.lockState.withLock { $0 = (false, 1) }
+    try await viewer.input.send(after.stamped(HostTime.now()))
+    let looked = { hands.focusLooks.withLock { $0.contains(.click(x: 5, y: 0)) } }
+    // Each look waits its moment in turn: the one for the click after the unlock comes last.
+    while !looked() {
+      await eventually { clock.sleeping == 3 || looked() }
+      clock.advance(by: .milliseconds(100))
+    }
+    #expect(hands.focusLooks.withLock { $0 } == [.click(x: 5, y: 0)])
+    close()
+    _ = await session
+  }
+
+  @Test("no look at the focus follows a click posted while locked, though the screen unlocks just after it")
+  func noLookAcrossAnUnlockBehindAClick() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, hands: hands, on: clock)
+    let locked = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 0, y: 0)))
+    let after = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 5, y: 0)))
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    _ = try await SessionFixture.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    try await viewer.control.send(.focusWanted(FocusWanted(true)))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    await eventually { clock.sleeping == 2 }
+    // Posting knows of the lock, which drops the click, and unlocks right behind it, before anything else is asked.
+    hands.lockState.withLock { $0 = (true, 1) }
+    hands.afterPost.withLock { $0 = { hands.lockState.withLock { $0 = (false, 1) } } }
+    try await viewer.input.send(locked.stamped(HostTime.now()))
+    await eventually { hands.posted.withLock { $0.count } == 1 }
+    try await viewer.input.send(after.stamped(HostTime.now()))
+    let looked = { hands.focusLooks.withLock { $0.contains(.click(x: 5, y: 0)) } }
+    while !looked() {
+      await eventually { clock.sleeping == 3 || looked() }
+      clock.advance(by: .milliseconds(100))
+    }
+    #expect(hands.focusLooks.withLock { $0 } == [.click(x: 5, y: 0)])
+    close()
+    _ = await session
+  }
+
   @Test("a system action this Mac couldn't carry out goes back to the viewer as action off, each time")
   func actionOff() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

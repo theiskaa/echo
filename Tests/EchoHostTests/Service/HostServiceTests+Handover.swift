@@ -124,6 +124,111 @@ extension HostServiceTests {
     await service.stop()
   }
 
+  @Test("Stop clicked while a session waits for another viewer's kept picture to stop ends it before it starts")
+  func stopWhileUnfitStops() async throws {
+    let keptStops = Release()
+    let screen = FakeScreen(keeps: true, keptStops: keptStops)
+    let screens = Recorder<FakeScreen>()
+    let (service, store, _, states) = try make(screen: screen, screens: screens)
+    let otherKey = KeyHash.sample("other")
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
+    let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedOlder: Void = service.serve(older.host)
+    _ = try await Self.enter(older.viewer)
+    await eventually { states.last?.viewer != nil }
+    // Left without a goodbye: its picture is kept for it.
+    older.close()
+    await servedOlder
+    #expect(screen.kept.withLock { $0 } == 1)
+    let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
+    async let servedNewer: Void = service.serve(newer.host)
+    _ = try await Self.enter(newer.viewer, as: "Studio")
+    // The other viewer's picture doesn't fit, so the new session waits for it to stop, and Stop is clicked meanwhile.
+    await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
+    await service.stopSession()
+    keptStops.open()
+    let ended = try await SessionFixture.next(on: newer.viewer) { message in
+      if case .notice(let notice) = message { notice } else { nil }
+    }
+    newer.close()
+    await servedNewer
+    #expect(ended == .ended)
+    #expect(screens.all.count == 1)
+    #expect(screen.handedOver.withLock { $0 } == 0)
+  }
+
+  @Test("sharing turned off while a session waits for another viewer's kept picture to stop ends it before it starts")
+  func sharingOffWhileUnfitStops() async throws {
+    let keptStops = Release()
+    let screen = FakeScreen(keeps: true, keptStops: keptStops)
+    let screens = Recorder<FakeScreen>()
+    let (service, store, _, states) = try make(screen: screen, screens: screens)
+    let otherKey = KeyHash.sample("other")
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
+    let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedOlder: Void = service.serve(older.host)
+    _ = try await Self.enter(older.viewer)
+    await eventually { states.last?.viewer != nil }
+    older.close()
+    await servedOlder
+    let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
+    async let servedNewer: Void = service.serve(newer.host)
+    _ = try await Self.enter(newer.viewer, as: "Studio")
+    // The kept picture stops once turning sharing off began: the session it held up never starts.
+    await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
+    async let stopped: Void = service.stop()
+    await eventually { states.last?.viewer == nil }
+    keptStops.open()
+    let ended = try await SessionFixture.next(on: newer.viewer) { message in
+      if case .notice(let notice) = message { notice } else { nil }
+    }
+    newer.close()
+    await servedNewer
+    await stopped
+    #expect(ended == .ended)
+    #expect(screens.all.count == 1)
+    #expect(screen.handedOver.withLock { $0 } == 0)
+  }
+
+  @Test("a picture being kept as its viewer is forgotten here stops, never waiting out its time for nobody")
+  func forgottenWhileKept() async throws {
+    let keepings = Release()
+    let screen = FakeScreen(keeps: true, keepings: keepings)
+    let (service, store, _, states) = try make(screen: screen)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    // Left without a goodbye, so its picture is kept; the viewer is forgotten while the keeping takes its time.
+    close()
+    await screen.keeping.until { !screen.keeping.all.isEmpty }
+    try await service.stopAllowing(viewerKey)
+    keepings.open()
+    await served
+    await screen.keptStopping.until { !screen.keptStopping.all.isEmpty }
+    #expect(screen.kept.withLock { $0 } == 1)
+  }
+
+  @Test("a picture whose viewer's Forget began before the session ended is never kept, though the list still allows it")
+  func forgetBeganBeforeRetiring() async throws {
+    let screen = FakeScreen(keeps: true)
+    let (service, store, _, states) = try make(screen: screen)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    // As a Forget stands while it waits to save the list: its leave taken back, the list not yet changed.
+    service.revocations.revoke(viewerKey)
+    close()
+    await served
+    await eventually { screen.finished.withLock { $0 } }
+    #expect(screen.kept.withLock { $0 } == 0)
+  }
+
   @Test("turning sharing off stops a picture kept for a viewer that may yet come back")
   func sharingOffStopsKept() async throws {
     let screen = FakeScreen(keeps: true)

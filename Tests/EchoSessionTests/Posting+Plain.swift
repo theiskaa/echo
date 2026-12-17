@@ -21,7 +21,10 @@ extension Posting {
     finish: @escaping @Sendable () async -> Void
   ) {
     self.init(
-      post: post,
+      post: { message in
+        post(message)
+        return (false, 0)
+      },
       show: { display, _ in show(display) },
       mayControl: mayControl,
       point: point,
@@ -33,7 +36,7 @@ extension Posting {
       locks: locks,
       pointerShape: nil,
       follow: { _, _ in },
-      look: { _ in },
+      look: { _, _ in },
       focuses: AsyncStream { $0.finish() },
       refusals: AsyncStream { $0.finish() },
       release: finish,

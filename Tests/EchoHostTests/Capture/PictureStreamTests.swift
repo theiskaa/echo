@@ -33,21 +33,6 @@ struct PictureStreamTests {
     return frame
   }
 
-  // The gates of a held call and of the deadline it is waited for with, which come in either order.
-  private func held(_ call: FakeStreams.Call, until limit: Duration) async -> (FakeStreams.Gate?, FakeStreams.Gate?) {
-    var held: FakeStreams.Gate?
-    var deadline: FakeStreams.Gate?
-    while held == nil || deadline == nil {
-      switch await streams.next({ $0 }) {
-      case .waiting(call, _, let gate): held = gate
-      case .waiting(.sleep, limit, let gate): deadline = gate
-      case nil: return (held, deadline)
-      default: continue
-      }
-    }
-    return (held, deadline)
-  }
-
   // The gates of two held calls of different kinds, which come in either order.
   private func held(_ one: FakeStreams.Call, and other: FakeStreams.Call) async -> (
     FakeStreams.Gate?, FakeStreams.Gate?
@@ -162,7 +147,7 @@ struct PictureStreamTests {
     let picture = picture()
     streams.hold(.start)
     let starting = Task { try await picture.start(for: viewport) }
-    let (start, deadline) = await held(.start, until: Picture.startLasts)
+    let (start, deadline) = await streams.held(.start, until: Picture.startLasts)
     deadline?.open()
     await #expect(throws: HostError.captureFailed) {
       try await starting.value
@@ -178,11 +163,91 @@ struct PictureStreamTests {
     _ = try await picture.start(for: viewport)
     streams.hold(.stop)
     async let finished: Void = picture.finish()
-    let (stop, deadline) = await held(.stop, until: Picture.answerLasts)
+    let (stop, deadline) = await streams.held(.stop, until: Picture.answerLasts)
     deadline?.open()
     await finished
     stop?.open()
     #expect(await streams.stopped() == 1)
+  }
+
+  @Test("a start whose listings never answer fails once a second one's time is up, and their answers start nothing")
+  func listingUnanswered() async throws {
+    let picture = picture()
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    let starting = Task { try await picture.start(for: viewport) }
+    let (first, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    deadline?.open()
+    let (again, last) = await streams.held(.list, until: Picture.listingLasts)
+    last?.open()
+    await #expect(throws: HostError.captureFailed) {
+      try await starting.value
+    }
+    streams.letThrough(.list)
+    first?.open()
+    again?.open()
+    _ = try await picture.start(for: viewport)
+    #expect(streams.streams == 1)
+    await picture.finish()
+  }
+
+  @Test("a start whose listing goes unanswered lists once more, afresh, and starts on that one")
+  func listingAgain() async throws {
+    let picture = picture()
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    let starting = Task { try await picture.start(for: viewport) }
+    let (late, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    streams.letThrough(.list)
+    deadline?.open()
+    _ = try await starting.value
+    #expect(streams.streams == 1)
+    late?.open()
+    await picture.finish()
+  }
+
+  @Test("a start whose listing goes unanswered after the viewer moved on fails at once, listing nothing again")
+  func listingUnansweredMovedOn() async throws {
+    let picture = picture()
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    let starting = Task { try await picture.start(for: viewport, while: { false }) }
+    let (late, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    streams.letThrough(.list)
+    deadline?.open()
+    await #expect(throws: HostError.captureFailed) {
+      try await starting.value
+    }
+    let listings = streams.asked.filter { event in
+      if case .listed = event { true } else { false }
+    }
+    #expect(listings.count == 1)
+    late?.open()
+    await picture.finish()
+  }
+
+  @Test("a listing that never answers keeps no finished picture")
+  func unansweredListingKeepsNothing() async throws {
+    weak var gone: Picture?
+    var listings: [FakeStreams.Gate] = []
+    do {
+      let picture = picture()
+      gone = picture
+      streams.hold(.list)
+      streams.deaf.withLock { $0 = [.list] }
+      let starting = Task { try await picture.start(for: viewport) }
+      for _ in 0..<2 {
+        let (listing, deadline) = await streams.held(.list, until: Picture.listingLasts)
+        listings += [listing].compactMap(\.self)
+        deadline?.open()
+      }
+      _ = try? await starting.value
+      await picture.finish()
+    }
+    #expect(gone == nil)
+    for listing in listings {
+      listing.open()
+    }
   }
 
   @Test("a listing that fails starts no stream, and the next viewport starts one")

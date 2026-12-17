@@ -64,10 +64,11 @@ struct FileOpeningTests {
     }
   }
 
-  @Test("a resume may wait past the quiet limit for as long as the bytes held take to read back")
+  @Test("a resume waits as long as the receiver waits for one still under way, then the quiet limit and the read back")
   func limits() throws {
     let offer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 1_000_000_000, name: "a"))
     #expect(FileSending.Opening.offer(offer).limit == FileSending.quietLimit)
-    #expect(FileSending.Opening.resume(FileResume(offer: offer)).limit == FileSending.quietLimit + .seconds(10))
+    let resume = FileSending.Opening.resume(FileResume(offer: offer))
+    #expect(resume.limit == ComeBack.tries + FileSending.quietLimit + .seconds(10))
   }
 }
