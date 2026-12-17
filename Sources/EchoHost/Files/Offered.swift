@@ -10,6 +10,14 @@ struct Offered: Sendable {
     case offered(Offered)
     case unreadable
     case none
+
+    /// Whether it is files that can't be offered.
+    var isUnreadable: Bool {
+      if case .unreadable = self {
+        return true
+      }
+      return false
+    }
   }
 
   /// Copied files, a copied picture, or files dragged out of the picture.

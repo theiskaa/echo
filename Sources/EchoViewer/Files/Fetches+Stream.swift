@@ -144,11 +144,16 @@ extension Fetches {
     _ wanted: FetchWanted,
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
-    let picture = offer.purpose == .pastedPicture
+    // A picture, or one picture file this device takes as one, is held in memory, never written where files arrive.
+    let picture: Bool
+    switch wanted.taken {
+    case .copied(let offered): picture = offer.purpose == .pastedPicture || bringing.alone.takesAsPicture(offered)
+    case .dragged: picture = false
+    }
     let room = picture ? nil : bringing.folder.room()
     let answer =
       switch wanted.taken {
-      case .copied(let offered): TakeGate.answer(to: offer, offered: offered, room: room)
+      case .copied(let offered): TakeGate.answer(to: offer, offered: offered, room: room, held: picture)
       case .dragged(let drag, _): TakeGate.answer(to: offer, dragged: drag, room: room)
       }
     let wanted = wanted.begun(with: offer)
@@ -203,8 +208,10 @@ extension Fetches {
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
     switch (arrival, into) {
-    case (.arrived(let roots), .memory(let held)):
+    case (.arrived(let roots), .memory(let held)) where offer.purpose == .pastedPicture:
       return await land(picture: held.bytes, named: roots.first ?? offer.name, since: wanted.since, on: stream)
+    case (.arrived(let roots), .memory(let held)):
+      return await land(file: held.bytes, roots: roots, named: offer.name, since: wanted.since, on: stream)
     case (.arrived(let roots), .folder(let store, let folder)):
       let files = roots.map { folder.appending(path: $0) }
       if case .dragged(let drag, let delivery) = wanted.taken {
@@ -267,6 +274,28 @@ extension Fetches {
       placement.isWhole ? .landed(FileLanding(outcome: .saved, name: placement.first)) : .failed(.couldntWrite)
     try? await stream.send(told)
     return .placed(placement)
+  }
+
+  // One picture file whole: only the file offered, by its name, and only the picture made afresh of it goes on the
+  // clipboard; one too large to make here says so, and anything else is a bad entry.
+  private func land(
+    file: Data,
+    roots: [String],
+    named name: String,
+    since: Int,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    let made = roots == [name] ? PictureFile.png(from: file) : .unreadable
+    switch made {
+    case .png(let picture):
+      return await land(picture: picture, named: name, since: since, on: stream)
+    case .tooBig:
+      try? await stream.send(.failed(.couldntWrite))
+      return .tooBig
+    case .unreadable:
+      try? await stream.send(.failed(.badEntry))
+      return .ended(.failed(.badEntry))
+    }
   }
 
   // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, the clipboard

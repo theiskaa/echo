@@ -240,7 +240,15 @@ extension Visit {
       if isCurrent {
         bringAnswered()
       }
-      hearing.fetches?.offer(offered, from: session, writes: state.writesCopy(from: hearing.serial))
+      // Given back only in the visit shown, as a pause cuts it off: a let go only covering the picture leaves it
+      // controlling.
+      let handedBack = isCurrent && state.chosen == .watching
+      hearing.fetches?.offer(
+        offered,
+        from: session,
+        writes: state.writesCopy(from: hearing.serial),
+        handedBack: handedBack
+      )
     case .dragged(let drag, let session):
       // A drag is the person's act under the press they still hold, so it goes only to the visit on screen.
       guard isCurrent, let fetches = hearing.fetches else {

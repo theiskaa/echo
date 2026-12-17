@@ -18,7 +18,8 @@
     private static let remote = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
 
     // What a copy holds, by the types on the clipboard: files first, as Finder's copy also carries their names as text;
-    // then text, as a copy with text and a picture, such as cells from a spreadsheet, is pasted as its text.
+    // then text, as a copy with text and a picture, such as cells from a spreadsheet, is pasted as its text, unless the
+    // text is only the picture's web address.
     private enum Kind {
       case files
       case text
@@ -165,7 +166,7 @@
         return nil
       }
       let marked = types.contains(where: Self.privateTypes.contains)
-      let kind = marked ? nil : Self.kind(of: types)
+      let kind = marked ? nil : self.kind(of: types)
       guard files || kind == .text || kind == nil else {
         return nil
       }
@@ -235,14 +236,29 @@
         .representation(using: .png, properties: [:])
     }
 
-    private static func kind(of types: [NSPasteboard.PasteboardType]) -> Kind? {
+    // A picture copied from a browser also carries its web address as text, which isn't what the person copied: with
+    // a picture beside it, text that is only an address goes as the picture.
+    private func kind(of types: [NSPasteboard.PasteboardType]) -> Kind? {
       if types.contains(.fileURL) {
         return .files
       }
+      let picture = types.contains(where: Self.isPicture)
       if types.contains(.string) {
-        return .text
+        guard picture, let text = pasteboard.string(forType: .string), Self.isAddress(text) else {
+          return .text
+        }
+        return .picture
       }
-      return types.contains(where: isPicture) ? .picture : nil
+      return picture ? .picture : nil
+    }
+
+    // Whether text is one web address and nothing else.
+    private static func isAddress(_ text: String) -> Bool {
+      let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !trimmed.contains(where: \.isWhitespace), let url = URL(string: trimmed), url.host() != nil else {
+        return false
+      }
+      return url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https"
     }
 
     private static func isPicture(_ type: NSPasteboard.PasteboardType) -> Bool {

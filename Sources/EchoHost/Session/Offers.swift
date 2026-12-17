@@ -228,6 +228,7 @@ actor Offers {
       try? await stream.send(.failed(.couldntRead))
       return nil
     }
+    Log.files.notice("Offer \(fetch.id, privacy: .public) was fetched")
     let end = await send(offered, on: stream, since: stops) { pace, cancelling, lingering, progress in
       await FileSending.send(
         offered.walk,
@@ -328,15 +329,31 @@ actor Offers {
     since stops: Int,
     sent: @Sendable (String, Int) async -> Void
   ) async {
-    guard case .landed = end else {
+    guard case .landed(let landing) = end else {
+      Log.files.notice("A fetch failed: \(Self.logged(end), privacy: .public)")
       let stopped = !gate.goes(.sends, since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
       return
     }
+    Log.files.notice("A fetch landed: \(String(describing: landing.outcome), privacy: .public)")
     if offered.purpose != .pastedPicture, let first = offered.walk.roots.first {
       await sent(first, offered.walk.roots.count)
+    }
+  }
+
+  // How a fetch ended, as the log says it: never a file's name.
+  private static func logged(_ end: FileEnd) -> String {
+    switch end {
+    case .landed(let landing): "landed, \(landing.outcome)"
+    case .refused(let refusal): "refused, \(refusal)"
+    case .failed(let failure): "failed, \(failure)"
+    case .cut: "cut"
+    case .unanswered: "unanswered"
+    case .dropped: "dropped"
+    case .notOpened: "not opened"
+    case .displayChanged: "display changed"
     }
   }
 

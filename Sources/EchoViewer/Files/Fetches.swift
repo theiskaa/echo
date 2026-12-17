@@ -92,16 +92,27 @@ public actor Fetches {
   }
 
   /// The other Mac offered what was copied there: fetched now, shown with Bring, or left, as ``BringRule`` says. One
-  /// from a session that ended is left, and so is one to ask about while a fetch is under way, so its card never takes
-  /// the place of the fetch's.
+  /// from a session that ended is left; one to ask about while a fetch is under way shows with Bring once that fetch
+  /// ends, so its card never takes the place of the fetch's.
   ///
   /// - Parameters:
   ///   - offered: The offer.
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
-  public nonisolated func offer(_ offered: FilesOffered, from session: Session, writes: Bool) {
+  ///   - handedBack: Whether the person gave control back, rather than the picture only being covered for a moment.
+  public nonisolated func offer(_ offered: FilesOffered, from session: Session, writes: Bool, handedBack: Bool = false)
+  {
     let now = elapsed()
-    let (choice, wake, stop, dropped) = queue.withLock { $0.offer(offered, from: session, writes: writes, at: now) }
+    let (choice, wake, stop, dropped) = queue.withLock {
+      $0.offer(offered, from: session, writes: writes, handedBack: handedBack, at: now)
+    }
+    Log.files.notice(
+      """
+      The other Mac offered its copy: \(String(describing: offered.purpose), privacy: .public), \
+      \(offered.items, privacy: .public) items, \(offered.bytes, privacy: .public) bytes; \
+      \(String(describing: choice), privacy: .public)
+      """
+    )
     dropped?.store.discard()
     stop?()
     switch choice {
@@ -114,6 +125,13 @@ public actor Fetches {
     case .leave:
       break
     }
+  }
+
+  /// The person gave control back: one picture file waiting for Bring, offered as the picture was only covered, comes
+  /// by itself now.
+  public nonisolated func handedBack() {
+    let now = elapsed()
+    queue.withLock { $0.handedBack(at: now) }?()
   }
 
   /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet.
@@ -256,7 +274,7 @@ public actor Fetches {
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
     Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
-    let (dropped, superseded, cancelled) = queue.withLock {
+    let (dropped, superseded, cancelled, asks) = queue.withLock {
       $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding)
     }
     dropped?.store.discard()
@@ -267,6 +285,9 @@ public actor Fetches {
     if !superseded {
       let shown: FetchReport.Stage = cancelled ? .ended(.failed(.cancelled)) : dropped == nil ? ended : .ended(.dropped)
       report(wanted.report(shown))
+    }
+    if let asks {
+      report(FetchReport(asks, stage: .asking))
     }
     settle()
   }

@@ -52,6 +52,8 @@ struct FetchQueue {
   private var answering: [(at: Duration, since: Int, asked: Bool)] = []
   private var taken = false
   private var asking: FilesOffered?
+  // Whether the offer waiting for Bring came while a fetch was under way, so its card shows once that fetch ends.
+  private var asksLater = false
   private var waiting: FetchWanted?
   // A drag a place took, waiting its turn: fetched before any copy waiting, in a slot of its own so neither takes
   // the other's place.
@@ -115,19 +117,22 @@ struct FetchQueue {
     taken = false
   }
 
-  /// The other Mac offered what was copied there, as ``BringRule`` says. One from a session that ended is left, and so
-  /// is one to ask about while a fetch is under way, so its card never takes the place of the fetch's.
+  /// The other Mac offered what was copied there, as ``BringRule`` says. One from a session that ended is left. One to
+  /// ask about while a fetch is under way waits for Bring unseen, its card shown once that fetch ends, so it never
+  /// takes the place of the fetch's.
   ///
   /// - Parameters:
   ///   - offered: The offer.
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes.
+  ///   - handedBack: Whether the person gave control back with the let go it answers.
   ///   - now: When, on the clock ``letGo(at:since:)`` was told by.
   /// - Returns: What becomes of it, and the loop's wake-up when it is fetched now.
   mutating func offer(
     _ offered: FilesOffered,
     from session: Fetches.Session,
     writes: Bool,
+    handedBack: Bool = false,
     at now: Duration
   ) -> (choice: BringRule.Choice, wake: Hook?, stop: Hook?, dropped: PartialArrival?) {
     guard serving, self.session == session else {
@@ -139,6 +144,7 @@ struct FetchQueue {
       for: offered,
       alone: alone,
       asked: asked,
+      handedBack: handedBack,
       writes: writes,
       sinceLetGo: letGo.map { now - $0 },
       taken: taken
@@ -146,15 +152,16 @@ struct FetchQueue {
     if choice == .bring, Set(counts.map(\.since)).count > 1 {
       choice = .ask
     }
-    if choice == .ask, current != nil {
-      choice = .leave
-    }
     guard choice != .leave else {
       return (choice, nil, nil, nil)
     }
     let since = counts.first?.since ?? answering.last?.since ?? 0
     taken = true
     asking = choice == .ask ? offered : nil
+    asksLater = choice == .ask && current != nil
+    if asksLater {
+      return (.leave, nil, nil, nil)
+    }
     guard choice == .bring else {
       return (choice, nil, nil, nil)
     }
@@ -182,6 +189,23 @@ struct FetchQueue {
   /// Whether an offer waits for Bring.
   var asks: Bool {
     asking != nil
+  }
+
+  /// The person gave control back: one picture file waiting for Bring, as a let go before only covered the picture,
+  /// comes by itself now, as it would have with that let go.
+  ///
+  /// - Parameter now: When, on the clock ``letGo(at:since:)`` was told by.
+  /// - Returns: The loop's wake-up, when it comes.
+  mutating func handedBack(at now: Duration) -> Hook? {
+    let counts = answering.filter { now - $0.at <= BringRule.within }
+    guard let asking, alone.takesAsPicture(asking), let since = counts.first?.since,
+      Set(counts.map(\.since)).count == 1
+    else {
+      return nil
+    }
+    self.asking = nil
+    waiting = FetchWanted(taken: .copied(asking), since: since, asked: false)
+    return wake
   }
 
   /// The person pressed Bring: the offer waiting for it is fetched.
@@ -429,29 +453,32 @@ struct FetchQueue {
   ///   - resumed: Whether the run took the fetch up.
   ///   - sessionEnding: Whether the session is ending, as when its link dropped.
   /// - Returns: What came of a cut fetch that isn't kept after all, to throw away, whether a newer copy took its
-  ///   place, which ends it unseen, and whether the person cancelled the cut fetch meanwhile.
+  ///   place, which ends it unseen, whether the person cancelled the cut fetch meanwhile, and the offer that came
+  ///   meanwhile and waits for Bring, whose card shows now.
   mutating func finished(
     _ ended: FetchReport.Stage,
     resumed: Bool,
     sessionEnding: Bool
-  ) -> (dropped: PartialArrival?, superseded: Bool, cancelled: Bool) {
+  ) -> (dropped: PartialArrival?, superseded: Bool, cancelled: Bool, asks: FilesOffered?) {
     let superseded = superseded
     current = nil
     cancel = nil
     self.superseded = false
+    let asks = asksLater ? asking : nil
+    asksLater = false
     guard case .paused = ended, let held else {
-      return (nil, superseded, false)
+      return (nil, superseded, false, asks)
     }
     guard !isCancelled else {
       self.held = nil
-      return (held.partial, superseded, true)
+      return (held.partial, superseded, true, asks)
     }
     switch CutRule.next(after: .cut, resumable: true, resuming: resumed, sessionEnding: sessionEnding) {
     case .keep, .resumeNow:
-      return (nil, superseded, false)
+      return (nil, superseded, false, asks)
     case .end, .sendAgain:
       self.held = nil
-      return (held.partial, superseded, false)
+      return (held.partial, superseded, false, asks)
     }
   }
 
