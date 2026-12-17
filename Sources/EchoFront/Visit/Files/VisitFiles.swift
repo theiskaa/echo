@@ -168,7 +168,7 @@ package final class VisitFiles {
     x: UInt16,
     y: UInt16,
     at opened: DisplayPlace? = nil,
-    holds: @escaping () -> Bool = { true },
+    holds: @escaping @MainActor @Sendable () -> Bool = { true },
     read: () -> Dropped?
   ) {
     drag(over: false)
@@ -177,7 +177,7 @@ package final class VisitFiles {
     }
     switch read() {
     case .files(let files):
-      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed))
+      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: holds))
     case .promised(let name, let count, let handOver):
       receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
     case nil:
@@ -194,10 +194,15 @@ package final class VisitFiles {
     return aimed(opened) ? opened : nil
   }
 
-  // A drop that goes only while the place it was let go at still lands there.
-  private func placed(_ drop: FileDrop, at place: DisplayPlace) -> FileDrop {
+  // A drop that goes only while the place it was let go at still lands there, and what it was sent for holds.
+  private func placed(
+    _ drop: FileDrop,
+    at place: DisplayPlace,
+    holds: @escaping @MainActor @Sendable () -> Bool
+  ) -> FileDrop {
     var drop = drop
     drop.placed = { [weak self] in self?.aimed(place) ?? false }
+    drop.holds = holds
     return drop
   }
 
@@ -213,7 +218,9 @@ package final class VisitFiles {
   /// Brings the files waiting for Bring.
   ///
   /// - Parameter since: This device's clipboard's change count now.
-  func bring(since: Int) {
+  /// - Returns: Whether files waited for it.
+  @discardableResult
+  func bring(since: Int) -> Bool {
     fetches.bring(since: since)
   }
 
@@ -236,7 +243,8 @@ package final class VisitFiles {
 
   // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
   // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
-  // once. Sent once another display came on screen, they never go, as their turn comes (``FileDrop/placed``).
+  // once. Handed over once another display came on screen, they never go, and say so at once; once it comes on screen
+  // later, they never go as their turn comes (``FileDrop/placed``).
   private func receive(
     _ name: String,
     count: Int,
@@ -244,7 +252,7 @@ package final class VisitFiles {
     x: UInt16,
     y: UInt16,
     at aimed: DisplayPlace,
-    holds: @escaping () -> Bool
+    holds: @escaping @MainActor @Sendable () -> Bool
   ) {
     getting = name
     changed()
@@ -267,10 +275,15 @@ package final class VisitFiles {
         self.changed()
         return
       }
+      guard self.aimed(aimed) else {
+        try? FileManager.default.removeItem(at: received.folder)
+        self.transferred(TransferReport(name: name, count: count, stage: .ended(.displayChanged)))
+        return
+      }
       let drop = FileDrop(files: received.files, x: x, y: y, missed: received.missed) {
         try? FileManager.default.removeItem(at: received.folder)
       }
-      self.transfers.add(self.placed(drop, at: aimed))
+      self.transfers.add(self.placed(drop, at: aimed, holds: holds))
       self.changed()
     }
   }

@@ -49,11 +49,12 @@ nonisolated enum PickedCopy {
     }
   }
 
-  /// A new folder of Echo's own for picked files, in the temporary folder.
+  /// A new folder of Echo's own for picked files, in this launch's folder, so what a launch stopped mid-transfer left
+  /// goes as the next begins.
   ///
   /// - Returns: The folder; nil if it can't be made.
   static func folder() -> URL? {
-    let folder = FileManager.default.temporaryDirectory
+    let folder = LaunchFolder.current
       .appending(path: folderName, directoryHint: .isDirectory)
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     return (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) == nil

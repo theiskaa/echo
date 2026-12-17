@@ -19,7 +19,7 @@
         system: .live,
         pasteboard: .live,
         arrivals: .live,
-        copies: copies(),
+        copies: LaunchFolder.swept(),
         clock: ContinuousClock(),
         uptime: { .seconds(ProcessInfo.processInfo.systemUptime) },
         now: { .now },
@@ -47,18 +47,6 @@
         },
         soundOutput: .live(sharing: speakers)
       )
-    }
-
-    // Echo's own folder for what other apps hand it, in the app's temporary folder, one for each launch: what an
-    // earlier launch left there goes, as nothing of it is sent any more.
-    private static func copies() -> URL {
-      let base = URL.temporaryDirectory.appending(path: "Handed", directoryHint: .isDirectory)
-      let launch = String(ProcessInfo.processInfo.processIdentifier)
-      let left = (try? FileManager.default.contentsOfDirectory(atPath: base.path(percentEncoded: false))) ?? []
-      for name in left where name != launch {
-        try? FileManager.default.removeItem(at: base.appending(path: name))
-      }
-      return base.appending(path: launch, directoryHint: .isDirectory)
     }
   }
 #endif

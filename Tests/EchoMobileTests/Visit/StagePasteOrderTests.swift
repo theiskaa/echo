@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -124,6 +125,22 @@ final class StagePasteOrderTests {
       handing.record(HandOver(folder: folder, copied: copied))
       return {}
     }
+  }
+
+  // A click of the primary button at `point` on a picture of `size`.
+  private func click(_ input: StageInput, at point: CGPoint, in size: CGSize) {
+    input.press(Click.primary, at: point, in: size, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.release(Click.primary, at: point, in: size)
+  }
+
+  // A file picked here, alone in a folder of its own under Echo's copies.
+  private func picked(_ name: String) throws -> URL {
+    let folder = copies.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: name)
+    try Data(name.utf8)
+      .write(to: file)
+    return file
   }
 
   // The app hands the file over: written where it was asked to go.
@@ -258,6 +275,73 @@ final class StagePasteOrderTests {
       #expect(mac.vsComeUp, "lands: \(lands)")
       stage.visit.disconnect()
     }
+  }
+
+  @Test("a click waiting behind a paste being read leaves the pointer's place where the Mac had it, as it may never go")
+  func pointerPlaceIsWhatWent() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await controlled(over: [link], by: host)
+    _ = PastingMac(host, holding: "old")
+    let input = stage.pane.input
+    let picture = CGSize(width: 100, height: 100)
+    click(input, at: CGPoint(x: 10, y: 10), in: picture)
+    let before = try #require(input.pointerPlace)
+    let handing = Told<HandOver>()
+    board.copy([held("A", into: handing)])
+    input.paste()
+    await handing.until { [handing] in handing.all.count == 1 }
+    click(input, at: CGPoint(x: 90, y: 90), in: picture)
+    #expect(input.pointerPlace == before)
+    stage.visit.disconnect()
+  }
+
+  @Test("files picked behind a drop on its way are never offered once what they were picked for stopped holding")
+  func pickedBehindADropWithdrawn() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await controlled(over: [link], by: host)
+    let mac = PastingMac(host, holding: "old")
+    stage.pane.events.dropped(1000, 2000, [.written("W")])
+    await mac.took(1)
+    let file = try picked("Notes.txt")
+    let holds = Mutex(true)
+    try #require(stage.visit.files)
+      .drop(x: 10, y: 10, holds: { holds.withLock { $0 } }, read: { .files([file]) })
+    holds.withLock { $0 = false }
+    try await mac.land(mac.taken[0])
+    let cancelled = ViewerWords.cancelled("Studio")
+    await eventually { stage.visit.shown?.chrome.transfer?.line == cancelled || mac.taken.count > 1 }
+    #expect(mac.taken.count == 1)
+    stage.visit.disconnect()
+  }
+
+  @Test("files handed over once another display was chosen never wait behind a drop, their copies gone at once")
+  func handedOverElsewhereGoesAtOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await controlled(over: [link], by: host)
+    let mac = PastingMac(host, holding: "old")
+    stage.pane.events.dropped(1000, 2000, [.written("W")])
+    await mac.took(1)
+    let file = try picked("Notes.txt")
+    let folder = file.deletingLastPathComponent()
+    let (handed, hand) = AsyncStream<HandedOver?>.makeStream()
+    try #require(stage.visit.files)
+      .drop(x: 10, y: 10) {
+        .promised(name: "Notes.txt", count: 1) {
+          var waiting = handed.makeAsyncIterator()
+          return await waiting.next() ?? nil
+        }
+      }
+    stage.visit.send(.showDisplay(2))
+    stage.visit.send(.showDisplay(1))
+    hand.yield(HandedOver(files: [file], folder: folder, missed: 0))
+    await eventually { !FileManager.default.fileExists(atPath: folder.path) }
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+    #expect(mac.taken.count == 1)
+    try await mac.land(mac.taken[0])
+    stage.visit.disconnect()
   }
 
   @Test("a drop waiting behind another as the link breaks goes once back on the same display, before its picture draws")

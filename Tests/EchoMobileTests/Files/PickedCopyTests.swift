@@ -18,6 +18,19 @@ struct PickedCopyTests {
     #expect(handed.files.allSatisfy { $0.lastPathComponent == "IMG_0001.JPG" })
   }
 
+  @Test("files picked are copied into this launch's folder, and what an earlier launch left there goes as one begins")
+  func picksSweptWithTheLaunch() throws {
+    let made = try #require(PickedCopy.folder())
+    defer { try? FileManager.default.removeItem(at: made) }
+    #expect(made.path.hasPrefix(LaunchFolder.current.path))
+    let base = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: base) }
+    let earlier = try Self.file("movie.mov", in: base.appending(path: "1", directoryHint: .isDirectory))
+    let this = LaunchFolder.swept(in: base)
+    #expect(!FileManager.default.fileExists(atPath: earlier.path))
+    #expect(this.deletingLastPathComponent().standardizedFileURL == base.standardizedFileURL)
+  }
+
   @Test("a photo the picker couldn't copy leaves no folder of Echo's behind")
   func failedPhotoLeavesNothing() throws {
     let root = try Self.folder()
