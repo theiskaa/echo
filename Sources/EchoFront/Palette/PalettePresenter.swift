@@ -182,7 +182,7 @@ package enum PalettePresenter {
 
   // Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to point, as the View menu has them.
   private static func windowRows(_ items: WindowItemsState) -> [PaletteRow] {
-    var rows = [PaletteRow(action: .toggleKeys, title: items.keys, symbol: KeyRowSymbols.keyboard)]
+    var rows = [PaletteRow(action: .toggleKeys, title: items.keys, symbol: KeyRowSymbols.keysRow)]
     if let keyboard = items.keyboard {
       rows.append(PaletteRow(action: .toggleKeyboard, title: keyboard, symbol: items.keyboardSymbol))
     }

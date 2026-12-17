@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A row of the command palette, as All Keys draws its rows: the symbol in a column of its own, the name, and the keys
-/// that do it too at the trailing end, going under the name at the largest text sizes. Selected, it stands on a rounded
-/// highlight in the accent, its words in white; a row that can't run now is dimmed, the reason under its name, and
-/// takes no tap. VoiceOver reads its name, then dimmed, then the reason.
+/// that do it too at the trailing end, smaller and in the secondary colour, going under the name at the largest text
+/// sizes. Selected, it stands on the accent, its words in white and its keys a step back; a row that can't run now is
+/// dimmed, the reason under its name, and takes no tap. VoiceOver reads its name, then dimmed, then the reason.
 struct PaletteRowView: View {
   let row: PaletteRow
   /// Whether it is selected, so Return runs it.
@@ -61,8 +61,9 @@ struct PaletteRowView: View {
       }
       if let keys = row.keys {
         Text(keys)
-          .font(Typography.body)
-          .foregroundStyle(selected ? Color.white : Palette.secondaryLabel)
+          .font(Typography.small)
+          .monospacedDigit()
+          .foregroundStyle(keysStyle)
       }
     }
   }
@@ -72,6 +73,10 @@ struct PaletteRowView: View {
       return .white
     }
     return row.runs ? Palette.label : Palette.secondaryLabel
+  }
+
+  private var keysStyle: Color {
+    selected ? Palette.paletteKeysOnAccent : Palette.secondaryLabel
   }
 
   private var symbolStyle: Color {
@@ -90,7 +95,10 @@ struct PaletteRowView: View {
           PaletteRowView(row: row, selected: false) {}
         }
         PaletteRowView(row: PreviewStates.palette.rows[1], selected: true) {}
-          .background(Color.accentColor, in: RoundedRectangle(cornerRadius: PaletteLayout.highlightRadius))
+          .background(
+            Color.accentColor,
+            in: RoundedRectangle(cornerRadius: PaletteLayout.highlightRadius, style: .continuous)
+          )
       }
       .padding()
     }

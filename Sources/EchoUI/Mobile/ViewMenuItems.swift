@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// What the window adds to the bar's View menu after a visit's controls (``WindowItemsState``), as the menu's items:
-/// the keys row's two, the keyboard's, the way to point while controlling, unless the way to point has a button of its
-/// own beside the menu, and a menu named for the Mac with its own, under why they are greyed out while they are.
+/// with the stats before them, what shows over the picture, the keys row's two and the keyboard's; then, apart, the way
+/// to point while controlling, unless the way to point has a button of its own beside the menu, and a menu named for
+/// the Mac with its own, under why they are greyed out while they are.
 struct ViewMenuItems: View {
   let state: WindowItemsState
   /// Whether the way to point stands among them.
@@ -10,13 +11,14 @@ struct ViewMenuItems: View {
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    Button(state.keys, systemImage: KeyRowSymbols.keyboard) { send(.toggleKeys) }
+    Button(state.keys, systemImage: KeyRowSymbols.keysRow) { send(.toggleKeys) }
     Button(state.customize, systemImage: KeyRowSymbols.customize) { send(.customizeKeys) }
     if let keyboard = state.keyboard {
       Button(keyboard, systemImage: state.keyboardSymbol) {
         send(.toggleKeyboard)
       }
     }
+    Divider()
     if pointing, let pointing = state.pointing {
       Button(pointing.title, systemImage: pointing.symbol) { send(.switchPointing) }
     }

@@ -54,7 +54,42 @@
           name: "palette-reconnecting",
           state: mobileWithPalette(mobileShowing(mobilePaused), paletteReconnecting)
         ),
+        PreviewSample(name: "palette-home", state: mobileWithPalette(mobileHome, paletteHome)),
       ]
+    }
+
+    /// The command palette opened with ⌘K from the list of Macs, no Mac open: the file rows greyed, Gestures lit.
+    static var paletteHome: PaletteState {
+      PaletteState(
+        title: "Actions",
+        prompt: "Search Actions",
+        done: "Done",
+        clear: "Clear",
+        sections: [
+          PaletteSection(
+            title: "Files",
+            rows: [
+              PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: "Open a Mac to send files"),
+              PaletteRow(
+                action: .sendPhotos,
+                title: "Send Photos…",
+                symbol: "photo",
+                reason: "Open a Mac to send photos"
+              ),
+            ]
+          ),
+          PaletteSection(
+            title: "Echo",
+            rows: [
+              PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
+              PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: "⌘,"),
+            ]
+          ),
+        ],
+        chosen: .gestures,
+        hints: ["Return runs it", "Esc closes", "⌃⌘K while you control a Mac"],
+        typing: true
+      )
     }
 
     /// The command palette opened with ⌘K, nothing typed yet: its field has the keys, the first row selected.
@@ -157,7 +192,7 @@
                 keys: keys ? "⌘I" : nil
               ),
               PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
-              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: "keyboard"),
+              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: KeyRowSymbols.keysRow),
               PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
               PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
               PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),
