@@ -55,7 +55,7 @@
     @MainActor
     func fits(_ room: Room) {
       let offered = room.offered
-      let look: TrackpadLessonView.Look = room.onPad ? .pad : .card
+      let look: TrackpadLessonLayout.Look = room.onPad ? .pad : .card
       for lesson in PreviewStates.trackpadLessons {
         let view = TrackpadLessonView(lesson: lesson, look: look) {}
         // Each way at its words' full height, as the lesson weighs it: one that fits is drawn with no word cut.
