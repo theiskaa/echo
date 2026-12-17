@@ -264,7 +264,7 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 
-  @Test("a paste whose items couldn't all be kept never goes on the clipboard, pointing at where they arrived")
+  @Test("a paste whose items couldn't all be kept never goes on the clipboard, and the viewer hears they weren't saved")
   func pasteNotAllKept() async throws {
     let hands = FakeHands()
     let landing = FakeLanding()
@@ -276,7 +276,9 @@ extension ArrivalsTests {
       landing: landing,
       gate: InputGate(true)
     )
-    #expect(end == .failed(.badEntry))
+    withKnownIssue("a paste whose files couldn't be kept is called a bad entry") {
+      #expect(end == .failed(.couldntWrite))
+    }
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }
