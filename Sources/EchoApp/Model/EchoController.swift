@@ -15,7 +15,9 @@ final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
   private(set) var sharing = false
   /// Services still winding down after sharing was switched off, whose sessions may still post until they end.
-  private(set) var stopsUnderway = 0
+  var stopsUnderway: Int {
+    lifetime.stopsUnderway
+  }
 
   /// Whether Echo's own windows must drop posted input: while sharing, and until every session of a service switched
   /// off has withdrawn its input.
@@ -33,9 +35,6 @@ final class EchoController {
   var macsKnown = false
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
-  /// Whether the person chose to share this Mac, as their preferences say: it may not be shared, as when sharing
-  /// couldn't start.
-  private(set) var shareWanted = false
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until
   /// Echo quits, as what it keeps is never let go, so this stays once sharing has stopped for it.
   private(set) var isFull = false
@@ -89,18 +88,12 @@ final class EchoController {
   @ObservationIgnored let now: () -> Date
   /// The time gone by on a clock that never jumps, as the service tells a Stop's hold by.
   @ObservationIgnored let elapsed: () -> Duration
+  /// The service sharing this Mac, from its start to its stop.
+  @ObservationIgnored let lifetime: SharingLifetime
   /// The service sharing this Mac, while it is shared.
-  @ObservationIgnored private(set) var service: HostService?
-  // The task the service runs in, which turning sharing off cancels.
-  @ObservationIgnored private var sharingTask: Task<Void, Never>?
-  /// How the service runs and stops.
-  @ObservationIgnored let serving: Serving
-  /// Waits; the clock's sleep outside tests.
-  @ObservationIgnored let pause: @Sendable (Duration) async throws -> Void
-  // Sharing that couldn't listen is started again later while the person's choice is on: how many times so far, and
-  // the wait for the next.
-  @ObservationIgnored private var shareAgainTries = 0
-  @ObservationIgnored private var shareAgain: Task<Void, Never>?
+  var service: HostService? {
+    lifetime.service
+  }
   @ObservationIgnored private(set) var viewer: ViewerController?
   /// How many times the person answered, or forgot, each paired Mac's leave to hear this one, so an answer waiting on
   /// macOS's confirmation goes nowhere once a later one came.
@@ -143,9 +136,7 @@ final class EchoController {
     self.folders = folders
     self.now = now
     self.elapsed = elapsed
-    self.serving = serving
-    self.pause = pause
-    shareWanted = preferences.shareThisMac
+    lifetime = SharingLifetime(serving: serving, pause: pause)
     HostService.clearArrivals(folders.arrivals, kept: folders.kept)
     search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
@@ -202,9 +193,7 @@ final class EchoController {
         failure = nil
       }
       preferences.shareThisMac = on
-      shareWanted = on
-      shareAgain?.cancel()
-      shareAgainTries = 0
+      lifetime.startOver()
       if !on {
         stopSharing()
       } else if isClosed {
@@ -283,86 +272,53 @@ final class EchoController {
     guard let thisMac, service == nil else {
       return
     }
-    let (states, report) = AsyncStream<HostState>.makeStream()
-    let service = HostService(
-      identity: thisMac.identity,
-      name: name,
-      store: thisMac.store,
-      advert: thisMac.advert(as: name),
-      tailnet: tailnet,
-      hidden: hidden,
-      opening: opening,
-      arrivals: folders.arrivals,
-      kept: folders.kept
-    ) {
-      report.yield($0)
+    lifetime.start(held: closedForUpdate) { report in
+      HostService(
+        identity: thisMac.identity,
+        name: name,
+        store: thisMac.store,
+        advert: thisMac.advert(as: name),
+        tailnet: tailnet,
+        hidden: hidden,
+        opening: opening,
+        arrivals: folders.arrivals,
+        kept: folders.kept,
+        report: report
+      )
+    } heard: { [self] state in
+      await heard(state)
+    } failed: { [self] error in
+      failure = .link(error)
+      isFull = isFull || error == .overfull
+    } ended: { [self] in
+      sharingEnded()
     }
-    let previous = sharingTask
-    let held = closedForUpdate
-    let run = serving.run
-    self.service = service
     sharing = true
-    // Unstructured: sharing lasts until the person turns it off, which cancels it. It starts listening only once the
-    // previous listener has let go of the port; started while Echo is closed for an update, it lets no Mac in.
-    sharingTask = Task {
-      await previous?.value
-      if held {
-        await service.hold(true)
-      }
-      await withDiscardingTaskGroup { group in
-        group.addTask {
-          do throws(LinkError) {
-            try await run(service)
-          } catch {
-            report.yield(HostState())
-            report.finish()
-            if error != .closed {
-              Log.sharing.error("Sharing stopped: \(String(describing: error), privacy: .public)")
-              await MainActor.run {
-                self.failure = .link(error)
-                self.isFull = self.isFull || error == .overfull
-              }
-            }
-          }
-        }
-        for await state in states where self.service === service {
-          await heard(state)
-        }
-      }
-      if self.service === service {
-        // Closing stops this copy listening but not the person's choice: the switch stays as they set it.
-        if isClosed {
-          self.service = nil
-          host = HostState()
-        } else {
-          stopSharing()
-          if failure == .link(.cantListen), shareWanted {
-            startSharingLater()
-          }
-        }
-      }
-    }
   }
 
-  // Sharing that couldn't listen is started again while the person's choice is on: soon, then less often, so a port
-  // held a while or a network that came back is shared again without a click.
-  private func startSharingLater() {
-    let wait = max(ShareAgain.wait(after: shareAgainTries), stopLeft ?? .zero)
-    shareAgainTries += 1
-    startSharing(after: wait)
+  // The service's run ended: closing stops this copy listening but not the person's choice, so the switch stays as
+  // they set it; else sharing stops, and sharing that couldn't listen starts again later, soon, then less often, so a
+  // port held a while or a network that came back is shared again without a click.
+  private func sharingEnded() {
+    if isClosed {
+      lifetime.forget()
+      host = HostState()
+    } else {
+      stopSharing()
+      if failure == .link(.cantListen), preferences.shareThisMac {
+        startSharing(after: lifetime.nextTry(atLeast: stopLeft))
+      }
+    }
   }
 
   // Starts sharing after `wait`, while the person's choice is still on and Echo open.
   private func startSharing(after wait: Duration) {
-    let pause = pause
-    shareAgain?.cancel()
-    // Unstructured: the wait runs on its own; turning sharing off or on cancels it.
-    shareAgain = Task { [weak self] in
-      guard (try? await pause(wait)) != nil, let self, self.shareWanted, !self.isClosed, self.service == nil else {
+    lifetime.after(wait) { [weak self] in
+      guard let self, preferences.shareThisMac, !isClosed, service == nil else {
         return
       }
-      self.failure = nil
-      self.startSharing()
+      failure = nil
+      startSharing()
     }
   }
 
@@ -387,7 +343,6 @@ final class EchoController {
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
   func resumeSharing() {
-    shareWanted = preferences.shareThisMac
     if !preferences.shareThisMac {
       sharing = false
     } else if service == nil, let left = stopLeft {
@@ -401,20 +356,7 @@ final class EchoController {
 
   /// Stops sharing this Mac at once; the service winds down behind, and Echo's windows stay guarded until it has.
   func stopSharing() {
-    let task = sharingTask
-    let stopping = service
-    let stop = serving.stop
-    stopsUnderway += 1
-    // Unstructured: turning sharing off returns at once; the service winds down behind it, and the guard holds until
-    // it has.
-    Task {
-      if let stopping {
-        await stop(stopping)
-      }
-      task?.cancel()
-      stopsUnderway -= 1
-    }
-    service = nil
+    lifetime.stop()
     sharing = false
     host = HostState()
   }
@@ -444,13 +386,8 @@ final class EchoController {
   func letGoForReopen() async {
     let stopping = service
     await prepareToQuit()
-    let task = sharingTask
-    task?.cancel()
-    await task?.value
     // Only the service this stopped: one started meanwhile, after a failed Reopen, stays.
-    if service === stopping {
-      service = nil
-    }
+    await lifetime.letGo(stopping)
     // Reopen failed, or the update was called off, while this was still letting go: sharing comes back now that it can.
     if !isClosed {
       resumeSharing()

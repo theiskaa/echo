@@ -66,7 +66,7 @@ extension EchoController {
   var glyph: GlyphState {
     PanelPresenter.glyph(
       sharing: sharing,
-      wanted: shareWanted && !isClosed,
+      wanted: preferences.shareThisMac && !isClosed,
       host: host,
       connection: viewer?.visit.connection ?? .idle,
       looks: looks

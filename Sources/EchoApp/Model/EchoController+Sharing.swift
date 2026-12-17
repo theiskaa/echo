@@ -40,7 +40,7 @@ extension EchoController {
   /// open here lets go too, so quitting never leaves a key down on either Mac.
   func prepareToQuit() async {
     async let visit: Void? = viewer?.visit.leave()
-    async let shared: Void? = service?.stop()
+    async let shared: Void = lifetime.stopAndWait()
     _ = await (visit, shared)
   }
 
