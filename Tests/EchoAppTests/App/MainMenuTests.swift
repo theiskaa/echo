@@ -207,7 +207,45 @@ struct MainMenuTests {
       item.keyEquivalent.first.map { MenuChord($0, Modifiers(item.keyEquivalentModifierMask)) }
     }
     #expect(chords.count == keyed.count)
-    #expect(Set(chords) == MenuKeys.chords)
+    #expect(Set(chords) == MenuKeys.chords.union(MenuKeys.settingsChords))
+    #expect(MenuKeys.macChords.isSuperset(of: chords))
+  }
+
+  @Test("while Settings is key, View shows its sections with ⌘1 to ⌘N, back and forward, not a visit's items")
+  func settingsItemsWhileSettingsIsKey() throws {
+    var settings: SettingsMenuState?
+    var sent: [SettingsEvent] = []
+    let menu = MainMenu.make(actions(settingsMenu: { settings }, settingsSend: { sent.append($0) }))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let titles = SettingsPresenter.sections.map(\.title)
+    let sections = view.items.filter { titles.contains($0.title) }
+    let back = try #require(view.items.first { $0.title == SettingsWords.back })
+    let fit = try #require(view.items.first { $0.title == MenuBarWords.fit })
+    #expect(sections.map(\.title) == titles)
+    #expect(sections.map(\.keyEquivalent) == ["1", "2", "3", "4", "5"])
+    #expect(sections.allSatisfy { $0.keyEquivalentModifierMask == .command })
+    #expect(back.keyEquivalent == "[")
+    // Settings isn't key: a visit's items show, Settings' are hidden and greyed.
+    view.delegate?.menuNeedsUpdate?(view)
+    #expect(sections.allSatisfy { $0.isHidden })
+    #expect(back.isHidden)
+    #expect(!fit.isHidden)
+    #expect(!applies(sections[0]))
+    // Settings is key on Picture, with somewhere to go back to: its items show, the visit's hide but keep their keys.
+    settings = SettingsMenuState(section: .picture, canGoBack: true, canGoForward: false)
+    view.delegate?.menuNeedsUpdate?(view)
+    #expect(!sections.contains { $0.isHidden })
+    #expect(!back.isHidden)
+    #expect(fit.isHidden)
+    #expect(fit.allowsKeyEquivalentWhenHidden)
+    #expect(sections.map(applies) == Array(repeating: true, count: titles.count))
+    #expect(sections.map { $0.state == .on } == [false, false, true, false, false])
+    #expect(applies(back))
+    let forward = try #require(view.items.first { $0.title == SettingsWords.forward })
+    #expect(!applies(forward))
+    view.performActionForItem(at: try #require(view.items.firstIndex(of: sections[3])))
+    view.performActionForItem(at: try #require(view.items.firstIndex(of: back)))
+    #expect(sent == [.choose(.keyboard), .back])
   }
 
   @Test("the menu named for the Mac shows only during a visit, greyed out under the reason until its keys reach it")
@@ -353,7 +391,9 @@ struct MainMenuTests {
     run: @escaping (MacCommand) -> Void = { _ in },
     sound: @escaping () -> Void = {},
     zoom: @escaping (Bool) -> Void = { _ in },
-    leaveTitle: @escaping () -> String? = { nil }
+    leaveTitle: @escaping () -> String? = { nil },
+    settingsMenu: @escaping () -> SettingsMenuState? = { nil },
+    settingsSend: @escaping (SettingsEvent) -> Void = { _ in }
   ) -> MainMenuActions {
     MainMenuActions(
       settings: {},
@@ -365,6 +405,8 @@ struct MainMenuTests {
       zoom: zoom,
       sidebarShown: { nil },
       toggleSidebar: {},
+      settingsMenu: settingsMenu,
+      settingsSend: settingsSend,
       showWindow: {},
       macName: macName,
       macAvailability: macAvailability,

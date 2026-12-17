@@ -32,6 +32,8 @@ enum ControlLayout {
   /// A warning row's symbol, drawn 16 pt wide.
   static let warningSymbol: CGFloat = 13
   static let hairline: CGFloat = 0.5
+  /// The keyboard's focus ring around a control drawn by hand, outside its edge, as wide as AppKit draws its own.
+  static let focusRing: CGFloat = 3
   static let smallButton: CGFloat = Platform.pick(mac: 24, mobile: 36)
   static let smallButtonPadding: CGFloat = Platform.pick(mac: Spacing.m, mobile: Spacing.l)
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.

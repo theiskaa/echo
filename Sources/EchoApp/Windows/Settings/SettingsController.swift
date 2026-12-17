@@ -1,6 +1,7 @@
 import AppKit
 import EchoFront
 import EchoUI
+import EchoWire
 import SwiftUI
 
 /// The Settings window, in the main window's style: the sidebar and the page in one hosting view under a title band an
@@ -30,7 +31,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
-      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered,
       defer: true
     )
@@ -42,8 +43,10 @@ final class SettingsController: NSObject, NSWindowDelegate {
     window.titlebarSeparatorStyle = .none
     window.toolbar = bar
     window.toolbarStyle = .unified
-    // The window keeps its size; the content fills it.
+    // The window keeps its width and grows taller, as System Settings'; the content fills it.
     hosting.sizingOptions = []
+    window.contentMinSize = CGSize(width: SettingsLayout.size.width, height: SettingsLayout.leastHeight)
+    window.contentMaxSize = CGSize(width: SettingsLayout.size.width, height: .greatestFiniteMagnitude)
     window.contentView = hosting
     window.isReleasedWhenClosed = false
     // Over a visit in full screen on the Space the person is on, rather than taking them back to the desktop's.
@@ -52,8 +55,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
     // Centred the first time; after that it opens where the person left it, this launch and the next.
     window.center()
     window.setFrameAutosaveName(Self.placeName)
-    // A place kept by an earlier Settings of another size keeps only its origin.
-    window.setContentSize(SettingsLayout.size)
+    // A place kept by an earlier Settings keeps its origin and its height; its width is always Settings' own.
+    let height = window.contentRect(forFrameRect: window.frame).height
+    window.setContentSize(CGSize(width: SettingsLayout.size.width, height: max(height, SettingsLayout.leastHeight)))
     pairCode = PairCodeController(
       sharing: .live(handler.echo, presence: handler.presence),
       hidden: handler.hidden,
@@ -128,6 +132,20 @@ final class SettingsController: NSObject, NSWindowDelegate {
     redraw()
   }
 
+  /// The section shown and where back and forward go, which the View menu's Settings items say while Settings is key;
+  /// nil while it isn't.
+  var menu: SettingsMenuState? {
+    guard window.isKeyWindow else {
+      return nil
+    }
+    let history = session.history
+    return SettingsMenuState(
+      section: session.section,
+      canGoBack: history.back != nil,
+      canGoForward: history.forward != nil
+    )
+  }
+
   private func draw(_ state: SettingsState) {
     hosting.rootView = SettingsView(state: state) { [weak self] in
       self?.send($0)
@@ -174,9 +192,11 @@ final class SettingsController: NSObject, NSWindowDelegate {
     }
   }
 
-  // The section, back and forward, the search, the sidebar and this Mac's name and icon are this window's own; the rest
-  // is the handler's.
-  private func send(_ event: SettingsEvent) {
+  /// Does what the person did in Settings, its keys and the View menu's items too. The section, back and forward, the
+  /// search, the sidebar and this Mac's name and icon are this window's own; the rest is the handler's.
+  ///
+  /// - Parameter event: What they did.
+  func send(_ event: SettingsEvent) {
     switch event {
     case .choose(let section):
       turn(to: section)
@@ -225,24 +245,23 @@ final class SettingsController: NSObject, NSWindowDelegate {
     redraw()
   }
 
-  // ↑ and ↓ turn the sections while the window has the keys and no field takes them (``SettingsKeys``).
+  // The keys Settings answers itself while it is key (``SettingsKeys``): ⌘1 to ⌘N, ⌘[ and ⌘] even while a field takes
+  // the keys, ↑ and ↓ while none does. A sheet over it is key in its place, so they wait while it is up.
   private func answer(_ event: NSEvent) -> Bool {
-    guard event.window === window, !(window.firstResponder is NSText) else {
-      return false
-    }
-    let held = event.modifierFlags.intersection([.command, .control, .option, .shift])
     guard
-      let section = SettingsKeys.section(
+      event.window === window,
+      let answer = SettingsKeys.event(
         keyCode: event.keyCode,
-        hasModifiers: !held.isEmpty,
+        characters: event.charactersIgnoringModifiers,
+        modifiers: Modifiers(event.modifierFlags),
+        typing: window.firstResponder is NSText,
         recording: handler.shortcut.isRecording,
         from: session.section
       )
     else {
       return false
     }
-    turn(to: section)
-    redraw()
+    send(answer)
     return true
   }
 

@@ -161,14 +161,6 @@ enum FormLook {
     }
   }
 
-  /// The room the title adds above the group, past the gap before it.
-  var titleRoom: CGFloat {
-    switch self {
-    case .window, .page, .sheet: 0
-    case .card: SettingsLayout.labelRoom
-    }
-  }
-
   /// Between the title and the group, and between the group and its footnote.
   var titleGap: CGFloat {
     switch self {

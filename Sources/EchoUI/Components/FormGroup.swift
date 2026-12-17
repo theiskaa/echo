@@ -21,7 +21,6 @@ struct FormGroup<Content: View>: View {
       if let title {
         titleLine(title)
           .padding(.leading, look.titleInset)
-          .padding(.top, look.titleRoom)
       }
       rows
         .environment(\.formLook, look)
