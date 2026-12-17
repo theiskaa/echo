@@ -1,6 +1,7 @@
 /// What a key does in the command palette, wherever it has the keys: Up and Down move the lit row, Return runs it, Esc
 /// empties the field and then closes, ⌘K closes as it opened, and Tab stays. With the list in front, a letter, a digit
-/// or a mark typed starts the search with it, and Delete takes the last letter typed. Pure.
+/// or a mark typed starts the search with it, and Delete takes the last letter typed. A held Up or Down keeps moving
+/// the lit row at the system's key repeat, as any list does; no other key's repeat does anything here. Pure.
 enum PaletteKeyRule {
   /// What a key does.
   ///
@@ -10,6 +11,9 @@ enum PaletteKeyRule {
   ///   - query: What is typed now.
   /// - Returns: What the person did, in order; nil for a key the palette leaves to whatever has it.
   static func events(_ key: PaletteKey, inField: Bool, query: String) -> [PaletteEvent]? {
+    if key.repeated, key.name != .up, key.name != .down {
+      return nil
+    }
     switch key.name {
     case .down:
       return [.step(1)]
