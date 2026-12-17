@@ -95,16 +95,11 @@ extension HostSession {
       }
       offered = press.number
       let goes: @Sendable () -> Bool = { holds() && gate.allows(.offers) && posting.mayControl() }
+      // Stands in the place of the offer before it as it is asked a last time, then goes.
       guard let message = await offers.stand(drag: files, while: goes) else {
         continue
       }
-      // Asked once more just before it goes, as the stand above was asked on the offers' side.
-      guard goes() else {
-        await offers.undo(message.id)
-        continue
-      }
       try await link.control.send(.dragOffered(message))
-      await offers.offered(message.id)
     }
   }
 
@@ -162,17 +157,12 @@ extension HostSession {
           }
           continue
         }
-        // Asked again after the walk: an offer names what was copied. Asked once more just before it goes, when one
-        // that went stale leaves what it took the place of standing again.
+        // Asked again after the walk, a last time as it stands in the place of the offer before it: an offer names
+        // what was copied.
         guard let message = await offers.stand(offered, since: before, while: stands) else {
           continue
         }
-        guard stands() else {
-          await offers.undo(message.id)
-          continue
-        }
         try await link.control.send(.filesOffered(message))
-        await offers.offered(message.id)
       case .notAllowed, .unusable:
         break
       }

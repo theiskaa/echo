@@ -26,13 +26,6 @@ actor Offers {
     case dragged([URL])
   }
 
-  // An offer that stood, and the number of the last that stood before it, which counts again should it be undone.
-  private struct Stood {
-    let id: UInt32
-    let offer: Standing
-    var after: UInt32
-  }
-
   private let viewer: KeyHash
   private let keeper: HeldTransfers<Offered>
   private let pacing: SidePacing
@@ -48,13 +41,10 @@ actor Offers {
   // Hands the copy last offered back to the clipboard, to be offered again at the next look.
   private let again: @Sendable () async -> Void
   private let files: FileSource
-  // The numbers given so far, each to one offer that stood, and the number of the last that stood and wasn't undone.
+  // The numbers given so far, each to one offer that stood, and the one offer a fetch may take: the last that stood,
+  // which is the last the viewer is told of, until it is fetched or withdrawn.
   private var count: UInt32 = 0
-  private var stood: UInt32 = 0
-  // The offers standing, oldest first: the last the viewer heard of, and any newer about to be offered. A newer one
-  // takes no place until it is: a fetch of the one before is served meanwhile, and one that went stale is undone,
-  // leaving the others as they are. Once one is offered, those before it go. A fetch takes any, with those before it.
-  private var standing: [Stood] = []
+  private var standing: (id: UInt32, offer: Standing)?
 
   /// Creates a session's offers, none yet: held by the viewer's key, kept across sessions where fetches cut short
   /// are, sent at the session's side pace while its gate lets the viewer control this Mac, and counted in the
@@ -77,19 +67,20 @@ actor Offers {
     files = session.files.source
   }
 
-  /// The number of the last offer that stood; 0 before the first. One made that never stood counts for nothing.
+  /// The number of the last offer that stood; 0 before the first. One that didn't go counts for nothing.
   var issued: UInt32 {
-    stood
+    count
   }
 
-  /// The number of the newest offer standing; nil when none is.
+  /// The number of the offer standing; nil when none is.
   var standingID: UInt32? {
-    standing.last?.id
+    standing?.id
   }
 
-  /// Makes a copy stand, to take the place of the offers before it once it is ``offered(_:)``, only while it still
-  /// goes, asked as it stands, and only when no offer stood since it was read, as a drag begun while it was walked is
-  /// newer: one that doesn't go leaves what stands as it is.
+  /// Makes a copy stand in the place of the offer before it, at once, only while it still goes, asked as it stands,
+  /// and only when no offer stood since it was read, as a drag begun while it was walked is newer: one that doesn't go
+  /// leaves what stands as it is. One that stands is the only one a fetch takes from now, as its message goes to the
+  /// viewer next.
   ///
   /// - Parameters:
   ///   - offered: The copy, walked.
@@ -97,16 +88,16 @@ actor Offers {
   ///   - goes: Whether it still goes.
   /// - Returns: The message that offers it to the viewer; nil when it doesn't go.
   func stand(_ offered: Offered, since before: UInt32, while goes: @Sendable () -> Bool) -> FilesOffered? {
-    guard stood == before, let message = offered.message(count + 1), goes() else {
+    guard count == before, let message = offered.message(count + 1), goes() else {
       return nil
     }
     stand(.copied(offered))
     return message
   }
 
-  /// Makes a drag stand, to take the place of the offers before it once it is ``offered(_:)``: each item by the name
-  /// and the kind its walk will send it as, a folder for anything that walks as one, an app or a package among them, as
-  /// a link at the top is followed.
+  /// Makes a drag stand in the place of the offer before it, at once, as a copy does: each item by the name and the
+  /// kind its walk will send it as, a folder for anything that walks as one, an app or a package among them, as a link
+  /// at the top is followed.
   ///
   /// Only while the drag still goes, asked as it stands: one that no longer goes, as its press was let go of, leaves
   /// what stands as it is.
@@ -125,36 +116,10 @@ actor Offers {
     return message
   }
 
-  // An offer stands, newest, under the next number.
+  // An offer stands under the next number, in the place of the one before.
   private func stand(_ offer: Standing) {
     count += 1
-    standing.append(Stood(id: count, offer: offer, after: stood))
-    stood = count
-  }
-
-  /// The viewer was told of an offer standing: those before it go, as it took their place.
-  ///
-  /// - Parameter id: The offer's number.
-  func offered(_ id: UInt32) {
-    if let index = standing.firstIndex(where: { $0.id == id }) {
-      standing.removeFirst(index)
-    }
-  }
-
-  /// Undoes an offer that went stale after it stood, before the viewer heard of it: it counts for nothing, and what
-  /// stood before it stands as it did, unless it went meanwhile, though an offer that went stale with it stays undone.
-  ///
-  /// - Parameter id: The offer's number.
-  func undo(_ id: UInt32) {
-    guard let index = standing.firstIndex(where: { $0.id == id }) else {
-      return
-    }
-    let undone = standing.remove(at: index)
-    if index < standing.count {
-      standing[index].after = undone.after
-    } else if stood == undone.id {
-      stood = undone.after
-    }
+    standing = (count, offer)
   }
 
   // A drag's items, each by the name and the kind its walk will send it as; nil when one can't be offered.
@@ -178,12 +143,14 @@ actor Offers {
     return items
   }
 
-  /// Withdraws every offer standing that is `id` or older, as text sent to the viewer since took their place. A newer
+  /// Withdraws the offer standing if it is `id` or older, as text sent to the viewer since took its place. A newer
   /// offer stays.
   ///
   /// - Parameter id: The newest offer withdrawn.
   func withdraw(through id: UInt32) {
-    standing.removeAll { $0.id <= id }
+    if let standing, standing.id <= id {
+      self.standing = nil
+    }
   }
 
   /// Serves each fetch the viewer opens or resumes, one at a time, until the session stops taking them.
@@ -237,16 +204,15 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async -> (held: Offered, offer: FileOffer)? {
     let stops = gate.stops
-    let index = standing.firstIndex { $0.id == fetch.id }
     let refusal = OfferGate.refusal(
       for: fetch,
-      standing: index.map { standing[$0].id },
+      standing: standing?.id,
       mayControl: gate.may(.fetches),
       locked: gate.isLocked
     )
-    let taken = index.map { standing[$0].offer }
-    if let index {
-      standing.removeFirst(index + 1)
+    let taken = standing?.id == fetch.id ? standing?.offer : nil
+    if taken != nil {
+      standing = nil
     }
     guard refusal == nil, let taken else {
       Log.files.notice("A fetch was refused: \(String(describing: refusal ?? .gone), privacy: .public)")

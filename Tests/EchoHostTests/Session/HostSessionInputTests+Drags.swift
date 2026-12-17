@@ -78,30 +78,8 @@ extension HostSessionInputTests {
     close()
   }
 
-  @Test("withdrawing a drag offer that went stale leaves the newer copy standing in its place, which is still fetched")
-  func staleDragLeavesNewerOffer() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
-    let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
-    let session = SessionFixture.made(host, hands: FakeHands(), files: tree.source)
-    let wires = HostSession.Wires(gate: InputGate(true))
-    let offers = Offers(for: session, wires)
-    let report = [URL(filePath: "/d/report.pdf")]
-    let drag = try #require(await offers.stand(drag: report, while: { true }))
-    guard case .offered(let copied) = Offered.look(at: .files(report), files: tree.source) else {
-      Issue.record("the copy wasn't offered")
-      return
-    }
-    let newer = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
-    await offers.undo(drag.id)
-    let fetched = try await fetched(newer.id, from: offers, wires, viewer: viewer, host: host, close: close)
-    guard case .received = fetched else {
-      Issue.record("the newer copy wasn't sent: \(fetched)")
-      return
-    }
-  }
-
-  @Test("a drag withdrawn as it went stale before it was offered leaves the copy it took the place of standing")
-  func withdrawnDragLeavesCopy() async throws {
+  @Test("a drag that no longer goes as it would stand leaves the copy before it standing, which is still fetched")
+  func goneDragLeavesCopy() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
     let session = SessionFixture.made(host, hands: FakeHands(), files: tree.source)
@@ -113,9 +91,7 @@ extension HostSessionInputTests {
       return
     }
     let copy = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
-    // It stood as it was made, then its press ended before it was offered.
-    let drag = try #require(await offers.stand(drag: report, while: { true }))
-    await offers.undo(drag.id)
+    #expect(await offers.stand(drag: report, while: { false }) == nil)
     let fetched = try await fetched(copy.id, from: offers, wires, viewer: viewer, host: host, close: close)
     guard case .received = fetched else {
       Issue.record("the copy wasn't sent: \(fetched)")
@@ -123,8 +99,8 @@ extension HostSessionInputTests {
     }
   }
 
-  @Test("a copy offered stays fetchable while a drag that will take its place stands but isn't offered yet")
-  func copyFetchedWhileADragStands() async throws {
+  @Test("a fetch of a copy a drag took the place of is answered gone, as only the offer the viewer last heard of goes")
+  func copyReplacedByADragIsGone() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
     let session = SessionFixture.made(host, hands: FakeHands(), files: tree.source)
@@ -136,17 +112,13 @@ extension HostSessionInputTests {
       return
     }
     let copy = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
-    await offers.offered(copy.id)
-    // The drag stands, its press not yet asked a last time, as the copy's fetch comes.
-    _ = try #require(await offers.stand(drag: report, while: { true }))
+    let drag = try #require(await offers.stand(drag: report, while: { true }))
+    #expect(await offers.standingID == drag.id)
     let fetched = try await fetched(copy.id, from: offers, wires, viewer: viewer, host: host, close: close)
-    guard case .received = fetched else {
-      Issue.record("the copy wasn't sent: \(fetched)")
-      return
-    }
+    #expect(fetched == .refused(.gone))
   }
 
-  @Test("offers that went stale one over the other, undone in either order, leave the one offered before them standing")
+  @Test("offers that no longer go as they would stand, a copy and a drag, leave the one offered before them standing")
   func staleOffersLeaveTheOneOffered() async throws {
     let (_, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     defer { close() }
@@ -159,16 +131,13 @@ extension HostSessionInputTests {
       return
     }
     let offered = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
-    await offers.offered(offered.id)
-    let copy = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
-    let drag = try #require(await offers.stand(drag: report, while: { true }))
-    await offers.undo(copy.id)
-    await offers.undo(drag.id)
+    #expect(await offers.stand(copied, since: await offers.issued, while: { false }) == nil)
+    #expect(await offers.stand(drag: report, while: { false }) == nil)
     #expect(await offers.standingID == offered.id)
     #expect(await offers.issued == offered.id)
   }
 
-  @Test("a drag undone as it went stale counts for nothing, so a copy read before it still stands")
+  @Test("a drag that no longer goes as it would stand counts for nothing, so a copy read before it still stands")
   func undoneDragCountsForNothing() async throws {
     let (_, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     defer { close() }
@@ -181,8 +150,7 @@ extension HostSessionInputTests {
       return
     }
     let before = await offers.issued
-    let drag = try #require(await offers.stand(drag: report, while: { true }))
-    await offers.undo(drag.id)
+    #expect(await offers.stand(drag: report, while: { false }) == nil)
     #expect(await offers.stand(copied, since: before, while: { true }) != nil)
   }
 }
