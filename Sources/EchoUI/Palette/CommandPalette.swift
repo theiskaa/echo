@@ -127,6 +127,7 @@ struct CommandPalette: View {
               .foregroundStyle(Palette.tertiaryLabel)
           }
           .buttonStyle(.plain)
+          .dynamicTypeSize(...PaletteLayout.largestSymbolType)
           .accessibilityLabel(state.clear)
         }
       }

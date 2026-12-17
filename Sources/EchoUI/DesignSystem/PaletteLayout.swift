@@ -41,8 +41,8 @@ enum PaletteLayout {
   static let footer: CGFloat = 36
   /// Between the hints at the foot.
   static let hintGap = Spacing.l
-  /// The largest text size a symbol and the close button grow to, the last before the accessibility sizes: past it the
-  /// names take the room.
+  /// The largest text size a symbol, the field's clear button and the close button grow to, the last before the
+  /// accessibility sizes: past it the names and what is typed take the room.
   static let largestSymbolType = DynamicTypeSize.xxxLarge
   /// How small the panel is as it comes, from its top: a touch, so it reads as settling where it hangs.
   static let scale: CGFloat = 0.98
