@@ -213,6 +213,26 @@ final class ClipboardTests {
     #expect(clipboard.copied(asking: true, files: true) == .text(try #require(ClipboardText("cells"))))
   }
 
+  @Test("a picture copied from a browser, its web address beside it as text, goes as the picture")
+  func pictureOverItsAddress() throws {
+    let clipboard = clipboard()
+    let png = try Self.png()
+    pasteboard.clearContents()
+    pasteboard.setString("https://example.com/cat.png\n", forType: .string)
+    pasteboard.setData(png, forType: .png)
+    #expect(clipboard.copied(asking: true, files: true) == .picture(png))
+    pasteboard.clearContents()
+    pasteboard.setString("see https://example.com/cat.png", forType: .string)
+    pasteboard.setData(png, forType: .png)
+    #expect(
+      clipboard.copied(asking: true, files: true)
+        == .text(try #require(ClipboardText("see https://example.com/cat.png")))
+    )
+    pasteboard.clearContents()
+    pasteboard.setString("https://example.com", forType: .string)
+    #expect(clipboard.copied(asking: true, files: true) == .text(try #require(ClipboardText("https://example.com"))))
+  }
+
   @Test("files and a picture the other Mac pasted go on as file URLs and PNG, and aren't sent back")
   func writesPastes() throws {
     let clipboard = clipboard()
