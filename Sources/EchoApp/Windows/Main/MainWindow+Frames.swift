@@ -21,7 +21,7 @@ extension MainWindow {
     }
     let target = shape.frame(for: display, around: frames.resting(frame), within: visible)
     frames.grow(from: frame, to: target)
-    fit(to: target) {}
+    fit(to: target)
     controller.tellPictureAhead(content: contentRect(forFrameRect: target).size)
   }
 
@@ -75,10 +75,8 @@ extension MainWindow {
 
   /// Moves the window to `target` to fit its picture, holding the picture's size from the first such move to the last.
   ///
-  /// - Parameters:
-  ///   - target: The frame it goes to.
-  ///   - done: Called once it is there.
-  func fit(to target: CGRect, then done: @escaping @MainActor () -> Void) {
+  /// - Parameter target: The frame it goes to.
+  func fit(to target: CGRect) {
     if fitting == 0 {
       pane.holdReports(.fitting)
     }
@@ -87,7 +85,6 @@ extension MainWindow {
       guard let self else {
         return
       }
-      done()
       fitting -= 1
       if fitting == 0 {
         pane.releaseReports(.fitting)
