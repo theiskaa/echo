@@ -1,7 +1,6 @@
+import EchoFront
 import EchoUI
 import Testing
-
-@testable import EchoMobile
 
 struct PaletteSessionTests {
   @Test("Esc empties the field first, and closes the palette only once it is empty")

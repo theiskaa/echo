@@ -5,7 +5,7 @@ import EchoUI
 /// often it was pressed. It is gone once every card or sheet of it that came on screen has left, or at once where none
 /// came. From its open until it is gone it holds the picture's input, so nothing typed reaches the Mac while it comes
 /// or goes. Pure.
-nonisolated struct PaletteSession: Equatable {
+package struct PaletteSession: Equatable {
   // Where the palette is: gone, open, or leaving with the row run, if any, waiting for it to be gone.
   private enum Phase: Equatable {
     case gone
@@ -18,21 +18,21 @@ nonisolated struct PaletteSession: Equatable {
   // late, after it was gone.
   private var onScreen = 0
   /// What is typed in it.
-  private(set) var query = ""
+  package private(set) var query = ""
   /// The row selected with the arrows; nil for the first that runs.
-  var chosen: PaletteAction?
+  package var chosen: PaletteAction?
   /// Whether its field has the keys.
-  private(set) var typing = false
+  package private(set) var typing = false
   /// How many copies and offers the visit had heard as it opened, so Bring What … Copied tells what came since.
-  private(set) var heardAtOpen = 0
+  package private(set) var heardAtOpen = 0
 
   /// Whether it is open, and draws.
-  var isOpen: Bool {
+  package var isOpen: Bool {
     phase == .open
   }
 
   /// Whether it holds the picture's input: from its open until it is gone, leaving included.
-  var holds: Bool {
+  package var holds: Bool {
     phase != .gone
   }
 
@@ -42,7 +42,7 @@ nonisolated struct PaletteSession: Equatable {
   /// - Parameters:
   ///   - typing: Whether its field takes the keys at once, as when the keyboard opened it.
   ///   - heard: How many copies and offers the visit has heard.
-  mutating func toggle(typing: Bool, heard: Int) {
+  package mutating func toggle(typing: Bool, heard: Int) {
     switch phase {
     case .open:
       close()
@@ -54,18 +54,18 @@ nonisolated struct PaletteSession: Equatable {
   }
 
   /// What was typed changed: the selection goes back to the first row that runs.
-  mutating func type(_ query: String) {
+  package mutating func type(_ query: String) {
     self.query = query
     chosen = nil
   }
 
   /// Its field took the keys, or gave them up.
-  mutating func focus(_ typing: Bool) {
+  package mutating func focus(_ typing: Bool) {
     self.typing = typing
   }
 
   /// Esc: what was typed goes first, then the palette closes.
-  mutating func escape() {
+  package mutating func escape() {
     if query.isEmpty {
       close()
     } else {
@@ -74,7 +74,7 @@ nonisolated struct PaletteSession: Equatable {
   }
 
   /// Closes it, with nothing to run.
-  mutating func close() {
+  package mutating func close() {
     if isOpen {
       phase = .leaving(nil)
     }
@@ -84,7 +84,7 @@ nonisolated struct PaletteSession: Equatable {
   /// palette counts, so a double tap or a repeating Return runs it once.
   ///
   /// - Parameter run: The row's action and what it aims at, if it runs now.
-  mutating func run(_ run: PaletteRun?) {
+  package mutating func run(_ run: PaletteRun?) {
     guard isOpen, let run else {
       return
     }
@@ -92,7 +92,7 @@ nonisolated struct PaletteSession: Equatable {
   }
 
   /// A card or a sheet of it came on screen: it is gone only once that one has left too.
-  mutating func appeared() {
+  package mutating func appeared() {
     onScreen += 1
   }
 
@@ -100,7 +100,7 @@ nonisolated struct PaletteSession: Equatable {
   /// any, runs now, once. Told while it is open, as when it moves from a card to a sheet, it stays open.
   ///
   /// - Returns: The row to run.
-  mutating func dismissed() -> PaletteRun? {
+  package mutating func dismissed() -> PaletteRun? {
     onScreen = max(onScreen - 1, .zero)
     return settled()
   }
@@ -109,7 +109,7 @@ nonisolated struct PaletteSession: Equatable {
   /// leaving will be told then.
   ///
   /// - Returns: The row run, which runs now; nil for none, and while it waits for something of it to leave.
-  mutating func settled() -> PaletteRun? {
+  package mutating func settled() -> PaletteRun? {
     guard case .leaving(let run) = phase, onScreen == .zero else {
       return nil
     }
@@ -125,5 +125,5 @@ nonisolated struct PaletteSession: Equatable {
   }
 
   /// A palette that is gone.
-  init() {}
+  package init() {}
 }
