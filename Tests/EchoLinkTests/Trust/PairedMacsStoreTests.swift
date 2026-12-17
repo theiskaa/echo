@@ -237,19 +237,14 @@ struct PairedMacsStoreTests {
     let lock = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: lock) }
     let keeping = ListKeeping.unsaved()
+    // Time stands still, so a change waits its turn however busy the Mac is, and is never refused for its wait.
+    let clock = StillClock()
     let copies = [
-      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock)),
-      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, clock: clock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, clock: clock)),
     ]
     let count = 40
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      for index in 0..<count {
-        group.addTask {
-          try await copies[index % copies.count].remember(Self.mac(index))
-        }
-      }
-      try await group.waitForAll()
-    }
+    try await Self.remember(count, through: copies)
     #expect(await PairedMacsStore(keeping: keeping, seal: seal).macs.count == count)
   }
 
@@ -276,14 +271,7 @@ struct PairedMacsStoreTests {
     ]
     let count = 30
     #expect(save * count > patience)
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      for index in 0..<count {
-        group.addTask {
-          try await copies[index % copies.count].remember(Self.mac(index))
-        }
-      }
-      try await group.waitForAll()
-    }
+    try await Self.remember(count, through: copies)
     #expect(await PairedMacsStore(keeping: kept, seal: seal).macs.count == count)
   }
 
@@ -484,6 +472,18 @@ struct PairedMacsStoreTests {
     let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
     let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
     return try #require(Seal(privateKey: key, counter: counter))
+  }
+
+  // Remembers `count` Macs at once, each through the next of `copies` in turn.
+  private static func remember(_ count: Int, through copies: [PairedMacsStore]) async throws {
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for index in 0..<count {
+        group.addTask {
+          try await copies[index % copies.count].remember(mac(index))
+        }
+      }
+      try await group.waitForAll()
+    }
   }
 
   private static func mac(_ index: Int) -> PairedMac {

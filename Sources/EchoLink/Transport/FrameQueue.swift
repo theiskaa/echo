@@ -68,6 +68,11 @@ public final class FrameQueue<Element: Sendable>: AsyncSequence, Sendable {
     state.withLock { $0.dropped }
   }
 
+  /// Whether a reader waits for the next frame, which then goes to it rather than in line.
+  var readerWaits: Bool {
+    state.withLock { $0.reader != nil }
+  }
+
   /// Reads the frames from here.
   ///
   /// - Returns: The reader.
