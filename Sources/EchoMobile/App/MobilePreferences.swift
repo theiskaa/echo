@@ -13,8 +13,8 @@ import Observation
 /// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
 /// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
 /// zoom the picture zooms to as the keyboard comes over text too small to type into and whether it does, how fast
-/// Trackpad mode's pointer goes, the places on Trackpad mode's pad as the person has them, and the Macs each paired Mac
-/// said its tailnet has.
+/// Trackpad mode's pointer goes, the places on Trackpad mode's pad as the person has them, the Macs each paired Mac
+/// said its tailnet has, and the actions last run from the command palette.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -41,6 +41,7 @@ final class MobilePreferences {
     static let leftHanded = "leftHanded"
     static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
+    static let paletteRecents = "paletteRecents"
   }
 
   // The zoom to type at first: 100%.
@@ -212,6 +213,11 @@ final class MobilePreferences {
     }
   }
 
+  /// The actions run lately from the command palette on this device, latest first, which it lists first.
+  var paletteRecents: [PaletteAction] {
+    didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
+  }
+
   /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
   var tailnets: KeptTailnets {
     // Lists that can't be written leave the ones last kept for the next launch.
@@ -263,6 +269,7 @@ final class MobilePreferences {
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
+    paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
   }

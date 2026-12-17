@@ -1,3 +1,4 @@
+import EchoUI
 import Foundation
 
 /// The command palette's words: its title, its search field, its sections, the rows only it has, why a row can't run
@@ -8,7 +9,7 @@ package enum PaletteWords {
     comment: "Command palette: its title, and the name of the button, the key and the menu item that open it"
   )
   package static let prompt = String(localized: "Search Actions", comment: "Command palette: the search field")
-  package static let done = String(localized: "Done", comment: "Command palette: closes it")
+  package static let close = String(localized: "Close", comment: "Command palette: the round button that closes it")
   package static let clear = String(localized: "Clear", comment: "Command palette: empties the search field")
   package static let files = String(localized: "Files", comment: "Command palette: the section that sends files")
   package static let visit = String(
@@ -16,6 +17,10 @@ package enum PaletteWords {
     comment: "Command palette: the section of what the open Mac's visit does"
   )
   package static let echo = String(localized: "Echo", comment: "Command palette: the section of Echo's own items")
+  package static let recent = String(
+    localized: "Recent",
+    comment: "Command palette: the section of the actions run lately, first while nothing is typed"
+  )
   package static let sendFiles = String(
     localized: "Send Files…",
     comment: "Command palette: picks files to send to where the other Mac's pointer is"
@@ -38,13 +43,22 @@ package enum PaletteWords {
       comment: "Command palette: in place of the list when nothing matches what was typed"
     )
   }
-  /// How a keyboard drives it, in order.
+  /// How a hardware keyboard drives it, as keys at its foot, in order.
   package static let hints = [
-    String(localized: "Return runs it", comment: "Command palette: the footer, what Return does"),
-    String(localized: "Esc closes", comment: "Command palette: the footer, what Esc does"),
-    String(
-      localized: "⌃⌘K while you control a Mac",
-      comment: "Command palette: the footer, the key that opens it while the keys go to the other Mac"
+    PaletteHint(
+      word: String(localized: "Run", comment: "Command palette: the foot, what Return does, beside its key"),
+      keys: "↩\u{FE0E}"
+    ),
+    PaletteHint(
+      word: String(localized: "Close", comment: "Command palette: the foot, what Esc does, beside its key"),
+      keys: "esc"
+    ),
+    PaletteHint(
+      word: String(
+        localized: "While controlling",
+        comment: "Command palette: the foot, beside the key that opens it while the keys go to the other Mac"
+      ),
+      keys: "⌃⌘K"
     ),
   ]
 
@@ -80,6 +94,14 @@ package enum PaletteWords {
   package static let openToSendPhotos = String(
     localized: "Open a Mac to send photos",
     comment: "Command palette: why Send Photos… can't run with no Mac open"
+  )
+  package static let openToUseFiles = String(
+    localized: "Open a Mac to send files or photos",
+    comment: "Command palette: under Files, once, why none of its rows can run with no Mac open"
+  )
+  package static let takeToUseFiles = String(
+    localized: "Take control to send or bring files",
+    comment: "Command palette: under Files, once, why none of its rows can run while watching"
   )
   package static let takeToSendFiles = String(
     localized: "Take control to send files",

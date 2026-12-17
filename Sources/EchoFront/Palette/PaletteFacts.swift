@@ -1,7 +1,7 @@
 import EchoUI
 
-/// What the command palette is drawn from: the open visit, the window's own items, the keys, what was typed and the
-/// row the person chose.
+/// What the command palette is drawn from: the open visit, the window's own items, the keys, the actions run lately,
+/// what was typed and the row the person chose.
 package struct PaletteFacts: Equatable {
   /// The open visit; nil at home, or once it ended.
   package var visit: PaletteVisit?
@@ -12,6 +12,8 @@ package struct PaletteFacts: Equatable {
   package var shortcut: ControlShortcut
   /// Whether Echo's own items show their keys: not while the keys go to the Mac.
   package var showsKeys: Bool
+  /// The actions run lately from the palette on this device, latest first.
+  package var recents: [PaletteAction] = []
   /// What the person typed.
   package var query = ""
   /// The row the person chose with the arrows, if it still shows and runs.
@@ -27,6 +29,7 @@ package struct PaletteFacts: Equatable {
     items: WindowItemsState?,
     shortcut: ControlShortcut,
     showsKeys: Bool,
+    recents: [PaletteAction] = [],
     query: String = "",
     chosen: PaletteAction? = nil,
     typing: Bool = false,
@@ -36,6 +39,7 @@ package struct PaletteFacts: Equatable {
     self.items = items
     self.shortcut = shortcut
     self.showsKeys = showsKeys
+    self.recents = recents
     self.query = query
     self.chosen = chosen
     self.typing = typing

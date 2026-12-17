@@ -90,7 +90,7 @@ final class MobileController {
   @ObservationIgnored private let device: Result<ThisDevice, LinkError>
   @ObservationIgnored private let kind: DeviceKind
   @ObservationIgnored let search: MacSearch
-  @ObservationIgnored private let preferences: MobilePreferences
+  @ObservationIgnored let preferences: MobilePreferences
   // Whether the device plays haptics, as its hardware tells once.
   @ObservationIgnored private let playsHaptics: Bool
   // What the person feels of the window: a code read.

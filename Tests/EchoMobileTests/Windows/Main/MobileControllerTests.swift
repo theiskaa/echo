@@ -780,6 +780,24 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "an action run from the palette comes first under Recent the next time it opens, as the device keeps it",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteRemembersRun() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.toggleStats)))
+    controller.send(.palette(.dismissed))
+    controller.send(.openPalette(typing: false))
+    let recent = controller.state.palette?.sections.first
+    #expect(recent?.title == PaletteWords.recent)
+    #expect(recent?.rows.map(\.action) == [.toggleStats])
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).paletteRecents == [.toggleStats])
+  }
+
+  @Test(
     "the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop",
     .enabled(if: Frame.pictureDecodes)
   )

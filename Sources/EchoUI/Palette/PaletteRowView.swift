@@ -1,104 +1,96 @@
 import SwiftUI
 
-/// A row of the command palette, as All Keys draws its rows: the symbol in a column of its own, the name, and the keys
-/// that do it too at the trailing end, smaller and in the secondary colour, going under the name at the largest text
-/// sizes. Selected, it stands on the accent, its words in white and its keys a step back; a row that can't run now is
-/// dimmed, the reason under its name, and takes no tap. VoiceOver reads its name, then dimmed, then the reason.
+/// A row of the command palette: its symbol in the column the field's glyph stands in, its name with the matched
+/// letters bold, and at the trailing end its keys in the tertiary colour, or why it can't run where its section doesn't
+/// say so once; under the name where the row is too narrow for both, as at the largest text sizes. Lit, it stands on a
+/// tint of the accent, its symbol in the accent; a row that can't run steps back and takes no tap. VoiceOver reads its
+/// name, its keys, then why it can't run.
 struct PaletteRowView: View {
   let row: PaletteRow
-  /// Whether it is selected, so Return runs it.
-  let selected: Bool
+  /// Whether it is lit, so Return runs it.
+  let lit: Bool
+  /// Whether it says why it can't run itself, where its section doesn't.
+  let saysWhy: Bool
+  /// The highlight's corners, concentric with the panel's.
+  let radius: CGFloat
   let run: () -> Void
-  @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: .body) private var least = PaletteLayout.row
 
   var body: some View {
-    // A row that runs is a button; a dimmed one draws the same, takes no tap, and reads as dimmed, its colours its
-    // own rather than a disabled button's fade over them.
-    Group {
-      if row.runs {
-        Button(action: run) {
-          label
+    Button(action: run) {
+      HStack(spacing: PaletteLayout.rowGap) {
+        PaletteSymbol(name: row.symbol, style: symbolStyle)
+          .dynamicTypeSize(...PaletteLayout.largestSymbolType)
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: PaletteLayout.rowGap) {
+            name
+              .lineLimit(1)
+            Spacer(minLength: .zero)
+            trailing
+          }
+          VStack(alignment: .leading, spacing: Spacing.xxs) {
+            name
+            trailing
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
-      } else {
-        label
       }
+      .padding(.horizontal, PaletteLayout.rowInset)
+      .padding(.vertical, PaletteLayout.rowPadding)
+      .frame(maxWidth: .infinity, minHeight: least, alignment: .leading)
+      .background {
+        if lit {
+          RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Palette.paletteTint)
+        }
+      }
+      .contentShape(Rectangle())
     }
+    .buttonStyle(.plain)
     .disabled(!row.runs)
-    .accessibilityElement(children: .ignore)
     .accessibilityLabel(row.title)
+    .accessibilityValue(row.keys ?? "")
     .accessibilityHint(row.reason ?? "")
-    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAddTraits(lit ? [.isButton, .isSelected] : .isButton)
   }
 
-  private var label: some View {
-    HStack(spacing: PaletteLayout.rowGap) {
-      PaletteSymbol(name: row.symbol, style: symbolStyle)
-      words
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .contentShape(Rectangle())
-  }
-
-  // The name, the reason under it, and the keys: beside them, or under them at the largest text sizes.
-  private var words: some View {
-    let stacked = typeSize.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-    return layout {
-      VStack(alignment: .leading, spacing: PaletteLayout.reasonGap) {
-        Text(row.title)
-          .font(Typography.body)
-          .foregroundStyle(titleStyle)
-        if let reason = row.reason {
-          Text(reason)
-            .font(Typography.caption)
-            .foregroundStyle(Palette.secondaryLabel)
-        }
-      }
+  private var name: some View {
+    PaletteRowTitle(title: row.title, matched: row.matched)
+      .font(Typography.body)
+      .foregroundStyle(row.runs ? Palette.label : Palette.secondaryLabel)
       .fixedSize(horizontal: false, vertical: true)
-      if !stacked {
-        Spacer(minLength: Spacing.s)
-      }
-      if let keys = row.keys {
-        Text(keys)
-          .font(Typography.small)
-          .monospacedDigit()
-          .foregroundStyle(keysStyle)
-      }
-    }
   }
 
-  private var titleStyle: Color {
-    if selected {
-      return .white
+  @ViewBuilder private var trailing: some View {
+    if saysWhy, let reason = row.reason {
+      Text(reason)
+        .font(Typography.caption)
+        .foregroundStyle(Palette.secondaryLabel)
+        .fixedSize(horizontal: false, vertical: true)
+    } else if let keys = row.keys {
+      Text(keys)
+        .font(Typography.small)
+        .monospacedDigit()
+        .foregroundStyle(Palette.tertiaryLabel)
     }
-    return row.runs ? Palette.label : Palette.secondaryLabel
-  }
-
-  private var keysStyle: Color {
-    selected ? Palette.paletteKeysOnAccent : Palette.secondaryLabel
   }
 
   private var symbolStyle: Color {
-    if selected {
-      return .white
+    if lit {
+      return .accentColor
     }
-    return row.runs ? Palette.label : Palette.tertiaryLabel
+    return row.runs ? Palette.secondaryLabel : Palette.tertiaryLabel
   }
 }
 
 #if DEBUG
-  #Preview("Runs, selected, and dimmed under its reason") {
+  #Preview("Runs, lit, and greyed under its reason") {
     LightAndDark {
       VStack(spacing: .zero) {
         ForEach(PreviewStates.paletteWatching.rows.prefix(4)) { row in
-          PaletteRowView(row: row, selected: false) {}
+          PaletteRowView(row: row, lit: false, saysWhy: true, radius: PaletteLayout.radius) {}
         }
-        PaletteRowView(row: PreviewStates.palette.rows[1], selected: true) {}
-          .background(
-            Color.accentColor,
-            in: RoundedRectangle(cornerRadius: PaletteLayout.highlightRadius, style: .continuous)
-          )
+        PaletteRowView(row: PreviewStates.palette.rows[1], lit: true, saysWhy: true, radius: PaletteLayout.radius) {}
       }
       .padding()
     }

@@ -39,6 +39,36 @@ package enum PaletteMatch {
     return best
   }
 
+  /// Where what was typed matches a name, as its letters' places there, for the name to show them: the first place it
+  /// starts a word, else the first place it stands.
+  ///
+  /// - Parameters:
+  ///   - name: The row's name.
+  ///   - query: What was typed.
+  /// - Returns: The places; nil with nothing typed or no match.
+  package static func letters(_ name: String, _ query: String) -> Range<Int>? {
+    let wanted = folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
+    let folded = folded(name)
+    guard !wanted.isEmpty, folded.count == name.count else {
+      return nil
+    }
+    var first: Range<String.Index>?
+    var from = folded.startIndex
+    while let found = folded.range(of: wanted, range: from..<folded.endIndex) {
+      if found.lowerBound == folded.startIndex || !Self.inWord(folded[folded.index(before: found.lowerBound)]) {
+        first = found
+        break
+      }
+      first = first ?? found
+      from = folded.index(after: found.lowerBound)
+    }
+    return first.map { found in
+      let start = folded.distance(from: folded.startIndex, to: found.lowerBound)
+      let end = folded.distance(from: folded.startIndex, to: found.upperBound)
+      return start..<end
+    }
+  }
+
   /// The names that match what was typed, best first, each rank in their order.
   ///
   /// - Parameters:

@@ -1,8 +1,10 @@
 #if DEBUG
   extension PreviewStates {
-    /// The command palette while the person controls Studio, opened by touch, nothing typed.
+    /// The command palette while the person controls Studio, opened by touch, nothing typed: Send Files… and Actual
+    /// Size run lately, first.
     static var palette: PaletteState {
       paletteState(
+        recent: [.sendFiles, .actualSize],
         files: [
           PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc"),
           PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo"),
@@ -21,7 +23,13 @@
       // Typed on the on-screen keyboard, so no hardware keyboard's hints.
       state.hints = []
       state.sections = [
-        PaletteSection(title: nil, rows: Array(palette.sections[0].rows.prefix(2)))
+        PaletteSection(
+          title: nil,
+          rows: [
+            PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", matched: 0..<3),
+            PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo", matched: 0..<3),
+          ]
+        )
       ]
       return state
     }
@@ -58,14 +66,19 @@
       ]
     }
 
-    /// The command palette opened with ⌘K from the list of Macs, no Mac open: the file rows greyed, Gestures lit.
+    /// The command palette opened with ⌘K from the list of Macs, no Mac open: Settings… run lately, first and lit, the
+    /// file rows greyed under one reason.
     static var paletteHome: PaletteState {
       PaletteState(
         title: "Actions",
         prompt: "Search Actions",
-        done: "Done",
+        close: "Close",
         clear: "Clear",
         sections: [
+          PaletteSection(
+            title: "Recent",
+            rows: [PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: "⌘,")]
+          ),
           PaletteSection(
             title: "Files",
             rows: [
@@ -76,20 +89,27 @@
                 symbol: "photo",
                 reason: "Open a Mac to send photos"
               ),
-            ]
+            ],
+            reason: "Open a Mac to send files or photos"
           ),
           PaletteSection(
             title: "Echo",
-            rows: [
-              PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
-              PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: "⌘,"),
-            ]
+            rows: [PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw")]
           ),
         ],
-        chosen: .gestures,
-        hints: ["Return runs it", "Esc closes", "⌃⌘K while you control a Mac"],
+        chosen: .settings,
+        hints: hints,
         typing: true
       )
+    }
+
+    /// The keys at the foot, for a hardware keyboard.
+    static var hints: [PaletteHint] {
+      [
+        PaletteHint(word: "Run", keys: "↩\u{FE0E}"),
+        PaletteHint(word: "Close", keys: "esc"),
+        PaletteHint(word: "While controlling", keys: "⌃⌘K"),
+      ]
     }
 
     /// The command palette opened with ⌘K, nothing typed yet: its field has the keys, the first row selected.
@@ -123,6 +143,7 @@
             reason: "Take control to bring what was copied"
           ),
         ],
+        filesReason: "Take control to send or bring files",
         control: PaletteRow(action: .toggleControl, title: "Take Control", symbol: "cursorarrow", keys: "⌘/"),
         keys: true,
         chosen: .toggleControl
@@ -150,6 +171,7 @@
             reason: reason
           ),
         ],
+        filesReason: reason,
         control: PaletteRow(
           action: .toggleControl,
           title: "Give Back Control",
@@ -162,53 +184,46 @@
     }
 
     private static func paletteState(
+      recent: [PaletteAction] = [],
       files: [PaletteRow],
+      filesReason: String? = nil,
       control: PaletteRow,
       keys: Bool = false,
       chosen: PaletteAction
     ) -> PaletteState {
-      PaletteState(
+      let visit = [
+        control,
+        PaletteRow(action: .showDisplay(1), title: "Show Studio Display", symbol: "display"),
+        PaletteRow(action: .actualSize, title: "Actual Size", symbol: "1.magnifyingglass", keys: keys ? "⌘1" : nil),
+        PaletteRow(action: .toggleStats, title: "Show Stats", symbol: "waveform.path.ecg", keys: keys ? "⌘I" : nil),
+        PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
+        PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: KeyRowSymbols.keysRow),
+        PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
+        PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
+        PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),
+      ]
+      let echo = [
+        PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
+        PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: keys ? "⌘," : nil),
+        PaletteRow(action: .openAnotherMac, title: "Open Another Mac…", symbol: "laptopcomputer"),
+      ]
+      let all = files + visit + echo
+      let lately = recent.compactMap { action in all.first { $0.action == action } }
+      let rest = { (rows: [PaletteRow]) in rows.filter { !recent.contains($0.action) } }
+      let sections = [
+        PaletteSection(title: "Recent", rows: lately),
+        PaletteSection(title: "Files", rows: rest(files), reason: filesReason),
+        PaletteSection(title: "This visit", rows: rest(visit)),
+        PaletteSection(title: "Echo", rows: rest(echo)),
+      ]
+      return PaletteState(
         title: "Actions",
         prompt: "Search Actions",
-        done: "Done",
+        close: "Close",
         clear: "Clear",
-        sections: [
-          PaletteSection(title: "Files", rows: files),
-          PaletteSection(
-            title: "This visit",
-            rows: [
-              control,
-              PaletteRow(action: .showDisplay(1), title: "Show Studio Display", symbol: "display"),
-              PaletteRow(
-                action: .actualSize,
-                title: "Actual Size",
-                symbol: "1.magnifyingglass",
-                keys: keys ? "⌘1" : nil
-              ),
-              PaletteRow(
-                action: .toggleStats,
-                title: "Show Stats",
-                symbol: "waveform.path.ecg",
-                keys: keys ? "⌘I" : nil
-              ),
-              PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
-              PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: KeyRowSymbols.keysRow),
-              PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
-              PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
-              PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),
-            ]
-          ),
-          PaletteSection(
-            title: "Echo",
-            rows: [
-              PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
-              PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: keys ? "⌘," : nil),
-              PaletteRow(action: .openAnotherMac, title: "Open Another Mac…", symbol: "laptopcomputer"),
-            ]
-          ),
-        ],
+        sections: sections.filter { !$0.rows.isEmpty },
         chosen: chosen,
-        hints: ["Return runs it", "Esc closes", "⌃⌘K while you control a Mac"]
+        hints: hints
       )
     }
   }
