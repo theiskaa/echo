@@ -51,7 +51,7 @@ public struct PanelView: View {
     .onKeyPress(.downArrow) { move(by: 1) }
     .onKeyPress(.upArrow) { move(by: -1) }
     .onKeyPress(.return) {
-      guard let event = PanelSelection.event(for: highlighted, in: state.macs) else {
+      guard let event = PanelSelection.event(for: highlighted, in: state.macs, menu: state.menu) else {
         return .ignored
       }
       send(event)
@@ -139,42 +139,21 @@ public struct PanelView: View {
   }
 
   // The panel's last rows, as a menu's.
-  @ViewBuilder private var menu: some View {
-    if let pairCode = state.pairCode {
+  private var menu: some View {
+    ForEach(state.menu) { entry in
       PanelMenuRow(
-        title: pairCode,
-        keys: "",
-        shortcut: nil,
-        isLit: highlighted == .pairCode,
-        hover: light(.pairCode)
-      ) { send(.pairCode) }
+        title: entry.title,
+        keys: entry.keys,
+        shortcut: entry.shortcut,
+        isLit: highlighted == entry.row,
+        hover: light(entry.row)
+      ) { send(entry.event) }
     }
-    PanelMenuRow(
-      title: state.settings,
-      keys: state.settingsKeys,
-      shortcut: state.settingsKey,
-      isLit: highlighted == .settings,
-      hover: light(.settings)
-    ) { send(.settings) }
-    PanelMenuRow(
-      title: state.checkUpdates,
-      keys: "",
-      shortcut: nil,
-      isLit: highlighted == .checkUpdates,
-      hover: light(.checkUpdates)
-    ) { send(.checkUpdates) }
-    PanelMenuRow(
-      title: state.quit,
-      keys: state.quitKeys,
-      shortcut: state.quitKey,
-      isLit: highlighted == .quit,
-      hover: light(.quit)
-    ) { send(.quit) }
   }
 
   // The rows the keyboard lands on.
   private var rows: [PanelRow] {
-    PanelSelection.rows(state.macs, pairs: state.pairCode != nil)
+    PanelSelection.rows(state.macs, menu: state.menu)
   }
 
   private var separator: some View {
