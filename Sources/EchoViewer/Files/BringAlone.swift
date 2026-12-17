@@ -16,14 +16,17 @@ public enum BringAlone: Equatable, Sendable {
     self == .anything
   }
 
-  /// Whether what the other Mac offers may come by itself.
+  /// Whether what the other Mac offers may come by itself: one picture file only after the person gave control back,
+  /// never as a let go only covered the picture for a moment, as the palette or a sheet does.
   ///
-  /// - Parameter offered: The offer.
+  /// - Parameters:
+  ///   - offered: The offer.
+  ///   - handedBack: Whether the person gave control back with the let go it answers.
   /// - Returns: Whether it may.
-  func takes(_ offered: FilesOffered) -> Bool {
+  func takes(_ offered: FilesOffered, handedBack: Bool) -> Bool {
     switch self {
     case .anything: true
-    case .picture: offered.purpose == .pastedPicture || takesAsPicture(offered)
+    case .picture: offered.purpose == .pastedPicture || handedBack && takesAsPicture(offered)
     }
   }
 

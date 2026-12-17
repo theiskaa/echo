@@ -33,6 +33,7 @@ public enum BringRule {
   ///   - alone: What this device takes by itself.
   ///   - asked: Whether the person asked for what the other Mac copied as this Mac let go: then it all comes without
   ///     the Bring step, whatever its size, but for a picture larger than one is held.
+  ///   - handedBack: Whether the person gave control back with that let go, rather than only covering the picture.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
   ///   - sinceLetGo: How long ago this Mac last let go; nil if it never did.
   ///   - taken: Whether an offer was already taken since that let go.
@@ -41,6 +42,7 @@ public enum BringRule {
     for offered: FilesOffered,
     alone: BringAlone,
     asked: Bool,
+    handedBack: Bool = false,
     writes: Bool,
     sinceLetGo: Duration?,
     taken: Bool
@@ -54,6 +56,6 @@ public enum BringRule {
     if asked {
       return .bring
     }
-    return alone.takes(offered) && offered.bytes <= most ? .bring : .ask
+    return alone.takes(offered, handedBack: handedBack) && offered.bytes <= most ? .bring : .ask
   }
 }

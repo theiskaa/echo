@@ -208,10 +208,10 @@ extension Fetches {
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
     switch (arrival, into) {
+    case (.arrived(let roots), .memory(let held)) where offer.purpose == .pastedPicture:
+      return await land(picture: held.bytes, named: roots.first ?? offer.name, since: wanted.since, on: stream)
     case (.arrived(let roots), .memory(let held)):
-      // A picture file came as it was saved: it goes on the clipboard as the PNG made of it.
-      let picture = offer.purpose == .pastedPicture ? held.bytes : PictureFile.png(held.bytes)
-      return await land(picture: picture, named: roots.first ?? offer.name, since: wanted.since, on: stream)
+      return await land(file: held.bytes, roots: roots, named: offer.name, since: wanted.since, on: stream)
     case (.arrived(let roots), .folder(let store, let folder)):
       let files = roots.map { folder.appending(path: $0) }
       if case .dragged(let drag, let delivery) = wanted.taken {
@@ -276,17 +276,38 @@ extension Fetches {
     return .placed(placement)
   }
 
-  // A picture whole, nil when a file that came as one holds none: on the clipboard as the PNG it must be, unless
-  // something was copied here since, the clipboard can't be written now, or it is no longer wanted there, when it has
-  // nowhere else to go; never kept. The other Mac is told it was cancelled, so it offers the copy again at the next let
-  // go.
+  // One picture file whole: only the file offered, by its name, and only the picture made afresh of it goes on the
+  // clipboard; one too large to make here says so, and anything else is a bad entry.
   private func land(
-    picture: Data?,
+    file: Data,
+    roots: [String],
+    named name: String,
+    since: Int,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    let made = roots == [name] ? PictureFile.png(from: file) : .unreadable
+    switch made {
+    case .png(let picture):
+      return await land(picture: picture, named: name, since: since, on: stream)
+    case .tooBig:
+      try? await stream.send(.failed(.couldntWrite))
+      return .tooBig
+    case .unreadable:
+      try? await stream.send(.failed(.badEntry))
+      return .ended(.failed(.badEntry))
+    }
+  }
+
+  // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, the clipboard
+  // can't be written now, or it is no longer wanted there, when it has nowhere else to go; never kept. The other Mac is
+  // told it was cancelled, so it offers the copy again at the next let go.
+  private func land(
+    picture: Data,
     named first: String,
     since: Int,
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
-    guard let picture, HeldPicture.isPNG(picture) else {
+    guard HeldPicture.isPNG(picture) else {
       try? await stream.send(.failed(.badEntry))
       return .ended(.failed(.badEntry))
     }
