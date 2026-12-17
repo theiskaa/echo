@@ -20,6 +20,18 @@ nonisolated enum KeyRowWords {
     comment: "Keys row: the paste tip's button, which opens Echo's page in the system's Settings"
   )
 
+  static func keysGoOnceTaken(_ mac: String) -> String {
+    String(
+      localized: "Keys go to \(mac) once you take control.",
+      comment: "Keys row: the tip when a key of the dimmed row is tapped while watching, by its Take Control button"
+    )
+  }
+
+  static let takeToUse = String(
+    localized: "Take control to use",
+    comment: "Keys row, VoiceOver: the hint of each dimmed key while watching; Actions stays live"
+  )
+
   static func pasteFrom(_ mac: String) -> String {
     String(
       localized: "Paste from \(mac)",

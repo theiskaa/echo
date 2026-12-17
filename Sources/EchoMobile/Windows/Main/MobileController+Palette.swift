@@ -5,9 +5,10 @@ import EchoWire
 
 /// The command palette: opened by touch, ⌘K or ⌃⌘K, it holds the picture's input from its open until it is gone, so
 /// nothing typed in it reaches the Mac; a row run closes it and runs once it is gone, as a picker it opens may only
-/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes; files
-/// picked go to where the Mac's pointer last was, or the display's middle, only to the visit and the control the
-/// picker was opened under.
+/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes,
+/// watching or controlling; files picked go as ``SendRule`` says: saved to the visit the picker was opened over, or
+/// placed where the Mac's pointer last was, or the display's middle, under the control the picker was opened under or
+/// that Echo takes for them as they are picked.
 extension MobileController {
   /// The palette as it draws, while open, from the visit as it stands under it.
   ///
@@ -85,29 +86,38 @@ extension MobileController {
     holdInputNow()
   }
 
-  /// What the system's picker gave: it goes where the Mac's pointer last was, or the display's middle where it was
-  /// never placed, as files let go there would, or into the Mac's Downloads when the person chose so for sent files,
-  /// only while the visit and the control it was opened under still hold, both now and once the files are handed over.
-  /// The picker's hold on the picture's input goes.
+  /// What the system's picker gave, as ``SendRule`` routes it now: saved in the Mac's Downloads, in Echo, watching or
+  /// controlling, while the visit it was opened over holds; or placed where the Mac's pointer last was, or the
+  /// display's middle where it was never placed, as files let go there would, while the control it was opened under
+  /// holds, or, picked while watching, once Echo took control for them, which the note says. Where control can't be
+  /// taken, as the Mac locked meanwhile, nothing goes and the note says so; no take waits for later. Each holds both
+  /// now and once the files are handed over. Cancelled, nothing changes. The picker's hold on the picture's input goes.
   ///
   /// - Parameter dropped: The files picked; nil for none.
   func picked(_ dropped: Dropped?) {
     let request = pickRequest
     pickRequest = nil
     holdInputNow()
-    guard let request, let dropped, let visit, let files = visit.files else {
+    guard let request, let dropped, let visit, let files = visit.files, let route = visit.sendRoute else {
       return
     }
-    let middle = Pointer.position(Self.middleShare)
-    let place = stage?.pane.input.pointerPlace ?? PointerPlace(x: middle, y: middle)
-    files.drop(
-      x: place.x,
-      y: place.y,
-      at: request.place,
-      holds: { [weak visit] in request.holds(over: visit?.shown) },
-      sent: true,
-      read: { dropped }
-    )
+    switch route {
+    case .save:
+      files.send(dropped, holds: { [weak visit] in request.sameVisit(visit?.shown) })
+    case .place:
+      // Control taken by hand since a picker opened while watching counts from then.
+      let since = request.controlled ? request.switches : visit.shown?.switches ?? request.switches
+      place(dropped, at: request.place, on: files) { [weak visit] in request.holds(over: visit?.shown, since: since) }
+    case .takeThenPlace:
+      guard visit.takeForFiles(), let since = visit.shown?.switches else {
+        return
+      }
+      place(dropped, at: request.place, on: files) { [weak visit] in request.holds(over: visit?.shown, since: since) }
+    case .refused:
+      if !request.controlled, let name = visit.shown?.chrome.name {
+        visit.say(ViewerWords.couldntTake(name))
+      }
+    }
   }
 
   // The palette as it shows now.
@@ -216,6 +226,19 @@ extension MobileController {
     case .disconnect:
       send(.main(.viewer(.leave)))
     }
+  }
+
+  // Places files picked where the Mac's pointer last was, or the display's middle, on the display aimed at as the
+  // picker opened, while `holds` says so.
+  private func place(
+    _ dropped: Dropped,
+    at aimed: DisplayPlace,
+    on files: VisitFiles,
+    holds: @escaping @MainActor @Sendable () -> Bool
+  ) {
+    let middle = Pointer.position(Self.middleShare)
+    let place = stage?.pane.input.pointerPlace ?? PointerPlace(x: middle, y: middle)
+    files.drop(x: place.x, y: place.y, at: aimed, holds: holds, sent: true) { dropped }
   }
 
   // Opens a picker over the visit, brought back in front first where the list of Macs was over it, as the files go

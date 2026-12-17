@@ -41,13 +41,14 @@
     }
 
     /// What stands in the keys row's place under Studio's picture while the person watches it, where the sample's row
-    /// stands while controlling.
+    /// stands while controlling, with Actions where the sample's device holds it in the row.
     static var watchingBar: WatchingBarState {
       let row = keyRow
       return WatchingBarState(
         note: "Your touches stay here",
         take: "Take Control",
-        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts)
+        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts),
+        actions: SampleDevice.current.actionsKey ? "Actions" : nil
       )
     }
 
@@ -111,9 +112,7 @@
       if picture.chrome.chosen == .watching, picture.chrome.canControl, picture.chrome.hasPicture {
         state.picture?.watching = watchingBar
         if SampleDevice.current.trackpad {
-          var row = keyRow
-          row.isEnabled = false
-          state.keys = row
+          state.keys = keyRowWatching
         }
       }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)

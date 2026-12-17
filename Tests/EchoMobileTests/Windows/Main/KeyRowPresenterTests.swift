@@ -24,6 +24,15 @@ struct KeyRowPresenterTests {
     #expect(pad.action == .pasteMacCopy)
   }
 
+  @Test("a key tapped while watching says keys go once control is taken, with Take Control unless reconnecting")
+  func watchingTip() {
+    let tip = KeyRowPresenter.watchingTip(mac: "Studio", canTake: true)
+    #expect(tip.words == KeyRowWords.keysGoOnceTaken("Studio"))
+    #expect(tip.open == MenuBarWords.takeControl)
+    #expect(tip.action == .takeControl)
+    #expect(KeyRowPresenter.watchingTip(mac: "Studio", canTake: false).open == nil)
+  }
+
   @Test("a Paste whose read wasn't allowed points to Settings instead")
   func pasteUnreadableTip() {
     let tip = KeyRowPresenter.pasteMissedTip(.unreadable, here: .iPhone, mac: "Studio")

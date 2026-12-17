@@ -21,6 +21,10 @@ public struct KeyRowState: Equatable, Sendable {
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
   public var isEnabled: Bool
+  /// What each key but Actions says to VoiceOver while the row stands dimmed as the person watches, under the trackpad:
+  /// Actions stays live, the tip takes its button, and a tap on another key sends ``KeyRowEvent/watchingPress(_:)``;
+  /// nil otherwise.
+  public var watching: String?
   /// The key first in view where the middle rests; nil for its start.
   public var middleStart: KeyRowKey?
   /// Whether the middle slides once toward its keys waiting and back as it first scrolls.
@@ -39,6 +43,7 @@ public struct KeyRowState: Equatable, Sendable {
     allKeys: AllKeysState? = nil,
     tip: KeyRowTip? = nil,
     isEnabled: Bool = true,
+    watching: String? = nil,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
     panel: CommandPanelState? = nil
@@ -52,9 +57,25 @@ public struct KeyRowState: Equatable, Sendable {
     self.allKeys = allKeys
     self.tip = tip
     self.isEnabled = isEnabled
+    self.watching = watching
     self.middleStart = middleStart
     self.nudges = nudges
     self.panel = panel
+  }
+
+  /// Whether the row as a whole is dimmed and takes no touch: while input doesn't go to the Mac, but not as the person
+  /// watches, when each key but Actions is dimmed on its own (``waits(_:)``) and the tip stays live.
+  var dimmed: Bool {
+    !isEnabled && watching == nil
+  }
+
+  /// Whether a key waits for control as the person watches: dimmed, sending nothing, a tap on it telling how its keys
+  /// go. Actions never waits, as it sends nothing to the Mac.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: Whether it waits.
+  func waits(_ key: KeyRowKey) -> Bool {
+    watching != nil && key != .palette
   }
 
   /// Each modifier's latch, by its key.

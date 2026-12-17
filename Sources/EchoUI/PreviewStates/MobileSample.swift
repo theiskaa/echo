@@ -235,8 +235,10 @@
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
         state.keys?.allKeys = nil
-      case .openSystemSettings:
+      case .openSystemSettings, .takeControl:
         state.keys?.tip = nil
+      case .watchingPress:
+        state.keys?.tip = PreviewStates.watchingTip
       default:
         break
       }

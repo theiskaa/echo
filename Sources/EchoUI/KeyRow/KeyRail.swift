@@ -41,8 +41,8 @@ struct KeyRail: View {
       rail(fit(height: room.size.height))
     }
     .coordinateSpace(KeyRowLayout.rowSpace)
-    .disabled(!state.isEnabled)
-    .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+    .disabled(state.dimmed)
+    .opacity(state.dimmed ? ControlLayout.disabled : 1)
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())

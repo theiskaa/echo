@@ -2,15 +2,19 @@ import SwiftUI
 
 /// What stands in the keys row's place while the person watches a Mac they may control: one pane of glass where the
 /// row's cards will stand, its edges, height, corner and middle theirs at any width and text size, holding the eye,
-/// that touches stay here, and Take Control under the thumb. It belongs to the screen, not to the picture, so a zoom
-/// or a pan moves nothing of it. Its glass is named as the row's widest card (``KeyRowGlassID``), so in the row's
-/// container Take Control turns it into that card as the others come out of it, and Watch takes them back into it.
-/// Take Control shows the control shortcut beside its words once a hardware keyboard was used. Where the bar is
-/// narrow, the shortcut gives way first, then the note, then the eye, and last Take Control's words shrink, so the
-/// button never leaves the bar. Only Take Control takes a touch.
+/// that touches stay here, Actions where the row holds it, and Take Control under the thumb. It belongs to the screen,
+/// not to the picture, so a zoom or a pan moves nothing of it. Its glass is named as the row's widest card
+/// (``KeyRowGlassID``), so in the row's container Take Control turns it into that card as the others come out of it,
+/// and Watch takes them back into it. Take Control shows the control shortcut beside its words once a hardware keyboard
+/// was used. Where the bar is narrow, the shortcut gives way first, then the note, then the eye, and last Take
+/// Control's words shrink, so neither Actions nor Take Control ever leaves the bar. Actions sits in the bar's own
+/// glass, with no glass of its own. While the link is tried again Take Control fades out in place, so the bar keeps its
+/// size and Actions still opens.
 struct WatchingBar: View {
   let bar: WatchingBarState
   let take: () -> Void
+  /// Opens the command palette, as Actions on the row does.
+  let actions: () -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
 
   var body: some View {
@@ -25,6 +29,7 @@ struct WatchingBar: View {
     }
     .frame(height: height)
     .dynamicTypeSize(...KeyRowLayout.largestText)
+    .animation(Motion.strong(Motion.crossFade), value: bar.reconnecting)
   }
 
   // What the bar holds, as much as fits.
@@ -38,7 +43,8 @@ struct WatchingBar: View {
     }
   }
 
-  // The eye and the note at the leading end, when they show, and Take Control at the trailing end.
+  // The eye and the note at the leading end, when they show, and Actions, where the row holds it, and Take Control at
+  // the trailing end.
   private func content(noted: Bool, eyed: Bool, keys: Bool, shrinks: Bool = false) -> some View {
     HStack(spacing: .zero) {
       if eyed {
@@ -57,6 +63,10 @@ struct WatchingBar: View {
         .accessibilityElement(children: .combine)
       }
       Spacer(minLength: eyed ? WatchingBarLayout.buttonGap : .zero)
+      if let title = bar.actions {
+        actionsButton(title)
+          .padding(.trailing, WatchingBarLayout.buttonGap)
+      }
       Button(action: take) {
         label(keys: keys)
           .font(Typography.pageButton)
@@ -65,8 +75,25 @@ struct WatchingBar: View {
       }
       .buttonStyle(.capsule(.primary, .large))
       .fixedSize(horizontal: !shrinks, vertical: false)
+      .opacity(bar.reconnecting ? 0 : 1)
+      .disabled(bar.reconnecting)
+      .accessibilityHidden(bar.reconnecting)
     }
     .padding(WatchingBarLayout.inset)
+  }
+
+  // Actions, round, a quiet wash in the bar's own glass.
+  private func actionsButton(_ title: String) -> some View {
+    Button(action: actions) {
+      Image(systemName: KeyRowSymbols.palette)
+        .font(Typography.pageButton)
+    }
+    .buttonStyle(.circle(.quiet, .large))
+    .help(title)
+    .accessibilityLabel(title)
+    .accessibilityShowsLargeContentViewer {
+      Label(title, systemImage: KeyRowSymbols.palette)
+    }
   }
 
   private func label(keys shown: Bool) -> some View {
@@ -95,8 +122,28 @@ struct WatchingBar: View {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         ForEach([728, 377], id: \.self) { width in
-          WatchingBar(bar: PreviewStates.watchingBar) {}
+          WatchingBar(bar: PreviewStates.watchingBar, take: {}, actions: {})
             .frame(width: CGFloat(width))
+        }
+      }
+      .padding()
+      .background(PreviewStates.wallpaper)
+    }
+  }
+
+  #Preview("On a phone, with Actions, and with Actions while reconnecting, at the default and the largest text") {
+    LightAndDark {
+      VStack(spacing: Spacing.l) {
+        ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
+          ForEach([false, true], id: \.self) { reconnecting in
+            WatchingBar(
+              bar: reconnecting ? PreviewStates.watchingBarReconnecting : PreviewStates.watchingBarActions,
+              take: {},
+              actions: {}
+            )
+            .frame(width: 377)
+          }
+          .dynamicTypeSize(size)
         }
       }
       .padding()

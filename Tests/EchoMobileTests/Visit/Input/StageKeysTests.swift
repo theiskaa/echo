@@ -45,6 +45,14 @@ struct StageKeysTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("while watching ⌘V is told apart, so the note can say to take control, and still nothing reaches the Mac")
+  func pasteWhileWatching() {
+    let (keys, sent) = stage()
+    #expect(keys.began(.test(v, command, "v")) == .watchingPaste)
+    #expect(keys.began(.test(v, 0, "v")) == .passOn)
+    #expect(sent.all.isEmpty)
+  }
+
   @Test("the modifier keys held as control begins go down on the Mac first")
   func heldGoDownFirst() throws {
     let (keys, sent) = stage()

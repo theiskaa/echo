@@ -629,6 +629,9 @@ final class MobileController {
         openSettings()
       }
       stage?.keys(event)
+      if event == .takeControl {
+        send(.main(.viewer(.control)))
+      }
     case .strip(let event):
       stage?.strip(event)
     case .pictureRoom(let room):
@@ -1208,6 +1211,7 @@ final class MobileController {
       pane.input.row,
       choice: preferences.keyRow,
       isEnabled: shown == .live,
+      watching: shown == .watching ? KeyRowWords.takeToUse : nil,
       tip: pane.rowTip,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,

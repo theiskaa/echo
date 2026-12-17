@@ -2,9 +2,9 @@ import EchoFront
 import EchoUI
 
 /// The visit's picture on iOS, from the visit and what the stage knows of it (``PictureFacts``): the shape it stands
-/// in, only at Fit; what the Mac's window draws over its own, with the control note while it shows, or the gesture tip
-/// or the lesson's note in its place; the line at its foot; how far it rises clear of a keyboard; the trackpad's
-/// room, lesson and pad; the zoom past Fit; and the watching bar in the keys row's place. Pure.
+/// in, only at Fit; what the Mac's window draws over its own, with the control note while it shows, or the gesture tip,
+/// the lesson's note or why Echo took control in its place; the line at its foot; how far it rises clear of a keyboard;
+/// the trackpad's room, lesson and pad; the zoom past Fit; and the watching bar in the keys row's place. Pure.
 enum MobilePicturePresenter {
   /// The picture.
   ///
@@ -21,6 +21,8 @@ enum MobilePicturePresenter {
     let practising = facts.trackpadRoom && facts.lesson != nil
     if facts.lines.gestureTip {
       chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
+    } else if let reason = visit.takenFor {
+      chrome.controlNote = ControlNote(lead: ViewerWords.tookControl(chrome.name, for: reason), keys: nil, tail: nil)
     } else if practising {
       chrome.controlNote = ControlNote(lead: MobileWords.lessonNote(chrome.name), keys: nil, tail: nil)
     } else if facts.last != .keyOrClick {
@@ -48,8 +50,9 @@ enum MobilePicturePresenter {
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
-  // shows: that touches stay here, and Take Control at the thumb, with the control shortcut beside it once a hardware
-  // keyboard or pointer was used, standing where the row's cards will.
+  // shows: that touches stay here, Actions where the row's cards hold it, and Take Control at the thumb, with the
+  // control shortcut beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While
+  // the link is tried again it keeps its place, Take Control faded out in it.
   private static func watchingBar(
     _ visit: VisitShown,
     settled: ViewerChromeState?,
@@ -65,7 +68,9 @@ enum MobilePicturePresenter {
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
-      cards: cards
+      cards: cards,
+      actions: cards.right.contains(.palette) ? PaletteWords.title : nil,
+      reconnecting: visit.chrome.reconnecting != nil
     )
   }
 

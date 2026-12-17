@@ -51,4 +51,16 @@ struct KeyRowStateTests {
     #expect(state.cap(for: .tab) == nil)
     #expect(state.caps([.option]) == [first])
   }
+
+  @Test("as the person watches, every key but Actions waits for control, and the row itself isn't dimmed whole")
+  func watchingWaits() {
+    var state = KeyRowState(caps: [], left: [.escape], middle: [.command], right: [.more, .palette], isEnabled: false)
+    #expect(state.dimmed)
+    #expect(!state.waits(.escape))
+    state.watching = "Take control to use"
+    #expect(!state.dimmed)
+    #expect(state.waits(.escape))
+    #expect(state.waits(.more))
+    #expect(!state.waits(.palette))
+  }
 }

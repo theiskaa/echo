@@ -15,6 +15,8 @@ struct StageEvents {
   var toggle: () -> Void
   /// A click on the picture while only watching, so Control bounces.
   var watchingInput: () -> Void
+  /// ⌘V while only watching, which pastes nothing there: the note says so, and Control bounces.
+  var watchingPaste: () -> Void = {}
   /// A press on the picture while something covers it, so the list of Macs over it can go.
   var uncover: () -> Void
   /// A character typed that wasn't sent, as with the modifiers down it would lock the Mac or log out of it.

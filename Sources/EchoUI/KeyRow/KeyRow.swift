@@ -4,17 +4,18 @@ import SwiftUI
 /// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys' with More
 /// fixed at its end, and the tools', on an iPhone Actions, the arrows and the on-screen keyboard's key, a circle as
 /// tall as the row where one stands alone, all on one centre line. Every key takes one cell, its face in one box, with
-/// room round its circle.
-/// Where every card fits they stand together, centred, the keys from their card's start; where they don't, the side
-/// cards stand at the ends and the middle's keys between them scroll under a fade before More, never squeezed
-/// (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle taking room
-/// for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
+/// room round its circle. Where every card fits they stand together, centred, the keys from their card's start; where
+/// they don't, the side cards stand at the ends and the middle's keys between them scroll under a fade before More,
+/// never squeezed (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle
+/// taking room for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
 /// (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's
 /// commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own
 /// room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other
 /// keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading as input stops
-/// going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the line are drawn
-/// quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
+/// going and comes back; the strip stays as it is. As the person watches, under the trackpad, each key but Actions is
+/// dimmed on its own and a tap on it asks for the tip, which stays live (``KeyRowWaitsForControl``). In Line the keys
+/// that act on the Mac and not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one
+/// at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -41,6 +42,7 @@ struct KeyRow<Strip: View>: View {
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: strip == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
+    .animation(Motion.strong(Motion.crossFade), value: state.watching)
   }
 
   // What the strip takes of the room above the row while it shows, the gap over it included.
@@ -63,8 +65,8 @@ struct KeyRow<Strip: View>: View {
   // taller than the room `above` the row leaves it under the window's bar. Its mode is told as it changes.
   private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
     cards(layout)
-      .disabled(!state.isEnabled)
-      .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+      .disabled(state.dimmed)
+      .opacity(state.dimmed ? ControlLayout.disabled : 1)
       .overlay(alignment: .top) {
         // On nothing as tall, so they stand above the row whatever their own height, and add none to the row's.
         Color.clear
@@ -89,8 +91,8 @@ struct KeyRow<Strip: View>: View {
                   .transition(panelMotion)
                 }
               }
-              .disabled(!state.isEnabled)
-              .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+              .disabled(state.dimmed)
+              .opacity(state.dimmed ? ControlLayout.disabled : 1)
               if let strip {
                 // Across the row's cards, edge to edge, centred as they are where they fit.
                 strip
@@ -253,6 +255,17 @@ extension KeyRow where Strip == EmptyView {
             .frame(width: 386)
         }
         .dynamicTypeSize(size)
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+
+  #Preview("An iPhone's row dimmed as the person watches, Actions live, and the tip after a tap on another key") {
+    VStack(spacing: Spacing.xxl) {
+      ForEach([false, true], id: \.self) { tapped in
+        KeyRow(state: SampleDevice.iPhone.samples { PreviewStates.keyRowWatching(tapped: tapped) }) { _ in }
+          .frame(width: 386)
       }
     }
     .padding(Spacing.l)

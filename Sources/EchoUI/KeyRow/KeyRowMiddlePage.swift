@@ -32,6 +32,7 @@ struct KeyRowMiddlePage: View {
             waiting: waiting,
             send: send
           )
+          .modifier(KeyRowWaitsForControl(state: state, key: cap.key, send: send))
           .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
         }
       }
@@ -107,6 +108,7 @@ struct KeyRowMiddlePage: View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
         KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, send: send)
+          .modifier(KeyRowWaitsForControl(state: state, key: cap.key, send: send))
           .modifier(KeyRowDot(shows: dotted && cap.key == keys.last))
           // The key reads once, where it stands in the middle.
           .accessibilityHidden(true)

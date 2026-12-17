@@ -47,7 +47,7 @@ struct WatchingBarTests {
     let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards)
     let row = PreviewStates.keyRow
     for width in [phone, pad] {
-      let drawnBar = try size(of: WatchingBar(bar: bar) {}, offered: width)
+      let drawnBar = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
       let drawnRow = try size(of: KeyRow(state: row) { _ in }, offered: width)
       #expect(drawnBar.height == drawnRow.height)
       #expect(drawnBar.height == KeyRowFit.height(key: KeyRowLayout.key))
@@ -58,7 +58,26 @@ struct WatchingBarTests {
   @Test("the bar keeps to its width however narrow, with the shortcut beside Take Control")
   func narrowKeepsItsButton() throws {
     let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", keys: "⌘ /", cards: cards)
-    #expect(try size(of: WatchingBar(bar: bar) {}, offered: 200).width <= 200)
+    #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: 200).width <= 200)
+  }
+
+  @Test("with Actions in it the bar keeps to its width and the row's height however narrow, reconnecting or not")
+  func actionsKeepsItsWidth() throws {
+    var bar = WatchingBarState(
+      note: "Your touches stay here",
+      take: "Take Control",
+      keys: "⌘ /",
+      cards: cards,
+      actions: "Actions"
+    )
+    for width in [200, phone] {
+      let live = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
+      #expect(live.width <= width)
+      #expect(live.height == KeyRowFit.height(key: KeyRowLayout.key))
+      bar.reconnecting = true
+      #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width) == live)
+      bar.reconnecting = false
+    }
   }
 
   // How big a view draws, offered a width; a view that draws nothing fails the test.
