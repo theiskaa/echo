@@ -733,6 +733,11 @@ final class StageInput {
       }
       trackpadRoomChanged()
     }
+    // A pause that stopped control and now won't give it back, as the person chose to watch meanwhile, stops it for
+    // good: what waited on its return is dropped, and the let go goes.
+    if !controlling, chrome?.controlReturns != true, visit?.owesLetGo == true, visit?.controlStopped() == true {
+      noted(.letGo(LetGo()))
+    }
     tellHold()
     // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.
     if !taking, wasTaking {

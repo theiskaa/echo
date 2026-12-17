@@ -202,6 +202,11 @@ package final class VisitInput {
     return false
   }
 
+  /// Whether a let go waits for transfers on their way (``hold(_:)``, ``controlStopped(returns:)``).
+  package var owesLetGo: Bool {
+    owed != nil
+  }
+
   // Whether transfers of pastes are on their way, none of them dropped, with no ⌘V being read.
   private var pastesOnTheirWay: Bool {
     queue.isEmpty && copies.keys.contains { !dropped.contains($0) }

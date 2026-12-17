@@ -207,8 +207,15 @@ final class StagePasteOrderTests {
     board.copy(picture: Data([1, 2, 3]))
     stage.pane.input.paste()
     await mac.took(1)
-    clock.advance(by: .milliseconds(1_250))
-    await eventually { !stage.pane.input.controlling }
+    let stops = Told<Bool>()
+    stage.pane.input.follow(for: stops, StageFollower(controlChanged: { stops.record($0) }))
+    // The link says nothing past a second, again if its watch wasn't waiting on the clock yet, well short of the link
+    // being given up: control pauses, and comes back once a probe is answered.
+    for _ in 0..<3 where !stops.all.contains(false) {
+      clock.advance(by: .milliseconds(1_250))
+      await settle(turns: 20_000)
+    }
+    #expect(stops.all.contains(false))
     try await mac.land(mac.taken[0])
     await eventually { mac.pasted.all.count == 1 }
     await settle()
