@@ -23,11 +23,14 @@
       action: .takeControl
     )
 
-    /// The keys row dimmed as the person watches Studio, under the trackpad: Actions live, every other key waiting.
+    /// The keys row as the person watches Studio, under the trackpad: Actions live, every other key quiet, waiting for
+    /// control.
     static var keyRowWatching: KeyRowState {
       var row = keyRow
-      row.isEnabled = false
-      row.watching = "Take control to use"
+      for index in row.caps.indices where row.caps[index].key != .palette {
+        row.caps[index].quiet = true
+        row.caps[index].hint = "Take control to use"
+      }
       return row
     }
 

@@ -220,6 +220,17 @@ struct KeyRowCapPresenterTests {
     #expect(!line.middle.isEmpty)
   }
 
+  @Test("as the person watches every key but Actions is quiet and says to take control, and the row takes touches")
+  func quietKeysWhileWatching() {
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, watching: "Take control to use", here: .iPhone)
+    #expect(row.isEnabled)
+    #expect(row.right.contains(.palette))
+    for cap in row.caps {
+      #expect(cap.quiet == (cap.key != .palette))
+      #expect((cap.hint == "Take control to use") == (cap.key != .palette))
+    }
+  }
+
   @Test("⌘ offers VoiceOver no Show Commands and no hold hint while every command is turned off")
   func noShowCommandsWithoutCommands() throws {
     let shown = KeyRowDisplay()

@@ -23,7 +23,6 @@ struct KeyRowFixedKey: View {
   var body: some View {
     if let cap = state.cap(for: key) {
       face(cap)
-        .modifier(KeyRowWaitsForControl(state: state, key: key, send: send))
         .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .modifier(KeyRowDot(shows: key == .more && state.marksMore))

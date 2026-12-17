@@ -8,10 +8,11 @@ import Testing
 @testable import EchoMobile
 
 /// Files another app drags over the stage's picture and lets go there, through a whole visit to a Mac played on the
-/// other end of a link in memory: taken only while the person controls the Mac, as on a Mac.
+/// other end of a link in memory: taken while the person controls the Mac, and, let go while they watch it, once Echo
+/// took control for them.
 extension StageFilesTests {
   @Test(
-    "files dragged over a picture only watched light no edge, say to take control, and a drop there copies nothing",
+    "files dragged over a picture watched light its edge, say letting go takes control, and let go there take it",
     .enabled(if: Frame.pictureDecodes)
   )
   func dropWhileWatching() async throws {
@@ -20,14 +21,15 @@ extension StageFilesTests {
     let stage = try await controlled(on: link, by: host)
     stage.visit.send(.watch)
     await eventually { !stage.pane.input.controlling }
-    #expect(!stage.pane.events.dragging(true))
-    #expect(stage.visit.shown?.chrome.dropping == false)
-    #expect(stage.visit.shown?.chrome.note == ViewerWords.takeControlToDrop)
+    #expect(stage.pane.events.dragging(true))
+    #expect(stage.visit.shown?.chrome.dropping == true)
+    #expect(stage.visit.shown?.chrome.note == ViewerWords.dropToTake("Studio"))
     let copies = Recorder<ItemChoice>()
     stage.pane.events.dropped(10, 20, [.written("report", copies: copies)])
-    #expect(copies.all.isEmpty)
-    #expect(stage.visit.shown?.chrome.note == nil)
-    #expect(stage.visit.shown?.chrome.transfer == nil)
+    #expect(stage.visit.shown?.chrome.chosen == .controlling)
+    #expect(stage.visit.shown?.takenFor == .files)
+    await eventually { !copies.all.isEmpty }
+    #expect(!copies.all.isEmpty)
     stage.visit.disconnect()
   }
 

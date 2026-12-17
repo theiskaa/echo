@@ -25,8 +25,8 @@ public struct KeyRowCap: Equatable, Sendable {
   /// On ⌘, which shows the Mac's commands when held: the name of its action that shows them, "Show Commands", and
   /// its finger is told as it moves; nil on any other key.
   public var commands: String?
-  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line. It still
-  /// presses.
+  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line, or one that
+  /// waits for control as the person watches. It still presses.
   public var quiet: Bool
 
   /// Creates a key.

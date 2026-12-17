@@ -44,7 +44,6 @@ struct KeyRowMiddle<Fixed: View>: View {
         .frame(width: (CGFloat(room.whole) + room.cut) * room.cell)
       ForEach(state.caps(layout.pinnedShortcuts), id: \.key) { cap in
         KeyRowKeyFace(cap: cap, width: room.cell, height: layout.key, send: send)
-          .modifier(KeyRowWaitsForControl(state: state, key: cap.key, send: send))
           .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
       }
     }

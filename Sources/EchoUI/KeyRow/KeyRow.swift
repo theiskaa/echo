@@ -12,9 +12,8 @@ import SwiftUI
 /// commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own
 /// room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other
 /// keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading as input stops
-/// going and comes back; the strip stays as it is. As the person watches, under the trackpad, each key but Actions is
-/// dimmed on its own and a tap on it asks for the tip, which stays live (``KeyRowWaitsForControl``). In Line the keys
-/// that act on the Mac and not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one
+/// going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the line, and as the
+/// person watches every key but Actions, are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one
 /// at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
@@ -42,7 +41,6 @@ struct KeyRow<Strip: View>: View {
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: strip == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
-    .animation(Motion.strong(Motion.crossFade), value: state.watching)
   }
 
   // What the strip takes of the room above the row while it shows, the gap over it included.
@@ -65,8 +63,8 @@ struct KeyRow<Strip: View>: View {
   // taller than the room `above` the row leaves it under the window's bar. Its mode is told as it changes.
   private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
     cards(layout)
-      .disabled(state.dimmed)
-      .opacity(state.dimmed ? ControlLayout.disabled : 1)
+      .disabled(!state.isEnabled)
+      .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
       .overlay(alignment: .top) {
         // On nothing as tall, so they stand above the row whatever their own height, and add none to the row's.
         Color.clear
@@ -91,8 +89,8 @@ struct KeyRow<Strip: View>: View {
                   .transition(panelMotion)
                 }
               }
-              .disabled(state.dimmed)
-              .opacity(state.dimmed ? ControlLayout.disabled : 1)
+              .disabled(!state.isEnabled)
+              .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
                 // Across the row's cards, edge to edge, centred as they are where they fit.
                 strip

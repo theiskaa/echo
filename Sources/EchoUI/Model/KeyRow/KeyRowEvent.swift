@@ -44,8 +44,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   case openSystemSettings
   /// The button of the tip when Paste sent nothing: a plain ⌘V pastes what the Mac's own clipboard holds.
   case pasteMacCopy
-  /// A key of the row dimmed as the person watches was tapped, or chosen with VoiceOver: nothing goes, and the tip says
-  /// how its keys go.
+  /// A key of the row was tapped, or chosen with VoiceOver, as the person watches: nothing goes, and the tip says how
+  /// its keys go.
   case watchingPress(KeyRowKey)
   /// The watching tip's Take Control.
   case takeControl

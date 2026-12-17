@@ -25,6 +25,7 @@ struct ArrowJoystickFace: View {
   var body: some View {
     KeyRowGlyph(face: cap.face)
       .foregroundStyle(held || lit != nil ? Color.accentColor : Color.primary)
+      .opacity(cap.quiet ? KeyRowLayout.quiet : 1)
       .frame(width: width, height: height)
       .background {
         Circle()
@@ -49,6 +50,7 @@ struct ArrowJoystickFace: View {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
+      .accessibilityHint(cap.hint ?? "")
       .accessibilityAddTraits(.isButton)
       .accessibilityActions {
         ForEach(cap.parts, id: \.key) { arrow in
