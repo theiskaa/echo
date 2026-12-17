@@ -148,17 +148,19 @@ struct Arrivals {
       try? await stream.send(.refuse(.gone))
       return
     }
-    let kept = await goOn(with: held, resume, on: stream)
+    let kept = await goOn(with: held, resume, on: stream, before: line)
     await keeper.end(ticket, keeping: kept.map { ($0, resume.offer) })
   }
 
   // A held drop: its last word said again, or what arrived of it gone on with, judged again as an offer is, with only
   // what is still to come needing room. A refusal a resume can't carry, as for a folder that can't be used, says gone,
-  // which is then true. A cancel told this way still reads back what arrived before it reads the cancel.
+  // which is then true. Reading back what arrived gives way to a cancel told this way, and to the next opening on the
+  // line, which then finds what arrived held as it was.
   private func goOn(
     with held: HeldDrop,
     _ resume: FileResume,
-    on stream: SideStream<FileMessage>
+    on stream: SideStream<FileMessage>,
+    before line: OpeningLine<(SideStream<FileMessage>, Opening)>
   ) async -> HeldDrop? {
     let offer = resume.offer
     switch held {
@@ -191,7 +193,12 @@ struct Arrivals {
       }
       let (item, offset) = partial.held
       Log.files.notice("A transfer resumed at item \(item, privacy: .public), \(offset, privacy: .public) bytes in")
-      let received = await FileReceiving.resume(partial.moved(to: adopted.store), on: stream, elapsed: elapsed)
+      let received = await FileReceiving.resume(
+        partial.moved(to: adopted.store),
+        on: stream,
+        until: { await line.another() },
+        elapsed: elapsed
+      )
       return await land(received, in: adopted.folder, point: point, spot: spot, on: stream)
     }
   }

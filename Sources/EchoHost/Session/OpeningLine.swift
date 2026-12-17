@@ -53,8 +53,8 @@ actor OpeningLine<Item: Sendable> {
     return value
   }
 
-  // Returns once another opening waits, none can come, or the task is cancelled.
-  private func another() async {
+  /// Returns once another opening waits, none can come, or the task is cancelled.
+  func another() async {
     while items.isEmpty, !ended, !Task.isCancelled {
       await change()
     }
