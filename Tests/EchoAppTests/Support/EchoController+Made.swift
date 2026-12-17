@@ -28,14 +28,17 @@ extension EchoController {
     )
   }
 
-  /// Echo with a key and the paired Macs `store` keeps, over `preferences`.
+  /// Echo with a key and the paired Macs `store` keeps, over `preferences`, its service run and stopped by `serving`
+  /// and its waits `pause`'s when given.
   static func keyed(
     _ store: PairedMacsStore,
     preferences: Preferences,
-    keyMoved: Bool = false
+    keyMoved: Bool = false,
+    serving: Serving = .live,
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> EchoController {
     let thisMac = ThisMac(name: "home", identity: Identity.sample("home"), store: store, keyMoved: keyMoved)
-    return make(thisMac: .success(thisMac), preferences: preferences)
+    return make(thisMac: .success(thisMac), preferences: preferences, serving: serving, pause: pause)
   }
 
   private static func make(
@@ -43,6 +46,7 @@ extension EchoController {
     preferences: Preferences,
     now: @escaping () -> Date = { .now },
     elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    serving: Serving = .live,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
     handingOver: Bool = false
   ) -> EchoController {
@@ -68,6 +72,7 @@ extension EchoController {
       ),
       now: now,
       elapsed: elapsed,
+      serving: serving,
       pause: pause,
       handingOver: handingOver
     )

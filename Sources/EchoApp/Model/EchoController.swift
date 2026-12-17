@@ -93,6 +93,8 @@ final class EchoController {
   @ObservationIgnored private(set) var service: HostService?
   // The task the service runs in, which turning sharing off cancels.
   @ObservationIgnored private var sharingTask: Task<Void, Never>?
+  /// How the service runs and stops.
+  @ObservationIgnored let serving: Serving
   /// Waits; the clock's sleep outside tests.
   @ObservationIgnored let pause: @Sendable (Duration) async throws -> Void
   // Sharing that couldn't listen is started again later while the person's choice is on: how many times so far, and
@@ -120,6 +122,7 @@ final class EchoController {
   ///     those kept past their time.
   ///   - now: The time now; the real clock unless given.
   ///   - elapsed: The time gone by, on a clock that never jumps; the continuous clock unless given.
+  ///   - serving: How the service runs and stops; its own unless given.
   ///   - pause: Waits; the clock's sleep unless given.
   ///   - handingOver: Whether this copy was opened by an update to take over from the copy it replaces, so its switch,
   ///     its Macs and its visits stay shut until ``takeOver()``.
@@ -133,12 +136,14 @@ final class EchoController {
     folders: DropFolders,
     now: @escaping () -> Date = { .now },
     elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    serving: Serving = .live,
     pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     handingOver: Bool = false
   ) {
     self.folders = folders
     self.now = now
     self.elapsed = elapsed
+    self.serving = serving
     self.pause = pause
     shareWanted = preferences.shareThisMac
     HostService.clearArrivals(folders.arrivals, kept: folders.kept)
@@ -294,6 +299,7 @@ final class EchoController {
     }
     let previous = sharingTask
     let held = closedForUpdate
+    let run = serving.run
     self.service = service
     sharing = true
     // Unstructured: sharing lasts until the person turns it off, which cancels it. It starts listening only once the
@@ -306,7 +312,7 @@ final class EchoController {
       await withDiscardingTaskGroup { group in
         group.addTask {
           do throws(LinkError) {
-            try await service.run()
+            try await run(service)
           } catch {
             report.yield(HostState())
             report.finish()
@@ -397,11 +403,14 @@ final class EchoController {
   func stopSharing() {
     let task = sharingTask
     let stopping = service
+    let stop = serving.stop
     stopsUnderway += 1
     // Unstructured: turning sharing off returns at once; the service winds down behind it, and the guard holds until
     // it has.
     Task {
-      await stopping?.stop()
+      if let stopping {
+        await stop(stopping)
+      }
       task?.cancel()
       stopsUnderway -= 1
     }
