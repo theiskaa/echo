@@ -56,7 +56,7 @@ struct CommandPalette: View {
       list
         .safeAreaInset(edge: .top, spacing: .zero) {
           field
-            .padding(.horizontal, Spacing.l)
+            .padding(.horizontal, PaletteLayout.sheetMargin)
             .padding(.vertical, Spacing.s)
         }
         .navigationTitle(state.title)
@@ -182,6 +182,7 @@ struct CommandPalette: View {
       #if os(iOS)
         list.listStyle(.insetGrouped)
           .scrollContentBackground(.hidden)
+          .contentMargins(.horizontal, PaletteLayout.sheetMargin, for: .scrollContent)
           .contentMargins(.top, state.sections.first?.title == nil ? Spacing.s : .zero, for: .scrollContent)
       #else
         list
@@ -194,17 +195,19 @@ struct CommandPalette: View {
     }
   }
 
-  // Inside a row: All Keys' in a sheet; on the card, the field's edge, so the symbols stand under its glyph and the
-  // keys end under its clear button.
-  private var rowInsets: EdgeInsets? {
-    place == .card
-      ? EdgeInsets(
-        top: PaletteLayout.cardRowPadding,
-        leading: PaletteLayout.cardInset,
-        bottom: PaletteLayout.cardRowPadding,
-        trailing: PaletteLayout.cardInset
-      )
-      : nil
+  // Inside a row, the field's edges, so the symbols stand under its glyph, the names start where what is typed does,
+  // and the keys end under its clear button: on the card from the card's sides, in a sheet from the group's.
+  private var rowInsets: EdgeInsets {
+    EdgeInsets(
+      top: PaletteLayout.cardRowPadding,
+      leading: rowInset,
+      bottom: PaletteLayout.cardRowPadding,
+      trailing: rowInset
+    )
+  }
+
+  private var rowInset: CGFloat {
+    place == .card ? PaletteLayout.cardInset : PaletteLayout.sheetInset
   }
 
   // A row's words at least: on the card, so a row of one line stands a finger's height with its padding; in a sheet,
@@ -287,15 +290,8 @@ struct CommandPalette: View {
 
   // The search field: the glyph, what was typed over "Search Actions", and a button that empties it.
   private var field: some View {
-    HStack(spacing: fieldGap) {
-      if place == .card {
-        PaletteSymbol(name: Self.searchSymbol, style: Palette.secondaryLabel, font: Typography.paletteField)
-      } else {
-        Image(systemName: Self.searchSymbol)
-          .font(Typography.body)
-          .foregroundStyle(Palette.secondaryLabel)
-          .accessibilityHidden(true)
-      }
+    HStack(spacing: PaletteLayout.rowGap) {
+      PaletteSymbol(name: Self.searchSymbol, style: Palette.secondaryLabel, font: fieldFont)
       TextField(state.prompt, text: Binding(get: { state.query }, set: { send(.query($0)) }))
         .textFieldStyle(.plain)
         .font(fieldFont)
@@ -326,18 +322,15 @@ struct CommandPalette: View {
     .background(fieldGround, in: Capsule())
   }
 
-  // The field in its container: in a sheet a capsule, as a search bar; on the card flush with it, its words larger,
-  // its glyph in the rows' symbols' column, the gap after it the rows' own.
+  // The field in its container, its glyph in the rows' symbols' column and the gap after it the rows' own, so what is
+  // typed starts where the names do: in a sheet a capsule as wide as the groups, as a search bar, the column as far in
+  // as in a row; on the card flush with it, its words larger.
   private var fieldFont: Font {
     place == .card ? Typography.paletteField : Typography.body
   }
 
-  private var fieldGap: CGFloat {
-    place == .card ? PaletteLayout.rowGap : Spacing.s
-  }
-
   private var fieldInset: CGFloat {
-    place == .card ? .zero : PaletteLayout.fieldInset
+    place == .card ? .zero : PaletteLayout.sheetInset
   }
 
   private var fieldHeight: CGFloat {

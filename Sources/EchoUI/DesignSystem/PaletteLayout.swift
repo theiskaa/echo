@@ -43,9 +43,13 @@ enum PaletteLayout {
   static let headerInset = cardInset + Spacing.s
   /// Above the first row and under the last on the card, so the highlight never touches the lines around the list.
   static let listMargin = Spacing.xs
-  /// The search field's height in a sheet, and inside its capsule's ends.
+  /// The search field's height in a sheet.
   static let fieldHeight: CGFloat = 40
-  static let fieldInset = Spacing.m
+  /// Between a sheet's sides and its groups, and its search field, which is as wide as they are.
+  static let sheetMargin = Spacing.l
+  /// Inside a sheet's group and its search field, before the symbols' column and after the keys and the clear button,
+  /// so the field's glyph and words stand over the rows' symbols and names.
+  static let sheetInset = Spacing.l
   /// The card's search field's height, flush along the card's top as Spotlight's.
   static let cardFieldHeight: CGFloat = 52
   /// Above and under the hints at the card's foot.
