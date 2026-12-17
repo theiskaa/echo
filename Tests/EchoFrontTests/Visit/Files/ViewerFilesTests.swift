@@ -195,6 +195,10 @@ struct ViewerFilesTests {
     #expect(ended(.dropped, as: .dropped).detail == ViewerWords.updateToKeep("work"))
     #expect(ended(.onClipboard, as: .pastedFiles).detail == ViewerWords.updateToKeep("work"))
     #expect(ended(.dropped, as: .dropped, asked: false).detail == nil)
+    #expect(ended(.shown, as: .kept).detail == ViewerWords.keptShown)
+    let fellBack = ViewerWords.keepShown("report 2.pdf", count: 1) + " " + ViewerWords.updateToKeep("work")
+    #expect(ended(.shown, as: .dropped).detail == fellBack)
+    #expect(ended(.shown, as: .dropped, asked: false).detail == ViewerWords.keepShown("report 2.pdf", count: 1))
   }
 
   @Test("an end that isn't a landing says why, in the other Mac's words where it refused")

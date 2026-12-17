@@ -65,6 +65,14 @@ extension ViewerWords {
       )
   }
 
+  static let keptShown = String(
+    localized: "What Finder shows couldn't be saved in Downloads/Echo. Move it to keep it: it goes in a week.",
+    comment: """
+      Viewer: of the items sent to be kept, those shown in Finder on the other Mac couldn't be saved in Downloads/Echo \
+      and are removed from Echo's folder after a week; any others were saved
+      """
+  )
+
   static func updateToKeep(_ name: String) -> String {
     String(
       localized: "To save sent files in Downloads/Echo, update Echo on \(name).",
