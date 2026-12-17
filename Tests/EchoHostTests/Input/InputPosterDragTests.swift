@@ -143,8 +143,9 @@ final class InputPosterDragTests {
   private func makePoster() throws -> InputPoster {
     let exits = exits
     let name = pasteboard.name
+    let clipboard = Clipboard(pasteboard) { .ask }
     let poster = InputPoster(
-      clipboard: Clipboard(pasteboard) { .ask },
+      writingText: { text, goes in await clipboard.write(text, while: goes) },
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },

@@ -142,8 +142,9 @@ final class InputPosterBoundsTests {
   private func makePoster(dropping outcome: DropOutcome = .refused) throws -> InputPoster {
     let events = events
     let screen = screen
+    let clipboard = Clipboard(pasteboard) { .ask }
     let poster = InputPoster(
-      clipboard: Clipboard(pasteboard) { .ask },
+      writingText: { text, goes in await clipboard.write(text, while: goes) },
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },

@@ -157,8 +157,9 @@ final class InputPosterPlaceTests {
 
   private func makePoster() throws -> InputPoster {
     let events = events
+    let clipboard = Clipboard(pasteboard) { .ask }
     let poster = InputPoster(
-      clipboard: Clipboard(pasteboard) { .ask },
+      writingText: { text, goes in await clipboard.write(text, while: goes) },
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },

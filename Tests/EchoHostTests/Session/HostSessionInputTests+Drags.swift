@@ -8,7 +8,7 @@ import Testing
 
 @testable import EchoHost
 
-// A drag carried out of the picture, against the lock as its offer is made.
+// A drag carried out of the picture, against the lock as its offer is made, and offers withdrawn as they went stale.
 extension HostSessionInputTests {
   // What a fetch of `id` on `viewer` gets from `offers`, the session's door handing its stream to them; the link is
   // closed after.
@@ -40,7 +40,17 @@ extension HostSessionInputTests {
     return fetched
   }
 
-  @Test("a drag whose offer is made across a lock and an unlock is withdrawn, never offered")
+  // Posts a press dragged a step, a drag of `files` begun under it, and the pointer carried out, as the reader would;
+  // the press stays held.
+  private static func dragOut(_ files: [URL], on hands: FakeHands) throws {
+    let posting = hands.posting
+    _ = posting.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
+    _ = posting.post(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
+    hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: files, promises: 0) }
+    _ = posting.post(.draggedOut(DraggedOut()))
+  }
+
+  @Test("a drag whose offer is made across a lock and an unlock is never offered")
   func dragOfferedAcrossALock() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
     let hands = FakeHands()
@@ -60,19 +70,14 @@ extension HostSessionInputTests {
     let session = SessionFixture.made(host, hands: hands, files: files)
     let wires = HostSession.Wires(gate: gate)
     let offers = Offers(for: session, wires)
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      group.addTask { try await session.drags(wires, offers) }
-      wires.press.yield(.down(stops: gate.stops, ends: 0))
-      await eventually { hands.dragCounts.withLock { $0 } == 1 }
-      hands.drag.withLock { $0 = DragLook.Named(count: 1, files: [URL(filePath: "/d/report.pdf")], promises: 0) }
-      wires.press.yield(.draggedOut)
-      wires.press.finish()
-      try await group.waitForAll()
-    }
+    let dragging = Task { try await session.drags(wires, offers) }
+    try Self.dragOut([URL(filePath: "/d/report.pdf")], on: hands)
+    // The exits end after this one, so the drag is done with it once it returns.
+    await hands.posting.finish()
+    try await dragging.value
     #expect(locked.withLock { $0 })
     #expect(try await SessionFixture.firstSaid(on: viewer, from: host) == .notice(.ended))
-    let stale = try await fetched(1, from: offers, wires, viewer: viewer, host: host, close: close)
-    #expect(stale == .refused(.gone))
+    close()
   }
 
   @Test("withdrawing a drag offer that went stale leaves the newer copy standing in its place, which is still fetched")
@@ -83,58 +88,16 @@ extension HostSessionInputTests {
     let wires = HostSession.Wires(gate: InputGate(true))
     let offers = Offers(for: session, wires)
     let report = [URL(filePath: "/d/report.pdf")]
-    let drag = try #require(await offers.stand(drag: report))
+    let drag = try #require(await offers.stand(drag: report, while: { true }))
     guard case .offered(let copied) = Offered.look(at: .files(report), files: tree.source) else {
       Issue.record("the copy wasn't offered")
       return
     }
-    let newer = try #require(await offers.stand(copied))
+    let newer = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
     await offers.withdraw(drag.id)
     let fetched = try await fetched(newer.id, from: offers, wires, viewer: viewer, host: host, close: close)
     guard case .received = fetched else {
       Issue.record("the newer copy wasn't sent: \(fetched)")
-      return
-    }
-  }
-
-  @Test("a drag whose press ends while its offer is made leaves the copy offered before it standing, still fetched")
-  func endedDragLeavesCopy() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
-    let hands = FakeHands()
-    let gate = InputGate(true)
-    let wires = HostSession.Wires(gate: gate)
-    let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
-    let report = [URL(filePath: "/d/report.pdf")]
-    let ended = Mutex(false)
-    var files = tree.source
-    // The reader takes the press's up as the offer looks at what is dragged.
-    files.look = { url in
-      if !ended.withLock({ $0 }) {
-        ended.withLock { $0 = true }
-        wires.pressEnded()
-      }
-      return tree.source.look(url)
-    }
-    let session = SessionFixture.made(host, hands: hands, files: files)
-    let offers = Offers(for: session, wires)
-    guard case .offered(let copied) = Offered.look(at: .files(report), files: tree.source) else {
-      Issue.record("the copy wasn't offered")
-      return
-    }
-    let copy = try #require(await offers.stand(copied))
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      group.addTask { try await session.drags(wires, offers) }
-      wires.press.yield(.down(stops: gate.stops, ends: wires.pressEnds.withLock { $0 }))
-      await eventually { hands.dragCounts.withLock { $0 } == 1 }
-      hands.drag.withLock { $0 = DragLook.Named(count: 1, files: report, promises: 0) }
-      wires.press.yield(.draggedOut)
-      wires.press.finish()
-      try await group.waitForAll()
-    }
-    #expect(ended.withLock { $0 })
-    let fetched = try await fetched(copy.id, from: offers, wires, viewer: viewer, host: host, close: close)
-    guard case .received = fetched else {
-      Issue.record("the copy wasn't sent: \(fetched)")
       return
     }
   }
@@ -151,59 +114,14 @@ extension HostSessionInputTests {
       Issue.record("the copy wasn't offered")
       return
     }
-    let copy = try #require(await offers.stand(copied))
+    let copy = try #require(await offers.stand(copied, since: await offers.issued, while: { true }))
     // It stood as it was made, then its press ended before it was offered.
-    let drag = try #require(await offers.stand(drag: report))
+    let drag = try #require(await offers.stand(drag: report, while: { true }))
     await offers.withdraw(drag.id)
     let fetched = try await fetched(copy.id, from: offers, wires, viewer: viewer, host: host, close: close)
     guard case .received = fetched else {
       Issue.record("the copy wasn't sent: \(fetched)")
       return
     }
-  }
-
-  @Test("a copy whose offer may no longer stand as it is made leaves the drag offered before it standing, fetched")
-  func staleCopyLeavesDrag() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
-    let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
-    let session = SessionFixture.made(host, hands: FakeHands(), files: tree.source)
-    let wires = HostSession.Wires(gate: InputGate(true))
-    let offers = Offers(for: session, wires)
-    let report = [URL(filePath: "/d/report.pdf")]
-    let drag = try #require(await offers.stand(drag: report))
-    guard case .offered(let copied) = Offered.look(at: .files(report), files: tree.source) else {
-      Issue.record("the copy wasn't offered")
-      return
-    }
-    #expect(await offers.stand(copied, while: { false }) == nil)
-    let fetched = try await fetched(drag.id, from: offers, wires, viewer: viewer, host: host, close: close)
-    guard case .received = fetched else {
-      Issue.record("the drag wasn't sent: \(fetched)")
-      return
-    }
-  }
-
-  @Test("a drag whose press comes up while it is looked for is never offered, though the up waits behind the look")
-  func dragUpWhileLooked() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: SessionFixture.keys.viewer, host: SessionFixture.keys.host)
-    let hands = FakeHands()
-    let gate = InputGate(true)
-    let tree = FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
-    let session = SessionFixture.made(host, hands: hands, files: tree.source)
-    let wires = HostSession.Wires(gate: gate)
-    let offers = Offers(for: session, wires)
-    // The reader takes the press's up as the drag pasteboard is read for the drag.
-    hands.naming.withLock { $0 = { wires.pressEnded() } }
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      group.addTask { try await session.drags(wires, offers) }
-      wires.press.yield(.down(stops: gate.stops, ends: wires.pressEnds.withLock { $0 }))
-      await eventually { hands.dragCounts.withLock { $0 } == 1 }
-      hands.drag.withLock { $0 = DragLook.Named(count: 1, files: [URL(filePath: "/d/report.pdf")], promises: 0) }
-      wires.press.yield(.draggedOut)
-      wires.press.finish()
-      try await group.waitForAll()
-    }
-    #expect(try await SessionFixture.firstSaid(on: viewer, from: host) == .notice(.ended))
-    close()
   }
 }

@@ -98,8 +98,7 @@ actor Offers {
 
   /// Makes a drag the offer standing, in place of any before it: each item by the name and the kind its walk will
   /// send it as, a folder for anything that walks as one, an app or a package among them, as a link at the top is
-  /// followed. Only while `stands` says so, asked here once it is made, just before it replaces what stands: making it
-  /// may be slow, and one that can't stand leaves whatever stands as it is.
+  /// followed.
   ///
   /// Only while the drag still goes, asked as it takes the place: one that no longer goes, as its press was let go of,
   /// leaves what stands as it is.
