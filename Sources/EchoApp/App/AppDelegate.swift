@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var guide: GuideController?
   private var mainController: MainController?
   private var main: MainWindow?
+  private var palette: PaletteController?
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let container, !container.updates.handedOff else {
@@ -179,15 +180,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.main?.toggleFullScreen(nil)
     }
     mainController = controller
-    NSApplication.shared.mainMenu = MainMenu.make(
-      MainMenuActions(
-        main: controller,
-        settings: settings,
-        mainIsKey: { [weak self] in self?.main?.isKeyWindow == true },
-        checkUpdates: checkUpdates,
-        showWindow: { [weak self] in self?.presentMain() }
-      )
+    var actions = MainMenuActions(
+      main: controller,
+      settings: settings,
+      mainIsKey: { [weak self] in self?.main?.isKeyWindow == true },
+      checkUpdates: checkUpdates,
+      showWindow: { [weak self] in self?.presentMain() }
     )
+    let palette = PaletteController(
+      echo: echo,
+      preferences: container.preferences,
+      actions: actions,
+      showDisplay: { controller.send(.viewer(.showDisplay($0))) },
+      host: { [weak self] in self?.main }
+    )
+    self.palette = palette
+    actions.palette = palette.toggle
+    actions.paletteApplies = { palette.applies }
+    actions.paletteChord = { palette.chord }
+    container.pane.openPalette = palette.toggle
+    NSApplication.shared.mainMenu = MainMenu.make(actions)
     #if DEBUG
       NSApplication.shared.mainMenu?.addItem(DebugMenu.make { echo.viewer?.holdLink(for: $0) })
     #endif

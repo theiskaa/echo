@@ -8,7 +8,7 @@ import EchoWire
 /// While on, every key goes to the shared Mac, the ones macOS would take for itself too (⌘Tab, ⌘Space, Mission
 /// Control): an event tap catches keys before macOS acts on them, and symbolic hot key mode pauses macOS's own
 /// shortcuts. Both need Accessibility on this Mac. The control shortcut stays this Mac's: it takes control or gives it
-/// back.
+/// back. So does ⌃⌘K, which opens the command palette, while ⌘K goes to the shared Mac.
 ///
 /// It can also catch the control shortcut alone, while watching, so another app's shortcut on the same keys can't take
 /// it first and leave control one-way; every other key goes on as usual.
@@ -25,6 +25,8 @@ final class KeyCapture {
     case send(Key, isPaste: Bool)
     /// Take control or give it back.
     case toggle
+    /// Open the command palette.
+    case palette
     /// Drop it.
     case swallow
     /// Drop a key's up whose down never went, as the control shortcut's.
@@ -41,6 +43,7 @@ final class KeyCapture {
   private let shortcut: () -> ControlShortcut
   private let onKey: (Key, _ isPaste: Bool) -> Void
   private let onToggle: () -> Void
+  private let onPalette: () -> Void
   private let onLift: (UInt16) -> Void
   private let onForeign: (Key) -> Void
   private let onResume: () -> Void
@@ -59,6 +62,7 @@ final class KeyCapture {
   ///   - shortcut: The control shortcut as the person has it now.
   ///   - onKey: Receives each key, and whether it is the ⌘V that pastes.
   ///   - onToggle: Called for the control shortcut, to take control or give it back.
+  ///   - onPalette: Called for ⌃⌘K while every key is caught, to open the command palette.
   ///   - onLift: Called for a key's up that is dropped, as its down never went, so nothing repeats it.
   ///   - onForeign: Receives a key's up or a modifier's change meant for another app's panel.
   ///   - onResume: Called as the tap macOS turned off is turned back on, as keys went to this Mac meanwhile.
@@ -67,6 +71,7 @@ final class KeyCapture {
     shortcut: @escaping () -> ControlShortcut,
     onKey: @escaping (Key, _ isPaste: Bool) -> Void,
     onToggle: @escaping () -> Void,
+    onPalette: @escaping () -> Void = {},
     onLift: @escaping (UInt16) -> Void = { _ in },
     onForeign: @escaping (Key) -> Void = { _ in },
     onResume: @escaping () -> Void = {}
@@ -75,6 +80,7 @@ final class KeyCapture {
     self.shortcut = shortcut
     self.onKey = onKey
     self.onToggle = onToggle
+    self.onPalette = onPalette
     self.onLift = onLift
     self.onForeign = onForeign
     self.onResume = onResume
@@ -164,6 +170,10 @@ final class KeyCapture {
             // Unstructured: the switch runs once the tap has returned, as it changes what the tap catches.
             Task { @MainActor in capture.onToggle() }
             return nil
+          case .palette:
+            // Unstructured: the palette opens once the tap has returned, as its window taking the keys stops the tap.
+            Task { @MainActor in capture.onPalette() }
+            return nil
           case .swallow:
             return nil
           case .lift(let code):
@@ -223,7 +233,8 @@ final class KeyCapture {
   ///   - everything: Whether every key is caught, or the control shortcut alone.
   ///   - shortcut: The control shortcut.
   ///   - press: The shortcut's key, from its press here to its key up, kept from one event to the next.
-  /// - Returns: Whether to pass it to this Mac, send it to the shared Mac, take or give back control, or swallow it.
+  /// - Returns: Whether to pass it to this Mac, send it to the shared Mac, take or give back control, open the palette,
+  ///   or swallow it.
   nonisolated static func decide(
     _ type: CGEventType,
     _ event: CGEvent,
@@ -264,7 +275,7 @@ final class KeyCapture {
     // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as
     // itself stays itself: modifiers pressed after it never make its repeats or its up the shortcut's. A fresh press
     // of its key alone is that key's own.
-    // Only a key down is ever a repeat, read once. Only the shortcut's key is matched against it.
+    // Only a key down is ever a repeat, read once. Only the shortcut's key and ⌃⌘K's are matched against it.
     let down = type == .keyDown
     let repeated = down && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
     if type != .flagsChanged {
@@ -272,6 +283,13 @@ final class KeyCapture {
         press.pressed(code, isRepeat: repeated)
       {
         return .toggle
+      }
+      // ⌃⌘K is told as the shortcut is, only while every key is caught: otherwise the picture or the menu answers it.
+      let palette = PaletteShortcut.controlling
+      if everything, down, code == palette.keyCode, palette.matches(code, InputMapping.modifiers(flags)),
+        press.pressed(code, isRepeat: repeated)
+      {
+        return .palette
       }
       if !press.sends(code, down: down, isRepeat: repeated) {
         return down ? .swallow : .lift(code)

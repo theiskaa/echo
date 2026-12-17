@@ -37,4 +37,10 @@ struct MainMenuActions {
   var spotlight: () -> Void
   /// "Disconnect", or "Cancel" before the Mac let this one in.
   var leaveTitle: () -> String?
+  /// Opens the command palette over the main window, or closes it.
+  var palette: () -> Void = {}
+  /// Whether the palette's item applies now: while the main window is key or the palette is open.
+  var paletteApplies: () -> Bool = { false }
+  /// The palette's key now: ⌘K, or ⌃⌘K while the keys go to the other Mac.
+  var paletteChord: @MainActor () -> MenuChord = { PaletteShortcut.menu }
 }

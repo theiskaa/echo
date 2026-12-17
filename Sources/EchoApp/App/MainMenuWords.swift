@@ -16,4 +16,8 @@ enum MainMenuWords {
   static let zoom = String(localized: "Zoom", comment: "Main menu: Window")
   static let bringAllToFront = String(localized: "Bring All to Front", comment: "Main menu: Window")
   static let enterFullScreen = String(localized: "Enter Full Screen", comment: "Main menu: View, ⌃⌘F")
+  static let palette = String(
+    localized: "Command Palette…",
+    comment: "Main menu: View, opens the command palette over the main window, ⌘K"
+  )
 }

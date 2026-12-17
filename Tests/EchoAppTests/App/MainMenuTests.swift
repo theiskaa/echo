@@ -207,7 +207,8 @@ struct MainMenuTests {
       item.keyEquivalent.first.map { MenuChord($0, Modifiers(item.keyEquivalentModifierMask)) }
     }
     #expect(chords.count == keyed.count)
-    #expect(Set(chords) == MenuKeys.chords.union(MenuKeys.settingsChords))
+    let own = MenuKeys.chords.union(MenuKeys.settingsChords)
+    #expect(Set(chords) == own.union([PaletteShortcut.menu, PaletteShortcut.menuControlling]))
     #expect(MenuKeys.macChords.isSuperset(of: chords))
   }
 

@@ -321,6 +321,27 @@ struct KeyCaptureTests {
     #expect(decide(.keyDown, try key(48, flags: .maskCommand), everything: false) == .pass)
   }
 
+  @Test("⌃⌘K opens the palette while every key goes to the other Mac, once, and ⌘K still goes there")
+  func paletteWhileControlling() throws {
+    var press = ShortcutPress()
+    let palette = try key(CGKeyCode(KeyCode.k), flags: [.maskControl, .maskCommand])
+    #expect(KeyCapture.decide(.keyDown, palette, everything: true, shortcut: .standard, press: &press) == .palette)
+    palette.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    #expect(KeyCapture.decide(.keyDown, palette, everything: true, shortcut: .standard, press: &press) == .swallow)
+    palette.type = .keyUp
+    let up = KeyCapture.decide(.keyUp, palette, everything: true, shortcut: .standard, press: &press)
+    #expect(up == .lift(KeyCode.k))
+    let command = try #require(Key(code: KeyCode.k, down: true, modifiers: .command))
+    let k = try key(CGKeyCode(KeyCode.k), flags: .maskCommand)
+    #expect(decide(.keyDown, k, everything: true) == .send(command, isPaste: false))
+  }
+
+  @Test("with only the control shortcut caught, ⌃⌘K is left to the picture or the menu")
+  func paletteLeftWhileWatching() throws {
+    let palette = try key(CGKeyCode(KeyCode.k), flags: [.maskControl, .maskCommand])
+    #expect(decide(.keyDown, palette, everything: false) == .pass)
+  }
+
   private func key(_ code: CGKeyCode, flags: CGEventFlags) throws -> CGEvent {
     let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
     event.flags = flags
