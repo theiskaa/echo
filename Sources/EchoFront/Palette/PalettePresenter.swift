@@ -123,11 +123,11 @@ package enum PalettePresenter {
         reason: visit.standing == .controlling ? nil : reason(visit, needsControl: true)
       )
     ]
-    rows += visit.displays.indices
-      .filter { $0 != visit.shownDisplay }
-      .map { index in
+    rows += zip(visit.displays.indices, visit.displayIDs)
+      .filter { index, _ in index != visit.shownDisplay }
+      .map { index, id in
         PaletteRow(
-          action: .showDisplay(index),
+          action: .showDisplay(id),
           title: PaletteWords.show(visit.displays[index]),
           symbol: PaletteSymbols.display,
           reason: picture

@@ -20,11 +20,11 @@ struct PaletteSessionTests {
   func runsOnceAfterLeaving() {
     var session = PaletteSession()
     session.toggle(typing: false, heard: 0)
-    session.run(PaletteRun(.sendFiles))
-    session.run(PaletteRun(.sendFiles))
-    session.run(PaletteRun(.settings))
+    session.run(Self.ran(.sendFiles))
+    session.run(Self.ran(.sendFiles))
+    session.run(Self.ran(.settings))
     #expect(!session.isOpen)
-    #expect(session.dismissed() == PaletteRun(.sendFiles))
+    #expect(session.dismissed() == Self.ran(.sendFiles))
     #expect(session.dismissed() == nil)
   }
 
@@ -53,10 +53,10 @@ struct PaletteSessionTests {
   func reopeningWhileLeavingKeepsTheRow() {
     var session = PaletteSession()
     session.toggle(typing: false, heard: 0)
-    session.run(PaletteRun(.sendPhotos))
+    session.run(Self.ran(.sendPhotos))
     session.toggle(typing: true, heard: 1)
     #expect(!session.isOpen)
-    #expect(session.dismissed() == PaletteRun(.sendPhotos))
+    #expect(session.dismissed() == Self.ran(.sendPhotos))
     session.toggle(typing: true, heard: 2)
     #expect(session.isOpen)
     #expect(session.heardAtOpen == 2)
@@ -85,13 +85,61 @@ struct PaletteSessionTests {
     #expect(session.heardAtOpen == 5)
   }
 
-  @Test("a Show row runs on the display it aimed at wherever it stands once the palette is gone, and not once it went")
-  func showRowFollowsItsDisplay() {
-    let run = PaletteRun(.showDisplay(1), among: [1, 4, 7])
-    #expect(run.action(among: [1, 4, 7]) == .showDisplay(1))
-    #expect(run.action(among: [4, 7]) == .showDisplay(0))
-    #expect(run.action(among: [1, 7]) == nil)
-    let fit = PaletteRun(.fit)
-    #expect(fit.action(among: []) == .fit)
+  @Test("a row run runs once the palette is gone only while a row of its action and its name then still runs")
+  func runKeepsItsName() {
+    let giveBack = PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "")
+    let run = PaletteRun(giveBack)
+    #expect(run.runs(among: [giveBack]))
+    #expect(!run.runs(among: [PaletteRow(action: .toggleControl, title: "Take Control", symbol: "")]))
+    let greyed = PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "", reason: "No")
+    #expect(!run.runs(among: [greyed]))
+    #expect(!run.runs(among: []))
+  }
+
+  @Test("closed before it ever came on screen, it is gone at once, with the row run, as no leaving will be told")
+  func goneAtOnceUnshown() {
+    var session = PaletteSession()
+    session.toggle(typing: false, heard: 0)
+    session.toggle(typing: false, heard: 0)
+    #expect(session.settled() == nil)
+    #expect(!session.holds)
+    session.toggle(typing: false, heard: 0)
+    session.run(Self.ran(.sendFiles))
+    #expect(session.settled() == Self.ran(.sendFiles))
+    #expect(!session.holds)
+  }
+
+  @Test("a row run as a card leaves and a sheet shows runs only once both have left")
+  func waitsForEveryPresentation() {
+    var session = PaletteSession()
+    session.toggle(typing: false, heard: 0)
+    session.appeared()
+    session.appeared()
+    session.run(Self.ran(.sendFiles))
+    #expect(session.settled() == nil)
+    #expect(session.dismissed() == nil)
+    #expect(session.holds)
+    #expect(session.dismissed() == Self.ran(.sendFiles))
+    #expect(!session.holds)
+  }
+
+  @Test("a presentation that came after the palette was gone still counts once it opens again, until it leaves")
+  func latePresentationCounts() {
+    var session = PaletteSession()
+    session.toggle(typing: false, heard: 0)
+    session.close()
+    _ = session.settled()
+    session.appeared()
+    session.toggle(typing: false, heard: 0)
+    session.appeared()
+    #expect(session.dismissed() == nil)
+    session.run(Self.ran(.fit))
+    #expect(session.settled() == nil)
+    #expect(session.dismissed() == Self.ran(.fit))
+  }
+
+  // The run of a row with `action`.
+  private static func ran(_ action: PaletteAction) -> PaletteRun {
+    PaletteRun(PaletteRow(action: action, title: "", symbol: ""))
   }
 }

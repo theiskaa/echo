@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The command palette over the window while it is open, where the room puts it (``PalettePlace``): a sheet from the
 /// foot, opening at half the height and rising to the whole once its field takes the keys; or a card in the window's
-/// upper third over a light dim, rising into place, which a tap outside closes. Either says when it finished leaving,
-/// so what was run shows only after it is gone.
+/// upper third over a light dim, rising into place, which a tap outside closes. Either says when it came on screen and
+/// when it finished leaving, so what was run shows only after every one that came is gone.
 struct PalettePresenting: ViewModifier {
   let state: PaletteState?
   let place: PalettePlace
@@ -24,6 +24,7 @@ struct PalettePresenting: ViewModifier {
       ) {
         if let state {
           CommandPalette(state: state, place: .sheet, send: send)
+            .onAppear { send(.appeared) }
             #if os(iOS)
               .presentationDetents([.medium, .large], selection: $detent)
               .presentationDragIndicator(.visible)
@@ -77,6 +78,9 @@ struct PalettePresenting: ViewModifier {
           if !shows {
             send(.dismissed)
           }
+        }
+        if shows {
+          send(.appeared)
         }
       }
   }

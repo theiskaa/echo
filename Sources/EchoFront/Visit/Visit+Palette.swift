@@ -20,13 +20,12 @@ extension Visit {
     guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {
       return
     }
-    if case .asking = files?.shown.fetch?.stage {
-      send(.bringFiles)
+    // A bring before this one stops waiting, and its line goes with it, whatever this one says.
+    bringAnswered()
+    if files?.bring(since: input?.count ?? .zero) == true {
       return
     }
     bringCopied()
-    bringWaits?.cancel()
-    bringWaits = nil
     guard NothingNewRule.says(heard: copiesHeard - since, fetchShows: files?.shown.fetch != nil) else {
       return
     }
@@ -50,8 +49,8 @@ extension Visit {
     bringNote = asking
   }
 
-  /// The Mac answered a bring with a copy or an offer: the line saying it is asked goes, the card or the clipboard
-  /// telling the rest.
+  /// The Mac answered a bring with a copy, an offer or a failure to read, or another bring takes its place: the line
+  /// saying it is asked goes, the card, the clipboard or the note telling the rest.
   func bringAnswered() {
     guard let waits = bringWaits, let asking = bringNote else {
       return

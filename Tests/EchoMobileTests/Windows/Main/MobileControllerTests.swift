@@ -41,6 +41,7 @@ struct MobileControllerTests {
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
     clock: any Clock<Duration> = ManualClock(),
+    kind: DeviceKind = .iPad,
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -48,13 +49,13 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: .iPad)
+    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: kind)
     if let choice {
       preferences.choice = choice
     }
     return MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
-      kind: .iPad,
+      kind: kind,
       search: MacSearch(
         nearby: Nearby { NearbyLook(macs: await nearby(), browse: browse) },
         tailnet: Tailnet(macs: { [] }),
@@ -713,6 +714,7 @@ struct MobileControllerTests {
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
     controller.send(.openPalette(typing: true))
+    controller.send(.palette(.appeared))
     #expect(controller.state.palette?.typing == true)
     #expect(input.covered)
     #expect(!input.controlling)
@@ -726,6 +728,21 @@ struct MobileControllerTests {
     #expect(!input.controlling)
     controller.send(.palette(.dismissed))
     #expect(input.controlling)
+  }
+
+  @Test(
+    "the palette closed before it ever came on screen gives the picture back at once, and opens again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteClosedUnshown() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette(typing: false))
+    #expect(input.controlling)
+    controller.send(.openPalette(typing: false))
+    #expect(controller.state.palette != nil)
   }
 
   @Test(
@@ -752,6 +769,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     #expect(controller.state.palette == nil)
     #expect(controller.picking == nil)
@@ -771,6 +789,7 @@ struct MobileControllerTests {
     let input = try #require(controller.stage?.pane.input)
     let files = try #require(controller.stage?.visit.files)
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendPhotos)))
     controller.send(.palette(.dismissed))
     #expect(controller.picking == .photos)
@@ -787,6 +806,42 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "Show Keyboard run from the palette on a phone brings the keyboard up over the picture once the palette is gone",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteShowsTheKeyboard() async throws {
+    let (controller, close) = try await controlling(kind: .iPhone)
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.keyboard(attached: false)
+    controller.send(.toggleKeys)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    #expect(controller.state.palette?.rows.contains { $0.action == .toggleKeyboard && $0.runs } == true)
+    controller.send(.palette(.run(.toggleKeyboard)))
+    controller.send(.palette(.dismissed))
+    #expect(input.typing)
+  }
+
+  @Test(
+    "Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func paletteToggleKeepsItsAim() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.toggleControl)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    await settle()
+    #expect(!input.controlling)
+    #expect(controller.stage?.visit.shown?.chrome.mode != .controlling)
+  }
+
+  @Test(
     "a row run as the palette leaves doesn't run once it is gone if it no longer can, as after Watch",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -794,6 +849,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.main(.viewer(.watch)))
     controller.send(.palette(.dismissed))
@@ -805,7 +861,8 @@ struct MobileControllerTests {
     let (controller, close) = try await controllingTwoDisplays()
     defer { close() }
     controller.send(.openPalette(typing: false))
-    controller.send(.palette(.run(.showDisplay(1))))
+    controller.send(.palette(.appeared))
+    controller.send(.palette(.run(.showDisplay(2))))
     controller.send(.palette(.dismissed))
     await eventually { controller.stage?.visit.place?.display == 2 }
     #expect(controller.stage?.visit.place?.display == 2)
@@ -820,6 +877,7 @@ struct MobileControllerTests {
     defer { close() }
     let asked = Recorder<Int>()
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
     controller.send(.main(.viewer(.showDisplay(2))))
@@ -844,6 +902,7 @@ struct MobileControllerTests {
     defer { close() }
     let asked = Recorder<Int>()
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
     controller.send(.main(.viewer(.watch)))
@@ -873,6 +932,7 @@ struct MobileControllerTests {
     try Data("notes".utf8)
       .write(to: file)
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
     controller.picked(
@@ -894,6 +954,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
     controller.picked(PickedCopy.dropped(from: .failure(CocoaError(.fileReadUnknown))))
@@ -909,6 +970,7 @@ struct MobileControllerTests {
     defer { close() }
     controller.send(.goBack)
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
     #expect(controller.picking == .files)
@@ -919,8 +981,10 @@ struct MobileControllerTests {
   func paletteHintsFollowAKeyTyped() async throws {
     let controller = try await controller(nearby: { [] })
     let input = try #require(controller.stage?.pane.input)
+    controller.send(.toggleKeys)
     controller.keyboard(attached: false)
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     #expect(controller.state.palette?.hints.isEmpty == true)
     controller.send(.palette(.close))
     controller.send(.palette(.dismissed))
@@ -947,6 +1011,7 @@ struct MobileControllerTests {
   func returnAfterTouchRunsChosen() async throws {
     let controller = try await controller(nearby: { [] })
     controller.send(.openPalette(typing: false))
+    controller.send(.palette(.appeared))
     #expect(controller.state.palette?.lit == nil)
     let chosen = try #require(controller.state.palette?.chosen)
     #expect(chosen == .gestures)
@@ -1820,14 +1885,18 @@ struct MobileControllerTests {
 
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
   // row. The device says what `signals` do.
-  private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {
+  private func controlling(
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad
+  ) async throws -> (MobileController, @Sendable () -> Void) {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     let controller = try await controller(
       paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
       nearby: { [] },
       dial: { _, _, _, _, _ in viewer },
-      signals: signals
+      signals: signals,
+      kind: kind
     )
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }

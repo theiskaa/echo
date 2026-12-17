@@ -9,8 +9,8 @@ public enum PaletteAction: Hashable, Sendable {
   case bringCopied
   /// Takes control, or gives it back.
   case toggleControl
-  /// Shows another of the Mac's displays, by its place.
-  case showDisplay(Int)
+  /// Shows another of the Mac's displays, by its id, so a list that changed never takes it for another.
+  case showDisplay(UInt32)
   /// Fits the picture to the room.
   case fit
   /// Shows the picture one pixel per pixel.

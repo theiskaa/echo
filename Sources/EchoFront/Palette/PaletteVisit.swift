@@ -13,6 +13,8 @@ package struct PaletteVisit: Equatable {
   package var between = false
   /// The Mac's displays by name, in order; empty while it has one.
   package var displays: [String] = []
+  /// The id of each of `displays`, in the same order, which a Show row names.
+  package var displayIDs: [UInt32] = []
   /// The display shown, by its place.
   package var shownDisplay = 0
   /// "Disconnect", or "Cancel" before the Mac let this device in.
@@ -25,6 +27,7 @@ package struct PaletteVisit: Equatable {
     viewer: ViewerMenuState,
     between: Bool = false,
     displays: [String] = [],
+    displayIDs: [UInt32] = [],
     shownDisplay: Int = 0,
     leave: String
   ) {
@@ -33,6 +36,7 @@ package struct PaletteVisit: Equatable {
     self.viewer = viewer
     self.between = between
     self.displays = displays
+    self.displayIDs = displayIDs
     self.shownDisplay = shownDisplay
     self.leave = leave
   }

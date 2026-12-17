@@ -29,7 +29,7 @@ extension MobileController {
       return
     }
     palette.toggle(typing: typing, heard: visit?.copiesHeard ?? .zero)
-    holdInputNow()
+    settlePalette()
   }
 
   /// Does what the person did in the palette.
@@ -42,15 +42,13 @@ extension MobileController {
     case .typing(let typing):
       palette.focus(typing)
     case .run(let action):
-      let runs = shownPalette?.rows.contains { $0.action == action && $0.runs } ?? false
-      palette.run(runs ? aimed(action) : nil)
-      holdInputNow()
+      palette.run(running(action))
+      settlePalette()
     case .runChosen:
       // Return runs the row lit, or, as it starts the keyboard's part where it opened by touch, the first that runs.
       let shown = shownPalette
-      let row = shown?.lit ?? shown?.chosen
-      palette.run(row.map(aimed))
-      holdInputNow()
+      palette.run(running(shown?.lit ?? shown?.chosen))
+      settlePalette()
     case .step(let step):
       guard let shown = shownPalette else {
         return
@@ -64,16 +62,27 @@ extension MobileController {
       }
     case .escape:
       palette.escape()
-      holdInputNow()
+      settlePalette()
     case .close:
       palette.close()
-      holdInputNow()
+      settlePalette()
+    case .appeared:
+      palette.appeared()
     case .dismissed:
       if let run = palette.dismissed() {
         perform(run)
       }
       holdInputNow()
     }
+  }
+
+  // The palette's hold on the picture's input follows it at once; left with nothing of it on screen, as when it
+  // closed before it ever came, it is gone now, and the row run, if any, runs now.
+  private func settlePalette() {
+    if let run = palette.settled() {
+      perform(run)
+    }
+    holdInputNow()
   }
 
   /// What the system's picker gave: it goes where the Mac's pointer last was, or the display's middle where it was
@@ -135,33 +144,33 @@ extension MobileController {
       viewer: visit.menu,
       between: stage?.pane.between ?? false,
       displays: shown.chrome.displays,
+      displayIDs: shown.chrome.displayIDs,
       shownDisplay: shown.chrome.shownDisplay,
       leave: leave
     )
   }
 
-  // A row's action with what it aims at: a Show row's display by its id.
-  private func aimed(_ action: PaletteAction) -> PaletteRun {
-    PaletteRun(action, among: displayIDs)
+  // The run of the row shown with an action, if it runs now.
+  private func running(_ action: PaletteAction?) -> PaletteRun? {
+    shownPalette?.rows
+      .first { $0.action == action && $0.runs }
+      .map(PaletteRun.init)
   }
 
-  // The ids of the Mac's displays, in the order the palette lists them.
-  private var displayIDs: [UInt32] {
-    visit?.shown?.chrome.displayIDs ?? []
-  }
-
-  // A row run as the palette left, once it is gone: only if it still runs now, on the display it aimed at, wherever
-  // that stands now.
+  // A row run as the palette left, once it is gone: only if it still runs now, as it was named when run. The picture
+  // has its input back first, so a keyboard a row brings up comes over a live picture, but for a picker, which takes
+  // the palette's hold over as it is, so nothing typed between them reaches the Mac.
   private func perform(_ run: PaletteRun) {
-    guard let action = run.action(among: displayIDs) else {
-      return
-    }
     let rows = PalettePresenter.state(paletteFacts(listed: search.directory.listed, query: ""))
       .rows
-    guard rows.contains(where: { $0.action == action && $0.runs }) else {
+    guard run.runs(among: rows) else {
       return
     }
-    self.run(action)
+    switch run.action {
+    case .sendFiles, .sendPhotos: break
+    default: holdInputNow()
+    }
+    self.run(run.action)
   }
 
   // Runs a row, once the palette is gone.
@@ -175,10 +184,8 @@ extension MobileController {
       visit?.bringCopied(heardSince: palette.heardAtOpen)
     case .toggleControl:
       send(.toggleControl)
-    case .showDisplay(let index):
-      if displayIDs.indices.contains(index) {
-        send(.main(.viewer(.showDisplay(displayIDs[index]))))
-      }
+    case .showDisplay(let id):
+      send(.main(.viewer(.showDisplay(id))))
     case .fit:
       send(.main(.viewer(.scale(.fit))))
     case .actualSize:

@@ -179,6 +179,11 @@ struct FetchQueue {
     return (cancel, dropped)
   }
 
+  /// Whether an offer waits for Bring.
+  var asks: Bool {
+    asking != nil
+  }
+
   /// The person pressed Bring: the offer waiting for it is fetched.
   ///
   /// - Parameter since: This Mac's clipboard's change count now.

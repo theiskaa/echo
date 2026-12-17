@@ -2,8 +2,9 @@ import EchoUI
 
 /// The command palette as the window keeps it: open, leaving or gone; what is typed in it, the row selected with the
 /// arrows, whether its field has the keys, and the row run while it leaves, which runs once it is gone, once however
-/// often it was pressed. From its open until it is gone it holds the picture's input, so nothing typed reaches the Mac
-/// while it comes or goes. Pure.
+/// often it was pressed. It is gone once every card or sheet of it that came on screen has left, or at once where none
+/// came. From its open until it is gone it holds the picture's input, so nothing typed reaches the Mac while it comes
+/// or goes. Pure.
 nonisolated struct PaletteSession: Equatable {
   // Where the palette is: gone, open, or leaving with the row run, if any, waiting for it to be gone.
   private enum Phase: Equatable {
@@ -13,6 +14,9 @@ nonisolated struct PaletteSession: Equatable {
   }
 
   private var phase = Phase.gone
+  // How many cards and sheets of it came on screen and have yet to finish leaving, as one becomes the other, or came
+  // late, after it was gone.
+  private var onScreen = 0
   /// What is typed in it.
   private(set) var query = ""
   /// The row selected with the arrows; nil for the first that runs.
@@ -45,7 +49,7 @@ nonisolated struct PaletteSession: Equatable {
     case .leaving:
       break
     case .gone:
-      self = PaletteSession(phase: .open, typing: typing, heardAtOpen: heard)
+      self = PaletteSession(phase: .open, onScreen: onScreen, typing: typing, heardAtOpen: heard)
     }
   }
 
@@ -87,20 +91,35 @@ nonisolated struct PaletteSession: Equatable {
     phase = .leaving(run)
   }
 
-  /// The palette finished leaving: the row run, if any, runs now, once. Told while it is open, as when it moves from a
-  /// card to a sheet, nothing.
+  /// A card or a sheet of it came on screen: it is gone only once that one has left too.
+  mutating func appeared() {
+    onScreen += 1
+  }
+
+  /// A card or a sheet of it finished leaving. Once it leaves with none left on screen, it is gone, and the row run, if
+  /// any, runs now, once. Told while it is open, as when it moves from a card to a sheet, it stays open.
   ///
   /// - Returns: The row to run.
   mutating func dismissed() -> PaletteRun? {
-    guard case .leaving(let run) = phase else {
+    onScreen = max(onScreen - 1, .zero)
+    return settled()
+  }
+
+  /// It is gone at once if it leaves with nothing of it on screen, as when it closed before it ever came, since no
+  /// leaving will be told then.
+  ///
+  /// - Returns: The row run, which runs now; nil for none, and while it waits for something of it to leave.
+  mutating func settled() -> PaletteRun? {
+    guard case .leaving(let run) = phase, onScreen == .zero else {
       return nil
     }
     phase = .gone
     return run
   }
 
-  private init(phase: Phase, typing: Bool, heardAtOpen: Int) {
+  private init(phase: Phase, onScreen: Int, typing: Bool, heardAtOpen: Int) {
     self.phase = phase
+    self.onScreen = onScreen
     self.typing = typing
     self.heardAtOpen = heardAtOpen
   }

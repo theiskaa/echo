@@ -64,6 +64,44 @@ struct VisitPaletteBringTests {
   }
 
   @Test(
+    "files the Mac offered just as Bring What … Copied runs, before their card shows, are taken, not asked for again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func bringTakesAnOfferNotYetShown() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    front.arrives = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    visit.input?.hold(true)
+    visit.input?.hold(false)
+    while true {
+      if case .letGo = try await mac.input.receive() {
+        break
+      }
+    }
+    let heard = visit.copiesHeard
+    try await mac.control.send(.filesOffered(try Self.big()))
+    await eventually { visit.copiesHeard > heard }
+    visit.bringCopied(heardSince: heard)
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 1)
+    #expect(visit.shown?.chrome.note == nil)
+    await stream.end()
+    visit.disconnect()
+  }
+
+  @Test(
     "Bring What … Copied says the Mac is asked until its answer could no longer come, and only then that nothing came",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -91,6 +129,37 @@ struct VisitPaletteBringTests {
     await eventually { visit.shown?.chrome.note == nil }
     await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
     #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
+  }
+
+  @Test(
+    "the Mac saying it couldn't read what was copied answers Bring What … Copied, so nothing new is never said after",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [Notice.clipboardNotAllowed, .filesUnreadable]
+  )
+  func bringAnsweredByAFailure(_ notice: Notice) async throws {
+    let (visit, studioMac, mac, close) = try await controlled()
+    defer { close() }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.notice(notice))
+    await eventually { visit.shown?.chrome.note != PaletteWords.asking("Studio") }
+    await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
+    await settle()
+    #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
+  }
+
+  @Test(
+    "a second Bring What … Copied that needs no line takes the first one's line away, so it never stays",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func secondBringClearsTheLine() async throws {
+    let (visit, studioMac, _, close) = try await controlled()
+    defer { close() }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
+    visit.bringCopied(heardSince: visit.copiesHeard - 1)
+    await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
+    await settle()
+    #expect(visit.shown?.chrome.note != PaletteWords.asking("Studio"))
   }
 
   // A visit to Studio, its picture live and controlled, the moment before Connecting would show passed; the Mac answers

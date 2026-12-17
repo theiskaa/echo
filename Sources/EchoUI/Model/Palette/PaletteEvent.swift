@@ -14,6 +14,9 @@ public enum PaletteEvent: Equatable, Sendable {
   case escape
   /// Closed it, with Done, a tap outside, a pull down, ⌘K or VoiceOver's escape.
   case close
-  /// It finished leaving the screen, so what was run may now show what it brings, as a picker.
+  /// A card or a sheet of it came on screen.
+  case appeared
+  /// A card or a sheet of it finished leaving the screen, so once none is left, what was run may show what it brings,
+  /// as a picker.
   case dismissed
 }

@@ -325,6 +325,11 @@ extension Visit {
       files?.transfers.displayKnown()
     }
     let name = state.macs(front.facts()).name
+    // The Mac saying it couldn't read what was copied answers a bring as a copy does.
+    if heard.clipboardUnread || heard.filesUnread {
+      copiesHeard += 1
+      bringAnswered()
+    }
     if heard.clipboardUnread {
       showNote(ViewerWords.clipboardNotAllowed(name))
     }

@@ -80,6 +80,24 @@ struct PalettePresenterTests {
     #expect(controlling.rows.map(\.action) == locked.rows.map(\.action))
   }
 
+  @Test("a Show row names its display by its id, so the row lit stays on that display as the Mac's list reorders")
+  func showRowsByID() {
+    var visit = Self.visit(.controlling)
+    visit.displays = ["Built-in", "Studio Display", "LG"]
+    visit.displayIDs = [1, 4, 7]
+    var facts = Self.facts(visit)
+    facts.typing = true
+    facts.chosen = .showDisplay(4)
+    #expect(Self.row(.showDisplay(4), PalettePresenter.state(facts))?.title == PaletteWords.show("Studio Display"))
+    visit.displays = ["Built-in", "LG", "Studio Display"]
+    visit.displayIDs = [1, 7, 4]
+    facts.visit = visit
+    let state = PalettePresenter.state(facts)
+    #expect(state.lit == .showDisplay(4))
+    #expect(Self.row(.showDisplay(4), state)?.title == PaletteWords.show("Studio Display"))
+    #expect(Self.row(.showDisplay(1), state) == nil)
+  }
+
   @Test("a query drops the headers and lists every matching row, best first, the first that runs chosen")
   func searching() {
     var facts = Self.facts(Self.visit(.watching))
