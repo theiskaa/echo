@@ -122,7 +122,7 @@ final class StageController {
             saving: saving.shown
           )
         },
-        opened: { [preferences, now = seams.now] in preferences.lastOpened[$0] = now() },
+        opened: { [preferences, now = seams.now] in preferences.shared.opened($0, at: now()) },
         dial: seams.dial,
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),

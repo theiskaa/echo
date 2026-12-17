@@ -10,13 +10,23 @@ public struct SwitchRowState: Equatable, Sendable {
   public var symbol: String?
   /// Its tile's colour where it has one of its own; nil for the quiet grey.
   public var tint: RowTint?
+  /// Whether its switch may be changed now.
+  public var isEnabled: Bool
 
   /// Creates the row.
-  public init(title: String, detail: String?, isOn: Bool, symbol: String? = nil, tint: RowTint? = nil) {
+  public init(
+    title: String,
+    detail: String?,
+    isOn: Bool,
+    symbol: String? = nil,
+    tint: RowTint? = nil,
+    isEnabled: Bool = true
+  ) {
     self.title = title
     self.detail = detail
     self.isOn = isOn
     self.symbol = symbol
     self.tint = tint
+    self.isEnabled = isEnabled
   }
 }

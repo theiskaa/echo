@@ -26,12 +26,13 @@ public actor HostService {
     let done: AsyncStream<Void>
   }
 
-  /// How the service listens: given whether a key may connect here, and the work for each connected Mac, until
-  /// cancelled.
+  /// How the service listens: given whether a key may connect here, the work for each connected Mac, and what to call
+  /// once it listens, until cancelled.
   typealias Listen =
     @Sendable (
       @escaping @Sendable (KeyHash) async -> Bool,
-      @escaping @Sendable (Link) async -> Void
+      @escaping @Sendable (Link) async -> Void,
+      _ opened: @escaping @Sendable () -> Void
     ) async throws(LinkError) -> Void
 
   /// What the person chose beyond allowing a Mac.
@@ -119,6 +120,8 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // Set once sharing closed for an app update: a Mac arriving from then on is told nothing, as the update is no Stop.
+  var closedForUpdate = false
   // Fires once this Mac keeps too much of what connections left (`EndedConnections`): no Mac more is let in, while
   // the session running goes on to its end.
   let full: Ending
@@ -135,7 +138,7 @@ public actor HostService {
   // after it was replaced runs two pictures at once.
   var ending: [Int: Duration] = [:]
   // When the last session ended, as its viewer may still be trying to come back (``IdleRule``).
-  private var lastEnded: Duration?
+  private(set) var lastEnded: Duration?
 
   /// Creates the service, not yet listening.
   ///
@@ -240,9 +243,9 @@ public actor HostService {
 
   // Listens on Echo's port, as this Mac.
   private static func listening(as identity: Identity, advert: Advert?) -> Listen {
-    { paired, session throws(LinkError) in
+    { paired, session, opened throws(LinkError) in
       try await LinkListener(identity: identity, advert: advert, paired: paired)
-        .run(session)
+        .run(session, opened: opened)
     }
   }
 
@@ -265,7 +268,7 @@ public actor HostService {
       allowed.contains(key)
     }
     let session: @Sendable (Link) async -> Void = { [weak self] link in
-      await self?.serve(link)
+      await self?.arrived(link)
     }
     async let _: Void = filling()
     try await listening(paired, session)
@@ -280,7 +283,10 @@ public actor HostService {
     while true {
       let began = elapsed()
       do throws(LinkError) {
-        try await listen(paired, session)
+        try await listen(paired, session) { [weak self] in
+          // Unstructured: the listener says it opened from Network's queue; the service hears it on its own.
+          Task { await self?.listened() }
+        }
         return
       } catch .cantListen {
         // A listener that ran a while before it failed starts its tries again: they are for one outage, not for the
@@ -355,23 +361,6 @@ public actor HostService {
     if closing == .goodbye {
       clearViewer()
     }
-  }
-
-  /// Closes the service for an app update if it is idle (``IdleRule``): no Mac is let in from then on, and sharing ends
-  /// with the app.
-  ///
-  /// - Returns: Whether it closed, or when to ask again.
-  public func closeIfIdle() async -> IdleAnswer {
-    let dropsHeld = await !drops.isEmpty
-    let fetchesHeld = await !fetches.isEmpty
-    // Read after the waits above, with nothing between the check and closing.
-    let busy = waiting != nil || exchanging != nil || current != nil || letIn > 0
-    let answer = IdleRule.answer(busy: busy, holding: dropsHeld || fetchesHeld, lastEnded: lastEnded, now: elapsed())
-    if answer == .closed {
-      sharingStops = true
-      endInvites()
-    }
-    return answer
   }
 
   /// Ends the current session, telling the viewer, and returns once it is over: what turning sharing off does before

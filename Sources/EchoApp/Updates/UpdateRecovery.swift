@@ -1,19 +1,25 @@
 import Foundation
 
-/// An install a crash or a new copy that wouldn't stop left pending, settled: finished when the new copy took over,
-/// undone otherwise.
+/// An install a crash or a new copy that wouldn't stop left pending, undone: the copy before accepts a handoff by
+/// retiring its install, and the new copy shares nothing until then, so one left pending was never taken over.
 enum UpdateRecovery {
-  /// Finishes or undoes an install a crash cut short: an acknowledged one is kept, any other is undone, and a journal
-  /// that no longer describes the two copies is set aside with both kept. A live installer owns recovery while it holds
+  /// Undoes an install a crash cut short, keeping the sharing its journal said for the copy put back; a journal that no
+  /// longer describes the two copies is set aside with both kept. A live installer owns recovery while it holds
   /// the folder lock; after a crash, the next launch owns it.
   ///
   /// - Parameters:
   ///   - installed: The installed app.
+  ///   - keep: Keeps the person's sharing choice the copy before said as the install committed, for the copy that
+  ///     opens next: called before an install that said one is undone.
   ///   - verify: Whether a copy is Echo, signed by us.
   /// - Returns: Whether the previous copy was put back, so the running replacement must reopen it.
   /// - Throws: ``UpdateFailure/busy`` while another install holds the folder lock, ``UpdateFailure/restore`` when a
   ///   copy fails its check or the two can't be told apart or swapped back.
-  static func recover(at installed: URL, verify: (URL) async -> Bool) async throws(UpdateFailure) -> Bool {
+  static func recover(
+    at installed: URL,
+    keep: (Bool) -> Void,
+    verify: (URL) async -> Bool
+  ) async throws(UpdateFailure) -> Bool {
     let pending = UpdateFiles.pending(for: installed)
     guard FileManager.default.fileExists(atPath: pending.path) else { return false }
     let lock = try FolderLock(for: installed)
@@ -27,11 +33,10 @@ enum UpdateRecovery {
       return false
     }
     guard await verify(installed), await verify(transaction.backup) else { throw .restore }
-    if transaction.handshake.acknowledged, try transaction.exchanged() {
-      await transaction.retire()
-      return false
-    }
     let restored = try transaction.restore()
+    if let sharing = transaction.sharing {
+      keep(sharing.chosen)
+    }
     await transaction.retire()
     return restored
   }

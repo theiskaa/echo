@@ -61,7 +61,7 @@ extension HostService {
     let (control, posting) = await prepare(for: guest)
     guard let seat = await seat(guest, control: control, posting: posting) else {
       await posting.close()
-      await HostSession.sayGoodbye(on: link, pause: pause)
+      await turnAway(link)
       return
     }
     defer {
@@ -123,11 +123,11 @@ extension HostService {
         pause: pause
       )
     } catch {
-      endExchange(number)
       pending[number] = nil
       Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
-      // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
-      await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
+      // An exchange that began stays this Mac's until its answer is read, so an update doesn't cut the reading short.
+      await sendAway(link)
+      endExchange(number)
       return nil
     }
     endExchange(number)

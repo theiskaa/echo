@@ -53,6 +53,101 @@ extension HostServiceTests {
     #expect(states.all.filter { $0.viewer != nil }.count == lettings)
   }
 
+  @Test("an update waits out a Stop still turning its Mac away, past the time a viewer tries to come back")
+  func updateWaitsOutStop() async throws {
+    let (service, store, clock, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.stopSession()
+    close()
+    await served
+    clock.advance(by: .seconds(125))
+    #expect(await service.closeIfIdle() == .retry(after: .seconds(25)))
+    clock.advance(by: .seconds(5))
+    #expect(await service.closeIfIdle() == .retry(after: .seconds(20)))
+    clock.advance(by: .seconds(20))
+    #expect(await service.closeIfIdle() == .closed)
+  }
+
+  @Test("a Mac arriving once sharing closed for an update is turned away before a word, never told it was stopped")
+  func arrivingWhileUpdating() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    #expect(await service.closeIfIdle() == .closed)
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.arrived(host)
+    await #expect(throws: LinkError.self) {
+      try await Self.enter(viewer)
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test("a paired Mac whose hello comes once sharing closed for an update is let in, then let go without a word")
+  func helloAfterClosing() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    #expect(await service.closeIfIdle() == .closed)
+    #expect(try await Self.enter(viewer) == "work")
+    var told = false
+    do {
+      while !told {
+        if case .notice(let notice) = try await viewer.control.receive() {
+          told = notice == .ended
+        }
+      }
+    } catch {}
+    #expect(!told)
+    close()
+    await served
+    await service.stop()
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test("a Mac not paired here, welcomed just before sharing closed for an update, is let go without being told no")
+  func pairingAfterClosing() async throws {
+    let (service, _, _, states) = try make()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
+    guard case .welcome(let welcome) = try await viewer.control.receive(), !welcome.paired else {
+      Issue.record("The Mac wasn't welcomed as a new one")
+      return
+    }
+    #expect(await service.closeIfIdle() == .closed)
+    let commitment = PairingCode.commitment(to: PairingBytes(InlineArray(repeating: 7)))
+    try await viewer.control.send(.pairCommit(PairCommit(commitment: commitment)))
+    await #expect(throws: LinkError.closed) {
+      try await viewer.control.receive()
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.request == nil })
+  }
+
+  @Test("a no the person gave keeps sharing open for an update until its Mac has read it, or the wait for that ends")
+  func declineDelivered() async throws {
+    let (service, _, clock, states) = try make()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    let code = try await waitForRequest(states)
+    await service.decide(false, id: code, control: false, remember: false)
+    _ = await entered
+    // The Mac read the no but hasn't let go: sharing waits for it to.
+    await clock.until(asleep: HostSession.goodbye)
+    #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
+    close()
+    await served
+    #expect(await service.closeIfIdle() == .closed)
+  }
+
   @Test("turning sharing off ends the session for good: the viewer is told, and stop returns once it is over")
   func sharingOff() async throws {
     let (service, store, _, states) = try make()

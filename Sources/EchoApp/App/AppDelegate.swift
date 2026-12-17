@@ -49,12 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let configuration = Configuration.live()
-    let handoff: UpdateHandshake?
+    let handoff: Handoff?
     switch UpdateLaunch.register(configuration) {
     case .ordinary:
       handoff = nil
-    case .handingOver(let handshake):
-      handoff = handshake
+    case .handingOver(let registered):
+      handoff = registered
     case .quit:
       NSApplication.shared.terminate(nil)
       return
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       start(configuration, handoff: handoff, recoveryFailure: nil)
       return
     }
-    // Unstructured: an update cut short is finished or undone before startup, which waits for it; its signature checks
+    // Unstructured: an update cut short is undone before startup, which waits for it; its signature checks
     // run as child processes, off the main thread.
     Task {
       switch await UpdateLaunch.recover(configuration) {
@@ -75,10 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Builds the app's parts and opens what the launch calls for; a copy that finished an update then says it is ready.
-  private func start(_ configuration: Configuration, handoff: UpdateHandshake?, recoveryFailure: UpdateFailure?) {
+  // Builds the app's parts and opens what the launch calls for; a copy that finished an update then says it is ready,
+  // shut until it takes over.
+  private func start(_ configuration: Configuration, handoff: Handoff?, recoveryFailure: UpdateFailure?) {
     let container = AppContainer(
       configuration: configuration,
+      handingOver: handoff != nil,
       checkUpdates: checkUpdates,
       present: { [weak self] in self?.presentMain() },
       window: .main { [weak self] in self?.main },
@@ -100,12 +102,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       router: router(container, settings: settings, setup: setup) { controller.open($0) }
     )
     open(container.preferences)
-    if let handoff, !UpdateLaunch.confirm(handoff) {
-      NSApplication.shared.terminate(nil)
-      return
-    }
-    // Unstructured: tidying what earlier updates left runs to its end on its own, off the main thread, after startup.
+    // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
+    // tidying what earlier updates left then runs to its end on its own, off the main thread.
     Task {
+      if let handoff {
+        let echo = container.echo
+        switch await UpdateLaunch.takeOver(
+          handoff,
+          configuration,
+          takesOver: echo.takesOver,
+          letGo: echo.letGoForReopen
+        ) {
+        case .quit:
+          NSApplication.shared.terminate(nil)
+          return
+        case .start(let failure):
+          if let failure { container.updates.recoveryFailed(failure) }
+          echo.takeOver()
+        }
+      }
       await UpdateLaunch.tidy(configuration)
     }
   }

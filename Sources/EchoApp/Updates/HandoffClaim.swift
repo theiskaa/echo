@@ -7,7 +7,7 @@ import Foundation
 nonisolated enum HandoffClaim: Equatable {
   /// No handoff waits for this copy: it starts as any copy does.
   case ordinary
-  /// This copy is the one the handoff opened: it registers, and takes over once ready.
+  /// This copy is the one the handoff opened: it registers, says it is ready, and takes over once the old one has gone.
   case takeOver
   /// The handoff named gave up on this copy, which opened too late: it quits.
   case late

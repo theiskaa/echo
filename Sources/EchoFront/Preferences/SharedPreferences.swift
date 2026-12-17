@@ -1,14 +1,17 @@
+import EchoWire
 import Foundation
 import Observation
 
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
-/// launches and updates: when each Mac was last opened, the names and icons chosen for the Macs, Save Energy, Zoom to
-/// Type, the control shortcut and the zoom each Mac's displays were left at. Each front end gives its own first values.
+/// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
+/// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut and the zoom each Mac's displays were
+/// left at. Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
   nonisolated private enum Key {
     static let lastOpened = "lastOpened"
+    static let wireVersions = "wireVersions"
     static let macLooks = "macLooks"
     static let saveEnergy = "saveEnergy"
     static let zoomsToType = "zoomsToType"
@@ -21,6 +24,13 @@ package final class SharedPreferences {
   /// When each Mac was last opened from this device, by its paired key or else its address, which its page says.
   package var lastOpened: [String: Date] {
     didSet { store.keep(moments: lastOpened, forKey: Key.lastOpened) }
+  }
+
+  /// The version of Echo's wire each Mac spoke when it was last opened from this device, by the same id as
+  /// ``lastOpened``: which Macs an update that changes it leaves behind (``UpdateWarning``).
+  package var wireVersions: [String: Int] {
+    // Versions that can't be written leave the ones last kept; a Mac is named or not by those.
+    didSet { store.keep(wireVersions, forKey: Key.wireVersions) }
   }
 
   /// The names and icons the person chose for this device and the Macs, by each Mac's ``ListedMac/choiceID``.
@@ -62,6 +72,7 @@ package final class SharedPreferences {
     self.store = store
     let macs = Self.keptMacs(in: store)
     lastOpened = macs.lastOpened
+    wireVersions = store.kept(forKey: Key.wireVersions) ?? [:]
     macLooks = macs.looks
     saveEnergy = Self.isOn(Key.saveEnergy, in: store, first: defaults.saveEnergy)
     zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
@@ -79,6 +90,16 @@ package final class SharedPreferences {
         return refusal == nil ? shortcut : nil
       }
       ?? defaults.controlShortcut
+  }
+
+  /// A Mac was opened now: when, and that it speaks the version of the wire this build does, as it let this one in.
+  ///
+  /// - Parameters:
+  ///   - id: Its ``ListedMac/choiceID``.
+  ///   - moment: The time now.
+  package func opened(_ id: String, at moment: Date) {
+    lastOpened[id] = moment
+    wireVersions[id] = Int(WireVersion.current)
   }
 
   /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:

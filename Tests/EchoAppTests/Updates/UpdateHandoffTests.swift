@@ -11,10 +11,11 @@ struct UpdateHandoffTests {
     isRunning: Bool = true,
     verify: @escaping (URL) async throws(UpdateFailure) -> Void = { _ in },
     othersRunning: @escaping () -> Bool = { false },
+    sharing: () -> HandoffSharing = { HandoffSharing(chosen: true, serving: true) },
     launch: (UpdateTransaction) async throws(UpdateFailure) -> Void
   ) async throws(UpdateFailure) {
     let checks = HandoffChecks(isRunning: { _ in isRunning }, verify: verify, othersRunning: { _ in othersRunning() })
-    try await UpdateHandoff.install(staged, checks: checks, launch: launch)
+    try await UpdateHandoff.install(staged, checks: checks, sharing: sharing, launch: launch)
   }
 
   private var pendingGone: (StagedUpdate) -> Bool {
@@ -32,6 +33,26 @@ struct UpdateHandoffTests {
       let installed = try InstallFixture.build(at: staged.installed)
       #expect(installed == "11")
       #expect(pendingGone(staged))
+    }
+  }
+
+  @Test("sharing is taken as the install commits, once every check passed, and the new copy reads it from the journal")
+  func handsOverSharing() async throws {
+    try await InstallFixture.withInstall { staged in
+      var taken = 0
+      let handed = HandoffSharing(chosen: true, serving: true)
+      let take = {
+        taken += 1
+        return handed
+      }
+      await #expect(throws: UpdateFailure.inUse) {
+        try await install(staged, othersRunning: { true }, sharing: take) { _ in }
+      }
+      #expect(taken == 0)
+      try await install(staged, sharing: take) { transaction in
+        #expect(transaction.handshake.handed == .said(handed))
+      }
+      #expect(taken == 1)
     }
   }
 

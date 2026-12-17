@@ -31,14 +31,26 @@ nonisolated enum RunningCopies {
   ///   - processes: Each running process's executable, as the kernel names it.
   /// - Returns: Whether another process's executable is inside the bundle.
   static func runs(from bundle: URL, besides own: pid_t, among processes: [pid_t: String]) -> Bool {
+    !inside(bundle, besides: own, among: processes).isEmpty
+  }
+
+  /// The processes other than `own` that run from `bundle`.
+  ///
+  /// - Parameters:
+  ///   - bundle: The app bundle, its links resolved.
+  ///   - own: The process left out, this one.
+  ///   - processes: Each running process's executable, as the kernel names it.
+  /// - Returns: Each process whose executable is inside the bundle.
+  static func inside(_ bundle: URL, besides own: pid_t, among processes: [pid_t: String]) -> Set<pid_t> {
     var folder = bundle.path(percentEncoded: false)
     if !folder.hasSuffix("/") {
       folder += "/"
     }
     let prefixes = [folder, dataVolume + folder]
-    return processes.contains { pid, path in
+    let found = processes.filter { pid, path in
       pid != own && prefixes.contains { path.hasPrefix($0) }
     }
+    return Set(found.keys)
   }
 
   /// Every process on this Mac, in any account, by its executable.
@@ -66,7 +78,8 @@ nonisolated enum RunningCopies {
     return paths
   }
 
-  private static func executable(of pid: pid_t) -> String? {
+  /// The executable `pid` runs, as the kernel names it now; nil when it can't be read.
+  static func executable(of pid: pid_t) -> String? {
     var path = [UInt8](repeating: 0, count: pathBytes)
     let length = path.withUnsafeMutableBufferPointer { buffer in
       // Unsafe: the kernel writes at most the buffer's size, during this call.

@@ -31,6 +31,37 @@ struct PairedMacsStoreTests {
     #expect(await store.macs.isEmpty)
   }
 
+  @Test("a list lost at launch is unknown until the loss is let go, which knows the list as it is then")
+  func lostUnknown() async throws {
+    try await PairedMacsStore(keeping: .unsaved(), seal: seal)
+      .remember(work)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    #expect(await store.knownMacs == nil)
+    await store.acceptLoss()
+    #expect(await store.knownMacs == [])
+  }
+
+  @Test("the paired Macs are known only while the newest list can be read: none paired is known, none read isn't")
+  func known() async throws {
+    let readable = Mutex(true)
+    let serial = Mutex<UInt64>(0)
+    let counter = SealCounter(
+      read: { readable.withLock { $0 } ? serial.withLock { $0 } : nil },
+      write: { new in serial.withLock { $0 = new } }
+    )
+    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
+    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
+    let store = PairedMacsStore(keeping: .unsaved(), seal: try #require(Seal(privateKey: key, counter: counter)))
+    #expect(await store.knownMacs == [])
+    try await store.remember(work)
+    #expect(await store.knownMacs == [work])
+    readable.withLock { $0 = false }
+    #expect(await store.knownMacs == nil)
+    #expect(await store.macs.isEmpty)
+    readable.withLock { $0 = true }
+    #expect(await store.knownMacs == [work])
+  }
+
   @Test("a lost list is said at each launch until a Mac is paired")
   func missingUntilPaired() async throws {
     try await PairedMacsStore(keeping: .unsaved(), seal: seal)

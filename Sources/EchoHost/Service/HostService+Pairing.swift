@@ -47,7 +47,8 @@ extension HostService {
           throw .closed
         }
         try await self.remember(viewer, key: link.peer, number)
-      }
+      },
+      closed: { [weak self] in await self?.closedForUpdate ?? true }
     )
   }
 

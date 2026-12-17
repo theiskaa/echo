@@ -162,7 +162,7 @@ struct HostServiceTests {
     keeping: ListKeeping = .unsaved(),
     seal: Seal = TestSeal.make(),
     beforePosting: @escaping @Sendable () async -> Void = {},
-    listen: @escaping HostService.Listen = { _, _ throws(LinkError) in
+    listen: @escaping HostService.Listen = { _, _, _ throws(LinkError) in
       try? await ManualClock.never(.seconds(1))
       throw .closed
     }

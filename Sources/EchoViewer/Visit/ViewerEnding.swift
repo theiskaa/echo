@@ -35,7 +35,9 @@ public enum ViewerEnding: Equatable, Sendable {
     switch error {
     case .tailscaleOff:
       self = .tailscaleOff
-    case .declined, .refused:
+    // A Mac that ends a try before its welcome said no to nothing, as one closing for an update: that is a link that
+    // went, as any drop. Only a no the person there gave is one.
+    case .declined:
       self = .notApproved
     case .forgotten:
       self = .lostPairing

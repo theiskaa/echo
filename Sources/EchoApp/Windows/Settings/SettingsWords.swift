@@ -187,8 +187,11 @@ enum SettingsWords {
     comment: "Settings switch, in About"
   )
   static let checksForUpdatesDetail = String(
-    localized: "Once a day, when the window opens.",
-    comment: "Settings: under Check for updates automatically"
+    localized: """
+      Once a day, when the window opens. One you downloaded installs by itself while this Mac is shared and not in \
+      use.
+      """,
+    comment: "Settings: under Check for updates automatically; one is an update"
   )
   static let systemShortcuts = String(localized: "Send system shortcuts", comment: "Settings switch")
   static let systemShortcutsDetail = String(

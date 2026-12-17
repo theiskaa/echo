@@ -226,7 +226,10 @@
       note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
       checksForUpdates: SwitchRowState(
         title: "Check for updates automatically",
-        detail: "Once a day, when the window opens.",
+        detail: """
+          Once a day, when the window opens. One you downloaded installs by itself while this Mac is shared and not \
+          in use.
+          """,
         isOn: true,
         symbol: "arrow.triangle.2.circlepath"
       )

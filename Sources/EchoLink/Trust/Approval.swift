@@ -17,6 +17,9 @@ public struct Approval: Sendable {
   public var ask: @Sendable (PairingRequest) async -> Bool
   /// Saves the viewer once allowed, before it is told so, as its hello said it: its name and its kind of device.
   public var remember: @Sendable (_ viewer: Hello) async throws(LinkError) -> Void
+  /// Whether this Mac closed to new Macs for an app update: a request it can't take then ends without an answer, never
+  /// a no or a code that ran out, as the viewer finds Echo here not answering until the new copy lets it in.
+  public var closed: @Sendable () async -> Bool
 
   /// Creates the approval.
   ///
@@ -26,17 +29,20 @@ public struct Approval: Sendable {
   ///   - spend: Uses the invite a proof matches; none is held, unless given.
   ///   - ask: Asks the person.
   ///   - remember: Saves the allowed viewer.
+  ///   - closed: Whether this Mac closed for an app update; never, unless given.
   public init(
     begin: @escaping @Sendable () async -> Bool,
     check: @escaping @Sendable (PairingBytes) async -> InviteSpent? = { _ in .ranOut },
     spend: @escaping @Sendable (PairingBytes) async -> InviteSpent? = { _ in .ranOut },
     ask: @escaping @Sendable (PairingRequest) async -> Bool,
-    remember: @escaping @Sendable (_ viewer: Hello) async throws(LinkError) -> Void
+    remember: @escaping @Sendable (_ viewer: Hello) async throws(LinkError) -> Void,
+    closed: @escaping @Sendable () async -> Bool = { false }
   ) {
     self.begin = begin
     self.check = check
     self.spend = spend
     self.ask = ask
     self.remember = remember
+    self.closed = closed
   }
 }

@@ -35,6 +35,25 @@ struct PanelPresenterTests {
     )
   }
 
+  @Test("while an install hands sharing over, its switch can't be changed and says Echo is updating")
+  func handingOver() {
+    #expect(panel().canShare)
+    var facts = PanelFacts(
+      sharing: true,
+      host: HostState(),
+      since: nil,
+      macs: [],
+      connection: .idle,
+      problem: nil,
+      now: .now
+    )
+    facts.handingOver = true
+    let state = PanelPresenter.state(facts)
+    #expect(!state.canShare)
+    #expect(state.isSharing)
+    #expect(state.shareDetail == UpdateWords.reopening)
+  }
+
   @Test("the row that pairs an iPhone or iPad shows only while this Mac is shared, as only then is there a code")
   func pairsWhileShared() {
     #expect(panel().pairCode == PairCodeWords.menu)

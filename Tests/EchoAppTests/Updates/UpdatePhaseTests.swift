@@ -10,7 +10,7 @@ struct UpdatePhaseTests {
     #expect(UpdatePhase.failed(.unstopped, release).mustShow)
     #expect(!UpdatePhase.failed(.network, release).mustShow)
     #expect(!UpdatePhase.failed(.restore, nil).mustShow)
-    #expect(!UpdatePhase.waiting.mustShow)
+    #expect(!UpdatePhase.waiting(.sessions).mustShow)
     #expect(!UpdatePhase.available(release).mustShow)
   }
 }

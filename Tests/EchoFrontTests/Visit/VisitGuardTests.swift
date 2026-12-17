@@ -96,6 +96,23 @@ struct VisitGuardTests {
     await eventually { pairs.shown?.serial == 2 }
   }
 
+  @Test("Pair Again… is busy until the key is forgotten, and opens nothing anew once Echo began closing meanwhile")
+  func pairAgainWhileClosing() async throws {
+    let otherKey = Result<Link, LinkError>.failure(.otherKey("Studio"))
+    let front = try await RecordedFront.home(paired: [studio], dials: [otherKey, otherKey])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    await eventually { visit.shown?.ended == true }
+    let ended = front.calls.count
+    visit.send(.pairAgain)
+    #expect(visit.pairingAgain == 1)
+    visit.isClosing = true
+    await eventually { visit.pairingAgain == 0 }
+    #expect(visit.shown?.serial == 1)
+    #expect(visit.shown?.ended == true)
+    #expect(!front.calls[ended...].contains(.begin))
+  }
+
   @Test("while Echo closes, no visit opens, none carries on, and its controls do nothing")
   func closingDoesNothing() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)

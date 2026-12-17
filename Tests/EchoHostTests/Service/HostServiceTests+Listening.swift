@@ -10,7 +10,7 @@ extension HostServiceTests {
   @Test("a port a copy of Echo quitting still holds is listened on again until it is let go")
   func listensOnceLetGo() async throws {
     let tries = Mutex(0)
-    let (service, _, clock, _) = try make(listen: { _, _ throws(LinkError) in
+    let (service, _, clock, _) = try make(listen: { _, _, _ throws(LinkError) in
       let tried = tries.withLock {
         $0 += 1
         return $0
@@ -34,7 +34,7 @@ extension HostServiceTests {
   @Test("a port that stays held is said once listening was tried for a while, never left silent")
   func cantListenSaid() async throws {
     let tries = Mutex(0)
-    let (service, _, clock, _) = try make(listen: { _, _ throws(LinkError) in
+    let (service, _, clock, _) = try make(listen: { _, _, _ throws(LinkError) in
       tries.withLock { $0 += 1 }
       throw .cantListen
     })
@@ -51,7 +51,7 @@ extension HostServiceTests {
   func triesStartAgain() async throws {
     let tries = Mutex(0)
     let clock = Mutex<ManualClock?>(nil)
-    let (service, _, manual, _) = try make(listen: { _, _ throws(LinkError) in
+    let (service, _, manual, _) = try make(listen: { _, _, _ throws(LinkError) in
       let tried = tries.withLock {
         $0 += 1
         return $0
@@ -73,5 +73,49 @@ extension HostServiceTests {
     #expect(manual.sleeping == 1)
     running.cancel()
     await #expect(throws: LinkError.closed) { try await running.value }
+  }
+
+  @Test("sharing says it listens only once its listener has opened on the port")
+  func saysListening() async throws {
+    let (service, _, _, states) = try make(listen: { _, _, opened throws(LinkError) in
+      opened()
+      try? await ManualClock.never(.seconds(1))
+      throw .closed
+    })
+    // Unstructured: the service listens until the test cancels it.
+    let running = Task { try await service.run() }
+    await eventually { states.all.contains { $0.isListening } }
+    running.cancel()
+    await #expect(throws: LinkError.closed) { try await running.value }
+  }
+
+  @Test("sharing that can't listen never says it listens")
+  func neverSaysListening() async throws {
+    let (service, _, clock, states) = try make(listen: { _, _, _ throws(LinkError) in
+      throw .cantListen
+    })
+    // Unstructured: the service tries to listen while the test moves its clock.
+    let running = Task { try await service.run() }
+    for _ in 1..<HostService.listenTries {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: HostService.listenRetry)
+    }
+    await #expect(throws: LinkError.cantListen) { try await running.value }
+    #expect(!states.all.contains { $0.isListening })
+  }
+
+  @Test("a Mac arriving while this copy waits to take over from the one an update replaces is turned away unspoken")
+  func arrivingWhileHeld() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    await service.hold(true)
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.arrived(host)
+    await #expect(throws: LinkError.self) {
+      try await Self.enter(viewer)
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 }

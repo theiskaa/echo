@@ -1,18 +1,22 @@
-import Foundation
+import AppKit
 
 /// What a launch does about updates: a copy opened to finish an update says it is launching, and quits if the update
-/// gave up on it; an update the last copy left unfinished is finished or undone before startup; and once started, a
-/// copy that finished an update says it is ready, which hands sharing to it.
+/// gave up on it; an update the last copy left unfinished is undone before startup; and once started, a copy that
+/// finished an update says it is ready, then takes sharing over once the copy before it has gone.
 enum UpdateLaunch {
   /// What a copy does about the update it was opened with, if any.
   enum Registration {
     /// It starts as any copy does.
     case ordinary
-    /// It registered as the update's new copy, and confirms through this handshake once started.
-    case handingOver(UpdateHandshake)
+    /// It registered as the update's new copy, and takes over once started (``takeOver(_:_:takesOver:letGo:)``).
+    case handingOver(Handoff)
     /// It quits.
     case quit
   }
+
+  /// The longest a new copy waits for its sharing to listen before it says it is ready: well inside the time the copy
+  /// before it waits (``HandoffLaunch/launchLimit``), and past the tries sharing makes while a port is let go.
+  static let listenLimit = Duration.seconds(10)
 
   /// What comes after recovery.
   enum Outcome: Equatable {
@@ -29,8 +33,18 @@ enum UpdateLaunch {
   /// - Returns: What it does next.
   static func register(_ configuration: Configuration) -> Registration {
     guard let asked = configuration.updateLaunchID else { return .ordinary }
-    // A pending folder that can't be read names no install this copy could finish.
-    let transaction = try? UpdateTransaction.load(at: configuration.app)
+    let transaction: UpdateTransaction?
+    if isUnfinished(configuration) {
+      // A pending install that can't be read may be the one this copy was opened for: it never starts beside the copy
+      // that may still be handing over.
+      guard let pending = try? UpdateTransaction.load(at: configuration.app) else {
+        Log.updates.notice("This copy's update can't be read, so it quits")
+        return .quit
+      }
+      transaction = pending
+    } else {
+      transaction = nil
+    }
     let handshake = transaction?.handshake
     let claim = HandoffClaim.of(
       asked: asked,
@@ -39,11 +53,14 @@ enum UpdateLaunch {
       withdrawn: handshake.map { !$0.acceptsLaunch } ?? false,
       registered: handshake?.launchingPID != nil
     )
-    switch (claim, handshake) {
-    case (.takeOver, .some(let handshake)):
+    switch (claim, transaction) {
+    case (.takeOver, .some(let transaction)):
       do throws(UpdateFailure) {
-        try handshake.register(pid: ProcessInfo.processInfo.processIdentifier)
-        return .handingOver(handshake)
+        try transaction.handshake.register(pid: ProcessInfo.processInfo.processIdentifier)
+        // The copy it replaces runs from the previous version, swapped into the pending folder.
+        return .handingOver(
+          Handoff(handshake: transaction.handshake, outgoing: OtherCopies.running(from: transaction.backup))
+        )
       } catch {
         Log.updates.notice("This copy's update launch was refused: \(String(describing: error), privacy: .public)")
         return .quit
@@ -71,7 +88,9 @@ enum UpdateLaunch {
     // Only a build that names its signature installs updates; without one, no copy can be trusted to put back.
     guard let signer = configuration.updateSource?.signer else { return .start(.restore) }
     do throws(UpdateFailure) {
-      let restored = try await UpdateRecovery.recover(at: installed) { await signer.isSigned($0) }
+      let restored = try await UpdateRecovery.recover(at: installed, keep: Preferences.keepSharing) {
+        await signer.isSigned($0)
+      }
       guard restored else { return .start(nil) }
       do throws(UpdateFailure) {
         try await HandoffLaunch.open(installed, signer: signer)
@@ -100,11 +119,54 @@ enum UpdateLaunch {
     await UpdateLeftovers.sweepImages(in: FileManager.default.temporaryDirectory)
   }
 
-  /// A copy that finished an update, now started, says it is ready.
+  /// A copy that finished an update, now started and shut, says it is ready, then takes over once the copies it
+  /// replaces have gone: the copy before accepts the handoff by retiring the install as its last step, so one that
+  /// ended with the install still pending never did, and it is undone as after a crash, this copy quitting for the one
+  /// put back.
   ///
-  /// - Parameter handshake: The update's handshake, which it registered with.
-  /// - Returns: Whether it goes on; one whose update gave up on it meanwhile quits.
-  static func confirm(_ handshake: UpdateHandshake) -> Bool {
+  /// - Parameters:
+  ///   - handoff: The update's handshake, which it registered with, and the copies it replaces.
+  ///   - configuration: This copy's settings.
+  ///   - takesOver: Whether it may say it is ready, given what the copy before said of its sharing
+  ///     (``EchoController/takesOver(_:)``).
+  ///   - letGo: Lets go of the port, before the copy put back opens.
+  /// - Returns: Start, taking over, with what recovery couldn't do, if anything; or quit.
+  static func takeOver(
+    _ handoff: Handoff,
+    _ configuration: Configuration,
+    takesOver: @escaping @MainActor (HandedSharing) -> Bool,
+    letGo: () async -> Void
+  ) async -> Outcome {
+    guard await confirm(handoff.handshake, takesOver: takesOver) else { return .quit }
+    await OtherCopies.ended(handoff.outgoing)
+    guard isUnfinished(configuration) else { return .start(nil) }
+    Log.updates.notice("The copy before ended without handing over, so its install is undone")
+    await letGo()
+    return await recover(configuration)
+  }
+
+  /// A copy that finished an update, now started, says it is ready, when it shares as the copy before it did, given a
+  /// while for its sharing to listen; one that doesn't quits instead, and the copy before it takes back over, as no one
+  /// may be there to share this Mac again.
+  ///
+  /// - Parameters:
+  ///   - handshake: The update's handshake, which it registered with.
+  ///   - takesOver: Whether it may, given what the copy before it said of its sharing
+  ///     (``EchoController/takesOver(_:)``). Observable.
+  ///   - pause: Waits out ``listenLimit``.
+  /// - Returns: Whether it goes on; one that doesn't share as the copy before it did, or whose update gave up on it
+  ///   meanwhile, quits.
+  static func confirm(
+    _ handshake: UpdateHandshake,
+    takesOver: @escaping @MainActor (HandedSharing) -> Bool,
+    pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) async -> Bool {
+    let handed = handshake.handed
+    await until({ takesOver(handed) }, orAfter: listenLimit, pause: pause)
+    guard takesOver(handed) else {
+      Log.updates.notice("This copy can't share as chosen, so it leaves the update to the copy before it")
+      return false
+    }
     do throws(UpdateFailure) {
       try handshake.confirm(pid: ProcessInfo.processInfo.processIdentifier)
       return true

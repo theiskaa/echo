@@ -157,7 +157,7 @@ final class PairCodeController {
     session = PairCodeSession()
     changed()
     following = follow { [sharing] in
-      (sharing.isOn(), sharing.asking(), sharing.isAway(), sharing.isFull())
+      (sharing.takesCodes, sharing.asking(), sharing.isAway(), sharing.isFull())
     } apply: { [weak self] _, request, away, full in
       self?.factsChanged(asking: request, away: away, full: full)
     }
@@ -235,7 +235,7 @@ final class PairCodeController {
     }
     let step = PairCodeRule.next(
       leftOut: session.leftOut,
-      sharing: sharing.isOn(),
+      sharing: sharing.takesCodes,
       asking: session.asking != nil,
       stopped: session.stopped,
       shown: session.shown,

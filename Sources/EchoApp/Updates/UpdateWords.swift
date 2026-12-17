@@ -16,6 +16,18 @@ enum UpdateWords {
     localized: "Echo will reopen when your session ends.",
     comment: "Update card: under Update ready, when it installs"
   )
+  static let reopensWhenUnused = String(
+    localized: "Echo will reopen when this Mac hasn’t been used for a while.",
+    comment: "Update card: under Update ready, on a shared Mac nobody is at, when it installs by itself"
+  )
+  static let reopensWhenBack = String(
+    localized: "Echo will reopen when you’re back at this Mac.",
+    comment: "Update card: under Update ready, while the person is away, when it installs"
+  )
+  static let reopensWhenDone = String(
+    localized: "Echo will reopen once this Mac has finished sharing.",
+    comment: "Update card: under Update ready, while sharing still holds something though no session runs"
+  )
   static let reopening = String(localized: "Updating and reopening…", comment: "Update card: installing")
   static let retry = String(localized: "Retry", comment: "Update card: tries a failed check or download again")
   static let cancel = String(localized: "Cancel", comment: "Update card: stops the check or download")
@@ -23,6 +35,22 @@ enum UpdateWords {
 
   static func available(_ version: String) -> String {
     String(localized: "Echo \(version)", comment: "Update card: the newer version offered")
+  }
+
+  static func reopensAfter(warning: String) -> String {
+    String(
+      localized: "\(warning) Reopens after updating.",
+      comment: "Update card: under a newer version, which Macs need it too, then what Update does"
+    )
+  }
+
+  static func reopens(_ wait: UpdateWait) -> String {
+    switch wait {
+    case .sessions: reopensWhenEnded
+    case .unused: reopensWhenUnused
+    case .person: reopensWhenBack
+    case .sharing: reopensWhenDone
+    }
   }
 
   static func verifying(_ version: String) -> String {

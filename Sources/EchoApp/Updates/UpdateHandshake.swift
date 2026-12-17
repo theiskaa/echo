@@ -33,7 +33,8 @@ nonisolated struct UpdateHandshake: Sendable {
     guard acceptsLaunch else { throw .launch }
   }
 
-  /// The new copy, once it has finished launching: it is ready, and owns sharing from now on.
+  /// The new copy, once it has finished launching: it is ready, and takes sharing over once the old copy has accepted
+  /// and gone.
   ///
   /// - Parameter pid: Its process, the one that registered.
   /// - Throws: ``UpdateFailure/launch`` when the launch was withdrawn, another process registered, or it can't be
@@ -41,6 +42,11 @@ nonisolated struct UpdateHandshake: Sendable {
   func confirm(pid: pid_t) throws(UpdateFailure) {
     guard acceptsLaunch, launchingPID == pid else { throw .launch }
     try write(pid: pid, to: UpdateFiles.ready)
+  }
+
+  /// What the old copy said of this Mac's sharing as the install committed, from the install's journal.
+  var handed: HandedSharing {
+    UpdateTransaction.handed(in: folder, id: id)
   }
 
   /// The old copy gives up on the launch: a copy that registers or confirms from now on is refused.

@@ -15,7 +15,7 @@ enum PanelPresenter {
     let (sharing, macs, looks, problem) = (facts.sharing, facts.macs, facts.looks, facts.problem)
     return PanelState(
       shareTitle: SettingLabelWords.shareThisMac,
-      shareDetail: sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
+      shareDetail: facts.handingOver ? UpdateWords.reopening : sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
       isSharing: sharing,
       callout: problem.flatMap(callout),
       problemLine: problem.flatMap(line),
@@ -42,7 +42,9 @@ enum PanelPresenter {
       quitKeys: MenuKeys.quit.shown,
       quitKey: KeyEquivalent(MenuKeys.quit.key),
       // Only a shared Mac can be paired with, so only then is there a code to show.
-      pairCode: sharing ? PairCodeWords.menu : nil
+      pairCode: sharing ? PairCodeWords.menu : nil,
+      // An update hands sharing over as it stands: the switch holds until Echo quits or opens again.
+      canShare: !facts.handingOver
     )
   }
 

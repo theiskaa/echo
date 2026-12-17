@@ -29,6 +29,8 @@ final class EchoController {
   var directory: MacDirectory {
     search.directory
   }
+  /// Whether the last read of the paired Macs could say which they are.
+  var macsKnown = false
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
   /// Whether the person chose to share this Mac, as their preferences say: it may not be shared, as when sharing
@@ -49,6 +51,13 @@ final class EchoController {
   private(set) var reopening = false
   /// Whether Echo is closed to sessions for an update, until it opens again or quits.
   private(set) var closedForUpdate = false
+  /// Whether an install has taken this Mac's sharing as it stood, so its switch holds until Echo quits or opens again.
+  var handingOver = false
+  /// Whether this Mac was shared as Echo last closed for an update.
+  var sharedAsClosed = false
+  /// When the last Stop the person made ends turning its Mac away, on ``elapsed``: kept here, as sharing that fails
+  /// forgets it.
+  private(set) var stopEnds: Duration?
 
   /// Whether Echo is closed to sessions: reopening, or closed for an update.
   var isClosed: Bool {
@@ -78,6 +87,8 @@ final class EchoController {
   @ObservationIgnored private let folders: DropFolders
   /// The time now, for when a Mac began to ask or to use this one.
   @ObservationIgnored let now: () -> Date
+  /// The time gone by on a clock that never jumps, as the service tells a Stop's hold by.
+  @ObservationIgnored let elapsed: () -> Duration
   /// The service sharing this Mac, while it is shared.
   @ObservationIgnored private(set) var service: HostService?
   // The task the service runs in, which turning sharing off cancels.
@@ -108,7 +119,10 @@ final class EchoController {
   ///   - folders: Where files another Mac drops arrive and stay: what a session left arriving goes now, and so do
   ///     those kept past their time.
   ///   - now: The time now; the real clock unless given.
+  ///   - elapsed: The time gone by, on a clock that never jumps; the continuous clock unless given.
   ///   - pause: Waits; the clock's sleep unless given.
+  ///   - handingOver: Whether this copy was opened by an update to take over from the copy it replaces, so its switch,
+  ///     its Macs and its visits stay shut until ``takeOver()``.
   init(
     thisMac: Result<ThisMac, LinkError>,
     tailnet: Tailnet,
@@ -118,10 +132,13 @@ final class EchoController {
     makeViewer: (ThisMac, _ onChange: @escaping () -> Void) -> ViewerController,
     folders: DropFolders,
     now: @escaping () -> Date = { .now },
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    handingOver: Bool = false
   ) {
     self.folders = folders
     self.now = now
+    self.elapsed = elapsed
     self.pause = pause
     shareWanted = preferences.shareThisMac
     HostService.clearArrivals(folders.arrivals, kept: folders.kept)
@@ -140,8 +157,12 @@ final class EchoController {
       switch PairAgain.starts(keyMoved: thisMac.keyMoved, loss: thisMac.store.loss) {
       case .keyMoved?:
         preferences.pairAgain = true
-        // Unstructured: a list signed with the old key is no use to the new one, so it is let go at once.
-        Task { await thisMac.store.acceptLoss() }
+        // Unstructured: a list signed with the old key is no use to the new one, so it is let go at once, and read
+        // again.
+        Task {
+          await thisMac.store.acceptLoss()
+          await refreshMacs()
+        }
       case .listLost?:
         preferences.listLost = true
       case nil:
@@ -152,6 +173,10 @@ final class EchoController {
     case .failure(let error):
       self.thisMac = nil
       failure = .link(error)
+    }
+    if handingOver {
+      self.handingOver = true
+      shutForUpdate(true)
     }
     if preferences.shareThisMac {
       startSharing()
@@ -165,6 +190,8 @@ final class EchoController {
   func send(_ action: EchoAction) {
     switch action {
     case .share(let on):
+      // An install has handed sharing as it stood to the new copy: it changes only once that copy is in charge.
+      guard !handingOver else { return }
       // Without this Mac's key nothing can be shared, and saying so stays.
       if thisMac != nil {
         failure = nil
@@ -192,6 +219,9 @@ final class EchoController {
     case .decline(let id):
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
+      if host.viewer != nil {
+        stopEnds = elapsed() + HostService.stopHolds
+      }
       tell { await $0.stopSession() }
     case .stopSound:
       // The Mac shown as hearing now, so a click that lands after another came in stops nothing.
@@ -223,8 +253,12 @@ final class EchoController {
     case .pairAgainSeen:
       preferences.pairAgain = false
       preferences.listLost = false
-      // Unstructured: the person has heard, so later launches stop saying it.
-      Task { await thisMac?.store.acceptLoss() }
+      // Unstructured: the person has heard, so later launches stop saying it; the list is then read again, as letting
+      // go may have found one saved since.
+      Task {
+        await thisMac?.store.acceptLoss()
+        await refreshMacs()
+      }
     }
   }
 
@@ -259,12 +293,16 @@ final class EchoController {
       report.yield($0)
     }
     let previous = sharingTask
+    let held = closedForUpdate
     self.service = service
     sharing = true
     // Unstructured: sharing lasts until the person turns it off, which cancels it. It starts listening only once the
-    // previous listener has let go of the port.
+    // previous listener has let go of the port; started while Echo is closed for an update, it lets no Mac in.
     sharingTask = Task {
       await previous?.value
+      if held {
+        await service.hold(true)
+      }
       await withDiscardingTaskGroup { group in
         group.addTask {
           do throws(LinkError) {
@@ -303,8 +341,13 @@ final class EchoController {
   // Sharing that couldn't listen is started again while the person's choice is on: soon, then less often, so a port
   // held a while or a network that came back is shared again without a click.
   private func startSharingLater() {
-    let wait = ShareAgain.wait(after: shareAgainTries)
+    let wait = max(ShareAgain.wait(after: shareAgainTries), stopLeft ?? .zero)
     shareAgainTries += 1
+    startSharing(after: wait)
+  }
+
+  // Starts sharing after `wait`, while the person's choice is still on and Echo open.
+  private func startSharing(after wait: Duration) {
     let pause = pause
     shareAgain?.cancel()
     // Unstructured: the wait runs on its own; turning sharing off or on cancels it.
@@ -338,10 +381,15 @@ final class EchoController {
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
   func resumeSharing() {
-    if preferences.shareThisMac {
-      startSharing()
-    } else {
+    shareWanted = preferences.shareThisMac
+    if !preferences.shareThisMac {
       sharing = false
+    } else if service == nil, let left = stopLeft {
+      // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.
+      sharing = thisMac != nil
+      startSharing(after: left)
+    } else {
+      startSharing()
     }
   }
 

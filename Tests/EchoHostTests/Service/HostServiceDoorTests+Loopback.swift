@@ -23,7 +23,7 @@
       let port = UInt16.random(in: 40_000...60_000)
       let states = Recorder<HostState>()
       // No place for any address, and a clock nobody moves, so no place comes back.
-      let listen: HostService.Listen = { paired, session throws(LinkError) in
+      let listen: HostService.Listen = { paired, session, opened throws(LinkError) in
         try await LinkListener(
           identity: Identity.sample("work"),
           advert: nil,
@@ -33,14 +33,14 @@
           kept: EndedConnections.kept,
           clock: ManualClock()
         )
-        .run(session)
+        .run(session, opened: opened)
       }
       let service = Self.service(on: store, report: { states.record($0) }, listen: listen)
       let running = Task { try await service.run() }
       defer { running.cancel() }
       #expect(try await Self.enter(as: home, port: port) == "work")
       await #expect(throws: LinkError.refused("work")) {
-        try await Self.enter(as: stranger, port: port)
+        try await Self.enter(as: stranger, port: port, knowsMac: false)
       }
       // Taken back where this copy of Echo hasn't read it: its door still lets the Mac past, and letting it in reads
       // the list whole.
@@ -88,10 +88,10 @@
         within: .seconds(10)
       )
       let (tries, tried) = AsyncStream.makeStream(of: Void.self)
-      let service = Self.service(on: store, clock: ContinuousClock()) { paired, session throws(LinkError) in
+      let service = Self.service(on: store, clock: ContinuousClock()) { paired, session, opened throws(LinkError) in
         tried.yield()
         try await listener(paired)
-          .run(session)
+          .run(session, opened: opened)
       }
       let running = Task { try await service.run() }
       defer { running.cancel() }
@@ -104,8 +104,9 @@
       #expect(try await Self.enter(as: home, port: port) == "work")
     }
 
-    // A viewer's dial and its side of getting in, as a Mac that knows this one; the first dial waits for the listener.
-    private static func enter(as viewer: Identity, port: UInt16) async throws -> String {
+    // A viewer's dial and its side of getting in, as a Mac that knows this one unless said; the first dial waits for
+    // the listener.
+    private static func enter(as viewer: Identity, port: UInt16, knowsMac: Bool = true) async throws -> String {
       let link = try await LinkDialer.dial(
         "127.0.0.1",
         port: port,
@@ -119,12 +120,9 @@
         calling: "work",
         as: "Home",
         device: .mac,
-        knowsMac: true,
+        knowsMac: knowsMac,
         pause: ManualClock.never
-      ) {
-        _ in
-        true
-      }
+      ) { _ in true }
     }
   }
 #endif

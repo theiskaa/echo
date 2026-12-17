@@ -19,8 +19,10 @@ extension Admission {
   ///   - confirm: Shows the code and returns whether the person here says it matches; cancelled when pairing ends
   ///     first.
   /// - Returns: The shared Mac's own name.
-  /// - Throws: ``LinkError/refused(_:)`` when the link ends before an answer, as when the shared Mac turns this one
-  ///   away; ``LinkError/forgotten(_:)`` when the shared Mac knows this one but not the other way round;
+  /// - Throws: ``LinkError/unreachable(_:)`` when a paired Mac's link ends before an answer, as its welcome comes at
+  ///   once, so one that never comes is a link that went, or a Mac closing for an update; ``LinkError/refused(_:)``
+  ///   when another Mac's does, as when the shared Mac turns this one away at its door; ``LinkError/forgotten(_:)``
+  ///   when the shared Mac knows this one but not the other way round;
   ///   ``LinkError/declined(_:)`` when either person doesn't confirm; ``LinkError/inviteSpent(_:used:)`` when the
   ///   invite is good no more; ``LinkError/otherKey(_:)`` when the link's key isn't the invite's;
   ///   ``LinkError/otherVersion(newer:)`` and ``LinkError/garbled`` when the two can't talk.
@@ -40,10 +42,11 @@ extension Admission {
     guard invite.map({ $0.keyHash == link.peer }) ?? true else {
       throw .otherKey(macName)
     }
+    let unanswered = knowsMac ? LinkError.unreachable(macName) : .refused(macName)
     let welcome = try await welcome(
       on: link,
       saying: Hello(name: name, device: device),
-      refused: .refused(macName),
+      refused: unanswered,
       pause: pause
     )
     // Named, as the shared Mac names a viewer that gives no name.
@@ -163,7 +166,7 @@ extension Admission {
     case there(Bool)
   }
 
-  // A Mac that doesn't know this one closes the connection or never answers; either way, it didn't let this one in.
+  // A Mac that closes the connection or never answers didn't let this one in, for whatever reason `refused` says.
   private static func welcome(
     on link: Link,
     saying hello: Hello,

@@ -19,7 +19,7 @@ struct UpdateCheckTests {
     let steps = UpdateSteps(
       check: { _ in .fixture() },
       prepare: { _, _, _ throws(UpdateFailure) in throw .invalid },
-      install: { _, _, _ in },
+      install: { _, _, _, _ in },
       othersGone: {},
       recover: { true }
     )

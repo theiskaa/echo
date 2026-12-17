@@ -63,6 +63,24 @@ struct StageControllerTests {
     #expect(pane.shape == nil)
   }
 
+  @Test(
+    "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func keepsWireVersion() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in viewer }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    let id = try #require(stage.visit.shown?.choiceID)
+    await eventually { preferences.shared.wireVersions[id] == Int(WireVersion.current) }
+    #expect(preferences.lastOpened[id] != nil)
+  }
+
   @Test("a scene that goes away and back in one turn carries its visit on, dialling the Mac again")
   func awayAndBackAtOnce() async throws {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)

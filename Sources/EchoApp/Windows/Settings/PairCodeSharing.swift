@@ -16,6 +16,13 @@ struct PairCodeSharing {
   var endInvites: () -> Void
   /// Whether this Mac keeps too much to let a device in, so no code is made.
   var isFull: () -> Bool = { false }
+  /// Whether Echo is closed for an update: no invite is good while it is, nor once it opens again.
+  var isClosed: () -> Bool
+
+  /// Whether a code may show: this Mac is shared, and Echo isn't closed for an update.
+  var takesCodes: Bool {
+    isOn() && !isClosed()
+  }
 
   /// The app's own sharing.
   ///
@@ -30,7 +37,8 @@ struct PairCodeSharing {
       isAway: { presence.isAway },
       newInvite: { await echo.newInvite() },
       endInvites: { echo.endInvites() },
-      isFull: { echo.isFull }
+      isFull: { echo.isFull },
+      isClosed: { echo.isClosed }
     )
   }
 }

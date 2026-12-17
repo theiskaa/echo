@@ -10,6 +10,8 @@ nonisolated struct UpdateTransaction: Sendable {
     let id: UUID
     let original: UInt64
     let replacement: UInt64
+    // This Mac's sharing as the install committed; absent in a journal an older copy wrote.
+    let sharing: HandoffSharing?
   }
 
   /// The install's identifier, which the new copy is opened with.
@@ -20,24 +22,34 @@ nonisolated struct UpdateTransaction: Sendable {
   var folder: URL { UpdateFiles.pending(for: installed) }
   /// The copy not installed: the staged one before the swap, the previous one after it.
   var backup: URL { folder.appending(path: UpdateFiles.app, directoryHint: .isDirectory) }
+  /// This Mac's sharing as the install committed; nil in a journal an older copy wrote.
+  var sharing: HandoffSharing? { record.sharing }
   /// How the new copy and this one agree that it took over.
   var handshake: UpdateHandshake { UpdateHandshake(id: id, folder: folder) }
   private let record: Record
 
-  /// Publishes the install: its journal is written into the staged folder, which then becomes the pending folder.
+  /// Publishes the install: its journal, with this Mac's sharing as it stands now, is written into the staged folder,
+  /// which then becomes the pending folder.
   ///
-  /// - Parameter staged: The verified copy beside the installed app.
+  /// - Parameters:
+  ///   - staged: The verified copy beside the installed app.
+  ///   - sharing: This Mac's sharing, which the new copy must keep; nil only for a journal as an older copy wrote it.
   /// - Returns: The install.
   /// - Throws: ``UpdateFailure/unfinished`` when another install's pending folder is still there,
   ///   ``UpdateFailure/restore`` when either copy can't be told apart by its inode, ``UpdateFailure/save`` when the
   ///   journal can't be written or published.
-  static func begin(_ staged: StagedUpdate) throws(UpdateFailure) -> Self {
+  static func begin(_ staged: StagedUpdate, sharing: HandoffSharing?) throws(UpdateFailure) -> Self {
     let folder = UpdateFiles.pending(for: staged.installed)
     guard !FileManager.default.fileExists(atPath: folder.path) else {
       Log.updates.notice("An earlier install's folder is still beside Echo")
       throw .unfinished
     }
-    let record = Record(id: UUID(), original: try inode(staged.installed), replacement: try inode(staged.candidate))
+    let record = Record(
+      id: UUID(),
+      original: try inode(staged.installed),
+      replacement: try inode(staged.candidate),
+      sharing: sharing
+    )
     do {
       try JSONEncoder()
         .encode(record)
@@ -72,6 +84,23 @@ nonisolated struct UpdateTransaction: Sendable {
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return nil
     } catch { throw .restore }
+  }
+
+  /// What the journal in `folder` says of this Mac's sharing, for the install `id`.
+  ///
+  /// - Parameters:
+  ///   - folder: The install's pending folder.
+  ///   - id: The install.
+  /// - Returns: What it said; unreadable when the journal can't be read or is another install's.
+  static func handed(in folder: URL, id: UUID) -> HandedSharing {
+    guard let data = try? Data(contentsOf: folder.appending(path: UpdateFiles.journal)),
+      let record = try? JSONDecoder()
+        .decode(Record.self, from: data),
+      record.id == id
+    else {
+      return .unreadable
+    }
+    return record.sharing.map(HandedSharing.said) ?? .unsaid
   }
 
   private init(installed: URL, record: Record) {

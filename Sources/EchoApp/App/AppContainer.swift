@@ -22,12 +22,14 @@ final class AppContainer {
   ///
   /// - Parameters:
   ///   - configuration: The launch settings for this copy of Echo.
+  ///   - handingOver: Whether an update opened this copy to take over from the one it replaces, so it starts shut.
   ///   - checkUpdates: Checks for a newer version in the main window, or opens where Echo is downloaded from.
   ///   - present: Brings the main window forward, where a visit shows.
   ///   - window: The main window, as the picture's pane needs it, once it is made.
   ///   - visit: The visit on the main window's card, which is made after the pane it shows on.
   init(
     configuration: Configuration,
+    handingOver: Bool,
     checkUpdates: @escaping () -> Void,
     present: @escaping () -> Void,
     window: PaneWindow,
@@ -71,7 +73,8 @@ final class AppContainer {
           asks: ViewerAsks(present: present, download: checkUpdates, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept)
+      folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept),
+      handingOver: handingOver
     )
     let echo = echo
     // Locked, asleep or another user in front: the other Mac's sound stops here, and only a press brings it back.
@@ -82,11 +85,16 @@ final class AppContainer {
       gate: SessionGate(
         isIdle: { echo.isIdle },
         isPresent: { !presence.isAway },
+        isSharing: { echo.sharing },
+        untouchedFor: SystemIdle.untouchedFor,
         close: echo.closeIfIdle,
-        resume: echo.resumeAfterUpdate
+        resume: echo.resumeAfterUpdate,
+        handOver: echo.handOver
       ),
       steps: .live(configuration, transport: .live()),
-      quit: { NSApplication.shared.terminate(nil) }
+      quit: { NSApplication.shared.terminate(nil) },
+      warning: UpdateController.warning(paired: { echo.knownMacs }, preferences: preferences),
+      offered: echo.readMacsIfUnknown
     )
   }
 }

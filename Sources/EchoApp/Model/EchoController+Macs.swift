@@ -2,6 +2,11 @@ import EchoFront
 import EchoLink
 
 extension EchoController {
+  /// The paired Macs once read, or nil while they are being read or can't be: none known is not none paired.
+  var knownMacs: [PairedMac]? {
+    macsKnown ? macs : nil
+  }
+
   /// Stops letting a paired Mac in, and forgets it once it is paired neither way.
   ///
   /// - Parameter id: Its row.
@@ -103,13 +108,25 @@ extension EchoController {
     viewer?.visit.connect(to: address, called: dial.name, expecting: dial.expecting)
   }
 
+  /// Reads the paired Macs once more while they aren't known, as when a read failed: what a newer version's offer asks
+  /// before it warns which Macs need it too.
+  func readMacsIfUnknown() {
+    guard thisMac != nil, !macsKnown else {
+      return
+    }
+    // Unstructured: one read, whose answer the warning shows as it comes.
+    Task { await refreshMacs() }
+  }
+
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
   /// once one has.
   func refreshMacs() async {
     guard let thisMac else {
       return
     }
-    let paired = await thisMac.store.macs
+    let known = await thisMac.store.knownMacs
+    macsKnown = known != nil
+    let paired = known ?? []
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }

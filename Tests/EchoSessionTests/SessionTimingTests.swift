@@ -21,9 +21,10 @@ struct SessionTimingTests {
     #expect(HeldTransfers<String>.holds == ComeBack.within)
     let now = Duration.seconds(1_000)
     let ended = now - ComeBack.within
-    #expect(IdleRule.answer(busy: false, holding: false, lastEnded: ended, now: now) == .closed)
+    #expect(IdleRule.answer(busy: false, holding: false, lastEnded: ended, stopsEnd: nil, now: now) == .closed)
     let later = ended + .milliseconds(1)
-    #expect(IdleRule.answer(busy: false, holding: false, lastEnded: later, now: now) == .retry(after: .milliseconds(1)))
+    let answer = IdleRule.answer(busy: false, holding: false, lastEnded: later, stopsEnd: nil, now: now)
+    #expect(answer == .retry(after: .milliseconds(1)))
   }
 
   @Test("a Stop turns a viewer away for 150 s, past its last try's start and that try's whole dial")

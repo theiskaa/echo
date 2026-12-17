@@ -167,6 +167,19 @@ final class Preferences {
     guideMark = defaults.kept(forKey: Key.guideMark)
   }
 
+  /// Reads the person's sharing choice again, as the copy of Echo an update replaced may have left it since launch.
+  func readSharingAgain() {
+    shareThisMac = defaults.bool(forKey: Key.shareThisMac)
+  }
+
+  /// Keeps `on` as the person's sharing choice for the copy of Echo that opens next: what an install undone after a
+  /// crash said it was as it committed.
+  ///
+  /// - Parameter on: Whether this Mac is shared.
+  static func keepSharing(_ on: Bool) {
+    PreferenceStore.standard.set(on, forKey: Key.shareThisMac)
+  }
+
   /// The file macOS keeps Echo's choices in.
   static var savedFile: URL {
     URL.libraryDirectory

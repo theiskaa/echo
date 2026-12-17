@@ -52,4 +52,18 @@ struct UpdateReleaseTests {
       #expect(throws: UpdateFailure.incompatible) { try other.available(after: 78, on: system) }
     }
   }
+
+  @Test("a signed release names the wire version it speaks, or none, and a version a wire can't carry is refused")
+  func wireVersion() throws {
+    let unsaid = try UpdateRelease.verified(envelope(), key: key.publicKey.rawRepresentation)
+    #expect(unsaid.wire == nil)
+    let said = try UpdateRelease.verified(envelope(["wire": 5]), key: key.publicKey.rawRepresentation)
+    #expect(said.wire == 5)
+    for wire in [0, 65_536] {
+      let data = try envelope(["wire": wire])
+      #expect(throws: UpdateFailure.invalid) {
+        try UpdateRelease.verified(data, key: key.publicKey.rawRepresentation)
+      }
+    }
+  }
 }

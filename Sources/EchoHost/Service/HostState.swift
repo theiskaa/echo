@@ -31,6 +31,8 @@ public struct HostState: Equatable, Sendable {
   public var isFull = false
   /// What last went between this Mac and the Mac connected, until the session ends.
   public var transferred: Transferred?
+  /// Whether sharing listens on Echo's port, which it does once its listener has opened.
+  public var isListening = false
 
   /// Nothing shared yet.
   public init() {}

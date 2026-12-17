@@ -13,6 +13,29 @@ extension EchoController {
     sharing || stopsUnderway > 0
   }
 
+  /// Whether this copy shares as the person chose, so a copy an update opened may take over from the one before: not
+  /// when their choices couldn't be read, nor when sharing is on and couldn't start, as without this Mac's key.
+  var sharesAsChosen: Bool {
+    !preferences.choicesUnread && (!preferences.shareThisMac || service != nil)
+  }
+
+  /// Whether this copy may take over from the copy an update replaces, by what that copy said of its sharing: only when
+  /// it recovered the same choice, and listens whenever that copy shared; never when what it said can't be read; and
+  /// with no word from it, as from an older copy, when it shares as chosen (``sharesAsChosen``).
+  ///
+  /// - Parameter handed: What the copy before it said, as the install committed.
+  /// - Returns: Whether it may say it is ready.
+  func takesOver(_ handed: HandedSharing) -> Bool {
+    switch handed {
+    case .unsaid:
+      sharesAsChosen
+    case .unreadable:
+      false
+    case .said(let before):
+      !preferences.choicesUnread && preferences.shareThisMac == before.chosen && (!before.serving || host.isListening)
+    }
+  }
+
   /// Before Echo quits: the Mac using this one is told the session ended and its held keys are let go, and a visit
   /// open here lets go too, so quitting never leaves a key down on either Mac.
   func prepareToQuit() async {

@@ -1,0 +1,75 @@
+import EchoFront
+import EchoHost
+import EchoLink
+import EchoTestClock
+import EchoTestSupport
+import Foundation
+
+@testable import EchoApp
+
+extension EchoController {
+  /// Echo without this Mac's key, over `preferences`: nothing is shared or opened, so only its own state moves. Its
+  /// times are the test's when given, and its waits end only when cancelled unless given; one opened to take over
+  /// from the copy an update replaces stays shut until it does.
+  static func keyless(
+    _ preferences: Preferences,
+    now: @escaping () -> Date = { .now },
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    handingOver: Bool = false
+  ) -> EchoController {
+    make(
+      thisMac: .failure(.identityUnavailable),
+      preferences: preferences,
+      now: now,
+      elapsed: elapsed,
+      pause: pause,
+      handingOver: handingOver
+    )
+  }
+
+  /// Echo with a key and the paired Macs `store` keeps, over `preferences`.
+  static func keyed(
+    _ store: PairedMacsStore,
+    preferences: Preferences,
+    keyMoved: Bool = false
+  ) -> EchoController {
+    let thisMac = ThisMac(name: "home", identity: Identity.sample("home"), store: store, keyMoved: keyMoved)
+    return make(thisMac: .success(thisMac), preferences: preferences)
+  }
+
+  private static func make(
+    thisMac: Result<ThisMac, LinkError>,
+    preferences: Preferences,
+    now: @escaping () -> Date = { .now },
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    handingOver: Bool = false
+  ) -> EchoController {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    return EchoController(
+      thisMac: thisMac,
+      tailnet: Tailnet { [] },
+      nearby: Nearby { [] },
+      preferences: preferences,
+      hidden: HiddenWindows(),
+      makeViewer: { thisMac, onChange in
+        ViewerController(
+          thisMac: thisMac,
+          preferences: preferences,
+          pane: .bare(preferences),
+          signals: .coolMac,
+          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
+        )
+      },
+      folders: DropFolders(
+        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
+        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+      ),
+      now: now,
+      elapsed: elapsed,
+      pause: pause,
+      handingOver: handingOver
+    )
+  }
+}

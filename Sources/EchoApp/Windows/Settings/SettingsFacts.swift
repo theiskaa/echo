@@ -33,6 +33,8 @@ struct SettingsFacts {
   var problem: Problem?
   /// Whether Echo is reopening.
   var reopening = false
+  /// Whether an install holds the sharing switch as it hands sharing over.
+  var handingOver = false
   /// The app's version and build.
   var version: (number: String, build: String)
   /// Whether this build can update itself.
