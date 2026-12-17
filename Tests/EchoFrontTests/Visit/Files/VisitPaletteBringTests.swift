@@ -162,6 +162,21 @@ struct VisitPaletteBringTests {
     #expect(visit.shown?.chrome.note != PaletteWords.asking("Studio"))
   }
 
+  @Test(
+    "Bring What … Copied once a copy came since the palette opened asks for nothing more, so a later copy waits for Bring",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func bringAfterACopyAsksNothing() async throws {
+    let (visit, _, mac, close) = try await controlled()
+    defer { close() }
+    // The palette's own let go, which a copy already answered.
+    visit.input?.input(.letGo(LetGo()))
+    visit.bringCopied(heardSince: visit.copiesHeard - 1)
+    #expect(visit.shown?.chrome.note == nil)
+    try await mac.control.send(.filesOffered(try Self.big()))
+    await eventually { visit.files?.shown.fetch?.stage == .asking }
+  }
+
   // A visit to Studio, its picture live and controlled, the moment before Connecting would show passed; the Mac answers
   // on its own, and its link is there to say more.
   private func controlled() async throws -> (Visit, AnsweringMac, Link, @Sendable () -> Void) {
