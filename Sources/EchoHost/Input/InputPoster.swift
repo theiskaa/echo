@@ -269,9 +269,9 @@ actor InputPoster {
         await clipboard.write(text)
       case .paste(let paste):
         // Its ⌘V goes in this same turn, so nothing queued after it, as a paste of files, takes the clipboard first;
-        // only while nothing cut it as the text was written.
+        // only while nothing cut it, nor made its V stale, as the text was written.
         await clipboard.write(paste.text)
-        if let ticket, !goes(ticket) {
+        if let ticket, !goes(ticket, of: paste.key.code) {
           return
         }
         deliver(.key(paste.key))
@@ -404,9 +404,10 @@ actor InputPoster {
 
   // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
   // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  // Whether something queued with this ticket still goes: nothing cut it since, and the screen isn't locked.
-  private nonisolated func goes(_ ticket: WaitingRepeats.Ticket) -> Bool {
-    waiting.withLock { !$0.locked && !$0.isStale(ticket) }
+  // Whether something queued with this ticket still goes: nothing cut it since, nor, for a key, made it stale, and the
+  // screen isn't locked.
+  private nonisolated func goes(_ ticket: WaitingRepeats.Ticket, of code: UInt16? = nil) -> Bool {
+    waiting.withLock { !$0.locked && !$0.isStale(ticket, of: code) }
   }
 
   private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {

@@ -123,6 +123,30 @@ final class InputPosterKeyTests {
     await working
   }
 
+  @Test(
+    "pasted text's ⌘V, as V repeats, goes once its text is written though another key came up after it",
+    .enabled(if: hasDisplay)
+  )
+  func pastedTextRepeatKeepsItsKey() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    poster.pace(try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000)))
+    try post(poster, 9, down: true)
+    await eventually { self.events.all.count == 1 }
+    let dropped = try startDrop(poster)
+    await eventually { self.dropping.all.count == 1 }
+    let text = try #require(ClipboardText("copied there"))
+    poster.post(.paste(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .command)))))
+    try post(poster, 0, down: false)
+    clock.advance(by: .milliseconds(225))
+    open.yield()
+    _ = await dropped.value
+    await eventually { self.events.all.count == 3 }
+    #expect(events.all == ["9 down", "9 repeat", "0 up"])
+    poster.finish()
+    await working
+  }
+
   @Test("a paste that stops going while it is written is left on the clipboard, never pasted", .enabled(if: hasDisplay))
   func pasteStoppedWhileWritten() async throws {
     let poster = try poster()
