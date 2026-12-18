@@ -423,6 +423,7 @@
       let middle = pane.middle
       let layout = StageLayout(
         room: scroller.bounds.size,
+        shown: uncovered.size,
         zoom: pane.zoomed,
         display: pane.shape,
         points: pane.points,
@@ -445,8 +446,8 @@
       marks.keepSize(under: 1)
       scroller.contentSize = layout.size
       let margin = layout.margin
-      // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the row covers none of the picture,
-      // and the card rises clear of a keyboard instead.
+      // At 100% the Mac's bottom can be scrolled up above the keys row, and a picture shorter than what shows stands
+      // anywhere down it; at Fit the row covers none of the picture, and the card rises clear of a keyboard instead.
       let covered = layout.fits ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
@@ -622,10 +623,10 @@
       return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
     }
 
-    // Where a zoom opens: about the middle the pane kept, else at the picture's top left.
+    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows.
     private func opening(_ layout: StageLayout, about middle: CGPoint?) -> CGPoint {
       guard let middle else {
-        return CGPoint(x: -layout.margin.width, y: -layout.margin.height)
+        return CGPoint(x: -layout.margin.width, y: .zero)
       }
       return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
     }

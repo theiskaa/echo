@@ -27,17 +27,21 @@ struct StageLayoutTests {
     #expect(layout.fits)
   }
 
-  @Test("a picture narrower than the stage stands at its top, centred across on whole pixels")
+  @Test("a picture smaller than the stage stands centred across and anywhere down what shows, on whole pixels")
   func narrowCentredAcross() {
     let layout = StageLayout(
       room: CGSize(width: 1180, height: 820),
+      shown: CGSize(width: 1180, height: 772),
       zoom: 1,
       display: CGSize(width: 1920, height: 1200),
       points: CGSize(width: 960, height: 600),
       nativeScale: 2
     )
     #expect(layout.size == CGSize(width: 960, height: 600))
-    #expect(layout.margin == CGSize(width: 110, height: 0))
+    #expect(layout.margin == CGSize(width: 110, height: 172))
+    #expect(layout.offset(CGPoint(x: .zero, y: -100), room: CGSize(width: 1180, height: 772)).y == -100)
+    #expect(layout.offset(CGPoint(x: .zero, y: -400), room: CGSize(width: 1180, height: 772)).y == -172)
+    #expect(layout.offset(CGPoint(x: .zero, y: 40), room: CGSize(width: 1180, height: 772)).y == .zero)
     #expect(!layout.fits)
     let odd = StageLayout(
       room: CGSize(width: 1373, height: 954),

@@ -650,6 +650,7 @@
       let stands = pane?.stands(at: zoom) ?? (scroller.frame, uncovered.size)
       let layout = StageLayout(
         room: stands.frame.size,
+        shown: stands.shown,
         zoom: zoom == .fit ? nil : target,
         display: pane?.shape,
         points: pane?.points,
