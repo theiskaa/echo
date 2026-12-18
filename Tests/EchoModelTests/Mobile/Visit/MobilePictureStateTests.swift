@@ -1,15 +1,49 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoUI
+@testable import EchoModel
 
 struct MobilePictureStateTests {
   private let display = CGSize(width: 1512, height: 982)
   private let pad = ZoomedPad(display: CGSize(width: 1512, height: 982), zoom: 2)
 
+  // What a visit from iOS shows round Studio's picture while it watches, nothing drawn over the picture.
+  private let watched = ViewerChromeState(
+    name: "Studio",
+    status: "Watching",
+    screenLabel: "Studio's screen",
+    dot: .live,
+    hasPicture: true,
+    mode: .watching,
+    canControl: true,
+    watch: "Watch",
+    control: "Control",
+    stats: "Stats",
+    fit: "Fit",
+    actual: "100%",
+    scale: .fit,
+    modeLabel: "Watch or control",
+    watchHelp: "Watch  ⌘Esc",
+    controlHelp: "Control  ⌘Esc",
+    scaleLabel: "Picture size",
+    controlsMenu: "View",
+    fullScreen: "Full Screen",
+    fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
+    displays: ["Built-in Retina Display"],
+    shownDisplayName: "Built-in Retina Display",
+    showsStats: false,
+    trailing: "Disconnect",
+    message: nil,
+    reconnecting: nil,
+    reconnectingDetail: nil,
+    note: nil,
+    controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ /", tail: "gives back"),
+    statsLines: []
+  )
+
   // A picture at `scale`.
   private func picture(_ scale: ViewerScale = .fit) -> MobilePictureState {
-    var chrome = PreviewStates.mobilePictures[0].state.chrome
+    var chrome = watched
     chrome.scale = scale
     return MobilePictureState(shape: scale == .fit ? display : nil, chrome: chrome)
   }
@@ -62,7 +96,14 @@ struct MobilePictureStateTests {
     #expect(!state.marksPad)
     state.trackpadRoom = true
     #expect(state.marksPad)
-    state.lesson = PreviewStates.trackpadLessons[0]
+    state.lesson = TrackpadLessonState(
+      gesture: .move,
+      line: "Slide one finger to move the pointer",
+      short: "Slide to move",
+      note: "Just practice: only typing reaches Studio.",
+      skip: "Skip",
+      progress: "Step 1 of 7"
+    )
     #expect(!state.marksPad)
     state.lesson = nil
     state.watching = WatchingBarState(note: "", take: "", cards: KeyRowCards(left: [], middle: [], right: []))
