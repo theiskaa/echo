@@ -112,7 +112,7 @@ extension Visit {
   // Whether files let go on the picture while watching take control first: on an iPad or iPhone, where touches stay
   // there while watching, and only while the person could take control by hand now. A Mac drops nothing so.
   private var takesForFiles: Bool {
-    front.facts().here != .mac && paletteStanding == .watching
+    TakeReason.takes(on: front.facts().here) && paletteStanding == .watching
   }
 
   // A move, a click or a scroll is aimed at the place of the picture shown, which the Mac posts only while its input

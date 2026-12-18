@@ -5,4 +5,16 @@ package enum TakeReason: Equatable, Sendable {
   case files
   /// What was copied on the Mac, brought here.
   case bring
+
+  /// Whether Echo takes control for what the person asks while they watch, on this device: on an iPad or iPhone,
+  /// where touches stay there while watching; never on a Mac, whose person takes control by hand.
+  ///
+  /// - Parameter here: The device the person is at.
+  /// - Returns: Whether it does.
+  static func takes(on here: Here) -> Bool {
+    switch here {
+    case .mac: false
+    case .iPad, .iPhone: true
+    }
+  }
 }
