@@ -20,8 +20,11 @@ final class FakeBringing: Sendable {
   let takes = Mutex(true)
   /// What comes by itself.
   let alone: BringAlone
-  /// Called as what came is about to go on the clipboard, before its fetch claims it: nothing unless a test says.
+  /// Called as what came is about to go on the clipboard, before the clipboard is looked at and its fetch claims it:
+  /// nothing unless a test says.
   let beforeClaim = Mutex<@Sendable () -> Void>({})
+  /// Called as a folder that came settles, the last of what came to be written: nothing unless a test says.
+  let settling = Mutex<@Sendable () -> Void>({})
   /// Where files arrive and are kept on the disk instead, as a Mac keeps them.
   let disk: KeptOnDisk?
   /// Whether where kept items went can be told, as it can't once their folder was renamed meanwhile.
@@ -41,10 +44,10 @@ final class FakeBringing: Sendable {
     Bringing(folder: folder, alone: alone) { files, since, claim in
       self.events.record("copy")
       self.copied.record((files, since))
+      self.beforeClaim.withLock { $0 }()
       guard self.takes.withLock({ $0 }) else {
         return .newerHere
       }
-      self.beforeClaim.withLock { $0 }()
       guard claim() else {
         return .withdrawn
       }
@@ -71,7 +74,7 @@ final class FakeBringing: Sendable {
     }
     return ArrivalFolder(
       room: { .max },
-      arrival: { (self.tree.store(at: "/in"), URL(filePath: "/in")) },
+      arrival: { (self.store(at: "/in"), URL(filePath: "/in")) },
       keep: { items in
         self.events.record("keep")
         guard self.placeKnown.withLock({ $0 }) else {
@@ -83,5 +86,18 @@ final class FakeBringing: Sendable {
       reveal: reveal,
       clear: {}
     )
+  }
+
+  // The tree's store under `root`, which calls ``settling`` as each folder settles.
+  private func store(at root: String) -> FileStore {
+    var store = tree.store(at: root)
+    let settle = store.settle
+    store.settle = { path, item, changed in
+      if case .folder = item {
+        self.settling.withLock { $0 }()
+      }
+      return settle(path, item, changed)
+    }
+    return store
   }
 }

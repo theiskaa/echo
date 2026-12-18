@@ -64,6 +64,30 @@ extension FetchesTests {
     #expect(fake.events.all == ["keep", "copy"])
   }
 
+  @Test("a cancel once files are kept, with a copy made here since, shows nothing in Finder and tells the other Mac so")
+  func cancelFilesBeforeFinder() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    fake.takes.withLock { $0 = false }
+    let reports = Told<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    fake.beforeClaim.withLock { $0 = { fetches.cancel() } }
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
+    let offered = try Self.offered(["/d/report.pdf"])
+    fetches.letGo(since: 0)
+    fetches.offer(offered, from: session, writes: true)
+    let end = try await Self.send(offered, on: try #require(await streams.next()))
+    #expect(end == .failed(.cancelled))
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    #expect(fake.events.all == ["keep", "copy"])
+  }
+
   @Test("a newer picture offered while an older one still comes stops the older, and only the newer is pasted here")
   func newerPictureWins() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -111,4 +135,5 @@ extension FetchesTests {
     }
     #expect(ends == [.landed(FileLanding(outcome: .onClipboard, name: "Picture.png"))])
   }
+
 }

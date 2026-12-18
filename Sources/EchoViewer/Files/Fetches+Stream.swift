@@ -254,6 +254,11 @@ extension Fetches {
     case .placed:
       outcome = .onClipboard
     case .newerHere, .unavailable:
+      // Shown in Finder only while the fetch still claims its place, as on the clipboard.
+      guard claim() else {
+        try? await stream.send(.failed(.cancelled))
+        return .ended(.failed(.cancelled))
+      }
       await bringing.folder.reveal(kept.moved)
       outcome = .shown
     case .withdrawn:
@@ -267,7 +272,8 @@ extension Fetches {
 
   // A drag's items whole: each moved to the place the drop gave its promise, and the other Mac told it was saved, or
   // that it wasn't when any item asked for couldn't go there. What came must be the items offered, by name and in
-  // order, or nothing of it is placed.
+  // order, and the fetch must still claim its place, as a cancel comes too late only from then, or nothing of it is
+  // placed.
   private func place(
     _ files: [URL],
     roots: [String],
@@ -278,6 +284,10 @@ extension Fetches {
     guard roots == drag.items.map(\.name) else {
       try? await stream.send(.failed(.badEntry))
       return .ended(.failed(.badEntry))
+    }
+    guard claim() else {
+      try? await stream.send(.failed(.cancelled))
+      return .ended(.failed(.cancelled))
     }
     guard let placement = await delivery.deliver(files) else {
       try? await stream.send(.failed(.couldntWrite))
