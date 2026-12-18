@@ -87,14 +87,14 @@ struct StageFilesTests {
     let stream = try #require(await streams.next())
     _ = try await stream.sendPicture(.png, as: offered)
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .done }
-    clock.advance(by: Motion.passingNote * 2)
+    clock.advance(by: Visit.passingNote * 2)
     await settle()
     #expect(stage.visit.shown?.chrome.transfer?.mark == .done)
     #expect(stage.visit.announcement == nil)
     stage.visit.cover(false)
     #expect(stage.visit.announcement?.words == stage.visit.shown?.chrome.transfer?.line)
-    await clock.until(asleep: Motion.passingNote)
-    clock.advance(by: Motion.passingNote)
+    await clock.until(asleep: Visit.passingNote)
+    clock.advance(by: Visit.passingNote)
     await eventually { stage.visit.shown?.chrome.transfer == nil }
     stage.visit.disconnect()
   }

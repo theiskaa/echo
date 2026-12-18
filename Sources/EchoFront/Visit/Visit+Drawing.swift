@@ -100,7 +100,7 @@ extension Visit {
     notePasses?.cancel()
     // Unstructured: the note shows for a few seconds; cancelled with the visit.
     notePasses = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.passingNote)) != nil else {
+      guard (try? await clock.sleep(for: Self.passingNote)) != nil else {
         return
       }
       self?.state.notePassed()

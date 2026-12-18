@@ -1,4 +1,3 @@
-import EchoUI
 import EchoViewer
 
 /// A wait the window shows, which says what to check once it has lasted: connecting, or a picture paused while the
@@ -8,6 +7,15 @@ enum VisitWait: Equatable {
   case connecting
   /// The link went silent, or dropped and is tried again, over the paused picture.
   case reconnecting
+
+  /// How long connecting goes on before the viewer says it is still connecting and what to check.
+  static let stillConnecting = Duration.seconds(10)
+  /// How long a picture stays paused, dimmed with Reconnecting in the header, before the chip says so over it too:
+  /// the picture pauses after a second of silence, so the chip comes three seconds into a stall, which a standby
+  /// link taking over usually beats.
+  static let reconnectingChip = Duration.seconds(2)
+  /// How long a reconnect goes on before the viewer says what to check and how long it keeps trying.
+  static let stillReconnecting = Duration.seconds(15)
 
   /// The wait the window shows, if it shows one.
   ///
@@ -41,15 +49,15 @@ enum VisitWait: Equatable {
   var reconnectingAfter: Duration? {
     switch self {
     case .connecting: nil
-    case .reconnecting: Motion.reconnectingChip
+    case .reconnecting: Self.reconnectingChip
     }
   }
 
   /// How long it lasts before the window says what to check: a reconnect tries for longer than a dial.
   var patience: Duration {
     switch self {
-    case .connecting: Motion.stillConnecting
-    case .reconnecting: Motion.stillReconnecting
+    case .connecting: Self.stillConnecting
+    case .reconnecting: Self.stillReconnecting
     }
   }
 }

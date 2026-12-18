@@ -31,7 +31,7 @@ struct VisitClockTests {
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
     // The moment before Connecting shows and the time it may take, then the session's own waits.
-    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
+    await clock.untilSession(asleepBeside: Visit.connectingDelay, VisitWait.stillConnecting)
     #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
     // No probe is answered: two seconds of the visit's clock are two of silence, more than a picture stays live for.
     clock.advance(by: .seconds(2))
@@ -175,8 +175,8 @@ struct VisitClockTests {
     let studioMac = AnsweringMac(mac)
     try await studioMac.showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
-    await clock.untilSession(asleepBeside: Motion.connectingDelay)
-    clock.advance(by: Motion.connectingDelay)
+    await clock.untilSession(asleepBeside: Visit.connectingDelay)
+    clock.advance(by: Visit.connectingDelay)
     return (front, visit, studioMac)
   }
 

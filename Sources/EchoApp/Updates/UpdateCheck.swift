@@ -1,4 +1,4 @@
-import EchoUI
+import EchoFront
 import Foundation
 
 /// One check of the feed, from asking to what the card says: a newer version offered, a moment's note that this one is
@@ -30,7 +30,7 @@ struct UpdateCheck {
         show(.idle)
       } else {
         show(.current)
-        try? await clock.pause(Motion.passingNote)
+        try? await clock.pause(Visit.passingNote)
         guard !Task.isCancelled else { return }
         show(.idle)
       }

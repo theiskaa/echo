@@ -16,6 +16,10 @@ import Observation
 package final class Visit {
   // Long enough for a let go already handed over to leave the Mac before the link closes.
   private static let letGoGoes = Duration.milliseconds(100)
+  /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.
+  package nonisolated static let passingNote = Duration.seconds(6)
+  /// How long connecting waits before it shows, so a quick connect never flashes it.
+  nonisolated static let connectingDelay = Duration.milliseconds(300)
 
   /// Where opening a Mac has got to, as the list of Macs follows it.
   package internal(set) var connection = Connection.idle
@@ -163,7 +167,7 @@ package final class Visit {
     redraw()
     // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
     connectingLasts = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.connectingDelay)) != nil, let self else {
+      guard (try? await clock.sleep(for: Self.connectingDelay)) != nil, let self else {
         return
       }
       self.state.connectingLasted()

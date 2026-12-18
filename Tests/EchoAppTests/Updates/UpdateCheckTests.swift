@@ -1,4 +1,4 @@
-import EchoUI
+import EchoFront
 import Foundation
 import Testing
 
@@ -35,9 +35,9 @@ struct UpdateCheckTests {
     let source = try UpdateSource.fixture()
     // Unstructured: the check runs beside the test, which ends the note's moment and then waits for it.
     let running = Task { await check.run(source) }
-    await pauses.asked(for: Motion.passingNote)
+    await pauses.asked(for: Visit.passingNote)
     #expect(shown == [.current])
-    pauses.end(Motion.passingNote)
+    pauses.end(Visit.passingNote)
     await running.value
     #expect(shown == [.current, .idle])
   }

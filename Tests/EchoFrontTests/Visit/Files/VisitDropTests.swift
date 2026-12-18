@@ -143,7 +143,7 @@ struct VisitDropTests {
     #expect(!files.drag(over: true))
     #expect(!readsDrop(files))
     await eventually { clock.sleeping == 2 }
-    clock.advance(by: Motion.reconnectingChip)
+    clock.advance(by: VisitWait.reconnectingChip)
     await eventually { visit.shown?.chrome.reconnecting == ViewerWords.reconnecting }
     #expect(!files.drag(over: true))
     #expect(!readsDrop(files))
