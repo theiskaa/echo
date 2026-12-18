@@ -188,19 +188,28 @@
       }
       let centre = CGPoint(x: uncovered.midX, y: uncovered.midY)
       let about = point ?? pointerAt.flatMap { uncovered.contains($0) ? $0 : nil } ?? centre
-      let from: (pinch: PicturePinch?, speed: CGFloat)
+      let from: (pinch: PicturePinch?, speed: CGFloat, drift: CGPoint?)
       switch zooming {
       case .following:
         return .held
       case .settling:
-        from = (pinch(about: about), zooming.speed(at: pane.refreshTime()))
+        let now = pane.refreshTime()
+        from = (pinch(about: about), zooming.speed(at: now), zooming.drift(at: now))
       case .idle:
-        from = (beginZoom(about: about), .zero)
+        from = (beginZoom(about: about), .zero, nil)
       }
       guard let pinch = from.pinch else {
         return .noStage
       }
-      settle(pinch, to: target, speed: from.speed, fades: marks.reduceMotion, middle: middle, by: mover)
+      settle(
+        pinch,
+        to: target,
+        speed: from.speed,
+        drift: from.drift,
+        fades: marks.reduceMotion,
+        middle: middle,
+        by: mover
+      )
       return .zooms
     }
 
@@ -496,7 +505,8 @@
     }
 
     // A zoom let go, or asked for, comes to rest at `landing`, about its anchor, or with `middle`, as shares of the
-    // display, in the middle of what shows, in the room that zoom will have: the Mac is asked at
+    // display, in the middle of what shows, in the room that zoom will have, going on at the speed it has, its scale's
+    // and, for a settle sent on, its offset's (`drift`), so nothing it moves stops or jumps: the Mac is asked at
     // once for what will show there, and the window takes the zoom on the settle's own spring, so the card and what it
     // draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
     // fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
@@ -507,6 +517,7 @@
       _ pinch: PicturePinch,
       to landing: PictureZoom,
       speed: CGFloat,
+      drift: CGPoint? = nil,
       fades: Bool,
       middle: CGPoint? = nil,
       by mover: ZoomHint.Mover
@@ -540,7 +551,9 @@
         showing: shown.origin,
         in: scroller.frame,
         speed: speed,
-        response: Motion.zoomSettle
+        drift: drift,
+        response: Motion.zoomSettle,
+        snap: Motion.zoomSnap
       )
       let now = pane.refreshTime()
       zooming = .settling(landed, motion, began: nil, by: mover)
@@ -554,13 +567,14 @@
       if waits.asksAtOnce {
         pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
       }
-      withAnimation(fades ? nil : Motion.zoomSettleSpring) {
+      withAnimation(fades ? nil : Motion.zoomSettleSpring(motion.response)) {
         pane.zoomed(to: landing, middle: part.middle)
       }
       if mover == .hand {
         pane.movedByHand(to: target)
       }
-      guard pinch.shown > 0, target > 0, pinch.shown != target else {
+      // Where nothing is left to move it rests at once.
+      guard pinch.shown > 0, target > 0, !motion.step(at: .zero).rests else {
         rest(at: landed, by: mover)
         return
       }
@@ -632,12 +646,15 @@
       guard landing != landed else {
         return
       }
+      let now = pane.refreshTime()
       let onward = landing.settle(
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
-        speed: zooming.speed(at: pane.refreshTime()),
-        response: Motion.zoomSettle
+        speed: zooming.speed(at: now),
+        drift: zooming.drift(at: now),
+        response: Motion.zoomSettle,
+        snap: Motion.zoomSnap
       )
       zooming = .settling(landing, onward, began: nil, by: mover)
       pane.scrolled(to: landing.part.middle)

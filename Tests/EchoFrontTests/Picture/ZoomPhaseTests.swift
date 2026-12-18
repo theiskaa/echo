@@ -8,7 +8,15 @@ struct ZoomPhaseTests {
 
   // A settle from half to whole, starting at the speed given.
   private func settle(speed: CGFloat) -> ZoomSettle {
-    ZoomSettle(fromScale: 1, toScale: 2, fromOffset: .zero, toOffset: .zero, speed: speed, response: 0.4)
+    ZoomSettle(
+      fromScale: 1,
+      toScale: 2,
+      fromOffset: .zero,
+      toOffset: .zero,
+      speed: speed,
+      room: CGSize(width: 800, height: 600),
+      response: 0.4
+    )
   }
 
   // A landing at twice the scale, about the middle.
