@@ -451,7 +451,7 @@ struct FingerGesturesTests {
     #expect(!passed)
   }
 
-  @Test("while controlling, fingers that travel before they spread zoom nothing, and a lean told a scroll gives it back")
+  @Test("while controlling, fingers that travel first zoom nothing, and a lean told a scroll gives it back")
   func controllingScrollGivesBack() {
     var gestures = FingerGestures()
     _ = gestures.landed(at: after(0))
@@ -494,7 +494,8 @@ struct FingerGesturesTests {
       let elapsed = Double(frame) / 120
       let time = after(8) + .seconds(elapsed)
       gestures.travelled(by: CGPoint(x: 0, y: 20.0 / 120), at: time)
-      gestures.paired(middle: CGPoint(x: 0, y: 20 * elapsed), spread: 200 * (1 + 0.5 * elapsed), at: time, scrolls: true)
+      let middle = CGPoint(x: 0, y: 20 * elapsed)
+      gestures.paired(middle: middle, spread: 200 * (1 + 0.5 * elapsed), at: time, scrolls: true)
       if gestures.pinches(controlling: true) {
         zooms = frame
       }
