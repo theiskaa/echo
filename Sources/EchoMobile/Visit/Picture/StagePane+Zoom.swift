@@ -145,10 +145,9 @@ extension StagePane {
   ///   - live: What must show in the pictures drawn now, as the caret typed at, as shares of the display; nil for
   ///     nothing.
   func moves(_ part: CGRect, pixels: CGSize, zoom: CGFloat, heading: CGPoint, live: CGRect? = nil) {
-    let want = MoveAsk.Want(shown: part, zoom: zoom, picture: pixels, heading: heading)
     let drawn = pictures == nil ? nil : region.map(Self.share) ?? Self.all
     let cover = MoveAsk.Cover(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
-    guard moving.moved(want, cover: cover, at: elapsed(), answer: askTime.answer) else {
+    guard moving.moved(part, cover: cover, at: elapsed(), answer: askTime.answer) else {
       return
     }
     if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading, moving: true, leaving: true) {
@@ -171,7 +170,8 @@ extension StagePane {
 
   /// A step of the pinch under way, which shows `zoom` now: where it moves slowly, or holds still a moment, over a
   /// picture clearly coarser than it shows, the Mac is asked once for what will show at the zoom it reaches as the
-  /// answer comes, so detail comes before the fingers lift (``PinchAsk``). Where it rests asks afresh as it settles.
+  /// answer comes, so detail comes before the fingers lift (``PinchAsk``), and then nothing more is read or waited for.
+  /// Where it rests asks afresh as it settles.
   ///
   /// - Parameters:
   ///   - zoom: The zoom it shows.

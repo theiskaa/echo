@@ -18,55 +18,31 @@ struct MoveAskTests {
     var asks = 0
     let places = path(steps: 72)
     for (step, place) in places.enumerated() {
-      let want = MoveAsk.Want(shown: shown(at: place), zoom: 1, picture: picture)
-      let cover = MoveAsk.Cover(want.shown, drawn: drawn, whole: true)
-      if moving.moved(want, cover: cover, at: frame(step), answer: AskTime.first),
-        sent.ask(shown: want.shown, zoom: 1, picture: picture, moving: true, leaving: true)
+      let part = shown(at: place)
+      let cover = MoveAsk.Cover(part, drawn: drawn, whole: true)
+      if moving.moved(part, cover: cover, at: frame(step), answer: AskTime.first),
+        sent.ask(shown: part, zoom: 1, picture: picture, moving: true, leaving: true)
       {
         asks += 1
       }
     }
     #expect(asks <= 1)
-    if let rest = moving.rests(), sent.ask(shown: rest.shown, zoom: rest.zoom, picture: rest.picture) {
+    moving.rests()
+    if sent.ask(shown: shown(at: CGPoint(x: 1, y: 1)), zoom: 1, picture: picture) {
       asks += 1
     }
     #expect(asks == 1)
     #expect(sent.part?.contains(shown(at: CGPoint(x: 1, y: 1))) == true)
   }
 
-  @Test("the place the view last moved to is the one asked as it rests, never one it passed")
-  func latestWins() {
-    var moving = MoveAsk()
-    let places = [CGPoint(x: 0.1, y: 0.1), CGPoint(x: 0.5, y: 0.2), CGPoint(x: 0.3, y: 0.4)]
-    for (step, place) in places.enumerated() {
-      let want = MoveAsk.Want(shown: shown(at: place), zoom: 1, picture: picture)
-      _ = moving.moved(want, cover: everything(want), at: frame(step), answer: AskTime.first)
-    }
-    let rest = moving.rests()
-    #expect(rest?.shown == shown(at: places[2]))
-  }
-
-  @Test("a rest always asks: where it is given, and otherwise where the view last moved to")
-  func restAlwaysAsks() {
-    var moving = MoveAsk()
-    let given = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.6, y: 0.3)), zoom: 1, picture: picture)
-    let atGiven = moving.rests(at: given)
-    #expect(atGiven == given)
-    let moved = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.2, y: 0.3)), zoom: 1, picture: picture)
-    _ = moving.moved(moved, cover: everything(moved), at: .zero, answer: AskTime.first)
-    let atMoved = moving.rests()
-    #expect(atMoved == moved)
-    #expect(moving.wanted == nil)
-  }
-
   @Test("a rest while a part asked mid-move waits lets the next move ask again")
   func restEndsTheWait() {
     var moving = MoveAsk()
-    let want = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.2, y: 0.3)), zoom: 1, picture: picture)
-    let first = moving.moved(want, cover: nothing(want), at: .zero, answer: AskTime.first)
+    let part = shown(at: CGPoint(x: 0.2, y: 0.3))
+    let first = moving.moved(part, cover: nothing(part), at: .zero, answer: AskTime.first)
     moving.asked()
     moving.rests()
-    let again = moving.moved(want, cover: nothing(want), at: frame(1), answer: AskTime.first)
+    let again = moving.moved(part, cover: nothing(part), at: frame(1), answer: AskTime.first)
     #expect(first)
     #expect(again)
   }
@@ -74,10 +50,10 @@ struct MoveAskTests {
   @Test("where what shows leaves what is drawn, one part is asked mid-move, and no other until the Mac starts it")
   func uncoveredAsksOneAtATime() {
     var moving = MoveAsk()
-    let first = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.5, y: 0.3)), zoom: 1, picture: picture)
+    let first = shown(at: CGPoint(x: 0.5, y: 0.3))
     let asksFirst = moving.moved(first, cover: nothing(first), at: .zero, answer: AskTime.first)
     moving.asked()
-    let second = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.6, y: 0.3)), zoom: 1, picture: picture)
+    let second = shown(at: CGPoint(x: 0.6, y: 0.3))
     let asksWhileWaiting = moving.moved(second, cover: nothing(second), at: frame(1), answer: AskTime.first)
     moving.started()
     let asksOnceStarted = moving.moved(second, cover: nothing(second), at: frame(2), answer: AskTime.first)
@@ -94,11 +70,12 @@ struct MoveAskTests {
     var drawn = sent.part
     var asks = 0
     let places = path(steps: 72)
+    let heading = CGPoint(x: 1, y: 1)
     for (step, place) in places.enumerated() {
-      let want = MoveAsk.Want(shown: shown(at: place), zoom: 1, picture: picture, heading: CGPoint(x: 1, y: 1))
-      let cover = MoveAsk.Cover(want.shown, drawn: drawn, whole: false)
-      if moving.moved(want, cover: cover, at: frame(step), answer: AskTime.first),
-        sent.ask(shown: want.shown, zoom: 1, picture: picture, heading: want.heading, moving: true, leaving: true)
+      let part = shown(at: place)
+      let cover = MoveAsk.Cover(part, drawn: drawn, whole: false)
+      if moving.moved(part, cover: cover, at: frame(step), answer: AskTime.first),
+        sent.ask(shown: part, zoom: 1, picture: picture, heading: heading, moving: true, leaving: true)
       {
         moving.asked()
         asks += 1
@@ -152,11 +129,11 @@ struct MoveAskTests {
   func mostlyBackupAsks() {
     var moving = MoveAsk()
     let drawn = CGRect(x: 0, y: 0.1, width: 0.4, height: 0.8)
-    let first = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.5, y: 0.5)), zoom: 1, picture: picture)
-    let second = MoveAsk.Want(shown: shown(at: CGPoint(x: 0.501, y: 0.5)), zoom: 1, picture: picture)
-    let cover = MoveAsk.Cover(second.shown, drawn: drawn, whole: true)
+    let first = shown(at: CGPoint(x: 0.5, y: 0.5))
+    let second = shown(at: CGPoint(x: 0.501, y: 0.5))
+    let cover = MoveAsk.Cover(second, drawn: drawn, whole: true)
     _ = moving.moved(first, cover: cover, at: .zero, answer: AskTime.first)
-    #expect(cover.live < 1 - MoveAsk.backup)
+    #expect(MoveAsk.live(second, drawn: drawn) < 1 - MoveAsk.backup)
     let asks = moving.moved(second, cover: cover, at: frame(1), answer: AskTime.first)
     #expect(asks)
   }
@@ -178,11 +155,11 @@ struct MoveAskTests {
         moving.started()
         coming = nil
       }
-      let want = MoveAsk.Want(shown: shown(at: place), zoom: 1, picture: picture)
-      let cover = MoveAsk.Cover(want.shown, drawn: drawn, whole: true)
-      worst = max(worst, 1 - cover.live)
-      if moving.moved(want, cover: cover, at: now, answer: AskTime.first),
-        sent.ask(shown: want.shown, zoom: 1, picture: picture, moving: true, leaving: true)
+      let part = shown(at: place)
+      let cover = MoveAsk.Cover(part, drawn: drawn, whole: true)
+      worst = max(worst, 1 - MoveAsk.live(part, drawn: drawn))
+      if moving.moved(part, cover: cover, at: now, answer: AskTime.first),
+        sent.ask(shown: part, zoom: 1, picture: picture, moving: true, leaving: true)
       {
         moving.asked()
         asks += 1
@@ -197,14 +174,9 @@ struct MoveAskTests {
     .milliseconds(step * 1_000 / 60)
   }
 
-  // What is drawn under a part where the pictures drawn now hold all of it.
-  private func everything(_ want: MoveAsk.Want) -> MoveAsk.Cover {
-    MoveAsk.Cover(want.shown, drawn: CGRect(x: 0, y: 0, width: 1, height: 1), whole: true)
-  }
-
   // What is drawn under a part where nothing is.
-  private func nothing(_ want: MoveAsk.Want) -> MoveAsk.Cover {
-    MoveAsk.Cover(want.shown, drawn: nil, whole: false)
+  private func nothing(_ part: CGRect) -> MoveAsk.Cover {
+    MoveAsk.Cover(part, drawn: nil, whole: false)
   }
 
   // What shows with its middle at `place`, kept on the display.

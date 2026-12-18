@@ -405,6 +405,15 @@ extension PicturePaneZoomTests {
     #expect(told.count == before + 1)
     pane.map.lifted()
     #expect(told.count == before + 2)
+    let rests = try #require(pane.shownPart?.rect)
+    let asked = try #require(told.last?.region)
+    let part = CGRect(
+      x: Pointer.share(asked.x),
+      y: Pointer.share(asked.y),
+      width: Pointer.share(asked.width),
+      height: Pointer.share(asked.height)
+    )
+    #expect(part.contains(rests))
   }
 
   @Test(
