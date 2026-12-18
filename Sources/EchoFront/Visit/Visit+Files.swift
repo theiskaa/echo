@@ -26,7 +26,7 @@ extension Visit {
       bringing: bringing,
       clock: clock,
       input: { transfers, fetches in makeInput(pasting: transfers, lettingGo: fetches) },
-      changed: { [weak self] in self?.redraw() }
+      changed: { [weak self] in self?.filesChanged() }
     )
     files.covered = covered
     files.isKey = isKey
@@ -136,24 +136,36 @@ extension Visit {
 
   /// Whether a leave the person asked for waits for the card asking to bring what was copied on the Mac, on an iPhone
   /// or iPad, which asks before each copy made as it holds the Mac: the card is the ask, and the leave goes once Bring
-  /// or Not Now answers it, a copy brought coming as the visit is left, as a copy does then. A second leave goes at
-  /// once, so one the card no longer stands for never holds. A Mac, which takes what was copied as it lets go, never
+  /// or Not Now answers it, a copy brought coming as the visit is left, as a copy does then, or once the card no longer
+  /// asks about that offer, or the visit ends. A second leave goes at once. A Mac, which takes what was copied as it
+  /// lets go, never
   /// waits.
   ///
   /// - Parameter leave: The leave, run once the card is answered.
   /// - Returns: Whether it waits.
   func asksBeforeLeaving(then leave: @escaping @MainActor () -> Void) -> Bool {
-    guard leavesAfterAsk == nil, front.bringAlone.asMade, shown?.chrome.transfer?.mark == .offered else {
+    guard leavesAfterAsk == nil, front.bringAlone.asMade, shown?.chrome.transfer?.mark == .offered,
+      let ask = files?.fetch?.ask
+    else {
       leavesAfterAsk = nil
       return false
     }
-    leavesAfterAsk = leave
+    leavesAfterAsk = (ask, leave)
     return true
+  }
+
+  // The files moved on: the visit is drawn again, and a leave that waited for the card goes once it no longer asks
+  // about the offer it asked about then.
+  func filesChanged() {
+    redraw()
+    if let waiting = leavesAfterAsk, files?.fetch?.ask != waiting.ask {
+      leaveAsked()
+    }
   }
 
   // The card asking to bring what was copied on the Mac was answered: the leave that waited for it goes.
   func leaveAsked() {
-    guard let leave = leavesAfterAsk else {
+    guard let leave = leavesAfterAsk?.leave else {
       return
     }
     leavesAfterAsk = nil
