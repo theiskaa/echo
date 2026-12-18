@@ -7,6 +7,10 @@ enum TileLayout {
   static let glyphWeight = Font.Weight.medium
   /// How many pixels a point the symbol is drawn in to find how large its ink is: finer than any screen.
   static let inkScale: CGFloat = 8
+  /// The most a pixel's bytes may be, of 255, for it to be no part of the ink: under 1% cover, which no one sees on a
+  /// tile. iOS 27.2 draws the Touch section's hand with a fringe at 1 of 255 along its right at the 20 and 24 point
+  /// tiles, which put the hand 0.31 points left of centre when counted.
+  static let inkFloor: UInt8 = 2
   /// The symbol's shadow: its blur and how far down it falls.
   static let glyphShadowBlur: CGFloat = 0.02
   static let glyphShadowDrop: CGFloat = 0.025
