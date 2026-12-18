@@ -72,11 +72,14 @@ struct CardSplitTests {
     #expect(back.pad == past)
   }
 
-  @Test("at Actual Size the picture has the room above the row under the bar, and the whole room beside either rail")
+  @Test("past Fit with no pad to split the picture has the whole room, where the stage stood it under the fingers")
   func cardAtActualSize() {
-    let room = PictureRoom(whole: CGSize(width: 1164, height: 736), row: 48)
-    let laid = split(room.whole, room: room, state: picture(.actual), fits: false)
-    #expect(laid.picture == CGRect(x: 0, y: 0, width: 1164, height: 680))
+    // An iPad Air held sideways in Trackpad mode: the room under the bar, the keys row's place at its foot.
+    let room = PictureRoom(whole: CGSize(width: 1164, height: 714), row: 48, deck: true)
+    var state = picture(.actual)
+    state.trackpadRoom = true
+    let laid = split(room.whole, room: room, state: state, fits: false)
+    #expect(laid.picture == CGRect(origin: .zero, size: room.whole))
     #expect(laid.pad == nil)
     for side in [StageStand.Side.leading, .trailing] {
       var railed = room
