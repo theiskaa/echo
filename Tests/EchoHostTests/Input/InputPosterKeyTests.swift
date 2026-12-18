@@ -183,6 +183,20 @@ final class InputPosterKeyTests {
     await working
   }
 
+  @Test(
+    "a paste whose files couldn't be made ready says they weren't written, and nothing is pasted",
+    .enabled(if: hasDisplay)
+  )
+  func pasteNotMade() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    #expect(await poster.paste({ nil }, while: { true }) == .couldntWrite)
+    #expect(pasteboard.pasteboardItems?.isEmpty ?? true)
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
   @Test("a paste that no longer goes at its turn is neither written nor pasted", .enabled(if: hasDisplay))
   func pasteStopped() async throws {
     let poster = try poster()

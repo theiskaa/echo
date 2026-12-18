@@ -264,19 +264,22 @@ extension ArrivalsTests {
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 
-  @Test("a paste whose items couldn't all be kept never goes on the clipboard, pointing at where they arrived")
+  @Test("a paste whose items couldn't all be kept never goes on the clipboard, and the viewer hears they weren't saved")
   func pasteNotAllKept() async throws {
     let hands = FakeHands()
     let landing = FakeLanding()
-    landing.stays.withLock { $0 = ["report.pdf"] }
-    let end = try await arrived(
-      ["/d/report.pdf"],
+    landing.stays.withLock { $0 = ["b.txt"] }
+    let tree = FileTree([
+      "/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false), "/d/b.txt": .file(Data("b".utf8), runs: false),
+    ])
+    let end = try await drop(
+      ["/d/a.txt", "/d/b.txt"],
+      from: tree.source,
       as: .pastedFiles,
       hands: hands,
-      landing: landing,
-      gate: InputGate(true)
+      landing: landing
     )
-    #expect(end == .failed(.badEntry))
+    #expect(end == .failed(.couldntWrite))
     #expect(hands.pasted.withLock { $0.isEmpty })
   }
 }

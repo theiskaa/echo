@@ -47,7 +47,7 @@ extension ViewerAndSharedMacTests {
     let folder = ArrivalFolder(
       room: { 1 << 40 },
       arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { $0 },
+      keep: { KeptItems(moved: $0) },
       reveal: { _ in placed.withLock { $0 = true } },
       clear: {}
     )
@@ -61,7 +61,7 @@ extension ViewerAndSharedMacTests {
       saveSent: { items in
         saved.withLock { $0 += items.map(\.lastPathComponent) }
         let sent = URL(filePath: "/Downloads/Echo")
-        return items.map { sent.appending(path: $0.lastPathComponent) }
+        return KeptItems(moved: items.map { sent.appending(path: $0.lastPathComponent) })
       },
       hold: { _ in nil },
       adopt: { _ in nil }

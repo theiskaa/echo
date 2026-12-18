@@ -44,8 +44,8 @@ struct MobileArrivalsTests {
     let file = try #require(arrival.store.file(["notes.txt"]))
     #expect(file.write(Data("notes".utf8)) && file.close())
     let kept = folder.keep([arrival.folder.appending(path: "notes.txt")])
-    #expect(kept.map(\.lastPathComponent) == ["notes.txt"])
-    #expect(kept.first?.deletingLastPathComponent().lastPathComponent == "Work-Home")
+    #expect(kept.moved.map(\.lastPathComponent) == ["notes.txt"])
+    #expect(kept.moved.first?.deletingLastPathComponent().lastPathComponent == "Work-Home")
     #expect(Self.exists(saved.appending(path: "Work-Home/notes.txt")))
   }
 

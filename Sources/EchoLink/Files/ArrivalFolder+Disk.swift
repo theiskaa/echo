@@ -10,14 +10,13 @@ extension ArrivalFolder {
   ///
   /// - Parameters:
   ///   - folder: The folder of one session or visit, where files arrive.
-  ///   - keep: Moves items that arrived whole to where they stay: where each is now, moved or, when it couldn't be,
-  ///     where it arrived.
+  ///   - keep: Moves items that arrived whole to where they stay: those moved, and those left where they arrived.
   ///   - reveal: Shows items to the person; nothing unless said.
   ///   - cleared: Done once the folder is removed; nothing unless said.
   /// - Returns: The folder.
   public static func disk(
     at folder: URL,
-    keep: @escaping @Sendable ([URL]) -> [URL],
+    keep: @escaping @Sendable ([URL]) -> KeptItems,
     reveal: @escaping @Sendable ([URL]) async -> Void = { _ in },
     cleared: @escaping @Sendable () -> Void = {}
   ) -> ArrivalFolder {

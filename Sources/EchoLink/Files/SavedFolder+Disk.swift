@@ -8,8 +8,8 @@ extension SavedFolder {
   /// - Parameters:
   ///   - items: The items, where they arrived.
   ///   - folder: The Mac's folder.
-  /// - Returns: Where each item is now: saved in the folder, or where it arrived when it couldn't be.
-  public static func save(_ items: [URL], in folder: URL) -> [URL] {
+  /// - Returns: Those saved, where they are now in the folder, and those left where they arrived.
+  public static func save(_ items: [URL], in folder: URL) -> KeptItems {
     save(items, in: folder, moving: .live)
   }
 
@@ -17,19 +17,16 @@ extension SavedFolder {
   /// read from the folder held, once they moved: one moved or swapped for another meanwhile still says where they
   /// are, and when that can't be told for sure, they are reported as not saved rather than at a place that may hold
   /// something else.
-  static func save(_ items: [URL], in folder: URL, moving: ExclusiveMove) -> [URL] {
+  static func save(_ items: [URL], in folder: URL, moving: ExclusiveMove) -> KeptItems {
     guard let held = held(folder) else {
-      return items
+      return KeptItems(moved: [], left: items)
     }
     defer { try? held.close() }
     let names = items.map { saved($0, into: held, moving: moving) }
     guard names.contains(where: { $0 != nil }), let place = moving.place(held) else {
-      return items
+      return KeptItems(moved: [], left: items)
     }
-    return zip(items, names)
-      .map { item, name in
-        name.map { place.appending(path: $0, directoryHint: .notDirectory) } ?? item
-      }
+    return KeptItems(items, movedTo: names.map { $0.map { place.appending(path: $0, directoryHint: .notDirectory) } })
   }
 
   // Moves one item in under the first of its names that is free, and says which. The name is taken in the same step as

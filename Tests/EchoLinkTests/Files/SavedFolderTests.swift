@@ -104,8 +104,8 @@ struct SavedFolderTests {
     try Self.file(folder.appending(path: "one.heic"), "1")
     let items = ["a.txt", "b.pdf", "Photos"].map { arrived.appending(path: $0) }
     let now = SavedFolder.save(items, in: saved)
-    #expect(now.map(\.lastPathComponent) == ["a.txt", "b.pdf", "Photos"])
-    #expect(now.allSatisfy { $0.deletingLastPathComponent().lastPathComponent == "Studio" })
+    #expect(now.moved.map(\.lastPathComponent) == ["a.txt", "b.pdf", "Photos"])
+    #expect(now.moved.allSatisfy { $0.deletingLastPathComponent().lastPathComponent == "Studio" })
     #expect(Self.text(saved.appending(path: "a.txt")) == "a")
     #expect(Self.text(saved.appending(path: "Photos/one.heic")) == "1")
     #expect(Self.names(in: arrived).isEmpty)
@@ -122,7 +122,7 @@ struct SavedFolderTests {
     try Self.file(arrived.appending(path: "a.txt"), "new")
     try FileManager.default.createDirectory(at: arrived.appending(path: "Photos"), withIntermediateDirectories: false)
     let now = SavedFolder.save([arrived.appending(path: "a.txt"), arrived.appending(path: "Photos")], in: saved)
-    #expect(now.map(\.lastPathComponent) == ["a 3.txt", "Photos 2"])
+    #expect(now.moved.map(\.lastPathComponent) == ["a 3.txt", "Photos 2"])
     #expect(Self.text(saved.appending(path: "a.txt")) == "before")
     #expect(Self.text(saved.appending(path: "a 2.txt")) == "before too")
     #expect(Self.text(saved.appending(path: "a 3.txt")) == "new")
@@ -138,7 +138,7 @@ struct SavedFolderTests {
     try FileManager.default.createSymbolicLink(at: saved.appending(path: "a.txt"), withDestinationURL: nowhere)
     try Self.file(arrived.appending(path: "a.txt"), "new")
     let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved)
-    #expect(now.map(\.lastPathComponent) == ["a 2.txt"])
+    #expect(now.moved.map(\.lastPathComponent) == ["a 2.txt"])
     #expect(!FileManager.default.fileExists(atPath: nowhere.path(percentEncoded: false)))
   }
 
@@ -147,7 +147,7 @@ struct SavedFolderTests {
     let (root, arrived, saved) = try Self.places()
     defer { try? FileManager.default.removeItem(at: root) }
     let up = arrived.appending(path: "..")
-    #expect(SavedFolder.save([up], in: saved) == [up])
+    #expect(SavedFolder.save([up], in: saved) == KeptItems(moved: [], left: [up]))
     #expect(FileManager.default.fileExists(atPath: arrived.path(percentEncoded: false)))
     #expect(Self.names(in: saved).isEmpty)
   }
@@ -165,11 +165,11 @@ struct SavedFolderTests {
     try FileManager.default.createSymbolicLink(at: saved, withDestinationURL: elsewhere)
     let item = arrived.appending(path: "a.txt")
     try Self.file(item, "a")
-    #expect(SavedFolder.save([item], in: saved) == [item])
+    #expect(SavedFolder.save([item], in: saved) == KeptItems(moved: [], left: [item]))
     #expect(Self.names(in: elsewhere).isEmpty)
     let file = root.appending(path: "Documents/Plain", directoryHint: .isDirectory)
     try Self.file(root.appending(path: "Documents/Plain"), "a file")
-    #expect(SavedFolder.save([item], in: file) == [item])
+    #expect(SavedFolder.save([item], in: file) == KeptItems(moved: [], left: [item]))
     #expect(Self.text(item) == "a")
   }
 
@@ -184,8 +184,8 @@ struct SavedFolderTests {
       }
     }
     let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved, moving: racing)
-    #expect(now.map(\.lastPathComponent) == ["a 2.txt"])
-    #expect(now.map(Self.text) == ["new"])
+    #expect(now.moved.map(\.lastPathComponent) == ["a 2.txt"])
+    #expect(now.moved.map(Self.text) == ["new"])
     #expect(Self.text(saved.appending(path: "a.txt")) == "theirs")
     #expect(Self.names(in: saved) == ["a 2.txt", "a.txt"])
     #expect(Self.names(in: arrived).isEmpty)
@@ -205,8 +205,8 @@ struct SavedFolderTests {
       }
     }
     let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved, moving: racing)
-    #expect(now.map(\.lastPathComponent) == ["a 2.txt"])
-    #expect(now.map(Self.text) == ["new"])
+    #expect(now.moved.map(\.lastPathComponent) == ["a 2.txt"])
+    #expect(now.moved.map(Self.text) == ["new"])
     #expect(Self.text(outside) == "outside")
     let leads = try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false))
     #expect(leads == outside.path(percentEncoded: false))
@@ -231,8 +231,8 @@ struct SavedFolderTests {
     let now = SavedFolder.save(["a.txt", "b.txt"].map { arrived.appending(path: $0) }, in: saved, moving: racing)
     #expect(Self.names(in: elsewhere) == ["a.txt"])
     #expect(Self.names(in: aside) == ["a.txt", "b.txt"])
-    #expect(now.map(Self.text) == ["a", "b"])
-    #expect(now.map { $0.deletingLastPathComponent().lastPathComponent } == ["Aside", "Aside"])
+    #expect(now.moved.map(Self.text) == ["a", "b"])
+    #expect(now.moved.map { $0.deletingLastPathComponent().lastPathComponent } == ["Aside", "Aside"])
   }
 
   @Test("a name taken, then the Mac's folder swapped for a link, still moves into the folder held, never reopened")
@@ -253,7 +253,7 @@ struct SavedFolderTests {
     let now = SavedFolder.save([arrived.appending(path: "a.txt")], in: saved, moving: racing)
     #expect(Self.names(in: elsewhere).isEmpty)
     #expect(Self.names(in: aside) == ["a 2.txt", "a.txt"])
-    #expect(now.map(Self.text) == ["a"])
+    #expect(now.moved.map(Self.text) == ["a"])
   }
 
   @Test("a move that fails is never tried again under another name, and the item stays where it arrived")
@@ -263,7 +263,8 @@ struct SavedFolderTests {
     let item = arrived.appending(path: "a.txt")
     try Self.file(item, "a")
     let tried = Tried()
-    #expect(SavedFolder.save([item], in: saved, moving: Self.answering(.failed, tried: tried)) == [item])
+    let now = SavedFolder.save([item], in: saved, moving: Self.answering(.failed, tried: tried))
+    #expect(now == KeptItems(moved: [], left: [item]))
     #expect(tried.names.withLock { $0 } == ["a.txt"])
     #expect(Self.text(item) == "a")
     #expect(Self.names(in: saved).isEmpty)
@@ -276,7 +277,8 @@ struct SavedFolderTests {
     let item = arrived.appending(path: "a.txt")
     try Self.file(item, "a")
     let tried = Tried()
-    #expect(SavedFolder.save([item], in: saved, moving: Self.answering(.taken, tried: tried)) == [item])
+    let now = SavedFolder.save([item], in: saved, moving: Self.answering(.taken, tried: tried))
+    #expect(now == KeptItems(moved: [], left: [item]))
     let names = tried.names.withLock { $0 }
     #expect(names.count == FreeName.most)
     #expect(names.first == "a.txt")
@@ -291,6 +293,6 @@ struct SavedFolderTests {
     let item = arrived.appending(path: "a.txt")
     try Self.file(item, "a")
     let unplaced = ExclusiveMove(move: ExclusiveMove.live.move, place: { _ in nil })
-    #expect(SavedFolder.save([item], in: saved, moving: unplaced) == [item])
+    #expect(SavedFolder.save([item], in: saved, moving: unplaced) == KeptItems(moved: [], left: [item]))
   }
 }

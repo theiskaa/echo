@@ -24,18 +24,15 @@ extension Fetches {
       try? await stream.send(.failed(.cancelled))
       return .ended(.failed(.cancelled))
     }
-    let saved = zip(files, bringing.folder.keep(files))
-      .filter { $0 != $1 }
-      .map(\.1)
+    let saved = bringing.folder.keep(files)
     store.discard()
-    guard let first = saved.first else {
+    guard let first = saved.moved.first else {
       try? await stream.send(.failed(.couldntWrite))
       return .ended(.failed(.couldntWrite))
     }
-    let whole = saved.count == files.count
     try? await stream.send(
-      whole ? .landed(FileLanding(outcome: .saved, name: first.lastPathComponent)) : .failed(.couldntWrite)
+      saved.isWhole ? .landed(FileLanding(outcome: .saved, name: first.lastPathComponent)) : .failed(.couldntWrite)
     )
-    return .saved(saved, of: files.count)
+    return .saved(saved.moved, of: files.count)
   }
 }
