@@ -1,6 +1,5 @@
 import EchoLink
 import EchoUI
-import SwiftUI
 
 /// Drawing a visit: what it shows now, published as it changes, and its waits counted down.
 extension Visit {
@@ -43,10 +42,8 @@ extension Visit {
     // A switch between watching and controlling is published in one transaction, so the card, the bar and Watch ·
     // Control's selection move together, as the ring drawn for it this same turn does.
     let switched = shown != nil && next != nil && next?.chrome.chosen != shown?.chrome.chosen
-    if switched, let animation = Motion.modeSwitch {
-      withAnimation(animation) {
-        shown = next
-      }
+    if switched, let switching = front.switching {
+      switching { shown = next }
     } else {
       shown = next
     }

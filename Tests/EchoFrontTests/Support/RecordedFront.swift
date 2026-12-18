@@ -80,6 +80,9 @@ final class RecordedFront {
   @ObservationIgnored var arrives = false
   /// What comes here by itself: what a Mac takes, unless a test plays an iPhone or iPad.
   @ObservationIgnored var alone = BringAlone.anything
+  /// How a switch between watching and controlling is published, set before the front is given: plainly, as on a Mac,
+  /// unless a test says.
+  @ObservationIgnored var switching: (@MainActor @Sendable (() -> Void) -> Void)?
   /// How many times a visit read ``facts``, as it does for each chrome it builds, the files drawn over it among them.
   @ObservationIgnored private(set) var factsRead = 0
   /// This device's name and the person's choices, as the visit reads them now.
@@ -189,7 +192,8 @@ final class RecordedFront {
       download: { [self] in record(.download) },
       changed: { [self] in record(.changed) },
       firstPicture: { [self] in firstPictures.append($0) },
-      tailnetMacs: keeping
+      tailnetMacs: keeping,
+      switching: switching
     )
   }
 

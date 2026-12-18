@@ -47,6 +47,10 @@ package struct VisitFront: Sendable {
   /// Opens the system's share sheet with files brought here and saved; nil, as on a Mac, where brought files go on the
   /// clipboard and none are saved.
   package var share: (@MainActor @Sendable ([URL]) -> Void)?
+  /// Publishes a switch between watching and controlling by running what it is given in one animated transaction,
+  /// so everything the switch moves starts together; nil, as on a Mac, where each part keeps its own motion and the
+  /// switch is published plainly.
+  package var switching: (@MainActor @Sendable (() -> Void) -> Void)?
 
   /// Creates the front from its parts.
   ///
@@ -69,6 +73,8 @@ package struct VisitFront: Sendable {
   ///   - tailnetMacs: Keeps the Macs on a Mac's tailnet that it handed over; nil, as on a Mac, for none asked.
   ///   - soundOutput: The speaker the other Mac's sound plays on; none unless said, where nothing is ever heard.
   ///   - share: Opens the share sheet with files saved here; none unless said.
+  ///   - switching: Publishes a switch between watching and controlling in one animated transaction; none unless
+  ///     said.
   package init(
     identity: Identity,
     store: PairedMacsStore,
@@ -87,7 +93,8 @@ package struct VisitFront: Sendable {
     firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?,
     tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     soundOutput: SoundOutput = .none,
-    share: (@MainActor @Sendable ([URL]) -> Void)? = nil
+    share: (@MainActor @Sendable ([URL]) -> Void)? = nil,
+    switching: (@MainActor @Sendable (() -> Void) -> Void)? = nil
   ) {
     self.identity = identity
     self.store = store
@@ -107,5 +114,6 @@ package struct VisitFront: Sendable {
     self.tailnetMacs = tailnetMacs
     self.soundOutput = soundOutput
     self.share = share
+    self.switching = switching
   }
 }

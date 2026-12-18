@@ -152,7 +152,8 @@ final class StageController {
           heardTailnet()
         },
         soundOutput: seams.soundOutput,
-        share: { [pane] items in pane.stage.share(items) }
+        share: { [pane] items in pane.stage.share(items) },
+        switching: { body in withAnimation(Motion.modeSwitch) { body() } }
       ),
       clock: clock
     )
