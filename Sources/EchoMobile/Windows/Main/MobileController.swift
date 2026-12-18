@@ -987,8 +987,11 @@ final class MobileController {
   // zoom as it ends, then the name and icon chosen for it, the way fingers point on it, the zooms kept for its displays
   // and whether it types in Line, all also as kept at its address before it was paired.
   private func forgot(_ mac: PairedMac, id: String) {
+    // Forget leaves at once, without waiting for a card that asks to bring what the Mac copied.
     if visit?.shown?.choiceID == id {
-      send(.main(.viewer(.leave)))
+      visit?.disconnect()
+      land()
+      lookForMacs(asked: false)
     }
     settings.forgot(id)
     let rule = ForgetRule(extras: [.pointing, .zooms, .lines])
