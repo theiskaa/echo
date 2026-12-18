@@ -29,10 +29,11 @@ final class ScreenStream: NSObject, SCStreamOutput {
   // Its size in points as the stream was made, for a display no longer there to read.
   private let pointsAtStart: CGSize
   // What the stream captures now and how, which a picture taken afresh is taken with: changed as the stream takes a
-  // new filter or part, and read by a picture taken meanwhile.
+  // new filter or part, and read by a picture taken meanwhile. A change whose caller gave up on it may still be taken
+  // after a newer one, so each holds the newest asked for of those taken.
   private let taking = NSLock()
-  private var filter: SCContentFilter
-  private var configuration: SCStreamConfiguration
+  private var filter: LatestAsked<SCContentFilter>
+  private var configuration: LatestAsked<SCStreamConfiguration>
 
   /// Creates a stream, not yet started.
   ///
@@ -59,8 +60,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
     self.stream = stream
     self.stops = stops
-    self.filter = filter
-    self.configuration = configuration
+    self.filter = LatestAsked(filter)
+    self.configuration = LatestAsked(configuration)
     self.showingPointer = showingPointer
     self.display = display.displayID
     pointsAtStart = points
@@ -96,9 +97,10 @@ final class ScreenStream: NSObject, SCStreamOutput {
     let bounds = CGDisplayBounds(display).size
     let points = bounds.width > 0 && bounds.height > 0 ? bounds : pointsAtStart
     let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
+    let ask = taking.withLock { self.configuration.ask() }
     do {
       try await stream.updateConfiguration(configuration)
-      taking.withLock { self.configuration = configuration }
+      taking.withLock { self.configuration.answered(configuration, asked: ask) }
       return true
     } catch {
       Log.picture.error("The stream couldn't change size, so it starts again: \(error, privacy: .public)")
@@ -131,9 +133,10 @@ final class ScreenStream: NSObject, SCStreamOutput {
   /// - Returns: Whether the stream took the new filter.
   func hide(_ hidden: [SCWindow], on display: SCDisplay) async -> Bool {
     let filter = SCContentFilter(display: display, excludingWindows: hidden)
+    let ask = taking.withLock { self.filter.ask() }
     do {
       try await stream.updateContentFilter(filter)
-      taking.withLock { self.filter = filter }
+      taking.withLock { self.filter.answered(filter, asked: ask) }
       return true
     } catch {
       Log.picture.error("The stream didn't take what it leaves out: \(error, privacy: .public)")
@@ -146,7 +149,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
   ///
   /// - Returns: The picture; nil when none could be taken.
   func snapshot() async -> CVPixelBuffer? {
-    let (filter, configuration) = taking.withLock { (self.filter, self.configuration) }
+    let (filter, configuration) = taking.withLock { (self.filter.value, self.configuration.value) }
     do {
       return try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
         .imageBuffer
