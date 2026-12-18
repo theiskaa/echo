@@ -23,7 +23,8 @@ let package = Package(
   ],
   targets: [
     .target(name: "EchoWire", swiftSettings: nonisolated),
-    .target(name: "EchoUI", swiftSettings: nonisolated),
+    .target(name: "EchoModel", swiftSettings: nonisolated),
+    .target(name: "EchoUI", dependencies: ["EchoModel"], swiftSettings: nonisolated),
     .target(name: "EchoLink", dependencies: ["EchoWire"], swiftSettings: nonisolated),
     .target(name: "EchoHost", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
     .target(name: "EchoViewer", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
@@ -62,7 +63,8 @@ let package = Package(
       swiftSettings: tests
     ),
     .testTarget(name: "EchoTestClockTests", dependencies: ["EchoTestClock"], swiftSettings: tests),
-    .testTarget(name: "EchoUITests", dependencies: ["EchoUI", "EchoTestClock"], swiftSettings: tests),
+    .testTarget(name: "EchoModelTests", dependencies: ["EchoModel"], swiftSettings: tests),
+    .testTarget(name: "EchoUITests", dependencies: ["EchoUI", "EchoModel", "EchoTestClock"], swiftSettings: tests),
     .testTarget(
       name: "EchoLinkTests",
       dependencies: ["EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport"],
