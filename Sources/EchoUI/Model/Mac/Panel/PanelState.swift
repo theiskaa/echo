@@ -37,7 +37,7 @@ public struct PanelState: Equatable, Sendable {
   /// Settings' shortcut, as written.
   public var settingsKeys: String
   /// Settings' key, with ⌘.
-  public var settingsKey: KeyEquivalent
+  public var settingsKey: Character
   /// The update command.
   public var checkUpdates: String
   /// "Quit Echo".
@@ -45,7 +45,7 @@ public struct PanelState: Equatable, Sendable {
   /// Quit's shortcut, as written.
   public var quitKeys: String
   /// Quit's key, with ⌘.
-  public var quitKey: KeyEquivalent
+  public var quitKey: Character
 
   /// Whether the list is empty and no look is under way, so it says what to do.
   public var isEmpty: Bool {
@@ -79,11 +79,11 @@ public struct PanelState: Equatable, Sendable {
     openSetup: String,
     settings: String,
     settingsKeys: String,
-    settingsKey: KeyEquivalent,
+    settingsKey: Character,
     checkUpdates: String,
     quit: String,
     quitKeys: String,
-    quitKey: KeyEquivalent,
+    quitKey: Character,
     pairCode: String? = nil,
     canShare: Bool = true
   ) {

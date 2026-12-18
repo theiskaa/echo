@@ -4,7 +4,7 @@ import SwiftUI
 struct PanelMenuRow: View {
   let title: String
   let keys: String
-  let shortcut: KeyEquivalent?
+  let shortcut: Character?
   let isLit: Bool
   let hover: (Bool) -> Void
   let action: () -> Void
@@ -24,7 +24,7 @@ struct PanelMenuRow: View {
       .frame(height: PanelLayout.menuRow)
     }
     .buttonStyle(RowButtonStyle(isLit: isLit, radius: Radius.menuRow))
-    .keyboardShortcut(shortcut.map { KeyboardShortcut($0) })
+    .keyboardShortcut(shortcut.map { KeyboardShortcut(KeyEquivalent($0)) })
     .onHover(perform: hover)
   }
 }

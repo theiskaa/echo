@@ -10,7 +10,7 @@ public struct PanelMenuEntry: Equatable, Sendable, Identifiable {
   /// Its shortcut, as written; empty for none.
   public let keys: String
   /// Its key, with ⌘; nil for none.
-  public let shortcut: KeyEquivalent?
+  public let shortcut: Character?
   /// What choosing it sends.
   public let event: PanelEvent
 
@@ -27,7 +27,7 @@ public struct PanelMenuEntry: Equatable, Sendable, Identifiable {
   ///   - keys: Its shortcut, as written; none unless given.
   ///   - shortcut: Its key, with ⌘; none unless given.
   ///   - event: What choosing it sends.
-  public init(row: PanelRow, title: String, keys: String = "", shortcut: KeyEquivalent? = nil, event: PanelEvent) {
+  public init(row: PanelRow, title: String, keys: String = "", shortcut: Character? = nil, event: PanelEvent) {
     self.row = row
     self.title = title
     self.keys = keys
