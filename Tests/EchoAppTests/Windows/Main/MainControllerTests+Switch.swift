@@ -43,29 +43,15 @@ extension MainControllerTests {
     main.echo.viewer?.visit.disconnect()
   }
 
-  @Test("Studio gone from the list hides the question though the picture stays covered, and Switch opens nothing")
+  @Test("Studio gone from the list puts the question away and uncovers the picture, and Switch opens nothing")
   func destinationGone() async throws {
     let (main, store) = try await asking()
     try await store.stopOpening(Self.studio.key)
     await main.echo.refreshMacs()
-    #expect(answers(main) == Answers(prompt: nil, covered: true, escape: nil))
-    main.send(.confirmSwitch)
-    #expect(main.session.switching == nil)
-    #expect(main.echo.viewer?.visit.visiting == nil)
+    await eventually { main.session.switching == nil }
     #expect(answers(main) == Answers(prompt: nil, covered: false, escape: nil))
-  }
-
-  @Test("Studio listed again brings the question back, and Switch opens it")
-  func destinationBack() async throws {
-    let (main, store) = try await asking()
-    try await store.stopOpening(Self.studio.key)
-    await main.echo.refreshMacs()
-    try await store.remember(Self.studio)
-    await main.echo.refreshMacs()
-    #expect(answers(main) == Self.asked)
     main.send(.confirmSwitch)
-    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
-    main.echo.viewer?.visit.disconnect()
+    #expect(main.echo.viewer?.visit.visiting == nil)
   }
 
   @Test("Studio found at another address under its key is still asked about, and Switch opens it there")

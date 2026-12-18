@@ -201,6 +201,19 @@ struct EchoControllerTests {
     await pauses.asked(for: HostService.stopHolds)
   }
 
+  @Test("sharing switched off and on while a Stop still holds waits for it to end first", .timeLimit(.minutes(1)))
+  func switchWaitsOutStop() async throws {
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shareThisMac = true
+    let echo = EchoController.keyless(preferences, elapsed: { .zero }, pause: { try await pauses.pause($0) })
+    try await stop(echo)
+    echo.send(.share(false))
+    echo.send(.share(true))
+    await pauses.asked(for: HostService.stopHolds)
+  }
+
   // The person stops the Mac using this one, and its session ends.
   private func stop(_ echo: EchoController) async throws {
     var using = HostState()

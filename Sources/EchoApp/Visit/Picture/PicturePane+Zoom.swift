@@ -226,12 +226,26 @@ extension PicturePane {
     zooms.zoom = zoom
   }
 
-  /// Lays the zoom out again where the room or this Mac's screen changed under it, keeping the middle of what shows.
+  /// Whether the zoom rests at 100% though Fit is larger, as Actual Size lays it out for a display smaller than the
+  /// room: a choice of its own, which Fit, the zoom it counts as, would undo.
+  var restsAtActualUnderFit: Bool {
+    guard zooms.zoom == .fit, zooms.phase.isIdle, let value = zooms.laidOut else {
+      return false
+    }
+    return ZoomHint.isActual(value)
+  }
+
+  /// Lays the zoom out again where the room or this Mac's screen changed under it, keeping the middle of what shows;
+  /// 100% under Fit stays at 100% while Fit is still larger.
   func relayZoom() {
     guard let fit = fitValue, let value = zooms.laidOut else {
       return
     }
-    lay(at: value, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
+    if restsAtActualUnderFit, value <= fit {
+      lay(at: value, topLeft: .zero)
+    } else {
+      lay(at: value, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
+    }
     if laysOutFit {
       picture.isScrolling = false
     }
@@ -321,7 +335,10 @@ extension PicturePane {
     guard let fit = fitValue else {
       return
     }
-    let standing = ZoomStanding(aimedZoom, fit: fit)
+    var standing = ZoomStanding(aimedZoom, fit: fit)
+    if restsAtActualUnderFit {
+      standing.scale = .actual
+    }
     guard standing != zooms.told else {
       return
     }

@@ -267,6 +267,14 @@ struct VisitStateLifecycleTests {
     #expect(!none.isVisiting("work.local", key: nil))
   }
 
+  @Test("another paired Mac answering at the visited Mac's address is not the one under way")
+  func otherKeySameAddress() {
+    let state = VisitState.open()
+    #expect(!state.isVisiting("work.local", key: .sample("home")))
+    let unpaired = VisitState.open(to: .sample(key: nil))
+    #expect(unpaired.isVisiting("work.local", key: .sample("home")))
+  }
+
   @Test("a wait is counted afresh only when it begins, changes or ends, and a paused visit's from its return")
   func waitsCounted() {
     var state = VisitState.open()

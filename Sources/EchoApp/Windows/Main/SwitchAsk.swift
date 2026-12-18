@@ -3,7 +3,8 @@ import EchoLink
 
 /// The Mac picked while another is open, which the window asks about before leaving the open one: asked only over the
 /// visit it was picked during, so it never comes back over a later one. While it waits, it covers the picture
-/// (``MainSession/coversPicture(onStage:)``), whether or not its question shows.
+/// (``MainSession/coversPicture(onStage:)``), whether or not its question shows; the Mac picked listed no more puts it
+/// away.
 struct SwitchAsk: Equatable {
   /// The Mac picked, by its ``ListedMac/choiceID``.
   let choiceID: String

@@ -150,6 +150,23 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.laidOut == 1)
   }
 
+  @Test("Actual Size where Fit is above 100% is told as 100%, and stays at 100% as the room grows")
+  func actualUnderFitTold() throws {
+    // A display of 800 by 450 of this Mac's points, so Fit is a little above 100%.
+    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
+    let pane = pane(showing: small)
+    defer { pane.end() }
+    let fit = try #require(pane.fitValue)
+    pane.zoom(to: .zoomed(fit * 1.2), about: nil)
+    pane.show(scale: .actual)
+    #expect(standings.last?.scale == .actual)
+    #expect(standings.last?.between == false)
+    pane.frame = NSRect(x: 0, y: 0, width: 1512, height: 950)
+    pane.layoutSubtreeIfNeeded()
+    #expect(pane.zooms.laidOut == 1)
+    #expect(standings.last?.scale == .actual)
+  }
+
   @Test("a screen of another scale whose Fit overtakes the zoom tells Fit and hides the map, the room unchanged")
   func backingScaleTellsFit() throws {
     let pane = pane()

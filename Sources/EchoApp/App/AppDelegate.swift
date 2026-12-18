@@ -192,7 +192,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       actions: actions,
       showDisplay: { controller.send(.viewer(.showDisplay($0))) },
-      host: { [weak self] in self?.main }
+      host: { [weak self] in self?.main },
+      holdInput: { [pane = container.pane] in pane.input.held = $0 }
     )
     self.palette = palette
     actions.palette = palette.toggle
