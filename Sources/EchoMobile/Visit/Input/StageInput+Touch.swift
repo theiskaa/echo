@@ -76,7 +76,7 @@ extension StageInput {
     let place = touch.place(point, in: picture)
     let start = clickBegins(at: place.point, in: picture, by: .touch)
     if fingers, start != .watching, case .pointer = place {
-      haptics.feel(.click)
+      haptics.feel(button == Click.primary ? .click : .secondaryClick)
     }
     switch start {
     case .watching:
