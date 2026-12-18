@@ -84,6 +84,9 @@ package final class VisitFiles {
   private var transferOrder = 0
   private var fetchEnd = EndSeen()
   private var ended = false
+  // The apps' hand-overs of promised files under way, by number, each stopped as the visit ends.
+  private var handOvers: [Int: Task<Void, Never>] = [:]
+  private var handOverNumber = 0
 
   /// Creates the visit's files and follows its transfers and fetches.
   ///
@@ -321,6 +324,10 @@ package final class VisitFiles {
     endShown?.cancel()
     fetchWait?.cancel()
     fetchEndShown?.cancel()
+    for handOver in handOvers.values {
+      handOver.cancel()
+    }
+    handOvers = [:]
   }
 
   // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
@@ -339,9 +346,13 @@ package final class VisitFiles {
   ) {
     getting = name
     changed()
-    // Unstructured: ends on its own, within the reader's patience.
-    Task { [weak self] in
+    handOverNumber += 1
+    let number = handOverNumber
+    // Unstructured: kept by the visit's files, which cancel it as the visit ends; otherwise it ends on its own, within
+    // the reader's patience.
+    handOvers[number] = Task { [weak self] in
       let received = await handOver()
+      self?.handOvers[number] = nil
       guard let self, !self.ended else {
         if let received {
           try? FileManager.default.removeItem(at: received.folder)

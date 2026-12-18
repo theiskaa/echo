@@ -44,6 +44,21 @@ struct PickedCopyTests {
     #expect(!FileManager.default.fileExists(atPath: made.path))
   }
 
+  @Test("files picked for a visit that ended meanwhile are not copied")
+  @MainActor
+  func endedVisitCopiesNothing() async throws {
+    let root = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let picked = try Self.file("report.pdf", in: root)
+    let copy = Task { await PickedCopy.lent([picked]) }
+    copy.cancel()
+    let copied = await copy.value
+    if let copied {
+      try? FileManager.default.removeItem(at: copied.folder)
+    }
+    #expect(copied == nil)
+  }
+
   @Test("a Files picker that picked nothing gives nothing")
   @MainActor
   func nothingPickedGivesNothing() {

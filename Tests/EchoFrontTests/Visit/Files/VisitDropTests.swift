@@ -182,6 +182,30 @@ struct VisitDropTests {
   }
 
   @Test(
+    "promised files still being handed over as the visit ends are no longer waited for",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func promisedStopAsTheVisitEnds() async throws {
+    let (visit, files, close) = try await controlling()
+    defer { close() }
+    let (handed, hand) = AsyncStream<Void>.makeStream()
+    let (stops, stopped) = AsyncStream<Bool>.makeStream()
+    files.drop(x: 10, y: 10) {
+      .promised(name: "Notes.txt", count: 1) {
+        for await _ in handed {
+          break
+        }
+        stopped.yield(Task.isCancelled)
+        return nil
+      }
+    }
+    visit.disconnect()
+    hand.yield()
+    var told = stops.makeAsyncIterator()
+    #expect(await told.next() == true)
+  }
+
+  @Test(
     "promised files handed over once another display came on screen are let go, and the card says to drop them again",
     .enabled(if: Frame.pictureDecodes)
   )
