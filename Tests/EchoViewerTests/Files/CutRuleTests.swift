@@ -75,6 +75,11 @@ struct CutRuleTests {
     #expect(Self.next(.dropped, resumable: false, sessionEnding: true) == .end(.dropped))
   }
 
+  @Test("a resume the other Mac never answered once it had all of it ends unconfirmed on a session that stands")
+  func resumeUnansweredEnds() {
+    #expect(Self.next(.unanswered, resuming: true) == .end(.unanswered))
+  }
+
   @Test("a drop the other Mac never answered once it had all of it is taken up as one cut, and a paste ends so")
   func unanswered() {
     #expect(Self.next(.unanswered) == .resumeNow)

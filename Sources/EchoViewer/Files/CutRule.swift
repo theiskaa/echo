@@ -46,8 +46,11 @@ enum CutRule {
     switch end == .unanswered ? .cut : end {
     case .cut where sessionEnding:
       return .keep(resuming: true)
+    case .cut where resuming:
+      // One that had all of it may have been placed there: it ends without word of how it went, not as one dropped.
+      return .end(end == .unanswered ? .unanswered : .dropped)
     case .cut:
-      return resuming ? .end(.dropped) : .resumeNow
+      return .resumeNow
     case .dropped where resuming:
       return .keep(resuming: true)
     case .refused(.gone) where resuming && mayHaveLanded:
