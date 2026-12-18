@@ -19,7 +19,7 @@ package enum KeyRowEditing {
       remove(key, from: &row)
       row[part].append(key)
     case .reorder(let part, let from, let to):
-      row[part].move(fromOffsets: from, toOffset: to)
+      row[part] = moved(row[part], from: from, to: to)
     case .step(let key, let by):
       guard let part = row.part(of: key), let index = row[part].firstIndex(of: key) else {
         return choice
@@ -103,5 +103,16 @@ package enum KeyRowEditing {
     for part in KeyRowPart.allCases {
       row[part].removeAll { $0 == key }
     }
+  }
+
+  // The keys at `offsets` moved to stand before `offset`, counted in the keys as they were, as a list's drag moves
+  // them: the order SwiftUI's `move(fromOffsets:toOffset:)` gives, which this module can't import.
+  private static func moved(_ keys: [KeyRowKey], from offsets: IndexSet, to offset: Int) -> [KeyRowKey] {
+    let moving = offsets.map { keys[$0] }
+    var rest = keys.indices
+      .filter { !offsets.contains($0) }
+      .map { keys[$0] }
+    rest.insert(contentsOf: moving, at: offset - offsets.count(in: 0..<offset))
+    return rest
   }
 }
