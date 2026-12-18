@@ -35,6 +35,46 @@ extension HostServiceTests {
     #expect(told)
   }
 
+  @Test("a viewer that leaves while its session is made ready never ends the session running", .timeLimit(.minutes(1)))
+  func leftWhileMadeReady() async throws {
+    let made = Mutex(0)
+    let (reached, gate) = (Ending(), Ending())
+    let (service, store, _, states) = try make(beforePosting: {
+      guard
+        made.withLock({ made in
+          made += 1
+          return made == 2
+        })
+      else {
+        return
+      }
+      reached.finish()
+      await gate.wait()
+    })
+    let otherKey = KeyHash.sample("other")
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
+    let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedOlder: Void = service.serve(older.host)
+    _ = try await Self.enter(older.viewer)
+    _ = try await SessionFixture.next(on: older.viewer) { message -> Bool? in
+      guard case .displays = message else {
+        return nil
+      }
+      return true
+    }
+    let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
+    async let servedNewer: Void = service.serve(newer.host)
+    _ = try await Self.enter(newer.viewer, as: "Studio")
+    await reached.wait()
+    newer.close()
+    gate.finish()
+    await servedNewer
+    #expect(states.last?.viewer == "Home")
+    older.close()
+    await servedOlder
+  }
+
   @Test("the same viewer back on a new link takes its running picture, kept as its old session ended")
   func sameViewerAgain() async throws {
     let screen = FakeScreen(keeps: true)
