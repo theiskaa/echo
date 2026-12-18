@@ -41,9 +41,13 @@ struct FormRow<Name: View, Trailing: View>: View {
           trailing
         }
       } else {
-        words
-        Spacer(minLength: Spacing.s)
-        trailing
+        // One gap between the name and the control, not the row's gap on each side of a spacer as well, so a short name
+        // keeps its word whole beside a wide menu.
+        HStack(spacing: 0) {
+          words
+          Spacer(minLength: look.tileGap)
+          trailing
+        }
       }
     }
     .padding(look.rowInset)

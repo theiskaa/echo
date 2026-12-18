@@ -1,13 +1,13 @@
 import EchoFront
 import EchoUI
 
-/// Sent Files in Settings › Macs on iOS: where files sent from a picker or pasted go on every Mac, a menu of two,
+/// Files in Settings › Macs on iOS: where files sent from a picker or pasted go on every Mac, a menu of two,
 /// placed where the person works first, as it was before the choice, then saved in the Mac's Downloads, in Echo.
 extension MobileSettingsPresenter {
-  /// Sent Files' choices, in their order.
+  /// Files' choices, in their order.
   private static let sentFilesChoices: [SentFiles] = [.place, .save]
 
-  /// Sent Files' menu.
+  /// Files' menu.
   ///
   /// - Parameter chosen: Where the person chose that sent files go.
   /// - Returns: What it draws.
@@ -20,7 +20,7 @@ extension MobileSettingsPresenter {
     )
   }
 
-  /// Where sent files go, as Sent Files' choice at `place` says.
+  /// Where sent files go, as Files' choice at `place` says.
   ///
   /// - Parameter place: The choice's place.
   /// - Returns: Where they go; placed where the person works for a place it doesn't have.

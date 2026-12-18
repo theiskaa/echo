@@ -43,7 +43,7 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case leftHanded(Bool)
   /// When a drag on the pad drops: Dragging's choice in Touch, by its place.
   case dragging(Int)
-  /// Where files sent or pasted go on every Mac: Sent Files' choice in Macs, by its place.
+  /// Where files sent or pasted go on every Mac: Files' choice in Macs, by its place.
   case sentFiles(Int)
   /// Asks for the trackpad's lesson again, from Touch: it plays the next time the room is a trackpad.
   case showLesson

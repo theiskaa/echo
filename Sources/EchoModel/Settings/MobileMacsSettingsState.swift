@@ -1,11 +1,11 @@
 /// Macs in Settings on iOS: the paired Macs, each opening a page of its own with its name and icon, which the Mac's
-/// editor changes, its address, how fingers point on it, and Forget, which asks first; Add a Mac at their foot; and
-/// where files sent or pasted go on every Mac.
+/// editor changes, its address, how fingers point on it, and Forget, which asks first; Add a Mac as the list's last
+/// row; and Files, where files sent or pasted go on every Mac.
 public struct MobileMacsSettingsState: Equatable, Sendable {
   /// The paired Macs, each with its address; what the list says without any; and, under it, why the last Forget
   /// failed.
   public var list: MacListState
-  /// "Add a Mac…", under them.
+  /// "Add a Mac…", the list's last row.
   public var add: String
   /// "Edit…", on a Mac's page, which opens the editor of its name and icon.
   public var edit: String
@@ -21,9 +21,10 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
   public var forgetMac: String
   /// "Forget", in the question it asks first.
   public var forget: String
-  /// Sent Files' menu: placed where the person works, or saved in the Mac's Downloads, in Echo.
+  /// Files' menu, of where files sent or pasted go: placed where the person works, or saved in the Mac's Downloads, in
+  /// Echo.
   public var sentFiles: MenuRowState
-  /// Under Sent Files: what it is for, and what it leaves alone.
+  /// Under Files: what it is for, and what it leaves alone.
   public var sentFilesFootnote: String
 
   /// Creates the page.
