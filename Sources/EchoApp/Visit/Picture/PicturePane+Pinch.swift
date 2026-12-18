@@ -108,7 +108,7 @@ extension PicturePane {
       guard event.scrollingDeltaY != 0, let fit = fitValue, let value = aimedValue else {
         return
       }
-      let target = PictureZoom.landing(value * factor, fit: fit, restsBetween: true)
+      let target = PictureZoom.landing(value * factor, fit: fit)
       zoom(to: target, about: roomPoint(of: event))
     default:
       break
@@ -161,7 +161,7 @@ extension PicturePane {
       return
     }
     zooms.pinch = nil
-    let landing = PictureZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
+    let landing = PictureZoom.landing(pinch.shown, speed: speed, fit: fit)
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
   }
 

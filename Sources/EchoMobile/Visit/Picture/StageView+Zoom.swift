@@ -489,8 +489,10 @@
         stopZoom()
         return
       }
-      let landing = PictureZoom.landing(pinch.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
-      settle(pinch, to: landing, speed: speed, fades: false, by: .hand)
+      // Past an end the picture showed moving slower than the fingers, by its give.
+      let shows = marks.reduceMotion ? .zero : PictureZoom.shownSpeed(speed, shown: pinch.shown, fit: fit)
+      let landing = PictureZoom.landing(pinch.shown, speed: shows, fit: fit)
+      settle(pinch, to: landing, speed: shows, fades: false, by: .hand)
     }
 
     // A zoom let go, or asked for, comes to rest at `landing`, about its anchor, or with `middle`, as shares of the
