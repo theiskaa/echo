@@ -20,3 +20,16 @@ struct PaletteSymbol: View {
       .accessibilityHidden(true)
   }
 }
+
+#if DEBUG
+  #Preview("Rows' symbols, light and dark") {
+    LightAndDark {
+      HStack(spacing: Spacing.m) {
+        ForEach(PreviewStates.palette.rows.prefix(4)) { row in
+          PaletteSymbol(name: row.symbol, style: Palette.secondaryLabel)
+        }
+      }
+      .padding()
+    }
+  }
+#endif

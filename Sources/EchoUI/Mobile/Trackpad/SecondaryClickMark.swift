@@ -34,3 +34,19 @@ struct SecondaryClickMark: View {
     .accessibilityHidden(true)
   }
 }
+
+#if DEBUG
+  #Preview("At the pad's corner and larger, light and dark") {
+    let mark = TouchLayout.padCornerMark
+    LightAndDark {
+      HStack(spacing: Spacing.l) {
+        SecondaryClickMark()
+          .frame(width: mark.width, height: mark.height)
+        SecondaryClickMark()
+          .frame(width: mark.width * 4, height: mark.height * 4)
+      }
+      .padding()
+      .background(Palette.page)
+    }
+  }
+#endif

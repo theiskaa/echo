@@ -70,3 +70,18 @@ struct ControlsMenuItems: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("In the controls' menu, with Watch and Control and without") {
+    let state = PreviewStates.controlling
+    HStack(spacing: Spacing.l) {
+      Menu(state.controlsMenu) {
+        ControlsMenuItems(state: state, modes: true) { _ in }
+      }
+      Menu(state.controlsMenu) {
+        ControlsMenuItems(state: state, modes: false) { _ in }
+      }
+    }
+    .padding()
+  }
+#endif

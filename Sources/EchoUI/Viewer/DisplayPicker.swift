@@ -26,3 +26,15 @@ struct DisplayPicker: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("The displays in their menu, the one shown checked") {
+    let state = PreviewStates.controlling
+    if let shown = state.shownDisplayName {
+      Menu(shown) {
+        DisplayPicker(state: state, shown: shown) { _ in }
+      }
+      .padding()
+    }
+  }
+#endif
