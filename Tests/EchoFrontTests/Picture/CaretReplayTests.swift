@@ -79,16 +79,16 @@ struct CaretReplayTests {
   func typingZoom() {
     var taken: [Double] = []
     var typing = TypingZoom()
-    taken.append(zoom(typing.keyboardCame(over: .fit, middle: nil, fit: 0.4)))
-    taken.append(zoom(typing.keyboardCame(over: .fit, middle: CGPoint(x: 0.3, y: 0.4), fit: 0.4)))
+    taken.append(zoom(typing.keyboardCame(over: .fit, middle: nil, fit: 0.4, caret: nil)))
+    taken.append(zoom(typing.keyboardCame(over: .fit, middle: CGPoint(x: 0.3, y: 0.4), fit: 0.4, caret: nil)))
     let back = typing.keyboardWent(byPerson: false)
     taken += [zoom(back?.zoom), back?.middle.map { rounded($0.x) } ?? -1]
     var moved = TypingZoom(zoom: 1.5)
-    taken.append(zoom(moved.keyboardCame(over: .fit, middle: CGPoint(x: 0.5, y: 0.5), fit: 0.4)))
+    taken.append(zoom(moved.keyboardCame(over: .fit, middle: CGPoint(x: 0.5, y: 0.5), fit: 0.4, caret: nil)))
     moved.personMoved(to: 1.2, fit: 0.4, typing: false)
     taken.append(zoom(moved.keyboardWent(byPerson: true)?.zoom))
     var zoomedIn = TypingZoom()
-    taken.append(zoom(zoomedIn.keyboardCame(over: .zoomed(1.2), middle: nil, fit: 0.4)))
+    taken.append(zoom(zoomedIn.keyboardCame(over: .zoomed(1.2), middle: nil, fit: 0.4, caret: nil)))
     for (up, keyboard, floating) in [(true, 0, false), (false, 300, false), (false, 300, true), (true, 300, false)] {
       taken.append(TypingZoom.roomComing(keyboardUp: up, keyboard: CGFloat(keyboard), floating: floating) ? 1 : 0)
     }

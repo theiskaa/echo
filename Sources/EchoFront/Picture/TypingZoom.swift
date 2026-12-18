@@ -6,10 +6,8 @@ import CoreGraphics
 /// not at all where that is hardly larger than it shows. It stays while focus moves between fields and buttons, which
 /// takes the keyboard away and brings it back, and ends as the person pinches back to Fit, hides the keyboard, takes
 /// Watch or leaves; hidden or given back, the zoom and the middle from before come back, unless the person zoomed or
-/// panned meanwhile. The Mac, with only Fit and Actual Size, zooms where its text shows under ``textLine``. Pure.
+/// panned meanwhile. A Mac viewer zooms by the same rule as a key is typed at Fit, from its Actual Size as 100%. Pure.
 package struct TypingZoom: Equatable {
-  /// The zoom under which the Mac's text is too small to type into: its 13-point text under 8 points.
-  package static let textLine: CGFloat = 0.6
   /// How tall the caret is in the Mac's 13-point text, in its points: the line height macOS lays 13-point system text
   /// at, measured, which a zoom of 1 shows 16 screen points tall.
   package static let lineCaret: CGFloat = 16
@@ -83,25 +81,17 @@ package struct TypingZoom: Equatable {
     return zoom * lineCaret / caret
   }
 
-  /// The Mac's zoom to type, which has only Fit and Actual Size: Echo's keyboard, or a key, came over the picture: the
-  /// zoom to take, if the text is too small, under ``textLine``, and no zoom to type holds yet.
+  /// How tall the caret is in the Mac's points, which the zoom to type reads the text's size by.
   ///
   /// - Parameters:
-  ///   - shown: The zoom shown.
-  ///   - middle: The middle of what shows, as shares of the display; nil for the picture's top left.
-  ///   - fit: The room's Fit.
-  /// - Returns: The zoom; nil for none.
-  package mutating func keyboardCame(over shown: PictureZoom, middle: CGPoint?, fit: CGFloat) -> PictureZoom? {
-    guard before == nil, shown.value(fit: fit) < Self.textLine else {
+  ///   - caret: The caret, as shares of the display; nil where the app won't say.
+  ///   - points: The display's size in the Mac's points; nil where it isn't known.
+  /// - Returns: The height; nil where either is unknown.
+  package static func caretHeight(_ caret: CGRect?, on points: CGSize?) -> CGFloat? {
+    guard let caret, let points else {
       return nil
     }
-    let target = PictureZoom(zoom, fit: fit)
-    guard target != shown else {
-      return nil
-    }
-    before = (shown, middle)
-    moved = false
-    return target
+    return caret.height * points.height
   }
 
   /// The person zoomed to `shown` or panned while it holds: nothing comes back as it ends, and a zoom past Fit while

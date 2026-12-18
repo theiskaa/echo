@@ -55,4 +55,21 @@ extension PicturePaneTypingTests {
     #expect(scales.isEmpty)
     #expect(pane.scale == .actual)
   }
+
+  @Test("100% chosen over a zoom to type past it is the person's, so control given back keeps it")
+  func actualChosenOverZoomToType() async throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.zoomsToType = true
+    pane.apply(controlling)
+    pane.heard(try field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight)))
+    pane.input.typed()
+    #expect(pane.zooms.zoom != .zoomed(1))
+    pane.show(scale: .actual)
+    #expect(pane.zooms.zoom == .zoomed(1))
+    pane.apply(watching)
+    await pane.fitting?.value
+    #expect(scales == [.actual])
+    #expect(pane.scale == .actual)
+  }
 }

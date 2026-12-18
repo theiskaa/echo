@@ -309,7 +309,7 @@ extension PicturePane {
     relayOut()
     zoomMoved(by: mover)
     if before.scale != zooms.zoom.scale, mover == .hand, !zooms.settleChosen {
-      typing.chose(zooms.zoom.scale, sizes: typingSizes)
+      typing.chose(zooms.zoom.scale, fit: fitValue)
       fitWaits = false
       scaleTurn &+= 1
     }

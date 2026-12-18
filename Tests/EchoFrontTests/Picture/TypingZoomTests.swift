@@ -39,14 +39,13 @@ struct TypingZoomTests {
     #expect(large.keyboardCame(over: .fit, middle: nil, fit: 0.5, caret: 32) == nil)
   }
 
-  @Test("the Mac's zoom to type comes only under 60%, which its Actual Size is the zoom of")
-  func macLine() {
-    for fit in [0.61, 0.78] as [CGFloat] {
-      var zoom = TypingZoom()
-      #expect(zoom.keyboardCame(over: .fit, middle: nil, fit: fit) == nil)
-    }
-    var upright = TypingZoom()
-    #expect(upright.keyboardCame(over: .fit, middle: nil, fit: 0.54) == .zoomed(1))
+  @Test("the caret's height is its share of the display's height in the Mac's points, and unknown with either unknown")
+  func caretHeight() {
+    let caret = CGRect(x: 0.5, y: 0.5, width: 0.001, height: 1.0 / 64)
+    let points = CGSize(width: 2560, height: 1440)
+    #expect(TypingZoom.caretHeight(caret, on: points) == 22.5)
+    #expect(TypingZoom.caretHeight(nil, on: points) == nil)
+    #expect(TypingZoom.caretHeight(caret, on: nil) == nil)
   }
 
   @Test("focus leaving the field keeps the zoom, and its keyboard coming back zooms nothing more")

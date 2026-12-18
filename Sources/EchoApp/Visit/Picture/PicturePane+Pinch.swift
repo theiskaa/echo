@@ -39,12 +39,12 @@ extension PicturePane {
     settle(pinch, to: target, speed: speed, drift: drift, by: .hand)
   }
 
-  /// Fit or 100% chosen, by the person or by a zoom to type, on the settle spring from where the picture shows at the
+  /// Fit or 100% chosen by the person, or a zoom to type, on the settle spring from where the picture shows at the
   /// speed it has: 100% from Fit opens at the picture's top left, where the other Mac's menu bar is, a zoom to type
   /// about its place, and 100% from another zoom about the middle of what shows. Already resting there, nothing moves.
   ///
   /// - Parameters:
-  ///   - target: Fit, or 100%.
+  ///   - target: Fit, 100%, or the zoom a zoom to type chose.
   ///   - place: The place a zoom to type stands about, as shares of the display; nil for none.
   ///   - mover: What zooms it.
   func spring(to target: PictureZoom, about place: CGPoint?, by mover: ZoomHint.Mover) {

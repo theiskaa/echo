@@ -93,10 +93,7 @@ extension StagePane {
   /// How tall the caret the Mac told is, in its points, which the zoom to type reads the text's size by; nil where the
   /// app tells none or the display's size isn't known.
   var caretHeight: CGFloat? {
-    guard let caret, let points else {
-      return nil
-    }
-    return caret.height * points.height
+    TypingZoom.caretHeight(caret, on: points)
   }
 
   /// What the zoom to type aims at: the caret the Mac told, else the box about the click typing started soon after.

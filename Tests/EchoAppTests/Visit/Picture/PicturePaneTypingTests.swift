@@ -101,14 +101,15 @@ final class PicturePaneTypingTests {
     return chrome
   }
 
-  func field(at x: Double, _ y: Double, turn: UInt8 = 0) throws -> Focus {
+  // A field whose caret stands at a place, `height` tall, all as shares of the display.
+  func field(at x: Double, _ y: Double, height: Double = 0.02, turn: UInt8 = 0) throws -> Focus {
     let caret = try #require(
-      Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(0.02))
+      Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(height))
     )
     return Focus(window: nil, caret: caret, field: .text, turn: turn)
   }
 
-  private func box(_ focus: Focus) throws -> CGRect {
+  func box(_ focus: Focus) throws -> CGRect {
     let caret = try #require(focus.caret)
     return CGRect(
       x: Pointer.share(caret.x),
@@ -259,6 +260,20 @@ final class PicturePaneTypingTests {
     pane.apply(watching)
     await eventually { self.scales == [.actual, .fit] }
     #expect(pane.scale == .fit)
+  }
+
+  @Test("a key at Fit zooms to show the caret's text as large as the other Mac's 13-point text shows at 100%")
+  func zoomsByTheCaret() throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.zoomsToType = true
+    pane.apply(controlling)
+    let small = try field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight))
+    pane.heard(small)
+    pane.input.typed()
+    let caret = try box(small).height * CGFloat(display.pointHeight)
+    #expect(scales == [.actual])
+    #expect(pane.zooms.zoom == .zoomed(TypingZoom.lineCaret / caret))
   }
 
   @Test("a zoom to type springs to 100% about the caret and back to Fit as control goes, neither the person's choice")
