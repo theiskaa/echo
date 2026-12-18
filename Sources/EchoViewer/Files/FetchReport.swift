@@ -24,8 +24,10 @@ public struct FetchReport: Equatable, Sendable {
     /// Dragged out of the picture, and put where the drop asked, all of it or some.
     case placed(DragPlacement)
     /// Files came whole to a device that keeps them in a folder for them rather than on its clipboard, and stay there
-    /// until the person deletes them: each item saved, where it is now, which Share… hands over, of how many came.
-    case saved([URL], of: Int)
+    /// until the person deletes them: each item saved whose place can be told, where it is now, which Share… hands
+    /// over; how many were saved, more than those when where some went can't be told for sure, as into a folder renamed
+    /// meanwhile; and of how many came.
+    case saved([URL], saved: Int, of: Int)
     /// Over.
     case ended(FileEnd)
 

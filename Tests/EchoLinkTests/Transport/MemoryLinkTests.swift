@@ -12,17 +12,34 @@ struct MemoryLinkTests {
   func secondReadRefused() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
-    await withKnownIssue("two reads wait on one memory lane at once") {
-      try await withThrowingTaskGroup(of: InputMessage.self) { group in
-        group.addTask { try await host.input.receive() }
-        group.addTask { try await host.input.receive() }
-        await #expect(throws: LinkError.closed) {
-          try await group.next()
+    var outcomes: [Result<InputMessage, LinkError>] = []
+    try await withKnownIssue("two reads wait on one memory lane at once") {
+      outcomes = try await withThrowingTaskGroup(of: Result<InputMessage, LinkError>.self) { group in
+        for _ in 0..<2 {
+          group.addTask {
+            do throws(LinkError) {
+              return .success(try await host.input.receive())
+            } catch {
+              return .failure(error)
+            }
+          }
+        }
+        var outcomes: [Result<InputMessage, LinkError>] = []
+        if let refused = try await group.next() {
+          outcomes.append(refused)
         }
         try await viewer.input.send(.letGo(LetGo()))
-        #expect(try await group.next() == .letGo(LetGo()))
+        if let read = try await group.next() {
+          outcomes.append(read)
+        }
+        return outcomes
       }
+    } matching: { issue in
+      issue.comments.map(\.rawValue) == ["Two reads wait on one memory lane at once"]
     }
+    #expect(outcomes.first == .failure(.closed))
+    #expect(outcomes.last == .success(.letGo(LetGo())))
+    #expect(outcomes.count == 2)
   }
 
   @Test("a file stream opened while the link closes is ended, or never opens")

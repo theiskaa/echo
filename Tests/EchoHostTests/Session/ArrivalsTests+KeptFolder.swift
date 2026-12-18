@@ -17,7 +17,7 @@ extension ArrivalsTests {
   ])
   private static let items = ["/d/a.txt", "/d/b.txt", "/d/c.txt"]
 
-  @Test("files dropped, or shown when nothing took them, are still there once the session's folder is gone")
+  @Test("files dropped, or shown when nothing took them, can still be read once the session's folder is gone")
   func handedOverOutlastsSession() async throws {
     for takes in [true, false] {
       let disk = try KeptOnDisk()
@@ -30,7 +30,8 @@ extension ArrivalsTests {
       #expect(landing.cleared.withLock { $0 } == 1)
       let handed = takes ? hands.drops.withLock { $0.flatMap { $0 } } : landing.revealed.withLock { $0.flatMap { $0 } }
       #expect(handed.map(\.lastPathComponent) == ["a.txt", "b.txt", "c.txt"])
-      #expect(handed.allSatisfy(disk.holds))
+      #expect(disk.arrivingGone)
+      #expect(try handed.map(disk.bytes) == ["a", "b", "c"].map { Data($0.utf8) })
     }
   }
 

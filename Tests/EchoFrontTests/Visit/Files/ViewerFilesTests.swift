@@ -217,7 +217,7 @@ struct ViewerFilesTests {
       report.bytes = bytes
       return ViewerPresenter.transfer(report, to: "work", control: .allowed).line
     }
-    #expect(ended(.failed(.cancelled)) == ViewerWords.cancelled("work"))
+    #expect(ended(.failed(.cancelled)) == "Cancelled.")
     #expect(ended(.refused(.locked)) == ViewerWords.lockedThere("work"))
     #expect(ended(.refused(.noRoom), bytes: 12_000_000_000) == ViewerWords.noRoom("work", for: "12 GB"))
     #expect(ended(.dropped) == ViewerWords.linkDropped("report.pdf"))
@@ -230,6 +230,29 @@ struct ViewerFilesTests {
     )
     #expect(refused.lineLimit == nil)
     #expect(refused.mark == .problem)
+  }
+
+  @Test("a save that failed on the other Mac among several items names none of them, and says nothing of what stayed")
+  func couldntSaveOneOfManyThere() {
+    func ended(_ failure: FileFailure, count: Int) -> String {
+      let report = TransferReport(name: "a.txt", count: count, stage: .ended(.failed(failure)))
+      return ViewerPresenter.transfer(report, to: "work", control: .allowed).line
+    }
+    #expect(ended(.couldntWrite, count: 3) == "work couldn't save all of the files.")
+    #expect(ended(.noRoom, count: 3) == "work couldn't save all of the files.")
+    #expect(ended(.couldntWrite, count: 1) == "work couldn't save a.txt.")
+  }
+
+  @Test("a paste that failed on the other Mac says it wasn't pasted, as its files may all be saved there")
+  func couldntPaste() {
+    func ended(_ failure: FileFailure, count: Int, as purpose: FilePurpose) -> String {
+      let report = TransferReport(name: "a.txt", count: count, stage: .ended(.failed(failure)), purpose: purpose)
+      return ViewerPresenter.transfer(report, to: "work", control: .allowed).line
+    }
+    #expect(ended(.couldntWrite, count: 2, as: .pastedFiles) == "work couldn't paste the files.")
+    #expect(ended(.noRoom, count: 2, as: .pastedFiles) == "work couldn't paste the files.")
+    #expect(ended(.couldntWrite, count: 1, as: .pastedFiles) == "work couldn't paste a.txt.")
+    #expect(ended(.couldntWrite, count: 1, as: .pastedPicture) == "work couldn't paste the picture.")
   }
 
   @Test("a transfer's chip shows only with the picture, never over a message")

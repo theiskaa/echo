@@ -24,6 +24,8 @@ final class FakeBringing: Sendable {
   let beforeClaim = Mutex<@Sendable () -> Void>({})
   /// Where files arrive and are kept on the disk instead, as a Mac keeps them.
   let disk: KeptOnDisk?
+  /// Whether where kept items went can be told, as it can't once their folder was renamed meanwhile.
+  let placeKnown = Mutex(true)
 
   /// Creates the fake.
   ///
@@ -72,6 +74,9 @@ final class FakeBringing: Sendable {
       arrival: { (self.tree.store(at: "/in"), URL(filePath: "/in")) },
       keep: { items in
         self.events.record("keep")
+        guard self.placeKnown.withLock({ $0 }) else {
+          return KeptItems(moved: [])
+        }
         let kept = URL(filePath: "/kept")
         return KeptItems(moved: items.map { kept.appending(path: $0.lastPathComponent) })
       },

@@ -6,7 +6,8 @@ public enum FileEnd: Sendable, Equatable {
   case landed(FileLanding)
   /// The other Mac wouldn't take it, or wouldn't take it up again, and nothing more was sent.
   case refused(FileRefusal)
-  /// Either Mac ended it, the person here by cancelling or the other Mac by a failure; nothing of it was kept.
+  /// Either Mac ended it, the person here by cancelling or the other Mac by a failure; items kept before it ended may
+  /// stay kept.
   case failed(FileFailure)
   /// The stream ended after the other Mac took it and before its last word, as when the link drops: it may be taken
   /// up again where it stopped.

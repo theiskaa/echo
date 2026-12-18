@@ -13,13 +13,6 @@ extension ViewerWords {
     comment: "Viewer: a picture copied on the other Mac is larger than one is held"
   )
 
-  static func fetchCancelled(here: Here) -> String {
-    String(
-      localized: "Cancelled. Nothing was kept on \(here.named).",
-      comment: "Viewer: the person cancelled what came from the other Mac; the name is this device's, as \"this Mac\""
-    )
-  }
-
   static func shown(here: Here) -> String {
     switch here {
     case .mac:
@@ -117,6 +110,24 @@ extension ViewerWords {
     )
   }
 
+  static func savedInFiles(_ saved: Int, of asked: Int) -> String {
+    if saved == asked {
+      return String(
+        localized: "Saved in Files.",
+        comment: "Viewer: files brought to an iPhone or iPad were saved in Files, in a folder that moved meanwhile"
+      )
+    }
+    return saved == 1
+      ? String(
+        localized: "1 of \(asked) items was saved in Files.",
+        comment: "Viewer: only one of the files brought to an iPhone or iPad was saved, in a folder moved meanwhile"
+      )
+      : String(
+        localized: "\(saved) of \(asked) items were saved in Files.",
+        comment: "Viewer: only some of the files brought to an iPhone or iPad were saved, in a folder moved meanwhile"
+      )
+  }
+
   static func clipboardAway(from name: String, here: Here) -> String {
     String(
       localized: "The picture from \(name) wasn't put on \(here.named)'s clipboard while Echo was away.",
@@ -182,8 +193,18 @@ extension ViewerWords {
 
   static func couldntSave(_ file: String, here: Here) -> String {
     String(
-      localized: "\(here.namedFirst) couldn't save \(file). Nothing was kept.",
+      localized: "\(here.namedFirst) couldn't save \(file).",
       comment: "Viewer: brought files couldn't be written here; the first name is this device's, as \"This Mac\""
+    )
+  }
+
+  static func couldntSaveAll(here: Here) -> String {
+    String(
+      localized: "\(here.namedFirst) couldn't save all of the files.",
+      comment: """
+        Viewer: some or all of several brought files couldn't be written here, and which isn't known; the name is this \
+        device's, as "This Mac"
+        """
     )
   }
 
