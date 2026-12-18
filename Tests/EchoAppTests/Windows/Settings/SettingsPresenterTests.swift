@@ -306,7 +306,7 @@ struct SettingsPresenterTests {
       keyboard().zoomToType
         == SwitchRowState(
           title: "Zoom to Type",
-          detail: "Where the other Mac's text is too small to read, typing shows it at 100% around where you type.",
+          detail: "Where the other Mac's text is too small to read, typing zooms in on where you type.",
           isOn: false,
           symbol: SettingsRowSymbols.zoomToType
         )

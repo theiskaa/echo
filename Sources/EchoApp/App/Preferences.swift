@@ -69,7 +69,7 @@ final class Preferences {
     didSet { defaults.set(systemShortcuts, forKey: Key.systemShortcuts) }
   }
 
-  /// Whether typing at Fit into text too small to read shows the other Mac at 100% about where the person types: off
+  /// Whether typing at Fit into text too small to read zooms the other Mac in about where the person types: off
   /// unless the person turned it on, as a Mac's window is often large enough at Fit.
   var zoomsToType: Bool {
     get { shared.zoomsToType }
