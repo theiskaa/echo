@@ -3,7 +3,8 @@ import EchoLink
 /// Which visit a Mac asked for, a serial or Pair Again… is about.
 extension VisitState {
   /// Whether a Mac asked for is the one under way, at its address or wherever else a look found it: it only comes
-  /// forward. A visit that ended gives way instead.
+  /// forward. By its key alone when both keys are known, so another paired Mac answering at the same address is never
+  /// taken for it. A visit that ended gives way instead.
   ///
   /// - Parameters:
   ///   - address: The address asked for.
@@ -12,6 +13,9 @@ extension VisitState {
   func isVisiting(_ address: String, key: KeyHash?) -> Bool {
     guard let opened, !isEnded else {
       return false
+    }
+    if let key, let known = opened.key {
+      return key == known
     }
     return opened.address == address || opened.choiceID == ListedMac.choiceID(key: key, address: address)
   }
