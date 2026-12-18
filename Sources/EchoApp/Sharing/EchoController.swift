@@ -202,7 +202,8 @@ final class EchoController {
         // Shown as the person set it, and started once Echo opens again; without this Mac's key nothing can be.
         sharing = thisMac != nil
       } else {
-        startSharing()
+        // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
+        resumeSharing()
       }
     case .letControl(let on):
       prompt.control = on
