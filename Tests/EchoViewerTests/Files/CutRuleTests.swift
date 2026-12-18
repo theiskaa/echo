@@ -57,6 +57,11 @@ struct CutRuleTests {
     }
   }
 
+  @Test("a drop that may have landed whose taking up couldn't open ends unconfirmed, never as not sent")
+  func mayHaveLandedNotOpened() {
+    #expect(Self.next(.notOpened, resuming: true, mayHaveLanded: true) == .end(.unanswered))
+  }
+
   @Test("a drop that may have landed may no longer once taking it up was cut short, as the other Mac held it unplaced")
   func heldUnplaced() {
     #expect(!CutRule.mayHaveLanded(after: .cut, resuming: true, before: true))
