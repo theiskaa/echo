@@ -8,18 +8,21 @@ import Testing
 @testable import EchoFront
 
 extension VisitInputTests {
-  @Test("text pasted while files are on their way waits for them to end, while the input after it goes on")
+  @Test(
+    "text pasted while files are on their way waits for them to end, with its V's up as it came, while the input after it goes on"
+  )
   func textWaitsForFiles() async throws {
     let recorder = Recorder<InputMessage>()
     let pasted = Recorder<ClipboardCopy>()
     let clipboard = FakeClipboard()
     let input = input(on: clipboard, recorder, pasted)
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    let up = try #require(Key(code: 9, down: false, modifiers: []))
     let letter = try #require(Key(code: 0, down: true, modifiers: []))
     clipboard.copy(Self.file)
     input.paste(paste)
     await eventually { pasted.all.count == 1 }
+    input.input(.key(up))
     let text = try #require(ClipboardText("newer"))
     clipboard.copy(.text(text))
     input.paste(paste)
