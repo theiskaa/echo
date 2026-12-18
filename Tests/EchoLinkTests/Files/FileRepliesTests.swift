@@ -253,4 +253,39 @@ struct FileRepliesTests {
     #expect((sent.last == .failed(.badEntry)) == failed)
     #expect(!sent.all.contains(.done))
   }
+
+  @Test("a failure the receiver said before a send that the link cut ends the transfer failed, not cut")
+  func failedBeforeCut() async throws {
+    let (walk, offer) = try Self.offer(Self.small)
+    let replies = Mutex<[FileMessage]>([.accept, .failed(.couldntWrite)])
+    let stream = SideStream<FileMessage>(
+      send: { (framed: Data) async throws(LinkError) in
+        let kind = framed[framed.startIndex + Framing.headerSize - 1]
+        let message = try? FileMessage.decode(kind: kind, body: framed.dropFirst(Framing.headerSize))
+        guard case .offer = message else {
+          throw .closed
+        }
+      },
+      receive: { (_: Int) async throws(LinkError) -> (kind: UInt8, body: Data)? in
+        guard let reply = replies.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else {
+          return nil
+        }
+        let framed = reply.encoded()
+        return (framed[framed.startIndex + Framing.headerSize - 1], framed.dropFirst(Framing.headerSize))
+      },
+      finish: {},
+      end: {}
+    )
+    let end = await FileSending.send(
+      walk,
+      as: offer,
+      on: stream,
+      source: Self.small.source,
+      pace: Self.pace,
+      cancelling: { _ in },
+      lingering: Self.never,
+      progress: { _ in }
+    )
+    #expect(end == .failed(.couldntWrite))
+  }
 }
