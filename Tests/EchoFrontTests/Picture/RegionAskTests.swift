@@ -137,6 +137,31 @@ struct RegionAskTests {
     #expect(abs(ask.magnified(CGSize(width: 3024, height: 1964)) - 1) < 0.001)
   }
 
+  @Test("a pan at one zoom asks parts of one pixel size wherever they stand, up to the display's edges")
+  func panKeepsOneSize() {
+    let display = CGSize(width: 3024, height: 1964)
+    var sizes: Set<CGSize> = []
+    // A room 1041.7 and then 1039.2 pixels across at the display's own pixels, whose edges fall between pixels.
+    for across in [CGFloat(1_041.7), 1_039.2] {
+      let size = CGSize(width: across / display.width, height: 700 / display.height)
+      var found: Set<CGSize> = []
+      let steps = 0...400
+      for step in steps {
+        let x = (1 - size.width) * CGFloat(step) / 400
+        let shown = CGRect(x: x, y: 0.31, width: size.width, height: size.height)
+        for heading in [CGPoint.zero, CGPoint(x: 1, y: 0), CGPoint(x: -1, y: 0)] {
+          var ask = RegionAsk()
+          ask.ask(shown: shown, zoom: 1, picture: display, heading: heading)
+          found.insert(ask.pixels)
+          #expect(ask.part.map { $0.minX >= 0 && $0.maxX <= 1.000_001 } == true)
+        }
+      }
+      #expect(found.count == 1)
+      sizes.formUnion(found)
+    }
+    #expect(sizes.count == 2)
+  }
+
   // What a 2x iPad's room shows of a 14-inch MacBook Pro's display at `zoom`, in its middle.
   private func centred(at zoom: CGFloat) -> CGRect {
     let size = CGSize(width: 2360 / (3024 * zoom), height: 1640 / (1964 * zoom))

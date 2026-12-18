@@ -5,12 +5,15 @@ import EchoWire
 /// part it shows: at Fit, all of the display at the picture's pixels; zoomed, what shows with a margin of ``margin`` of
 /// its size on each side, so small pans need nothing new, or all of the display where that part would cover
 /// ``whole`` of it or more. The part's edges stand on the picture's whole pixels and it is an even number of them
-/// across and down, as the Mac's encoder takes it, so at the display's own pixels each one is one of the Mac's.
+/// across and down, as the Mac's encoder takes it, so at the display's own pixels each one is one of the Mac's. That
+/// number comes from the zoom alone: at one zoom every part is the same size wherever it stands, sliding in from a
+/// display's edge rather than cut by it, so the Mac keeps its encoder for each new part of a pan.
 ///
 /// Two rules decide when a new part is asked. While the view moves, only as what shows comes within a quarter of the
 /// margin of the part's edge, or the zoom has moved more than ``drift`` from the one the part was asked at: each new
 /// part costs the Mac a new picture from a coarse start, which the margin keeps rare. While the view is pushed or
-/// glides one way, the part reaches twice the margin ahead and half behind, so a steady push asks less often. At rest,
+/// glides one way, the part reaches half as far again ahead and half behind, the same in all, so a steady push asks
+/// less often. At rest,
 /// also whenever the part asked has fewer pixels than the zoom shows it at, across or down, by more than the encoder's
 /// rounding, so a zoom that comes to rest always ends at its own pixels, or the display's where those are fewer. Pure.
 package struct RegionAsk: Equatable {
@@ -23,8 +26,8 @@ package struct RegionAsk: Equatable {
   package static let drift: CGFloat = 0.15
   // How near the part's edge, as a share of the margin, what shows comes before the part is asked afresh.
   private static let nearing: CGFloat = 0.25
-  // The margin ahead of a view pushed one way, and behind it, as shares of the margin.
-  private static let ahead: CGFloat = 2
+  // The margin ahead of a view pushed one way, and behind it, as shares of the margin: two margins in all, as at rest.
+  private static let ahead: CGFloat = 1.5
   private static let behind: CGFloat = 0.5
   /// The pixels a part may lack, across or down, before a view at rest asks it afresh: the encoder takes a side down
   /// to an even number, a pixel at most, and the wire's 65,535ths move an edge by a twentieth of one on a 3,024-pixel
@@ -86,26 +89,21 @@ package struct RegionAsk: Equatable {
     }
     let margin = (x: shown.width * Self.margin, y: shown.height * Self.margin)
     let left = margin.x * Self.reach(heading.x < 0, heading.x > 0)
-    let right = margin.x * Self.reach(heading.x > 0, heading.x < 0)
     let top = margin.y * Self.reach(heading.y < 0, heading.y > 0)
-    let bottom = margin.y * Self.reach(heading.y > 0, heading.y < 0)
-    let wanted = CGRect(
-      x: shown.minX - left,
-      y: shown.minY - top,
-      width: shown.width + left + right,
-      height: shown.height + top + bottom
-    )
-    .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     guard leaving || due(shown, margin: margin, zoom: zoom) || !moving && lacks(picture) else {
       return false
     }
-    guard wanted.width * wanted.height < Self.whole else {
+    let pixels = CGSize(
+      width: Self.count(shown.width + margin.x * 2, of: picture.width),
+      height: Self.count(shown.height + margin.y * 2, of: picture.height)
+    )
+    let size = CGSize(width: pixels.width / picture.width, height: pixels.height / picture.height)
+    guard picture.width > 0, picture.height > 0, size.width * size.height < Self.whole else {
       return set(nil, pixels: picture, zoom: zoom)
     }
-    let across = Self.whole(from: wanted.minX, to: wanted.maxX, of: picture.width)
-    let down = Self.whole(from: wanted.minY, to: wanted.maxY, of: picture.height)
-    let part = CGRect(x: across.from, y: down.from, width: across.to - across.from, height: down.to - down.from)
-    let pixels = CGSize(width: round(picture.width * part.width), height: round(picture.height * part.height))
+    let x = Self.start(shown.minX - left, count: pixels.width, of: picture.width)
+    let y = Self.start(shown.minY - top, count: pixels.height, of: picture.height)
+    let part = CGRect(x: x / picture.width, y: y / picture.height, width: size.width, height: size.height)
     return set(part, pixels: pixels, zoom: zoom)
   }
 
@@ -133,25 +131,19 @@ package struct RegionAsk: Equatable {
     return max(picture.width * share.width / pixels.width, picture.height * share.height / pixels.height)
   }
 
-  // A side from `from` to `to`, as shares of the display, stood on whole pixels of `length` and widened to an even
-  // number of them, as the encoder takes it, within the display.
-  private static func whole(from: CGFloat, to: CGFloat, of length: CGFloat) -> (from: CGFloat, to: CGFloat) {
-    guard length > 0 else {
-      return (from, to)
-    }
-    let low = from * length
-    let high = to * length
-    var start = low.rounded(.down)
-    var end = min(high.rounded(.up), length.rounded(.down))
-    let count = end - start
-    if count.truncatingRemainder(dividingBy: 2) != 0 {
-      if end + 1 <= length {
-        end += 1
-      } else if start >= 1 {
-        start -= 1
-      }
-    }
-    return (start / length, end / length)
+  // The whole pixels a side of `share` of the display takes of `length`: an even number, as the encoder takes it, one
+  // more than it spans at least, so it holds the side wherever its start stands on a whole pixel, and never more
+  // than the display has.
+  private static func count(_ share: CGFloat, of length: CGFloat) -> CGFloat {
+    let even = ((share * length + 1) / 2).rounded(.up) * 2
+    let most = (length / 2).rounded(.down) * 2
+    return min(max(even, 2), most)
+  }
+
+  // The whole pixel of `length` a side `count` pixels long starts on, from `share` of the display, slid within it.
+  private static func start(_ share: CGFloat, count: CGFloat, of length: CGFloat) -> CGFloat {
+    let start = (share * length).rounded(.down)
+    return min(max(start, .zero), length.rounded(.down) - count)
   }
 
   // How far a side's margin reaches, as a share of the margin: farther ahead, less behind.

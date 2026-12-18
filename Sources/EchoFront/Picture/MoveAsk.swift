@@ -128,8 +128,8 @@ package struct MoveAsk: Equatable {
     )
   }
 
-  // Whether what shows moves slowly enough that a part asked now, reaching twice the margin ahead, holds it as the
-  // Mac's answer comes and for as long again: it moves no more than one margin while the answer comes.
+  // Whether what shows moves slowly enough that a part asked now, reaching a margin and a half ahead, holds it as the
+  // Mac's answer comes and for some time after: it moves no more than one margin while the answer comes.
   private func slow(_ shown: CGRect, speed: CGVector, answer: Duration) -> Bool {
     let seconds = answer / .seconds(1)
     let reach = RegionAsk.margin
