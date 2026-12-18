@@ -74,7 +74,7 @@
 
     // The presses showing in `layer` and the layers in it.
     private func presses(in layer: CALayer) -> Int {
-      let own = layer is CAGradientLayer && layer.opacity > 0 ? 1 : 0
+      let own = layer.name == PadMarks.pressName && layer.opacity > 0 ? 1 : 0
       let sublayers = layer.sublayers ?? []
       let inside = sublayers.map(presses(in:))
       return own + inside.reduce(0, +)

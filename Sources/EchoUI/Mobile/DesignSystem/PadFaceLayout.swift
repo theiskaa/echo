@@ -1,20 +1,14 @@
 import SwiftUI
 
-/// The sizes of the trackpad's flat face under the picture: its shape, its border and its textures, each drawn into
-/// one tile that repeats across the face.
+/// The sizes of the trackpad's flat face under the picture: its shape, its border, and its etching, drawn into one
+/// tile that repeats across the face.
 enum PadFaceLayout {
   /// The pad's shape: the picture's corner, so the two read as one pair, edge over edge.
   static let shape = RoundedRectangle(cornerRadius: TouchLayout.padCorner, style: .continuous)
   /// The clear border round the face, as it is asked for.
   static let border: CGFloat = 1.25
-  /// How wide the tile is that a texture repeats in: a whole number of each texture's steps, so no seam shows.
+  /// How wide the tile is that the etching repeats in: a whole number of its cells, so no seam shows.
   static let tile: CGFloat = 48
-  /// The dot grid: how far apart its dots are, and how wide each is.
-  static let dotStep: CGFloat = 6
-  static let dot: CGFloat = 1.2
-  /// The diagonal lines: how far apart they are across, and how wide each is.
-  static let lineStep: CGFloat = 4
-  static let line: CGFloat = 0.5
   /// The etched specks: the cell each stands in, and the least and most of its width.
   static let speckStep: CGFloat = 3
   static let speckLeast: CGFloat = 0.6

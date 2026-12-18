@@ -2,22 +2,23 @@
   import EchoUI
   import UIKit
 
-  /// What the trackpad under the picture shows under fingers, inside the pad and clipped to its corner: a soft press
-  /// under each finger, in the accent while it drags, which fades as it lifts; a short trail behind a moving finger,
-  /// which fades once the finger rests or lifts, and none with less motion asked for; a tap in the corner, which
-  /// lights the corner inside its arc and opens a ring from the finger; and while a drag's button stays down with no
-  /// finger, a ring in the accent where it lifted, fading as its grace runs out, with less motion too, or held while
-  /// the lock holds it.
+  /// What the trackpad under the picture shows under fingers, inside the pad and clipped to its corner: a flat press
+  /// under each finger, a disc with a crisp ring and no glow, in the accent while it drags, which fades as it lifts;
+  /// a short trail behind a moving finger, which fades once the finger rests or lifts, and none with less motion asked
+  /// for; a tap in the corner, which lights the corner inside its arc and opens a ring from the finger; and while a
+  /// drag's button stays down with no finger, a ring in the accent where it lifted, fading as its grace runs out, with
+  /// less motion too, or held while the lock holds it.
   @MainActor
   final class PadMarks {
-    // The middle of a press, in its own unit square, where its light is strongest.
-    private static let middle = CGPoint(x: 0.5, y: 0.5)
+    /// The name each finger's press layer carries, by which it is told from the pad's other marks.
+    static let pressName = "press"
+
     /// Whether the person asked for less motion.
     var reduceMotion = false
     // The pad's own room on the stage, which holds every mark and clips them to its corner.
     private let room = CALayer()
     // The press under each finger, by its touch.
-    private var presses: [ObjectIdentifier: CAGradientLayer] = [:]
+    private var presses: [ObjectIdentifier: CAShapeLayer] = [:]
     // The trail behind each finger, by its touch, with the points it runs through, last the finger's.
     private var trails: [ObjectIdentifier: (layer: CAShapeLayer, points: [CGPoint])] = [:]
     // The ring where a drag's finger lifted while its button stays down.
@@ -60,7 +61,7 @@
       let dark = stage.traitCollection.userInterfaceStyle == .dark
       let tint: UIColor = stage.tintColor
       let ink = dragging ? tint : UIColor(dark ? Colors.contactInkDark : Colors.contactInkLight)
-      let strengths = dark ? Colors.contactDark : Colors.contactLight
+      let strength = ContactStrength(dark: dark, strong: stage.traitCollection.accessibilityContrast == .high)
       front()
       CALayer.atOnce {
         room.frame = pad
@@ -68,10 +69,11 @@
           let here = CGPoint(x: point.x - pad.minX, y: point.y - pad.minY)
           let press = presses[finger] ?? newPress()
           presses[finger] = press
-          press.colors = strengths.map { ink.withAlphaComponent($0).cgColor } + [ink.withAlphaComponent(.zero).cgColor]
+          press.fillColor = ink.withAlphaComponent(strength.fill).cgColor
+          press.strokeColor = ink.withAlphaComponent(strength.ring).cgColor
           press.position = here
           if !reduceMotion {
-            trail(finger, to: here, ink: ink.withAlphaComponent(dark ? Colors.trailDark : Colors.trailLight))
+            trail(finger, to: here, ink: ink.withAlphaComponent(strength.trail))
           }
         }
       }
@@ -188,14 +190,13 @@
       trails[finger] = trail
     }
 
-    // A finger's press, round and soft to its edge.
-    private func newPress() -> CAGradientLayer {
-      let press = CAGradientLayer()
-      press.type = .radial
-      press.startPoint = Self.middle
-      press.endPoint = CGPoint(x: 1, y: 1)
-      press.locations = TouchLayout.contactSteps.map { NSNumber(value: Double($0)) }
-      press.bounds = CGRect(origin: .zero, size: CGSize(width: TouchLayout.contact, height: TouchLayout.contact))
+    // A finger's press: a flat disc, a fingertip across, with a crisp ring at its edge.
+    private func newPress() -> CAShapeLayer {
+      let press = CAShapeLayer()
+      press.name = Self.pressName
+      let radius = (TouchLayout.contact - TouchLayout.contactRing) / 2
+      press.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
+      press.lineWidth = TouchLayout.contactRing
       room.addSublayer(press)
       return press
     }
