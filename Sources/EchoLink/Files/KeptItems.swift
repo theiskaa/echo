@@ -2,7 +2,8 @@ import Foundation
 
 /// Where items that arrived whole are once moved to where they stay: those that moved, at their new place, and those
 /// that couldn't be, where they arrived. What is left where it arrived goes with the folder it arrived in, so it is
-/// never handed over.
+/// never handed over. An item in neither list moved, to a place that can't be told for sure, as into a folder renamed
+/// meanwhile.
 public struct KeptItems: Equatable, Sendable {
   /// Where each item that moved is now, in the order they came.
   public var moved: [URL]
@@ -17,7 +18,7 @@ public struct KeptItems: Equatable, Sendable {
   /// Creates the outcome from its lists.
   ///
   /// - Parameters:
-  ///   - moved: Where each item that moved is now.
+  ///   - moved: Where each item that moved is now, of those whose place can be told.
   ///   - left: Each item that couldn't be moved, where it arrived.
   public init(moved: [URL], left: [URL] = []) {
     self.moved = moved
