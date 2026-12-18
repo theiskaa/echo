@@ -185,6 +185,23 @@ struct SharpeningTests {
     #expect(typed.next(still: second, now: soon, quality: quality, bytesPerSecond: 800_000) == 24)
   }
 
+  @Test("a new part's one step that the link left short of sharp is its last, as one a second on is")
+  func newStepOnce() {
+    let quality = QualityRule()
+    var zoomed = Sharpening()
+    zoomed.sent(qp: 51, area: screen, of: screen, at: 0, first: true)
+    let rate = 200_000
+    let soon = Sharpening.stillFor
+    let step = zoomed.next(still: soon, now: soon, quality: quality, bytesPerSecond: rate)
+    #expect(step.map { $0 > Sharpening.sharp } == true)
+    zoomed.stepped(to: step ?? Sharpening.sharp, at: soon, bytesPerSecond: rate)
+    var cheaper = quality
+    for _ in 0..<50 {
+      cheaper.learn(bytes: 50_000, changed: screen, qp: 30)
+    }
+    #expect(zoomed.next(still: 2 * second, now: 2 * second, quality: cheaper, bytesPerSecond: rate) == nil)
+  }
+
   @Test("a step to sharp that would take over a second of the link goes only to the finest that fits one, once")
   func restBounded() {
     let quality = QualityRule()

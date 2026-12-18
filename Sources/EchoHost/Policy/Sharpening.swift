@@ -88,9 +88,9 @@ struct Sharpening {
     guard let coarse else {
       return
     }
-    // A step a second on that left the picture short of sharp was the most the link allows: no more until the picture
-    // goes coarse again, though what a step costs is learned lower meanwhile.
-    if qp > Self.sharp, at >= coarseAt + Self.longStill {
+    // A step a second on, or a new picture's one step, that left the picture short of sharp was the most the link
+    // allows: no more until the picture goes coarse again, though what a step costs is learned lower meanwhile.
+    if qp > Self.sharp, isNew || at >= coarseAt + Self.longStill {
       settledAt = bytesPerSecond
     }
     isNew = false
