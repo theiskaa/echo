@@ -25,6 +25,8 @@
     private var pushing = CGPoint.zero
     // Whether it shows, or is on its way in.
     private(set) var shows = false
+    // The way and the size the pushed edge's line was drawn for, drawn again only as either changes.
+    private var lined: (way: CGPoint, size: CGSize)?
 
     /// Creates the map, hidden.
     init() {
@@ -139,6 +141,10 @@
 
     // The line along the edge pushed toward, for the map's size now.
     private func linePush() {
+      guard lined?.way != pushing || lined?.size != bounds.size else {
+        return
+      }
+      lined = (pushing, bounds.size)
       let path = UIBezierPath()
       for line in ZoomMap.edges(pushing, in: bounds.size) {
         path.move(to: line.from)

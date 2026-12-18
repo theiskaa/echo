@@ -13,6 +13,9 @@
     private let figure = UILabel()
     // Whether it shows, or is on its way in.
     private(set) var shows = false
+    // The words measured, the width they were measured in, and their size, measured again only as either changes or
+    // the text size does.
+    private var measured: (words: String, width: CGFloat, size: CGSize)?
 
     /// The zoom in words, as it says it.
     var words: String? {
@@ -34,6 +37,9 @@
       registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (hint: StageZoomHint, _) in
         hint.colour()
       }
+      registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (hint: StageZoomHint, _) in
+        hint.measured = nil
+      }
       colour()
     }
 
@@ -52,7 +58,7 @@
       if figure.text != words {
         figure.text = words
       }
-      let text = figure.sizeThatFits(CGSize(width: room.width, height: .greatestFiniteMagnitude))
+      let text = measure(words, in: room.width)
       let height = max(ZoomHintLook.height, text.height + ZoomHintLook.gap)
       let width = ZoomHintLook.padding * 2 + text.width
       CALayer.atOnce {
@@ -82,6 +88,16 @@
       ) {
         self.alpha = 1
       }
+    }
+
+    // The size of the words in `width`, measured only where they or the width changed.
+    private func measure(_ words: String, in width: CGFloat) -> CGSize {
+      if let measured, measured.words == words, measured.width == width {
+        return measured.size
+      }
+      let size = figure.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+      measured = (words, width, size)
+      return size
     }
 
     /// Goes, on a fade, through which a tap on it still lands on it.

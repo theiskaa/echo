@@ -21,12 +21,7 @@
     private var link: CADisplayLink?
     #if DEBUG
       private let counts: Bool
-      private var last: CFTimeInterval?
-      private var frames = 0
-      private var late = 0
-      private var worst: CFTimeInterval = 0
-      // A frame later than this, a little past 16.7 ms, came after a refresh of a 60 Hz screen was missed: it is late.
-      private static let lateAfter = 1.0 / 60 * 1.05
+      private var count = FrameCount()
       private static let millisecondsPerSecond = 1000.0
       private static let microsecondsPerSecond = 1_000_000.0
     #endif
@@ -59,7 +54,7 @@
       link.add(to: .main, forMode: .common)
       self.link = link
       #if DEBUG
-        (last, frames, late, worst) = (nil, 0, 0, 0)
+        count = FrameCount()
       #endif
     }
 
@@ -77,10 +72,10 @@
       self.link = nil
       #if DEBUG
         if counts {
-          let worstMilliseconds = worst * Self.millisecondsPerSecond
+          let worstMilliseconds = count.worst * Self.millisecondsPerSecond
           Log.zoom.notice(
             """
-            A zoom drew \(self.frames, privacy: .public) frames, \(self.late, privacy: .public) of them late, \
+            A zoom drew \(self.count.frames, privacy: .public) frames, \(self.count.late, privacy: .public) of them late, \
             the worst \(worstMilliseconds, format: .fixed(precision: 1), privacy: .public) ms
             """
           )
@@ -92,23 +87,17 @@
       tick(link)
       #if DEBUG
         if counts {
-          count(link)
+          mark(link)
         }
       #endif
     }
 
     #if DEBUG
-      private func count(_ link: CADisplayLink) {
-        defer {
-          last = link.timestamp
-        }
-        guard let last else {
+      // Counts the refresh, late by the screen's own refresh interval, and marks how long it took and had.
+      private func mark(_ link: CADisplayLink) {
+        guard let took = count.add(at: link.timestamp, interval: link.targetTimestamp - link.timestamp) else {
           return
         }
-        let took = link.timestamp - last
-        frames += 1
-        late += took > Self.lateAfter ? 1 : 0
-        worst = max(worst, took)
         let tookMicroseconds = Int(took * Self.microsecondsPerSecond)
         let had = Int((link.targetTimestamp - link.timestamp) * Self.microsecondsPerSecond)
         Log.signposter.emitEvent("Frame", "took \(tookMicroseconds, privacy: .public) had \(had, privacy: .public)")
