@@ -13,8 +13,8 @@ struct PaneTypingTests {
     scale: .fit,
     points: CGSize(width: 2560, height: 1440)
   )
-  // A window where Fit shows the display's 13-point text at about 5 points, and 100% at 13.
-  private let small = PaneTyping.Sizes(fit: 0.42, actual: 1)
+  // A window whose Fit shows the display at 42% of 100%.
+  private let small: CGFloat = 0.42
 
   private var controllingAtActual: PaneTyping.Room {
     var room = controllingAtFit
@@ -28,10 +28,10 @@ struct PaneTypingTests {
     return room
   }
 
-  // The focus of a field whose caret stands at a place, as shares of the display.
-  private func focus(caretAt x: Double, _ y: Double, turn: UInt8 = 0) throws -> Focus {
+  // The focus of a field whose caret stands at a place, `height` tall, all as shares of the display.
+  private func focus(caretAt x: Double, _ y: Double, height: Double = 0.02, turn: UInt8 = 0) throws -> Focus {
     let caret = try #require(
-      Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(0.02))
+      Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(height))
     )
     return Focus(window: nil, caret: caret, field: .text, turn: turn)
   }
@@ -46,16 +46,21 @@ struct PaneTypingTests {
     )
   }
 
-  // A key typed at `now` in `room`, in a small window, with the pointer nowhere over the picture.
+  // The zoom that shows the text of `focus`'s caret as the display's 13-point text shows at 100%.
+  private func readable(_ focus: Focus) throws -> PictureZoom {
+    .zoomed(TypingZoom.lineCaret / (try box(focus).height * 1440))
+  }
+
+  // A key typed at `now` in `room`, in a small window unless `fit` says, with the pointer nowhere over the picture.
   private func type(
     _ typing: inout PaneTyping,
     at now: Duration,
     in room: PaneTyping.Room,
-    sizes: PaneTyping.Sizes? = nil,
+    fit: CGFloat? = nil,
     fenced: Bool = false
   ) -> PaneTyping.Step? {
     typing.typed(at: now, in: room, fenced: fenced) {
-      sizes ?? small
+      fit ?? small
     } pointer: {
       nil
     }
@@ -121,7 +126,7 @@ struct PaneTypingTests {
   func chosenActualStays() {
     var typing = PaneTyping()
     _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
-    typing.chose(.actual, sizes: small)
+    typing.chose(.actual, fit: small)
     #expect(typing.displayChanged() == nil)
   }
 
@@ -133,22 +138,46 @@ struct PaneTypingTests {
     #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) != nil)
   }
 
-  @Test("a key in a window where the text reads at Fit doesn't zoom, and one after the window shrank does")
+  @Test("a key in a window whose Fit is under a fifth short of 100% doesn't zoom, and one after the window shrank does")
   func shrankWindow() {
     var typing = PaneTyping()
-    let large = PaneTyping.Sizes(fit: 0.7, actual: 1)
-    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit), sizes: large) == nil)
-    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.5, y: 0.5)))
+    #expect(type(&typing, at: .seconds(1), in: zooming(controllingAtFit), fit: 0.85) == nil)
+    let middle = CGPoint(x: 0.5, y: 0.5)
+    #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(to: .zoomed(1), about: middle))
   }
 
-  @Test("with Zoom to Type on, the first key at Fit zooms to 100% about the caret, and the keys after it don't")
+  @Test("a key at a Fit a little past 60% zooms to type, with no step there")
+  func noStepAtSixty() {
+    var typing = PaneTyping()
+    let step = type(&typing, at: .seconds(1), in: zooming(controllingAtFit), fit: 0.7)
+    #expect(step == .zoom(to: .zoomed(1), about: CGPoint(x: 0.5, y: 0.5)))
+  }
+
+  @Test("the caret's height sizes the zoom to type, and a caret too short or too tall is taken for 13-point text's")
+  func caretSizes() throws {
+    let sized: [(Double, PictureZoom?)] = [(12, nil), (24, nil), (9, nil), (4, .zoomed(1)), (100, .zoomed(1))]
+    for (points, wanted) in sized {
+      var typing = PaneTyping()
+      let field = try focus(caretAt: 0.5, 0.5, height: points / 1440)
+      _ = typing.heard(field, at: .seconds(1), in: zooming(controllingAtFit))
+      let caret = try box(field)
+      let step = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
+      #expect(step == .zoom(to: try wanted ?? readable(field), about: CGPoint(x: caret.midX, y: caret.midY)))
+    }
+    var large = PaneTyping()
+    _ = large.heard(try focus(caretAt: 0.5, 0.5, height: 40.0 / 1440), at: .seconds(1), in: zooming(controllingAtFit))
+    #expect(type(&large, at: .seconds(1), in: zooming(controllingAtFit)) == nil)
+  }
+
+  @Test("with Zoom to Type on, the first key at Fit zooms about the caret, and the keys after it don't")
   func zoomsAboutTheCaret() throws {
     var typing = PaneTyping()
     let room = zooming(controllingAtFit)
     let field = try focus(caretAt: 0.9, 0.1)
     _ = typing.heard(field, at: .seconds(1), in: room)
     let caret = try box(field)
-    #expect(type(&typing, at: .seconds(1), in: room) == .zoom(about: CGPoint(x: caret.midX, y: caret.midY)))
+    let about = CGPoint(x: caret.midX, y: caret.midY)
+    #expect(type(&typing, at: .seconds(1), in: room) == .zoom(to: try readable(field), about: about))
     #expect(type(&typing, at: .seconds(2), in: zooming(controllingAtActual)) == .keep(caret))
   }
 
@@ -162,16 +191,18 @@ struct PaneTypingTests {
   func zoomsAboutTheClick() {
     var clicked = PaneTyping()
     clicked.clicked(CGPoint(x: 0.3, y: 0.7), at: .seconds(1))
-    #expect(type(&clicked, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.3, y: 0.7)))
+    let click = CGPoint(x: 0.3, y: 0.7)
+    #expect(type(&clicked, at: .seconds(2), in: zooming(controllingAtFit)) == .zoom(to: .zoomed(1), about: click))
     var pointed = PaneTyping()
     let place = pointed.typed(at: .seconds(1), in: zooming(controllingAtFit)) {
       small
     } pointer: {
       CGPoint(x: 0.6, y: 0.4)
     }
-    #expect(place == .zoom(about: CGPoint(x: 0.6, y: 0.4)))
+    #expect(place == .zoom(to: .zoomed(1), about: CGPoint(x: 0.6, y: 0.4)))
     var nowhere = PaneTyping()
-    #expect(type(&nowhere, at: .seconds(1), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.5, y: 0.5)))
+    let middle = CGPoint(x: 0.5, y: 0.5)
+    #expect(type(&nowhere, at: .seconds(1), in: zooming(controllingAtFit)) == .zoom(to: .zoomed(1), about: middle))
   }
 
   @Test("the sizes are measured only while a key may zoom to type, and the pointer only for where it stands")
@@ -220,7 +251,8 @@ struct PaneTypingTests {
     var typing = PaneTyping()
     _ = typing.heard(try focus(caretAt: 0.9, 0.1), at: .seconds(1), in: zooming(controllingAtFit))
     typing.clicked(CGPoint(x: 0.2, y: 0.8), at: .seconds(2))
-    #expect(type(&typing, at: .seconds(3), in: zooming(controllingAtFit)) == .zoom(about: CGPoint(x: 0.2, y: 0.8)))
+    let press = CGPoint(x: 0.2, y: 0.8)
+    #expect(type(&typing, at: .seconds(3), in: zooming(controllingAtFit)) == .zoom(to: .zoomed(1), about: press))
   }
 
   @Test("focus no longer asked for forgets the caret")
@@ -257,10 +289,10 @@ struct PaneTypingTests {
   func choseFit() {
     var typing = PaneTyping()
     _ = type(&typing, at: .seconds(1), in: zooming(controllingAtFit))
-    typing.chose(.fit, sizes: small)
+    typing.chose(.fit, fit: small)
     #expect(typing.controlEnded() == nil)
     _ = type(&typing, at: .seconds(2), in: zooming(controllingAtFit))
-    typing.chose(.fit, sizes: small)
+    typing.chose(.fit, fit: small)
     #expect(type(&typing, at: .seconds(3), in: zooming(controllingAtFit)) == nil)
     typing.controlTaken()
     #expect(type(&typing, at: .seconds(4), in: zooming(controllingAtFit)) != nil)

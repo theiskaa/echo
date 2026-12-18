@@ -5,24 +5,13 @@ import EchoWire
 
 extension PicturePane {
   /// How the pane shows the picture now, as typing reads it at each key: whether the person's input goes to the other
-  /// Mac, Fit or 100%, where a zoom under way is going, Zoom to Type, and the display's size.
+  /// Mac, Fit or past it, where a zoom under way is going, Zoom to Type, and the display's size.
   var typingRoom: PaneTyping.Room {
     var room = PaneTyping.Room(controlling: input.controlling, scale: aimedZoom.scale, zoomsToType: zoomsToType)
     if let display, display.pointWidth > 0, display.pointHeight > 0 {
       room.points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     }
     return room
-  }
-
-  /// The sizes of Fit and 100% in this Mac's points for each of the other Mac's points, which follow this Mac's screen
-  /// and the other's; nil before a display shows.
-  var typingSizes: PaneTyping.Sizes? {
-    guard let display, display.pointWidth > 0, let actualSize else {
-      return nil
-    }
-    let points = CGFloat(Int(display.pointWidth))
-    let fit = PictureFit.frame(display: picture.shape, in: scroller.contentSize).width / points
-    return PaneTyping.Sizes(fit: fit, actual: actualSize.width / points)
   }
 
   /// The other Mac's focus as it is now, heard only while the pane wants it: its caret is kept in sight at 100% while
@@ -182,13 +171,13 @@ extension PicturePane {
     act(typing.look(at: elapsed(), in: typingRoom))
   }
 
-  /// Does what typing asks: 100% about a place, Fit again, or what shows moved to keep a box in sight.
+  /// Does what typing asks: a zoom to type about a place, Fit again, or what shows moved to keep a box in sight.
   ///
   /// - Parameter step: What to do; nothing for none.
   func act(_ step: PaneTyping.Step?) {
     switch step {
-    case .zoom(let place):
-      choose(.actual, about: place)
+    case .zoom(let target, let place):
+      choose(.actual, zoom: target, about: place)
     case .fit:
       choose(.fit)
     case .keep(let box):
@@ -205,7 +194,7 @@ extension PicturePane {
   // it.
   private func typed() {
     let step = typing.typed(at: elapsed(), in: typingRoom, fenced: !placesInput()) {
-      typingSizes
+      fitValue
     } pointer: {
       picture.pointerPlace
     }
@@ -222,13 +211,15 @@ extension PicturePane {
     tellFocus()
   }
 
-  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too: 100% about `place`
-  // for a zoom to type.
-  private func choose(_ scale: ViewerScale, about place: CGPoint? = nil) {
+  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too: for a zoom to type,
+  // `zoom` past Fit about `place`.
+  private func choose(_ scale: ViewerScale, zoom: PictureZoom? = nil, about place: CGPoint? = nil) {
     choosingScale = true
+    choosingZoom = zoom
     choosingAbout = place
     events.event(.scale(scale))
     choosingAbout = nil
+    choosingZoom = nil
     choosingScale = false
   }
 

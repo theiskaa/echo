@@ -5,17 +5,18 @@ import EchoWire
 
 /// Typing into the other Mac on the main window's pane, with the rules iOS types by: at 100% the view keeps the caret
 /// in sight while the person types (``CaretFollow``), and stops as they move the view themselves or scroll the other
-/// Mac until the next key they type; with Zoom to Type on, a key typed while controlling at Fit, where the other Mac's
-/// text shows under 8 points, goes to 100% about the caret, or the place clicked where the other Mac names no caret
-/// (``ClickAim``), else the pointer (``TypingZoom``). Giving control back, turning Zoom to Type off, another display or
-/// the picture going comes back to Fit, unless the person moved the view meanwhile or chose 100% themselves; choosing
-/// Fit ends it there, and no key zooms again until control is taken again. A caret of a display other than the one
-/// shown, as while another is on its way, is never followed. Pure.
+/// Mac until the next key they type; with Zoom to Type on, a key typed while controlling at Fit zooms to show the text
+/// the caret is in as large as the other Mac's 13-point text shows at 100%, where that is a fifth or more past Fit, and
+/// never past the most (``TypingZoom``), about the caret, or the place clicked where the other Mac names no caret
+/// (``ClickAim``), else the pointer. Giving control back, turning Zoom to Type off, another display or the picture
+/// going comes back to Fit, unless the person moved the view meanwhile or chose 100% themselves; choosing Fit ends it
+/// there, and no key zooms again until control is taken again. A caret of a display other than the one shown, as while
+/// another is on its way, is never followed. Pure.
 nonisolated struct PaneTyping {
   /// What the pane is to do.
   enum Step: Equatable {
-    /// Show 100%, standing about the place, as shares of the display.
-    case zoom(about: CGPoint)
+    /// Show this zoom, where 100% is 1, standing about the place, as shares of the display.
+    case zoom(to: PictureZoom, about: CGPoint)
     /// Show Fit again.
     case fit
     /// Move what shows the least that keeps this box in sight, as shares of the display.
@@ -27,21 +28,12 @@ nonisolated struct PaneTyping {
     /// Whether the person's input goes to the other Mac now: while they chose to control it, with the window key, the
     /// picture uncovered and this Mac at its screen.
     var controlling = false
-    /// Fit, or 100%.
+    /// Fit, or past it.
     var scale = ViewerScale.fit
     /// Whether Zoom to Type is on.
     var zoomsToType = false
     /// The display's size in the other Mac's points; nil before one shows.
     var points: CGSize?
-  }
-
-  /// The sizes of Fit and 100%, in this Mac's points for each of the other Mac's points, which follow this Mac's screen
-  /// and the other's: measured only as a zoom to type is weighed.
-  struct Sizes: Equatable {
-    /// Fit's size.
-    var fit: CGFloat
-    /// 100%'s size.
-    var actual: CGFloat
   }
 
   // The middle of the display, which a zoom to type stands about where nothing else says where.
@@ -109,21 +101,23 @@ nonisolated struct PaneTyping {
   }
 
   /// The person typed a key on the other Mac: the caret is followed again, from where it is known now, a key at Fit
-  /// zooms to type where the text is too small to read, and where the other Mac names no caret, the place clicked just
-  /// before is kept in sight. While another display is on its way, what it shows isn't known yet, so nothing moves.
+  /// zooms to type where the text would show a fifth or more larger, and where the other Mac names no caret, the place
+  /// clicked just before is kept in sight. While another display is on its way, what it shows isn't known yet, so
+  /// nothing moves.
   ///
   /// - Parameters:
   ///   - now: When, on the pane's clock.
   ///   - room: How the pane shows the picture.
   ///   - fenced: Whether another display is on its way.
-  ///   - sizes: Measures Fit and 100%; nil before a display shows.
+  ///   - fit: Measures Fit, in the pane's zoom where 100% is 1, which follows this Mac's screen and the other's; nil
+  ///     before a display shows.
   ///   - pointer: Reads where this Mac's pointer is over the picture, as shares of the display; nil elsewhere.
   /// - Returns: What to do.
   mutating func typed(
     at now: Duration,
     in room: Room,
     fenced: Bool = false,
-    sizes: () -> Sizes?,
+    fit: () -> CGFloat?,
     pointer: () -> CGPoint?
   ) -> Step? {
     follow.typed(at: now)
@@ -131,14 +125,15 @@ nonisolated struct PaneTyping {
     guard room.controlling, !fenced else {
       return nil
     }
-    if room.zoomsToType, room.scale == .fit, !dismissed, !zoomHolds, let sizes = sizes() {
-      var next = TypingZoom(zoom: sizes.actual)
-      if next.keyboardCame(over: .fit, middle: nil, fit: sizes.fit) != nil {
+    if room.zoomsToType, room.scale == .fit, !dismissed, !zoomHolds, let fit = fit() {
+      var next = TypingZoom()
+      let height = TypingZoom.caretHeight(caret, on: room.points)
+      if let target = next.keyboardCame(over: .fit, middle: nil, fit: fit, caret: height) {
         zoom = next
         // The pointer is read only where nothing nearer says where the zoom stands.
         let pointed = caret == nil && aim.place == nil ? pointer() : nil
         let about = TypingZoom.anchor(caret: caret, click: aim.place, pointer: pointed ?? Self.centre)
-        return .zoom(about: about)
+        return .zoom(to: target, about: about)
       }
     }
     return look(at: now, in: room)
@@ -176,15 +171,15 @@ nonisolated struct PaneTyping {
   ///
   /// - Parameters:
   ///   - scale: What they chose.
-  ///   - sizes: The sizes of Fit and 100%; nil before a display shows.
-  mutating func chose(_ scale: ViewerScale, sizes: Sizes?) {
+  ///   - fit: Fit, in the pane's zoom where 100% is 1; nil before a display shows.
+  mutating func chose(_ scale: ViewerScale, fit: CGFloat?) {
     if scale == .fit {
       dismissed = true
     }
-    guard let sizes else {
+    guard let fit else {
       return
     }
-    zoom.personMoved(to: scale == .fit ? sizes.fit : sizes.actual, fit: sizes.fit, typing: true)
+    zoom.personMoved(to: scale == .fit ? fit : 1, fit: fit, typing: true)
   }
 
   /// Control was taken: a key at Fit may zoom to type again, whatever the person chose before.
