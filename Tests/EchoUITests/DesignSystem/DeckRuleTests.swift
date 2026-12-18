@@ -49,19 +49,29 @@ struct DeckRuleTests {
     #expect(DeckRule.frame(in: room, picture: CGRect(origin: .zero, size: room)) == nil)
   }
 
-  @Test("with a keyboard up the deck ends above what stands on it, and is gone where too little of it shows")
+  @Test("with a keyboard up the deck ends above what stands on it and goes only where less than a fingertip shows")
   func keyboardUp() throws {
     let room = CGSize(width: 386, height: 700)
     let picture = PictureFit.frame(display: display, in: room, top: true)
     let whole = try #require(DeckRule.frame(in: room, picture: picture))
-    let cover = whole.minY + TouchLayout.deck + PictureRoom.gap
+    let cover = whole.minY + TouchLayout.contact + PictureRoom.gap
     let deck = try #require(DeckRule.frame(in: room, picture: picture, cover: cover))
     #expect(deck.minY == whole.minY)
     #expect(deck.maxY == cover - PictureRoom.gap)
+    #expect(deck.height < TouchLayout.deck)
     #expect(DeckRule.frame(in: room, picture: picture, cover: cover - 1) == nil)
   }
 
-  @Test("in any room the deck covers neither the picture nor what stands on a keyboard, and is a thumb's stroke tall")
+  @Test("a keyboard never brings a deck to a room with none under its picture")
+  func keyboardAddsNone() {
+    let room = CGSize(width: 400, height: 380)
+    let picture = PictureFit.frame(display: display, in: room, top: true)
+    #expect(room.height - picture.maxY - PictureRoom.gap > TouchLayout.contact)
+    #expect(DeckRule.frame(in: room, picture: picture) == nil)
+    #expect(DeckRule.frame(in: room, picture: picture, cover: room.height - 1) == nil)
+  }
+
+  @Test("the deck never covers the picture or a keyboard, and is a thumb's stroke tall, a fingertip's under a keyboard")
   func neverOverThePicture() {
     for width in stride(from: 300 as CGFloat, through: 1400, by: 100) {
       for height in stride(from: 300 as CGFloat, through: 1400, by: 100) {
@@ -71,7 +81,7 @@ struct DeckRuleTests {
             let picture = PictureFit.frame(display: shape, in: room, top: true)
             if let deck = DeckRule.frame(in: room, picture: picture, cover: cover) {
               #expect(!deck.intersects(picture))
-              #expect(deck.height >= TouchLayout.deck)
+              #expect(deck.height >= (cover == nil ? TouchLayout.deck : TouchLayout.contact))
               #expect(deck.maxY <= cover ?? room.height)
             }
           }
