@@ -84,7 +84,7 @@ public struct ViewerOverlay: View {
   public var body: some View {
     ZStack {
       if state.dimmed {
-        Palette.pausedDim
+        Colors.pausedDim
           .transition(.opacity)
       }
       if let reconnecting = state.reconnecting {
@@ -118,7 +118,7 @@ public struct ViewerOverlay: View {
   // the same width on every side, its corners following the picture's.
   private var controlRing: some View {
     ring
-      .stroke(Palette.acting, lineWidth: ViewerLayout.ring * 2)
+      .stroke(Colors.acting, lineWidth: ViewerLayout.ring * 2)
       .clipShape(ring)
       .opacity(state.showsRing(drawn: drawsRing) ? 1 : 0)
       .animation(ringChange, value: state.mode)
@@ -127,7 +127,7 @@ public struct ViewerOverlay: View {
   // The tint and the edge a file dragged over the picture lights.
   private var dropEdge: some View {
     ZStack {
-      Palette.dropTint
+      Colors.dropTint
       ring
         .stroke(Color.accentColor, lineWidth: ViewerLayout.dropEdge * 2)
         .clipShape(ring)
@@ -207,7 +207,7 @@ public struct ViewerOverlay: View {
       if let detail = state.reconnectingDetail {
         Text(detail)
           .font(Typography.small)
-          .foregroundStyle(Palette.pausedText)
+          .foregroundStyle(Colors.pausedText)
           .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
           .contentTransition(.opacity)
       }

@@ -21,7 +21,7 @@ struct PointingScene: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         RoundedRectangle(cornerRadius: PointingLayout.sceneRadius * scale, style: .continuous)
-          .fill(Palette.iconGround(colour))
+          .fill(Colors.iconGround(colour))
       }
       if ways.contains(.trackpad) {
         Image(systemName: "circle")
@@ -29,7 +29,7 @@ struct PointingScene: View {
           .frame(width: PointingLayout.scenePad.width * scale, height: PointingLayout.scenePad.height * scale)
           .background {
             RoundedRectangle(cornerRadius: PointingLayout.scenePadRadius * scale, style: .continuous)
-              .fill(Palette.iconGround(colour))
+              .fill(Colors.iconGround(colour))
           }
       }
     }
@@ -38,7 +38,7 @@ struct PointingScene: View {
   }
 
   private var colour: Color {
-    isChosen ? .accentColor : Palette.device
+    isChosen ? .accentColor : Colors.device
   }
 }
 
@@ -53,7 +53,7 @@ struct PointingScene: View {
           }
         }
         .padding(Spacing.xl)
-        .background(Palette.card)
+        .background(Colors.card)
         .environment(\.colorScheme, scheme)
       }
     }

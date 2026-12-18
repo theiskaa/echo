@@ -21,10 +21,10 @@ struct LessonFigureView: View {
     .background {
       if framed {
         RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardPadCorner, style: .continuous)
-          .fill(Palette.padSlab)
+          .fill(Colors.padSlab)
           .overlay {
             RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardPadCorner, style: .continuous)
-              .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
+              .strokeBorder(Colors.padEdge, lineWidth: ControlLayout.hairline)
           }
       }
     }
@@ -85,7 +85,7 @@ struct LessonFigureView: View {
         HStack(spacing: Spacing.l) {
           LessonFigureView(gesture: gesture)
             .frame(width: TrackpadLessonLayout.figure.width, height: TrackpadLessonLayout.figure.height)
-            .background(Palette.padSlab)
+            .background(Colors.padSlab)
           LessonFigureView(gesture: gesture, framed: true)
             .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
         }

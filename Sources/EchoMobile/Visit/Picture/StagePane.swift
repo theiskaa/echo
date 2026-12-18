@@ -20,7 +20,7 @@ final class StagePane {
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
   /// A new zoom starts the clicks' row over and disarms a tap's drag, as what is under a place on the glass changed.
-  private(set) var zoom = StageZoom.fit {
+  private(set) var zoom = PictureZoom.fit {
     didSet {
       input.zoomed = zoom != .fit
       if zoom != oldValue {
@@ -472,7 +472,7 @@ final class StagePane {
     self.display = display.id
     if other {
       let kept = keptZoom(display.id)
-      let zoom = kept.map { kept in fit.map { StageZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
+      let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
       take(zoom ?? .fit, middle: kept?.middle)
       // The part shown on the new display is known only once the stage lays out there, so only that is asked for.
       if stage.switched(), !reshaping {
@@ -694,7 +694,7 @@ final class StagePane {
   }
 
   // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
-  func take(_ zoom: StageZoom, middle: CGPoint?) {
+  func take(_ zoom: PictureZoom, middle: CGPoint?) {
     self.middle = middle
     guard zoom != self.zoom else {
       return

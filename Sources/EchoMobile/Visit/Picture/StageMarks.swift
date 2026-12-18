@@ -32,7 +32,7 @@
       self.stage = stage
       pad = PadMarks(over: stage)
       pointer.isHidden = true
-      pointer.shadowColor = UIColor(Palette.cursorEdge).cgColor
+      pointer.shadowColor = UIColor(Colors.cursorEdge).cgColor
       pointer.shadowOpacity = 1
       pointer.shadowRadius = TouchLayout.cursorEdge
       pointer.shadowOffset = .zero
@@ -76,7 +76,7 @@
     // An SF Symbol at a size, in the pointer's ink.
     private static func symbol(_ name: String, size: CGFloat) -> UIImage? {
       UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size))?
-        .withTintColor(UIColor(Palette.cursorInk), renderingMode: .alwaysOriginal)
+        .withTintColor(UIColor(Colors.cursorInk), renderingMode: .alwaysOriginal)
     }
 
     /// The drawn pointer shows at `point` of the picture, or hides.

@@ -8,6 +8,6 @@ extension View {
   func iconSymbol(size: CGFloat) -> some View {
     symbolVariant(.fill)
       .font(.system(size: size, weight: IconLayout.iconSymbolWeight))
-      .foregroundStyle(Palette.onAccent)
+      .foregroundStyle(Colors.onAccent)
   }
 }

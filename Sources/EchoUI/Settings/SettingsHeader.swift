@@ -55,6 +55,6 @@ struct SettingsHeader: View {
       ) { _ in }
     }
     .frame(width: SettingsLayout.restingPage)
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
   }
 #endif

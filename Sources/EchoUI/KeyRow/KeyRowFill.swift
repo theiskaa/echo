@@ -36,7 +36,7 @@ struct KeyRowFill: ViewModifier {
 
   private var ink: AnyShapeStyle {
     switch latch {
-    case .locked: AnyShapeStyle(Palette.onAccent)
+    case .locked: AnyShapeStyle(Colors.onAccent)
     case .once: AnyShapeStyle(Color.accentColor)
     default: AnyShapeStyle(Color.primary)
     }
@@ -45,8 +45,8 @@ struct KeyRowFill: ViewModifier {
   private var fill: AnyShapeStyle {
     switch (latch, pressed) {
     case (.locked, _): AnyShapeStyle(Color.accentColor)
-    case (.held, _), (_, true): AnyShapeStyle(Palette.keyPressed)
-    case (.once, _): AnyShapeStyle(Palette.accentHeld)
+    case (.held, _), (_, true): AnyShapeStyle(Colors.keyPressed)
+    case (.once, _): AnyShapeStyle(Colors.accentHeld)
     default: AnyShapeStyle(Color.clear)
     }
   }

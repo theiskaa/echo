@@ -23,7 +23,7 @@ extension StagePane {
   ///
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
-  func stands(at zoom: StageZoom) -> (frame: CGRect, shown: CGSize)? {
+  func stands(at zoom: PictureZoom) -> (frame: CGRect, shown: CGSize)? {
     guard let room, let shape else {
       return nil
     }
@@ -64,11 +64,11 @@ extension StagePane {
   /// - Parameters:
   ///   - zoom: The zoom.
   ///   - middle: The middle of what shows there, as shares of the display.
-  func zoomed(to zoom: StageZoom, middle: CGPoint) {
+  func zoomed(to zoom: PictureZoom, middle: CGPoint) {
     take(zoom, middle: middle)
   }
 
-  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
+  /// Zooms a step in or out (``PictureZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
   /// about what it zooms such a step about.
   ///
   /// - Parameter zoomingIn: Whether in, else out.
@@ -78,7 +78,7 @@ extension StagePane {
     guard let fit else {
       return false
     }
-    let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
+    let zoom = PictureZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
     if zoom != self.zoom {
       answered(stage.zoom(zoom, nil, .hand), zoom, middle: middle ?? Self.centre)
     }
@@ -97,7 +97,7 @@ extension StagePane {
   ///   - answer: What the stage said.
   ///   - zoom: The zoom asked.
   ///   - middle: The middle of what shows there, as shares of the display.
-  func answered(_ answer: StageZoomAnswer, _ zoom: StageZoom, middle: CGPoint?) {
+  func answered(_ answer: StageZoomAnswer, _ zoom: PictureZoom, middle: CGPoint?) {
     if answer == .noStage {
       take(zoom, middle: middle)
     }
@@ -188,7 +188,7 @@ extension StagePane {
   /// - Returns: What the stage said to it; nil where the picture is there already.
   @discardableResult
   func ask(_ scale: ViewerScale) -> StageZoomAnswer? {
-    let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
+    let zoom = scale == .fit ? PictureZoom.fit : .zoomed(1)
     guard zoom != self.zoom else {
       return nil
     }

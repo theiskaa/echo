@@ -8,7 +8,7 @@ struct RowButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(
-        configuration.isPressed ? Palette.fillPressed : isLit ? Palette.fill : .clear,
+        configuration.isPressed ? Colors.fillPressed : isLit ? Colors.fill : .clear,
         in: RoundedRectangle(cornerRadius: radius)
       )
       .contentShape(RoundedRectangle(cornerRadius: radius))

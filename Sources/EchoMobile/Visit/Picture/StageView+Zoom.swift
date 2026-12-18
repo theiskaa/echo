@@ -11,7 +11,7 @@
     /// about Trackpad mode's pointer, which stays still. While it moves it follows the fingers each frame, counted from
     /// their landing, a transform of what is already drawn scaling it, so it stays smooth whatever the link does,
     /// giving a little past either end. Let go, it is carried on by its speed onto where it comes to rest
-    /// (``StageZoom/landing(_:speed:fit:)``), the Mac is asked at once for what will show there, and it settles there
+    /// (``PictureZoom/landing(_:speed:fit:)``), the Mac is asked at once for what will show there, and it settles there
     /// on a spring with no bounce, then is laid out again in true points.
     ///
     /// - Parameters:
@@ -36,7 +36,7 @@
     }
 
     /// A trackpad's or mouse's scroll with ⌘ while watching zooms the picture about the pointer, as a pinch does:
-    /// ``StageZoom/scrollStep`` points of scroll zoom by a quarter, up zooming in.
+    /// ``PictureZoom/scrollStep`` points of scroll zoom by a quarter, up zooming in.
     ///
     /// - Parameters:
     ///   - state: The scroll's state.
@@ -48,7 +48,7 @@
         scrollSpread = 1
         beginZoom(about: point)
       case .changed:
-        scrollSpread *= StageZoom.scrolled(scrolled)
+        scrollSpread *= PictureZoom.scrolled(scrolled)
         moveZoom(scrollSpread, about: point)
       case .ended, .cancelled, .failed:
         endZoom(speed: .zero)
@@ -62,7 +62,7 @@
     /// pointer keeps its size.
     ///
     /// - Parameter pinch: The zoom.
-    func show(_ pinch: StagePinch) {
+    func show(_ pinch: PicturePinch) {
       let scale = pinch.scale(for: pinch.shown)
       let offset = pinch.offset(
         scale: scale,
@@ -136,7 +136,7 @@
           beginZoom(about: landed)
         }
         if !zooming.isIdle {
-          moveZoom(StageZoom.scrolled(point.y - landed.y), about: landed)
+          moveZoom(PictureZoom.scrolled(point.y - landed.y), about: landed)
         }
       case .ended:
         if let second = secondTouch, !second.moved, zooming.isIdle {
@@ -153,14 +153,14 @@
       }
     }
 
-    /// A double tap while watching zooms about `point` (``StageZoom/doubleTap(from:fit:)``).
+    /// A double tap while watching zooms about `point` (``PictureZoom/doubleTap(from:fit:)``).
     ///
     /// - Parameter point: Where, on the stage.
     func zoomInOrOut(about point: CGPoint) {
       guard let pane, let fit = pane.fit else {
         return
       }
-      zoom(to: StageZoom.doubleTap(from: pane.zoom, fit: fit), about: point)
+      zoom(to: PictureZoom.doubleTap(from: pane.zoom, fit: fit), about: point)
     }
 
     /// Zooms to `target` on the settle spring, as no finger drives it, while the stage is in a window and laid out at
@@ -178,7 +178,7 @@
     /// - Returns: What the stage did.
     @discardableResult
     func zoom(
-      to target: StageZoom,
+      to target: PictureZoom,
       about point: CGPoint? = nil,
       middle: CGPoint? = nil,
       by mover: ZoomHint.Mover = .hand
@@ -188,7 +188,7 @@
       }
       let centre = CGPoint(x: uncovered.midX, y: uncovered.midY)
       let about = point ?? pointerAt.flatMap { uncovered.contains($0) ? $0 : nil } ?? centre
-      let from: (pinch: StagePinch?, speed: CGFloat)
+      let from: (pinch: PicturePinch?, speed: CGFloat)
       switch zooming {
       case .following:
         return .held
@@ -372,7 +372,7 @@
       let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y + coverTop)
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
       endZoom()
-      pane.zoomed(to: StageZoom(shown.zoom, fit: fit), middle: part.middle)
+      pane.zoomed(to: PictureZoom(shown.zoom, fit: fit), middle: part.middle)
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()
@@ -409,7 +409,7 @@
 
     // A zoom from what shows now, holding the point of the picture under `point` of the stage, or under Trackpad
     // mode's pointer where that shows.
-    private func pinch(about point: CGPoint) -> StagePinch? {
+    private func pinch(about point: CGPoint) -> PicturePinch? {
       guard let pane, let fit = pane.fit, let shown = shownNow else {
         return nil
       }
@@ -417,7 +417,7 @@
       let anchor = trackpadPointer ?? point
       // At rest it begins at the pane's zoom, which the layout's whole pixels may round a little from.
       let from = zooming.isIdle ? pane.zoomed ?? fit : shown.zoom
-      return StagePinch(
+      return PicturePinch(
         anchor: CGPoint(
           x: (anchor.x - shown.origin.x) / (size.width * shown.scale),
           y: (anchor.y - shown.origin.y) / (size.height * shown.scale)
@@ -432,7 +432,7 @@
     // A zoom begins from rest, to follow fingers or a trackpad about `point`: the view kept on the caret stops, the
     // picture's own pan ends, and the refreshes that step it start.
     @discardableResult
-    private func beginZoom(about point: CGPoint) -> StagePinch? {
+    private func beginZoom(about point: CGPoint) -> PicturePinch? {
       guard zooming.isIdle, let pinch = pinch(about: point) else {
         return nil
       }
@@ -455,12 +455,12 @@
       defer {
         Log.signposter.endInterval("Zoom move", moved)
       }
-      let shown = StageZoom.shown(pinch.asked(at: spread), fit: fit, gives: !marks.reduceMotion)
+      let shown = PictureZoom.shown(pinch.asked(at: spread), fit: fit, gives: !marks.reduceMotion)
       pinch.shown = shown
       pane.livePinch.zoom = shown / fit
       pinch.at = trackpadPointer == nil ? point : pinch.at
       zooming = .following(pinch)
-      if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)) {
+      if tick.shows(shown, least: fit, most: PictureZoom.top(fit: fit)) {
         pane.input.haptics.feel(.zoomStop)
       }
       if shown > fit {
@@ -489,7 +489,7 @@
         stopZoom()
         return
       }
-      let landing = StageZoom.landing(pinch.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
+      let landing = PictureZoom.landing(pinch.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
       settle(pinch, to: landing, speed: speed, fades: false, by: .hand)
     }
 
@@ -502,8 +502,8 @@
     // zoom as it settles, so the pad and the picture move as one. A zoom to type while the room Echo's keyboard takes
     // is still to change holds where it starts till that room is known, or for a moment at most.
     private func settle(
-      _ pinch: StagePinch,
-      to landing: StageZoom,
+      _ pinch: PicturePinch,
+      to landing: PictureZoom,
       speed: CGFloat,
       fades: Bool,
       middle: CGPoint? = nil,
@@ -646,7 +646,7 @@
 
     // Where the scroll view stands on the stage at `zoom`, how much of it shows uncovered, and the picture as laid out
     // there at `target`, its size, in the room as it is now.
-    private func laidOut(at zoom: StageZoom, target: CGFloat) -> ((frame: CGRect, shown: CGSize), StageLayout) {
+    private func laidOut(at zoom: PictureZoom, target: CGFloat) -> ((frame: CGRect, shown: CGSize), StageLayout) {
       let stands = pane?.stands(at: zoom) ?? (scroller.frame, uncovered.size)
       let layout = StageLayout(
         room: stands.frame.size,

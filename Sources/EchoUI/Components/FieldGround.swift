@@ -5,8 +5,8 @@ import SwiftUI
 struct FieldGround: View {
   var body: some View {
     RoundedRectangle(cornerRadius: Radius.field)
-      .fill(Palette.segment)
-      .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+      .fill(Colors.segment)
+      .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
   }
 }
 
@@ -18,7 +18,7 @@ struct FieldGround: View {
         .padding(EditorLayout.renameInset)
         .background(FieldGround())
         .padding(Spacing.l)
-        .background(Palette.groundRecessed)
+        .background(Colors.groundRecessed)
     }
   }
 #endif

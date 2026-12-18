@@ -11,7 +11,7 @@ struct OnStatus: View {
       if ticked {
         Image(systemName: "checkmark")
           .font(.system(size: ControlLayout.onIcon, weight: .semibold))
-          .foregroundStyle(Palette.live)
+          .foregroundStyle(Colors.live)
       }
       Text(text)
         .font(Typography.callout)

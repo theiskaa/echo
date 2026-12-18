@@ -166,7 +166,7 @@ extension StagePane {
   // Zooms to type, or back from it, on the stage's settle spring, which a settle under way is sent on by; not at all
   // while fingers hold the stage's zoom, so the zoom never changes under them and is theirs once let go; at once with
   // no stage.
-  private func zoomTyping(_ target: StageZoom, about anchor: CGPoint, middle: CGPoint?) {
+  private func zoomTyping(_ target: PictureZoom, about anchor: CGPoint, middle: CGPoint?) {
     // The keyboard says why it zooms, so no zoom hint shows.
     answered(stage.zoom(target, anchor, .typing), target, middle: middle)
   }

@@ -32,48 +32,48 @@ struct ViewerMessageView: View {
 
 #if DEBUG
   #Preview("Ended") {
-    ViewerMessageView(message: PreviewStates.ended, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.ended, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Ended, dark") {
-    ViewerMessageView(message: PreviewStates.ended, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.ended, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Not the paired Mac") {
-    ViewerMessageView(message: PreviewStates.otherKey, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.otherKey, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Pairing lost") {
-    ViewerMessageView(message: PreviewStates.lostPairing, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.lostPairing, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Compare the code") {
-    ViewerMessageView(message: PreviewStates.compare, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.compare, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Waiting for Allow") {
-    ViewerMessageView(message: PreviewStates.matched, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.matched, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Screen Recording off there") {
-    ViewerMessageView(message: PreviewStates.screenRecordingOff, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.screenRecordingOff, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Echo reopening there") {
-    ViewerMessageView(message: PreviewStates.reopening, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.reopening, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
   #Preview("Codes didn't match, dark") {
-    ViewerMessageView(message: PreviewStates.codesDiffer, ground: Palette.card) { _ in }
+    ViewerMessageView(message: PreviewStates.codesDiffer, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
       .preferredColorScheme(.dark)
   }
@@ -82,7 +82,7 @@ struct ViewerMessageView: View {
     ScrollView {
       VStack(spacing: 0) {
         ForEach(PreviewStates.everyState, id: \.title) { message in
-          ViewerMessageView(message: message, ground: Palette.card) { _ in }
+          ViewerMessageView(message: message, ground: Colors.card) { _ in }
             .frame(width: 520, height: 325)
           Divider()
         }
@@ -95,7 +95,7 @@ struct ViewerMessageView: View {
     ScrollView {
       VStack(spacing: 0) {
         ForEach(PreviewStates.everyState, id: \.title) { message in
-          ViewerMessageView(message: message, ground: Palette.card) { _ in }
+          ViewerMessageView(message: message, ground: Colors.card) { _ in }
             .frame(width: 520, height: 325)
           Divider()
         }

@@ -13,7 +13,7 @@ struct ActionRow: View {
   var body: some View {
     Button(role: isDestructive ? .destructive : nil, action: action) {
       FormRow(symbol: symbol, title: title) {}
-        .foregroundStyle(isDestructive ? Palette.destructive : Color.accentColor)
+        .foregroundStyle(isDestructive ? Colors.destructive : Color.accentColor)
         .contentShape(Rectangle())
     }
     .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
@@ -34,7 +34,7 @@ struct ActionRow: View {
       }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

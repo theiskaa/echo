@@ -23,13 +23,13 @@ struct StagePaneTypingTests {
   private let caret = Region(x: 20000, y: 30000, width: 60, height: 1300)
 
   // A pane controlling Studio's built-in display at Fit, which records each zoom to type it asks a stage for.
-  private func pane(clock: ManualClock = ManualClock()) -> (StagePane, Recorder<StageZoom>) {
+  private func pane(clock: ManualClock = ManualClock()) -> (StagePane, Recorder<PictureZoom>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.room(room)
     pane.show(display: builtIn)
     pane.input.show(.controlling)
-    let asked = Recorder<StageZoom>()
+    let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .noStage
@@ -52,7 +52,7 @@ struct StagePaneTypingTests {
   @Test("the keyboard coming or going during a pinch leaves the zoom to the fingers, and what they came to stays")
   func pinchKeepsItsZoom() {
     let (pane, _) = pane()
-    let asked = Recorder<StageZoom>()
+    let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .held

@@ -10,10 +10,10 @@ struct ProgressRing: View {
     #if os(iOS)
       ZStack {
         Circle()
-          .stroke(Palette.acting.opacity(ProgressRingLayout.track), lineWidth: ProgressRingLayout.line)
+          .stroke(Colors.acting.opacity(ProgressRingLayout.track), lineWidth: ProgressRingLayout.line)
         Circle()
           .trim(from: 0, to: min(max(value, 0), 1))
-          .stroke(Palette.acting, style: StrokeStyle(lineWidth: ProgressRingLayout.line, lineCap: .round))
+          .stroke(Colors.acting, style: StrokeStyle(lineWidth: ProgressRingLayout.line, lineCap: .round))
           .rotationEffect(ProgressRingLayout.start)
       }
       .padding(ProgressRingLayout.line / 2)

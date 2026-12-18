@@ -13,7 +13,7 @@ struct MacPageForget: View {
     }
     .buttonStyle(.plain)
     .font(Typography.body)
-    .foregroundStyle(Palette.destructive)
+    .foregroundStyle(Colors.destructive)
     .forgetQuestion($forgetting, forget: forget.confirm) { send(.forget($0)) }
   }
 }
@@ -23,7 +23,7 @@ struct MacPageForget: View {
     LightAndDark {
       MacPageForget(forget: PreviewStates.macForget) { _ in }
         .padding()
-        .background(Palette.card)
+        .background(Colors.card)
     }
   }
 #endif

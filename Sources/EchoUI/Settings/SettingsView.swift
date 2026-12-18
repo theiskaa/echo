@@ -30,7 +30,7 @@ public struct SettingsView: View {
     } card: { slide in
       SettingsPane(state: state, slide: slide, send: send)
     }
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
     .ignoresSafeArea()
     .sheet(isPresented: pairCodeShown) {
       if let pairCode = state.pairCode {

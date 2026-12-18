@@ -14,7 +14,7 @@ struct IconTile: View {
     tile
       .frame(width: side, height: side)
       .compositingGroup()
-      .shadow(color: Palette.tileShadow, radius: side * TileLayout.shadowBlur, y: side * TileLayout.shadowDrop)
+      .shadow(color: Colors.tileShadow, radius: side * TileLayout.shadowBlur, y: side * TileLayout.shadowDrop)
       .accessibilityHidden(true)
   }
 
@@ -59,7 +59,7 @@ struct IconTile: View {
         )
       }
       .shadow(
-        color: Palette.tileGlyphShadow,
+        color: Colors.tileGlyphShadow,
         radius: side * TileLayout.glyphShadowBlur,
         y: side * TileLayout.glyphShadowDrop
       )
@@ -73,7 +73,7 @@ struct IconTile: View {
   private var sheen: LinearGradient {
     LinearGradient(
       stops: [
-        .init(color: Palette.tileSheen, location: 0),
+        .init(color: Colors.tileSheen, location: 0),
         .init(color: .clear, location: TileLayout.sheenEnd),
       ],
       startPoint: .top,
@@ -84,10 +84,10 @@ struct IconTile: View {
   private var rim: LinearGradient {
     LinearGradient(
       stops: [
-        .init(color: Palette.tileRimLight, location: 0),
+        .init(color: Colors.tileRimLight, location: 0),
         .init(color: .clear, location: TileLayout.rimLightEnd),
         .init(color: .clear, location: TileLayout.rimShadeStart),
-        .init(color: Palette.tileRimShade, location: 1),
+        .init(color: Colors.tileRimShade, location: 1),
       ],
       startPoint: .top,
       endPoint: .bottom
@@ -112,7 +112,7 @@ struct IconTile: View {
         }
       }
       .padding(Spacing.l)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

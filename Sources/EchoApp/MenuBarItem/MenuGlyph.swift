@@ -23,7 +23,7 @@ enum MenuGlyph {
 
   private static func template(active: Bool) -> NSImage {
     let image = render(
-      mark(active: active, height: PanelLayout.glyph, color: Palette.glyphTemplate),
+      mark(active: active, height: PanelLayout.glyph, color: Colors.glyphTemplate),
       size: markSize(PanelLayout.glyph)
     )
     image.isTemplate = true
@@ -35,13 +35,13 @@ enum MenuGlyph {
   private static func capsule() -> NSImage {
     let markSize = markSize(PanelLayout.glyphCapsuleMark)
     let white = render(
-      mark(active: true, height: PanelLayout.glyphCapsuleMark, color: Palette.glyphOnCapsule),
+      mark(active: true, height: PanelLayout.glyphCapsuleMark, color: Colors.glyphOnCapsule),
       size: markSize
     )
     let padding = PanelLayout.glyphCapsulePadding
     let size = CGSize(width: markSize.width + padding * 2, height: PanelLayout.glyphCapsule)
     return NSImage(size: size, flipped: false) { bounds in
-      Palette.glyphCapsule.setFill()
+      Colors.glyphCapsule.setFill()
       NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         .fill()
       white.draw(

@@ -29,12 +29,12 @@ struct ShortcutKeys: View {
       .frame(minWidth: SettingsLayout.keyLeast, minHeight: SettingsLayout.keyHeight)
       .background {
         RoundedRectangle(cornerRadius: SettingsLayout.keyRadius, style: .continuous)
-          .fill(isLit ? Palette.accentSoft : Palette.card)
-          .shadow(color: Palette.groupStroke, radius: 0, y: SettingsLayout.keyEdge)
+          .fill(isLit ? Colors.accentSoft : Colors.card)
+          .shadow(color: Colors.groupStroke, radius: 0, y: SettingsLayout.keyEdge)
       }
       .overlay {
         RoundedRectangle(cornerRadius: SettingsLayout.keyRadius, style: .continuous)
-          .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)
       }
   }
 }

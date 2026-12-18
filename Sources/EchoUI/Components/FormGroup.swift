@@ -140,7 +140,7 @@ struct FormGroup<Content: View>: View {
         }
         .padding()
         .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Palette.window : Palette.settingsPane)
+        .background(look == .window ? Colors.window : Colors.settingsPane)
       }
     }
   }
@@ -185,7 +185,7 @@ struct FormGroup<Content: View>: View {
       }
       .padding(Spacing.xl)
       .frame(width: 600)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

@@ -33,7 +33,7 @@ package struct ZoomLanding: Equatable {
   ///   - coverTop: How much of the stage's top is covered now.
   ///   - middle: The middle of what shows there, as shares of the display; nil to rest about the zoom's anchor.
   package init(
-    _ pinch: StagePinch,
+    _ pinch: PicturePinch,
     at target: CGFloat,
     stands: (frame: CGRect, shown: CGSize),
     scroll: PictureScroll,

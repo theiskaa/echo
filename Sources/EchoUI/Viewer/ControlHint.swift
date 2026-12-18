@@ -16,7 +16,7 @@ struct ControlHint: View {
       Text(hint.words)
         .font(Typography.small)
     }
-    .foregroundStyle(Palette.inkOnStage)
+    .foregroundStyle(Colors.inkOnStage)
     .padding(.horizontal, MainLayout.hintPadding)
     .frame(height: MainLayout.hintHeight)
     .glassEffect(.regular, in: .capsule)

@@ -8,5 +8,5 @@ enum TileLook: Equatable {
   case appIcon
 
   /// A setting's row inside a page: one quiet grey for every row, so colour is kept for the sections.
-  static let row = TileLook.glass(top: Palette.tileRowTop, foot: Palette.tileRowFoot)
+  static let row = TileLook.glass(top: Colors.tileRowTop, foot: Colors.tileRowFoot)
 }

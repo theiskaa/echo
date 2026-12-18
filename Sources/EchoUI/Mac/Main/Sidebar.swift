@@ -73,7 +73,7 @@ struct Sidebar: View {
         ForEach(PreviewStates.sidebars, id: \.name) { sample in
           Sidebar(state: sample.state) { _ in }
             .frame(height: PreviewStates.mainSize.height)
-            .background(Palette.groundRecessed)
+            .background(Colors.groundRecessed)
         }
       }
     }
@@ -85,7 +85,7 @@ struct Sidebar: View {
         ForEach(PreviewStates.sidebars, id: \.name) { sample in
           Sidebar(state: sample.state) { _ in }
             .frame(height: PreviewStates.mainSize.height)
-            .background(Palette.groundRecessed)
+            .background(Colors.groundRecessed)
         }
       }
     }

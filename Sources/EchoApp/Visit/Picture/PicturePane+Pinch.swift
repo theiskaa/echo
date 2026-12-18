@@ -12,7 +12,7 @@ extension PicturePane {
     guard let fit = fitValue, let value = aimedValue else {
       return
     }
-    let target = StageZoom.quarterStep(from: value, fit: fit, in: zoomingIn)
+    let target = PictureZoom.quarterStep(from: value, fit: fit, in: zoomingIn)
     zoom(to: target, about: nil)
   }
 
@@ -22,7 +22,7 @@ extension PicturePane {
   /// - Parameters:
   ///   - target: The zoom.
   ///   - point: What stays where it is, from the top left of what shows; nil for its middle.
-  func zoom(to target: StageZoom, about point: CGPoint?) {
+  func zoom(to target: PictureZoom, about point: CGPoint?) {
     if case .following = zooms.phase {
       return
     }
@@ -38,7 +38,7 @@ extension PicturePane {
   }
 
   // A zoom from what shows now, holding the point of the picture under `point` of what shows.
-  private func pinch(about point: CGPoint) -> StagePinch {
+  private func pinch(about point: CGPoint) -> PicturePinch {
     let value = shownValue ?? 1
     let offset = scrolledTo
     let size = picture.frame.size
@@ -46,7 +46,7 @@ extension PicturePane {
       x: size.width > 0 ? (point.x + offset.x) / size.width : PaneZooming.centre.x,
       y: size.height > 0 ? (point.y + offset.y) / size.height : PaneZooming.centre.y
     )
-    return StagePinch(anchor: anchor, from: value, laidOut: value, shown: value, at: point)
+    return PicturePinch(anchor: anchor, from: value, laidOut: value, shown: value, at: point)
   }
 
   /// Where an event is, from the top left of what shows.
@@ -61,7 +61,7 @@ extension PicturePane {
 
   /// A step of a pinch on the trackpad: it zooms about the pointer, which stays still, the picture following the
   /// fingers counted from their landing and giving a little past either end; let go, it is carried on by its speed
-  /// onto where it comes to rest (``StageZoom/landing(_:speed:fit:)``) and settles there.
+  /// onto where it comes to rest (``PictureZoom/landing(_:speed:fit:)``) and settles there.
   ///
   /// - Parameter event: The pinch's step.
   func pinched(_ event: NSEvent) {
@@ -81,18 +81,18 @@ extension PicturePane {
   }
 
   /// A step of a scroll that zooms the picture, as one with ⌘ while watching does (``ScrollRoute``): a trackpad's,
-  /// from its start to its end, zooms about the pointer as a pinch does, ``StageZoom/scrollStep`` points zooming by a
+  /// from its start to its end, zooms about the pointer as a pinch does, ``PictureZoom/scrollStep`` points zooming by a
   /// quarter, up zooming in, and settles where it ends, with no flick; each step of a mouse's wheel zooms there on the
-  /// settle spring, from where a zoom under way goes, ``StageZoom/lineStep`` points a line where it has no fine steps.
-  /// Either rests on Fit or 100% near one and never passes Fit or the most. The coast after a trackpad's lift zooms
-  /// nothing.
+  /// settle spring, from where a zoom under way goes, ``PictureZoom/lineStep`` points a line where it has no fine
+  /// steps. Either rests on Fit or 100% near one and never passes Fit or the most. The coast after a trackpad's lift
+  /// zooms nothing.
   ///
   /// - Parameter event: The scroll's step.
   func scrollZoomed(_ event: NSEvent) {
     guard event.momentumPhase.isEmpty else {
       return
     }
-    let factor = StageZoom.scrolled(event.scrollingDeltaY, lines: !event.hasPreciseScrollingDeltas)
+    let factor = PictureZoom.scrolled(event.scrollingDeltaY, lines: !event.hasPreciseScrollingDeltas)
     switch event.phase {
     case .began:
       beginPinch(at: roomPoint(of: event), time: event.timestamp)
@@ -108,7 +108,7 @@ extension PicturePane {
       guard event.scrollingDeltaY != 0, let fit = fitValue, let value = aimedValue else {
         return
       }
-      let target = StageZoom.landing(value * factor, fit: fit, restsBetween: true)
+      let target = PictureZoom.landing(value * factor, fit: fit, restsBetween: true)
       zoom(to: target, about: roomPoint(of: event))
     default:
       break
@@ -141,7 +141,7 @@ extension PicturePane {
     }
     reading.step(magnification, at: time)
     zooms.pinch = reading
-    pinch.shown = StageZoom.shown(pinch.asked(at: reading.spread), fit: fit, gives: !reduceMotion())
+    pinch.shown = PictureZoom.shown(pinch.asked(at: reading.spread), fit: fit, gives: !reduceMotion())
     zooms.phase = .following(pinch)
     show(pinch)
     zoomMoved(by: .hand)
@@ -161,12 +161,12 @@ extension PicturePane {
       return
     }
     zooms.pinch = nil
-    let landing = StageZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
+    let landing = PictureZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
   }
 
   // The picture laid out at the pinch's zoom, its anchor where it stands.
-  private func show(_ pinch: StagePinch) {
+  private func show(_ pinch: PicturePinch) {
     guard let scroll = scroll(at: pinch.shown) else {
       return
     }
@@ -180,7 +180,7 @@ extension PicturePane {
   // A zoom let go, or asked for, comes to rest at `target` about its anchor: the other Mac is asked at once for what
   // will show there, and the picture settles there on a spring with no bounce, laid out afresh at each refresh. With
   // Reduce Motion, or where there is no way to go, it is there at once.
-  private func settle(_ pinch: StagePinch, to target: StageZoom, speed: CGFloat, by mover: ZoomHint.Mover) {
+  private func settle(_ pinch: PicturePinch, to target: PictureZoom, speed: CGFloat, by mover: ZoomHint.Mover) {
     guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
       stopZooming()
       return
@@ -295,7 +295,7 @@ extension PicturePane {
   private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
     // As the room's Fit stands now: a screen of another scale or a larger room may have made it overtake the zoom the
     // settle set out for, which then rests at Fit.
-    let target = fitValue.map { StageZoom(zooms.settlesTo.value(fit: $0), fit: $0) } ?? zooms.settlesTo
+    let target = fitValue.map { PictureZoom(zooms.settlesTo.value(fit: $0), fit: $0) } ?? zooms.settlesTo
     let before = zooms.zoom
     stopZooming()
     if target == .fit {

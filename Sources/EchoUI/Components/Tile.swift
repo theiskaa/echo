@@ -16,8 +16,8 @@ struct Tile: View {
   var shape = Shape.circle
   /// A square's corner.
   var corner = Radius.tile
-  var background = Palette.fill
-  var foreground = Palette.label
+  var background = Colors.fill
+  var foreground = Colors.label
 
   var body: some View {
     switch shape {

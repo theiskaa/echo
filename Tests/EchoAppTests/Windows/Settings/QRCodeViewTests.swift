@@ -31,7 +31,7 @@ struct QRCodeViewTests {
     let renderer = ImageRenderer(
       content: QRCodeView(modules: code, label: "")
         .padding(Spacing.xl)
-        .background(Palette.window)
+        .background(Colors.window)
         .environment(\.colorScheme, scheme)
     )
     renderer.scale = scale

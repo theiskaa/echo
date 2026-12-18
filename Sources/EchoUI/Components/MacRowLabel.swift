@@ -15,7 +15,7 @@ struct MacRowLabel<Name: View>: View {
 
   var body: some View {
     HStack(spacing: ControlLayout.macRowGap) {
-      Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Palette.resting : .primary)
+      Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Colors.resting : .primary)
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         name
         StateLine(detail: detail, dot: dot, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
@@ -42,7 +42,7 @@ extension MacRowLabel where Name == Text {
 #if DEBUG
   #Preview("Sharing and offline") {
     VStack(alignment: .leading, spacing: Spacing.m) {
-      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Sharing", dot: Palette.live, isDimmed: false)
+      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Sharing", dot: Colors.live, isDimmed: false)
       MacRowLabel(symbol: "laptopcomputer", name: "Old MacBook Air", detail: "Offline", dot: nil, isDimmed: true)
     }
     .padding()

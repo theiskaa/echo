@@ -21,9 +21,9 @@ public enum HoldMarkLook {
   /// The size of the word's type, and of the closed hand that takes its place.
   public static let wordSize: CGFloat = 12
   /// The word's ground: the overlay chips'.
-  public static let ground = Palette.overlay
+  public static let ground = Colors.overlay
   /// The word's ink: the overlay chips'.
-  public static let ink = Palette.overlayText
+  public static let ink = Colors.overlayText
   /// The closed hand, as Trackpad mode draws the Mac's.
   public static let grab = "hand.raised.fill"
   /// How small the word grows from as the ring fills, of its size.

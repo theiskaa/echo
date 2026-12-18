@@ -29,7 +29,7 @@ struct PicturePage: View {
     PicturePage(state: PreviewStates.settingsPicture) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
   }
 
   #Preview("Save Energy on a sheet's page, light and dark") {
@@ -39,7 +39,7 @@ struct PicturePage: View {
       }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

@@ -17,7 +17,7 @@ struct MacPageLinks: View {
     HStack(spacing: Spacing.xl) {
       link(links.rename, ink: Color.secondary) { send(.main(.edit(.mac(id), .onPage))) }
         .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom) { send(.main(.editor($0))) }
-      link(links.forget, ink: Palette.destructive) { forgetting = links.mac }
+      link(links.forget, ink: Colors.destructive) { forgetting = links.mac }
     }
     .forgetQuestion($forgetting, forget: links.forget) { send(.settings($0)) }
   }
@@ -41,7 +41,7 @@ struct MacPageLinks: View {
     LightAndDark {
       MacPageLinks(links: PreviewStates.macLinks, id: "Office", editor: nil) { _ in }
         .padding()
-        .background(Palette.listGround)
+        .background(Colors.listGround)
     }
   }
 #endif

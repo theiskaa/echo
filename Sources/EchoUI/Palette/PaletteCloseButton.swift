@@ -11,9 +11,9 @@ struct PaletteCloseButton: View {
     Button(action: close) {
       Image(systemName: Self.symbol)
         .font(Typography.barGlyph)
-        .foregroundStyle(Palette.secondaryLabel)
+        .foregroundStyle(Colors.secondaryLabel)
         .frame(width: side, height: side)
-        .background(Palette.fill, in: Circle())
+        .background(Colors.fill, in: Circle())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(title)

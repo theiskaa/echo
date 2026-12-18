@@ -33,7 +33,7 @@ struct MacPageFacts: View {
         }
       }
       .padding()
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

@@ -41,7 +41,7 @@ struct NoteRow: View {
       }
       .padding(Spacing.xl)
       .frame(width: SettingsLayout.setupWidth)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

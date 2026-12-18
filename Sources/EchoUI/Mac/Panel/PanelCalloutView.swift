@@ -31,10 +31,10 @@ struct PanelCalloutView: View {
       Spacer(minLength: 0)
     }
     .padding(PanelLayout.rowPadding)
-    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.row))
+    .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.row))
     .overlay {
       RoundedRectangle(cornerRadius: Radius.row)
-        .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+        .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
     }
     .accessibilityElement(children: .contain)
   }

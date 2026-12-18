@@ -53,10 +53,10 @@ struct SettingsSidebar: View {
     let shape = RoundedRectangle(cornerRadius: SettingsLayout.sidebarCorner, style: .continuous)
     return
       shape
-      .fill(Palette.settingsSidebar)
+      .fill(Colors.settingsSidebar)
       .overlay {
         shape
-          .strokeBorder(Palette.settingsSidebarEdge, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Colors.settingsSidebarEdge, lineWidth: ControlLayout.hairline)
       }
       .elevation(.floating)
   }
@@ -104,7 +104,7 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Palette.settingsPane)
+        .background(Colors.settingsPane)
     }
   }
 
@@ -112,10 +112,10 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSearched.sidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Palette.settingsPane)
+        .background(Colors.settingsPane)
       SettingsSidebar(state: PreviewStates.settingsNothingFound.sidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Palette.settingsPane)
+        .background(Colors.settingsPane)
     }
   }
 #endif

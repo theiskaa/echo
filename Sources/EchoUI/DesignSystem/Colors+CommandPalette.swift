@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// The command palette's panel: opaque, so nothing behind it, a busy picture or the list of Macs, ever shows through
   /// its rows. White in light mode; in dark, the system's raised dark grey, a step above the dimmed window.
   static let paletteCard = adaptive(light: .white, dark: paletteCardDark)

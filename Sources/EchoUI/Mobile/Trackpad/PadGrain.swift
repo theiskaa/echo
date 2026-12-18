@@ -7,9 +7,9 @@ import SwiftUI
 @MainActor
 enum PadGrain {
   /// The light pad's tile.
-  static let light = tile(ink: 0, strength: Palette.padGrainLight)
+  static let light = tile(ink: 0, strength: Colors.padGrainLight)
   /// The dark pad's tile.
-  static let dark = tile(ink: 1, strength: Palette.padGrainDark)
+  static let dark = tile(ink: 1, strength: Colors.padGrainDark)
 
   /// The tile for an appearance, as an image of the screen's pixels.
   ///

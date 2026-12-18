@@ -133,7 +133,7 @@ struct HomeEmpty: View {
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.iPadSize.height)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 
@@ -141,7 +141,7 @@ struct HomeEmpty: View {
     HomeEmpty(empty: PreviewStates.homeEmpty, actions: true, sideBySide: true) { _ in }
       .padding()
       .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
   }
 
   #Preview("The camera denied, light and dark") {
@@ -149,7 +149,7 @@ struct HomeEmpty: View {
       HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, actions: true) { _ in }
         .padding()
         .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
-        .background(Palette.listGround)
+        .background(Colors.listGround)
     }
   }
 #endif

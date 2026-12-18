@@ -26,17 +26,17 @@ struct SidebarToggle: View {
     HStack(spacing: 0) {
       SidebarToggle(words: PreviewStates.sidebarToggle, shown: true, onStage: false) {}
         .padding(Spacing.m)
-        .background(Palette.groundRecessed)
+        .background(Colors.groundRecessed)
       SidebarToggle(words: PreviewStates.sidebarToggle, shown: false, onStage: true) {}
         .padding(Spacing.m)
-        .background(Palette.cardOnStage)
+        .background(Colors.cardOnStage)
     }
   }
 
   #Preview("On the ground, dark") {
     SidebarToggle(words: PreviewStates.sidebarToggle, shown: true, onStage: false) {}
       .padding(Spacing.m)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
       .preferredColorScheme(.dark)
   }
 #endif

@@ -11,7 +11,7 @@ struct KeyCap: View {
       .padding(.horizontal, ControlLayout.keyCapPadding)
       .frame(height: ControlLayout.keyCap)
       // A fill that follows the appearance, so the cap shows in light and dark.
-      .background(Palette.keyCapFill, in: RoundedRectangle(cornerRadius: ControlLayout.keyCapRadius))
+      .background(Colors.keyCapFill, in: RoundedRectangle(cornerRadius: ControlLayout.keyCapRadius))
   }
 }
 

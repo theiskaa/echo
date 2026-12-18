@@ -119,7 +119,7 @@ struct HomeMacRow: View {
       iconSize: HomeLayout.tileIcon * tileScale,
       shape: .square,
       corner: HomeLayout.tileCorner,
-      foreground: mac.summary.isDimmed ? Palette.resting : .primary
+      foreground: mac.summary.isDimmed ? Colors.resting : .primary
     )
   }
 
@@ -171,7 +171,7 @@ struct HomeMacRow: View {
         HomeMacRow(mac: PreviewStates.homeStudio, isChosen: true, corner: HomeLayout.rowCorner, tap: {}, info: {})
       }
       .frame(width: PreviewStates.phoneWidth)
-      .background(Palette.listCard)
+      .background(Colors.listCard)
     }
   }
 #endif

@@ -44,9 +44,9 @@ struct CommandPalette: View {
       chrome = max(height - min(max(rowsHeight, emptyHeight), place.rows), .zero)
     }
     .frame(width: place.width)
-    .background(Palette.paletteCard, in: shape)
+    .background(Colors.paletteCard, in: shape)
     .overlay {
-      shape.strokeBorder(Palette.groupStroke)
+      shape.strokeBorder(Colors.groupStroke)
     }
     .elevation(.raised)
     .accessibilityElement(children: .contain)
@@ -103,7 +103,7 @@ struct CommandPalette: View {
   private var header: some View {
     HStack(spacing: PaletteLayout.inset) {
       HStack(spacing: PaletteLayout.rowGap) {
-        PaletteSymbol(name: Self.searchSymbol, style: Palette.secondaryLabel)
+        PaletteSymbol(name: Self.searchSymbol, style: Colors.secondaryLabel)
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)
         TextField(state.prompt, text: Binding(get: { state.query }, set: { send(.query($0)) }))
           .textFieldStyle(.plain)
@@ -124,7 +124,7 @@ struct CommandPalette: View {
           } label: {
             Image(systemName: Self.clearSymbol)
               .font(Typography.body)
-              .foregroundStyle(Palette.tertiaryLabel)
+              .foregroundStyle(Colors.tertiaryLabel)
           }
           .buttonStyle(.plain)
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)
@@ -133,7 +133,7 @@ struct CommandPalette: View {
       }
       .padding(.horizontal, PaletteLayout.rowInset)
       .frame(minHeight: field)
-      .background(Palette.fill, in: RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
+      .background(Colors.fill, in: RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
       if compact {
         PaletteCloseButton(title: state.close) { send(.close) }
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)
@@ -200,12 +200,12 @@ struct CommandPalette: View {
     VStack(alignment: .leading, spacing: Spacing.xxs) {
       Text(title)
         .font(Typography.section)
-        .foregroundStyle(Palette.secondaryLabel)
+        .foregroundStyle(Colors.secondaryLabel)
         .accessibilityAddTraits(.isHeader)
       if let reason {
         Text(reason)
           .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryLabel)
+          .foregroundStyle(Colors.secondaryLabel)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
@@ -219,7 +219,7 @@ struct CommandPalette: View {
     if let empty = state.empty {
       Text(empty)
         .font(Typography.body)
-        .foregroundStyle(Palette.secondaryLabel)
+        .foregroundStyle(Colors.secondaryLabel)
         .multilineTextAlignment(.center)
         .padding(Spacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -241,7 +241,7 @@ struct CommandPalette: View {
       .frame(maxWidth: .infinity, alignment: .trailing)
     }
     .font(Typography.caption)
-    .foregroundStyle(Palette.secondaryLabel)
+    .foregroundStyle(Colors.secondaryLabel)
     .padding(.horizontal, PaletteLayout.inset + PaletteLayout.rowInset)
     .padding(.vertical, Spacing.s)
     .frame(minHeight: PaletteLayout.footer)

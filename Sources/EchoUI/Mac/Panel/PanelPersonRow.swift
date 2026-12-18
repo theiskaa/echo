@@ -9,7 +9,7 @@ struct PanelPersonRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: PanelLayout.rowGap) {
       HStack(spacing: PanelLayout.rowGap) {
-        Tile(symbol: person.symbol, background: .accentColor, foreground: Palette.onAccent)
+        Tile(symbol: person.symbol, background: .accentColor, foreground: Colors.onAccent)
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(person.name)
             .font(Typography.name)
@@ -40,7 +40,7 @@ struct PanelPersonRow: View {
       }
     }
     .padding(PanelLayout.rowPadding)
-    .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.row))
+    .background(Colors.accentSoft, in: RoundedRectangle(cornerRadius: Radius.row))
     .animation(Motion.strong(Motion.crossFade), value: person.hearing)
   }
 }

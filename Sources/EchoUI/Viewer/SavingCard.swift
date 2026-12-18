@@ -78,7 +78,7 @@ struct SavingCard: View {
       LightAndDark(alignment: .top) {
         ForEach(PreviewStates.savingCards, id: \.name) { sample in
           SavingCard(state: sample.state, set: { _ in }, close: {})
-            .background(Palette.page)
+            .background(Colors.page)
         }
       }
     }

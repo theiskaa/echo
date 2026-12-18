@@ -57,7 +57,7 @@ struct DeviceBadge: View {
         iconSize: figure.tileIcon,
         shape: .square,
         corner: corner,
-        foreground: faded ? Palette.resting : .primary
+        foreground: faded ? Colors.resting : .primary
       )
     } else {
       Image(systemName: device)
@@ -82,23 +82,23 @@ struct DeviceBadge: View {
         device: "macstudio",
         badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
         figure: .message,
-        ground: Palette.card
+        ground: Colors.card
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
         figure: .message,
-        ground: Palette.card
+        ground: Colors.card
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "checkmark", tone: .ready),
         figure: .page,
-        ground: Palette.card
+        ground: Colors.card
       )
     }
     .padding(Spacing.xxxl)
-    .background(Palette.card)
+    .background(Colors.card)
   }
 
   #Preview("Ended, waiting and ready, dark") {
@@ -107,23 +107,23 @@ struct DeviceBadge: View {
         device: "macstudio",
         badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
         figure: .message,
-        ground: Palette.cardOnStage
+        ground: Colors.cardOnStage
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
         figure: .message,
-        ground: Palette.cardOnStage
+        ground: Colors.cardOnStage
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "checkmark", tone: .ready),
         figure: .page,
-        ground: Palette.card
+        ground: Colors.card
       )
     }
     .padding(Spacing.xxxl)
-    .background(Palette.cardOnStage)
+    .background(Colors.cardOnStage)
     .preferredColorScheme(.dark)
   }
 #endif

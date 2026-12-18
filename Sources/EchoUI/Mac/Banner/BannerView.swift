@@ -70,10 +70,10 @@ public struct BannerView: View {
       }
     }
     .padding(ApprovalLayout.fixPadding)
-    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
     .overlay {
       RoundedRectangle(cornerRadius: Radius.group)
-        .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+        .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
     }
     .accessibilityElement(children: .contain)
   }
@@ -96,10 +96,10 @@ public struct BannerView: View {
       }
     }
     .padding(ApprovalLayout.fixPadding)
-    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
     .overlay {
       RoundedRectangle(cornerRadius: Radius.group)
-        .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+        .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
     }
     .accessibilityElement(children: .contain)
   }

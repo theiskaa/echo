@@ -52,7 +52,7 @@ struct SwitchPrompt: View {
       .background {
         ZStack {
           PreviewStates.wallpaper
-          Palette.scrim
+          Colors.scrim
         }
       }
   }
@@ -64,7 +64,7 @@ struct SwitchPrompt: View {
       .background {
         ZStack {
           PreviewStates.wallpaper
-          Palette.scrim
+          Colors.scrim
         }
       }
       .preferredColorScheme(.dark)

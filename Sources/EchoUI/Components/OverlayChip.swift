@@ -14,10 +14,10 @@ struct OverlayChip<Content: View>: View {
       content
     }
     .font(Typography.callout)
-    .foregroundStyle(Palette.overlayText)
+    .foregroundStyle(Colors.overlayText)
     .padding(.horizontal, ControlLayout.chipPadding)
     .controlHeight(height)
-    .background(Palette.overlay, in: shape)
+    .background(Colors.overlay, in: shape)
   }
 
   private var shape: AnyShape {

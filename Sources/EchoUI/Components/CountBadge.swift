@@ -11,7 +11,7 @@ struct CountBadge: View {
       .font(Typography.badge)
       .foregroundStyle(.secondary)
       .padding(ControlLayout.badgeInset)
-      .background(Palette.fill, in: Capsule())
+      .background(Colors.fill, in: Capsule())
   }
 }
 
@@ -23,7 +23,7 @@ struct CountBadge: View {
         CountBadge(count: "12")
       }
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

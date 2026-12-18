@@ -38,13 +38,13 @@ struct EchoRings: View {
   #Preview("Pulsing") {
     EchoRings()
       .padding(Spacing.xxxl)
-      .background(Palette.card)
+      .background(Colors.card)
   }
 
   #Preview("Pulsing, dark") {
     EchoRings()
       .padding(Spacing.xxxl)
-      .background(Palette.card)
+      .background(Colors.card)
       .preferredColorScheme(.dark)
   }
 #endif

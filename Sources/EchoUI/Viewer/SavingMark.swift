@@ -32,7 +32,7 @@ struct SavingMark: View {
         }
       }
       .padding(Spacing.l)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

@@ -23,7 +23,7 @@ struct EmptyPage: View {
       ForEach(PreviewStates.emptyPages, id: \.title) { page in
         EmptyPage(page: page) { _ in }
           .frame(width: 640, height: 360)
-          .background(Palette.card)
+          .background(Colors.card)
         Divider()
       }
     }
@@ -32,7 +32,7 @@ struct EmptyPage: View {
   #Preview("No Macs, dark") {
     EmptyPage(page: PreviewStates.noMacsPage) { _ in }
       .frame(width: 640, height: 360)
-      .background(Palette.card)
+      .background(Colors.card)
       .preferredColorScheme(.dark)
   }
 #endif

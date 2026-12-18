@@ -139,7 +139,7 @@ extension PicturePane {
       return
     }
     place(at: value, offset: topLeft)
-    zooms.zoom = StageZoom(value, fit: fit)
+    zooms.zoom = PictureZoom(value, fit: fit)
   }
 
   /// The zoom rests at `value` with `middle` in the middle of what shows.
@@ -149,7 +149,7 @@ extension PicturePane {
   ///   - middle: The middle, as shares of the display.
   ///   - fit: The room's Fit.
   func lay(at value: CGFloat, middle: CGPoint, fit: CGFloat) {
-    let zoom = StageZoom(value, fit: fit)
+    let zoom = PictureZoom(value, fit: fit)
     guard zoom != .fit, let scroll = scroll(at: zoom.value(fit: fit)) else {
       zooms.zoom = .fit
       zooms.laidOut = nil

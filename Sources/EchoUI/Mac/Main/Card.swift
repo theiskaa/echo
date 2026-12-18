@@ -33,7 +33,7 @@ struct Card<Picture: View>: View {
     .padding(.top, takesScreen ? state.band : .zero)
     .background {
       if takesScreen {
-        Palette.cardOnStage
+        Colors.cardOnStage
       }
     }
     .padding([.trailing, .bottom], chrome(WindowChrome.cardInset))
@@ -47,7 +47,7 @@ struct Card<Picture: View>: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .overlay {
       if state.prompt != nil {
-        Palette.scrim
+        Colors.scrim
           .transition(scrimFade)
       }
     }
@@ -146,7 +146,7 @@ struct Card<Picture: View>: View {
 
   // A message stands on the card's ground, the dark one while the visit keeps the stage.
   private var messageGround: Color {
-    state.isOnStage ? Palette.cardOnStage : Palette.card
+    state.isOnStage ? Colors.cardOnStage : Colors.card
   }
 
   // The scrim fades in with a change of state and out as quickly as the prompt's card.
@@ -174,7 +174,7 @@ struct Card<Picture: View>: View {
       ForEach([PreviewStates.mainHome, PreviewStates.mainOnStage], id: \.isOnStage) { state in
         Card(state: state, slide: SidebarSlide(.hidden), send: { _ in }, picture: PreviewStates.wallpaper)
           .frame(width: PreviewStates.cardWidth, height: PreviewStates.mainSize.height)
-          .background(Palette.groundRecessed)
+          .background(Colors.groundRecessed)
       }
     }
   }

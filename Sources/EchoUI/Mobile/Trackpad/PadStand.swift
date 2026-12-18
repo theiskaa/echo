@@ -52,7 +52,7 @@ struct PadStand: View {
       PadStand(deck: deck, room: deck.size, display: nil, cover: nil, presses: .zero, places: PadPlacesState())
         .frame(width: deck.width, height: deck.height, alignment: .topLeading)
         .padding()
-        .background(Palette.page)
+        .background(Colors.page)
     }
   }
 #endif

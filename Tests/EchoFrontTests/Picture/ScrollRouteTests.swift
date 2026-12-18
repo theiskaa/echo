@@ -39,7 +39,7 @@ struct ScrollRouteTests {
     for row in Self.rows {
       let route = ScrollRoute(controlling: row.controlling, held: row.held)
       #expect(route == row.route, "\(row)")
-      let zooms = route == .zoom ? StageZoom.scrolled(-row.up, lines: row.lines) : nil
+      let zooms = route == .zoom ? PictureZoom.scrolled(-row.up, lines: row.lines) : nil
       #expect(zooms.map { abs($0 - (row.zooms ?? .nan)) < 0.000_001 } ?? (row.zooms == nil), "\(row)")
     }
   }

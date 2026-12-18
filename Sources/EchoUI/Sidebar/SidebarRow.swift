@@ -32,7 +32,7 @@ struct SidebarRow<Content: View>: View {
   @ViewBuilder private var words: some View {
     if selection == .accent {
       content
-        .foregroundStyle(isSelected && appearsActive ? Palette.onAccent : Color.primary)
+        .foregroundStyle(isSelected && appearsActive ? Colors.onAccent : Color.primary)
     } else {
       content
     }
@@ -60,7 +60,7 @@ struct SidebarRow<Content: View>: View {
       }
       .padding(MainLayout.sidebarInset)
       .frame(width: MainLayout.sidebarWidth)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

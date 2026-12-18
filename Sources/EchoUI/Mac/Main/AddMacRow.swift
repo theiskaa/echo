@@ -15,7 +15,7 @@ struct AddMacRow: View {
           .overlay {
             Circle()
               .strokeBorder(
-                Palette.addRing,
+                Colors.addRing,
                 style: StrokeStyle(lineWidth: MainLayout.addRing, dash: MainLayout.addDash)
               )
           }
@@ -36,7 +36,7 @@ struct AddMacRow: View {
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
   }
 
   #Preview("At rest and selected, dark") {
@@ -46,7 +46,7 @@ struct AddMacRow: View {
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
     .preferredColorScheme(.dark)
   }
 #endif

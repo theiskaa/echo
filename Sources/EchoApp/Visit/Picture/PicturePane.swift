@@ -381,7 +381,7 @@ final class PicturePane: NSView {
   /// Fit, or one of the other Mac's pixels per pixel here, with the picture scrolling and opening at its top left,
   /// where its menu bar is; the viewport is reported if it changed.
   func show(scale: ViewerScale) {
-    let target: StageZoom = scale == .fit ? .fit : .zoomed(1)
+    let target: PictureZoom = scale == .fit ? .fit : .zoomed(1)
     if scale != self.scale, !choosingScale {
       typing.chose(scale, sizes: typingSizes)
       fitWaits = false
@@ -394,7 +394,7 @@ final class PicturePane: NSView {
     if scale == .fit {
       zooms.zoom = .fit
       zooms.laidOut = nil
-    } else if from == .fit || fitValue.map({ StageZoom(1, fit: $0) == .fit }) == true {
+    } else if from == .fit || fitValue.map({ PictureZoom(1, fit: $0) == .fit }) == true {
       // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is; so it does from any zoom
       // where 100% is under Fit, which a zoom about the middle would only come to.
       lay(at: 1, topLeft: .zero)

@@ -7,7 +7,7 @@ import EchoWire
 /// the view moves, and when the zoom hint shows. Each visit starts it afresh.
 nonisolated struct PaneZooming {
   /// The zoom it rests at, in this Mac's pixels for each of the other Mac's.
-  var zoom = StageZoom.fit
+  var zoom = PictureZoom.fit
   /// The size the picture is laid out at past Fit; nil while it is laid out at Fit.
   var laidOut: CGFloat?
   /// A pinch or a settle under way.
@@ -30,7 +30,7 @@ nonisolated struct PaneZooming {
   /// The zoom a settle under way scales from, which its steps' scales are of.
   var settlesFrom: CGFloat = 1
   /// The zoom a settle under way comes to rest at.
-  var settlesTo = StageZoom.fit
+  var settlesTo = PictureZoom.fit
   /// The display whose view a glide under way moves; nil while none glides.
   var glides: UInt32?
   /// A settle out past the picture showing, held until the picture it asked for shows; nil while none is.

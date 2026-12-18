@@ -29,7 +29,7 @@ struct ArrowJoystickFace: View {
       .frame(width: width, height: height)
       .background {
         Circle()
-          .fill(Palette.accentHeld)
+          .fill(Colors.accentHeld)
           .frame(width: KeyRowFit.highlight(key: height), height: KeyRowFit.highlight(key: height))
           .opacity(held ? 1 : 0)
       }

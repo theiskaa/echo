@@ -86,9 +86,9 @@ struct TrackpadLessonView: View {
     .background {
       // The card takes no touch, so a finger on it moves the pointer.
       RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardCorner, style: .continuous)
-        .fill(Palette.padSlab)
-        .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
-        .shadow(color: Palette.padCardShade, radius: TrackpadLessonLayout.cardShadow)
+        .fill(Colors.padSlab)
+        .strokeBorder(Colors.padEdge, lineWidth: ControlLayout.hairline)
+        .shadow(color: Colors.padCardShade, radius: TrackpadLessonLayout.cardShadow)
         .allowsHitTesting(false)
     }
     .padding(.horizontal, TrackpadLessonLayout.cardPadding)
@@ -112,7 +112,7 @@ struct TrackpadLessonView: View {
   }
 
   private var dots: some View {
-    StepDots(count: lesson.steps, current: lesson.step, label: lesson.progress, tint: Palette.padLink)
+    StepDots(count: lesson.steps, current: lesson.step, label: lesson.progress, tint: Colors.padLink)
       .allowsHitTesting(false)
   }
 
@@ -123,11 +123,11 @@ struct TrackpadLessonView: View {
     VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
       Text(words == .whole ? lesson.line : lesson.short)
         .font(Typography.headline)
-        .foregroundStyle(Palette.padInk)
+        .foregroundStyle(Colors.padInk)
       if words != .least {
         Text(lesson.note)
           .font(Typography.caption)
-          .foregroundStyle(Palette.padInkSoft)
+          .foregroundStyle(Colors.padInkSoft)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
@@ -147,7 +147,7 @@ struct TrackpadLessonView: View {
         .contentShape(ControlTouch.mark)
     }
     .font(Typography.small.weight(.semibold))
-    .foregroundStyle(Palette.padLink)
+    .foregroundStyle(Colors.padLink)
     .buttonStyle(.borderless)
   }
 }
@@ -165,7 +165,7 @@ struct TrackpadLessonView: View {
         }
       }
       .padding()
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 

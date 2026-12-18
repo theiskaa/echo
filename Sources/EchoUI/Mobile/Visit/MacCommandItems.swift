@@ -70,7 +70,7 @@ public struct MacCommandItems: View {
         }
       }
       .padding()
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 

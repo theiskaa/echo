@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// The window's own ground, which the sidebar stands on.
   static let groundRecessed = adaptive(light: PlatformColor(hex: 0xF2F2F4), dark: PlatformColor(hex: 0x18181A))
   /// The card.

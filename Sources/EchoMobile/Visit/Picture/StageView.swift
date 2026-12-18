@@ -83,7 +83,7 @@
     private(set) var coverTop: CGFloat = 0
     // Where the pane last said the picture stands, and at which zoom (``StagePane/standing``).
     private var standing: CGRect?
-    private var standingZoom = StageZoom.fit
+    private var standingZoom = PictureZoom.fit
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
@@ -121,7 +121,7 @@
     // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
     private var reopens = false
     /// What it last laid out for, so a change lays it out again.
-    var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
+    var shown: (zoom: PictureZoom, shape: CGSize?, points: CGSize?)?
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
     // The navigations whose back swipes the stage turned off while the person controls the Mac, held weakly.

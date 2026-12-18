@@ -56,13 +56,13 @@ struct SheetBar: View {
   #Preview("In a sheet") {
     SheetBar(title: PreviewStates.gestures.title, done: PreviewStates.gestures.done) {}
       .frame(width: SettingsLayout.column)
-      .background(Palette.page)
+      .background(Colors.page)
   }
 
   #Preview("Too narrow for the title in its middle, dark") {
     SheetBar(title: PreviewStates.gestures.title, done: PreviewStates.gestures.done) {}
       .frame(width: 160)
-      .background(Palette.page)
+      .background(Colors.page)
       .preferredColorScheme(.dark)
   }
 #endif

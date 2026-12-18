@@ -13,7 +13,7 @@ nonisolated enum StageRules {
   ///   - zoom: The zoom.
   ///   - shape: The display's shape, once known.
   /// - Returns: Whether it is.
-  static func zoomed(_ zoom: StageZoom, shape: CGSize?) -> Bool {
+  static func zoomed(_ zoom: PictureZoom, shape: CGSize?) -> Bool {
     zoom != .fit && shape != nil
   }
 

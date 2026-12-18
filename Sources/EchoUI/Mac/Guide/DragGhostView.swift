@@ -44,8 +44,8 @@ public struct DragGhostView: View {
       AppIconArt(side: GuideLayout.icon)
       Image(systemName: "hand.point.up.left.fill")
         .font(.system(size: GuideLayout.ghostHand))
-        .foregroundStyle(Palette.overlay)
-        .shadow(color: Palette.onAccent, radius: ControlLayout.hairline)
+        .foregroundStyle(Colors.overlay)
+        .shadow(color: Colors.onAccent, radius: ControlLayout.hairline)
         .offset(x: GuideLayout.ghostHandOffset, y: GuideLayout.ghostHandOffset)
     }
     .scaleEffect(track.scale)
@@ -70,11 +70,11 @@ public struct DragGhostView: View {
       ForEach([0.2, 0.9, 1.5, 1.9], id: \.self) { moment in
         DragGhostView(path: path, at: moment)
           .frame(width: 360, height: 220)
-          .background(Palette.fillSoft)
+          .background(Colors.fillSoft)
       }
       DragGhostView(path: path, at: 0.9, reduceMotion: true)
         .frame(width: 360, height: 220)
-        .background(Palette.fillSoft)
+        .background(Colors.fillSoft)
     }
     .padding()
   }
@@ -82,7 +82,7 @@ public struct DragGhostView: View {
   #Preview("Playing, dark") {
     DragGhostView(path: DragGhostPath(from: CGPoint(x: 60, y: 160), to: CGPoint(x: 300, y: 70), start: .now))
       .frame(width: 360, height: 220)
-      .background(Palette.window)
+      .background(Colors.window)
       .preferredColorScheme(.dark)
   }
 #endif

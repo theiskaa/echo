@@ -25,7 +25,7 @@ struct GuideStepRow: View {
     .padding(Spacing.s)
     .background(
       RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-        .fill(step.state == .current ? Palette.accentSoft : Color.clear)
+        .fill(step.state == .current ? Colors.accentSoft : Color.clear)
     )
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(step.accessibilityLabel)
@@ -36,12 +36,12 @@ struct GuideStepRow: View {
     case .done:
       Image(systemName: "checkmark.circle.fill")
         .resizable()
-        .foregroundStyle(Palette.live)
+        .foregroundStyle(Colors.live)
         .frame(width: GuideLayout.stepMark, height: GuideLayout.stepMark)
     case .current:
       Text(step.number, format: .number)
         .font(Typography.callout)
-        .foregroundStyle(Palette.onAccent)
+        .foregroundStyle(Colors.onAccent)
         .frame(width: GuideLayout.stepMark, height: GuideLayout.stepMark)
         .background(Color.accentColor, in: Circle())
     case .later:
@@ -49,7 +49,7 @@ struct GuideStepRow: View {
         .font(Typography.callout)
         .foregroundStyle(.secondary)
         .frame(width: GuideLayout.stepMark, height: GuideLayout.stepMark)
-        .background(Palette.fill, in: Circle())
+        .background(Colors.fill, in: Circle())
     }
   }
 }
@@ -71,7 +71,7 @@ struct GuideStepRow: View {
     }
     .padding()
     .frame(width: GuideLayout.width)
-    .background(Palette.window)
+    .background(Colors.window)
     .preferredColorScheme(.dark)
   }
 #endif

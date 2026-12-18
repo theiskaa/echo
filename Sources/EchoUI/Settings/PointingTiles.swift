@@ -35,8 +35,8 @@ struct PointingTiles: View {
         PointingScene(ways: choice.ways, isChosen: isChosen)
           .padding(.vertical, PointingLayout.choiceSceneInset)
           .frame(maxWidth: .infinity, minHeight: PointingLayout.choiceTile)
-          .background(Palette.choiceLight, in: outline)
-          .background(isChosen ? Palette.accentSoft : Palette.fill, in: outline)
+          .background(Colors.choiceLight, in: outline)
+          .background(isChosen ? Colors.accentSoft : Colors.fill, in: outline)
           .overlay {
             outline
               .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: PointingLayout.choiceRing)
@@ -68,7 +68,7 @@ struct PointingTiles: View {
       }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

@@ -20,7 +20,7 @@ struct LessonAgainGroup: View {
       LessonAgainGroup(state: PreviewStates.lessonAgain, look: .sheet) {}
         .padding(SettingsLayout.columnInset)
         .frame(width: SettingsLayout.column)
-        .background(Palette.page)
+        .background(Colors.page)
     }
   }
 #endif

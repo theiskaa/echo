@@ -21,7 +21,7 @@ struct AllKeysAnchor: ViewModifier {
           if let list {
             AllKeysList(state: list, send: send)
               .frame(idealWidth: width, idealHeight: height)
-              .presentationBackground(Palette.page)
+              .presentationBackground(Colors.page)
               .presentationCompactAdaptation(.sheet)
               .presentationDetents([.medium, .large])
           }

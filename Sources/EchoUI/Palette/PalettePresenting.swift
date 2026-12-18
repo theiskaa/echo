@@ -22,7 +22,7 @@ struct PalettePresenting: ViewModifier {
         GeometryReader { room in
           ZStack(alignment: .top) {
             if shown, let state = state ?? last {
-              Palette.paletteDim
+              Colors.paletteDim
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { send(.close) }
@@ -71,7 +71,7 @@ struct PalettePresenting: ViewModifier {
 
 #if DEBUG
   #Preview("Over the window") {
-    Palette.page
+    Colors.page
       .modifier(PalettePresenting(state: PreviewStates.paletteWatching) { _ in })
   }
 #endif

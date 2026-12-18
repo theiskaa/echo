@@ -8,7 +8,7 @@ import Foundation
 /// every zoom. Fit and 100% are stops a zoom that comes to rest near settles on; the most is an end, not a stop; past
 /// either end a pinch gives a little at a falling rate; a pinch carries on after its lift by its speed, and a quick one
 /// in lands on Fit. Pure.
-package enum StageZoom: Equatable {
+package enum PictureZoom: Equatable {
   /// As large as fits the room.
   case fit
   /// This many screen points for each of the Mac's points.
@@ -91,13 +91,13 @@ package enum StageZoom: Equatable {
     speed: CGFloat = .zero,
     fit: CGFloat,
     restsBetween: Bool = false
-  ) -> StageZoom {
+  ) -> PictureZoom {
     guard speed > quickIn, value > 0 else {
       return .fit
     }
     let carried = min(max(speed * carry, -flickMost), flickMost)
     let rest = min(max(value * exp(carried), fit), top(fit: fit))
-    return StageZoom(stop(rest, fit: fit, restsBetween: restsBetween) ?? rest, fit: fit)
+    return PictureZoom(stop(rest, fit: fit, restsBetween: restsBetween) ?? rest, fit: fit)
   }
 
   /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
@@ -129,8 +129,8 @@ package enum StageZoom: Equatable {
   ///   - zoom: The zoom now.
   ///   - fit: The room's Fit, as a size.
   /// - Returns: The zoom.
-  package static func doubleTap(from zoom: StageZoom, fit: CGFloat) -> StageZoom {
-    zoom == .fit ? StageZoom(fit < 1 ? 1 : top(fit: fit), fit: fit) : .fit
+  package static func doubleTap(from zoom: PictureZoom, fit: CGFloat) -> PictureZoom {
+    zoom == .fit ? PictureZoom(fit < 1 ? 1 : top(fit: fit), fit: fit) : .fit
   }
 
   /// The next step in or out from a size: the first of ``steps`` past it, above the room's Fit; out from the lowest,
@@ -141,10 +141,10 @@ package enum StageZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   ///   - zoomingIn: Whether in, else out.
   /// - Returns: The zoom.
-  package static func step(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
+  package static func step(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> PictureZoom {
     let steps = Self.steps.filter { $0 > fit }
     let next = zoomingIn ? steps.first { $0 > value * (1 + nudge) } : steps.last { $0 < value * (1 - nudge) }
-    return StageZoom(next ?? (zoomingIn ? top(fit: fit) : fit), fit: fit)
+    return PictureZoom(next ?? (zoomingIn ? top(fit: fit) : fit), fit: fit)
   }
 
   // A step this near a size, as a share of it, counts as where the zoom already is.
@@ -160,7 +160,7 @@ package enum StageZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   ///   - zoomingIn: Whether in, else out.
   /// - Returns: The zoom.
-  package static func quarterStep(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
+  package static func quarterStep(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> PictureZoom {
     let top = top(fit: fit)
     let now = min(max(value, fit), top)
     let way: CGFloat = zoomingIn ? 1 : -1
@@ -171,7 +171,7 @@ package enum StageZoom: Equatable {
       return distance > log(1 + nudge) && distance <= quarter * (1 + reach)
     }
     let nearest = zoomingIn ? ahead.min() : ahead.max()
-    return StageZoom(nearest ?? min(max(next, fit), top), fit: fit)
+    return PictureZoom(nearest ?? min(max(next, fit), top), fit: fit)
   }
 
   // The stop a size settles on, if any: Fit and 100%, each within its window, the nearer where both are; where their

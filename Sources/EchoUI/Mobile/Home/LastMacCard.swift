@@ -27,7 +27,7 @@ struct LastMacCard<Actions: View>: View {
             .font(Typography.headline)
             .foregroundStyle(.primary)
             .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
-            .background(Palette.fill, in: .circle)
+            .background(Colors.fill, in: .circle)
             .contentShape(.circle)
         }
         .accessibilityLabel(card.more)
@@ -46,7 +46,7 @@ struct LastMacCard<Actions: View>: View {
     .padding(.horizontal, HomeLayout.cardInset)
     .padding(.vertical, HomeLayout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
+    .background(Colors.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
     // Watch giving way to Try Again and what to check, and back, in place: the card's top stays, and it grows or
     // shrinks at its foot.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
@@ -82,7 +82,7 @@ struct LastMacCard<Actions: View>: View {
         iconSize: HomeLayout.cardTileIcon * tileScale,
         shape: .square,
         corner: HomeLayout.cardTileCorner,
-        foreground: card.summary.isDimmed ? Palette.resting : .primary
+        foreground: card.summary.isDimmed ? Colors.resting : .primary
       )
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         Text(card.summary.name)
@@ -144,7 +144,7 @@ struct LastMacCard<Actions: View>: View {
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif

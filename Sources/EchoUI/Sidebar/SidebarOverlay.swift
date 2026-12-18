@@ -14,7 +14,7 @@ struct SidebarOverlay<Content: View>: View {
       .frame(maxHeight: .infinity)
       .background {
         Rectangle()
-          .fill(Palette.groundRecessed)
+          .fill(Colors.groundRecessed)
           .elevation(.raised)
       }
   }
@@ -27,7 +27,7 @@ struct SidebarOverlay<Content: View>: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(width: PreviewStates.mainSize.width / 2, height: PreviewStates.mainSize.height)
-    .background(Palette.cardOnStage)
+    .background(Colors.cardOnStage)
   }
 
   #Preview("Over the dark card, dark") {
@@ -36,7 +36,7 @@ struct SidebarOverlay<Content: View>: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(width: PreviewStates.mainSize.width / 2, height: PreviewStates.mainSize.height)
-    .background(Palette.cardOnStage)
+    .background(Colors.cardOnStage)
     .preferredColorScheme(.dark)
   }
 #endif

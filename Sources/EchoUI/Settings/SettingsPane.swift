@@ -40,6 +40,6 @@ struct SettingsPane: View {
   #Preview("Sharing, beside the sidebar") {
     SettingsPane(state: PreviewStates.settingsHome, slide: SidebarSlide(.shown)) { _ in }
       .frame(width: SettingsLayout.restingPage, height: SettingsLayout.size.height)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
   }
 #endif

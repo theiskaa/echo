@@ -68,14 +68,14 @@ struct PairCodeSheet: View {
       ProgressView()
         .controlSize(.small)
         .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
-        .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
+        .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
     case .code(let modules):
       QRCodeView(modules: modules, label: state.codeLabel)
         .id(modules)
         .transition(.opacity)
     case .empty:
       RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius)
-        .fill(Palette.fillSoft)
+        .fill(Colors.fillSoft)
         .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
         .accessibilityHidden(true)
     }
@@ -101,7 +101,7 @@ struct PairCodeSheet: View {
     .padding(.top, PairCodeLayout.buttonGap)
     Text(request.countdown)
       .font(Typography.caption)
-      .foregroundStyle(request.urgent ? AnyShapeStyle(Palette.waiting) : AnyShapeStyle(.tertiary))
+      .foregroundStyle(request.urgent ? AnyShapeStyle(Colors.waiting) : AnyShapeStyle(.tertiary))
       .monospacedDigit()
       .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
       .animation(Motion.numberChange, value: request.countdown)
@@ -112,21 +112,21 @@ struct PairCodeSheet: View {
   #Preview("The code, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCode) { _ in }
-        .background(Palette.window)
+        .background(Colors.window)
     }
   }
 
   #Preview("Tailscale off on this Mac, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCodeNoRoute) { _ in }
-        .background(Palette.window)
+        .background(Colors.window)
     }
   }
 
   #Preview("A device scanned the code: Allow, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCodeAllow) { _ in }
-        .background(Palette.window)
+        .background(Colors.window)
     }
   }
 
@@ -136,6 +136,6 @@ struct PairCodeSheet: View {
       PairCodeSheet(state: PreviewStates.pairCodeStopped) { _ in }
       PairCodeSheet(state: PreviewStates.pairCodeSharingOff) { _ in }
     }
-    .background(Palette.window)
+    .background(Colors.window)
   }
 #endif

@@ -4,9 +4,9 @@ import SwiftUI
 /// card's face and edge, and its shadow on the page's ground, for a stage that draws without SwiftUI.
 public enum StageCardLook {
   /// The card's face under the picture.
-  public static let ground = Palette.card
+  public static let ground = Colors.card
   /// Its hairline edge, over the picture.
-  public static let edge = Palette.cardStroke
+  public static let edge = Colors.cardStroke
   /// How wide its edge is.
   public static let edgeWidth = ControlLayout.hairline
   /// Its shadow on the page's ground.

@@ -20,12 +20,12 @@ struct HeaderTitle: View {
     lines {
       Text(header.name)
         .font(Typography.headline)
-        .foregroundStyle(onStage ? Palette.inkOnStage : Color.primary)
+        .foregroundStyle(onStage ? Colors.inkOnStage : Color.primary)
         .layoutPriority(MainLayout.headerNamePriority)
       ZStack(alignment: .leading) {
         StateLine(detail: header.status, dot: header.dot?.color)
           .font(Typography.small)
-          .foregroundStyle(onStage ? Palette.inkSecondaryOnStage : Color.secondary)
+          .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Color.secondary)
           .id(swapsState ? header.status : "")
           .transition(Motion.wordsSwap(still: reduceMotion))
       }
@@ -49,16 +49,16 @@ struct HeaderTitle: View {
       HeaderTitle(header: PreviewStates.headerChecking)
       HeaderTitle(header: PreviewStates.headerOnStage, onStage: true)
         .padding(Spacing.s)
-        .background(Palette.cardOnStage)
+        .background(Colors.cardOnStage)
     }
     .padding(Spacing.l)
-    .background(Palette.card)
+    .background(Colors.card)
   }
 
   #Preview("Offline, dark") {
     HeaderTitle(header: PreviewStates.headerOffline)
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
       .preferredColorScheme(.dark)
   }
 #endif

@@ -33,18 +33,18 @@ struct ConnectingPage: View {
     VStack(spacing: 0) {
       ConnectingPage(message: PreviewStates.connecting) { _ in }
         .frame(width: 640, height: 360)
-        .background(Palette.card)
+        .background(Colors.card)
       Divider()
       ConnectingPage(message: PreviewStates.stillConnecting) { _ in }
         .frame(width: 640, height: 360)
-        .background(Palette.card)
+        .background(Colors.card)
     }
   }
 
   #Preview("Connecting, dark") {
     ConnectingPage(message: PreviewStates.connecting) { _ in }
       .frame(width: 640, height: 360)
-      .background(Palette.card)
+      .background(Colors.card)
       .preferredColorScheme(.dark)
   }
 #endif

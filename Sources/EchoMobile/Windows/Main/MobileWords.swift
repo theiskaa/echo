@@ -281,7 +281,7 @@ enum MobileWords {
   /// - Returns: What it says.
   static func stageValue(
     _ chrome: ViewerChromeState,
-    zoom: StageZoom,
+    zoom: PictureZoom,
     fit: CGFloat?,
     middle: CGPoint? = nil
   ) -> String {

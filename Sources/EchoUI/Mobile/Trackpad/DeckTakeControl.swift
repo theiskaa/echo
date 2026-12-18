@@ -43,7 +43,7 @@ struct DeckTakeControl: View {
       Label(bar.take, systemImage: Self.takeSymbol)
       if let keys = bar.keys {
         Text(keys)
-          .foregroundStyle(Palette.onAccent.opacity(WatchingBarLayout.keysInk))
+          .foregroundStyle(Colors.onAccent.opacity(WatchingBarLayout.keysInk))
       }
     }
   }

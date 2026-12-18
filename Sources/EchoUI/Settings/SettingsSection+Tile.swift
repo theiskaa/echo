@@ -4,11 +4,11 @@ extension SettingsSection {
   /// The section's icon, in the Mac's sidebar as on iOS's first page: its colour, or Echo's own icon for About.
   var tile: TileLook {
     switch self {
-    case .sharing: .glass(top: Palette.tileSharingTop, foot: Palette.tileSharingFoot)
-    case .macs: .glass(top: Palette.tileMacsTop, foot: Palette.tileMacsFoot)
-    case .picture: .glass(top: Palette.tilePictureTop, foot: Palette.tilePictureFoot)
-    case .keyboard: .glass(top: Palette.tileKeyboardTop, foot: Palette.tileKeyboardFoot)
-    case .touch: .glass(top: Palette.tileTouchTop, foot: Palette.tileTouchFoot)
+    case .sharing: .glass(top: Colors.tileSharingTop, foot: Colors.tileSharingFoot)
+    case .macs: .glass(top: Colors.tileMacsTop, foot: Colors.tileMacsFoot)
+    case .picture: .glass(top: Colors.tilePictureTop, foot: Colors.tilePictureFoot)
+    case .keyboard: .glass(top: Colors.tileKeyboardTop, foot: Colors.tileKeyboardFoot)
+    case .touch: .glass(top: Colors.tileTouchTop, foot: Colors.tileTouchFoot)
     case .about: .appIcon
     }
   }

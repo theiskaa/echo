@@ -14,7 +14,7 @@ struct PadNote: View {
       .minimumScaleFactor(Typography.oneLineLeastScale)
       .padding(.horizontal, MainLayout.hintPadding)
       .frame(height: MainLayout.hintHeight)
-      .background(.tint.opacity(Palette.heldFill), in: .capsule)
+      .background(.tint.opacity(Colors.heldFill), in: .capsule)
       .allowsHitTesting(false)
       .accessibilityAddTraits(.updatesFrequently)
   }
@@ -33,7 +33,7 @@ struct PadNote: View {
         }
         .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
         .padding()
-        .background(Palette.page)
+        .background(Colors.page)
     }
   }
 #endif

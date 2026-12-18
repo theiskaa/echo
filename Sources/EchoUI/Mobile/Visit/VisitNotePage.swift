@@ -65,9 +65,9 @@ struct VisitNotePage: View {
     LightAndDark {
       HStack(spacing: 0) {
         ForEach([PreviewStates.connecting, PreviewStates.cantReach, PreviewStates.stillConnecting], id: \.title) {
-          VisitNotePage(note: $0, ground: Palette.page) { _ in }
+          VisitNotePage(note: $0, ground: Colors.page) { _ in }
             .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 2)
-            .background(Palette.page)
+            .background(Colors.page)
         }
       }
     }

@@ -11,18 +11,18 @@ struct QRCodeView: View {
   var body: some View {
     let figure = QRCodeFigure(modules)
     Canvas { context, _ in
-      context.fill(figure.dots, with: .color(Palette.codeDark))
-      context.fill(figure.rings, with: .color(Palette.codeDark), style: FillStyle(eoFill: true))
-      context.fill(figure.discs, with: .color(Palette.codeDark))
+      context.fill(figure.dots, with: .color(Colors.codeDark))
+      context.fill(figure.rings, with: .color(Colors.codeDark), style: FillStyle(eoFill: true))
+      context.fill(figure.discs, with: .color(Colors.codeDark))
     }
     .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
     .overlay {
       EchoMark(active: false)
-        .foregroundStyle(Palette.codeDark)
+        .foregroundStyle(Colors.codeDark)
         .frame(width: figure.mark.width, height: figure.mark.height)
         .position(x: figure.mark.midX, y: figure.mark.midY)
     }
-    .background(Palette.codeLight, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
+    .background(Colors.codeLight, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
     .accessibilityElement()
     .accessibilityLabel(label)
     .accessibilityAddTraits(.isImage)
@@ -35,7 +35,7 @@ struct QRCodeView: View {
       if let modules = PreviewStates.pairCodeModules {
         QRCodeView(modules: modules, label: "Code to scan with Echo on your iPhone or iPad")
           .padding(Spacing.xl)
-          .background(Palette.window)
+          .background(Colors.window)
       }
     }
   }

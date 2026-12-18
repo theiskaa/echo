@@ -138,9 +138,9 @@ struct SegmentedCapsule<Value: Hashable>: View {
     let chosen = items.first { $0.value == current }
     let accent = chosen?.accent ?? false
     return Capsule()
-      .fill(accent ? Color.accentColor : Palette.segment)
+      .fill(accent ? Color.accentColor : Colors.segment)
       .shadow(
-        color: Palette.shadow.opacity(accent ? 0 : ControlLayout.segmentShadow),
+        color: Colors.shadow.opacity(accent ? 0 : ControlLayout.segmentShadow),
         radius: ControlLayout.buttonShadowRadius,
         y: ControlLayout.shadowDrop
       )
@@ -164,7 +164,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       }
       .font(font)
       .lineLimit(1)
-      .foregroundStyle(chosen ? (item.accent ? Palette.onAccent : .primary) : .secondary)
+      .foregroundStyle(chosen ? (item.accent ? Colors.onAccent : .primary) : .secondary)
       .padding(.horizontal, Spacing.m)
       .controlHeight(ControlLayout.segment)
       .contentShape(ControlTouch.capsule)

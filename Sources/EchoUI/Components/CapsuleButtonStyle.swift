@@ -105,15 +105,15 @@ struct CapsuleButtonStyle: ButtonStyle {
           .overlay {
             if drawn == .plain {
               shape
-                .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+                .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
               if configuration.isPressed {
                 shape
-                  .fill(Palette.fillPressed)
+                  .fill(Colors.fillPressed)
               }
             }
           }
           .shadow(
-            color: Palette.shadow.opacity(drawn == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
+            color: Colors.shadow.opacity(drawn == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
             radius: ControlLayout.buttonShadowRadius,
             y: ControlLayout.shadowDrop
           )
@@ -142,19 +142,19 @@ struct CapsuleButtonStyle: ButtonStyle {
   // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held.
   private func fill(pressed: Bool) -> Color {
     switch drawn {
-    case .plain: Palette.segment
+    case .plain: Colors.segment
     case .primary: Color.accentColor
-    case .quiet: pressed ? Palette.fillPressed : Palette.fill
-    case .quietDefault: pressed ? Palette.accentHeld : Palette.accentSoft
-    case .off: Palette.fill
+    case .quiet: pressed ? Colors.fillPressed : Colors.fill
+    case .quietDefault: pressed ? Colors.accentHeld : Colors.accentSoft
+    case .off: Colors.fill
     }
   }
 
   private var ink: Color {
     switch drawn {
     case .plain, .quiet: Color.primary
-    case .primary: Palette.onAccent
-    case .quietDefault: Palette.acting
+    case .primary: Colors.onAccent
+    case .quietDefault: Colors.acting
     case .off: Color.secondary
     }
   }
@@ -230,7 +230,7 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
           .buttonStyle(.capsule(.primary, .page))
       }
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
       HStack(spacing: Spacing.s) {
         Button(PreviewStates.bringWord) {}
           .buttonStyle(.capsule(.quietDefault, .small))

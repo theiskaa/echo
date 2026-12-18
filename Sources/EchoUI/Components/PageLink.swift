@@ -65,7 +65,7 @@ struct PageLink<Page: Hashable>: View {
         }
         .padding(SettingsLayout.columnInset)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.page)
+        .background(Colors.page)
       }
       .frame(width: SettingsLayout.column)
     }

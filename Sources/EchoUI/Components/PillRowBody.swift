@@ -31,7 +31,7 @@ struct PillRowBody<Outline: InsettableShape>: View {
         PillSelection(outline: outline)
       } else if isSelected {
         outline
-          .fill(appearsActive ? Color.accentColor : Palette.choiceResting)
+          .fill(appearsActive ? Color.accentColor : Colors.choiceResting)
       } else {
         outline
           .fill(fill)
@@ -42,9 +42,9 @@ struct PillRowBody<Outline: InsettableShape>: View {
 
   private var fill: Color {
     if configuration.isPressed {
-      return Palette.controlPressed
+      return Colors.controlPressed
     }
-    return isLit ? Palette.rowHover : .clear
+    return isLit ? Colors.rowHover : .clear
   }
 
   private var isLit: Bool {
@@ -65,6 +65,6 @@ struct PillRowBody<Outline: InsettableShape>: View {
       }
     }
     .padding(Spacing.l)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
   }
 #endif

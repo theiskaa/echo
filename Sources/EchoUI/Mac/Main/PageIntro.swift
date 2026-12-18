@@ -11,7 +11,7 @@ struct PageIntro<Actions: View>: View {
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
       EchoMark(active: false)
-        .foregroundStyle(Palette.device)
+        .foregroundStyle(Colors.device)
         .frame(width: MainLayout.pageMark, height: MainLayout.pageMark)
         .accessibilityHidden(true)
       Text(title)
@@ -45,13 +45,13 @@ struct PageIntro<Actions: View>: View {
       }
       .padding(Spacing.xl)
       .frame(width: 460)
-      .background(Palette.page)
+      .background(Colors.page)
       PageIntro(title: add.title, detail: add.getEcho) {
         Button(add.share) {}
       }
       .padding(Spacing.xl)
       .frame(width: 460)
-      .background(Palette.page)
+      .background(Colors.page)
       .environment(\.colorScheme, .dark)
     }
   }

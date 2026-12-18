@@ -23,7 +23,7 @@ struct IconChoice: View {
 
   // Not `.secondary`, which turns vibrant on glass and takes the colour of what is behind.
   private var ink: Color {
-    isSelected ? .primary : Palette.device
+    isSelected ? .primary : Colors.device
   }
 }
 
@@ -36,7 +36,7 @@ struct IconChoice: View {
         }
       }
       .padding(Spacing.l)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

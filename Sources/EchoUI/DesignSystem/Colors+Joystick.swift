@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// The dot at the middle of the arrows' dial: white in light and dark, as a thumbstick's top.
   static let joystickDot = Color.white
 }

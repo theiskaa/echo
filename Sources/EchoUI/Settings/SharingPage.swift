@@ -52,7 +52,7 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsSharing) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
   }
 
   #Preview("With the row that pairs an iPhone or iPad, light and dark") {
@@ -60,7 +60,7 @@ struct SharingPage: View {
       SharingPage(state: PreviewStates.settingsSharingPairs) { _ in }
         .padding(SettingsLayout.columnInset)
         .frame(width: SettingsLayout.column)
-        .background(Palette.settingsPane)
+        .background(Colors.settingsPane)
     }
   }
 
@@ -68,14 +68,14 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsTurnedDown) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
   }
 
   #Preview("Sharing couldn't start, Open at login needs Applications, dark") {
     SharingPage(state: PreviewStates.settingsWarnings) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
       .preferredColorScheme(.dark)
   }
 
@@ -83,6 +83,6 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsEditingThisMac) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
   }
 #endif

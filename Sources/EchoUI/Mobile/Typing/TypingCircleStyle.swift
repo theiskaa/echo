@@ -35,12 +35,12 @@ struct TypingCircleStyle: ButtonStyle {
     if filled {
       return Color.accentColor
     }
-    return pressed && isEnabled ? Palette.fillPressed : Palette.fill
+    return pressed && isEnabled ? Colors.fillPressed : Colors.fill
   }
 
   private var ink: Color {
     if filled {
-      return Palette.onAccent
+      return Colors.onAccent
     }
     return isEnabled ? Color.primary : Color.secondary
   }
