@@ -150,7 +150,7 @@ nonisolated struct PaneTyping {
   /// comes back to Fit.
   mutating func handMoved() {
     follow.handMoved()
-    zoom.personMoved(to: nil, fit: .zero, typing: true)
+    zoom.personMoved()
   }
 
   /// The person scrolled the other Mac: the caret isn't followed until they type, so the view stays as they look about
@@ -172,7 +172,7 @@ nonisolated struct PaneTyping {
     guard let fit else {
       return
     }
-    zoom.personMoved(to: scale == .fit ? fit : 1, fit: fit, typing: true)
+    zoom.personMoved(atFit: scale == .fit || fit >= 1)
   }
 
   /// Control was taken: a key at Fit may zoom to type again, whatever the person chose before.

@@ -107,16 +107,24 @@ package struct TypingZoom: Equatable {
     guard before != nil else {
       return
     }
+    personMoved(atFit: shown.map { $0 <= fit } ?? false)
+    guard let shown, shown > fit, typing else {
+      return
+    }
+    zoom = shown / Self.readable(caret: caret, zoom: 1)
+  }
+
+  /// The person moved the view themselves while it holds, panning or choosing a zoom, which teaches no zoom to type:
+  /// nothing comes back as it ends, and one they brought back to Fit ends it.
+  ///
+  /// - Parameter atFit: Whether they came to Fit.
+  package mutating func personMoved(atFit: Bool = false) {
+    guard before != nil else {
+      return
+    }
     moved = true
-    guard let shown else {
-      return
-    }
-    guard shown > fit else {
+    if atFit {
       before = nil
-      return
-    }
-    if typing {
-      zoom = shown / Self.readable(caret: caret, zoom: 1)
     }
   }
 
