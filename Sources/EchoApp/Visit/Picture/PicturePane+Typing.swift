@@ -73,7 +73,7 @@ extension PicturePane {
   /// whether focus is wanted.
   func typingStartsOver() {
     typing = PaneTyping()
-    caretScroll.stop()
+    caretScroll.forget()
     heldFocus = nil
     fitWaits = false
     fitting?.cancel()
@@ -87,7 +87,7 @@ extension PicturePane {
   ///
   /// - Returns: Whether Fit comes back, which the pane then shows.
   func typingDisplayChanged() -> Bool {
-    caretScroll.stop()
+    caretScroll.forget()
     heldFocus = nil
     scaleTurn &+= 1
     let back = typing.displayChanged() == .fit || fitWaits

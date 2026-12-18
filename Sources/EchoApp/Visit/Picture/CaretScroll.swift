@@ -75,6 +75,13 @@ final class CaretScroll: NSObject {
     place(origin)
   }
 
+  /// Stops where it is and forgets the caret kept in sight, as another display or visit shows: the next caret is a new
+  /// place, never one along the line before.
+  func forget() {
+    stop()
+    kept = nil
+  }
+
   /// Stops where it is.
   func stop() {
     link?.invalidate()
