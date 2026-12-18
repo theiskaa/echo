@@ -49,10 +49,22 @@
         }
       }
       pan.pans = pans
+      // The same parts while the whole screen scrolls, so a picture of a part is always on its way as the next is
+      // asked.
+      var panScroll = pan
+      panScroll.plan = [(.still, .seconds(1)), (.scroll, .seconds(4)), (.still, .seconds(2))]
+      // Parts of a still screen, each left long enough to go sharp, as a zoom that comes to rest.
+      var zoom = rated(800_000)
+      zoom.plan = [(.still, .seconds(9))]
+      zoom.pans = [800, 18_000, 34_000, 9_000].enumerated()
+        .compactMap { step, x in
+          Region(x: UInt16(x), y: 8_000, width: 30_000, height: 30_000)
+            .map { (after: .milliseconds(1_000 + step * 2_000), region: $0) }
+        }
       return [
         ("lan", plain), ("r800", rated(800_000)), ("r200", rated(200_000)), ("r100", rated(100_000)),
         ("r50", rated(50_000)), ("drop", drop), ("return", returning), ("jitter", jitter), ("blackout", blackout),
-        ("pan", pan),
+        ("pan", pan), ("panscroll", panScroll), ("zoom", zoom),
       ]
     }
 
@@ -94,8 +106,30 @@
         String(traffic.frames), String(traffic.shown), String(format: "%.2f", cpu), String(dropped),
         outcome.crops.map { "\($0.shown) \(number($0.first)) \(number($0.sharp))" } ?? "-",
         outcome.typed.map { "\($0.echo) \($0.end)" } ?? "-",
+        parts(outcome),
       ]
       return fields.joined(separator: "\t")
+    }
+
+    // Each part asked after the first: the encoders made over the run, and, median and p95 over the parts, from the ask
+    // to its first picture shown, to sharp, and the encoder's time over its first frame; and how many first frames
+    // were of another part.
+    private static func parts(_ outcome: BenchOutcome) -> String {
+      let parts = outcome.parts
+      guard !parts.isEmpty else {
+        return "-"
+      }
+      let spread = { (values: [Double]) in
+        let kept = values.filter { !$0.isNaN }
+        return "\(number(BenchOutcome.nearestRank(kept, 0.5)))/\(number(BenchOutcome.nearestRank(kept, 0.95)))"
+      }
+      let never = parts.count { $0.sharp.isNaN }
+      return [
+        "encoders=\(outcome.encoders)", "first=\(spread(parts.map(\.first)))", "sharp=\(spread(parts.map(\.sharp)))",
+        "never=\(never)", "key=\(spread(parts.map(\.keyEncode)))",
+        "stale=\(parts.count(where: \.stale))/\(parts.count)",
+      ]
+      .joined(separator: " ")
     }
 
     private static func number(_ value: Double) -> String {
