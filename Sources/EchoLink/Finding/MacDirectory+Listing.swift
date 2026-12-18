@@ -75,7 +75,7 @@ extension MacDirectory {
           // An address that answered with its key is online, whatever a list of the same name says.
           online: verified != nil ? true : seen?.online ?? nil,
           sharing: isSharing(shown),
-          otherKey: answered.map { $0 != mac.key } ?? false,
+          otherKey: answered.map { $0 != mac.key } ?? answeredWithOtherKey(at: shown),
           pairedKey: mac.key,
           device: mac.device
         )

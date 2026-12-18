@@ -191,7 +191,11 @@ package final class MacSearch {
           progress.heardNetwork()
         case .answer(let address, let answered):
           freeSlot()
-          directory.answered(address, with: answered.key)
+          if answered == .otherKey {
+            directory.answeredWithOtherKey(address)
+          } else {
+            directory.answered(address, with: answered.key)
+          }
           answers[address] = answered
         case .slotFree:
           waitingForSlot = false

@@ -16,6 +16,8 @@ public struct MacDirectory: Equatable, Sendable {
   public var onNetwork: [FoundMac]
   // What each address asked answered: its key when it is sharing, nil when it isn't.
   private var answers: [String: KeyHash?] = [:]
+  // The addresses asked that answered, as a paired Mac's route, with another key than the one expected there.
+  private var otherKeys: Set<String> = []
 
   /// Creates a directory.
   ///
@@ -36,6 +38,16 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - key: The key it answered with when it is sharing; nil when it isn't.
   public mutating func answered(_ address: String, with key: KeyHash?) {
     answers[address] = .some(key)
+    otherKeys.remove(address)
+  }
+
+  /// Notes that an address answered with another key than the paired Mac's whose route it is: it isn't sharing as
+  /// that Mac, and its row says the key changed.
+  ///
+  /// - Parameter address: The address asked.
+  public mutating func answeredWithOtherKey(_ address: String) {
+    answers[address] = .some(nil)
+    otherKeys.insert(address)
   }
 
   /// Forgets what addresses not asked in the last look answered, so a Mac beyond those asked doesn't keep an old
@@ -44,6 +56,7 @@ public struct MacDirectory: Equatable, Sendable {
   /// - Parameter asked: The addresses asked in the last look.
   public mutating func forgetAnswers(besides asked: Set<String>) {
     answers = answers.filter { asked.contains($0.key) }
+    otherKeys.formIntersection(asked)
   }
 
   /// Whether the Mac at `address` answered as sharing.
@@ -58,6 +71,13 @@ public struct MacDirectory: Equatable, Sendable {
   /// - Returns: The key; nil until it answered as sharing.
   public func key(at address: String) -> KeyHash? {
     answers[address] ?? nil
+  }
+
+  /// Whether the Mac at `address` answered with another key than the one expected there.
+  ///
+  /// - Returns: Whether it did, in the last look.
+  public func answeredWithOtherKey(at address: String) -> Bool {
+    otherKeys.contains(address)
   }
 
   /// The Macs found, each once. The same Mac on both lists, as "work.tail1234.ts.net" and "work.local", is

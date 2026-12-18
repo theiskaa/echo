@@ -175,4 +175,21 @@ struct MacSearchTests {
     let keys = Dictionary(uniqueKeysWithValues: asked.all.map { ($0.address, $0.expecting) })
     #expect(keys == ["air.local": nil, "100.101.102.103": macs[0].key])
   }
+
+  @Test("a paired Mac's route answering with another key is listed as another key, not as not sharing")
+  func routeOtherKey() async throws {
+    let address = "100.101.102.103"
+    let search = search(
+      tailnet: { [FoundMac(name: "air", address: address, online: true)] },
+      ask: { _, _, expecting in expecting == nil ? .noAnswer : .otherKey }
+    )
+    var macs = paired([address])
+    macs[0].routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    search.paired(macs)
+    search.look(as: Identity.sample("home"))
+    await eventually { !search.isLooking }
+    let listed = try #require(search.directory.listed.first)
+    #expect(listed.otherKey)
+    #expect(listed.address == address)
+  }
 }
