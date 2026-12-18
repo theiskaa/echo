@@ -21,6 +21,7 @@ struct ItemChoiceTests {
     ("a picture with no file", ["dev.theiskaa.unknown-image"], false, true, .picture),
     ("nothing known", ["dev.theiskaa.unknown"], true, false, nil),
     ("a document by its place", ["public.file-url", "public.utf8-plain-text", "com.adobe.pdf"], true, false, pdf),
+    ("only a name by its place", ["public.file-url", "public.utf8-plain-text"], true, false, nil),
   ]
 
   @Test("an item goes as the first type it offers that is a file, else as a picture, and a link or text never goes")
@@ -38,6 +39,10 @@ struct ItemChoiceTests {
     #expect(ItemChoice.of(notes, named: true, ending: "txt", loadsPicture: true) == .file("public.plain-text"))
     #expect(ItemChoice.of(notes, named: true, ending: "zzz", loadsPicture: true) == .file("public.png"))
     #expect(ItemChoice.of(["public.png"], named: true, ending: "txt", loadsPicture: true) == .file("public.png"))
+    let placed = ["public.file-url", "public.utf8-plain-text"]
+    #expect(ItemChoice.of(placed, named: true, ending: "txt", loadsPicture: false) == nil)
+    let text = ItemChoice.file("public.plain-text")
+    #expect(ItemChoice.of(placed + ["public.plain-text"], named: true, ending: "txt", loadsPicture: false) == text)
   }
 
   @Test("a Live Photo's bundle is passed over for the photo in it, by the table alone")

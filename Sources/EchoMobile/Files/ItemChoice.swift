@@ -28,14 +28,14 @@ nonisolated enum ItemChoice: Equatable, Sendable {
   /// - Returns: The choice.
   static func of(_ types: [String], named: Bool, ending: String? = nil, loadsPicture: Bool) -> ItemChoice? {
     let known = types.compactMap { UTType($0) }
-    let files = known.filter(isFile)
+    // The plain text an item from Files offers beside its place is its name, never its contents: no file at all.
+    let placed = types.contains(UTType.fileURL.identifier)
+    let files = known.filter { isFile($0) && !(placed && $0 == .utf8PlainText) }
     if let named = ending.flatMap({ UTType(filenameExtension: $0) }),
       let document = files.first(where: { $0.conforms(to: named) })
     {
       return .file(document.identifier)
     }
-    // The plain text an item from Files offers beside its place is its name, never its contents.
-    let placed = types.contains(UTType.fileURL.identifier)
     let documents = placed ? files.filter { !$0.conforms(to: .plainText) } : files
     if let document = documents.first(where: { named || !$0.conforms(to: .text) }) {
       return .file(document.identifier)
