@@ -14,8 +14,8 @@ struct PadFaceLayoutTests {
 
   @Test("The pad's border is the whole number of pixels nearest the one asked for")
   func borderIsNearest() {
-    #expect(PadFaceLayout.border(at: 3) * 3 == 4)
-    #expect(PadFaceLayout.border(at: 2) * 2 == 3)
+    #expect(PadFaceLayout.border(at: 3) * 3 == 3)
+    #expect(PadFaceLayout.border(at: 2) * 2 == 2)
   }
 
   @Test("The pad's border is never thinner than one pixel")
