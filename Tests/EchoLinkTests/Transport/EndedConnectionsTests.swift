@@ -77,4 +77,12 @@ struct EndedConnectionsTests {
     let visit = EndedConnections.connection + 3 * EndedConnections.lane
     #expect(EndedConnections.most >= 7 * 2 * 100 * visit)
   }
+
+  @Test("what is taken is kept for good below macOS 27 and on an iPad or iPhone, and let go from macOS 27 on")
+  func keptForGood() {
+    #expect(EndedConnections.keptForGood(macOS: 26))
+    #expect(!EndedConnections.keptForGood(macOS: 27))
+    #expect(!EndedConnections.keptForGood(macOS: 28))
+    #expect(EndedConnections.keptForGood(macOS: nil))
+  }
 }

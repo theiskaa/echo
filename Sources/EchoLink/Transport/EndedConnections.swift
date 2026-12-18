@@ -1,5 +1,3 @@
-import Foundation
-
 /// What is kept of connections and streams, never let go while Echo runs, below macOS 27 (``forGood``). On macOS 26.2
 /// a QUIC stream's last copy going cancels it, and the cancel reads the stream's own metadata, which traps once the
 /// stream itself is no longer connected, whatever its connection's state: when the other side ended its connection (it
@@ -42,14 +40,13 @@ package enum EndedConnections {
   /// never reached ready, those dropped as their sessions ended, side streams and unread ones alike, never trapped
   /// (thousands of dials on loopback, 27.0.1), so there nothing is kept, and nothing weighs. An iPad or iPhone keeps
   /// as it always has.
-  package static let forGood: Bool = {
-    #if os(macOS)
-      ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
-    #else
-      true
-    #endif
-  }()
-
-  /// What this Mac keeps, under its rule.
-  package static let kept = KeptParts(most: most, forGood: forGood)
+  ///
+  /// - Parameter major: The major version of macOS this Mac runs; nil on an iPad or iPhone.
+  /// - Returns: Whether it is kept for good.
+  package static func keptForGood(macOS major: Int?) -> Bool {
+    guard let major else {
+      return true
+    }
+    return major < 27
+  }
 }
