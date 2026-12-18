@@ -130,6 +130,12 @@
       return state
     }
 
+    /// The Mac's sidebar with Studio open here and controlled.
+    @MainActor
+    static var visitingSidebar: some View {
+      Sidebar(state: sidebarVisiting) { _ in }
+    }
+
     static var sidebarLooking: SidebarState {
       var state = sidebarHome
       state.thisMac = thisMacNotShared

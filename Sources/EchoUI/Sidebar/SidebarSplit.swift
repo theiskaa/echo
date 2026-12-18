@@ -8,7 +8,7 @@ import SwiftUI
 /// makes room at once and fades it in, and a newer change calls off a pending fade. Shown over the card, the sidebar
 /// slides in from the window's edge on the same spring, or fades under Reduce Motion, and a click on the card puts it
 /// away; the card is never laid out for it.
-struct SidebarSplit<Side: View, Card: View>: View {
+struct SidebarSplit<Side: View, Content: View>: View {
   /// Beside the card or hidden.
   private let mode: SidebarMode
   /// Whether it shows over the card instead (``SidebarState/overlay``).
@@ -26,7 +26,7 @@ struct SidebarSplit<Side: View, Card: View>: View {
   /// The sidebar's content, given whether it shows over the card.
   private let sidebar: (_ overCard: Bool) -> Side
   /// The card, given how the sidebar stands as it moves.
-  private let card: (SidebarSlide) -> Card
+  private let card: (SidebarSlide) -> Content
   /// The mode drawn now, which follows the sidebar's on its animation, the mode it last came to rest in, and whether
   /// its content shows.
   @State private var shift: SidebarShift
@@ -57,7 +57,7 @@ struct SidebarSplit<Side: View, Card: View>: View {
     toggle: @escaping () -> Void,
     dismissOverlay: @escaping () -> Void = {},
     @ViewBuilder sidebar: @escaping (_ overCard: Bool) -> Side,
-    @ViewBuilder card: @escaping (SidebarSlide) -> Card
+    @ViewBuilder card: @escaping (SidebarSlide) -> Content
   ) {
     self.mode = mode
     self.overlay = overlay
