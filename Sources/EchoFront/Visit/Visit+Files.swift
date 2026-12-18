@@ -166,7 +166,7 @@ extension Visit {
     drainingVisits += 1
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
-    return Task { [weak self, clock] in
+    return Task { [weak self, clock, clearing] in
       try? await clock.sleep(for: LastCopyRule.copy)
       await withTaskGroup(of: Void.self) { group in
         group.addTask { await fetches?.settled() }
@@ -176,7 +176,7 @@ extension Visit {
       }
       sessions?.cancel()
       await sessions?.value
-      folder?.clear()
+      await clearing.clear(folder)
       if let held {
         self?.lettingGo[held] = nil
       }

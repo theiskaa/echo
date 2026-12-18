@@ -39,9 +39,11 @@ extension Visit {
     notePasses?.cancel()
     state.show(note: asking)
     redraw()
-    // Unstructured: the line waits as long as the Mac's answer may take; ended by that answer or the next bring.
+    // Unstructured: the line waits as long as the Mac's answer may take; ended by that answer, the next bring or the
+    // visit's end, even once its time ran out, while its turn on the main actor still waits.
     bringWaits = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: NothingNewRule.wait)) != nil, let self, self.state.opened?.serial == serial
+      guard (try? await clock.sleep(for: NothingNewRule.wait)) != nil, !Task.isCancelled, let self,
+        self.state.opened?.serial == serial
       else {
         return
       }
@@ -64,6 +66,17 @@ extension Visit {
     waits.cancel()
     bringWaits = nil
     stopAsking(asking)
+  }
+
+  // The visit's hold on the Mac ends, by itself or as it is left or paused: a bring still asked stops waiting, and its
+  // line goes without a word, so neither is left for the visit opened again under the same serial.
+  func bringEnds() {
+    bringWaits?.cancel()
+    bringWaits = nil
+    if let asking = bringNote, state.passingNote == asking {
+      state.notePassed()
+    }
+    bringNote = nil
   }
 
   // The line saying the Mac is asked goes, unless another note took its place.
