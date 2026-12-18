@@ -55,9 +55,9 @@ struct KeySlotRuleTests {
   @Test("under the bar the keys row's place stands with the watching bar, the row or nothing in it, so nothing moves")
   func placeAlwaysStands() {
     let watching = slot(watching: true)
-    #expect(watching == KeySlot(take: .slot, stands: true, row: false, empty: false, stripOver: true))
+    #expect(watching == KeySlot(take: .slot, stands: true, row: false, stripOver: true))
     #expect(slot(keys: true).stands)
-    #expect(slot() == KeySlot(take: nil, stands: true, row: false, empty: true, stripOver: false))
+    #expect(slot() == KeySlot(take: nil, stands: true, row: false, stripOver: false))
   }
 
   @Test("over a trackpad the place is the row's alone, and Take Control stands on the pad while watching")
@@ -67,7 +67,7 @@ struct KeySlotRuleTests {
       let watching = slot(keys: keys, watching: true, deck: true)
       #expect(watching.stands == keys)
       #expect(watching.take == .deck)
-      #expect(!watching.empty)
+      #expect(watching.stripOver)
     }
   }
 
@@ -92,21 +92,14 @@ struct KeySlotRuleTests {
     }
   }
 
-  @Test("the place, the row in it, its emptiness and the strip agree with the window's earlier rules in every case")
-  func agreesWithTheWindow() {
-    for item in Self.cases {
-      let decided = slot(item)
-      let row = item.keys && (item.underBar || item.up)
-      let stands = row || item.underBar && !item.deck
-      let bar = item.underBar && item.watching
-      let deckTakes = bar && item.deck
-      let empty = stands && !row && (!bar || deckTakes)
-      #expect(decided.row == row)
-      #expect(decided.stands == stands)
-      #expect(decided.empty == empty)
-      #expect(decided.stripOver == !empty)
-      #expect((decided.take == .slot) == (bar && !deckTakes))
-      #expect((decided.take == .deck) == deckTakes)
-    }
+  @Test("the strip of typed text stands in the place only while the place stands under the bar with nothing in it")
+  func stripOverAllButAnEmptyPlace() {
+    #expect(!slot().stripOver)
+    #expect(!slot(up: true).stripOver)
+    #expect(slot(keys: true).stripOver)
+    #expect(slot(watching: true).stripOver)
+    #expect(slot(deck: true).stripOver)
+    #expect(slot(underBar: false).stripOver)
+    #expect(slot(keys: true, underBar: false, up: true).stripOver)
   }
 }

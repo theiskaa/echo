@@ -7,21 +7,11 @@ import SwiftUI
 /// zoom rests past Fit, the whole room runs to the screen's edge. At Fit the picture stands where ``PictureRoom`` fits
 /// it, at the room's top where it stands there, else with the keys row as one block in the room's middle; and the pad
 /// where ``DeckRule`` stands it under the picture risen clear of a keyboard. Pure.
-public struct CardSplit: Equatable, Sendable {
+struct CardSplit: Equatable, Sendable {
   /// The picture's frame in the card's room, before it rises clear of a keyboard.
-  public var picture: CGRect
+  var picture: CGRect
   /// Where the pad stands in the card's room; nil where none does.
-  public var pad: CGRect?
-
-  /// Creates the split.
-  ///
-  /// - Parameters:
-  ///   - picture: The picture's frame in the card's room, before it rises clear of a keyboard.
-  ///   - pad: Where the pad stands in the card's room; nil where none does.
-  public init(picture: CGRect, pad: CGRect?) {
-    self.picture = picture
-    self.pad = pad
-  }
+  var pad: CGRect?
 
   /// The split of a card's room.
   ///
@@ -32,7 +22,7 @@ public struct CardSplit: Equatable, Sendable {
   ///   - besideRail: Whether the picture stands beside the rail.
   ///   - state: The picture's shape, zoom and lift; nil while no visit is under way.
   /// - Returns: The split.
-  public static func card(
+  static func card(
     _ size: CGSize,
     room: PictureRoom,
     fits: Bool,

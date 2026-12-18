@@ -33,6 +33,6 @@ enum KeySlotRule {
       case (true, true, false): .slot
       }
     let empty = stands && !row && take != .slot
-    return KeySlot(take: take, stands: stands, row: row, empty: empty, stripOver: !empty)
+    return KeySlot(take: take, stands: stands, row: row, stripOver: !empty)
   }
 }
