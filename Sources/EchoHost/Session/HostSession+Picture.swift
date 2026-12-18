@@ -15,6 +15,10 @@ extension HostSession {
       var said: Result<Displays, HostError>?
       while true {
         let listing = await Result(catching: capturing.displays)
+        // A listing given up as the session ends tells the viewer nothing.
+        guard !Task.isCancelled else {
+          return
+        }
         if listing != said {
           try await tell(listing, wires)
           said = listing

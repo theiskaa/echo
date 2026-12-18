@@ -434,6 +434,19 @@ actor Picture {
     }
   }
 
+  /// The displays as the viewer is told about them, listed as ``listed(_:)`` lists, so a listing that never answers,
+  /// as while this Mac wakes, holds up neither the session nor its end.
+  ///
+  /// - Returns: The displays.
+  /// - Throws: ``HostError/screenRecordingOff`` when Echo may not record the screen, ``HostError/captureFailed`` when
+  ///   the listing failed, went unanswered in time, or the caller was cancelled.
+  func described() async throws(HostError) -> Displays {
+    guard let listing = await listed([]) else {
+      throw .captureFailed
+    }
+    return try listing.get().screen.described
+  }
+
   // A listing waited on ends, if it still waits.
   private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>?) {
     listingWaits.removeValue(forKey: number)?
