@@ -11,6 +11,7 @@ import SwiftUI
 import Synchronization
 import Testing
 
+@testable import EchoFront
 @testable import EchoLink
 @testable import EchoMobile
 
@@ -898,7 +899,7 @@ struct MobileControllerTests {
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     try await mac.control.send(.notice(.locked))
-    await eventually { controller.stage?.visit.paletteStanding == .locked }
+    await untilObserved { controller.stage?.visit.paletteStanding == .locked }
     controller.send(.palette(.dismissed))
     #expect(controller.picking == nil)
   }
@@ -931,7 +932,7 @@ struct MobileControllerTests {
   func pickedWhileWatchingPlaced() async throws {
     let (controller, _, close) = try await watching(sent: .place)
     defer { close() }
-    let asked = Recorder<Int>()
+    let asked = Told<Int>()
     try pickFiles(controller)
     #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
     controller.picked(
@@ -940,7 +941,7 @@ struct MobileControllerTests {
         return nil
       }
     )
-    await eventually { !asked.all.isEmpty }
+    await asked.until { !asked.all.isEmpty }
     #expect(controller.stage?.visit.shown?.chrome.chosen == .controlling)
     #expect(controller.stage?.visit.shown?.takenFor == .files)
   }
@@ -966,14 +967,15 @@ struct MobileControllerTests {
     let asked = Recorder<Int>()
     try pickFiles(controller)
     try await mac.control.send(.notice(.locked))
-    await eventually { controller.stage?.visit.paletteStanding == .locked }
+    await untilObserved { controller.stage?.visit.paletteStanding == .locked }
     controller.picked(
       .promised(name: "Notes.txt", count: 1) {
         asked.record(1)
         return nil
       }
     )
-    await settle()
+    // Files that go are asked for from the app as they are taken, before it hands them over.
+    #expect(controller.stage?.visit.files?.getting == nil)
     #expect(asked.all.isEmpty)
     #expect(controller.stage?.visit.shown?.chrome.mode == .watching)
     #expect(controller.stage?.visit.shown?.takenFor == nil)
@@ -988,7 +990,7 @@ struct MobileControllerTests {
     defer { close() }
     let asked = Recorder<Int>()
     controller.send(.main(.viewer(.control)))
-    await eventually { controller.stage?.visit.shown?.chrome.mode == .controlling }
+    await untilObserved { controller.stage?.visit.shown?.chrome.mode == .controlling }
     try pickFiles(controller)
     controller.send(.main(.viewer(.watch)))
     controller.picked(
@@ -997,7 +999,8 @@ struct MobileControllerTests {
         return nil
       }
     )
-    await settle()
+    // Files that go are asked for from the app as they are taken, before it hands them over.
+    #expect(controller.stage?.visit.files?.getting == nil)
     #expect(asked.all.isEmpty)
     #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
     #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
@@ -1012,7 +1015,6 @@ struct MobileControllerTests {
     defer { close() }
     try pickFiles(controller)
     controller.picked(.files([try Self.notes()]))
-    await settle()
     #expect(controller.stage?.visit.sendRoute == .save)
     #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
     #expect(controller.stage?.visit.shown?.takenFor == nil)
@@ -2090,7 +2092,7 @@ struct MobileControllerTests {
     )
     controller.preferences.sentFiles = sent
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == 1 }
+    await untilObserved { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.welcome()
     if keeps {
@@ -2102,11 +2104,11 @@ struct MobileControllerTests {
     try await host.startPicture()
     try await host.video.send(.picture())
     host.answer()
-    await eventually { controller.state.isOnStage }
+    await untilObserved { controller.state.isOnStage }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
-    await eventually { controller.stage?.visit.shown?.chrome.hasPicture == true }
+    await untilObserved { controller.stage?.visit.shown?.chrome.hasPicture == true }
     return (controller, host, close)
   }
 

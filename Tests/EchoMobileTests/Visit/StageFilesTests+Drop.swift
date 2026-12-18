@@ -20,15 +20,15 @@ extension StageFilesTests {
     defer { close() }
     let stage = try await controlled(on: link, by: host)
     stage.visit.send(.watch)
-    await eventually { !stage.pane.input.controlling }
+    await untilObserved { !stage.pane.input.controlling }
     #expect(stage.pane.events.dragging(true))
     #expect(stage.visit.shown?.chrome.dropping == true)
     #expect(stage.visit.shown?.chrome.note == ViewerWords.dropToTake("Studio"))
-    let copies = Recorder<ItemChoice>()
-    stage.pane.events.dropped(10, 20, [.written("report", copies: copies)])
+    let copies = Told<ItemChoice>()
+    stage.pane.events.dropped(10, 20, [.written("report", told: copies)])
     #expect(stage.visit.shown?.chrome.chosen == .controlling)
     #expect(stage.visit.shown?.takenFor == .files)
-    await eventually { !copies.all.isEmpty }
+    await copies.until { !copies.all.isEmpty }
     #expect(!copies.all.isEmpty)
     stage.visit.disconnect()
   }
