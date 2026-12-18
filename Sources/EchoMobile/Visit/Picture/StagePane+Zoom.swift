@@ -147,7 +147,7 @@ extension StagePane {
     guard moving.moved(want, covered: covered) else {
       return
     }
-    if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading) {
+    if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading, moving: true) {
       moving.asked()
       tell(next())
     }

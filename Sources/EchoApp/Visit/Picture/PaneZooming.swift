@@ -37,27 +37,21 @@ nonisolated struct PaneZooming {
   private(set) var settleHold: SettleHold?
   // The wait after which a held settle starts anyway.
   private var settleCap: Task<Void, Never>?
-  // The zoom the part asked was asked at; nil at Fit, or before anything was asked.
-  private var askedAt: CGFloat?
 
   /// The middle of the display, as shares of it.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
-  /// Asks afresh as ``RegionAsk`` says for what shows at `zoom`, and always as the zoom comes to 100% from another,
-  /// whose pixels the rule's drift would otherwise keep below the other Mac's own.
+  /// Asks afresh as ``RegionAsk`` says for what shows at `zoom`.
   ///
   /// - Parameters:
   ///   - shown: What shows, as shares of the display; nil at Fit.
   ///   - zoom: The zoom.
   ///   - picture: The pixels all of the display takes at that zoom.
+  ///   - moving: Whether the view moves and hasn't come to rest.
   /// - Returns: Whether the ask changed.
   @discardableResult
-  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize) -> Bool {
-    if shown != nil, zoom == 1, askedAt != 1 {
-      ask.forget()
-    }
-    askedAt = shown == nil ? nil : zoom
-    return ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture)
+  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, moving: Bool = false) -> Bool {
+    ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving)
   }
 
   /// Holds the settle under way, until `cap` starts it anyway.
@@ -88,6 +82,5 @@ nonisolated struct PaneZooming {
   /// Forgets what was asked, as for another display: the next ask goes whatever it is.
   mutating func forgetAsk() {
     ask.forget()
-    askedAt = nil
   }
 }

@@ -67,6 +67,23 @@ struct StagePaneZoomTests {
     #expect(asked.width < 4536)
   }
 
+  @Test("a zoom resting at 100% from 90% in the middle asks the Mac for 100%'s pixels, not 90%'s")
+  func actualFromNearAsksOwnPixels() throws {
+    let (pane, told, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: window)
+    // A 2x iPad's room, in the middle of the display.
+    for (zoom, pixels) in [(CGFloat(0.9), CGSize(width: 2722, height: 1768)), (1, CGSize(width: 3024, height: 1964))] {
+      let size = CGSize(width: 2360 / (3024 * zoom), height: 1640 / (1964 * zoom))
+      let middle = CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
+      pane.shows(middle, pixels: pixels, zoom: zoom)
+    }
+    let asked = try #require(told.all.last)
+    let share = asked.region.map { CGFloat(Pointer.share($0.width)) } ?? 1
+    #expect(abs(CGFloat(asked.width) - 3024 * share) <= RegionAsk.rounding)
+  }
+
   @Test("taking control at a zoom changes nothing that shows")
   func controlKeepsTheZoom() {
     let (pane, _, _) = pane()
