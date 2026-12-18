@@ -174,6 +174,15 @@ struct VisitStateLifecycleTests {
     #expect(!state.writesCopy(from: serial))
   }
 
+  @Test("trying again forgets the passing note from before the visit ended")
+  func tryingAgainForgetsNote() {
+    var state = VisitState.open()
+    state.show(note: "The clipboard there can't be read.")
+    state.end(.cantReach(afterDrop: true))
+    _ = state.tryAgain()
+    #expect(state.passingNote == nil)
+  }
+
   @Test("saying the codes differ cuts the visit off from its connection, only while a code is compared")
   func codesDiffer() throws {
     var state = VisitState.open()
