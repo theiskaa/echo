@@ -130,8 +130,8 @@ extension StagePane {
 
   /// The view moves and shows `part` now, or is on its way there, by a drag in the map, fingers, the pointer's push or
   /// glide, or the caret followed, and hasn't come to rest: it is only the part wanted, and the Mac is asked for it
-  /// only where what shows leaves what is drawn, once until the Mac starts it (``MoveAsk``). The rest asks for where
-  /// the view ends (``shows(_:pixels:zoom:heading:)``).
+  /// only where what shows leaves what is drawn, or, moving slowly, what is drawn live, once until the Mac starts it
+  /// (``MoveAsk``). The rest asks for where the view ends (``shows(_:pixels:zoom:heading:)``).
   ///
   /// - Parameters:
   ///   - part: The part, as shares of the display.
@@ -143,11 +143,11 @@ extension StagePane {
   func moves(_ part: CGRect, pixels: CGSize, zoom: CGFloat, heading: CGPoint, live: CGRect? = nil) {
     let want = MoveAsk.Want(shown: part, zoom: zoom, picture: pixels, heading: heading)
     let drawn = pictures == nil ? nil : region.map(Self.share) ?? Self.all
-    let covered = MoveAsk.covers(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
-    guard moving.moved(want, covered: covered) else {
+    let cover = MoveAsk.Cover(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
+    guard moving.moved(want, cover: cover, at: elapsed(), answer: askTime.answer) else {
       return
     }
-    if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading, moving: true) {
+    if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading, moving: true, leaving: true) {
       moving.asked()
       tell(next())
     }

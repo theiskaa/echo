@@ -115,6 +115,7 @@ extension PicturePane {
     guard let told = report.next(viewport) else {
       return false
     }
+    placing.askTime.asked(at: elapsed())
     events.resized(told)
     return true
   }

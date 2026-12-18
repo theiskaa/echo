@@ -123,15 +123,15 @@ extension PicturePane {
   }
 
   // The view moves by hand and shows a part not yet at rest: it is only the part wanted, asked for where what shows
-  // leaves both the pictures drawn now and the last picture of the whole display under them.
+  // leaves both the pictures drawn now and the last picture of the whole display under them, or moving slowly, leaves
+  // the pictures drawn now (``MoveAsk``).
   private func moveAsks() {
     guard let value = zooms.laidOut, let shown = shownPart?.rect else {
       return
     }
     let want = MoveAsk.Want(shown: shown, zoom: value, picture: wholePixels)
-    let whole = placing.stills.cover.whole != nil
-    let covered = MoveAsk.covers(shown, drawn: placing.drawnShare, whole: whole)
-    guard zooms.moving.moved(want, covered: covered),
+    let cover = MoveAsk.Cover(shown, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
+    guard zooms.moving.moved(want, cover: cover, at: elapsed(), answer: placing.askTime.answer),
       zooms.ask(shown: shown, zoom: value, picture: wholePixels, moving: true)
     else {
       return

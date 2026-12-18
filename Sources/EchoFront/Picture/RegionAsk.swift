@@ -70,6 +70,7 @@ package struct RegionAsk: Equatable {
   ///   - picture: The pixels the whole picture takes at that zoom, as the Mac is asked for all of its display.
   ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   ///   - moving: Whether the view moves and hasn't come to rest, so only the rule for a moving view asks.
+  ///   - leaving: Whether what shows is about to leave what is drawn live (``MoveAsk``), so a new part is asked now.
   /// - Returns: Whether the ask changed.
   @discardableResult
   package mutating func ask(
@@ -77,7 +78,8 @@ package struct RegionAsk: Equatable {
     zoom: CGFloat,
     picture: CGSize,
     heading: CGPoint = .zero,
-    moving: Bool = false
+    moving: Bool = false,
+    leaving: Bool = false
   ) -> Bool {
     guard let shown else {
       return set(nil, pixels: picture, zoom: nil)
@@ -94,7 +96,7 @@ package struct RegionAsk: Equatable {
       height: shown.height + top + bottom
     )
     .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-    guard due(shown, margin: margin, zoom: zoom) || !moving && lacks(picture) else {
+    guard leaving || due(shown, margin: margin, zoom: zoom) || !moving && lacks(picture) else {
       return false
     }
     guard wanted.width * wanted.height < Self.whole else {

@@ -47,11 +47,11 @@ nonisolated struct PaneZooming {
   ///   - shown: What shows, as shares of the display; nil at Fit.
   ///   - zoom: The zoom.
   ///   - picture: The pixels all of the display takes at that zoom.
-  ///   - moving: Whether the view moves and hasn't come to rest.
+  ///   - moving: Whether the view moves and hasn't come to rest, about to leave what is drawn live (``MoveAsk``).
   /// - Returns: Whether the ask changed.
   @discardableResult
   mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, moving: Bool = false) -> Bool {
-    ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving)
+    ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving, leaving: moving)
   }
 
   /// Holds the settle under way, until `cap` starts it anyway.

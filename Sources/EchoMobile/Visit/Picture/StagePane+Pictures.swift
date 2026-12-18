@@ -93,11 +93,13 @@ extension StagePane {
       guard let self, placings == placed else {
         return
       }
+      askTime.answered(at: elapsed())
       waitForSharpening(generation, placed: placed)
     } drawn: { [weak self] fades in
       guard let self, placings == placed else {
         return
       }
+      askTime.answered(at: elapsed())
       swapTimer?.cancel()
       stills.firstDrawn(in: metalLayer, fades: fades)
       input.fence.displayShown()

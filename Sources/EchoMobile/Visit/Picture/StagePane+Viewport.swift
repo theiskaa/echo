@@ -174,6 +174,7 @@ extension StagePane {
     Log.stage.notice(
       "Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)\(part, privacy: .public)"
     )
+    askTime.asked(at: elapsed())
     events.resized(viewport)
   }
 }
