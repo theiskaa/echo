@@ -35,9 +35,14 @@ extension PicturePane {
       stopZooming()
       return
     }
+    defer {
+      tellZoom()
+    }
     let motion = way(to: landed, speed: speed)
     settleLink?.invalidate()
     settleLink = nil
+    // Held already for the same ask, as Fit chosen again on its way there, it stays held for the picture on its way.
+    let heldFor = zooms.settleHold
     zooms.dropHold()
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
@@ -52,9 +57,10 @@ extension PicturePane {
     let covered = MoveAsk.covers(opens, drawn: placing.shownShare, whole: placing.stills.cover.whole != nil)
     let asked = zooms.ask.region
     let awaited = placing.awaitedPart
+    let stillHeld = heldFor.flatMap { $0.asked == asked ? $0 : nil }
     // It is held only for a picture on its way, as the ask went now or a generation of the part waits for its first.
     guard holds, target.value(fit: fit) < pinch.laidOut, !covered, let shown = placing.shown, shown.region != asked,
-      told || awaited.map({ $0.region == asked }) == true
+      told || stillHeld != nil || awaited.map({ $0.region == asked }) == true
     else {
       startSettle()
       return
@@ -63,7 +69,7 @@ extension PicturePane {
       pane.goOn()
     }
     let onward = PaneZooming.Onward(target: target, about: pinch.at, middle: middle, mover: mover, chosen: chosen)
-    zooms.hold(SettleHold(asked: asked, placed: awaited), onward: onward, cap: cap)
+    zooms.hold(stillHeld ?? SettleHold(asked: asked, placed: awaited), onward: onward, cap: cap)
     guard let edge = edge(of: pinch, towards: target.value(fit: fit), middle: middle),
       let near = landing(pinch, at: edge, middle: middle)
     else {
@@ -101,6 +107,51 @@ extension PicturePane {
       chosen: onward.chosen,
       holds: false
     )
+  }
+
+  /// What shows changed under a zoom under way, as the room or this Mac's screen did: it shows the same of the display
+  /// at the same zoom in the room as it is now; a pinch goes on from there, and a settle sets off afresh from there,
+  /// at the speed it has, for where it rests as the room stands now, so it never jumps as it comes to rest.
+  func zoomUnderWayMoved() {
+    switch zooms.phase {
+    case .idle:
+      return
+    case .following(let pinch):
+      show(pinch)
+    case .settling(let landed, _, _, let mover):
+      let speed = settleLink == nil ? .zero : zooms.phase.speed(at: CACurrentMediaTime())
+      showAgain()
+      if let onward = zooms.onward {
+        settle(
+          pinch(about: onward.about),
+          to: onward.target,
+          middle: onward.middle,
+          speed: speed,
+          by: onward.mover,
+          chosen: onward.chosen
+        )
+        return
+      }
+      let target = zooms.settlesTo
+      let room = zoomRoom
+      settle(
+        pinch(about: CGPoint(x: room.width / 2, y: room.height / 2)),
+        to: target,
+        middle: target == .fit ? nil : landed.part.middle,
+        speed: speed,
+        by: mover,
+        chosen: zooms.settleChosen
+      )
+    }
+  }
+
+  // A zoom under way shows the same middle of the display at the same zoom, at this Mac's pixels now.
+  private func showAgain() {
+    guard let shown = zooms.shown, let middle = shownPart?.middle, let scroll = scroll(at: shown.value, whole: false)
+    else {
+      return
+    }
+    show(at: shown.value, offset: ShownPart.offset(middle: middle, room: zoomRoom, picture: scroll.size))
   }
 
   /// A settle under way starts moving, or with Reduce Motion is there at once.

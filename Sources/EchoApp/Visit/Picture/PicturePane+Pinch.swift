@@ -49,7 +49,8 @@ extension PicturePane {
     guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
       return
     }
-    if zooms.phase.isIdle, zooms.zoom == target, target == .fit || zooms.laidOut == target.value(fit: fit) {
+    let there = target == .fit ? laysOutFit : zooms.laidOut == target.value(fit: fit)
+    if zooms.phase.isIdle, zooms.zoom == target, there {
       return
     }
     let room = zoomRoom
@@ -196,8 +197,10 @@ extension PicturePane {
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
   }
 
-  // The picture shown at the pinch's zoom, its anchor where it stands.
-  private func show(_ pinch: PicturePinch) {
+  /// The picture shown at the pinch's zoom, its anchor where it stands.
+  ///
+  /// - Parameter pinch: The pinch.
+  func show(_ pinch: PicturePinch) {
     guard let scroll = scroll(at: pinch.shown, whole: false) else {
       return
     }

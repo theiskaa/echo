@@ -387,7 +387,8 @@ final class PicturePane: NSView {
   /// has; before, as a visit opens at the zoom it keeps, with Reduce Motion, or while a pinch holds the zoom, at once.
   func show(scale: ViewerScale) {
     let target: PictureZoom = scale == .fit ? .fit : .zoomed(1)
-    if scale != aimedZoom.scale, !choosingScale {
+    // The person's choice, also of where a zoom to type is on its way, which then stays theirs.
+    if !choosingScale, scale != aimedZoom.scale || typingSettles {
       typing.chose(scale, sizes: typingSizes)
       fitWaits = false
       scaleTurn &+= 1
@@ -399,6 +400,14 @@ final class PicturePane: NSView {
       return
     }
     spring(to: target, about: choosingAbout, by: mover)
+  }
+
+  // Whether a zoom to type, or one back from it, is on its way.
+  private var typingSettles: Bool {
+    guard case .settling(_, _, _, .typing) = zooms.phase else {
+      return false
+    }
+    return true
   }
 
   // Whether Fit or 100% chosen gets there on the settle spring: once a picture of the display is placed, without
@@ -570,10 +579,13 @@ final class PicturePane: NSView {
     releaseReports(.resizing)
   }
 
-  // Zoomed, the picture is sized again when the new screen's scale differs, keeping the middle of what shows.
+  // Zoomed, the picture is sized again when the new screen's scale differs, keeping the middle of what shows; a zoom
+  // under way goes on from the zoom it shows.
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    if !laysOutFit {
+    if !zooms.phase.isIdle {
+      zoomUnderWayMoved()
+    } else if !laysOutFit {
       let before = picture.frame.size
       relayZoom()
       if before != picture.frame.size {

@@ -301,12 +301,14 @@ extension PicturePane {
     }
   }
 
-  /// The visit is told where the zoom stands, if that changed since it was last told.
+  /// The visit is told where the zoom stands, or where a settle under way is going, if that changed since it was last
+  /// told: its controls show the choice a settle makes from the moment it sets off, and nothing the visit does
+  /// meanwhile takes it for the zoom it set off from.
   func tellZoom() {
     guard let fit = fitValue else {
       return
     }
-    let standing = ZoomStanding(zooms.zoom, fit: fit)
+    let standing = ZoomStanding(aimedZoom, fit: fit)
     guard standing != zooms.told else {
       return
     }
@@ -322,7 +324,9 @@ extension PicturePane {
       return
     }
     zooms.room = room
-    if !laysOutFit, zooms.phase.isIdle {
+    if !zooms.phase.isIdle {
+      zoomUnderWayMoved()
+    } else if !laysOutFit {
       relayZoom()
     }
     showMap()

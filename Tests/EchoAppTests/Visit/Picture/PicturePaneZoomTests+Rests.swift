@@ -333,7 +333,7 @@ extension PicturePaneZoomTests {
   }
 
   // A pane opened at the zoom kept for its display, 2x, whose first picture, of a part, shows.
-  private func reopenedShowingCrop(reduceMotion: Bool, width: Int = 8) async throws -> PicturePane {
+  func reopenedShowingCrop(reduceMotion: Bool, width: Int = 8) async throws -> PicturePane {
     kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
     let pane = pane(reduceMotion: reduceMotion)
     let crop = try #require(told.last?.region)
@@ -345,14 +345,14 @@ extension PicturePaneZoomTests {
   }
 
   // The start of all of the display, as last asked.
-  private func wholeStarted(generation: UInt32) throws -> StreamStarted {
+  func wholeStarted(generation: UInt32) throws -> StreamStarted {
     let whole = try #require(told.last)
     #expect(whole.region == nil)
     return StreamStarted(generation: generation, display: display.id, width: whole.width, height: whole.height)
   }
 
   // Draws a picture of `generation` in the pane.
-  private func draw(_ generation: UInt32, on pane: PicturePane, width: Int = 8, qp: UInt8 = 22) throws {
+  func draw(_ generation: UInt32, on pane: PicturePane, width: Int = 8, qp: UInt8 = 22) throws {
     let context = try #require(
       CGContext(
         data: nil,

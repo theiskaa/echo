@@ -5,9 +5,9 @@ import EchoWire
 
 extension PicturePane {
   /// How the pane shows the picture now, as typing reads it at each key: whether the person's input goes to the other
-  /// Mac, Fit or 100%, Zoom to Type, and the display's size.
+  /// Mac, Fit or 100%, where a zoom under way is going, Zoom to Type, and the display's size.
   var typingRoom: PaneTyping.Room {
-    var room = PaneTyping.Room(controlling: input.controlling, scale: scale, zoomsToType: zoomsToType)
+    var room = PaneTyping.Room(controlling: input.controlling, scale: aimedZoom.scale, zoomsToType: zoomsToType)
     if let display, display.pointWidth > 0, display.pointHeight > 0 {
       room.points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     }
