@@ -203,6 +203,9 @@ final class StagePane {
   @ObservationIgnored var moving = MoveAsk()
   // How long the Mac takes to answer what is asked of the display, measured as its first pictures draw.
   @ObservationIgnored var askTime = AskTime()
+  // Whether the pinch under way asks ahead of the fingers' lift, and the wait after which it counts as paused.
+  @ObservationIgnored var pinchAsk = PinchAsk()
+  @ObservationIgnored var pinchPause: Task<Void, Never>?
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
   @ObservationIgnored var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it

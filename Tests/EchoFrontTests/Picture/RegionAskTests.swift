@@ -125,6 +125,17 @@ struct RegionAskTests {
     #expect(abs(ask.pixels.width - part.width * picture.width) < 0.000_1)
   }
 
+  @Test("a picture asked at Fit shows magnified by the zoom's gain past it, and the part asked at a zoom by nothing")
+  func magnifiedPastAsked() {
+    var ask = RegionAsk()
+    let fit = CGSize(width: 1210, height: 786)
+    #expect(ask.magnified(fit) == .zero)
+    ask.ask(shown: nil, zoom: .zero, picture: fit)
+    #expect(abs(ask.magnified(CGSize(width: 1815, height: 1179)) - 1.5) < 0.001)
+    ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3024, height: 1964))
+    #expect(abs(ask.magnified(CGSize(width: 3024, height: 1964)) - 1) < 0.001)
+  }
+
   // What a 2x iPad's room shows of a 14-inch MacBook Pro's display at `zoom`, in its middle.
   private func centred(at zoom: CGFloat) -> CGRect {
     let size = CGSize(width: 2360 / (3024 * zoom), height: 1640 / (1964 * zoom))

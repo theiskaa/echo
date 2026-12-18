@@ -74,8 +74,16 @@ extension PicturePane {
   /// The pixels all of the display takes at the zoom laid out: never more than the display's own, as the other Mac
   /// never sends more.
   var wholePixels: CGSize {
+    wholePixels(at: zooms.laidOut ?? 1)
+  }
+
+  /// The pixels all of the display takes laid out at `value`: never more than the display's own.
+  ///
+  /// - Parameter value: The zoom.
+  /// - Returns: The pixels.
+  func wholePixels(at value: CGFloat) -> CGSize {
     let shape = picture.shape
-    let share = min(zooms.laidOut ?? 1, 1)
+    let share = min(value, 1)
     return CGSize(width: round(shape.width * share), height: round(shape.height * share))
   }
 

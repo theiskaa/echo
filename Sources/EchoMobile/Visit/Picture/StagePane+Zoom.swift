@@ -153,6 +153,43 @@ extension StagePane {
     }
   }
 
+  /// A pinch begins: it may ask ahead once again.
+  func pinchBegins() {
+    pinchAsk = PinchAsk()
+    pinchPause?.cancel()
+    pinchPause = nil
+  }
+
+  /// A step of the pinch under way, which shows `zoom` now: where it moves slowly, or holds still a moment, over a
+  /// picture clearly coarser than it shows, the Mac is asked once for what will show at the zoom it reaches as the
+  /// answer comes, so detail comes before the fingers lift (``PinchAsk``). Where it rests asks afresh as it settles.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom it shows.
+  ///   - ahead: What shows at a zoom the pinch reaches from where it holds, and the pixels all of the display takes
+  ///     there; nil once no pinch is under way.
+  func pinched(to zoom: CGFloat, ahead: @escaping @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
+    pinchAsk.moved(to: zoom, at: elapsed())
+    pinchPause?.cancel()
+    pinchPause = after(PinchAsk.pause) { pane in
+      pane.askAhead(at: zoom, ahead: ahead)
+    }
+    askAhead(at: zoom, ahead: ahead)
+  }
+
+  // Asks for what the pinch under way, at `zoom` now, will show, if it asks now.
+  private func askAhead(at zoom: CGFloat, ahead: @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
+    guard let shown = ahead(zoom),
+      let value = pinchAsk.due(at: elapsed(), magnified: ask.magnified(shown.pixels), answer: askTime.answer),
+      let wanted = ahead(value)
+    else {
+      return
+    }
+    if ask.ask(shown: wanted.part, zoom: value, picture: wanted.pixels, leaving: true) {
+      tell(next())
+    }
+  }
+
   // All of the display, as shares of it.
   private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
 

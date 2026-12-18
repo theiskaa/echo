@@ -128,6 +128,7 @@ extension PicturePane {
     typing.handMoved()
     zooms.phase = .following(pinch(about: point))
     zooms.pinch = PinchReading(at: time)
+    zooms.pinchBegins()
   }
 
   /// A step of the pinch, growing it by `magnification`, at `time`, in seconds.
@@ -145,6 +146,7 @@ extension PicturePane {
     zooms.phase = .following(pinch)
     show(pinch)
     zoomMoved(by: .hand)
+    pinchMoved()
   }
 
   /// The fingers lift at `time`, in seconds: the zoom is carried on by its speed to where it rests, which on a Mac may

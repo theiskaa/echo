@@ -14,6 +14,10 @@ nonisolated struct PaneZooming {
   var phase = ZoomPhase.idle
   /// The pinch under way, as the trackpad's steps tell it.
   var pinch: PinchReading?
+  /// Whether the pinch under way asks ahead of the fingers' lift (``PinchAsk``).
+  private(set) var pinchAsk = PinchAsk()
+  // The wait after which the pinch under way counts as paused.
+  private var pinchPause: Task<Void, Never>?
   /// What the other Mac is asked for of the display.
   private(set) var ask = RegionAsk()
   /// What it is asked for while the view moves and hasn't come to rest.
@@ -52,6 +56,36 @@ nonisolated struct PaneZooming {
   @discardableResult
   mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, moving: Bool = false) -> Bool {
     ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving, leaving: moving)
+  }
+
+  /// A pinch begins: it may ask ahead once again.
+  mutating func pinchBegins() {
+    pinchAsk = PinchAsk()
+    pinchPause?.cancel()
+    pinchPause = nil
+  }
+
+  /// The pinch under way shows `zoom` at `now`, and counts as paused if nothing moves it again before `pause` ends.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom it shows.
+  ///   - now: When.
+  ///   - pause: The wait.
+  mutating func pinchMoved(to zoom: CGFloat, at now: Duration, pause: Task<Void, Never>) {
+    pinchAsk.moved(to: zoom, at: now)
+    pinchPause?.cancel()
+    pinchPause = pause
+  }
+
+  /// The zoom the pinch under way asks for now, if it asks now (``PinchAsk``).
+  ///
+  /// - Parameters:
+  ///   - picture: The pixels all of the display takes at the zoom shown.
+  ///   - now: When.
+  ///   - answer: How long the other Mac takes to answer an ask.
+  /// - Returns: The zoom; nil for none.
+  mutating func pinchAhead(_ picture: CGSize, at now: Duration, answer: Duration) -> CGFloat? {
+    pinchAsk.due(at: now, magnified: ask.magnified(picture), answer: answer)
   }
 
   /// Holds the settle under way, until `cap` starts it anyway.

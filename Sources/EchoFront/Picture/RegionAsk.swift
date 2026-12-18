@@ -120,6 +120,19 @@ package struct RegionAsk: Equatable {
       || picture.height * share.height - pixels.height > Self.rounding
   }
 
+  /// How far past the pixels asked the zoom with the whole picture's `picture` shows the part: its pixels for each
+  /// one asked, the larger across or down; nothing before anything was asked.
+  ///
+  /// - Parameter picture: The pixels the whole picture takes at the zoom shown.
+  /// - Returns: The share.
+  package func magnified(_ picture: CGSize) -> CGFloat {
+    let share = part?.size ?? CGSize(width: 1, height: 1)
+    guard pixels.width > 0, pixels.height > 0 else {
+      return .zero
+    }
+    return max(picture.width * share.width / pixels.width, picture.height * share.height / pixels.height)
+  }
+
   // A side from `from` to `to`, as shares of the display, stood on whole pixels of `length` and widened to an even
   // number of them, as the encoder takes it, within the display.
   private static func whole(from: CGFloat, to: CGFloat, of length: CGFloat) -> (from: CGFloat, to: CGFloat) {

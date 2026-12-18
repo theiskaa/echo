@@ -442,6 +442,7 @@
       cancelPicturePan()
       zooming = .following(pinch)
       placeLayer()
+      pane?.pinchBegins()
       tick = ZoomTick()
       zoomMark = Log.signposter.beginInterval("Zoom")
       zoomFrames.start(in: window?.windowScene)
@@ -469,6 +470,32 @@
         zoomMoves(true)
       }
       show(pinch)
+      pane.pinched(to: shown) { [weak self] value in
+        self?.ahead(at: value)
+      }
+    }
+
+    // What shows where the pinch under way reaches `value` from where it holds, past Fit and short of the most, and the
+    // pixels all of the display takes there; nil once no pinch is under way, or at Fit.
+    private func ahead(at value: CGFloat) -> (part: CGRect, pixels: CGSize)? {
+      guard case .following(let pinch) = zooming, let fit = pane?.fit else {
+        return nil
+      }
+      let target = min(value, PictureZoom.top(fit: fit))
+      guard target > fit else {
+        return nil
+      }
+      let (stands, laid) = laidOut(at: .zoomed(target), target: target)
+      let landed = ZoomLanding(
+        pinch,
+        at: target,
+        stands: stands,
+        scroll: laid.scroll,
+        picture: canvas.bounds.size,
+        coverTop: coverTop,
+        middle: nil
+      )
+      return (landed.part.rect, laid.viewport)
     }
 
     // A zoom went past Fit: the scroll view, which cuts the picture to what shows, stands in the whole room at once, as
