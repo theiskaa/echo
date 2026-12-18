@@ -5,11 +5,11 @@ import SwiftUI
 struct PaletteMenuItem: View {
   /// "Actions"; nil for nothing.
   let title: String?
-  let send: (MobileEvent) -> Void
+  let open: () -> Void
 
   var body: some View {
     if let title {
-      Button(title, systemImage: KeyRowSymbols.palette) { send(.openPalette(typing: false)) }
+      Button(title, systemImage: KeyRowSymbols.palette, action: open)
       Divider()
     }
   }
@@ -18,7 +18,7 @@ struct PaletteMenuItem: View {
 #if DEBUG
   #Preview("First in a menu") {
     Menu("View") {
-      PaletteMenuItem(title: PreviewStates.palette.title) { _ in }
+      PaletteMenuItem(title: PreviewStates.palette.title) {}
       Button("Show Stats") {}
     }
     .padding()
