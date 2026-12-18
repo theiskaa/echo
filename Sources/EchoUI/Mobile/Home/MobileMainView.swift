@@ -321,9 +321,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
   // may control, the watching bar in the row's place, which Take Control turns into the row; where the trackpad under
   // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. While they
-  // control with the row away, as with a hardware keyboard or Never, the place stands empty (``KeySlotRule``). It is
-  // the row's height whatever stands in it, as the bar's is, so the picture's room is the same for all three. Beside
-  // the rail the row comes and goes with Echo's keyboard, on its curve.
+  // control with the row away, as with a hardware keyboard or Never, or watch with no Take Control at hand, the place
+  // stands empty (``KeySlotRule``). It is the row's height whatever stands in it, as the bar's is, so the picture's
+  // room is the same for all three. Beside the rail the row comes and goes with Echo's keyboard, on its curve.
   @ViewBuilder private var keyRow: some View {
     if slot.stands {
       KeyRowSlot(
@@ -446,13 +446,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // Where Take Control, the keys row and the strip stand at the picture's foot (``KeySlotRule``): the row beside the
-  // rail only while Echo's keyboard brings it to the foot, the place alike watching and controlling a Mac the person
-  // may control, and Take Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
+  // rail only while Echo's keyboard brings it to the foot, the place under the bar whatever stands in it, and Take
+  // Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
   private var slot: KeySlot {
     KeySlotRule.slot(
       keys: keys != nil,
       watching: state.picture?.watching != nil,
-      controlling: state.picture?.chrome.chosen == .controlling,
       underBar: stand == nil,
       keyboardUp: keyboardRoom > .zero,
       deck: deckStands

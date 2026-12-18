@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Where the picture's card stands in the room it is given, and where the trackpad stands under it, before what the
 /// person watching or controlling makes of the pad (``DeckRule/drawn(_:picture:in:takes:)``). Zoomed past Fit with
-/// the pad kept, the room is split as ``PadRoom`` says. Otherwise the picture stands where ``PictureRoom`` fits it, at
-/// the room's top where it stands there, else with the keys row as one block in the room's middle; beside the rail,
-/// once a zoom rests past Fit, across the whole room, which runs to the screen's edge then; and the pad where
-/// ``DeckRule`` stands it under the picture risen clear of a keyboard. Pure.
+/// the pad kept, the room is split as ``PadRoom`` says. Past Fit with no pad, the picture has the whole room, the keys
+/// row over its foot, where the stage stands it as fingers zoom, so letting go moves nothing; beside the rail, once a
+/// zoom rests past Fit, the whole room runs to the screen's edge. At Fit the picture stands where ``PictureRoom`` fits
+/// it, at the room's top where it stands there, else with the keys row as one block in the room's middle; and the pad
+/// where ``DeckRule`` stands it under the picture risen clear of a keyboard. Pure.
 public struct CardSplit: Equatable, Sendable {
   /// The picture's frame in the card's room, before it rises clear of a keyboard.
   public var picture: CGRect
@@ -48,9 +49,9 @@ public struct CardSplit: Equatable, Sendable {
     return CardSplit(picture: frame, pad: DeckRule.frame(in: size, picture: lifted, cover: room.cover))
   }
 
-  // Where the picture stands in a card's room at `size`: across the whole room beside the rail once a zoom rests past
-  // Fit; at its top where a deck stands under it, a keyboard leaves no room or the rail stands beside it; else with the
-  // keys row as one block in the room's middle.
+  // Where the picture stands in a card's room at `size`: across the whole room past Fit, and beside the rail once a
+  // zoom rests past Fit; at its top where a deck stands under it, a keyboard leaves no room or the rail stands beside
+  // it; else with the keys row as one block in the room's middle.
   private static func fitted(
     _ size: CGSize,
     room: PictureRoom,
@@ -58,7 +59,7 @@ public struct CardSplit: Equatable, Sendable {
     besideRail: Bool,
     state: MobilePictureState?
   ) -> CGRect {
-    guard !(besideRail && state?.restsZoomed == true) else {
+    guard fits, !(besideRail && state?.restsZoomed == true) else {
       return CGRect(origin: .zero, size: size)
     }
     let display = state?.shape ?? .zero

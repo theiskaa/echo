@@ -47,7 +47,6 @@ struct OneTakeControlTests {
         let slot = KeySlotRule.slot(
           keys: false,
           watching: true,
-          controlling: false,
           underBar: true,
           keyboardUp: false,
           deck: takes
