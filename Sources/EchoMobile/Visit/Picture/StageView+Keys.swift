@@ -60,5 +60,19 @@
         }
       }
     }
+
+    /// ⌘+ while watching zooms in a step, beside the menu's ⌘=; while controlling it is the Mac's.
+    override var keyCommands: [UIKeyCommand]? {
+      guard pane?.input.controlling == false else {
+        return nil
+      }
+      let zoomIn = UIKeyCommand(input: "+", modifierFlags: .command, action: #selector(zoomInPressed))
+      zoomIn.wantsPriorityOverSystemBehavior = true
+      return [zoomIn]
+    }
+
+    @objc private func zoomInPressed() {
+      pane?.step(in: true)
+    }
   }
 #endif
