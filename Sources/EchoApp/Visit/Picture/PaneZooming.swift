@@ -25,6 +25,9 @@ nonisolated struct PaneZooming {
   var zoom = PictureZoom.fit
   /// The size the picture is laid out at past Fit; nil while it is laid out at Fit.
   var laidOut: CGFloat?
+  /// How the picture shows while a pinch or a settle moves it as a transform of it as laid out: its zoom, the top left
+  /// of what shows, in its points at that zoom, and its size in points; nil while it shows as laid out.
+  var shown: (value: CGFloat, offset: CGPoint, size: CGSize)?
   /// A pinch or a settle under way.
   var phase = ZoomPhase.idle
   /// The pinch under way, as the trackpad's steps tell it.

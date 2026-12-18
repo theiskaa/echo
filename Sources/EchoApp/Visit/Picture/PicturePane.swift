@@ -286,6 +286,7 @@ final class PicturePane: NSView {
     placing.startOver()
     zooms.moving = MoveAsk()
     hintTimer?.cancel()
+    hintTimer = nil
     hint.hide()
     map.hide()
     if typingDisplayChanged() {

@@ -72,7 +72,7 @@ extension PicturePane {
   func pinch(about point: CGPoint) -> PicturePinch {
     let value = shownValue ?? 1
     let offset = scrolledTo
-    let size = picture.frame.size
+    let size = shownSize
     let anchor = CGPoint(
       x: size.width > 0 ? (point.x + offset.x) / size.width : PaneZooming.centre.x,
       y: size.height > 0 ? (point.y + offset.y) / size.height : PaneZooming.centre.y
@@ -196,15 +196,15 @@ extension PicturePane {
     settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
   }
 
-  // The picture laid out at the pinch's zoom, its anchor where it stands.
+  // The picture shown at the pinch's zoom, its anchor where it stands.
   private func show(_ pinch: PicturePinch) {
-    guard let scroll = scroll(at: pinch.shown) else {
+    guard let scroll = scroll(at: pinch.shown, whole: false) else {
       return
     }
     let offset = CGPoint(
       x: pinch.anchor.x * scroll.size.width - pinch.at.x,
       y: pinch.anchor.y * scroll.size.height - pinch.at.y
     )
-    place(at: pinch.shown, offset: offset)
+    show(at: pinch.shown, offset: offset)
   }
 }

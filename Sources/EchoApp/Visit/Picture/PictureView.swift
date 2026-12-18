@@ -11,6 +11,9 @@ import QuartzCore
 /// picture for a viewer that controls; otherwise it is the arrow.
 final class PictureView: NSView {
   let metalLayer = CAMetalLayer()
+  /// What the view shows of the picture: the layer and the stills under it, which a zoom under way moves whole as a
+  /// transform of them as laid out.
+  let canvas = CALayer()
   /// Where the visit's input goes, while a visit shows.
   var input: VisitInput?
   /// Receives each key the view takes, and whether it is the ⌘V that pastes: this Mac's own repeats never come.
@@ -73,10 +76,29 @@ final class PictureView: NSView {
   /// Whether the picture is at 100%, larger than its scroll view: near an edge while controlling, it moves.
   var isScrolling = false {
     didSet {
+      guard isScrolling != oldValue else {
+        return
+      }
       if !isScrolling {
         glide.stop()
       }
       needsLayout = true
+    }
+  }
+  /// How a zoom under way shows what the view holds, from where it is laid out and scrolled: the identity while none
+  /// moves it. Input maps through it, so a click lands where the picture shows; the picture doesn't glide meanwhile.
+  var shown = CGAffineTransform.identity {
+    didSet {
+      guard shown != oldValue else {
+        return
+      }
+      if !shown.isIdentity {
+        glide.stop()
+      }
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      canvas.setAffineTransform(shown)
+      CATransaction.commit()
     }
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
@@ -95,11 +117,16 @@ final class PictureView: NSView {
     InputMapping.picture(of: shape, in: bounds)
   }
 
+  // What of the picture can be seen, in the view as laid out.
+  private var seen: CGRect {
+    area.intersection(visibleRect.applying(shown.inverted()))
+  }
+
   // At 100% while controlling, the picture glides with the pointer near the visible part's edge, and the pointer's
   // place on the picture follows the glide.
   private lazy var glide = PictureGlide(view: self) { [weak self] in
     guard let self else { return false }
-    return isScrolling && isTakingInput
+    return isScrolling && isTakingInput && shown.isIdentity
   } moved: { [weak self] in
     self?.onHandMove()
     self?.sendPointer(at: $0)
@@ -136,7 +163,10 @@ final class PictureView: NSView {
     // drawn, rather than stretching.
     metalLayer.contentsGravity = .resizeAspect
     wantsLayer = true
-    layer?.addSublayer(metalLayer)
+    // Laid out from the view's own origin, so a transform of it is one of the view's points.
+    canvas.anchorPoint = .zero
+    canvas.addSublayer(metalLayer)
+    layer?.addSublayer(canvas)
     let promised = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
     registerForDraggedTypes([.fileURL] + promised)
   }
@@ -167,8 +197,7 @@ final class PictureView: NSView {
     guard let window = hostWindow() else {
       return nil
     }
-    let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-    let seen = area.intersection(visibleRect)
+    let point = onPicture(window.mouseLocationOutsideOfEventStream)
     guard seen.contains(point) else {
       return nil
     }
@@ -201,7 +230,32 @@ final class PictureView: NSView {
 
   override func layout() {
     super.layout()
-    placeLayer()
+    standCanvas()
+  }
+
+  // Sized again as a zoom lays the view out where it rests, what it holds stands at once in the same transaction as
+  // the transform that showed it goes, so no refresh shows the one without the other.
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    standCanvas()
+  }
+
+  /// Rounds the picture's corners by `radius`, clipping it there, or neither for none: the view's own while the
+  /// picture shows as laid out; while a zoom shows it at another size, what the view holds, by `radius` at the size it
+  /// shows, as it may show past the view's own edge.
+  ///
+  /// - Parameters:
+  ///   - radius: The radius, in points as it shows; nil for no corners and no clipping.
+  ///   - scale: How much larger than laid out the picture shows.
+  func roundCorners(_ radius: CGFloat?, scale: CGFloat) {
+    let moving = !shown.isIdentity
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer?.cornerRadius = moving ? .zero : radius ?? .zero
+    layer?.masksToBounds = !moving && radius != nil
+    canvas.cornerRadius = moving && scale > 0 ? (radius ?? .zero) / scale : .zero
+    canvas.masksToBounds = moving && radius != nil
+    CATransaction.commit()
   }
 
   override func viewDidChangeBackingProperties() {
@@ -225,6 +279,15 @@ final class PictureView: NSView {
     let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
     let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
     return scale.points(pixels)
+  }
+
+  // What the view holds stands over all of it, and the layer in it over the part the pictures show.
+  private func standCanvas() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    canvas.bounds = bounds
+    CATransaction.commit()
+    placeLayer()
   }
 
   // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,
@@ -274,7 +337,7 @@ final class PictureView: NSView {
   }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-    let point = convert(sender.draggingLocation, from: nil)
+    let point = onPicture(sender.draggingLocation)
     guard sender.draggingSource == nil, area.contains(point), events.dragging(true) else {
       return false
     }
@@ -288,7 +351,7 @@ final class PictureView: NSView {
     guard sender.draggingSource == nil else {
       return []
     }
-    return events.dragging(area.contains(convert(sender.draggingLocation, from: nil))) ? .copy : []
+    return events.dragging(area.contains(onPicture(sender.draggingLocation))) ? .copy : []
   }
 
   override func mouseExited(with event: NSEvent) {
@@ -309,8 +372,7 @@ final class PictureView: NSView {
   override func mouseDragged(with event: NSEvent) {
     move(event)
     if isTakingInput {
-      let point = convert(event.locationInWindow, from: nil)
-      drag.moved(event, at: point, picture: area.intersection(visibleRect), in: self)
+      drag.moved(event, at: onPicture(event.locationInWindow), picture: seen, in: self)
     }
   }
 
@@ -327,7 +389,7 @@ final class PictureView: NSView {
       events.watchingInput()
       return
     }
-    drag.pressed(onPicture: area.contains(convert(event.locationInWindow, from: nil)))
+    drag.pressed(onPicture: area.contains(onPicture(event.locationInWindow)))
     click(event, down: true)
   }
 
@@ -385,7 +447,7 @@ final class PictureView: NSView {
     // Where the wheel is goes first, as a gesture begins and with each step of a mouse's wheel: the other Mac scrolls
     // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
     if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
-      sendPointer(at: convert(event.locationInWindow, from: nil))
+      sendPointer(at: onPicture(event.locationInWindow))
     }
     if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
       onScrollThere()
@@ -468,11 +530,16 @@ final class PictureView: NSView {
   }
 
   private func move(_ event: NSEvent) {
-    let point = convert(event.locationInWindow, from: nil)
-    if isScrolling, isTakingInput {
-      glide.follow(point, inWindow: event.locationInWindow)
+    if isScrolling, isTakingInput, shown.isIdentity {
+      glide.follow(convert(event.locationInWindow, from: nil), inWindow: event.locationInWindow)
     }
-    sendPointer(at: point)
+    sendPointer(at: onPicture(event.locationInWindow))
+  }
+
+  // Where a point in the window is on the picture as laid out, through the transform a zoom under way shows it by.
+  private func onPicture(_ point: NSPoint) -> CGPoint {
+    convert(point, from: nil)
+      .applying(shown.inverted())
   }
 
   // This Mac's pointer takes the shape shown, while it is over the part of the picture that can be seen, in the key
@@ -481,9 +548,7 @@ final class PictureView: NSView {
     guard let window = hostWindow(), window.isKeyWindow else {
       return
     }
-    let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-    let seen = area.intersection(visibleRect)
-    if seen.contains(point) {
+    if seen.contains(onPicture(window.mouseLocationOutsideOfEventStream)) {
       shownPointer.cursor.set()
     }
   }
@@ -495,7 +560,7 @@ final class PictureView: NSView {
   }
 
   private func click(_ event: NSEvent, down: Bool) {
-    let point = convert(event.locationInWindow, from: nil)
+    let point = onPicture(event.locationInWindow)
     // A press on the bars around a letterboxed picture isn't the other Mac's; its release always goes, in case.
     guard !down || area.contains(point) else {
       return
@@ -560,8 +625,7 @@ final class PictureView: NSView {
     else {
       return nil
     }
-    let inView = convert(hostWindow.convertPoint(fromScreen: point), from: nil)
-    let seen = area.intersection(visibleRect)
+    let inView = onPicture(hostWindow.convertPoint(fromScreen: point))
     return seen.contains(inView) ? InputMapping.position(inView, in: area) : nil
   }
 

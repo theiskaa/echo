@@ -17,17 +17,20 @@ extension PicturePane {
     return picture.scale.points(NSSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight)))
   }
 
-  /// At Fit, and while a zoom leaves it no larger than what shows, the picture is rounded itself, on the card's ground;
-  /// larger, the scroll view it moves in is, on black. While the stage takes the screen, both stand on black.
+  /// At Fit, and while a zoom shows it no larger than what shows, the picture is rounded itself, on the card's
+  /// ground; larger, the scroll view it moves in is, on black. While the stage takes the screen, both stand on black.
   func roundCorners() {
     let room = zoomRoom
-    let size = picture.frame.size
-    let fits = laysOutFit || (size.width <= room.width && size.height <= room.height)
-    picture.layer?.cornerRadius = fits ? corner : .zero
-    picture.layer?.masksToBounds = fits
+    let size = shownSize
+    let fits = (zooms.shown == nil && laysOutFit) || (size.width <= room.width && size.height <= room.height)
+    let laidOut = picture.frame.width
+    picture.roundCorners(fits ? corner : nil, scale: laidOut > 0 ? size.width / laidOut : 1)
     scroller.layer?.cornerRadius = fits ? .zero : corner
     scroller.layer?.masksToBounds = !fits
-    scroller.drawsBackground = takesScreen || !fits
+    let ground = takesScreen || !fits
+    if scroller.drawsBackground != ground {
+      scroller.drawsBackground = ground
+    }
     scroller.backgroundColor = .black
   }
 
@@ -40,9 +43,15 @@ extension PicturePane {
     return PictureFit.frame(display: picture.shape, in: zoomRoom).width / actualSize.width
   }
 
-  /// The zoom that shows now, in this Mac's pixels for each of the other Mac's: as laid out past Fit, else Fit.
+  /// The zoom that shows now, in this Mac's pixels for each of the other Mac's: as a zoom under way shows it, else as
+  /// laid out past Fit, else Fit.
   var shownValue: CGFloat? {
-    zooms.laidOut ?? fitValue
+    zooms.shown?.value ?? zooms.laidOut ?? fitValue
+  }
+
+  /// The picture's size as it shows now, in points: as a zoom under way shows it, else as laid out.
+  var shownSize: CGSize {
+    zooms.shown?.size ?? picture.frame.size
   }
 
   /// The zoom the picture is on its way to: where a settle under way comes to rest, else what shows.
@@ -65,19 +74,23 @@ extension PicturePane {
     return zooms.zoom
   }
 
-  /// Where the scroll view is scrolled to: the top left of what shows, in the picture's points from its own top left,
-  /// less than zero where the picture stands in from the room's edge.
+  /// Where the scroll view is scrolled to, or seems to be while a zoom under way shows the picture: the top left of
+  /// what shows, in the picture's points from its own top left, less than zero where the picture stands in from the
+  /// room's edge.
   var scrolledTo: CGPoint {
+    if let shown = zooms.shown {
+      return shown.offset
+    }
     let shown = scroller.contentView.bounds
     return CGPoint(x: shown.minX, y: picture.frame.height - shown.maxY)
   }
 
-  /// What of the display shows while the picture is laid out past Fit; nil at Fit.
+  /// What of the display shows while the picture shows past Fit, or a zoom under way shows it; nil at Fit.
   var shownPart: ShownPart? {
-    guard !laysOutFit else {
+    guard !laysOutFit || zooms.shown != nil else {
       return nil
     }
-    return ShownPart(offset: scrolledTo, room: zoomRoom, picture: picture.frame.size)
+    return ShownPart(offset: scrolledTo, room: zoomRoom, picture: shownSize)
   }
 
   /// The pixels all of the display takes at the zoom laid out: never more than the display's own, as the other Mac
@@ -88,18 +101,20 @@ extension PicturePane {
     return CGSize(width: round(shape.width * share), height: round(shape.height * share))
   }
 
-  /// How the picture scrolls laid out at `value` in the room: its size on whole pixels, and the room either side while
-  /// it is smaller than what shows, which keeps it in the middle.
+  /// How the picture scrolls laid out at `value` in the room: its size on whole pixels, or as it is while a zoom under
+  /// way shows it, and the room either side while it is smaller than what shows, which keeps it in the middle.
   ///
-  /// - Parameter value: The zoom.
+  /// - Parameters:
+  ///   - value: The zoom.
+  ///   - whole: Whether its size is on whole pixels, as laid out.
   /// - Returns: The scroll; nil before a display shows.
-  func scroll(at value: CGFloat) -> PictureScroll? {
+  func scroll(at value: CGFloat, whole: Bool = true) -> PictureScroll? {
     guard let actualSize else {
       return nil
     }
     let scale = picture.scale
     let pixels = scale.pixels(NSSize(width: actualSize.width * value, height: actualSize.height * value))
-    let size = scale.points(NSSize(width: round(pixels.width), height: round(pixels.height)))
+    let size = scale.points(whole ? NSSize(width: round(pixels.width), height: round(pixels.height)) : pixels)
     let room = zoomRoom
     let margin = CGSize(
       width: max(.zero, (room.width - size.width) / 2),
@@ -108,8 +123,8 @@ extension PicturePane {
     return PictureScroll(size: size, margin: margin)
   }
 
-  /// Lays the picture out at `value`, scrolled as near `offset` as it lets: what follows the picture, its corners,
-  /// stills, map and hint, follows it.
+  /// Lays the picture out at `value`, scrolled as near `offset` as it lets, on whole pixels: what follows the picture,
+  /// its corners, stills, map and hint, follows it, and a zoom showing it otherwise ends.
   ///
   /// - Parameters:
   ///   - value: The zoom.
@@ -119,16 +134,49 @@ extension PicturePane {
       return
     }
     let opens = laysOutFit
+    showAsLaidOut()
     zooms.laidOut = value
     picture.isScrolling = true
     picture.frame = NSRect(origin: .zero, size: scroll.size)
-    scrollPicture(to: scroll.offset(offset, room: zoomRoom))
+    let factor = picture.scale.factor
+    let shown = scroll.offset(offset, room: zoomRoom)
+    scrollPicture(to: CGPoint(x: round(shown.x * factor) / factor, y: round(shown.y * factor) / factor))
     if opens {
       needsLayout = true
     }
     roundCorners()
     placeStills()
     showMap()
+  }
+
+  /// Shows the picture at `value`, scrolled as near `offset` as it lets, as a pinch or a settle moves it: as a
+  /// transform of it as laid out, so nothing is laid out, scrolled or drawn afresh, nor rounded to whole pixels, until
+  /// it rests; its corners follow it.
+  ///
+  /// - Parameters:
+  ///   - value: The zoom.
+  ///   - offset: The top left of what shows, in the picture's points at that zoom.
+  func show(at value: CGFloat, offset: CGPoint) {
+    guard let scroll = scroll(at: value, whole: false) else {
+      return
+    }
+    let room = zoomRoom
+    let shown = scroll.offset(offset, room: room)
+    zooms.shown = (value, shown, scroll.size)
+    picture.shown = ZoomTransform.transform(
+      laidOut: picture.frame.size,
+      scrolled: scroller.contentView.bounds.origin,
+      room: room,
+      size: scroll.size,
+      offset: shown
+    )
+    roundCorners()
+  }
+
+  /// The picture shows as laid out again, as a zoom that showed it otherwise ends.
+  func showAsLaidOut() {
+    zooms.shown = nil
+    picture.shown = .identity
   }
 
   /// Scrolls so `offset` is the top left of what shows.
@@ -207,17 +255,21 @@ extension PicturePane {
     stopZooming()
     zooms = PaneZooming()
     hintTimer?.cancel()
+    hintTimer = nil
     hint.hide()
     map.hide()
   }
 
-  /// Stops any pinch or settle under way where it shows.
+  /// Stops any pinch or settle under way where it shows, laid out there.
   func stopZooming() {
     settleLink?.invalidate()
     settleLink = nil
     zooms.dropHold()
     zooms.phase = .idle
     zooms.pinch = nil
+    if let shown = zooms.shown {
+      place(at: shown.value, offset: shown.offset)
+    }
   }
 
   /// Another display shows: what was asked of the one before goes, and its map with it until the new display's zoom

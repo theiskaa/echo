@@ -8,6 +8,8 @@ final class PaneZoomHint: NSView {
   private let figure = NSTextField(labelWithString: "")
   // Whether it shows, or is on its way in.
   private(set) var shows = false
+  // The room it was last placed in.
+  private var placedIn: CGRect?
 
   /// The zoom in words, as it says it.
   var words: String {
@@ -43,6 +45,11 @@ final class PaneZoomHint: NSView {
   ///   - room: What shows of the picture, in the superview, counted from its foot.
   ///   - reduceMotion: Whether the person asked for less motion.
   func show(_ words: String, in room: CGRect, reduceMotion: Bool) {
+    // Each step of a zoom says it again: the same words in the same room are measured and placed once.
+    guard !shows || figure.stringValue != words || placedIn != room else {
+      return
+    }
+    placedIn = room
     if figure.stringValue != words {
       figure.stringValue = words
     }

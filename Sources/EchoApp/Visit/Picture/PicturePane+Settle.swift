@@ -138,7 +138,7 @@ extension PicturePane {
       arrive(at: landed, by: mover)
       return
     }
-    place(at: zooms.settlesFrom * step.scale, offset: step.offset)
+    show(at: zooms.settlesFrom * step.scale, offset: step.offset)
     zoomMoved(by: mover)
   }
 
@@ -154,7 +154,7 @@ extension PicturePane {
       at: value,
       stands: (CGRect(origin: .zero, size: room), room),
       scroll: scroll,
-      picture: picture.frame.size,
+      picture: shownSize,
       coverTop: .zero,
       middle: middle
     )
@@ -220,7 +220,7 @@ extension PicturePane {
   // of where they rest, as a pinch let go where it stood, so it rests at once rather than stepping a spring that
   // moves nothing.
   private func rests(_ motion: ZoomSettle) -> Bool {
-    let size = picture.frame.size
+    let size = shownSize
     let pixel = 1 / picture.scale.factor
     let grows = abs(motion.toScale - motion.fromScale) * max(size.width, size.height)
     let moves = max(abs(motion.toOffset.x - motion.fromOffset.x), abs(motion.toOffset.y - motion.fromOffset.y))
@@ -237,6 +237,8 @@ extension PicturePane {
     // settle set out for, which then rests at Fit.
     let target = fitValue.map { PictureZoom(zooms.settlesTo.value(fit: $0), fit: $0) } ?? zooms.settlesTo
     let before = zooms.zoom
+    // Laid out once, where it rests, from as it was laid out before.
+    showAsLaidOut()
     stopZooming()
     if target == .fit {
       zooms.zoom = .fit

@@ -57,19 +57,21 @@ extension PicturePane {
   /// pixels but never more than the display's own; nothing while a pinch or a settle moves it, but what a settle held
   /// for its picture asked, again.
   func reportViewport() {
-    if laysOutFit {
+    if zoomHoldsViewport {
+      guard zooms.settleHold != nil else {
+        return
+      }
+    } else if laysOutFit {
       zooms.ask(shown: nil, zoom: .zero, picture: picture.pixels)
-    } else if !zoomHoldsViewport, let value = zooms.laidOut {
+    } else if let value = zooms.laidOut {
       zooms.ask(shown: shownPart?.rect, zoom: value, picture: wholePixels)
-    } else if zooms.settleHold == nil {
-      return
     }
     tellAsked()
   }
 
   /// Whether a pinch or a settle moves the zoom, so the viewport waits to be told until it rests.
   var zoomHoldsViewport: Bool {
-    !laysOutFit && !zooms.phase.isIdle
+    !zooms.phase.isIdle && (!laysOutFit || zooms.shown != nil)
   }
 
   /// Tells the other Mac what is asked of the display shown now, if it is to be told now.

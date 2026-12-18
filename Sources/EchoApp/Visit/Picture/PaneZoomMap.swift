@@ -17,6 +17,8 @@ final class PaneZoomMap: NSView {
   private let part = CALayer()
   // Whether it shows, or is on its way in.
   private(set) var shows = false
+  // The part of the display it shows, as last drawn.
+  private var shown: CGRect?
   // Whether the press on it has moved, so it is a drag rather than a click.
   private var moved = false
   /// Creates the map, hidden.
@@ -47,6 +49,11 @@ final class PaneZoomMap: NSView {
   ///   - frame: Where the map stands, in its superview.
   ///   - reduceMotion: Whether the person asked for less motion.
   func show(_ shown: CGRect, frame: CGRect, reduceMotion: Bool) {
+    // Each step of a zoom shows it again: the same part in the same place is drawn once.
+    guard !shows || self.shown != shown || self.frame != frame else {
+      return
+    }
+    self.shown = shown
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     self.frame = frame

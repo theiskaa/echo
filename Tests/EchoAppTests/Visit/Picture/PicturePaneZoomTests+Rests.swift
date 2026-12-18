@@ -24,7 +24,7 @@ extension PicturePaneZoomTests {
   // The display under `point` of what shows, as shares of it.
   func share(under point: CGPoint, in pane: PicturePane) -> CGPoint {
     let offset = pane.scrolledTo
-    let size = pane.picture.frame.size
+    let size = pane.shownSize
     return CGPoint(x: (point.x + offset.x) / size.width, y: (point.y + offset.y) / size.height)
   }
 
@@ -48,7 +48,7 @@ extension PicturePaneZoomTests {
     defer { pane.end() }
     pane.beginPinch(at: CGPoint(x: 400, y: 300), time: 0)
     pane.movePinch(0.3, time: 0.1)
-    let shown = try #require(pane.zooms.laidOut)
+    let shown = try #require(pane.shownValue)
     pane.endPinch(time: 1)
     #expect(pane.settleLink == nil)
     #expect(pane.zooms.phase.isIdle)
@@ -103,7 +103,7 @@ extension PicturePaneZoomTests {
     pane.show(scale: .actual)
     pane.zoom(to: .zoomed(0.9), about: nil)
     pane.stepSettle(at: 0.05, after: 0.04)
-    let between = try #require(pane.zooms.laidOut)
+    let between = try #require(pane.shownValue)
     #expect(between < 1)
     pane.show(scale: .actual)
     #expect(pane.zooms.laidOut == 1)

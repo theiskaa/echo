@@ -18,20 +18,29 @@ extension PicturePane {
     }
     let room = scroller.frame
     hint.show(ViewerWords.zoomHint(value, fit: fit), in: room, reduceMotion: reduceMotion())
-    hintTimer?.cancel()
-    guard let wait = zooms.hint.goes(after: now) else {
-      return
+    if hintTimer == nil, let wait = zooms.hint.goes(after: now) {
+      hintTimer = hintGoes(after: wait)
     }
-    hintTimer = after(wait) { pane in
-      pane.zooms.hint.went()
-      pane.hint.hide()
+  }
+
+  // The one wait for the hint to go, however often the zoom moves meanwhile: once it is up, the hint goes, or, moved
+  // since, it waits on for what is left.
+  private func hintGoes(after wait: Duration) -> Task<Void, Never> {
+    after(wait) { pane in
+      pane.hintTimer = nil
+      if let left = pane.zooms.hint.goes(after: pane.elapsed()) {
+        pane.hintTimer = pane.hintGoes(after: left)
+      } else {
+        pane.zooms.hint.went()
+        pane.hint.hide()
+      }
     }
   }
 
   /// The map stands in the top trailing corner below the speaker while the picture shows past Fit, with the part that
   /// shows; it goes at Fit.
   func showMap() {
-    let zoomed = (zooms.laidOut ?? .zero) > (fitValue ?? .infinity)
+    let zoomed = (zooms.shown?.value ?? zooms.laidOut ?? .zero) > (fitValue ?? .infinity)
     let shows = ZoomMap.shows(zoomed: zoomed, typing: false)
     defer {
       dropStats(shows)

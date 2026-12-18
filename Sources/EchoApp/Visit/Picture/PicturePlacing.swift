@@ -48,9 +48,7 @@ final class PicturePlacing {
     self.picture = picture
     self.clock = clock
     self.reduceMotion = reduceMotion
-    if let canvas = picture.layer {
-      stills.lie(in: canvas)
-    }
+    stills.lie(in: picture.canvas)
   }
 
   /// Whether the window is left out of the picture this Mac shares for the visit shown, so the picture may show.
@@ -178,7 +176,8 @@ final class PicturePlacing {
     place()
     placings &+= 1
     startAwaited = nil
-    let spans = picture.scale.pixels(picture.frame(of: part?.region).size).width
+    // As it shows, a zoom under way showing the view at another size.
+    let spans = picture.scale.pixels(picture.frame(of: part?.region).size).width * picture.shown.a
     let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
     awaitPictures(of: started.generation, showing: started.region, overSharp: overSharp)
     return true
