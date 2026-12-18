@@ -25,7 +25,7 @@ struct PadTexturedFace: View {
         PadFaceLayout.shape
           .strokeBorder(
             contrast == .increased ? Colors.padBorderStrong : Colors.padBorder,
-            lineWidth: PadFaceLayout.border
+            lineWidth: PadFaceLayout.border(at: displayScale)
           )
       }
       .task(id: Made(texture: texture, dark: scheme == .dark, scale: displayScale)) {
