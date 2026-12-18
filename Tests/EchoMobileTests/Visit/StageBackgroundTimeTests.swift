@@ -4,6 +4,7 @@ import EchoTestClock
 import EchoTestSupport
 import EchoViewer
 import EchoWire
+import Observation
 import Testing
 
 @testable import EchoFront
@@ -13,7 +14,8 @@ import Testing
 struct StageBackgroundTimeTests {
   // The system's side of the time: whether it runs out as it is given, and what was let go, in order.
   @MainActor
-  private final class System {
+  @Observable
+  final class System {
     var runsOutAtOnce = false
     var ended: [Int] = []
     private var given = 0
@@ -66,10 +68,10 @@ struct StageBackgroundTimeTests {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true }
     stage.pane.input.keyChanged(true, for: stage)
     stage.visit.send(.control)
-    await eventually { stage.pane.input.controlling }
+    await untilObserved { stage.pane.input.controlling }
     stage.enter(.inactive)
     stage.enter(.background)
     #expect(time.isHeld)
@@ -90,12 +92,12 @@ struct StageBackgroundTimeTests {
       stage.enter(.active)
       stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
       try await host.letIn()
-      await eventually { stage.visit.shown?.letIn == true }
+      await untilObserved { stage.visit.shown?.letIn == true }
       stage.enter(.background)
       #expect(time.isHeld)
     }
     await closeLink()
-    await eventually { system.ended == [1] }
+    await untilObserved { system.ended == [1] }
     #expect(!time.isHeld)
   }
 
@@ -113,7 +115,7 @@ struct StageBackgroundTimeTests {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     try await host.letIn { closing.finish() }
-    await eventually { stage.visit.shown?.letIn == true }
+    await untilObserved { stage.visit.shown?.letIn == true }
     stage.enter(.background)
     #expect(!time.isHeld)
     for await _ in closed {}

@@ -45,7 +45,7 @@ struct VisitSwitchingTests {
     try await mac.welcome()
     try await mac.startPicture()
     try await mac.video.send(.picture())
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     #expect(visit.shown?.chrome.chosen == .watching)
     #expect(seen.modes.isEmpty)
     visit.send(.control)

@@ -143,7 +143,8 @@ struct VisitPaletteBringTests {
     try await mac.control.send(.notice(notice))
     await eventually { visit.shown?.chrome.note != PaletteWords.asking("Studio") }
     await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
-    await settle()
+    // A bring still waiting would have said its line by the time it ends.
+    await visit.bringWaits?.value
     #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
   }
 
@@ -158,7 +159,8 @@ struct VisitPaletteBringTests {
     #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
     visit.bringCopied(heardSince: visit.copiesHeard - 1)
     await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
-    await settle()
+    // A bring still waiting would have said its line by the time it ends.
+    await visit.bringWaits?.value
     #expect(visit.shown?.chrome.note != PaletteWords.asking("Studio"))
   }
 
@@ -214,7 +216,7 @@ extension VisitPaletteBringTests {
     let visit = Visit(front: front.front, clock: ManualClock())
     visit.connect(to: "Studio.local", called: "Studio", expecting: KeyHash.sample("Studio"))
     try await mac.letInWithPicture()
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     #expect(visit.shown?.chrome.chosen == .watching)
     visit.bringCopied(heardSince: visit.copiesHeard)
     #expect(visit.shown?.chrome.chosen == .controlling)

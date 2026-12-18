@@ -28,13 +28,13 @@ struct StageControllerLifetimeTests {
 
   @Test("a stage let go while it keeps the screen lit lets the screen sleep")
   func screenSleepsWithTheStage() async {
-    let lit = Recorder<Bool>()
+    let lit = Told<Bool>()
     do {
       let system = StageSystem(keepsScreenLit: { lit.record($0) }, beginTime: { _ in 0 }, endTime: { _ in })
       let stage = makeStage(signals: .cool, system: system)
       stage.enter(.active)
       stage.visit.screenAwake = true
-      await eventually { lit.all.last == true }
+      await lit.until { lit.all.last == true }
     }
     #expect(lit.all.last == false)
   }

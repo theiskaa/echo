@@ -43,7 +43,7 @@ struct VisitWatchingFilesTests {
     }
     try await mac.startPicture()
     try await mac.video.send(.picture())
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     return (visit, mac, close)
   }
 
@@ -85,7 +85,7 @@ struct VisitWatchingFilesTests {
     let (visit, mac, close) = try await watching()
     defer { close() }
     try await mac.control.send(.notice(.locked))
-    await eventually { visit.paletteStanding == .locked }
+    await untilObserved { visit.paletteStanding == .locked }
     #expect(visit.takeForFiles() == nil)
     #expect(visit.shown?.chrome.chosen == .watching)
     #expect(visit.shown?.takenFor == nil)

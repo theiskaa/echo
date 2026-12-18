@@ -82,9 +82,9 @@ extension TransfersTests {
         streams.record(1)
       }
     }
-    let serving = Task { await transfers.serve(viewer) }
-    await eventually { transfers.isServing }
+    // A drop waits for the session that serves it, so it is added before that begins.
     transfers.add(Self.saved())
+    let serving = Task { await transfers.serve(viewer) }
     await reports.until { Self.ended(reports)["b.txt"] != nil }
     #expect(Self.ended(reports)["b.txt"] == .notKept)
     #expect(streams.all.isEmpty)
@@ -109,9 +109,9 @@ extension TransfersTests {
     transfers.otherMacKeeps(true)
     var streams = host.fileStreams()
       .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    await eventually { transfers.isServing }
+    // A drop waits for the session that serves it, so it is added before that begins.
     transfers.add(Self.saved())
+    let serving = Task { await transfers.serve(viewer) }
     let stream = try #require(await streams.next())
     guard case .offer(let offer) = try await stream.next() else {
       Issue.record("nothing was offered")

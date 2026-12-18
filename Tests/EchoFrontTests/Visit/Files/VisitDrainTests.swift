@@ -36,20 +36,20 @@ struct VisitDrainTests {
     front.arriving = { _ in folder }
     let visit = Visit(front: front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    await eventually { visit.shown?.ended == true }
+    await untilObserved { visit.shown?.ended == true }
     visit.disconnect()
     await clock.passLastCopy(beside: 0)
     await cleared.until { !cleared.all.isEmpty }
     #expect(cleared.all == [false])
     #expect(visit.drainingVisits == 1)
     held.signal()
-    await eventually { visit.drainingVisits == 0 }
+    await untilObserved { visit.drainingVisits == 0 }
   }
 
   @Test("two visits left clear their folders one at a time, so neither throws away what the other is pruning past")
   func foldersClearedInTurn() async throws {
     // Each clear says it began, then waits until the test lets clears return.
-    let began = Recorder<Void>()
+    let began = Told<Void>()
     let held = DispatchSemaphore(value: 0)
     let folder = ArrivalFolder(
       room: { .max },
@@ -67,18 +67,20 @@ struct VisitDrainTests {
     front.arriving = { _ in folder }
     let visit = Visit(front: front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    await eventually { visit.shown?.ended == true }
+    await untilObserved { visit.shown?.ended == true }
     visit.send(.again)
-    await eventually { visit.shown?.ended == true }
+    await untilObserved { visit.shown?.ended == true }
     visit.disconnect()
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: LastCopyRule.copy, LastCopyRule.copy)
     clock.advance(by: LastCopyRule.copy)
-    await eventually { began.all.count == 1 }
+    await began.until { began.all.count == 1 }
+    // Nothing says when a second clear would have begun beside the first, so the other visit's drain is given its
+    // turns.
     await settle()
     #expect(began.all.count == 1)
     held.signal()
     held.signal()
-    await eventually { visit.drainingVisits == 0 }
+    await untilObserved { visit.drainingVisits == 0 }
     #expect(began.all.count == 2)
   }
 }

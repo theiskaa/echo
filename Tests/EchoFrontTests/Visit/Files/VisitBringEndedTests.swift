@@ -27,13 +27,14 @@ struct VisitBringEndedTests {
     let visit = try await bringAsked(on: firstMac, dials: [.success(first), .success(second)])
     try await firstMac.control.send(.notice(.ended))
     closeFirst()
-    await eventually { visit.shown?.ended == true }
+    await untilObserved { visit.shown?.ended == true }
     visit.send(.again)
     let reopened = AnsweringMac(secondMac)
     try await reopened.showPicture()
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     await clock.pass(NothingNewRule.wait, answeredBy: reopened)
-    await settle()
+    // A bring still waiting would have said its line by the time it ends.
+    await visit.bringWaits?.value
     #expect(visit.shown?.chrome.note == nil)
   }
 
@@ -45,10 +46,11 @@ struct VisitBringEndedTests {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
     let visit = try await bringAsked(on: mac, dials: [.success(link)])
+    let waits = visit.bringWaits
     clock.advance(by: NothingNewRule.wait)
     // The visit ends by itself before the wait that just ran out takes its turn.
     visit.end(.stopped)
-    await settle()
+    await waits?.value
     #expect(visit.state.passingNote == nil)
     visit.disconnect()
   }
@@ -63,15 +65,14 @@ struct VisitBringEndedTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await AnsweringMac(mac)
       .showPicture()
-    await eventually { visit.shown?.chrome.hasPicture == true }
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    await clock.untilSession(asleepBeside: Visit.connectingDelay)
     clock.advance(by: Visit.connectingDelay)
+    await visit.connectingLasts?.value
     visit.send(.control)
-    await settle()
-    let sleeping = clock.sleeping
     visit.bringCopied(heardSince: visit.copiesHeard)
     #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
-    await eventually { clock.sleeping == sleeping + 1 }
+    await clock.untilSession(asleepBeside: NothingNewRule.wait)
     return visit
   }
 }

@@ -11,15 +11,18 @@ extension HandedItem {
   ///   - types: The types it offers.
   ///   - fails: Whether its copy fails.
   ///   - copies: Told each copy started, with its choice.
+  ///   - told: Told each copy started too, for a test that waits for one.
   /// - Returns: The item.
   static func written(
     _ name: String,
     types: [String] = ["com.adobe.pdf"],
     fails: Bool = false,
-    copies: Recorder<ItemChoice> = Recorder()
+    copies: Recorder<ItemChoice> = Recorder(),
+    told: Told<ItemChoice> = Told()
   ) -> HandedItem {
     HandedItem(types: types, name: name, loadsPicture: false) { choice, folder, named, copied in
       copies.record(choice)
+      told.record(choice)
       let place = folder.appending(path: named ?? name, directoryHint: .notDirectory)
       let contents = Data(name.utf8)
       guard !fails, (try? contents.write(to: place)) != nil else {
