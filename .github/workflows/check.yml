@@ -65,15 +65,19 @@ jobs:
       - name: simulator tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         # Mobile's, the UI's and the model's tests again, where what is fenced for iOS runs: in a simulator of the
-        # step's own, named for the run and deleted after by its id, and any a job stopped at its time limit left on a
-        # kept runner, shut down, deleted first. One at a time: side by side on a simulator still starting, some
-        # outlast a session's limits on the real clock. The step fails unless every bundle the scheme names ran tests.
+        # step's own, named for the run and deleted after by its id, here and in the cleanup step below, which runs
+        # when a time limit stops this one first. A simulator an earlier attempt of this same run left is deleted
+        # first; no other one is touched, as another job or a gate on the same Mac may own it. One at a time: side by
+        # side on a simulator still starting, some outlast a session's limits on the real clock. The step fails
+        # unless each of the three bundles ran tests that passed; one whose every test was skipped ran none.
         timeout-minutes: 10
         run: |
-          xcrun simctl list devices | perl -ne 'print "$1\n" if /^\s+Echo check[^(]*\(([0-9A-F-]{36})\) \(Shutdown\)/' |
+          xcrun simctl list devices | RUN="Echo CI $GITHUB_RUN_ID-" perl -ne '
+            print "$1\n" if /^\s+\Q$ENV{RUN}\E\d+ \(([0-9A-F-]{36})\)/' |
             while read -r stale; do xcrun simctl delete "$stale"; done
-          sim=$(xcrun simctl create "Echo check $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          sim=$(xcrun simctl create "Echo CI $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             com.apple.CoreSimulator.SimDeviceType.iPad-A16)
+          echo "$sim" > "$RUNNER_TEMP/simulator"
           trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
           xcrun simctl bootstatus "$sim" -b
           xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
@@ -82,15 +86,15 @@ jobs:
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/simulator.xcresult" > "$RUNNER_TEMP/tests.json"
           for bundle in EchoMobileTests EchoUITests EchoModelTests; do
             count=$(BUNDLE=$bundle perl -MJSON::PP -0777 -ne '
-              sub cases {
+              sub passed {
                 my ($n) = @_;
-                my $c = ($n->{nodeType} // "") eq "Test Case" ? 1 : 0;
-                $c += cases($_) for @{$n->{children} // []};
+                my $c = (($n->{nodeType} // "") eq "Test Case" && ($n->{result} // "") eq "Passed") ? 1 : 0;
+                $c += passed($_) for @{$n->{children} // []};
                 $c;
               }
               sub find {
                 my ($n) = @_;
-                return cases($n) if ($n->{nodeType} // "") eq "Unit test bundle" && $n->{name} eq $ENV{BUNDLE};
+                return passed($n) if ($n->{nodeType} // "") eq "Unit test bundle" && $n->{name} eq $ENV{BUNDLE};
                 my $c = 0;
                 $c += find($_) for @{$n->{children} // []};
                 $c;
@@ -100,9 +104,15 @@ jobs:
               print $c;
             ' "$RUNNER_TEMP/tests.json")
             if [ "$count" -gt 0 ]; then
-              echo "The simulator ran $count tests of $bundle."
+              echo "The simulator passed $count tests of $bundle."
             else
-              echo "::error::The simulator ran no test of $bundle; the scheme EchoMobileTests must run it."
+              echo "::error::The simulator passed no test of $bundle; the scheme EchoMobileTests must run it."
               exit 1
             fi
           done
+      - name: simulator cleanup
+        if: ${{ always() }}
+        run: |
+          [ -f "$RUNNER_TEMP/simulator" ] || exit 0
+          sim=$(cat "$RUNNER_TEMP/simulator")
+          xcrun simctl delete "$sim" 2> /dev/null || echo "The simulator $sim was deleted already."
