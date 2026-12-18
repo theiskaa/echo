@@ -266,8 +266,8 @@
       case .following:
         return .held
       case .settling:
-        let now = pane.refreshTime()
-        from = (pinch(about: about), zooming.speed(at: now), zooming.drift(at: now))
+        let now = zooming.velocity(at: pane.refreshTime())
+        from = (pinch(about: about), now.speed, now.drift)
       case .idle:
         from = (beginZoom(about: about), .zero, nil)
       }
@@ -753,8 +753,8 @@
         return
       }
       if pane.zoom == .fit, mover == .typing, let pinch = pinch(about: CGPoint(x: uncovered.midX, y: uncovered.midY)) {
-        let now = pane.refreshTime()
-        settle(pinch, to: .fit, speed: zooming.speed(at: now), drift: zooming.drift(at: now), fades: false, by: mover)
+        let now = zooming.velocity(at: pane.refreshTime())
+        settle(pinch, to: .fit, speed: now.speed, drift: now.drift, fades: false, by: mover)
         return
       }
       guard landed.middle != nil, pane.zoom != .fit else {
@@ -773,13 +773,13 @@
       guard landing != landed else {
         return
       }
-      let now = pane.refreshTime()
+      let now = zooming.velocity(at: pane.refreshTime())
       let onward = landing.settle(
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
-        speed: zooming.speed(at: now),
-        drift: zooming.drift(at: now),
+        speed: now.speed,
+        drift: now.drift,
         response: mover == .typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : motion.response
       )
       zooming = .settling(landing, onward, began: nil, by: mover)

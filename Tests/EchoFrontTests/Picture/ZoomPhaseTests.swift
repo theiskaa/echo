@@ -58,4 +58,16 @@ struct ZoomPhaseTests {
     #expect(abs(phase.speed(at: 5.1) - motion.speed(at: 0.1)) < 1e-9)
     #expect(phase.speed(at: 5.1) != phase.speed(at: 5))
   }
+
+  @Test("a settle sent on from one under way takes its speed and drift from the same moment, and none for no settle")
+  func velocity() throws {
+    let motion = settle(speed: 1)
+    let phase = ZoomPhase.settling(landing, motion, began: 5, by: .hand)
+    let now = phase.velocity(at: 5.1)
+    let drift = try #require(now.drift)
+    #expect(abs(now.speed - motion.speed(at: 0.1)) < 1e-9)
+    #expect(abs(drift.x - motion.drift(at: 0.1).x) < 1e-9)
+    #expect(abs(drift.y - motion.drift(at: 0.1).y) < 1e-9)
+    #expect(ZoomPhase.following(pinch).velocity(at: 5.1).drift == nil)
+  }
 }
