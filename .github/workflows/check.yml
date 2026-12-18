@@ -22,6 +22,10 @@ jobs:
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    # An explicit bash runs each step with pipefail, so a build piped into tee fails its step when the build fails.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,15 +64,45 @@ jobs:
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
       - name: simulator tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        # Mobile's tests again, where what is fenced for iOS runs: in a simulator of the step's own, deleted after, and
-        # any a job stopped at its time limit left on a kept runner deleted first. One at a time: side by side on a
-        # simulator still starting, some outlast a session's limits on the real clock.
+        # Mobile's and the UI's tests again, where what is fenced for iOS runs: in a simulator of the step's own, named
+        # for the run and deleted after by its id, and any a job stopped at its time limit left on a kept runner, shut
+        # down, deleted first. One at a time: side by side on a simulator still starting, some outlast a session's limits
+        # on the real clock. The step fails unless both bundles the scheme names ran tests.
         timeout-minutes: 10
         run: |
-          xcrun simctl list devices | perl -ne 'print "$1\n" if /^\s+Echo check \(([0-9A-F-]{36})\)/' |
+          xcrun simctl list devices | perl -ne 'print "$1\n" if /^\s+Echo check[^(]*\(([0-9A-F-]{36})\) \(Shutdown\)/' |
             while read -r stale; do xcrun simctl delete "$stale"; done
-          sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
+          sim=$(xcrun simctl create "Echo check $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            com.apple.CoreSimulator.SimDeviceType.iPad-A16)
           trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
           xcrun simctl bootstatus "$sim" -b
           xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
-            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+            -resultBundlePath "$RUNNER_TEMP/simulator.xcresult"
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/simulator.xcresult" > "$RUNNER_TEMP/tests.json"
+          for bundle in EchoMobileTests EchoUITests; do
+            count=$(BUNDLE=$bundle perl -MJSON::PP -0777 -ne '
+              sub cases {
+                my ($n) = @_;
+                my $c = ($n->{nodeType} // "") eq "Test Case" ? 1 : 0;
+                $c += cases($_) for @{$n->{children} // []};
+                $c;
+              }
+              sub find {
+                my ($n) = @_;
+                return cases($n) if ($n->{nodeType} // "") eq "Unit test bundle" && $n->{name} eq $ENV{BUNDLE};
+                my $c = 0;
+                $c += find($_) for @{$n->{children} // []};
+                $c;
+              }
+              my $c = 0;
+              $c += find($_) for @{decode_json($_)->{testNodes}};
+              print $c;
+            ' "$RUNNER_TEMP/tests.json")
+            if [ "$count" -gt 0 ]; then
+              echo "The simulator ran $count tests of $bundle."
+            else
+              echo "::error::The simulator ran no test of $bundle; the scheme EchoMobileTests must run it."
+              exit 1
+            fi
+          done
