@@ -107,6 +107,18 @@ struct TwoFingerPanTests {
     #expect(pan.lifted(cancelled: false, acts: true) == [.swipeEnded])
   }
 
+  @Test("fingers that lean to a pinch keep leaning as they drift, until their samples tell a pinch or a scroll")
+  func leanHolds() {
+    var pan = landed()
+    pan.sampled(middle: .zero, spread: 108, at: .milliseconds(8))
+    #expect(pan.leans)
+    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 108, at: .milliseconds(16))
+    #expect(pan.pinches == nil)
+    #expect(pan.leans)
+    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 120, at: .milliseconds(24))
+    #expect(pan.pinches == true)
+  }
+
   @Test("two fingers swiping in from the right edge never pinch, however they spread")
   func edgeNeverPinches() {
     var pan = landed()

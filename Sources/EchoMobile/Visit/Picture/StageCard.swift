@@ -38,6 +38,11 @@
       colour(ground.traitCollection)
     }
 
+    /// Where it stands round what shows of the picture, on the stage, as it stands at rest; empty before it stands.
+    var frame: CGRect {
+      ground.frame
+    }
+
     /// Stands the card round what shows of the picture: its face, edge, shape and shadow all at once, or all in the
     /// animation it is told in, which UIKit carries each of.
     ///

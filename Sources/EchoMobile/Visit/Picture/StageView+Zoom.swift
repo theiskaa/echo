@@ -56,16 +56,22 @@
     }
 
     /// A pinch of fingers that zoomed the picture is no pinch after all, as they are told a scroll or a third finger
-    /// joins them: the zoom goes back to where it began, about where they landed, from the speed it has.
+    /// joins them: the zoom goes back to where it began, about where they landed, from the speed it has. It was never
+    /// the person's zoom, so a zoom to type still comes back as the keyboard goes, and a finger landing as it goes back
+    /// finishes it there. With no Fit to go back to, as the room went, it stops where it is.
     func giveBackZoom() {
-      guard case .following(var pinch) = zooming, let fit = pane?.fit else {
+      guard case .following(var pinch) = zooming else {
+        return
+      }
+      guard let fit = pane?.fit else {
+        stopZoom()
         return
       }
       let speed = PictureZoom.shownSpeed(asked?.speed ?? .zero, shown: pinch.shown, fit: fit)
       if trackpadPointer == nil, let landed = asked?.landed {
         pinch.at = landed
       }
-      settle(pinch, to: PictureZoom(pinch.from, fit: fit), speed: speed, fades: false, by: .hand)
+      settle(pinch, to: PictureZoom(pinch.from, fit: fit), speed: speed, fades: false, by: .hand, givesBack: true)
     }
 
     // The fingers ask for `spread`, counted from their landing, about `point`, moving at `speed`, in log a second: the
@@ -436,9 +442,14 @@
     private static let moveShare: CGFloat = 0.8
 
     /// A finger landed: a settle under way stops where it is, and is the zoom from there, so what the finger does
-    /// next starts from what shows.
+    /// next starts from what shows, the picture standing where it shows; a pinch being given back goes back at once.
     func catchZoom() {
-      guard case .settling = zooming, let pane, let fit = pane.fit, let shown = shownNow else {
+      guard case .settling(let landed, _, _, let mover) = zooming, let pane, let fit = pane.fit, let shown = shownNow
+      else {
+        return
+      }
+      guard !givingBack else {
+        rest(at: landed, by: mover)
         return
       }
       // Where the transform shows the picture now, which it is laid out at in true points.
@@ -451,6 +462,12 @@
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()
+      // The middle alone may stand a picture shorter than what shows elsewhere down it: it stays where it showed.
+      if let layout, !layout.fits {
+        let held = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y)
+        scroller.contentOffset = layout.offset(held, room: uncovered.size)
+        rests(at: scroller.contentOffset)
+      }
     }
 
     /// Stops any zoom under way at once and forgets it, as the visit ends or another display shows; nothing it was to
@@ -469,7 +486,7 @@
     // out, the zoom that is, in screen points for each of the Mac's points, and where its top left stands on the
     // stage. Nil until the picture is laid out at a known display.
     private var shownNow: (scale: CGFloat, zoom: CGFloat, origin: CGPoint)? {
-      guard let points = pane?.points, points.width > 0, canvas.bounds.width > 0 else {
+      guard let points = pane?.points, points.width > 0, canvas.bounds.width > 0, canvas.bounds.height > 0 else {
         return nil
       }
       let size = canvas.bounds.size
@@ -557,12 +574,18 @@
     }
 
     private func endZoom(speed: CGFloat) {
-      guard case .following(let pinch) = zooming else {
+      guard case .following(var pinch) = zooming else {
         return
       }
       guard let fit = pane?.fit else {
         stopZoom()
         return
+      }
+      // Let go before it caught up, it lands from all the fingers asked for, about where they are, its spring starting
+      // from what shows.
+      if let asked, asked.left != nil {
+        pinch.shown = PictureZoom.shown(pinch.asked(at: asked.spread), fit: fit, gives: !marks.reduceMotion)
+        pinch.at = trackpadPointer == nil ? asked.at : pinch.at
       }
       // Past an end the picture showed moving slower than the fingers, by its give.
       let shows = marks.reduceMotion ? .zero : PictureZoom.shownSpeed(speed, shown: pinch.shown, fit: fit)
@@ -586,13 +609,15 @@
       drift: CGPoint? = nil,
       fades: Bool,
       middle: CGPoint? = nil,
-      by mover: ZoomHint.Mover
+      by mover: ZoomHint.Mover,
+      givesBack: Bool = false
     ) {
       guard let pane, let fit = pane.fit, let shown = shownNow else {
         stopZoom()
         return
       }
       asked = nil
+      givingBack = givesBack
       let target = landing.value(fit: fit)
       let (stands, laid) = laidOut(at: landing, target: target)
       endZoomMark()
@@ -637,7 +662,7 @@
       withAnimation(fades ? nil : Motion.zoomSettleSpring(motion.response)) {
         pane.zoomed(to: landing, middle: part.middle)
       }
-      if mover == .hand {
+      if mover == .hand, !givesBack {
         pane.movedByHand(to: target)
       }
       // Where nothing is left to move it rests at once.
@@ -824,6 +849,7 @@
       waits = .none
       zooming = .idle
       asked = nil
+      givingBack = false
       zoomFrames.stop()
       pane?.livePinch.zoom = nil
       zoomMoves(false)

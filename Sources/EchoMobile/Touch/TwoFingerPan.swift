@@ -57,8 +57,9 @@ nonisolated struct TwoFingerPan {
   /// Whether they pinch, which scrolls nothing, or scroll, which never zooms the picture: decided once while they
   /// stay down, by which their samples show first, the spread or the travel; nil until then.
   private(set) var pinches: Bool?
-  /// Whether they look like a pinch: told one, or not yet told either and spread past ``lean`` further than they
-  /// travelled; the picture zooms here meanwhile, as nothing of it goes to the Mac.
+  /// Whether they look like a pinch: told one, or not yet told either and once spread past ``lean`` further than they
+  /// had travelled, which holds till they are told, so a drift meanwhile never lets the zoom go and take it again; the
+  /// picture zooms here meanwhile, as nothing of it goes to the Mac.
   var leans: Bool {
     pinches ?? leaning
   }
@@ -109,7 +110,7 @@ nonisolated struct TwoFingerPan {
     }
     let moved = scrolls ? hypot(middle.x - landing.middle.x, middle.y - landing.middle.y) / Self.travel : .zero
     let spreads = abs(spread / landing.spread - 1) / Self.spread
-    leaning = spreads >= Self.lean && spreads > moved
+    leaning = leaning || spreads >= Self.lean && spreads > moved
     if max(moved, spreads) >= 1 {
       pinches = spreads > moved
     }
