@@ -84,7 +84,7 @@ struct StagePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - 3024 * share) <= RegionAsk.rounding)
   }
 
-  @Test("a slow pinch asks the Mac once, ahead of the fingers' lift, for what shows at the zoom it reaches, a fast none")
+  @Test("a slow pinch asks the Mac once, before the fingers lift, for what shows at the zoom it reaches, a fast none")
   func slowPinchAsksAhead() throws {
     var asks: [Int] = []
     for speed in [CGFloat(0.3), 2.5] {

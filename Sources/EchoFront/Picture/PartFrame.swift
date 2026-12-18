@@ -15,8 +15,11 @@ package enum PartFrame {
   /// - Returns: The frame, in the picture's pixels from its top left.
   package static func pixels(_ region: Region?, in picture: CGSize, snapped: Bool) -> CGRect {
     let share = PictureParts.share(region)
-    let edges = [share.minX * picture.width, share.maxX * picture.width, share.minY * picture.height, share.maxY * picture.height]
-      .map { snapped ? $0.rounded() : $0 }
-    return CGRect(x: edges[0], y: edges[2], width: edges[1] - edges[0], height: edges[3] - edges[2])
+    let place: (CGFloat) -> CGFloat = { snapped ? $0.rounded() : $0 }
+    let left = place(share.minX * picture.width)
+    let right = place(share.maxX * picture.width)
+    let top = place(share.minY * picture.height)
+    let bottom = place(share.maxY * picture.height)
+    return CGRect(x: left, y: top, width: right - left, height: bottom - top)
   }
 }

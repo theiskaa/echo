@@ -121,12 +121,11 @@ package struct MoveAsk: Equatable {
     }
     let seconds = (now - lastAt) / .seconds(1)
     let step = CGVector(dx: (shown.minX - last.x) / seconds, dy: (shown.minY - last.y) / seconds)
-    speed = speed.map { speed in
-      CGVector(
-        dx: speed.dx + (step.dx - speed.dx) * Self.smoothing,
-        dy: speed.dy + (step.dy - speed.dy) * Self.smoothing
-      )
-    } ?? step
+    let before = speed ?? step
+    speed = CGVector(
+      dx: before.dx + (step.dx - before.dx) * Self.smoothing,
+      dy: before.dy + (step.dy - before.dy) * Self.smoothing
+    )
   }
 
   // Whether what shows moves slowly enough that a part asked now, reaching twice the margin ahead, holds it as the

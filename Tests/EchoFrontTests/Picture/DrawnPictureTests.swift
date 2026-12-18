@@ -110,7 +110,7 @@ struct DrawnPictureTests {
     await eventually { told.all == ["shown"] }
   }
 
-  @Test("a picture that changes what shows takes a sharp still's place at once, unfaded, and the wait's end at the first")
+  @Test("a picture that changes what shows takes a sharp still's place at once, unfaded, as the wait's end the first")
   @MainActor
   func changeShowsAtOnce() async throws {
     let drawn = DrawnPicture()
@@ -126,7 +126,7 @@ struct DrawnPictureTests {
     #expect(drawn.enough(2) == nil)
   }
 
-  @Test("no still is made of a picture of the generation awaited that never showed, so a quick turn back keeps the last")
+  @Test("no still is made of a picture of the awaited generation that never showed: a quick turn back keeps the last")
   func noStillOfHidden() async throws {
     let drawn = DrawnPicture(tell: { _ in })
     drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 1, qp: 18))

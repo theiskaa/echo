@@ -111,7 +111,7 @@ extension PicturePane {
     return PictureParts.share(region).width * picture.shape.width * zoom
   }
 
-    /// Tells the other Mac `viewport`, if it is to be told now.
+  /// Tells the other Mac `viewport`, if it is to be told now.
   ///
   /// - Parameter viewport: The viewport.
   /// - Returns: Whether it was told now: not while held, nor when it is the one told last.

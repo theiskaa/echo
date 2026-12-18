@@ -139,9 +139,12 @@ package struct RegionAsk: Equatable {
     guard length > 0 else {
       return (from, to)
     }
-    var start = (from * length).rounded(.down)
-    var end = min((to * length).rounded(.up), length.rounded(.down))
-    if (end - start).truncatingRemainder(dividingBy: 2) != 0 {
+    let low = from * length
+    let high = to * length
+    var start = low.rounded(.down)
+    var end = min(high.rounded(.up), length.rounded(.down))
+    let count = end - start
+    if count.truncatingRemainder(dividingBy: 2) != 0 {
       if end + 1 <= length {
         end += 1
       } else if start >= 1 {

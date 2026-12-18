@@ -118,7 +118,8 @@ struct RegionAskTests {
     ask.ask(shown: CGRect(x: 0.4013, y: 0.2071, width: 0.2697, height: 0.6011), zoom: 1, picture: picture)
     let part = try #require(ask.part)
     for (share, length) in [(part.minX, picture.width), (part.maxX, picture.width), (part.minY, picture.height)] {
-      #expect(abs(share * length - (share * length).rounded()) < 0.000_1)
+      let pixel = share * length
+      #expect(abs(pixel - pixel.rounded()) < 0.000_1)
     }
     #expect(ask.pixels.width.truncatingRemainder(dividingBy: 2) == 0)
     #expect(ask.pixels.height.truncatingRemainder(dividingBy: 2) == 0)

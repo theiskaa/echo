@@ -16,7 +16,8 @@ struct MoveAskTests {
     sent.ask(shown: shown(at: .zero), zoom: 1, picture: picture)
     let drawn = sent.part
     var asks = 0
-    for (step, place) in path(steps: 72).enumerated() {
+    let places = path(steps: 72)
+    for (step, place) in places.enumerated() {
       let want = MoveAsk.Want(shown: shown(at: place), zoom: 1, picture: picture)
       let cover = MoveAsk.Cover(want.shown, drawn: drawn, whole: true)
       if moving.moved(want, cover: cover, at: frame(step), answer: AskTime.first),
@@ -134,9 +135,12 @@ struct MoveAskTests {
 
   @Test("a slow pan over the whole picture asks once ahead as it is about to leave the live part, a fling only at rest")
   func slowPanAsksAhead() {
-    let across = (0...600).map { CGPoint(x: 0.15 + 0.7 * CGFloat($0) / 600, y: 0.5) }
+    let steps = 0...600
+    let across = steps.map { CGPoint(x: 0.15 + 0.7 * CGFloat($0) / 600, y: 0.5) }
     let slow = pan(across, every: .milliseconds(16))
-    let fling = pan(Array(across.enumerated().filter { $0.offset % 20 == 0 }.map(\.element)), every: .milliseconds(16))
+    // The same way in a twentieth of the time.
+    let picked = stride(from: 0, to: across.count, by: 20)
+    let fling = pan(picked.map { across[$0] }, every: .milliseconds(16))
     #expect(slow.asks >= 2)
     #expect(slow.asks <= 6)
     // A refresh's move past the half at most, as the ask goes the moment the Mac's answer would come after it.
