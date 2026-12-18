@@ -19,7 +19,7 @@ struct TrackpadSurface: View {
         if let places {
           PadPlacesView(state: places)
             .clipShape(PadFaceLayout.shape)
-            .padding(.bottom, foot)
+            .padding(inset)
             .transition(.opacity)
         }
       }
@@ -44,11 +44,12 @@ struct TrackpadSurface: View {
     }
   }
 
-  // How much of its foot is the slab's side rather than its face, which the corner stands above.
-  private var foot: CGFloat {
+  // How far in from its edge its face is, which the corner stands inside.
+  private var inset: EdgeInsets {
     switch look {
-    case .slab: PadFaceLayout.slabSide
-    case .flat, .glass, .well: .zero
+    case .slab: PadSlabFace.inset
+    case .glass: PadGlassFace.inset
+    case .flat, .well: EdgeInsets()
     }
   }
 }

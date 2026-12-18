@@ -1,36 +1,61 @@
 import SwiftUI
 
-/// The pad as a machined slab standing off the page, as a Magic Trackpad: its top face lit from above and finely
-/// grained, a line of light along its top, its aluminium side showing under it, and its shadow on the page. With
-/// Reduce Transparency its face is plain, and with Increase Contrast its edge is stronger.
+/// The pad as a machined slab standing off the page, as a Magic Trackpad: a face of glass, cool silver-white in light
+/// and black in dark, finely grained with a faint sheen across it, set in an aluminium chamfer lit along its top and
+/// shaded along its lower lip, with a crisp line round it and a real shadow on the page. With Reduce Transparency its
+/// face is plain, and with Increase Contrast its line is stronger.
 struct PadSlabFace: View {
   @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
   var body: some View {
-    ZStack(alignment: .top) {
-      PadFaceLayout.shape
-        .fill(Colors.padSlabSide)
-        .shadow(color: Colors.padSlabContact, radius: PadFaceLayout.slabContactRadius, y: PadFaceLayout.slabContactDrop)
-        .shadow(color: Colors.padSlabShadow, radius: PadFaceLayout.slabShadowRadius, y: PadFaceLayout.slabShadowDrop)
-      PadFaceLayout.shape
-        .fill(face)
-        .overlay {
-          PadGrainFill()
-        }
-        .overlay {
-          PadFaceLayout.shape
-            .strokeBorder(shine, lineWidth: PadFaceLayout.shine)
-        }
-        .overlay {
-          PadFaceLayout.shape
-            .strokeBorder(edge, lineWidth: ControlLayout.hairline)
-        }
-        .padding(.bottom, PadFaceLayout.slabSide)
-    }
-    .overlay {
-      PadFaceLayout.shape
-        .strokeBorder(edge, lineWidth: ControlLayout.hairline)
-    }
+    PadFaceLayout.shape
+      .fill(chamfer)
+      .shadow(color: Colors.padSlabContact, radius: PadFaceLayout.slabContactRadius, y: PadFaceLayout.slabContactDrop)
+      .shadow(color: Colors.padSlabShadow, radius: PadFaceLayout.slabShadowRadius, y: PadFaceLayout.slabShadowDrop)
+      .overlay {
+        PadFaceLayout.slabFace
+          .fill(face)
+          .overlay {
+            if !reduceTransparency {
+              PadFaceLayout.slabFace
+                .fill(sheen)
+            }
+          }
+          .overlay {
+            PadGrainFill()
+              .clipShape(PadFaceLayout.slabFace)
+          }
+          .padding(PadSlabFace.inset)
+      }
+      .overlay {
+        PadFaceLayout.shape
+          .strokeBorder(
+            contrast == .increased ? Colors.padEdgeStrong : Colors.padSlabEdge,
+            lineWidth: ControlLayout.hairline
+          )
+      }
+  }
+
+  /// How far in from the slab's edge its face is: the chamfer's width, and more at its foot.
+  static let inset = EdgeInsets(
+    top: PadFaceLayout.chamfer,
+    leading: PadFaceLayout.chamfer,
+    bottom: PadFaceLayout.chamferFoot,
+    trailing: PadFaceLayout.chamfer
+  )
+
+  // The chamfer: lit along its top, turning to its lower lip's shade.
+  private var chamfer: LinearGradient {
+    LinearGradient(
+      stops: [
+        .init(color: Colors.padChamferLit, location: .zero),
+        .init(color: Colors.padChamferMid, location: PadFaceLayout.chamferTurn),
+        .init(color: Colors.padChamferLip, location: 1),
+      ],
+      startPoint: .top,
+      endPoint: .bottom
+    )
   }
 
   // The face, lit from above.
@@ -38,13 +63,17 @@ struct PadSlabFace: View {
     LinearGradient(colors: [Colors.padSlabTop, Colors.padSlabFoot], startPoint: .top, endPoint: .bottom)
   }
 
-  // The light along the face's top, fading down it.
-  private var shine: LinearGradient {
-    LinearGradient(colors: [Colors.padSlabShine, .clear], startPoint: .top, endPoint: PadFaceLayout.shineEnd)
-  }
-
-  // The hairline round the face and the slab, stronger where Increase Contrast asks.
-  private var edge: Color {
-    contrast == .increased ? Colors.padEdgeStrong : Colors.padSlabEdge
+  // The faint band of light across the glass, from its upper left to its lower right.
+  private var sheen: LinearGradient {
+    let band = PadFaceLayout.sheen
+    return LinearGradient(
+      stops: [
+        .init(color: .clear, location: band[0]),
+        .init(color: Colors.padSlabSheen, location: band[1]),
+        .init(color: .clear, location: band[2]),
+      ],
+      startPoint: .topLeading,
+      endPoint: .bottomTrailing
+    )
   }
 }
