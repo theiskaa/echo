@@ -7,6 +7,8 @@ struct SessionCalls: Sendable {
   let report: @Sendable (ViewerState) -> Void
   /// Text was copied on the shared Mac.
   let copied: @Sendable (ClipboardText) -> Void
+  /// The shared Mac said its let go sent nothing copied there.
+  let nothingCopied: @Sendable () -> Void
   /// Files or a picture copied on the shared Mac were offered, with the session's turn at fetching.
   let offered: @Sendable (FilesOffered, Fetches.Session) -> Void
   /// The files a drag on the shared Mac carries were offered, with the session's turn at fetching.

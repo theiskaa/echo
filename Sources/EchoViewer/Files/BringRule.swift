@@ -5,9 +5,9 @@ import EchoWire
 /// Mac let go, in a visit where the person took control, and one offer a let go: the other Mac can't push offers at
 /// will. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste them there;
 /// and it is only what the device it comes to takes by itself (``BringAlone``). After a let go the person asked for,
-/// as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that takes copies
-/// as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a copy made as it held
-/// it: what comes by itself comes, and the rest waits for Bring.
+/// as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that hears of
+/// copies as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a copy made as
+/// it held it, maybe only to paste there: none of it comes by itself, and all of it waits for Bring.
 public enum BringRule {
   /// What becomes of an offer.
   public enum Choice: Equatable, Sendable {
@@ -36,8 +36,8 @@ public enum BringRule {
   ///   - asked: Whether the person asked for what the other Mac copied as this Mac let go: then it all comes without
   ///     the Bring step, whatever its size, but for a picture larger than one is held.
   ///   - writes: Whether this Mac's clipboard may take what comes: the person took control in this visit.
-  ///   - holding: Whether this device holds the other Mac now, on a device that takes copies as they are made: then
-  ///     no let go is waited for, and nothing counts as asked.
+  ///   - holding: Whether this device holds the other Mac now, on a device that hears of copies as they are made: then
+  ///     no let go is waited for, nothing counts as asked, and it waits for Bring.
   ///   - sinceLetGo: How long ago this Mac last let go; nil if it never did.
   ///   - taken: Whether an offer was already taken since that let go.
   /// - Returns: What becomes of it.
@@ -58,7 +58,10 @@ public enum BringRule {
     if offered.purpose == .pastedPicture, offered.bytes > HeldPicture.longest {
       return .tooBig
     }
-    if asked, !asMade {
+    if asMade {
+      return .ask
+    }
+    if asked {
       return .bring
     }
     return alone.takes(offered) && offered.bytes <= most ? .bring : .ask

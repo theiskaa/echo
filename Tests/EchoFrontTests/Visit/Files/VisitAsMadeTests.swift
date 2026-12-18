@@ -38,6 +38,7 @@ struct VisitAsMadeTests {
     let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
     front.arrives = true
     front.alone = .picture
+    front.facts.here = .iPhone
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await mac.letInWithPicture()
@@ -49,7 +50,7 @@ struct VisitAsMadeTests {
   }
 
   @Test(
-    "files the Mac offers as a phone holds it stand with no card, and Bring What … Copied fetches them with no let go",
+    "files the Mac offers as a phone holds it show their card at once, and Bring What … Copied fetches them, no let go",
     .enabled(if: Frame.pictureDecodes)
   )
   func bringWhileHolding() async throws {
@@ -59,8 +60,7 @@ struct VisitAsMadeTests {
       .makeAsyncIterator()
     let heard = visit.copiesHeard
     try await mac.control.send(.filesOffered(try Self.report()))
-    await eventually { visit.copiesHeard > heard }
-    #expect(visit.files?.shown.fetch == nil)
+    await eventually { visit.files?.shown.fetch?.stage == .asking }
     visit.bringCopied(heardSince: heard)
     let stream = try #require(await streams.next())
     guard case .fetch(let fetch) = try await stream.next() else {
@@ -74,23 +74,32 @@ struct VisitAsMadeTests {
   }
 
   @Test(
-    "files the Mac offers as a phone holds it show their card only once the phone lets go",
+    "a picture the Mac offers as a phone holds it asks first, its card shown at once, and comes only with Bring",
     .enabled(if: Frame.pictureDecodes)
   )
-  func cardAtLetGo() async throws {
+  func pictureAsksFirst() async throws {
     let (visit, mac, close) = try await holding()
     defer { close() }
-    let heard = visit.copiesHeard
-    try await mac.control.send(.filesOffered(try Self.report()))
-    await eventually { visit.copiesHeard > heard }
-    #expect(visit.files?.shown.fetch == nil)
-    visit.input?.hold(false)
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    let offered = try SideStream<FileMessage>.offered(1, picture: .png)
+    try await mac.control.send(.filesOffered(offered))
     await eventually { visit.files?.shown.fetch?.stage == .asking }
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.bringWhatCopied("Studio"))
+    #expect(visit.shown?.chrome.transfer?.cancel == ViewerWords.notNow)
+    visit.send(.bringFiles)
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 1)
+    await stream.end()
     visit.disconnect()
   }
 
   @Test(
-    "one picture file the Mac offers just after a phone let go of it comes by itself, as it would have while held",
+    "one picture file the Mac offers just after a phone let go of it comes by itself, as after any let go",
     .enabled(if: Frame.pictureDecodes)
   )
   func pictureFileAfterLetGo() async throws {
@@ -114,6 +123,34 @@ struct VisitAsMadeTests {
   }
 
   @Test(
+    "leaving as a phone asks to bring what the Mac copied waits for Bring or Not Now, and a second leave goes at once",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [ViewerEvent.bringFiles, .cancelTransfer, .leave]
+  )
+  func leaveAsksFirst(_ answer: ViewerEvent) async throws {
+    let (visit, mac, close) = try await holding()
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    try await mac.control.send(.filesOffered(try SideStream<FileMessage>.offered(1, picture: .png)))
+    await untilObserved { visit.shown?.chrome.transfer?.mark == .offered }
+    visit.send(.leave)
+    #expect(visit.visiting == "Studio.local")
+    visit.send(answer)
+    #expect(visit.visiting == nil)
+    guard answer == .bringFiles else {
+      return
+    }
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 1)
+    await stream.end()
+  }
+
+  @Test(
     "a picture still coming as a phone leaves the visit lands on its clipboard once it comes",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -122,6 +159,8 @@ struct VisitAsMadeTests {
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
+    // A picture copied just as the phone let go comes by itself, as it does once the person leaves for another app.
+    visit.input?.hold(false)
     let offered = try SideStream<FileMessage>.offered(1, picture: .png)
     try await mac.control.send(.filesOffered(offered))
     let stream = try #require(await streams.next())

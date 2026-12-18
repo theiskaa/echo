@@ -22,6 +22,9 @@ extension ViewerSession {
   ///
   /// - Parameter input: A key, pointer, click, scroll or let go.
   public nonisolated func send(_ input: InputMessage) {
+    if case .letGo = input {
+      letGoes.withLock { $0.letGo() }
+    }
     outbox.put(input.stamped(HostTime.now()))
   }
 

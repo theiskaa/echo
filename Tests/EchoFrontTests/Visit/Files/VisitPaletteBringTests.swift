@@ -117,6 +117,37 @@ struct VisitPaletteBringTests {
   }
 
   @Test(
+    "Bring What … Copied says at once that nothing new was copied when the Mac says its let go sent nothing",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func bringAnsweredByNothing() async throws {
+    let (visit, _, mac, close) = try await controlled()
+    defer { close() }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 1)))
+    await untilObserved { visit.shown?.chrome.note == PaletteWords.nothingNew("Studio") }
+    #expect(visit.bringWaits == nil)
+  }
+
+  @Test(
+    "the Mac's word that an earlier let go sent nothing leaves Bring What … Copied waiting for its own answer",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func earlierNothingLeavesTheWait() async throws {
+    let (visit, studioMac, mac, close) = try await controlled()
+    defer { close() }
+    visit.input?.hold(true)
+    visit.input?.hold(false)
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 1)))
+    await studioMac.answer()
+    #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 2)))
+    await untilObserved { visit.shown?.chrome.note == PaletteWords.nothingNew("Studio") }
+  }
+
+  @Test(
     "the line saying the Mac is asked goes as its offer comes, however late, and nothing new is never said",
     .enabled(if: Frame.pictureDecodes)
   )

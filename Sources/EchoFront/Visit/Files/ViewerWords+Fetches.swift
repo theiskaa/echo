@@ -40,6 +40,27 @@ extension ViewerWords {
       )
   }
 
+  static let notNow = String(
+    localized: "Not Now",
+    comment: "Viewer: on an iPhone or iPad, puts away the card asking to bring what was copied on the other Mac"
+  )
+
+  /// The name of the button that puts away a copy waiting for Bring: Not Now on an iPhone or iPad, which asks before
+  /// each copy made as it holds the other Mac; Cancel on a Mac.
+  static func putAway(here: Here) -> String {
+    switch here {
+    case .mac: cancelTransfer
+    case .iPad, .iPhone: notNow
+    }
+  }
+
+  static func bringWhatCopied(_ name: String) -> String {
+    String(
+      localized: "Bring what \(name) copied?",
+      comment: "Viewer: a picture copied on the other Mac waits for Bring; the name is the other Mac's"
+    )
+  }
+
   static func bringHere(_ file: String, items: UInt32) -> String {
     items == 1
       ? String(

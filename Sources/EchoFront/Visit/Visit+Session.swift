@@ -8,6 +8,7 @@ extension Visit {
   private enum Update {
     case state(ViewerState)
     case copied(ClipboardText)
+    case nothingCopied
     case offered(FilesOffered, Fetches.Session)
     case dragged(DragOffered, Fetches.Session)
     case pointerShape(PointerShape)
@@ -151,6 +152,7 @@ extension Visit {
       store: front.store,
       clock: clock,
       copied: { report.yield(.copied($0)) },
+      nothingCopied: { report.yield(.nothingCopied) },
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },
       pointerShape: front.surface.pointerShape.map { _ in shapes },
@@ -238,6 +240,11 @@ extension Visit {
         return
       }
       hearing.input?.write(text, asMade: isCurrent && front.bringAlone.asMade)
+    case .nothingCopied:
+      hearing.fetches?.nothingCopied()
+      if isCurrent {
+        bringFoundNothing()
+      }
     case .offered(let offered, let session):
       copiesHeard += isCurrent ? 1 : .zero
       if isCurrent {

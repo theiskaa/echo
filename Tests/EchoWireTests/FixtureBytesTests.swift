@@ -99,6 +99,7 @@ struct FixtureBytesTests {
     "v5/control-keeps-sent-files-wanted.bin": "bcf3015d73e616a8e56cd2627133bbe43fce731bbfc159b309e5dd211b08ad5b",
     "v5/control-key-repeat-pace.bin": "a1916df5db36e18139b10eeea01c64cbb9e54b504dff10a3897dca9e0278513f",
     "v5/control-key-repeat-wanted.bin": "ab01575c0604c63ee77d31534a5bcfa20ce66c9df47d6054b822bfd86934f8ec",
+    "v5/control-nothing-copied.bin": "c67ecc8d0d30a2841237d47c598717ee639d1d95e9bc7b5bf18fbeed58a31179",
     "v5/control-notice.bin": "0db051ef48e7c11d2d4effaaebabef660e69e2347c896850de3d3f5b266c0d21",
     "v5/control-pair-commit.bin": "976b8d3599d0fde73c3c5e6f76672c1c7c5905f14577d3d3fd90825a0b3eba7e",
     "v5/control-pair-invite.bin": "380b6b41333f425eeda247a1ec40dda9989e66978c936b0591d4206b39e9b4af",

@@ -24,55 +24,32 @@ extension FetchQueueTests {
     return (queue, session, woken)
   }
 
-  @Test("a picture offered as a phone holds the Mac comes by itself, judged by the clipboard as it came")
+  @Test("a picture offered as a phone holds the Mac asks first, its card shown at once, and comes only with Bring")
   func pictureAsMade() throws {
     var (queue, session, woken) = Self.holdingPhone()
     let offered = queue.offer(try Self.picture(), from: session, writes: true, holding: 7, at: .zero)
-    #expect(offered.choice == .bring)
-    offered.wake?()
+    #expect(offered.choice == .ask && offered.wake == nil && queue.asks)
+    #expect(woken.all.isEmpty)
+    queue.bring(since: 8)?()
     #expect(woken.all.count == 1)
     guard case .fetch(let wanted) = queue.next() else {
       Issue.record("the picture wasn't fetched")
       return
     }
-    #expect(wanted.since == 7 && !wanted.asked)
+    #expect(wanted.since == 8 && wanted.asked)
     // Watching, with no let go, nothing is taken.
     var (watching, watched, _) = Self.holdingPhone()
     #expect(watching.offer(try Self.picture(), from: watched, writes: true, at: .zero).choice == .leave)
   }
 
-  @Test("files offered as a phone holds the Mac wait for Bring unseen, their card shown only at the next let go")
-  func filesAsMadeWaitUnseen() throws {
-    var (queue, session, _) = Self.holdingPhone()
-    let offered = queue.offer(try Self.report(), from: session, writes: true, holding: 7, at: .zero)
-    #expect(offered.choice == .leave && offered.wake == nil && !offered.hides)
-    #expect(queue.asks)
-    let shownAtLetGo = queue.letGo(at: .seconds(1), since: 8)
-    let shownAgain = queue.letGo(at: .seconds(2), since: 8)
-    #expect(shownAtLetGo?.id == 1 && shownAgain == nil)
-    // Bring takes it, whether its card showed or not.
-    var (brought, broughtSession, woken) = Self.holdingPhone()
-    _ = brought.offer(try Self.report(), from: broughtSession, writes: true, holding: 7, at: .zero)
-    brought.bring(since: 7)?()
-    #expect(woken.all.count == 1)
-  }
-
-  @Test("files offered as a phone holds the Mac put away a card shown before, and text copied after takes their place")
+  @Test("files offered as a phone holds the Mac take the place of a card shown before, and text copied after of theirs")
   func filesAsMadeReplaced() throws {
     var (queue, session, _) = Self.holdingPhone()
     queue.letGo(at: .zero, since: 3)
     #expect(queue.offer(try Self.report(1), from: session, writes: true, at: .zero).choice == .ask)
-    let unseen = queue.offer(try Self.report(2), from: session, writes: true, holding: 4, at: .seconds(1))
-    #expect(unseen.hides)
-    let unseenShown = queue.textCopied()
-    #expect(!unseenShown && !queue.asks)
-    #expect(queue.letGo(at: .seconds(2), since: 5) == nil)
-    // A card shown at a let go goes too once text copied after it comes.
-    var (shown, shownSession, _) = Self.holdingPhone()
-    shown.letGo(at: .zero, since: 3)
-    #expect(shown.offer(try Self.report(), from: shownSession, writes: true, at: .zero).choice == .ask)
-    let cardShown = shown.textCopied()
-    #expect(cardShown && !shown.asks)
+    #expect(queue.offer(try Self.report(2), from: session, writes: true, holding: 4, at: .seconds(1)).choice == .ask)
+    let cardShown = queue.textCopied()
+    #expect(cardShown && !queue.asks)
   }
 
   @Test("what the person asked for at a let go comes by itself though the phone holds the Mac again as it is offered")
@@ -112,7 +89,8 @@ extension FetchQueueTests {
   @Test("files made as the phone holds the Mac stop an older picture coming by itself, so it never lands over them")
   func newerFilesStopPicture() throws {
     var (queue, session, _) = Self.holdingPhone()
-    _ = queue.offer(try Self.picture(1), from: session, writes: true, holding: 7, at: .zero)
+    queue.letGo(at: .zero, since: 7)
+    #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: .zero).choice == .bring)
     _ = queue.next()
     let told = Recorder<Bool>()
     #expect(!queue.cancelling { told.record(true) })
@@ -122,5 +100,40 @@ extension FetchQueueTests {
     #expect(told.all.count == 1)
     let claimed = queue.claim()
     #expect(!claimed)
+  }
+
+  @Test("a let go the Mac answered with nothing copied gives a copy made after it no leave to come unasked")
+  func nothingCopiedRetiresTheAsk() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    queue.letGo(at: .zero, since: 3, asked: true)
+    queue.nothingCopied()
+    #expect(queue.offer(try Self.report(), from: session, writes: true, holding: 4, at: .seconds(1)).choice == .ask)
+  }
+
+  @Test("Bring answers only the offer whose card showed, never one that took its place since")
+  func bringAnswersItsOwnOffer() throws {
+    var (queue, session, woken) = Self.holdingPhone()
+    _ = queue.offer(try Self.report(1), from: session, writes: true, holding: 7, at: .zero)
+    let first = queue.ask
+    _ = queue.offer(try Self.report(2), from: session, writes: true, holding: 7, at: .seconds(1))
+    #expect(queue.bring(since: 7, ask: first) == nil && queue.asks)
+    queue.bring(since: 7, ask: queue.ask)?()
+    #expect(woken.all.count == 1)
+  }
+
+  @Test("files brought as the visit is left are still the person's, so the leave and a newer copy never stop them")
+  func bringAtLeaveStaysAsked() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    _ = queue.offer(try Self.report(1), from: session, writes: true, holding: 7, at: .zero)
+    _ = queue.bring(since: 7, ask: queue.ask, leaving: true)
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("what was brought isn't fetched")
+      return
+    }
+    #expect(wanted.asked)
+    #expect(queue.left().cancel == nil)
+    queue.letGo(at: .seconds(1), since: 8)
+    let newer = queue.offer(try Self.picture(2), from: session, writes: true, at: .seconds(1))
+    #expect(newer.stop == nil)
   }
 }

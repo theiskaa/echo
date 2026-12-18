@@ -114,6 +114,12 @@ extension ViewerSession {
       watching?.pictureStarted(started)
     case .clipboard(let text):
       calls.copied(text)
+    case .nothingCopied(let nothing):
+      // An answer to an older let go says nothing of the newest, which may still bring something.
+      if letGoes.withLock({ $0.answers(nothing) }) {
+        calls.nothingCopied()
+      }
+      return false
     case .filesOffered(let files):
       if let fetching {
         calls.offered(files, fetching)

@@ -102,6 +102,11 @@ package final class Visit {
   @ObservationIgnored var bringWaits: Task<Void, Never>?
   /// The line saying the Mac is asked for what was copied there, while a bring waits for its answer.
   @ObservationIgnored var bringNote: String?
+  /// ``copiesHeard`` as the palette of the bring waiting opened.
+  @ObservationIgnored var bringSince = 0
+  /// The leave the person asked for while the card asked to bring what was copied on the Mac, with the number of the
+  /// offer it asked about, which goes once it is answered or no longer asks (``asksBeforeLeaving(then:)``).
+  @ObservationIgnored var leavesAfterAsk: (ask: Int, leave: @MainActor () -> Void)?
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -146,8 +151,7 @@ package final class Visit {
       front.present()
       return
     }
-    disconnect()
-    let mac = VisitOpened(
+    let opened = VisitOpened(
       address: address,
       name: name,
       key: key,
@@ -156,6 +160,15 @@ package final class Visit {
       invite: invite,
       codeAge: clock.elapsed()
     )
+    guard !asksBeforeLeaving(then: { [weak self] in self?.open(opened, counting: first) }) else {
+      return
+    }
+    open(opened, counting: first)
+  }
+
+  // Leaves the visit under way, if one is, and opens `mac`, its first picture counted from `first`.
+  private func open(_ mac: VisitOpened, counting first: FirstPicture) {
+    disconnect()
     state.open(mac, showsStats: front.facts().showsStats)
     visiting = state.visiting
     beginFilesAndInput()
@@ -258,6 +271,7 @@ package final class Visit {
     if leaving.stopsAttempt {
       sessions?.cancel()
     }
+    leavesAfterAsk = nil
     front.surface.endDrag()
     input?.release()
     session?.wantSound(false)
@@ -301,6 +315,8 @@ package final class Visit {
     visiting = state.visiting
     redraw()
     front.changed()
+    // A leave that waited for the card goes with the visit, so no answer on a visit opened again ever runs it.
+    leaveAsked()
   }
 
   // A first picture is counted from the dial that begins now, where the front end counts it.
