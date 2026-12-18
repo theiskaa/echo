@@ -5,7 +5,7 @@ extension FileReceiving {
   enum ReadBack {
     // Read back: where it stands, and what is held as it is once read back.
     case held(FileHeld, PartialArrival)
-    // The sender failed first, as one that cancelled does, or is gone.
+    // The sender failed first, as one that cancelled does, refused, or is gone; or the person cancelled.
     case stopped
     // Another transfer waits, or none can come.
     case gaveWay

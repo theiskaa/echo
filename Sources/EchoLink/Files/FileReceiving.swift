@@ -42,11 +42,13 @@ public enum FileReceiving {
     progress: @escaping @Sendable (UInt64) -> Void = { _ in },
     elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
   ) async -> FileArrival {
-    await run(
+    let hearing = AsyncStream<Heard>.makeStream()
+    cancelling { hearing.continuation.yield(.cancelled) }
+    return await run(
       PartialArrival(offer, store: store),
       resumed: nil,
       on: stream,
-      cancelling: cancelling,
+      hearing: hearing,
       lingering: lingering,
       progress: progress,
       elapsed: elapsed
@@ -57,8 +59,8 @@ public enum FileReceiving {
   /// wrote of the file it was in, read back, then goes on as
   /// ``receive(_:on:into:cancelling:lingering:progress:elapsed:)`` does, from where the sender says. `resume` was
   /// sent first, by the viewer: the caller, when it is this Mac. The reading back stops as the sender fails, as one
-  /// that cancelled does, or is gone, which is then taken as it would be after; or as `another` returns, when what is
-  /// held is kept as it was, and the stream ends with nothing said.
+  /// that cancelled does, refuses, or is gone, or as the person cancels, each then taken as it would be after; or as
+  /// `another` returns, when what is held is kept as it was, and the stream ends with nothing said.
   ///
   /// - Parameters:
   ///   - partial: What was kept of it.
@@ -80,6 +82,11 @@ public enum FileReceiving {
   ) async -> FileArrival {
     var partial = partial
     let (stopped, stop) = AsyncStream<Void>.makeStream()
+    let hearing = AsyncStream<Heard>.makeStream()
+    cancelling {
+      stop.yield()
+      hearing.continuation.yield(.cancelled)
+    }
     // Unstructured: the stream's first read, under way while what is held is read back and then handed to the
     // transfer's one reader, as a read cut short would end the stream.
     let first = Task { () -> Result<FileMessage?, LinkError> in
@@ -90,9 +97,9 @@ public enum FileReceiving {
       } catch {
         read = .failure(error)
       }
-      // The sender failed, as one that cancelled does, or is gone: nothing read back would be heard.
+      // The sender failed, as one that cancelled does, refused, or is gone: nothing read back would be heard.
       switch read {
-      case .success(.failed?), .success(nil), .failure:
+      case .success(.failed?), .success(.refuse?), .success(nil), .failure:
         stop.yield()
       case .success:
         break
@@ -119,26 +126,26 @@ public enum FileReceiving {
       resumed: FileResume(offer: partial.offer),
       first: first,
       on: stream,
-      cancelling: cancelling,
+      hearing: hearing,
       lingering: lingering,
       progress: progress,
       elapsed: elapsed
     )
   }
 
+  // Runs a transfer: `hearing` is what the receiver hears, a person's cancel already told to it.
   private static func run(
     _ partial: PartialArrival,
     resumed: FileResume?,
     first: Task<Result<FileMessage?, LinkError>, Never>? = nil,
     on stream: SideStream<FileMessage>,
-    cancelling: (@escaping @Sendable () -> Void) -> Void,
+    hearing: (stream: AsyncStream<Heard>, continuation: AsyncStream<Heard>.Continuation),
     lingering: @escaping @Sendable () async -> Void,
     progress: @escaping @Sendable (UInt64) -> Void,
     elapsed: @escaping @Sendable () -> Duration
   ) async -> FileArrival {
     let (asks, ask) = AsyncStream<Void>.makeStream()
-    let (heard, hear) = AsyncStream<Heard>.makeStream()
-    cancelling { hear.yield(.cancelled) }
+    let (heard, hear) = hearing
     let (ending, kept) = await withTaskGroup(of: Void.self) { group in
       // The one reader of the stream: a message each time the receiver asks, so at most one waits unread here, and a
       // read is under way only while the receiver waits for it. So ending the reader once the receiver has decided
