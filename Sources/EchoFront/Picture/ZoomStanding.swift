@@ -36,13 +36,13 @@ package struct ZoomStanding: Equatable, Sendable {
   /// - Parameters:
   ///   - zoom: The zoom.
   ///   - fit: The room's Fit, as a size.
-  package init(_ zoom: StageZoom, fit: CGFloat) {
+  package init(_ zoom: PictureZoom, fit: CGFloat) {
     let value = zoom.value(fit: fit)
     let pastFit = zoom != .fit
     self.init(
       scale: zoom.scale,
       between: pastFit && !ZoomHint.isActual(value),
-      zoomsIn: value * (1 + Self.atMost) < StageZoom.top(fit: fit),
+      zoomsIn: value * (1 + Self.atMost) < PictureZoom.top(fit: fit),
       zoomsOut: pastFit
     )
   }

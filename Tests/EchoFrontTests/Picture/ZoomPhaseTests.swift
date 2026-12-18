@@ -4,7 +4,7 @@ import Testing
 @testable import EchoFront
 
 struct ZoomPhaseTests {
-  private let pinch = StagePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 0.5, laidOut: 0.5, shown: 0.5, at: .zero)
+  private let pinch = PicturePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 0.5, laidOut: 0.5, shown: 0.5, at: .zero)
 
   // A settle from half to whole, starting at the speed given.
   private func settle(speed: CGFloat) -> ZoomSettle {

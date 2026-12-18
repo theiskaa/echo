@@ -3,7 +3,7 @@ import CoreGraphics
 /// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the picture held
 /// under the anchor, the size it began at, the size the picture's view is laid out at, which a transform of what it
 /// holds scales from while it moves, and the size shown and where the anchor stands now. Pure.
-package struct StagePinch {
+package struct PicturePinch {
   /// The share of the picture held under the anchor.
   package let anchor: CGPoint
   /// The size it began at.

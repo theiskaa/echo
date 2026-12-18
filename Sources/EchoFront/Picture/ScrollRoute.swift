@@ -6,7 +6,7 @@ import EchoWire
 package enum ScrollRoute: Equatable {
   /// The scroll goes to the Mac.
   case mac
-  /// The scroll zooms the picture about the pointer (``StageZoom/scrolled(_:lines:)``).
+  /// The scroll zooms the picture about the pointer (``PictureZoom/scrolled(_:lines:)``).
   case zoom
   /// The scroll moves the view here.
   case view

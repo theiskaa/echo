@@ -80,7 +80,7 @@ extension PicturePaneZoomTests {
     let pane = pane(showing: small.scaled(by: scale), scale: scale)
     defer { pane.end() }
     let fit = try #require(pane.fitValue)
-    #expect(fit > 1 && fit * 1.2 < StageZoom.most)
+    #expect(fit > 1 && fit * 1.2 < PictureZoom.most)
     pane.zoom(to: .zoomed(fit * 1.2), about: nil)
     #expect(pane.zooms.laidOut != nil)
     pane.show(scale: .actual)

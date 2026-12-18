@@ -212,7 +212,7 @@
       try controlled.run { stage, pane in
         pane.zoomsToType = false
         let fit = try #require(pane.fit)
-        pane.take(StageZoom(1, fit: fit), middle: StagePane.centre)
+        pane.take(PictureZoom(1, fit: fit), middle: StagePane.centre)
         stage.update()
         stage.layoutIfNeeded()
         let zoom = pane.zoom

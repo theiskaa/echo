@@ -172,7 +172,7 @@ struct StagePaneZoomTests {
     let (pane, _, _) = pane()
     pane.room(room)
     pane.show(display: builtIn)
-    let asked = Recorder<StageZoom>()
+    let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .zooms
@@ -190,7 +190,7 @@ struct StagePaneZoomTests {
     let (pane, _, _) = pane()
     pane.room(room)
     pane.show(display: builtIn)
-    let asked = Recorder<StageZoom>()
+    let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .held

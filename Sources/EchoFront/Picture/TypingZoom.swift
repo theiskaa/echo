@@ -13,7 +13,7 @@ package struct TypingZoom: Equatable {
   /// The zoom it zooms to, in screen points for each of the Mac's points.
   package private(set) var zoom: CGFloat
   /// The zoom and the middle of what showed before it zoomed, while it holds; nil while none does.
-  package private(set) var before: (zoom: StageZoom, middle: CGPoint?)?
+  package private(set) var before: (zoom: PictureZoom, middle: CGPoint?)?
   /// Whether the person zoomed or panned since it zoomed, so nothing comes back as it ends.
   package private(set) var moved = false
 
@@ -36,11 +36,11 @@ package struct TypingZoom: Equatable {
   ///   - middle: The middle of what shows, as shares of the display; nil for the picture's top left.
   ///   - fit: The room's Fit.
   /// - Returns: The zoom; nil for none.
-  package mutating func keyboardCame(over shown: StageZoom, middle: CGPoint?, fit: CGFloat) -> StageZoom? {
+  package mutating func keyboardCame(over shown: PictureZoom, middle: CGPoint?, fit: CGFloat) -> PictureZoom? {
     guard before == nil, shown.value(fit: fit) < Self.textLine else {
       return nil
     }
-    let target = StageZoom(zoom, fit: fit)
+    let target = PictureZoom(zoom, fit: fit)
     guard target != shown else {
       return nil
     }
@@ -78,7 +78,7 @@ package struct TypingZoom: Equatable {
   ///
   /// - Parameter byPerson: Whether the person put it away.
   /// - Returns: The zoom and middle to come back to; nil for none.
-  package mutating func keyboardWent(byPerson: Bool) -> (zoom: StageZoom, middle: CGPoint?)? {
+  package mutating func keyboardWent(byPerson: Bool) -> (zoom: PictureZoom, middle: CGPoint?)? {
     guard byPerson, let before else {
       return nil
     }

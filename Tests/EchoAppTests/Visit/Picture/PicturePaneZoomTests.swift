@@ -111,7 +111,7 @@ final class PicturePaneZoomTests {
     #expect(standings.last?.scale == .actual)
     #expect(standings.last?.between == false)
     zoomIn(pane)
-    #expect(pane.zooms.zoom == .zoomed(StageZoom.most))
+    #expect(pane.zooms.zoom == .zoomed(PictureZoom.most))
     #expect(standings.last?.zoomsIn == false)
   }
 

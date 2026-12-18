@@ -11,7 +11,7 @@ struct ZoomReplayTests {
     return thousandths.rounded() / 1_000
   }
 
-  private func zoom(_ zoom: StageZoom) -> Double {
+  private func zoom(_ zoom: PictureZoom) -> Double {
     switch zoom {
     case .fit: -1
     case .zoomed(let value): rounded(value)
@@ -24,7 +24,7 @@ struct ZoomReplayTests {
     for fit in [CGFloat(0.3), 0.6, 0.75, 1.2] {
       var value = fit
       for zoomingIn in [true, true, true, true, true, false, false, false, false, false] {
-        let next = StageZoom.step(from: value, fit: fit, in: zoomingIn)
+        let next = PictureZoom.step(from: value, fit: fit, in: zoomingIn)
         taken.append(zoom(next))
         value = next.value(fit: fit)
       }
@@ -43,19 +43,19 @@ struct ZoomReplayTests {
     var taken: [Double] = []
     for fit in [CGFloat(0.4), 0.9] {
       for asked in [CGFloat(0.2), 0.5, 0.95, 1.04, 1.6, 2.4, 3] {
-        taken.append(rounded(StageZoom.shown(asked, fit: fit)))
-        taken.append(rounded(StageZoom.shown(asked, fit: fit, gives: false)))
+        taken.append(rounded(PictureZoom.shown(asked, fit: fit)))
+        taken.append(rounded(PictureZoom.shown(asked, fit: fit, gives: false)))
         for speed in [CGFloat(-6), 0, 6] {
-          taken.append(zoom(StageZoom.landing(asked, speed: speed, fit: fit)))
+          taken.append(zoom(PictureZoom.landing(asked, speed: speed, fit: fit)))
         }
       }
-      taken.append(zoom(StageZoom.doubleTap(from: .fit, fit: fit)))
-      taken.append(zoom(StageZoom.doubleTap(from: .zoomed(1), fit: fit)))
-      taken.append(zoom(StageZoom.doubleTap(from: .zoomed(1.5), fit: fit)))
-      taken.append(rounded(StageZoom.top(fit: fit)))
+      taken.append(zoom(PictureZoom.doubleTap(from: .fit, fit: fit)))
+      taken.append(zoom(PictureZoom.doubleTap(from: .zoomed(1), fit: fit)))
+      taken.append(zoom(PictureZoom.doubleTap(from: .zoomed(1.5), fit: fit)))
+      taken.append(rounded(PictureZoom.top(fit: fit)))
     }
     for scrolled in [CGFloat(-250), -100, 0, 40, 100, 300] {
-      taken.append(rounded(StageZoom.scrolled(scrolled)))
+      taken.append(rounded(PictureZoom.scrolled(scrolled)))
     }
     #expect(
       taken == [
@@ -71,7 +71,7 @@ struct ZoomReplayTests {
   @Test("a pinch and the settle after it pass through the same scales and offsets")
   func pinchAndSettle() {
     var taken: [Double] = []
-    let pinch = StagePinch(
+    let pinch = PicturePinch(
       anchor: CGPoint(x: 0.3, y: 0.7),
       from: 0.8,
       laidOut: 0.8,

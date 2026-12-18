@@ -12,7 +12,7 @@ struct CaretReplayTests {
     return thousandths.rounded() / 1_000
   }
 
-  private func zoom(_ zoom: StageZoom?) -> Double {
+  private func zoom(_ zoom: PictureZoom?) -> Double {
     switch zoom {
     case nil: -2
     case .fit: -1
