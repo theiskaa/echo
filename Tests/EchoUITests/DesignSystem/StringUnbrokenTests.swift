@@ -12,9 +12,13 @@ struct StringUnbrokenTests {
     #expect("Office".unbroken == "Office")
   }
 
-  @Test("on a Mac a sentence holds a name as it is")
-  func inSentenceOnMac() {
-    #expect("MacBook Pro".inSentence == "MacBook Pro")
+  @Test("a sentence holds a name as it is on a Mac, and whole on an iPhone or iPad")
+  func inSentence() {
+    #if os(macOS)
+      #expect("MacBook Pro".inSentence == "MacBook Pro")
+    #else
+      #expect("MacBook Pro".inSentence == "MacBook\u{00A0}Pro")
+    #endif
   }
 
   @Test("an address may break after each of its dots and nowhere else, and keeps its letters")

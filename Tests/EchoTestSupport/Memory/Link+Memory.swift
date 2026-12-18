@@ -79,23 +79,31 @@ extension Link {
     let datagrams = Datagrams.memoryPair(fate: fate, submitting: submitting)
     let ending = Ending()
     let arrivals = SideArrivals()
-    let sides = Mutex<[@Sendable () -> Void]>([])
+    // The side streams' breaks, or nil once the link closed: a stream opened after that never opens.
+    let sides = Mutex<[@Sendable () -> Void]?>([])
     let close: @Sendable () -> Void = {
       control.close()
       input.close()
       video.close()
       datagrams.close()
       ending.finish()
-      for close in sides.withLock({ $0 }) {
+      let breaks = sides.withLock { sides in
+        defer { sides = nil }
+        return sides ?? []
+      }
+      for close in breaks {
         close()
       }
     }
     let opening: @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage> = { _ throws(LinkError) in
-      guard !ending.hasEnded else {
-        throw .closed
+      let (viewer, host) = try sides.withLock { (sides) throws(LinkError) in
+        guard sides != nil else {
+          throw .closed
+        }
+        let (viewer, host, breaks) = SideStream<FileMessage>.memoryPair()
+        sides?.append(breaks)
+        return (viewer, host)
       }
-      let (viewer, host, breaks) = SideStream<FileMessage>.memoryPair()
-      sides.withLock { $0.append(breaks) }
       if !arrivals.offer(host) {
         await host.end()
       }
