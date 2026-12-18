@@ -85,9 +85,13 @@ extension StagePane {
     return true
   }
 
-  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
+  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen: a zoom a settle on
+  /// 100% left a hair off it is 100%, as the zoom hint reads it.
   var between: Bool {
-    zoom != .fit && zoom != .zoomed(1)
+    switch zoom {
+    case .fit: false
+    case .zoomed(let value): !ZoomHint.isActual(value)
+    }
   }
 
   /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.

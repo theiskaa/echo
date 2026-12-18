@@ -149,6 +149,16 @@ struct StagePaneZoomTests {
     #expect(pane.pinchPause == nil)
   }
 
+  @Test("a zoom a hair off 100%, as a settle on it may rest, reads as 100% and not between")
+  func nearActualIsActual() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.zoomed(to: .zoomed(1.001), middle: CGPoint(x: 0.5, y: 0.5))
+    #expect(pane.zoom == .zoomed(1.001))
+    #expect(!pane.between)
+  }
+
   @Test("taking control at a zoom changes nothing that shows")
   func controlKeepsTheZoom() {
     let (pane, _, _) = pane()
