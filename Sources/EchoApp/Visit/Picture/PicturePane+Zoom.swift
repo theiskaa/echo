@@ -275,6 +275,7 @@ extension PicturePane {
     settleLink?.invalidate()
     settleLink = nil
     zooms.dropHold()
+    zooms.pinchPauseEnds()
     zooms.phase = .idle
     zooms.pinch = nil
     if let shown = zooms.shown {

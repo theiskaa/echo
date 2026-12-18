@@ -195,6 +195,7 @@ extension PicturePane {
 
   // A zoom by hand let go at `speed`, in log zoom a second, is carried on by it to where it rests, and settles there.
   private func letGo(speed: CGFloat) {
+    zooms.pinchPauseEnds()
     guard let fit = fitValue, case .following(let pinch) = zooms.phase, zooms.pinch != nil else {
       return
     }

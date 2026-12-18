@@ -610,6 +610,26 @@ extension PicturePaneZoomTests {
     #expect(CGFloat(ahead.width) >= CGFloat(atFit.width) * PinchAsk.soft)
   }
 
+  @Test("once a pinch asked ahead its moves wait for no pause, and the fingers lifting end the wait under way")
+  func pinchPauseEnds() throws {
+    let pane = pane(showing: display.scaled(by: 2), scale: 2)
+    defer { pane.end() }
+    let asked = told.count
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
+    for step in 1...100 {
+      clock.advance(by: .milliseconds(16))
+      pane.movePinch(exp(0.3 / 60) - 1, time: TimeInterval(step) / 60)
+    }
+    #expect(told.count == asked + 1)
+    #expect(pane.zooms.pinchPause == nil)
+    pane.endPinch(time: 2)
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 3)
+    pane.movePinch(0.01, time: 3.1)
+    #expect(pane.zooms.pinchPause != nil)
+    pane.endPinch(time: 3.2)
+    #expect(pane.zooms.pinchPause == nil)
+  }
+
   @Test("a fast pinch from Fit asks the other Mac nothing until the fingers lift")
   func fastPinchStaysLocal() throws {
     let pane = pane(showing: display.scaled(by: 2), scale: 2)

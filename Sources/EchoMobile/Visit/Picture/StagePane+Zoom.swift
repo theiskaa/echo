@@ -156,6 +156,11 @@ extension StagePane {
   /// A pinch begins: it may ask ahead once again.
   func pinchBegins() {
     pinchAsk = PinchAsk()
+    pinchEnds()
+  }
+
+  /// The pinch under way stops waiting to count as paused: it asked already, was let go, or stopped.
+  func pinchEnds() {
     pinchPause?.cancel()
     pinchPause = nil
   }
@@ -169,6 +174,9 @@ extension StagePane {
   ///   - ahead: What shows at a zoom the pinch reaches from where it holds, and the pixels all of the display takes
   ///     there; nil once no pinch is under way.
   func pinched(to zoom: CGFloat, ahead: @escaping @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
+    guard !pinchAsk.asked else {
+      return
+    }
     pinchAsk.moved(to: zoom, at: elapsed())
     pinchPause?.cancel()
     pinchPause = after(PinchAsk.pause) { pane in
@@ -179,10 +187,13 @@ extension StagePane {
 
   // Asks for what the pinch under way, at `zoom` now, will show, if it asks now.
   private func askAhead(at zoom: CGFloat, ahead: @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
-    guard let shown = ahead(zoom),
-      let value = pinchAsk.due(at: elapsed(), magnified: ask.magnified(shown.pixels), answer: askTime.answer),
-      let wanted = ahead(value)
+    guard !pinchAsk.asked, let shown = ahead(zoom),
+      let value = pinchAsk.due(at: elapsed(), magnified: ask.magnified(shown.pixels), answer: askTime.answer)
     else {
+      return
+    }
+    pinchEnds()
+    guard let wanted = ahead(value) else {
       return
     }
     if ask.ask(shown: wanted.part, zoom: value, picture: wanted.pixels, leaving: true) {

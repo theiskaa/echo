@@ -117,6 +117,38 @@ struct StagePaneZoomTests {
     #expect(asks == [1, 0])
   }
 
+  @Test("once a slow pinch asked ahead, its moves read nothing ahead and wait for no pause")
+  func askedPinchWaitsNoMore() throws {
+    let clock = ManualClock()
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.newSession()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: window)
+    pane.shows(nil, pixels: CGSize(width: 1512, height: 982), zoom: nil)
+    pane.pinchBegins()
+    var read = 0
+    for step in 1...90 {
+      clock.advance(by: .milliseconds(16))
+      let zoom = 0.5 * exp(0.3 * CGFloat(step) / 60)
+      pane.pinched(to: zoom) { value in
+        read += 1
+        let size = CGSize(width: 0.5 / value, height: 0.5 / value)
+        let part = CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
+        return (part, CGSize(width: min(3024 * value, 3024), height: min(1964 * value, 1964)))
+      }
+    }
+    try #require(pane.pinchAsk.asked)
+    let before = read
+    pane.pinched(to: 0.9) { _ in
+      read += 1
+      return nil
+    }
+    #expect(read == before)
+    #expect(pane.pinchPause == nil)
+  }
+
   @Test("taking control at a zoom changes nothing that shows")
   func controlKeepsTheZoom() {
     let (pane, _, _) = pane()

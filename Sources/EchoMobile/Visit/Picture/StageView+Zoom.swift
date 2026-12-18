@@ -63,6 +63,7 @@
       guard case .following(var pinch) = zooming else {
         return
       }
+      pane?.pinchEnds()
       guard let fit = pane?.fit else {
         stopZoom()
         return
@@ -605,6 +606,7 @@
       guard case .following(var pinch) = zooming else {
         return
       }
+      pane?.pinchEnds()
       guard let fit = pane?.fit else {
         stopZoom()
         return
@@ -874,6 +876,7 @@
     // The zoom under way ends where the picture shows now: what it waited for, its refreshes and the trackpad's
     // following of a pinch end with it, and the window is told the picture no longer moves.
     private func endZoom() {
+      pane?.pinchEnds()
       waits = .none
       zooming = .idle
       asked = nil

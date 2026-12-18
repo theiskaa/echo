@@ -55,6 +55,18 @@
       }
     }
 
+    @Test("a pinch let go stops waiting to count as paused")
+    func letGoEndsThePause() throws {
+      try controlled.run { stage, pane in
+        let (held, landed) = pinch(1.3, on: stage)
+        stage.zoom(held, about: landed, since: (landed, 1.3))
+        #expect(pane.pinchPause != nil)
+        held.phase = .ended
+        stage.zoom(held, about: landed, since: (landed, 1.3))
+        #expect(pane.pinchPause == nil)
+      }
+    }
+
     @Test("a pinch given back is no zoom of the person's, so the caret is still followed")
     func giveBackMovesNothingByHand() throws {
       try controlled.run { stage, pane in
