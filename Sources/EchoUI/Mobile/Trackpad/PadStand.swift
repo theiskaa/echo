@@ -13,15 +13,13 @@ struct PadStand: View {
   let display: CGSize?
   /// The top of what stands on a keyboard at the room's foot; nil while no keyboard is up.
   let cover: CGFloat?
-  /// Counts the taps that clicked on the pad, each of which dips it.
-  let presses: Int
   /// The pad's corner, while it shows.
   let places: PadPlacesState?
   @Environment(\.livePinch) private var pinch
 
   var body: some View {
     if let pad = shown {
-      TrackpadSurface(presses: presses, places: places)
+      TrackpadSurface(places: places)
         .frame(width: pad.width, height: pad.height)
         .offset(x: pad.minX, y: pad.minY)
     }
@@ -49,7 +47,7 @@ struct PadStand: View {
   #Preview("Where the window stands it, light and dark") {
     let deck = CGRect(x: .zero, y: .zero, width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
     LightAndDark {
-      PadStand(deck: deck, room: deck.size, display: nil, cover: nil, presses: .zero, places: PadPlacesState())
+      PadStand(deck: deck, room: deck.size, display: nil, cover: nil, places: PadPlacesState())
         .frame(width: deck.width, height: deck.height, alignment: .topLeading)
         .padding()
         .background(Colors.page)

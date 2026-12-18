@@ -142,8 +142,6 @@ final class StagePane {
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
   @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }
-  /// How many taps clicked at Trackpad mode's pointer in the visits on this stage, each of which dips the pad.
-  private(set) var padPresses = 0
   /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in the whole room
   /// then, ahead of the zoom the window lays out, so the window stands nothing in the room under it at Fit.
   private(set) var zoomMoves = false
@@ -546,11 +544,6 @@ final class StagePane {
     }
     place = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
     restand()
-  }
-
-  /// A tap clicked at Trackpad mode's pointer: the pad under the picture dips.
-  func padPressed() {
-    padPresses += 1
   }
 
   /// A zoom past Fit begins to move the picture, or its move ends.

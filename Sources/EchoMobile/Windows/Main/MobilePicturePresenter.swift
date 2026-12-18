@@ -39,7 +39,6 @@ enum MobilePicturePresenter {
     )
     picture.trackpadRoom = facts.trackpadRoom
     picture.lesson = practising ? facts.lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
-    picture.padPresses = facts.padPresses
     picture.padPlaces = preferences.padPlaces
     picture.padNote = facts.padLocked ? MobileWords.dragLocked : nil
     picture.shownHeight = fit ? nil : facts.shownHeight

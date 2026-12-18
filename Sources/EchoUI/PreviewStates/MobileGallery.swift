@@ -51,8 +51,6 @@
     private let scale: ViewerScale
     // Whether the live stage's zoom is neither Fit nor 100%.
     private let between: Bool
-    // How many taps clicked on the live stage's trackpad.
-    private let presses: Int
     // How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     private let shownHeight: CGFloat?
     // How far past Fit the live stage zooms while its trackpad stays under the picture.
@@ -101,7 +99,6 @@
     ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
     ///   - scale: The live stage's scale.
     ///   - between: Whether the live stage's zoom is neither Fit nor 100%, so the bar shows neither chosen.
-    ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
@@ -127,7 +124,6 @@
       sight: @escaping (Bool) -> Void = { _ in },
       scale: ViewerScale = .fit,
       between: Bool = false,
-      presses: Int = 0,
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
@@ -146,7 +142,6 @@
       self.sight = sight
       self.scale = scale
       self.between = between
-      self.presses = presses
       self.shownHeight = shownHeight
       self.zoomedPad = zoomedPad
       self.zoomMoves = zoomMoves
@@ -195,7 +190,6 @@
           state: sample.drawn(
             at: scale,
             between: between,
-            presses: presses,
             shownHeight: shownHeight,
             zoomedPad: zoomedPad,
             zoomMoves: zoomMoves,
