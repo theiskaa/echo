@@ -279,6 +279,11 @@ struct KeyRowCapPresenterTests {
     #expect(cards.right == [.more, .palette, .keyboard])
   }
 
+  @Test("only an iPhone's row holds Actions, as only it has no menu bar and no room in its bar for the palette")
+  func holdsActions() {
+    #expect([Here.mac, .iPad, .iPhone].map(KeyRowCapPresenter.holdsActions) == [false, false, true])
+  }
+
   @Test("an iPhone's row adds no second Actions where the person placed one among their keys or favorites")
   func actionsNeverTwice() {
     for row in [

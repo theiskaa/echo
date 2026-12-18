@@ -33,10 +33,10 @@ struct VisitWaitShownTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     #expect(visit.shown?.chrome.message == nil)
     await eventually { clock.sleeping == 2 }
-    clock.advance(by: Motion.connectingDelay)
+    clock.advance(by: Visit.connectingDelay)
     await eventually { visit.shown?.chrome.message?.title == ViewerWords.connecting("Studio") }
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: Motion.stillConnecting - Motion.connectingDelay)
+    clock.advance(by: VisitWait.stillConnecting - Visit.connectingDelay)
     await eventually { visit.shown?.chrome.message?.title == ViewerWords.stillConnecting("Studio") }
     #expect(clock.sleeping == 0)
     visit.disconnect()
@@ -65,12 +65,12 @@ struct VisitWaitShownTests {
     // The moment before Connecting would have shown, and the wait over the paused picture: the first dial again is
     // at once.
     await eventually { clock.sleeping == 2 }
-    clock.advance(by: Motion.reconnectingChip)
+    clock.advance(by: VisitWait.reconnectingChip)
     await eventually { visit.shown?.chrome.reconnecting == ViewerWords.reconnecting }
     #expect(visit.shown?.chrome.reconnectingDetail == ViewerWords.reconnectingDetail)
     #expect(visit.connection == Connection.opening("Studio.local"))
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: Motion.stillReconnecting - Motion.reconnectingChip)
+    clock.advance(by: VisitWait.stillReconnecting - VisitWait.reconnectingChip)
     await eventually { visit.shown?.chrome.reconnectingDetail == ViewerWords.stillTrying("Studio") }
     visit.disconnect()
   }
@@ -87,14 +87,14 @@ struct VisitWaitShownTests {
     await eventually { visit.shown?.chrome.hasPicture == true }
     // The moment before Connecting would have shown passes first, so only the session waits after.
     await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
-    clock.advance(by: Motion.connectingDelay)
+    clock.advance(by: Visit.connectingDelay)
     try await mac.control.send(.actionOff(ActionOff(.notificationCenter)))
     let note = try #require(ViewerWords.actionOff(.notificationCenter, on: "Studio"))
     await eventually { visit.shown?.chrome.note == note }
     await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
     // The note's few seconds pass while the Mac goes on answering, so the picture stays live under it.
     let short = Duration.milliseconds(100)
-    await clock.pass(Motion.passingNote - short, answeredBy: studioMac)
+    await clock.pass(Visit.passingNote - short, answeredBy: studioMac)
     #expect(visit.shown?.chrome.note == note)
     await clock.pass(short, answeredBy: studioMac)
     await eventually { visit.shown?.chrome.note == nil }

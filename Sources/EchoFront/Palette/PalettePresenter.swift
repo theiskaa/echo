@@ -12,8 +12,13 @@ package enum PalettePresenter {
   /// - Returns: What it draws: sections with no row left out, and the row Return runs, the one chosen while it still
   ///   shows and runs, else the first that runs, but Disconnect before anything is typed.
   package static func state(_ facts: PaletteFacts) -> PaletteState {
+    let sending: [PaletteRow] =
+      switch facts.here {
+      case .mac: []
+      case .iPad, .iPhone: files(facts.visit)
+      }
     let all = [
-      PaletteSection(title: PaletteWords.files, rows: facts.here == .mac ? [] : files(facts.visit)),
+      PaletteSection(title: PaletteWords.files, rows: sending),
       PaletteSection(title: PaletteWords.visit, rows: visit(facts)),
       PaletteSection(title: PaletteWords.echo, rows: echo(facts)),
     ]
@@ -229,8 +234,9 @@ package enum PalettePresenter {
       symbol: PaletteSymbols.settings,
       keys: keys(MenuKeys.settings, facts)
     )
-    guard facts.here != .mac else {
-      return [settings]
+    switch facts.here {
+    case .mac: return [settings]
+    case .iPad, .iPhone: break
     }
     var rows = [PaletteRow(action: .gestures, title: PaletteWords.gestures, symbol: PaletteSymbols.gestures), settings]
     if facts.visit != nil {

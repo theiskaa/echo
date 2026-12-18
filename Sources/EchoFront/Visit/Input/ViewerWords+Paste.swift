@@ -13,10 +13,14 @@ extension ViewerWords {
   ///   - mac: The other Mac's name, which a Mac's words say.
   /// - Returns: The words.
   package static func pasteMissed(_ miss: PasteMiss, here: Here, mac: String) -> String {
-    guard here != .mac else {
-      return pasteMissed(miss, on: mac)
+    switch here {
+    case .mac: pasteMissed(miss, on: mac)
+    case .iPad, .iPhone: pasteMissed(miss, holding: here.named)
     }
-    let device = here.named
+  }
+
+  // On an iPhone or iPad, where the tip or the note names the device: "this iPad".
+  private static func pasteMissed(_ miss: PasteMiss, holding device: String) -> String {
     switch miss {
     case .nothing:
       return String(

@@ -50,8 +50,6 @@ public enum Motion {
   static let ringOutDuration = 0.12
   /// The control note coming in.
   static let noteIn = strong(0.15)
-  /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.
-  public static let passingNote = Duration.seconds(6)
   /// How long the banner holds after a session starts or changes, before it fades: long enough to read and reach Stop;
   /// the glyph goes on showing the session, and the panel has Stop.
   public static let bannerHold = Duration.seconds(5)
@@ -63,18 +61,6 @@ public enum Motion {
   private static let noteFade = 0.3
   /// How long a line waits to take the control note's place, as the note fades.
   public static let noteGap = Duration.seconds(noteFade)
-  /// How long connecting waits before it shows, so a quick connect never flashes it.
-  public static let connectingDelay = Duration.milliseconds(300)
-  /// How long files coming from the other Mac go before their card shows, so a small copy never flashes a ring.
-  public static let fetchDelay = Duration.milliseconds(500)
-  /// How long connecting goes on before the viewer says it is still connecting and what to check.
-  public static let stillConnecting = Duration.seconds(10)
-  /// How long a picture stays paused, dimmed with Reconnecting in the header, before the chip says so over it too:
-  /// the picture pauses after a second of silence, so the chip comes three seconds into a stall, which a standby
-  /// link taking over usually beats.
-  public static let reconnectingChip = Duration.seconds(2)
-  /// How long a reconnect goes on before the viewer says what to check and how long it keeps trying.
-  public static let stillReconnecting = Duration.seconds(15)
   /// How long the scan sheet says a read wasn't an Echo code, before it says how to scan again.
   public static let scanNote = Duration.seconds(2)
   /// How long the prompt holds after its request ran out, saying so, before it fades.

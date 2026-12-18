@@ -209,7 +209,7 @@ final class PicturePaneZoomTests {
     #expect(pane.hint.shows)
     #expect(pane.hint.words == ViewerWords.actualSizeHint)
     await clock.untilSleeping()
-    clock.advance(by: Motion.zoomHintHold)
+    clock.advance(by: ZoomHint.hold)
     await eventually { !pane.hint.shows }
   }
 

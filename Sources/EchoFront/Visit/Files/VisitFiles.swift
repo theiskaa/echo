@@ -9,6 +9,9 @@ import Foundation
 /// (``EndSeen``). Made fresh for each visit, so nothing of one reaches the next.
 @MainActor
 package final class VisitFiles {
+  /// How long files coming from the other Mac go before their card shows, so a small copy never flashes a ring.
+  package nonisolated static let fetchDelay = Duration.milliseconds(500)
+
   // What moved on: a transfer going there, or files coming here.
   private enum Moved {
     case transfer(TransferReport)
@@ -410,7 +413,7 @@ package final class VisitFiles {
       fetchWait?.cancel()
       // Unstructured: shows the card once the fetch has gone a moment; cancelled by the next fetch or the visit's end.
       fetchWait = Task { [weak self, clock] in
-        guard (try? await clock.sleep(for: Motion.fetchDelay)) != nil, let self else {
+        guard (try? await clock.sleep(for: Self.fetchDelay)) != nil, let self else {
           return
         }
         self.fetchShown = true
@@ -453,7 +456,7 @@ package final class VisitFiles {
   private func passing(_ clear: @escaping (VisitFiles) -> Void) -> Task<Void, Never> {
     // Unstructured: clears how it ended after a moment; cancelled by the next report or the visit's end.
     Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.passingNote)) != nil, let self else {
+      guard (try? await clock.sleep(for: Visit.passingNote)) != nil, let self else {
         return
       }
       clear(self)

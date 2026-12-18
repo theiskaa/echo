@@ -174,6 +174,11 @@ struct HereTests {
     }
   }
 
+  @Test("a sentence only a device in the hand says names the device itself, and an iPad on a Mac")
+  func inHand() {
+    #expect([Here.mac, .iPad, .iPhone].map(\.inHand) == [.iPad, .iPad, .iPhone])
+  }
+
   @Test("a shortcut the system keeps names each device's own system")
   func systemNamed() {
     let said = [Here.mac, .iPad, .iPhone].map { ShortcutWords.refused(.systemKeeps, keys: "⌘Tab", here: $0) }

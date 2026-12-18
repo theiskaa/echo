@@ -23,8 +23,6 @@ extension Motion {
   /// How long a move of the picture's view on iOS that no finger drives takes, as the caret kept in sight, on a spring
   /// with no bounce, in seconds; a new target while it moves redirects it from its own speed.
   public static let follow = 0.3
-  /// How long the zoom hint on iOS holds after the view last moved by hand, before it fades.
-  public static let zoomHintHold = Duration.seconds(1)
   /// How long the zoom hint takes to fade out, as the control note does.
   public static let zoomHintOut = 0.3
   /// The most a new part of the Mac's picture on iOS waits for the pictures that sharpen its key frame before it takes

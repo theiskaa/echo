@@ -20,7 +20,7 @@ extension Visit {
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
-    if state.mode == .watching, front.facts().here != .mac, !covered {
+    if state.mode == .watching, TakeReason.takes(on: front.facts().here), !covered {
       takeControl(for: .bring)
     }
     guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {

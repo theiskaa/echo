@@ -354,7 +354,7 @@ final class MobileController {
           hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false,
           here: kind.here
         ),
-        actions: kind.here == .iPhone,
+        actions: KeyRowCapPresenter.holdsActions(kind.here),
         picks: preferences.pointing
       )
     )

@@ -245,6 +245,18 @@ struct PalettePresenterTests {
     #expect(home.rows.map(\.action) == [.settings])
   }
 
+  @Test("Files, Gestures and the way to another Mac are listed on an iPad and an iPhone, never on a Mac")
+  func eachDevice() {
+    let held: [PaletteAction] = [.sendFiles, .gestures, .openAnotherMac]
+    let listed = [Here.mac, .iPad, .iPhone].map { here in
+      var facts = Self.facts(Self.visit(.controlling))
+      facts.here = here
+      let rows = PalettePresenter.state(facts).rows
+      return held.filter { action in rows.contains { $0.action == action } }
+    }
+    #expect(listed == [[], held, held])
+  }
+
   @Test("on a palette just opened with Disconnect the first row that runs, Return lights the next, unless searched for")
   func disconnectNeverLitFirst() {
     var visit = Self.visit(.opening)

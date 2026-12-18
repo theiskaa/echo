@@ -41,11 +41,17 @@ extension Here {
   /// The device a sentence names when only a device held in the hand says it, as of scanning a code or of saving
   /// energy: itself, and for a Mac, which never says one, an iPad.
   package var inHand: Here {
-    self == .mac ? .iPad : self
+    switch self {
+    case .mac: .iPad
+    case .iPad, .iPhone: self
+    }
   }
 
   /// Whether the person taps the device's glass, where a Mac's pointer clicks.
   package var isTapped: Bool {
-    self != .mac
+    switch self {
+    case .mac: false
+    case .iPad, .iPhone: true
+    }
   }
 }

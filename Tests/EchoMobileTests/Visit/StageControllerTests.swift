@@ -353,7 +353,7 @@ struct StageControllerTests {
     try await open(stage, answeredBy: studioMac)
     // The visit's own waits beside the session's: the moment before Connecting would have shown, and the time
     // Connecting may take before it says what to check, as this Mac sends no picture. The minute inactive joins them.
-    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
+    await clock.untilSession(asleepBeside: Visit.connectingDelay, VisitWait.stillConnecting)
     stage.enter(.inactive)
     await clock.until(asleep: SceneRule.inactiveLimit)
     // The Mac answers as the minute passes, so the session hears no silence.
@@ -711,8 +711,8 @@ struct StageControllerTests {
     // Before it cools, the visit's own waits pass: the moment before Connecting would have shown, then the time
     // Connecting may take before it says what to check, as this Mac sends no picture. The Mac answers as the clock
     // moves, so the session hears no silence however far it goes.
-    await clock.untilSession(asleepBeside: Motion.connectingDelay, Motion.stillConnecting)
-    await clock.pass(Motion.stillConnecting, answeredBy: studioMac)
+    await clock.untilSession(asleepBeside: Visit.connectingDelay, VisitWait.stillConnecting)
+    await clock.pass(VisitWait.stillConnecting, answeredBy: studioMac)
     script.say { $0.heat = .cool }
     // The wait for each step down joins the session's.
     await clock.until(asleep: HeatSteps.stepDown)

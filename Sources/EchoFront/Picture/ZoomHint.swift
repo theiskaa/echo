@@ -1,10 +1,9 @@
 import CoreGraphics
-import EchoUI
 import Foundation
 
 /// When the zoom hint shows, and what it says: it shows as the person moves the view by hand, a pinch, a pan, a double
 /// tap, a key, a menu, the bar, the pointer's push or glide, or a kept zoom opening, holds while they go on, and goes
-/// ``Motion/zoomHintHold`` after the last; the caret's moves and the typing zoom never show it, as the person is
+/// ``hold`` after the last; the caret's moves and the typing zoom never show it, as the person is
 /// watching the caret and the keyboard says why. It says the zoom as a person sees it: "Fit" at Fit, "Actual size" at
 /// 100%, and otherwise how many times Fit it is, "2×" or "3.5×"; the map in the corner says where (``ZoomMap``). Pure.
 package struct ZoomHint: Equatable {
@@ -15,6 +14,9 @@ package struct ZoomHint: Equatable {
     /// The caret, or the typing zoom.
     case typing
   }
+
+  /// How long the hint holds after the view last moved by hand, before it fades.
+  package static let hold = Duration.seconds(1)
 
   /// When the view last moved by hand while it shows; nil while it doesn't.
   package private(set) var moved: Duration?
@@ -35,12 +37,12 @@ package struct ZoomHint: Equatable {
     return shows(at: now)
   }
 
-  /// Whether it shows at `now`: within ``Motion/zoomHintHold`` of the last move by hand.
+  /// Whether it shows at `now`: within ``hold`` of the last move by hand.
   ///
   /// - Parameter now: When.
   /// - Returns: Whether it shows.
   package func shows(at now: Duration) -> Bool {
-    moved.map { now - $0 < Motion.zoomHintHold } ?? false
+    moved.map { now - $0 < Self.hold } ?? false
   }
 
   /// How long until it goes, from `now`; nil while it doesn't show.
@@ -51,7 +53,7 @@ package struct ZoomHint: Equatable {
     guard let moved, shows(at: now) else {
       return nil
     }
-    return Motion.zoomHintHold - (now - moved)
+    return Self.hold - (now - moved)
   }
 
   /// It went.

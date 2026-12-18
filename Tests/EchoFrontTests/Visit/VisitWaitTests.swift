@@ -36,7 +36,7 @@ struct VisitWaitTests {
     silent.silent = true
     #expect(VisitWait(.connected(silent)) == .reconnecting)
     #expect(VisitWait.connecting.reconnectingAfter == nil)
-    #expect(VisitWait.reconnecting.reconnectingAfter == Motion.reconnectingChip)
+    #expect(VisitWait.reconnecting.reconnectingAfter == VisitWait.reconnectingChip)
     #expect(VisitWait(.connected(watching())) == nil)
     #expect(VisitWait(.connected(watching(.locked))) == nil)
     #expect(VisitWait(.connected(watching(.screenRecordingOff, drawn: false))) == nil)

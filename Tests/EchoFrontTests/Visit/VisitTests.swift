@@ -872,7 +872,7 @@ struct VisitTests {
     // The moment before Connecting would have shown passes first, beside the session and the wait over the paused
     // picture.
     await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
-    clock.advance(by: Motion.connectingDelay)
+    clock.advance(by: Visit.connectingDelay)
     // A frame as big as a typed letter's, which needn't decode to count.
     let change = Frame(
       id: 1,

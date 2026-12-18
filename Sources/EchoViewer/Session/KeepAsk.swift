@@ -11,6 +11,17 @@ struct KeepAsk {
   // Whether it is known.
   private var known = false
 
+  /// Whether a viewer of this kind asks at all: an iPad or iPhone, which sends files to be kept; never a Mac.
+  ///
+  /// - Parameter device: What kind of device the viewer is.
+  /// - Returns: Whether it asks.
+  static func isAsked(by device: ViewerKind) -> Bool {
+    switch device {
+    case .mac: false
+    case .iPhone, .iPad: true
+    }
+  }
+
   /// Whether to ask now: only the first time.
   ///
   /// - Parameter asks: Whether this device asks at all.

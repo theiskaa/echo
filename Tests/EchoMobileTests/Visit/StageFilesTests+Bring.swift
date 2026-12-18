@@ -190,7 +190,7 @@ extension StageFilesTests {
     try await stream.send(.data(try #require(FileData(Data(count: 3_000)))))
     let arriving = root.appending(path: "Arriving", directoryHint: .isDirectory)
     await eventually { (try? OnDisk.files(under: arriving))?.isEmpty == false }
-    clock.advance(by: Motion.fetchDelay)
+    clock.advance(by: VisitFiles.fetchDelay)
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .going }
     stage.visit.send(.cancelTransfer)
     #expect(try await stream.next() == .failed(.cancelled))

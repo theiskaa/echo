@@ -65,7 +65,7 @@ struct VisitBringEndedTests {
       .showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
     await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
-    clock.advance(by: Motion.connectingDelay)
+    clock.advance(by: Visit.connectingDelay)
     visit.send(.control)
     await settle()
     let sleeping = clock.sleeping

@@ -31,9 +31,9 @@ struct ZoomHintTests {
       _ = hint.moved(by: .hand, at: .milliseconds(1000 + step * 100))
     }
     let last = Duration.milliseconds(2900)
-    #expect(hint.shows(at: last + Motion.zoomHintHold - .milliseconds(1)))
-    #expect(!hint.shows(at: last + Motion.zoomHintHold))
-    #expect(hint.goes(after: last + .milliseconds(400)) == Motion.zoomHintHold - .milliseconds(400))
+    #expect(hint.shows(at: last + ZoomHint.hold - .milliseconds(1)))
+    #expect(!hint.shows(at: last + ZoomHint.hold))
+    #expect(hint.goes(after: last + .milliseconds(400)) == ZoomHint.hold - .milliseconds(400))
   }
 
   @Test("the hint says Fit at Fit, Actual size at 100%, and otherwise how many times Fit it is, to a tenth")

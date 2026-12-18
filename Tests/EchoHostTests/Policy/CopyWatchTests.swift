@@ -1,3 +1,4 @@
+import EchoWire
 import Testing
 
 @testable import EchoHost
@@ -5,9 +6,7 @@ import Testing
 struct CopyWatchTests {
   @Test("only an iPhone or iPad is sent each copy as it is made, never a Mac")
   func watches() {
-    #expect(CopyWatch.watches(.iPhone))
-    #expect(CopyWatch.watches(.iPad))
-    #expect(!CopyWatch.watches(.mac))
+    #expect(ViewerKind.allCases.map(CopyWatch.watches) == [false, true, true])
   }
 
   @Test("the clipboard is read once its count stood still from one look to the next, and once for each count")
