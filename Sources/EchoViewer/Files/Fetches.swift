@@ -120,6 +120,8 @@ public actor Fetches {
     )
     dropped?.store.discard()
     stop?()
+    // A copy waiting its turn that the newer one took the place of may have been the last thing to settle.
+    settle()
     switch choice {
     case .bring:
       wake?()

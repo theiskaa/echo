@@ -180,6 +180,10 @@ struct FetchQueue {
     guard choice == .bring else {
       return (choice, nil, stop, dropped)
     }
+    // What the person brought and still waits its turn goes first: a copy that comes by itself never takes its place.
+    if !asked, waiting?.asked == true {
+      return (.leave, nil, stop, dropped)
+    }
     waiting = FetchWanted(taken: .copied(offered), since: since, asked: asked)
     return (choice, wake, stop, dropped)
   }

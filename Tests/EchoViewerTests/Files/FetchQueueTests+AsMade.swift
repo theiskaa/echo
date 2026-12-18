@@ -157,4 +157,18 @@ extension FetchQueueTests {
     }
     #expect(!queue.asks)
   }
+
+  @Test("a picture that comes by itself never takes the place of files the person brought, still waiting their turn")
+  func broughtStaysBeforePicture() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    _ = queue.offer(try Self.report(1), from: session, writes: true, holding: 7, at: .zero)
+    _ = queue.bring(since: 7)
+    queue.letGo(at: .seconds(1), since: 8)
+    _ = queue.offer(try Self.picture(2), from: session, writes: true, at: .seconds(1))
+    guard case .fetch(let wanted) = queue.next() else {
+      Issue.record("what was brought isn't fetched")
+      return
+    }
+    #expect(wanted.id == 1 && wanted.asked)
+  }
 }

@@ -63,6 +63,7 @@ struct VisitLeaveCardTests {
     let fetches = try #require(visit.files?.fetches)
     visit.send(.leave)
     #expect(visit.visiting == nil)
+    #expect(!fetches.bring(since: 0))
     // Nothing waits or comes: a fetch would wait here for the Mac, which never answers it.
     await fetches.settled()
   }
@@ -82,6 +83,7 @@ struct VisitLeaveCardTests {
     let fetches = try #require(visit.files?.fetches)
     visit.connect(to: "Work.local", called: "Work", expecting: workKey)
     #expect(visit.visiting == "Work.local")
+    #expect(!fetches.bring(since: 0))
     await fetches.settled()
   }
 }
