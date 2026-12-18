@@ -140,7 +140,7 @@ public actor Transfers {
   }
 
   /// Every paste waiting fails, and the one under way is cancelled, if cancelling still changes anything, as the person
-  /// let go or pasted something newer: none of them lands over what was copied there since. Drops go on.
+  /// let go: none of them lands over what was copied there since. Drops go on.
   public nonisolated func dropPastes() {
     let (pastes, cancel, current) = queue.withLock { $0.droppedPastes() }
     // The sender is told first, before the pastes that waited are ended.

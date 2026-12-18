@@ -142,9 +142,10 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   them, banned calls (`print`, a `shared` singleton, `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and
   tests, a sentence name on every test, one chained call per line, one top-level type per file named after it, a
   reason above every unstructured `Task`, unsafe code only in allowed files and no stale or missing entry, no key,
-  typed text or clipboard logged with `privacy: .public`, no device kind compared with `==` or `!=` (a `switch`
-  decides it), no more waits in a test target (`settle`, `eventually`, the real clock) than
-  `internal/scripts/baselines/waits.txt` allows, and no number but 0, 1 or 2 in a view;
+  typed text or clipboard logged with `privacy: .public`, nothing outside a `Mac/` or `Mobile/` zone naming a type
+  declared in it, no device kind compared with `==` or `!=` (a `switch` decides it), no more waits in a test target
+  (`settle`, `eventually`, the real clock) than `internal/scripts/baselines/waits.txt` allows, and no number but
+  0, 1 or 2 in a view;
 - `swift test` and a release build, warnings as errors;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
 - `EchoMobile`'s, `EchoUI`'s and `EchoModel`'s tests again in an iOS simulator the step makes and deletes, where what
