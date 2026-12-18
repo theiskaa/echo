@@ -803,12 +803,17 @@ struct StageControllerTests {
     }
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    let told = followed.told
     if sawBegin {
-      await MainActor.turn()
+      await told.until { !told.all.isEmpty }
       #expect(followed.told.all == [true])
     }
     stage.enter(.background)
-    await MainActor.turn()
+    if sawBegin {
+      await told.until { told.all.count == 2 }
+    } else {
+      await MainActor.turn()
+    }
     #expect(followed.told.all == (sawBegin ? [true, false] : []))
     stage.enter(.active)
     #expect(followed.told.last == true)
