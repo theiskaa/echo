@@ -222,7 +222,8 @@ final class StageController {
         let files = visit?.files
         return files?.drag(over: over) ?? false
       },
-      dropped: { [weak visit, copies = seams.copies] x, y, items in
+      dropped: { [weak visit, weak pane, copies = seams.copies] x, y, items in
+        pane?.input.filesDropped()
         let files = visit?.files
         files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
       }

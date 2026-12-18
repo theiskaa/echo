@@ -86,6 +86,12 @@ extension StageInput {
     touch.pointerTold = false
   }
 
+  /// Files were let go over the picture: the Mac's pointer goes where they land, so it is told where the pointer is
+  /// drawn again before the next gesture acts at it.
+  func filesDropped() {
+    touch.pointerTold = false
+  }
+
   /// Another display is switched to: before what lands at a place waits for the new one, a coast under way ends where
   /// it went, so it never carries on over another display, every button held comes up, and the pad's drag and the
   /// gestures under way end; then the places are forgotten, as the buttons' ups told the Mac of the old display's.

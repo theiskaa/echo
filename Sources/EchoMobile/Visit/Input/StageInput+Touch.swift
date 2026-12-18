@@ -316,8 +316,8 @@ extension StageInput {
   }
 
   // Where fingers' gesture acts, the Mac's pointer goes first: in Touch mode to their middle; in Trackpad mode to the
-  // drawn pointer, never to the fingers, and only when the Mac wasn't told yet where it is, as at a session's start or
-  // on a display switched to. While the lesson is practised nothing goes.
+  // drawn pointer, never to the fingers, and only when the Mac wasn't told yet where it is, as at a session's start, on
+  // a display switched to or after files were dropped elsewhere. While the lesson is practised nothing goes.
   private func tellPointer(at middle: CGPoint, in picture: CGSize) {
     switch touch.place(middle, in: picture) {
     case .finger(let middle):

@@ -34,7 +34,7 @@ extension StageFilesTests {
   }
 
   @Test(
-    "files over a picture being controlled light its edge, and let go they go to the Mac where they were let go",
+    "files over a picture being controlled light its edge, and let go they go to the Mac where they were let go, the drawn pointer to be told again",
     .enabled(if: Frame.pictureDecodes)
   )
   func dropWhileControlling() async throws {
@@ -48,8 +48,10 @@ extension StageFilesTests {
     #expect(stage.pane.events.dragging(true))
     #expect(stage.visit.shown?.chrome.dropping == true)
     #expect(stage.visit.shown?.chrome.note == ViewerWords.dropHere("Studio"))
+    stage.pane.input.touch.pointerTold = true
     stage.pane.events.dropped(1000, 2000, [.written("report")])
     #expect(stage.visit.shown?.chrome.dropping == false)
+    #expect(!stage.pane.input.touch.pointerTold)
     let stream = try #require(await streams.next())
     guard case .offer(let offer) = try await stream.next() else {
       Issue.record("no offer came")
