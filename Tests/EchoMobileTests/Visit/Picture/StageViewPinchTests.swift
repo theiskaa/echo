@@ -55,6 +55,18 @@
       }
     }
 
+    @Test("a pinch let go stops waiting to count as paused")
+    func letGoEndsThePause() throws {
+      try controlled.run { stage, pane in
+        let (held, landed) = pinch(1.3, on: stage)
+        stage.zoom(held, about: landed, since: (landed, 1.3))
+        #expect(pane.pinchPause != nil)
+        held.phase = .ended
+        stage.zoom(held, about: landed, since: (landed, 1.3))
+        #expect(pane.pinchPause == nil)
+      }
+    }
+
     @Test("a pinch given back is no zoom of the person's, so the caret is still followed")
     func giveBackMovesNothingByHand() throws {
       try controlled.run { stage, pane in
@@ -120,7 +132,9 @@
     func noHeightNoZoom() throws {
       try controlled.run { stage, _ in
         stage.canvas.bounds = CGRect(x: 0, y: 0, width: stage.canvas.bounds.width, height: 0)
-        stage.zoom(to: .zoomed(2), about: CGPoint(x: 200, y: 200))
+        let answer = stage.zoom(to: .zoomed(2), about: CGPoint(x: 200, y: 200))
+        #expect(answer == .noStage)
+        #expect(stage.zooming.isIdle)
         let transform = stage.canvas.layer.sublayerTransform
         #expect([transform.m11, transform.m22, transform.m41, transform.m42].allSatisfy { $0.isFinite })
       }

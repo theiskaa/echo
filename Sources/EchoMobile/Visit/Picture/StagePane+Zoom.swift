@@ -85,9 +85,13 @@ extension StagePane {
     return true
   }
 
-  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
+  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen: a zoom a settle on
+  /// 100% left a hair off it is 100%, as the zoom hint reads it.
   var between: Bool {
-    zoom != .fit && zoom != .zoomed(1)
+    switch zoom {
+    case .fit: false
+    case .zoomed(let value): !ZoomHint.isActual(value)
+    }
   }
 
   /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
@@ -141,10 +145,9 @@ extension StagePane {
   ///   - live: What must show in the pictures drawn now, as the caret typed at, as shares of the display; nil for
   ///     nothing.
   func moves(_ part: CGRect, pixels: CGSize, zoom: CGFloat, heading: CGPoint, live: CGRect? = nil) {
-    let want = MoveAsk.Want(shown: part, zoom: zoom, picture: pixels, heading: heading)
-    let drawn = pictures == nil ? nil : region.map(Self.share) ?? Self.all
+    let drawn = pictures == nil ? nil : PictureParts.share(region)
     let cover = MoveAsk.Cover(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
-    guard moving.moved(want, cover: cover, at: elapsed(), answer: askTime.answer) else {
+    guard moving.moved(part, cover: cover, at: elapsed(), answer: askTime.answer) else {
       return
     }
     if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading, moving: true, leaving: true) {
@@ -156,19 +159,28 @@ extension StagePane {
   /// A pinch begins: it may ask ahead once again.
   func pinchBegins() {
     pinchAsk = PinchAsk()
+    pinchEnds()
+  }
+
+  /// The pinch under way stops waiting to count as paused: it asked already, was let go, or stopped.
+  func pinchEnds() {
     pinchPause?.cancel()
     pinchPause = nil
   }
 
   /// A step of the pinch under way, which shows `zoom` now: where it moves slowly, or holds still a moment, over a
   /// picture clearly coarser than it shows, the Mac is asked once for what will show at the zoom it reaches as the
-  /// answer comes, so detail comes before the fingers lift (``PinchAsk``). Where it rests asks afresh as it settles.
+  /// answer comes, so detail comes before the fingers lift (``PinchAsk``), and then nothing more is read or waited for.
+  /// Where it rests asks afresh as it settles.
   ///
   /// - Parameters:
   ///   - zoom: The zoom it shows.
   ///   - ahead: What shows at a zoom the pinch reaches from where it holds, and the pixels all of the display takes
   ///     there; nil once no pinch is under way.
   func pinched(to zoom: CGFloat, ahead: @escaping @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
+    guard !pinchAsk.asked else {
+      return
+    }
     pinchAsk.moved(to: zoom, at: elapsed())
     pinchPause?.cancel()
     pinchPause = after(PinchAsk.pause) { pane in
@@ -179,28 +191,18 @@ extension StagePane {
 
   // Asks for what the pinch under way, at `zoom` now, will show, if it asks now.
   private func askAhead(at zoom: CGFloat, ahead: @MainActor (CGFloat) -> (part: CGRect, pixels: CGSize)?) {
-    guard let shown = ahead(zoom),
-      let value = pinchAsk.due(at: elapsed(), magnified: ask.magnified(shown.pixels), answer: askTime.answer),
-      let wanted = ahead(value)
+    guard !pinchAsk.asked, let shown = ahead(zoom),
+      let value = pinchAsk.due(at: elapsed(), magnified: ask.magnified(shown.pixels), answer: askTime.answer)
     else {
+      return
+    }
+    pinchEnds()
+    guard let wanted = ahead(value) else {
       return
     }
     if ask.ask(shown: wanted.part, zoom: value, picture: wanted.pixels, leaving: true) {
       tell(next())
     }
-  }
-
-  // All of the display, as shares of it.
-  private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
-
-  // A part of the display as the wire carries it, as shares of it.
-  private static func share(_ region: Region) -> CGRect {
-    CGRect(
-      x: CGFloat(Pointer.share(region.x)),
-      y: CGFloat(Pointer.share(region.y)),
-      width: CGFloat(Pointer.share(region.width)),
-      height: CGFloat(Pointer.share(region.height))
-    )
   }
 
   /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and

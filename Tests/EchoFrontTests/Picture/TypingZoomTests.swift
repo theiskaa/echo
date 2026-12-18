@@ -74,7 +74,7 @@ struct TypingZoomTests {
   func movedStays() {
     var panned = TypingZoom()
     _ = panned.keyboardCame(over: .fit, middle: nil, fit: 0.25, caret: nil)
-    panned.personMoved(to: nil, fit: 0.25, typing: true)
+    panned.personMoved()
     let afterPan = panned.keyboardWent(byPerson: true)
     #expect(afterPan == nil)
     var zoomed = TypingZoom()
@@ -82,6 +82,18 @@ struct TypingZoomTests {
     zoomed.personMoved(to: 1.4, fit: 0.25, typing: true)
     let afterZoom = zoomed.keyboardWent(byPerson: true)
     #expect(afterZoom == nil)
+  }
+
+  @Test("a zoom chosen while it holds teaches no zoom to type, and Fit chosen ends it")
+  func chosenTeachesNothing() {
+    var zoom = TypingZoom(zoom: 1.5)
+    _ = zoom.keyboardCame(over: .fit, middle: nil, fit: 0.25, caret: nil)
+    zoom.personMoved()
+    #expect(zoom.zoom == 1.5)
+    #expect(zoom.moved)
+    #expect(zoom.before != nil)
+    zoom.personMoved(atFit: true)
+    #expect(zoom.before == nil)
   }
 
   @Test("a pinch while typing becomes the next typing zoom, and a pinch back to Fit ends it")

@@ -36,8 +36,8 @@ nonisolated struct PaneZooming {
   var askTime = AskTime()
   /// Whether the pinch under way asks ahead of the fingers' lift (``PinchAsk``).
   private(set) var pinchAsk = PinchAsk()
-  // The wait after which the pinch under way counts as paused.
-  private var pinchPause: Task<Void, Never>?
+  /// The wait after which the pinch under way counts as paused; nil while none is armed.
+  private(set) var pinchPause: Task<Void, Never>?
   /// What the other Mac is asked for of the display.
   private(set) var ask = RegionAsk()
   /// What it is asked for while the view moves and hasn't come to rest.
@@ -86,8 +86,7 @@ nonisolated struct PaneZooming {
   /// A pinch begins: it may ask ahead once again.
   mutating func pinchBegins() {
     pinchAsk = PinchAsk()
-    pinchPause?.cancel()
-    pinchPause = nil
+    pinchPauseEnds()
   }
 
   /// The pinch under way shows `zoom` at `now`, and counts as paused if nothing moves it again before `pause` ends.
@@ -102,7 +101,13 @@ nonisolated struct PaneZooming {
     pinchPause = pause
   }
 
-  /// The zoom the pinch under way asks for now, if it asks now (``PinchAsk``).
+  /// The pinch under way stops waiting to count as paused: it asked already, was let go, or stopped.
+  mutating func pinchPauseEnds() {
+    pinchPause?.cancel()
+    pinchPause = nil
+  }
+
+  /// The zoom the pinch under way asks for now, if it asks now (``PinchAsk``): then it waits for no pause.
   ///
   /// - Parameters:
   ///   - picture: The pixels all of the display takes at the zoom shown.
@@ -110,7 +115,11 @@ nonisolated struct PaneZooming {
   ///   - answer: How long the other Mac takes to answer an ask.
   /// - Returns: The zoom; nil for none.
   mutating func pinchAhead(_ picture: CGSize, at now: Duration, answer: Duration) -> CGFloat? {
-    pinchAsk.due(at: now, magnified: ask.magnified(picture), answer: answer)
+    let ahead = pinchAsk.due(at: now, magnified: ask.magnified(picture), answer: answer)
+    if ahead != nil {
+      pinchPauseEnds()
+    }
+    return ahead
   }
 
   /// Holds a zoom out at the edge of the picture showing, until `cap` sends it on anyway.

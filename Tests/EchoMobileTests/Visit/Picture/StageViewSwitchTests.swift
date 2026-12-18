@@ -61,6 +61,16 @@
       }
     }
 
+    @Test("a switch forgets the caret kept in sight, so the first on the display switched to is a new place")
+    func switchForgetsTheCaret() throws {
+      try stage { stage, pane in
+        stage.follow(caret: CGRect(x: 0.3, y: 0.55, width: 0.001, height: 0.02))
+        #expect(stage.keptCaret != nil)
+        pane.show(display: twin)
+        #expect(stage.keptCaret == nil)
+      }
+    }
+
     // A stage in a window over the sample's pane, at 100% about the middle of its display.
     private func stage(_ body: (StageView, StagePane) throws -> Void) throws {
       try UIWindow.test { window in

@@ -509,13 +509,14 @@
       canvas.transform = rest.transform
     }
 
-    /// Another display shows: a zoom, a follow of the caret, a coast or a glide under way stops where it is, as each
-    /// was for the display before, and the stage lays out afresh about the middle kept for the new one.
+    /// Another display shows: a zoom, a follow of the caret, a coast or a glide under way stops where it is, the caret
+    /// kept in sight is forgotten, and the stage lays out afresh about the middle kept for the new one.
     ///
     /// - Returns: Whether the stage lays out, as it does in a window.
     func switched() -> Bool {
       stopZoom()
       stopFollowing()
+      keptCaret = nil
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()

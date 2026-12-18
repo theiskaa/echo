@@ -9,42 +9,13 @@ import CoreGraphics
 /// and, where the view moves slowly enough that a part asked now still holds it as its picture comes, where more than
 /// ``backup`` of what shows will be the whole picture's by the time the Mac could answer, as the live part leaves what
 /// shows. A drag across the display moves too fast for that and asks only as it rests. Once the view rests, a finger
-/// lifts, a glide ends or the move is cut short, the latest part wanted is asked. Pure.
+/// lifts, a glide ends or the move is cut short, the move ends, and the pane asks for where it rests. Pure.
 package struct MoveAsk: Equatable {
-  /// A part the view wants of the display, as ``RegionAsk/ask(shown:zoom:picture:heading:)`` takes it.
-  package struct Want: Equatable {
-    /// What shows, as shares of the display.
-    package var shown: CGRect
-    /// The zoom's size, in screen points for each of the Mac's points.
-    package var zoom: CGFloat
-    /// The pixels the whole picture takes at that zoom.
-    package var picture: CGSize
-    /// Which way the view moves, across and down, by sign; none for none.
-    package var heading = CGPoint.zero
-
-    /// Creates the part wanted.
-    ///
-    /// - Parameters:
-    ///   - shown: What shows, as shares of the display.
-    ///   - zoom: The zoom's size, in screen points for each of the Mac's points.
-    ///   - picture: The pixels the whole picture takes at that zoom.
-    ///   - heading: Which way the view moves, across and down, by sign; none for none.
-    package init(shown: CGRect, zoom: CGFloat, picture: CGSize, heading: CGPoint = .zero) {
-      self.shown = shown
-      self.zoom = zoom
-      self.picture = picture
-      self.heading = heading
-    }
-  }
-
   /// What is drawn under what shows.
   package struct Cover: Equatable {
     /// Whether all of what shows has pixels, the pictures drawn now or the whole picture under them, and what must show
     /// live is in the pictures drawn now.
     package var hasPixels: Bool
-    /// The share of what shows that the pictures drawn now show, live and at their detail; the rest is the whole
-    /// picture's, older and coarser, or nothing.
-    package var live: CGFloat
     /// The part the pictures drawn now show, as shares of the display; nil where none is drawn.
     package var drawn: CGRect?
 
@@ -58,9 +29,6 @@ package struct MoveAsk: Equatable {
     package init(_ shown: CGRect, drawn: CGRect?, whole: Bool, live: CGRect? = nil) {
       hasPixels = MoveAsk.covers(shown, drawn: drawn, whole: whole, live: live)
       self.drawn = drawn
-      let area = shown.width * shown.height
-      let overlap = drawn.map { shown.intersection($0) } ?? .null
-      self.live = area > 0 && !overlap.isNull ? overlap.width * overlap.height / area : 0
     }
   }
 
@@ -73,8 +41,6 @@ package struct MoveAsk: Equatable {
   // How much of each new speed goes into the speed believed, so one uneven step moves it only halfway.
   private static let smoothing: CGFloat = 0.5
 
-  /// The part the view last wanted while it moves; nil while nothing moves.
-  package private(set) var wanted: Want?
   /// Whether a part asked mid-move waits for the Mac to start it, so no other is asked meanwhile.
   package private(set) var waits = false
   /// How fast what shows moves, across and down, in shares of the display a second; nil until two moves are known.
@@ -86,28 +52,29 @@ package struct MoveAsk: Equatable {
   /// Creates the rule while nothing moves.
   package init() {}
 
-  /// The view moved and shows `want` now, not at rest: it is the part wanted from now on.
+  /// The view moved and shows `shown` now, not at rest.
   ///
   /// - Parameters:
-  ///   - want: The part.
+  ///   - shown: What shows, as shares of the display.
   ///   - cover: What is drawn under it.
   ///   - now: When, on a clock that never jumps.
   ///   - answer: How long the Mac takes to answer an ask (``AskTime``).
   /// - Returns: Whether to ask for it now: where no part asked mid-move waits, and what shows has no pixels somewhere,
   ///   or the view moves slowly and the live part will cover too little of it by the time the Mac could answer.
-  package mutating func moved(_ want: Want, cover: Cover, at now: Duration, answer: Duration) -> Bool {
-    wanted = want
-    follow(want.shown, at: now)
+  package mutating func moved(_ shown: CGRect, cover: Cover, at now: Duration, answer: Duration) -> Bool {
+    follow(shown, at: now)
     guard !waits else {
       return false
     }
     guard cover.hasPixels else {
       return true
     }
-    guard let speed, slow(want.shown, speed: speed, answer: answer) else {
+    guard let speed, slow(shown, speed: speed, answer: answer) else {
       return false
     }
-    return live(want.shown, drawn: cover.drawn, speed: speed, after: answer) < 1 - Self.backup
+    let seconds = answer / .seconds(1)
+    let ahead = shown.offsetBy(dx: speed.dx * seconds, dy: speed.dy * seconds)
+    return Self.live(ahead, drawn: cover.drawn) < 1 - Self.backup
   }
 
   // Learns how fast what shows moves from where it was last.
@@ -136,11 +103,17 @@ package struct MoveAsk: Equatable {
     return abs(speed.dx) * seconds <= shown.width * reach && abs(speed.dy) * seconds <= shown.height * reach
   }
 
-  // The share of what shows, moving at `speed`, that the live part will show `after` from now.
-  private func live(_ shown: CGRect, drawn: CGRect?, speed: CGVector, after: Duration) -> CGFloat {
-    let seconds = after / .seconds(1)
-    let ahead = shown.offsetBy(dx: speed.dx * seconds, dy: speed.dy * seconds)
-    return Cover(ahead, drawn: drawn, whole: true).live
+  /// The share of `shown` that the pictures drawn now show, live and at their detail; the rest is the whole picture's,
+  /// older and coarser, or nothing.
+  ///
+  /// - Parameters:
+  ///   - shown: What shows, as shares of the display.
+  ///   - drawn: The part the pictures drawn now show, as shares of the display; nil where none is drawn.
+  /// - Returns: The share.
+  static func live(_ shown: CGRect, drawn: CGRect?) -> CGFloat {
+    let area = shown.width * shown.height
+    let overlap = drawn.map { shown.intersection($0) } ?? .null
+    return area > 0 && !overlap.isNull ? overlap.width * overlap.height / area : 0
   }
 
   /// A part was asked mid-move: no other is asked until the Mac starts it.
@@ -154,13 +127,8 @@ package struct MoveAsk: Equatable {
   }
 
   /// The view rests, is let go to rest somewhere, or its move is cut short: the move ends.
-  ///
-  /// - Parameter want: The part it rests at, or will; nil for the part last wanted.
-  /// - Returns: The part to ask; nil where nothing moved and none is given.
-  @discardableResult
-  package mutating func rests(at want: Want? = nil) -> Want? {
-    defer { self = MoveAsk() }
-    return want ?? wanted
+  package mutating func rests() {
+    self = MoveAsk()
   }
 
   /// Whether what is drawn covers what shows: the last picture of the whole display covers all of it, and otherwise

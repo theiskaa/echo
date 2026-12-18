@@ -96,6 +96,15 @@ struct PaletteSessionTests {
     #expect(!run.runs(among: []))
   }
 
+  @Test("the run of a row is found by its action only where that row runs now")
+  func runFoundWhereItRuns() {
+    let giveBack = PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "")
+    let greyed = PaletteRow(action: .settings, title: "Settings", symbol: "", reason: "No")
+    #expect(PaletteRun(.toggleControl, among: [greyed, giveBack]) == PaletteRun(giveBack))
+    #expect(PaletteRun(.settings, among: [greyed, giveBack]) == nil)
+    #expect(PaletteRun(nil, among: [greyed, giveBack]) == nil)
+  }
+
   @Test("closed before it ever came on screen, it is gone at once, with the row run, as no leaving will be told")
   func goneAtOnceUnshown() {
     var session = PaletteSession()

@@ -1,9 +1,9 @@
 import CoreGraphics
 import EchoFront
 
-/// Where the picture's scroll view goes at 100%, in the picture's own points, whose origin is at its bottom left: to
-/// keep the caret in sight as ``CaretMove`` says. Along a way the window shows the whole picture, as a narrow display
-/// in a wide window, nothing moves: the clip view keeps it in the middle. Pure.
+/// Where the picture's scroll view goes zoomed past Fit, in the picture's own points, whose origin is at its bottom
+/// left: to keep the caret in sight as ``CaretMove`` says. Along a way the window shows the whole picture, as a narrow
+/// display in a wide window, nothing moves: the clip view keeps it in the middle. Pure.
 nonisolated enum CaretClip {
   /// The clip view's new origin that keeps `caret` in sight, where it went since `last` saying where it comes back to.
   ///
@@ -25,8 +25,8 @@ nonisolated enum CaretClip {
     )
     guard
       let moved = CaretMove.shown(
-        keeping: box(caret, on: picture),
-        after: last.map { box($0, on: picture) },
+        keeping: CaretMove.box(caret, on: picture),
+        after: last.map { CaretMove.box($0, on: picture) },
         in: fromTop,
         picture: picture,
         look: .tokens
@@ -40,15 +40,5 @@ nonisolated enum CaretClip {
       y: picture.height - top - shown.height
     )
     return origin == shown.origin ? nil : origin
-  }
-
-  // A box as shares of the display from its top left, in the points of a picture `size` large.
-  private static func box(_ shares: CGRect, on size: CGSize) -> CGRect {
-    CGRect(
-      x: shares.minX * size.width,
-      y: shares.minY * size.height,
-      width: shares.width * size.width,
-      height: shares.height * size.height
-    )
   }
 }

@@ -8,9 +8,8 @@ extension Colors {
   /// The trackpad under the picture: one flat surface a half step lighter than the page, in light and in dark, so it
   /// reads as a made slab beside the picture rather than a hole in the page; its edge marks where it ends.
   static let padSlab = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: PlatformColor(hex: 0x222225))
-  /// The one crisp hairline round the pad, and the stronger one Increase Contrast asks for.
+  /// The one crisp hairline round the trackpad lesson's card and its figure.
   static let padEdge = adaptive(light: .black.withAlphaComponent(0.10), dark: .white.withAlphaComponent(0.11))
-  static let padEdgeStrong = adaptive(light: .black.withAlphaComponent(0.28), dark: .white.withAlphaComponent(0.3))
   /// The shade a card of the pad's surface casts over the picture, as the lesson's.
   static let padCardShade = adaptive(light: .black.withAlphaComponent(0.12), dark: .black.withAlphaComponent(0.45))
   /// The words on the pad: its lesson's line, and its quieter note, each at least 4.5 to 1 against the pad.
@@ -33,7 +32,7 @@ extension Colors {
   /// The flat press under a finger on the dark pad: light.
   public static let contactInkDark = Color.white
   /// How strong a finger's marks are, of their ink, in light: its press's flat fill and the crisp ring round it, and
-  /// the trail a moving finger leaves; each clear over the pad's etching.
+  /// the trail a moving finger leaves; each clear against the pad's plain surface.
   public static let contactLight = (fill: 0.08, ring: 0.32, trail: 0.08)
   /// The same in dark.
   public static let contactDark = (fill: 0.12, ring: 0.38, trail: 0.1)

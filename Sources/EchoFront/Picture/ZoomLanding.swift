@@ -98,12 +98,7 @@ package struct ZoomLanding: Equatable {
     look: PictureLook
   ) -> ZoomLanding {
     let size = scroll.size
-    let caret = CGRect(
-      x: caret.minX * size.width,
-      y: caret.minY * size.height,
-      width: caret.width * size.width,
-      height: caret.height * size.height
-    )
+    let caret = CaretMove.box(caret, on: size)
     let shown = CGRect(origin: offset, size: room)
     guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating, look: look) else {
       return self

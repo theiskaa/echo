@@ -14,7 +14,7 @@ struct ContactStrengthTests {
     }
   }
 
-  @Test("a press's crisp ring stands out more than its flat fill, so its edge reads over the pad's etching")
+  @Test("a press's crisp ring stands out more than its flat fill, so its edge reads against the pad's plain surface")
   func ringOverFill() {
     for dark in [false, true] {
       for strong in [false, true] {

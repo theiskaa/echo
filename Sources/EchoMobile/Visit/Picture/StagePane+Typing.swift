@@ -66,14 +66,7 @@ extension StagePane {
     if region != nil {
       input.clickAim.forget()
     }
-    caret = region.map {
-      CGRect(
-        x: Pointer.share($0.x),
-        y: Pointer.share($0.y),
-        width: Pointer.share($0.width),
-        height: Pointer.share($0.height)
-      )
-    }
+    caret = region.map { PictureParts.share($0) }
     lookAgainAtCaret()
   }
 

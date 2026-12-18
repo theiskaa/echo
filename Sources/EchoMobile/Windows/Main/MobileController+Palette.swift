@@ -44,9 +44,9 @@ extension MobileController {
       palette.run(running(action))
       settlePalette()
     case .runChosen:
-      // Return runs the row lit, or, as it starts the keyboard's part where it opened by touch, the first that runs.
-      let shown = shownPalette
-      palette.run(running(shown?.lit ?? shown?.chosen))
+      // Return runs the row chosen, lit or not: where it opened by touch, the first that runs, as it starts the
+      // keyboard's part.
+      palette.run(running(shownPalette?.chosen))
       settlePalette()
     case .step(let step):
       guard let shown = shownPalette else {
@@ -142,6 +142,7 @@ extension MobileController {
     let menu = menu(covered: covered)
     let visit = paletteVisit
     return PaletteFacts(
+      here: kind.here,
       visit: visit,
       items: visit == nil ? nil : windowItems(covered: covered),
       shortcut: keysChoice.keyboard.shortcut,
@@ -175,9 +176,7 @@ extension MobileController {
 
   // The run of the row shown with an action, if it runs now.
   private func running(_ action: PaletteAction?) -> PaletteRun? {
-    shownPalette?.rows
-      .first { $0.action == action && $0.runs }
-      .map(PaletteRun.init)
+    shownPalette.flatMap { PaletteRun(action, among: $0.rows) }
   }
 
   // A row run as the palette left, once it is gone: only if it still runs now, as it was named when run. The picture

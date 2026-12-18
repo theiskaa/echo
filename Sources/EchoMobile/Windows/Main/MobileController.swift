@@ -76,7 +76,7 @@ final class MobileController {
   /// Settings' recorder for the control shortcut.
   let recorder: MobileShortcutRecorder
   @ObservationIgnored private let device: Result<ThisDevice, LinkError>
-  @ObservationIgnored private let kind: DeviceKind
+  @ObservationIgnored let kind: DeviceKind
   @ObservationIgnored let search: MacSearch
   @ObservationIgnored let preferences: MobilePreferences
   // Whether the device plays haptics, as its hardware told as the app was put together.

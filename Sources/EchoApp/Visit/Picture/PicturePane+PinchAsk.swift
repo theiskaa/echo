@@ -4,9 +4,10 @@ import EchoFront
 extension PicturePane {
   /// A step of the pinch under way: where it moves slowly, or holds still a moment, over a picture clearly coarser than
   /// it shows, the other Mac is asked once for what will show at the zoom it reaches as the answer comes, so detail
-  /// comes before the fingers lift (``PinchAsk``). Where it rests asks afresh as it settles.
+  /// comes before the fingers lift (``PinchAsk``), and then nothing more is waited for. Where it rests asks afresh as
+  /// it settles.
   func pinchMoved() {
-    guard case .following(let pinch) = zooms.phase else {
+    guard case .following(let pinch) = zooms.phase, !zooms.pinchAsk.asked else {
       return
     }
     let pause = after(PinchAsk.pause) { pane in

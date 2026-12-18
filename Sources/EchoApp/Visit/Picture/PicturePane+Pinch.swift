@@ -30,9 +30,7 @@ extension PicturePane {
       return
     }
     let room = zoomRoom
-    let now = CACurrentMediaTime()
-    let speed = zooms.phase.speed(at: now)
-    let drift = zooms.phase.drift(at: now)
+    let (speed, drift) = zooms.phase.velocity(at: CACurrentMediaTime())
     let pinch = pinch(about: point ?? CGPoint(x: room.width / 2, y: room.height / 2))
     caretScroll.stop()
     typing.handMoved()
@@ -66,9 +64,7 @@ extension PicturePane {
       } else {
         shownPart?.middle ?? PaneZooming.centre
       }
-    let now = CACurrentMediaTime()
-    let speed = zooms.phase.speed(at: now)
-    let drift = zooms.phase.drift(at: now)
+    let (speed, drift) = zooms.phase.velocity(at: CACurrentMediaTime())
     let pinch = pinch(about: CGPoint(x: room.width / 2, y: room.height / 2))
     settle(pinch, to: target, middle: middle, speed: speed, drift: drift, by: mover, chosen: true)
   }
@@ -195,6 +191,7 @@ extension PicturePane {
 
   // A zoom by hand let go at `speed`, in log zoom a second, is carried on by it to where it rests, and settles there.
   private func letGo(speed: CGFloat) {
+    zooms.pinchPauseEnds()
     guard let fit = fitValue, case .following(let pinch) = zooms.phase, zooms.pinch != nil else {
       return
     }

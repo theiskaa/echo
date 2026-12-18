@@ -17,6 +17,18 @@ package struct PaletteRun: Equatable {
     title = row.title
   }
 
+  /// The run of the row shown with `action`, if one runs now.
+  ///
+  /// - Parameters:
+  ///   - action: The row's action; nil for none.
+  ///   - rows: The palette's rows as shown.
+  package init?(_ action: PaletteAction?, among rows: [PaletteRow]) {
+    guard let row = rows.first(where: { $0.action == action && $0.runs }) else {
+      return nil
+    }
+    self.init(row)
+  }
+
   /// Whether it still runs among the rows as they are now: one of its action and name runs.
   ///
   /// - Parameter rows: The palette's rows now.

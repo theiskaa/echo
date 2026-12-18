@@ -162,6 +162,16 @@ package struct ZoomSettle {
     motion(at: elapsed).drift
   }
 
+  /// How fast the scale grows and the offset moves `elapsed` seconds after it began, its springs solved once
+  /// (``speed(at:)``, ``drift(at:)``).
+  ///
+  /// - Parameter elapsed: The time since it began, in seconds.
+  /// - Returns: The scale's speed, as a share of itself a second, and the offset's, in points a second.
+  package func velocity(at elapsed: CGFloat) -> (speed: CGFloat, drift: CGPoint) {
+    let now = motion(at: elapsed)
+    return (now.speed, now.drift)
+  }
+
   // Where it stands and how fast it moves: the scale's speed in log a second, and the offset's in points.
   private func motion(at elapsed: CGFloat) -> Pose {
     guard pace.isFinite else {

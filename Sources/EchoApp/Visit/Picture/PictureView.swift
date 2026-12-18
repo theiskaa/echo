@@ -112,18 +112,21 @@ final class PictureView: NSView {
     shortcutPress.isHeld
   }
 
-  private let events: PaneEvents
-  private let shortcut: () -> ControlShortcut
-  private let hostWindow: () -> NSWindow?
+  /// What the view tells the pane's visits: what the person does on the picture, and files dragged onto it.
+  let events: PaneEvents
+  /// The control shortcut, as it is now.
+  let shortcut: () -> ControlShortcut
+  /// The window the view stands in, whose being key the pointer's shape follows.
+  let hostWindow: () -> NSWindow?
 
-  // Where the picture is drawn, as the renderer letterboxes it.
-  private var area: CGRect {
+  /// Where the picture is drawn, as the renderer letterboxes it.
+  var area: CGRect {
     InputMapping.picture(of: shape, in: bounds)
   }
 
-  // What of the picture can be seen, in the view as laid out: through a zoom under way, all that shows in the room the
-  // view is scrolled in, past the view's own edge too.
-  private var seen: CGRect {
+  /// What of the picture can be seen, in the view as laid out: through a zoom under way, all that shows in the room the
+  /// view is scrolled in, past the view's own edge too.
+  var seen: CGRect {
     let room = clip.map { convert($0.bounds, from: $0) } ?? visibleRect
     return area.intersection(room.applying(shown.inverted()))
   }
@@ -133,9 +136,9 @@ final class PictureView: NSView {
     enclosingScrollView?.contentView
   }
 
-  // At 100% while controlling, the picture glides with the pointer near the visible part's edge, and the pointer's
-  // place on the picture follows the glide.
-  private lazy var glide = PictureGlide(view: self) { [weak self] in
+  /// At 100% while controlling, the picture glides with the pointer near the visible part's edge, and the pointer's
+  /// place on the picture follows the glide.
+  lazy var glide = PictureGlide(view: self) { [weak self] in
     guard let self else { return false }
     return isScrolling && isTakingInput && shown.isIdentity
   } moved: { [weak self] in
@@ -144,12 +147,12 @@ final class PictureView: NSView {
   } gliding: { [weak self] in
     self?.onGlide($0)
   }
-  // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
-  private var shortcutPress = ShortcutPress()
-  // Whether the scroll under way zooms the picture, as it began.
-  private var scrollZooms = false
-  // Whether the scroll under way goes to the other Mac, as it began over the picture as it shows.
-  private var scrollGoes = true
+  /// The control shortcut's key, from its press to its key up, which never goes to the other Mac.
+  var shortcutPress = ShortcutPress()
+  /// Whether the scroll under way zooms the picture, as it began.
+  var scrollZooms = false
+  /// Whether the scroll under way goes to the other Mac, as it began over the picture as it shows.
+  var scrollGoes = true
   // A press carried out of the picture, and the drag here that may take over from it.
   private lazy var drag = PictureDrag { [weak self] in
     self?.input?.input($0)
@@ -447,63 +450,6 @@ final class PictureView: NSView {
     click(event, down: false)
   }
 
-  override func scrollWheel(with event: NSEvent) {
-    switch route(event) {
-    case .zoom:
-      onScrollZoom(event)
-    case .view:
-      // Watching past Fit, the wheel moves the picture here.
-      super.scrollWheel(with: event)
-    case .mac:
-      scrollThere(event)
-    }
-  }
-
-  // Where a scroll goes, decided as a trackpad's gesture or a wheel's step begins; one that began zooming zooms to its
-  // end and through its coast, so the zoom always gets its end.
-  private func route(_ event: NSEvent) -> ScrollRoute {
-    let begins = event.phase == .began || event.phase == .mayBegin
-    if begins || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
-      let held = Modifiers(event.modifierFlags)
-      scrollZooms = ScrollRoute(controlling: isTakingInput, held: held) == .zoom
-    }
-    if scrollZooms {
-      return .zoom
-    }
-    return ScrollRoute(controlling: isTakingInput, held: [])
-  }
-
-  private func scrollThere(_ event: NSEvent) {
-    // A gesture beginning, or a step of a mouse's wheel, off the picture as it shows, as a zoom under way leaves room
-    // in the view, scrolls nothing there; one that began on it goes on to its end, wherever the pointer goes.
-    let steps = event.phase.isEmpty && event.momentumPhase.isEmpty
-    if steps || event.phase == .mayBegin || event.phase == .began {
-      scrollGoes = shown.isIdentity || seen.contains(onPicture(event.locationInWindow))
-    }
-    guard scrollGoes else {
-      return
-    }
-    // Where the wheel is goes first, as a gesture begins and with each step of a mouse's wheel: the other Mac scrolls
-    // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
-    if event.phase == .began || steps {
-      sendPointer(at: onPicture(event.locationInWindow))
-    }
-    if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
-      onScrollThere()
-    }
-    send(
-      .scroll(
-        InputMapping.scroll(
-          dx: event.scrollingDeltaX,
-          dy: event.scrollingDeltaY,
-          precise: event.hasPreciseScrollingDeltas,
-          phase: event.phase,
-          momentum: event.momentumPhase
-        )
-      )
-    )
-  }
-
   // A pinch zooms the picture here, watching or controlling: the other Mac never gets one.
   override func magnify(with event: NSEvent) {
     onPinch(event)
@@ -566,111 +512,5 @@ final class PictureView: NSView {
   /// - Parameter event: A key up event.
   func keyUpWithCommand(_ event: NSEvent) {
     key(event, down: false)
-  }
-
-  private func move(_ event: NSEvent) {
-    if isScrolling, isTakingInput, shown.isIdentity {
-      glide.follow(convert(event.locationInWindow, from: nil), inWindow: event.locationInWindow)
-    }
-    sendPointer(at: onPicture(event.locationInWindow))
-  }
-
-  // Where a point in the window is on the picture as laid out, through the transform a zoom under way shows it by.
-  private func onPicture(_ point: NSPoint) -> CGPoint {
-    convert(point, from: nil)
-      .applying(shown.inverted())
-  }
-
-  // This Mac's pointer takes the shape shown, while it is over the part of the picture that can be seen, in the key
-  // window: a shape that changes as the pointer rests, or control starting or stopping, shows without a move.
-  private func showPointer() {
-    guard let window = hostWindow(), window.isKeyWindow else {
-      return
-    }
-    if seen.contains(onPicture(window.mouseLocationOutsideOfEventStream)) {
-      shownPointer.cursor.set()
-    }
-  }
-
-  private func sendPointer(at point: CGPoint) {
-    if let pointer = InputMapping.move(to: point, in: area, pressed: NSEvent.pressedMouseButtons) {
-      send(.pointer(pointer))
-    }
-  }
-
-  private func click(_ event: NSEvent, down: Bool) {
-    let point = onPicture(event.locationInWindow)
-    // A press on the bars around a letterboxed picture isn't the other Mac's; its release always goes, in case.
-    guard !down || area.contains(point) else {
-      return
-    }
-    let (x, y) = InputMapping.position(point, in: area)
-    let count = UInt8(clamping: max(1, event.clickCount))
-    if let click = Click(button: InputMapping.button(event.buttonNumber), down: down, count: count, x: x, y: y) {
-      send(.click(click))
-      if down, event.buttonNumber == 0, isTakingInput {
-        onClick(CGPoint(x: Pointer.share(x), y: Pointer.share(y)))
-      }
-    }
-  }
-
-  // A key goes, but for the control shortcut's and for this Mac's own repeats: the other Mac's pace makes them there.
-  private func key(_ event: NSEvent, down: Bool) {
-    let isRepeat = down && event.isARepeat
-    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: isRepeat) else {
-      if !down {
-        onLift(event.keyCode)
-      }
-      return
-    }
-    guard !isRepeat, isTakingInput else {
-      return
-    }
-    if let key = InputMapping.key(code: event.keyCode, down: down, flags: event.modifierFlags) {
-      onKey(key, false)
-    }
-  }
-
-  // Whether `event` is the control shortcut going down: it switches control once, however long it is held, and its
-  // key is noted so its key up never goes to the other Mac.
-  private func takesShortcut(_ event: NSEvent) -> Bool {
-    let shortcut = shortcut()
-    guard shortcut.matches(event.keyCode, InputMapping.modifiers(event.modifierFlags)) else {
-      return false
-    }
-    if shortcutPress.pressed(event.keyCode, isRepeat: event.isARepeat) {
-      events.event(.toggleControl)
-    }
-    return true
-  }
-
-  // Whether `event` is ⌃⌘K, by its key's place: its first press opens the palette, and none of it goes to the other
-  // Mac. Its key up goes to the palette, or, held past it, is dropped there as its down never went.
-  private func takesPalette(_ event: NSEvent) -> Bool {
-    guard PaletteShortcut.controlling.matches(event.keyCode, InputMapping.modifiers(event.modifierFlags)) else {
-      return false
-    }
-    if !event.isARepeat {
-      onPalette()
-    }
-    return true
-  }
-
-  // Where a point on the screen is on the other Mac's display, when it is over the part of the picture that can be
-  // seen, in this window and with no other window over it there.
-  private func place(onScreen point: NSPoint) -> (x: UInt16, y: UInt16)? {
-    guard let hostWindow = hostWindow(),
-      NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == hostWindow.windowNumber
-    else {
-      return nil
-    }
-    let inView = onPicture(hostWindow.convertPoint(fromScreen: point))
-    return seen.contains(inView) ? InputMapping.position(inView, in: area) : nil
-  }
-
-  private func send(_ message: InputMessage) {
-    if isTakingInput {
-      input?.input(message)
-    }
   }
 }

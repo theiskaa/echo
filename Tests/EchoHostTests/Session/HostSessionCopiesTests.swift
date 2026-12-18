@@ -111,16 +111,22 @@ struct HostSessionCopiesTests {
     try await Self.session(.iPhone, hands: hands) { viewer, clock in
       Self.copy(.text(try #require(ClipboardText("made while watched"))), on: hands)
       clock.advance(by: .seconds(1))
-      await settle()
       #expect(hands.looks.withLock { $0 } == 0)
       try await Self.hold(viewer, hands)
       try await viewer.input.send(.letGo(LetGo()))
-      // The let go reads the copy waiting, as it does for any viewer.
+      // The let go reads the copy waiting, as it does for any viewer. Reads go in turn, so it is the first: none came
+      // while the iPhone watched.
       #expect(try await Self.nextCopy(on: viewer) == .clipboard(try #require(ClipboardText("made while watched"))))
-      Self.copy(.text(try #require(ClipboardText("made after giving back"))), on: hands)
-      clock.advance(by: .seconds(1))
-      await settle()
       #expect(hands.looks.withLock { $0 } == 1)
+      let after = try #require(ClipboardText("made after giving back"))
+      Self.copy(.text(after), on: hands)
+      clock.advance(by: .seconds(1))
+      #expect(hands.looks.withLock { $0 } == 1)
+      // The next let go is the next read: none came since control was given back.
+      try await Self.hold(viewer, hands)
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.nextCopy(on: viewer) == .clipboard(after))
+      #expect(hands.looks.withLock { $0 } == 2)
     }
   }
 
@@ -134,12 +140,13 @@ struct HostSessionCopiesTests {
       try await Self.notice(.locked, on: viewer)
       Self.copy(.text(text), on: hands)
       await Self.look(clock, times: 3)
-      await settle()
       #expect(hands.looks.withLock { $0 } == 0)
       hands.lock(false)
       try await Self.notice(.unlocked, on: viewer)
       await Self.look(clock)
+      // Reads go in turn, so this is the first: none came while the screen was locked.
       #expect(try await Self.nextCopy(on: viewer) == .clipboard(text))
+      #expect(hands.looks.withLock { $0 } == 1)
     }
   }
 
@@ -172,7 +179,6 @@ struct HostSessionCopiesTests {
       }
       Self.copy(.text(newest), on: hands)
       await Self.look(clock, times: 1)
-      await settle()
       #expect(hands.looks.withLock { $0 } == 0)
       await Self.look(clock, times: 1)
       #expect(try await Self.nextCopy(on: viewer) == .clipboard(newest))
@@ -205,11 +211,12 @@ struct HostSessionCopiesTests {
       hands.lockState.withLock { $0 = (locked: true, locks: 1) }
       Self.copy(.text(text), on: hands)
       await Self.look(clock, times: 3)
-      await settle()
       #expect(hands.looks.withLock { $0 } == 0)
       hands.lockState.withLock { $0 = (locked: false, locks: 1) }
       await Self.look(clock)
+      // Reads go in turn, so this is the first: none came while posting saw the lock.
       #expect(try await Self.nextCopy(on: viewer) == .clipboard(text))
+      #expect(hands.looks.withLock { $0 } == 1)
     }
   }
 
@@ -263,9 +270,13 @@ struct HostSessionCopiesTests {
       release.open()
       // The look under way ends, and the watch waits for the next, the viewer holding the Mac no more.
       await clock.until(asleep: CopyWatch.every)
-      await settle()
       #expect(hands.looks.withLock { $0 } == 1)
       #expect(hands.copies.withLock { $0.count } == 1)
+      // The next let go reads what was copied after the last, and reads go in turn: the look let go read nothing.
+      try await Self.hold(viewer, hands)
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.nextCopy(on: viewer) == .clipboard(later))
+      #expect(hands.looks.withLock { $0 } == 2)
     }
   }
 

@@ -24,16 +24,39 @@ package enum ZoomPhase {
     return motion.speed(at: began.map { time - $0 } ?? .zero)
   }
 
-  /// How fast a settle under way moves the picture now besides its scale, in points a second, at `time` on the
-  /// refreshes' clock; as it starts, for one no refresh has stepped yet. Nil for no settle.
+  /// How fast a settle under way moves now, at `time` on the refreshes' clock, its springs solved once; as it starts,
+  /// for one no refresh has stepped yet: what a settle sent on from it goes on at.
   ///
   /// - Parameter time: When, in seconds.
-  /// - Returns: The speed, across and down.
-  package func drift(at time: Double) -> CGPoint? {
+  /// - Returns: How fast its scale grows, as a share of itself a second, zero for no settle; and how fast it moves the
+  ///   picture besides, across and down, in points a second, nil for no settle.
+  package func velocity(at time: Double) -> (speed: CGFloat, drift: CGPoint?) {
     guard case .settling(_, let motion, let began, _) = self else {
+      return (.zero, nil)
+    }
+    let now = motion.velocity(at: began.map { time - $0 } ?? .zero)
+    return (now.speed, now.drift)
+  }
+
+  /// Steps a settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds: one no refresh has
+  /// stepped yet begins at `last`, the refresh before, so its first step shows one refresh of its way, however long the
+  /// work as it was asked for took.
+  ///
+  /// - Parameters:
+  ///   - time: When the refresh shows.
+  ///   - last: When the refresh before it showed.
+  /// - Returns: Where it comes to rest, what zooms it, and where it stands at `time` (``ZoomSettle/step(at:)``); nil
+  ///   for no settle.
+  package mutating func step(
+    at time: Double,
+    after last: Double
+  ) -> (landed: ZoomLanding, mover: ZoomHint.Mover, now: (scale: CGFloat, offset: CGPoint, rests: Bool))? {
+    guard case .settling(let landed, let motion, let began, let mover) = self else {
       return nil
     }
-    return motion.drift(at: began.map { time - $0 } ?? .zero)
+    let start = began ?? last
+    self = .settling(landed, motion, began: start, by: mover)
+    return (landed, mover, motion.step(at: time - start))
   }
 
   /// Whether no zoom is under way.

@@ -275,6 +275,7 @@ extension PicturePane {
     settleLink?.invalidate()
     settleLink = nil
     zooms.dropHold()
+    zooms.pinchPauseEnds()
     zooms.phase = .idle
     zooms.pinch = nil
     if let shown = zooms.shown {
@@ -368,11 +369,9 @@ extension PicturePane {
   /// - Returns: Whether the other Mac was told now.
   @discardableResult
   func ask(shown: CGRect?, value: CGFloat) -> Bool {
-    let share = min(value, 1)
-    let whole = CGSize(width: round(picture.shape.width * share), height: round(picture.shape.height * share))
     let fitted = PictureFit.frame(display: picture.shape, in: zoomRoom).size
     let fit = picture.scale.pixels(fitted)
-    zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : whole)
+    zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : wholePixels(at: value))
     return tellAsked()
   }
 }

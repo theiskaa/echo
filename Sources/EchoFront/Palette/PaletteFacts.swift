@@ -28,7 +28,7 @@ package struct PaletteFacts: Equatable {
 
   /// Creates the facts.
   package init(
-    here: Here = .iPad,
+    here: Here,
     visit: PaletteVisit?,
     items: WindowItemsState?,
     shortcut: ControlShortcut,

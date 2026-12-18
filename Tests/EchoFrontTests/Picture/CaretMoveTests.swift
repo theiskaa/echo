@@ -86,6 +86,8 @@ struct CaretMoveTests {
   @Test("a steady line typed moves the view a handful of times each hundred characters, never back, caret in sight")
   func steadyLine() {
     let typed = TypedLine.type(look: .sample)
+    // A line many times as wide as what shows moves the view, but only now and then.
+    #expect(typed.moves > 0)
     #expect(typed.moves <= 10)
     #expect(typed.reversals == 0)
     #expect(typed.hidden == 0)

@@ -387,6 +387,26 @@ final class PicturePaneTypingTests {
     #expect(kept == [.fit])
   }
 
+  @Test("the first caret on another display is a new place, never one along the line kept in sight on the one before")
+  func otherDisplayNewPlace() throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.apply(controlling)
+    pane.show(scale: .actual)
+    let far = try field(at: 0.9, 0.9)
+    pane.input.typed()
+    pane.heard(far)
+    pane.show(display: other)
+    pane.show(scale: .actual)
+    let before = pane.scroller.contentView.bounds
+    let expected = try #require(
+      CaretClip.origin(keeping: try box(far), shown: before, picture: pane.picture.frame.size)
+    )
+    pane.input.typed()
+    pane.heard(far)
+    #expect(pane.scroller.contentView.bounds.origin == expected)
+  }
+
   @Test("100% the person chose stays with its display: another opens at its own zoom, and it comes back at 100%")
   func chosenActualStays() {
     let pane = pane()

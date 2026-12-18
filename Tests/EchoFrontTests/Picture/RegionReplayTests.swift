@@ -11,65 +11,82 @@ struct RegionReplayTests {
     return thousandths.rounded() / 1_000
   }
 
-  private func part(_ ask: RegionAsk) -> [Double] {
+  // An ask as the Mac gets it, each number rounded to a thousandth: its part, as shares of the display, where it
+  // starts and how large; nil for all of the display. Then the pixels it is drawn at.
+  private struct Asked: Equatable {
+    var part: [Double]?
+    var pixels: [Double]
+  }
+
+  private func asked(_ ask: RegionAsk) -> Asked {
+    let pixels = [ask.pixels.width, ask.pixels.height].map(rounded)
     guard let part = ask.part else {
-      return [-1, rounded(ask.pixels.width), rounded(ask.pixels.height)]
+      return Asked(part: nil, pixels: pixels)
     }
-    return [part.minX, part.minY, part.width, part.height, ask.pixels.width, ask.pixels.height].map(rounded)
+    return Asked(part: [part.minX, part.minY, part.width, part.height].map(rounded), pixels: pixels)
   }
 
   @Test("a pan, a glide, a rest, a zoom and Fit ask for the same parts, and nothing more while still")
   func trace() {
     var ask = RegionAsk()
-    var taken: [Double] = []
     let picture = CGSize(width: 5_120, height: 2_880)
     var shown = CGRect(x: 0.2, y: 0.3, width: 0.3, height: 0.25)
-    taken.append(ask.ask(shown: shown, zoom: 1, picture: picture) ? 1 : 0)
-    taken += part(ask)
+    let opens = ask.ask(shown: shown, zoom: 1, picture: picture)
+    #expect(opens)
+    #expect(asked(ask) == Asked(part: [0.155, 0.263, 0.39, 0.326], pixels: [1_998, 938]))
+    // Pushed along for six steps, then gliding on for six.
+    var panned: [Int] = []
     for step in 0..<12 {
       shown.origin.x += 0.01
       let heading = CGPoint(x: step < 6 ? 1 : 0, y: 0)
-      taken.append(ask.ask(shown: shown, zoom: 1, picture: picture, heading: heading) ? 1 : 0)
+      if ask.ask(shown: shown, zoom: 1, picture: picture, heading: heading) {
+        panned.append(step)
+      }
     }
-    taken += part(ask)
+    #expect(panned == [3, 9])
+    let rests = Asked(part: [0.255, 0.263, 0.39, 0.326], pixels: [1_998, 938])
+    #expect(asked(ask) == rests)
     for _ in 0..<3 {
-      taken.append(ask.ask(shown: shown, zoom: 1, picture: picture) ? 1 : 0)
+      let again = ask.ask(shown: shown, zoom: 1, picture: picture)
+      #expect(!again)
     }
-    for zoom in [CGFloat(1.1), 1.2, 1.4] {
+    let zooms: [(zoom: CGFloat, asked: Asked?)] = [
+      (1.1, nil),
+      (1.2, Asked(part: [0.282, 0.269, 0.325, 0.272], pixels: [1_666, 782])),
+      (1.4, Asked(part: [0.288, 0.273, 0.279, 0.233], pixels: [1_428, 670])),
+    ]
+    for (zoom, expected) in zooms {
       let grown = CGRect(x: shown.minX, y: shown.minY, width: shown.width / zoom, height: shown.height / zoom)
-      taken.append(ask.ask(shown: grown, zoom: zoom, picture: picture) ? 1 : 0)
-      taken += part(ask)
+      let changed = ask.ask(shown: grown, zoom: zoom, picture: picture)
+      #expect(changed == (expected != nil))
+      #expect(asked(ask) == expected ?? rests)
     }
     let most = CGRect(x: 0.05, y: 0.05, width: 0.85, height: 0.9)
-    taken.append(ask.ask(shown: most, zoom: 1, picture: picture) ? 1 : 0)
-    taken += part(ask)
-    taken.append(ask.ask(shown: nil, zoom: 0.4, picture: CGSize(width: 2_048, height: 1_152)) ? 1 : 0)
-    taken += part(ask)
+    let whole = ask.ask(shown: most, zoom: 1, picture: picture)
+    #expect(whole)
+    #expect(asked(ask) == Asked(part: nil, pixels: [5_120, 2_880]))
+    let fit = CGSize(width: 2_048, height: 1_152)
+    let fits = ask.ask(shown: nil, zoom: 0.4, picture: fit)
+    #expect(fits)
+    #expect(asked(ask) == Asked(part: nil, pixels: [2_048, 1_152]))
     ask.forget()
-    taken.append(ask.ask(shown: nil, zoom: 0.4, picture: CGSize(width: 2_048, height: 1_152)) ? 1 : 0)
+    let forgotten = ask.ask(shown: nil, zoom: 0.4, picture: fit)
+    #expect(!forgotten)
     var move = MoveAsk()
-    let want = MoveAsk.Want(shown: shown, zoom: 1, picture: picture, heading: CGPoint(x: 1, y: 0))
     let bare = MoveAsk.Cover(shown, drawn: nil, whole: false)
     let all = MoveAsk.Cover(shown, drawn: CGRect(x: 0, y: 0, width: 1, height: 1), whole: true)
-    taken.append(move.moved(want, cover: bare, at: .zero, answer: AskTime.first) ? 1 : 0)
+    let leaves = move.moved(shown, cover: bare, at: .zero, answer: AskTime.first)
     move.asked()
-    taken.append(move.moved(want, cover: bare, at: .milliseconds(16), answer: AskTime.first) ? 1 : 0)
+    let waits = move.moved(shown, cover: bare, at: .milliseconds(16), answer: AskTime.first)
     move.started()
-    taken.append(move.moved(want, cover: all, at: .milliseconds(33), answer: AskTime.first) ? 1 : 0)
-    taken.append(move.rests() == nil ? 0 : 1)
-    taken.append(move.rests() == nil ? 0 : 1)
+    let covered = move.moved(shown, cover: all, at: .milliseconds(33), answer: AskTime.first)
+    #expect(leaves)
+    #expect(!waits)
+    #expect(!covered)
     let drawn = CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5)
-    for (inside, whole) in [(CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.2), false), (shown, false), (shown, true)] {
-      taken.append(MoveAsk.covers(inside, drawn: drawn, whole: whole) ? 1 : 0)
-    }
-    #expect(
-      taken == [
-        1.0, 0.155, 0.263, 0.39, 0.326, 1998.0, 938.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-        0.0, 0.255, 0.263, 0.39, 0.326, 1998.0, 938.0, 0.0, 0.0, 0.0, 0.0, 0.255, 0.263, 0.39, 0.326, 1998.0,
-        938.0, 1.0, 0.282, 0.269, 0.325, 0.272, 1666.0, 782.0, 1.0, 0.288, 0.273, 0.279, 0.233, 1428.0, 670.0,
-        1.0, -1.0, 5120.0, 2880.0, 1.0, -1.0, 2048.0, 1152.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
-      ]
-    )
+    #expect(MoveAsk.covers(CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.2), drawn: drawn, whole: false))
+    #expect(!MoveAsk.covers(shown, drawn: drawn, whole: false))
+    #expect(MoveAsk.covers(shown, drawn: drawn, whole: true))
   }
 
   @Test("the part shown, its middle and the offset back from it are the same")

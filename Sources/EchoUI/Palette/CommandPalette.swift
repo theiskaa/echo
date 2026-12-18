@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// The command palette, after Rex's: one opaque panel hung near the room's top, on a phone just under the status bar.
-/// Its search field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column, and takes
-/// the keys the moment the palette opens, so the on-screen keyboard rises with it, and lets them go as it leaves; on a
-/// narrow room a round close button stands beside it.
-/// Under it the actions run lately, then Echo's actions in their sections, a section that can't run saying why once;
-/// while typing, one list, best first, the matched letters bold. The lit row stands on a tint and is kept in sight. A
-/// hardware keyboard gets its keys as caps at the foot, but for the accessibility text sizes, where the rows need the
-/// room. Every key works wherever the keys are: the arrows, held ones moving on at the system's key repeat, Return, Esc
-/// and ⌘K, and with the list in front a letter starts the search.
+/// The command palette: one opaque panel hung near the room's top, on a phone just under the status bar. Its search
+/// field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column, and takes the keys
+/// the moment the palette opens, so the on-screen keyboard rises with it, and lets them go as it leaves; on a narrow
+/// room a round close button stands beside it. Under it the actions run lately, then Echo's actions in their sections,
+/// a section that can't run saying why once; while typing, one list, best first, the matched letters bold. The lit row
+/// stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the foot, but for the
+/// accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows, held ones
+/// moving on at the system's key repeat, Return, Esc and ⌘K, and with the list in front a letter starts the search.
 struct CommandPalette: View {
   // Where the keys go in it.
   private enum Focus: Hashable {
@@ -269,7 +268,7 @@ struct CommandPalette: View {
     }
   }
 
-  // The keys, as caps at the trailing end, as Rex's; one under another where they don't fit on one line.
+  // The keys, as caps at the trailing end; one under another where they don't fit on one line.
   private var footer: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: PaletteLayout.hintGap) {

@@ -29,8 +29,8 @@
       let floating = floatingOver(uncovered.origin)
       guard
         let moved = CaretMove.shown(
-          keeping: Self.box(caret, on: size),
-          after: last.map { Self.box($0, on: size) },
+          keeping: CaretMove.box(caret, on: size),
+          after: last.map { CaretMove.box($0, on: size) },
           in: shown,
           picture: size,
           clearOf: floating,
@@ -54,16 +54,6 @@
         following = (FollowSpring(from: scroller.contentOffset, to: target, response: Motion.follow), nil)
         followTicks.start(in: window?.windowScene)
       }
-    }
-
-    // A box as shares of the display, in the points of a picture `size` large.
-    private static func box(_ shares: CGRect, on size: CGSize) -> CGRect {
-      CGRect(
-        x: shares.minX * size.width,
-        y: shares.minY * size.height,
-        width: shares.width * size.width,
-        height: shares.height * size.height
-      )
     }
 
     /// Steps the view kept on the caret to a refresh.

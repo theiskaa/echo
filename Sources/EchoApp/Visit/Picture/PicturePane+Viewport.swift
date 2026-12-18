@@ -4,7 +4,9 @@ import EchoUI
 import EchoWire
 
 /// What the pane tells the other Mac of the picture: its viewport, once per change, all of the display at Fit or the
-/// part a zoom shows, nothing while a resize or a zoom moves it, and the picture asked for again.
+/// part a zoom shows, and the picture asked for again. No ordinary report goes while a resize or a zoom moves it; a
+/// zoom asks for itself, a pinch for the zoom it reaches before the fingers lift and a settle for where it comes to
+/// rest as it sets off.
 extension PicturePane {
   /// Asks the other Mac for the picture again at the size it shows now, which starts it afresh there; during a resize,
   /// once it ends, at the size it went to.

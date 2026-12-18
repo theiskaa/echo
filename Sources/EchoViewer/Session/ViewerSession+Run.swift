@@ -187,4 +187,21 @@ extension ViewerSession {
       }
     }
   }
+
+  // How the session ended, as ``SessionEnd/after(_:inFor:givenUp:standby:macEnded:)`` says: the one place the
+  // standby in hand is taken over to or let go, and taken out of hand either way, so the session never keeps its
+  // connection.
+  func ended(_ visited: Result<Void, LinkError>) -> SessionEnd {
+    let standby = inHand
+    inHand = nil
+    let (end, letGo) = SessionEnd.after(
+      visited,
+      inFor: liveness.inFor,
+      givenUp: liveness.givenUp,
+      standby: standby,
+      macEnded: watching?.ended == true
+    )
+    letGo?.discard()
+    return end
+  }
 }
