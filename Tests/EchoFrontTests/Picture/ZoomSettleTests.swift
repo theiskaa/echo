@@ -7,7 +7,7 @@ struct ZoomSettleTests {
   // What shows of the picture, in points.
   private let room = CGSize(width: 800, height: 600)
 
-  private func settle(speed: CGFloat = 0) -> ZoomSettle {
+  private func spring(speed: CGFloat = 0) -> ZoomSettle {
     ZoomSettle(
       fromScale: 2,
       toScale: 1,
@@ -21,7 +21,7 @@ struct ZoomSettleTests {
 
   @Test("a settle starts where the zoom was let go")
   func startsWhereLetGo() {
-    let motion = settle()
+    let motion = spring()
     let start = motion.step(at: 0)
     #expect(start.scale == 2)
     #expect(start.offset == CGPoint(x: 100, y: 40))
@@ -30,7 +30,7 @@ struct ZoomSettleTests {
 
   @Test("a settle comes to rest exactly where it rests, and says so")
   func restsAtTarget() {
-    let motion = settle()
+    let motion = spring()
     let end = motion.step(at: 2)
     #expect(end.rests)
     #expect(end.scale == 1)
@@ -42,7 +42,7 @@ struct ZoomSettleTests {
     for speed in [0, -1, -5, -40] as [CGFloat] {
       var last: CGFloat = 2
       for step in 0...30 {
-        let motion = settle(speed: speed)
+        let motion = spring(speed: speed)
         let scale = motion.step(at: CGFloat(step) / 30).scale
         #expect(scale >= 1)
         #expect(scale <= last)
@@ -54,7 +54,7 @@ struct ZoomSettleTests {
   @Test("a settle handed a speed away from its rest slows and turns back within a twentieth, never stopping at once")
   func turnsBack() {
     for speed in [1, 4, 40] as [CGFloat] {
-      let motion = settle(speed: speed)
+      let motion = spring(speed: speed)
       #expect(motion.speed(at: 0) > 0)
       #expect(motion.speed(at: 0) <= speed)
       let farthest =
@@ -219,7 +219,7 @@ struct ZoomSettleTests {
 
   @Test("a settle tells how fast its scale grows at any moment, as a share of itself a second")
   func tellsItsSpeed() {
-    let motion = settle(speed: -1)
+    let motion = spring(speed: -1)
     let moment: CGFloat = 0.0001
     for time in [0.02, 0.1, 0.3] as [CGFloat] {
       let before = motion.step(at: time - moment).scale
@@ -232,7 +232,7 @@ struct ZoomSettleTests {
 
   @Test("a settle starts at the speed it is handed, so one sent on keeps the speed the one before had")
   func startsAtItsSpeed() {
-    let shrinking = settle(speed: -1)
+    let shrinking = spring(speed: -1)
     #expect(abs(shrinking.speed(at: 0) + 1) < 0.000_001)
     let first = ZoomSettle(
       fromScale: 1,
@@ -258,8 +258,8 @@ struct ZoomSettleTests {
 
   @Test("a settle handed a speed is farther along early than one handed none")
   func speedCarries() {
-    let quick = settle(speed: -3)
-    let still = settle()
+    let quick = spring(speed: -3)
+    let still = spring()
     #expect(quick.step(at: 0.05).scale < still.step(at: 0.05).scale)
   }
 }
