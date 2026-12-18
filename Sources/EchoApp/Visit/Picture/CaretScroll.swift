@@ -3,9 +3,9 @@ import EchoFront
 import EchoUI
 import QuartzCore
 
-/// The picture at 100% moving by itself to keep the caret in sight, on the follow spring, stepped on the screen's own
-/// refresh: a new place while it moves redirects it from its own speed, so typing fast never stutters. With Reduce
-/// Motion it goes at once.
+/// The picture zoomed past Fit moving by itself to keep the caret in sight, on the follow spring, stepped on the
+/// screen's own refresh: a new place while it moves redirects it from its own speed, so typing fast never stutters.
+/// With Reduce Motion it goes at once.
 final class CaretScroll: NSObject {
   private weak var scroller: NSScrollView?
   private let reduceMotion: () -> Bool

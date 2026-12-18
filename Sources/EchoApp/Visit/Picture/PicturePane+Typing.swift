@@ -14,9 +14,9 @@ extension PicturePane {
     return room
   }
 
-  /// The other Mac's focus as it is now, heard only while the pane wants it: its caret is kept in sight at 100% while
-  /// the person types. One heard while another display is on its way is kept until that display's first picture draws,
-  /// once the other Mac has started it, so the focus it tells as it starts is never lost; one before is let be.
+  /// The other Mac's focus as it is now, heard only while the pane wants it: its caret is kept in sight zoomed past Fit
+  /// while the person types. One heard while another display is on its way is kept until that display's first picture
+  /// draws, once the other Mac has started it, so the focus it tells as it starts is never lost; one before is let be.
   ///
   /// - Parameter focus: The focus.
   func heard(_ focus: Focus) {
@@ -141,7 +141,7 @@ extension PicturePane {
   }
 
   /// Tells the visit whether the other Mac's focus is wanted, where that changed: while the person's input goes there
-  /// at 100% or with Zoom to Type on. No longer wanted, the caret it told is forgotten.
+  /// zoomed past Fit or with Zoom to Type on. No longer wanted, the caret it told is forgotten.
   func tellFocus() {
     let wanted = PaneTyping.wantsFocus(typingRoom)
     guard wanted != focusTold else {

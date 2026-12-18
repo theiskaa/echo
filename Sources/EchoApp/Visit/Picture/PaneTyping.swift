@@ -3,15 +3,15 @@ import EchoFront
 import EchoUI
 import EchoWire
 
-/// Typing into the other Mac on the main window's pane, with the rules iOS types by: at 100% the view keeps the caret
-/// in sight while the person types (``CaretFollow``), and stops as they move the view themselves or scroll the other
-/// Mac until the next key they type; with Zoom to Type on, a key typed while controlling at Fit zooms to show the text
-/// the caret is in as large as the other Mac's 13-point text shows at 100%, where that is a fifth or more past Fit, and
-/// never past the most (``TypingZoom``), about the caret, or the place clicked where the other Mac names no caret
-/// (``ClickAim``), else the pointer. Giving control back, turning Zoom to Type off, another display or the picture
-/// going comes back to Fit, unless the person moved the view meanwhile or chose 100% themselves; choosing Fit ends it
-/// there, and no key zooms again until control is taken again. A caret of a display other than the one shown, as while
-/// another is on its way, is never followed. Pure.
+/// Typing into the other Mac on the main window's pane, with the rules iOS types by: zoomed past Fit the view keeps the
+/// caret in sight while the person types (``CaretFollow``), and stops as they move the view themselves or scroll the
+/// other Mac until the next key they type; with Zoom to Type on, a key typed while controlling at Fit zooms to show the
+/// text the caret is in as large as the other Mac's 13-point text shows at 100%, where that is a fifth or more past
+/// Fit, and never past the most (``TypingZoom``), about the caret, or the place clicked where the other Mac names no
+/// caret (``ClickAim``), else the pointer. Giving control back, turning Zoom to Type off, another display or the
+/// picture going comes back to Fit, unless the person moved the view meanwhile or chose 100% themselves; choosing Fit
+/// ends it there, and no key zooms again until control is taken again. A caret of a display other than the one shown,
+/// as while another is on its way, is never followed. Pure.
 nonisolated struct PaneTyping {
   /// What the pane is to do.
   enum Step: Equatable {
@@ -59,8 +59,8 @@ nonisolated struct PaneTyping {
     zoom.before != nil
   }
 
-  /// Whether the pane wants the other Mac's focus: while the person's input goes there at 100%, or with Zoom to Type
-  /// on.
+  /// Whether the pane wants the other Mac's focus: while the person's input goes there zoomed past Fit, or with Zoom to
+  /// Type on.
   ///
   /// - Parameter room: How the pane shows the picture.
   /// - Returns: Whether it does.
@@ -217,8 +217,8 @@ nonisolated struct PaneTyping {
     turn = nil
   }
 
-  /// What to keep in sight now: the caret the other Mac told, else the box about the place clicked once typing
-  /// started soon after it, while the person's input goes to the other Mac at 100% and they type without their hand
+  /// What to keep in sight now: the caret the other Mac told, else the box about the place clicked once typing started
+  /// soon after it, while the person's input goes to the other Mac zoomed past Fit and they type without their hand
   /// pausing it.
   ///
   /// - Parameters:
