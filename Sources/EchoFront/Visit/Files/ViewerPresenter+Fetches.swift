@@ -21,7 +21,7 @@ extension ViewerPresenter {
     switch report.stage {
     case .asking:
       return CornerCardState(
-        line: picture ? ViewerWords.bringWhatCopied(name) : ViewerWords.bringHere(report.name, items: report.items),
+        line: asks(report, from: name, here: here),
         detail: ViewerWords.offeredSize(size, on: name),
         action: ViewerWords.bring,
         cancel: ViewerWords.putAway(here: here),
@@ -140,6 +140,18 @@ extension ViewerPresenter {
     case .couldntWrite where items > 1, .noRoom where items > 1: ViewerWords.couldntSaveAll(here: here)
     case .couldntWrite, .noRoom: ViewerWords.couldntSave(file, here: here)
     case .badEntry: ViewerWords.notBrought(file, name)
+    }
+  }
+
+  // What the card waiting for Bring asks: an iPhone or iPad asks about a picture as it is copied on the Mac; a Mac
+  // names it, as it does files.
+  private static func asks(_ report: FetchReport, from name: String, here: Here) -> String {
+    let named = ViewerWords.bringHere(report.name, items: report.items)
+    switch here {
+    case .mac:
+      return named
+    case .iPad, .iPhone:
+      return report.purpose == .pastedPicture ? ViewerWords.bringWhatCopied(name) : named
     }
   }
 }

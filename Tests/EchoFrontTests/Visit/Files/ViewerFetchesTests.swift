@@ -111,6 +111,12 @@ struct ViewerFetchesTests {
     }
   }
 
+  @Test("a picture waiting for Bring on a Mac is asked about by its name, as files are")
+  func pictureOnAMac() throws {
+    let card = Self.card(try Self.report(.asking, picture: true), here: .mac)
+    #expect(card.line == ViewerWords.bringHere("Picture.png", items: 1))
+  }
+
   @Test("a picture waiting for Bring on an iPhone asks to bring what the Mac copied, with Bring")
   func pictureStillBrought() throws {
     let card = Self.card(try Self.report(.asking, picture: true), here: .iPhone)
