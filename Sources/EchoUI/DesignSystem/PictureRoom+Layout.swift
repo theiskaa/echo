@@ -1,61 +1,9 @@
 import SwiftUI
 
-/// The room the Mac's picture has, with what stands at its foot: the keys row, the strip of typed text over it, and
-/// Echo's own keyboard under them. The strip takes none of the picture's room and never moves the picture: where the
-/// margin under the picture has the height, the strip stands ``gap`` under it and the row goes down under the strip,
-/// the same with no row under the strip, and where it hasn't, the row stays at the room's foot and the strip stands
-/// over the picture's foot, which the lift reckons with. At Fit the picture's room ends ``gap`` above the row, so the
-/// picture fits and centres above the row with nothing of it covered or cut, whatever the display's shape, and has the
-/// whole room again once the row goes. A keyboard takes none of the room: it comes and goes with every field, and each
-/// new fit starts the Mac's picture afresh, so the picture keeps the fit it has and rises clear of the keyboard
-/// instead. At 100% the picture has the whole room and scrolls clear of what stands at its foot. At Fit the picture
-/// stands at the room's top only where a deck stands under it (``DeckRule``), a keyboard is up, or a rail stands beside
-/// it; anywhere else it and the row under it are one block, centred in the room. Pure.
-public struct PictureRoom: Equatable, Sendable {
+extension PictureRoom {
   /// Between the picture's card and the keys row under it: the card's inset from the window's edges, so the card
   /// stands as clear of the row as of them.
   public static let gap = WindowChrome.cardInset
-
-  /// The whole room, as the window measures it.
-  public var whole: CGSize
-  /// The keys row's height, as it lays out; nil while it is hidden.
-  public var row: CGFloat?
-  /// How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
-  public var keyboard: CGFloat
-  /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
-  public var strip: CGFloat
-  /// Which side of the room the rail stands beside it on, where the picture stands at the page's whole height beside
-  /// one (``StageStand``); nil while the bar and the row stand over and under it. Beside the rail, Trackpad mode's pad
-  /// is the picture itself.
-  public var rail: StageStand.Side?
-  /// Whether the room draws a deck under the picture where it has room for one: the trackpad while the person
-  /// controls in Trackpad mode.
-  public var deck: Bool
-
-  /// Creates the room.
-  ///
-  /// - Parameters:
-  ///   - whole: The whole room, as the window measures it.
-  ///   - row: The keys row's height, as it lays out; nil while it is hidden.
-  ///   - keyboard: How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
-  ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
-  ///   - rail: Which side of the room the rail stands beside it on; nil for none.
-  ///   - deck: Whether the room draws a deck under the picture where it has room for one.
-  public init(
-    whole: CGSize,
-    row: CGFloat? = nil,
-    keyboard: CGFloat = 0,
-    strip: CGFloat = 0,
-    rail: StageStand.Side? = nil,
-    deck: Bool = false
-  ) {
-    self.whole = whole
-    self.row = row
-    self.keyboard = keyboard
-    self.strip = strip
-    self.rail = rail
-    self.deck = deck
-  }
 
   /// The room the picture fits in at Fit: the whole room, or while the keys row shows, down to ``gap`` above where the
   /// row rests at the room's foot.

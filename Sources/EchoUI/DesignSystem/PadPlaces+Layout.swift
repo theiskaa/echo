@@ -1,23 +1,6 @@
 import SwiftUI
 
-/// The Mac trackpad's own place on the pad under the picture: a corner at its foot whose tap right-clicks at the
-/// pointer, as a MacBook's. It stands on the side of the hand that holds the device: the right, or the left with Left
-/// Hand on in Settings › Touch, and is no larger than the pad. On a pad at least ``TouchLayout/padWide`` across, as an
-/// iPad's, it is ``TouchLayout/padPlacesWide`` times larger. It is drawn engraved, an arc cut across the corner. Pure.
-public struct PadPlaces: Equatable, Sendable {
-  /// What a touch that starts at a point of the pad is for.
-  public enum Place: Equatable, Sendable {
-    /// The corner: a tap there right-clicks.
-    case corner
-    /// The rest of the pad: the pointer, as anywhere else.
-    case pad
-  }
-
-  /// The corner, in the pad's room.
-  public let corner: CGRect
-  /// Whether it stands on the pad's left.
-  public let leftHanded: Bool
-
+extension PadPlaces {
   /// The places on a pad.
   ///
   /// - Parameters:
@@ -28,13 +11,13 @@ public struct PadPlaces: Equatable, Sendable {
     let size = TouchLayout.padCornerPlace
     let cornerWidth = min(size.width * scale, pad.width)
     let cornerHeight = min(size.height * scale, pad.height)
-    self.leftHanded = leftHanded
-    corner = CGRect(
+    let corner = CGRect(
       x: leftHanded ? pad.minX : pad.maxX - cornerWidth,
       y: pad.maxY - cornerHeight,
       width: cornerWidth,
       height: cornerHeight
     )
+    self.init(corner: corner, leftHanded: leftHanded)
   }
 
   /// What a touch that starts at a point is for: the corner's inside its arc, as drawn, or the pad's, as for any point
