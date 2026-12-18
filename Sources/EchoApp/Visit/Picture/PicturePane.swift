@@ -483,10 +483,8 @@ final class PicturePane: NSView {
   func newSession() {
     report.newSession()
     placing.newSession()
-    // Its generations are numbered afresh: a settle held for one of the session before's starts.
-    if zooms.settleHold != nil {
-      startSettle()
-    }
+    // Its generations are numbered afresh: a zoom out held for one of the session before's goes on.
+    goOn()
   }
 
   /// A new generation of the picture started: placed where it shows unless it is of another display, and a part asked

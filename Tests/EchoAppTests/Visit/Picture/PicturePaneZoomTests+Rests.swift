@@ -157,38 +157,49 @@ extension PicturePaneZoomTests {
     }
   }
 
-  @Test("opened zoomed, a click on the map holds its spring until the whole display's picture shows")
-  func reopenedHoldsSpring() async throws {
+  @Test(
+    "opened zoomed, a click on the map sets off at once as far as the picture showing covers, and on once the whole display's picture shows"
+  )
+  func reopenedGoesToEdge() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
+    let laidOut = try #require(pane.zooms.laidOut)
     pane.map.clicked()
-    #expect(pane.settleLink == nil)
-    let started = try wholeStarted(generation: 2)
-    #expect(await pane.started(started))
-    #expect(pane.settleLink == nil)
-    try draw(2, on: pane)
-    await eventually { pane.settleLink != nil }
-    // Every step of the spring shows only what the picture showing covers.
-    for time in [0.05, 0.1, 0.2, 0.4] {
+    #expect(pane.settleLink != nil)
+    // Every step of the way shows only what the picture showing covers, up to its edge, where it waits.
+    for time in [0.05, 0.1, 0.2, 0.4, 2] where pane.settleLink != nil {
       pane.stepSettle(at: time, after: .zero)
       let shown = try #require(pane.shownPart?.rect)
-      #expect(MoveAsk.covers(shown, drawn: pane.placing.shownShare, whole: pane.placing.stills.cover.whole != nil))
+      #expect(MoveAsk.covers(shown, drawn: pane.placing.shownShare, whole: false))
     }
+    #expect(pane.settleLink == nil)
+    #expect(try #require(pane.zooms.laidOut) < laidOut / 1.2)
+    #expect(pane.zooms.onward != nil)
+    #expect(await pane.started(try wholeStarted(generation: 2)))
+    try draw(2, on: pane)
+    await eventually { pane.zooms.onward == nil }
+    #expect(pane.settleLink != nil)
+    #expect(pane.aimedZoom == .fit)
   }
 
-  @Test("a second click on the map while the whole display's picture is placed but not drawn holds the spring still")
-  func secondClickHoldsSpring() async throws {
+  @Test(
+    "a second click on the map at the edge of the picture showing waits there still for the whole display's picture"
+  )
+  func secondClickWaitsAtEdge() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
     pane.map.clicked()
+    pane.stepSettle(at: 2, after: .zero)
+    let edge = pane.zooms.laidOut
     #expect(await pane.started(try wholeStarted(generation: 2)))
     pane.map.clicked()
     #expect(pane.settleLink == nil)
+    #expect(pane.zooms.laidOut == edge)
     try draw(2, on: pane)
     await eventually { pane.settleLink != nil }
   }
 
-  @Test("a held spring starts only as the picture it asked for shows, not as another part's picture shows")
+  @Test("a zoom out held at the edge goes on only as the picture it asked for shows, not as another part's shows")
   func otherRevealKeepsHold() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
@@ -199,21 +210,24 @@ extension PicturePaneZoomTests {
     #expect(await pane.started(other))
     try draw(2, on: pane)
     await eventually { pane.placing.shown?.generation == 2 }
-    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.onward != nil)
     #expect(await pane.started(try wholeStarted(generation: 3)))
     try draw(3, on: pane)
-    await eventually { pane.settleLink != nil }
+    await eventually { pane.zooms.onward == nil }
   }
 
-  @Test("with Reduce Motion, a zoom out past the picture showing comes to rest only as the picture it asked for shows")
-  func reduceMotionHoldsRest() async throws {
+  @Test("with Reduce Motion, a zoom out past the picture showing is at once at its edge, and at Fit once it shows")
+  func reduceMotionGoesToEdge() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: true)
     defer { pane.end() }
-    let laidOut = pane.zooms.laidOut
+    let laidOut = try #require(pane.zooms.laidOut)
     pane.map.clicked()
-    #expect(pane.zooms.laidOut == laidOut)
+    let edge = try #require(pane.zooms.laidOut)
+    #expect(edge < laidOut / 1.2)
+    let shown = try #require(pane.shownPart?.rect)
+    #expect(MoveAsk.covers(shown, drawn: pane.placing.shownShare, whole: false))
     #expect(await pane.started(try wholeStarted(generation: 2)))
-    #expect(pane.zooms.laidOut == laidOut)
+    #expect(pane.zooms.laidOut == edge)
     try draw(2, on: pane)
     await eventually { pane.zooms.laidOut == nil }
     #expect(pane.zooms.zoom == .fit)
@@ -241,7 +255,7 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.settleHold != nil)
   }
 
-  @Test("a held spring held afresh waits its most from the click that held it afresh, the wait before let go")
+  @Test("a zoom out held afresh waits its most from the click that held it afresh, the wait before let go")
   func heldAfreshWaitsAfresh() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
@@ -258,27 +272,27 @@ extension PicturePaneZoomTests {
     await clock.until(asleepUntil: secondCap)
     #expect(!clock.sleeps(until: firstCap))
     clock.advance(by: .milliseconds(500))
-    #expect(pane.zooms.settleHold != nil)
-    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.onward != nil)
     clock.advance(by: .milliseconds(1000))
-    await eventually { pane.settleLink != nil }
+    await eventually { pane.zooms.onward == nil }
   }
 
-  @Test("a held spring whose picture never comes starts all the same once it has waited its most, and not before")
+  @Test("a zoom out held at the edge whose picture never comes goes on once it has waited its most, and not before")
   func heldSpringCapped() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
-    let laidOut = pane.zooms.laidOut
     pane.map.clicked()
     await clock.until(asleep: Motion.zoomOutHold)
     clock.advance(by: Motion.zoomOutHold - .milliseconds(1))
-    #expect(pane.settleLink == nil)
-    #expect(pane.zooms.laidOut == laidOut)
+    #expect(pane.zooms.onward != nil)
     clock.advance(by: .milliseconds(1))
-    await eventually { pane.settleLink != nil }
+    await eventually { pane.zooms.onward == nil }
+    #expect(pane.aimedZoom == .fit)
   }
 
-  @Test("a held spring starts as a newer generation of the part it asked for shows, the one it learned never drawn")
+  @Test(
+    "a zoom out held at the edge goes on as a newer generation of the part it asked for shows, the first never drawn"
+  )
   func newerGenerationReleases() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
@@ -287,17 +301,18 @@ extension PicturePaneZoomTests {
     // As a second Zoom Out asks for all of it again at other pixels, before the first's picture draws.
     #expect(await pane.started(try wholeStarted(generation: 3)))
     try draw(3, on: pane)
-    await eventually { pane.settleLink != nil }
+    await eventually { pane.zooms.onward == nil }
   }
 
-  @Test("a held spring starts as a new session begins, whose generations are numbered afresh")
+  @Test("a zoom out held at the edge goes on as a new session begins, whose generations are numbered afresh")
   func newSessionReleases() async throws {
     let pane = try await reopenedShowingCrop(reduceMotion: false)
     defer { pane.end() }
     pane.map.clicked()
     #expect(await pane.started(try wholeStarted(generation: 2)))
-    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.onward != nil)
     pane.newSession()
+    #expect(pane.zooms.onward == nil)
     #expect(pane.settleLink != nil)
   }
 

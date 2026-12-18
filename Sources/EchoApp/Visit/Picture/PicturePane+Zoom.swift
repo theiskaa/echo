@@ -51,15 +51,16 @@ extension PicturePane {
       return nil
     }
     if case .settling = zooms.phase {
-      return zooms.settlesTo.value(fit: fit)
+      return aimedZoom.value(fit: fit)
     }
     return zooms.laidOut ?? fit
   }
 
-  /// The zoom the picture is on its way to: where a settle under way comes to rest, else where it rests.
+  /// The zoom the picture is on its way to: where a settle under way comes to rest, past the edge of the picture
+  /// showing where it is held there, else where it rests.
   var aimedZoom: PictureZoom {
     if case .settling = zooms.phase {
-      return zooms.settlesTo
+      return zooms.onward?.target ?? zooms.settlesTo
     }
     return zooms.zoom
   }
