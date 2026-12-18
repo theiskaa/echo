@@ -241,6 +241,7 @@ extension Visit {
       }
       hearing.input?.write(text, asMade: isCurrent && front.bringAlone.asMade)
     case .nothingCopied:
+      hearing.fetches?.nothingCopied()
       if isCurrent {
         bringFoundNothing()
       }

@@ -287,13 +287,23 @@ package final class VisitFiles {
 
   /// Brings the files waiting for Bring.
   ///
+  /// - Parameter since: This device's clipboard's change count now.
+  /// - Returns: Whether files were brought.
+  @discardableResult
+  func bring(since: Int) -> Bool {
+    fetches.bring(since: since)
+  }
+
+  /// Brings the files the card asks about now, never an offer that took their place before the card was drawn again.
+  ///
   /// - Parameters:
   ///   - since: This device's clipboard's change count now.
   ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts.
-  /// - Returns: Whether files waited for it.
-  @discardableResult
-  func bring(since: Int, leaving: Bool = false) -> Bool {
-    fetches.bring(since: since, leaving: leaving)
+  func bringShown(since: Int, leaving: Bool) {
+    guard let ask = fetch?.ask else {
+      return
+    }
+    fetches.bring(since: since, ask: ask, leaving: leaving)
   }
 
   /// The visit's tries are over: what waits for its turn or for the connection ends, as the link went.

@@ -74,18 +74,23 @@ public struct FetchReport: Equatable, Sendable {
   public var purpose: FilePurpose
   /// Where it has got to.
   public var stage: Stage
+  /// While it waits for Bring, the number it waits under, which Bring from its card names, so it never brings an
+  /// offer that took its place since.
+  public var ask: Int?
 
   /// The report of an offer, at a stage.
   ///
   /// - Parameters:
   ///   - offered: The offer.
   ///   - stage: Where it has got to.
-  public init(_ offered: FilesOffered, stage: Stage) {
+  ///   - ask: While it waits for Bring, the number it waits under.
+  public init(_ offered: FilesOffered, stage: Stage, ask: Int? = nil) {
     name = offered.name
     items = offered.items
     bytes = offered.bytes
     purpose = offered.purpose
     self.stage = stage
+    self.ask = ask
   }
 
   /// The report of a drag out of the picture, at a stage: its items are those at the top, which the card names, and

@@ -92,7 +92,7 @@ extension Visit {
       files?.cancel()
       leaveAsked()
     case .bringFiles:
-      files?.bring(since: input?.count ?? 0, leaving: leavesAfterAsk != nil)
+      files?.bringShown(since: input?.count ?? 0, leaving: leavesAfterAsk != nil)
       leaveAsked()
     case .shareFiles:
       if case .saved(let items, _, _) = files?.shown.fetch?.stage {

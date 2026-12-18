@@ -108,8 +108,8 @@ public actor Fetches {
     holding: Int? = nil
   ) {
     let now = elapsed()
-    let (choice, wake, stop, dropped) = queue.withLock {
-      $0.offer(offered, from: session, writes: writes, holding: holding, at: now)
+    let ((choice, wake, stop, dropped), ask) = queue.withLock {
+      ($0.offer(offered, from: session, writes: writes, holding: holding, at: now), $0.ask)
     }
     Log.files.notice(
       """
@@ -124,7 +124,7 @@ public actor Fetches {
     case .bring:
       wake?()
     case .ask:
-      report(FetchReport(offered, stage: .asking))
+      report(FetchReport(offered, stage: .asking, ask: ask))
     case .tooBig:
       report(FetchReport(offered, stage: .tooBig))
     case .leave:
@@ -140,18 +140,30 @@ public actor Fetches {
     }
   }
 
-  /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet.
+  /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet, or with `ask`,
+  /// only the one whose card showed, never one that took its place since.
   ///
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
+  ///   - ask: The number of the offer whose card showed (``FetchReport/ask``); nil for whichever waits.
   ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts, as a copy that came by
   ///     itself does.
-  /// - Returns: Whether an offer waited for it.
+  /// - Returns: Whether an offer was brought.
   @discardableResult
-  public nonisolated func bring(since: Int, leaving: Bool = false) -> Bool {
-    let (asked, wake) = queue.withLock { queue in (queue.asks, queue.bring(since: since, leaving: leaving)) }
+  public nonisolated func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Bool {
+    let (brought, wake) = queue.withLock { queue in
+      let waited = queue.asks
+      let wake = queue.bring(since: since, ask: ask, leaving: leaving)
+      return (waited && !queue.asks, wake)
+    }
     wake?()
-    return asked
+    return brought
+  }
+
+  /// The other Mac said the newest let go sent nothing copied there: what was asked for with it was answered, so a copy
+  /// made there after it is taken as one made with no ask.
+  public nonisolated func nothingCopied() {
+    queue.withLock { $0.nothingCopied() }
   }
 
   /// A place on this Mac took the drop of what a drag out of the picture carries: it is fetched next, on the link of
@@ -283,8 +295,8 @@ public actor Fetches {
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
     Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
-    let (dropped, superseded, cancelled, asks) = queue.withLock {
-      $0.finished(ended, resumed: resumed, sessionEnding: sessionEnding)
+    let ((dropped, superseded, cancelled, asks), ask) = queue.withLock {
+      ($0.finished(ended, resumed: resumed, sessionEnding: sessionEnding), $0.ask)
     }
     dropped?.store.discard()
     if !ended.isPlaced {
@@ -296,7 +308,7 @@ public actor Fetches {
       report(wanted.report(shown))
     }
     if let asks {
-      report(FetchReport(asks, stage: .asking))
+      report(FetchReport(asks, stage: .asking, ask: ask))
     }
     settle()
   }

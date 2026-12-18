@@ -54,6 +54,8 @@ struct FetchQueue {
   private var answering: [(at: Duration, since: Int, asked: Bool)] = []
   private var taken = false
   private var asking: FilesOffered?
+  // The offers that waited for Bring, counted, the last the one waiting now, if one is.
+  private var askCount = 0
   // Whether the offer waiting for Bring came while a fetch was under way, so its card shows once that fetch ends.
   private var asksLater = false
   private var waiting: FetchWanted?
@@ -167,6 +169,7 @@ struct FetchQueue {
       answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
     }
     asking = choice == .ask ? offered : nil
+    askCount += choice == .ask ? 1 : 0
     asksLater = choice == .ask && current != nil
     // On a device that takes copies as they are made, a newer copy waiting for Bring stops an older one coming by
     // itself, so it never lands over the newer copy the person may bring.
@@ -216,19 +219,32 @@ struct FetchQueue {
     asking != nil
   }
 
+  /// The number of the offer waiting for Bring, which Bring from its card names, counted up each time one comes, in
+  /// every session; nil while none waits.
+  var ask: Int? {
+    asking == nil ? nil : askCount
+  }
+
+  /// The other Mac said the newest let go sent nothing copied there: what the person asked for with it was answered,
+  /// so a copy made there after it comes, or asks, as one made with no ask does.
+  mutating func nothingCopied() {
+    answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
+  }
+
   /// The person pressed Bring: the offer waiting for it is fetched.
   ///
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
+  ///   - ask: The number of the offer whose card showed (``ask``), which alone is brought; nil for whichever waits.
   ///   - leaving: Whether the person pressed it as they left the visit: then it goes on as the visit is left, as a copy
   ///     that came by itself does (``left()``).
   /// - Returns: The loop's wake-up, when an offer waited.
-  mutating func bring(since: Int, leaving: Bool = false) -> Hook? {
-    guard let asking else {
+  mutating func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Hook? {
+    guard let asking, ask.map({ $0 == askCount }) ?? true else {
       return nil
     }
     self.asking = nil
-    waiting = FetchWanted(taken: .copied(asking), since: since, asked: !leaving)
+    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true, outlasts: leaving)
     return wake
   }
 
@@ -280,18 +296,18 @@ struct FetchQueue {
     return .underWay(cancel)
   }
 
-  /// The visit is being left: what the person asked for is cancelled, and an offer waiting for Bring dropped; what
-  /// came by itself goes on.
+  /// The visit is being left: what the person asked for is cancelled, unless they asked for it as they left, and an
+  /// offer waiting for Bring dropped; what came by itself goes on.
   ///
   /// - Returns: The drag that was waiting, whose promises fail, and the receiver's cancel when a fetch the person
   ///   asked for is under way.
   mutating func left() -> (dropped: FetchWanted?, cancel: Hook?) {
     asking = nil
-    if waiting?.asked == true {
-      waiting = nil
+    if let waiting, waiting.asked, !waiting.outlasts {
+      self.waiting = nil
     }
     defer { dragging = nil }
-    guard current?.asked == true, !isCancelled else {
+    guard let current, current.asked, !current.outlasts, !isCancelled else {
       return (dragging, nil)
     }
     isCancelled = true
