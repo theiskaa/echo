@@ -26,7 +26,8 @@ enum CutRule {
   ///
   /// - Parameters:
   ///   - end: How the stream ended.
-  ///   - resumable: Whether the transfer may be taken up: a drop, or a fetch; never a paste.
+  ///   - resumable: Whether the transfer may be taken up: a drop, files the other Mac took to keep, or a fetch; never a
+  ///     paste.
   ///   - resuming: Whether the stream took the transfer up, on this session, rather than offering it.
   ///   - sessionEnding: Whether the session is ending, as when its link dropped.
   ///   - mayHaveLanded: Whether the other Mac may have placed it already: all of it went before and no word of how it

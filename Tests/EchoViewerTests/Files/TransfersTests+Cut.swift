@@ -11,12 +11,13 @@ import Testing
 extension TransfersTests {
   // Serves a.txt, cut once the shared Mac has written some of it, with b.txt waiting behind: what the shared Mac kept.
   // `meanwhile` runs once the shared Mac took a.txt, before any of it is written; `placed` says whether a.txt's place
-  // is still shown.
+  // is still shown; `sending`, when given, hands the transfers what goes in place of the two drops, a.txt first.
   func cutFirst(
     _ transfers: Transfers,
     finished: @escaping @Sendable (String) -> Void = { _ in },
     placed: @escaping @MainActor @Sendable () -> Bool = { true },
-    meanwhile: () async -> Void = {}
+    meanwhile: () async -> Void = {},
+    sending: ((Transfers) async -> Void)? = nil
   ) async throws -> PartialArrival {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var streams = host.fileStreams()
@@ -24,10 +25,14 @@ extension TransfersTests {
     // Cancelled and waited for as this returns, however it returns, once the link is closed.
     async let _: Void = transfers.serve(viewer)
     defer { close() }
-    var drop = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2) { finished("a.txt") }
-    drop.placed = placed
-    transfers.add(drop)
-    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2) { finished("b.txt") })
+    if let sending {
+      await sending(transfers)
+    } else {
+      var drop = FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2) { finished("a.txt") }
+      drop.placed = placed
+      transfers.add(drop)
+      transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2) { finished("b.txt") })
+    }
     let first = try #require(await streams.next())
     guard case .offer(let offer) = try await first.next() else {
       Issue.record("no offer came")
@@ -72,6 +77,55 @@ extension TransfersTests {
     transfers.close()
     #expect(Self.ended(reports) == ["a.txt": .dropped, "b.txt": .dropped])
     #expect(finished.all.sorted() == ["a.txt", "b.txt"])
+  }
+
+  @Test("files pasted to be kept that the link cuts wait for the connection, and are taken up on the next session")
+  func keptPasteResumes() async throws {
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    transfers.otherMacKeeps(true)
+    let partial = try await cutFirst(
+      transfers,
+      sending: { transfers in
+        await Self.served(transfers)
+        transfers.paste([URL(filePath: "/d/a.txt")], kept: true)
+      }
+    )
+    #expect(partial.offer.purpose == .kept)
+    guard case .paused = reports.last?.stage else {
+      Issue.record("not waiting for the connection: \(String(describing: reports.last))")
+      return
+    }
+    transfers.otherMacKeeps(true)
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = transfers.serve(viewer)
+    defer { close() }
+    let resuming = try #require(await streams.next())
+    #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+  }
+
+  @Test("files pasted to be kept that the session ends before the other Mac took them fail, as any paste does")
+  func keptPasteNotTakenFails() async throws {
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    transfers.otherMacKeeps(true)
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    await Self.served(transfers)
+    transfers.paste([URL(filePath: "/d/a.txt")], kept: true)
+    let offered = try #require(await streams.next())
+    guard case .offer = try await offered.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    close()
+    await serving.value
+    #expect(Self.ended(reports) == ["a.txt": .dropped])
   }
 
   @Test("a paste waiting as its session ends fails, and the drop waiting for the connection shows again")

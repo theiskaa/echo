@@ -5,9 +5,9 @@ import Synchronization
 
 /// The files the person drops on the picture, or pastes, in one visit, sent one transfer at a time, a later one waiting
 /// its turn, at the side pace the visit's clock probes set. A drop the link cuts waits, with those behind it, and goes
-/// on from where it stopped on the visit's next session, as ``CutRule`` says; a paste cut, waiting as a session ends,
-/// or made while none serves fails. A paste is pasted by the other Mac itself once it is whole there, so nothing here
-/// waits for it. What still waits when the visit is over fails then.
+/// on from where it stopped on the visit's next session, as ``CutRule`` says, as do files the other Mac took to keep;
+/// a paste cut, waiting as a session ends, or made while none serves fails. A paste is pasted by the other Mac itself
+/// once it is whole there, so nothing here waits for it. What still waits when the visit is over fails then.
 public actor Transfers {
   // How long a link whose stream failed is given to show it ended: Network marks the connection failed as it fails
   // its streams, within milliseconds, so this only bounds the wait when the other Mac ended the stream alone.
@@ -247,7 +247,7 @@ public actor Transfers {
     let sessionEnding = Task.isCancelled || linkEnded
     var next = CutRule.next(
       after: end,
-      resumable: job.drop.purpose == .dropped,
+      resumable: job.isResumable,
       resuming: resuming,
       sessionEnding: sessionEnding,
       mayHaveLanded: job.mayHaveLanded
@@ -256,10 +256,12 @@ public actor Transfers {
       job.silences += 1
     }
     // A cancel the link cut short still ends it: nothing cancelled goes again; nor does one already sent from the start
-    // again as often as it may be. One whose taking up keeps meeting no answer stops being taken up, and ends without
-    // word of how it went.
+    // again as often as it may be, nor a paste, even one to be kept, on a later session, where it could go as a paste.
+    // One whose taking up keeps meeting no answer stops being taken up, and ends without word of how it went.
     if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
       next = .end(.failed(.cancelled))
+    } else if next == .keep(resuming: false), job.drop.purpose != .dropped {
+      next = .end(end)
     } else if next == .sendAgain, job.restarts >= Self.restarts {
       next = .end(.dropped)
     } else if next == .keep(resuming: true), job.silences >= Self.silences {

@@ -10,7 +10,7 @@ import Testing
 
 extension TransfersTests {
   // Waits until the session serves: a paste made before fails at once, as it would land late, and no stream opens.
-  private static func served(_ transfers: Transfers) async {
+  static func served(_ transfers: Transfers) async {
     await eventually { transfers.isServing }
   }
 
