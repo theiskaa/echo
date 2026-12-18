@@ -513,4 +513,14 @@ struct PairedMacsStoreTests {
     #expect(await store.mac(with: work.key)?.address == "work")
     #expect(try await store.remember(opened, openedBefore: true))
   }
+
+  @Test("the key paired at an address is found however the address is written")
+  func keyAtAddressWritten() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    var short = work
+    short.address = "fd7a:115c:a1e0::4"
+    try await store.remember(short)
+    #expect(await store.key(at: "fd7a:115c:a1e0:0:0:0:0:4") == work.key)
+    #expect(await store.key(at: "fd7a:115c:a1e0::5") == nil)
+  }
 }

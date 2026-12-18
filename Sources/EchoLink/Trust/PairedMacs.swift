@@ -35,10 +35,10 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
   /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, the
   /// kind of device it said it is when the new one says none, and its routes, which only the Mac itself changes. An
-  /// address belongs to one Mac: another Mac stored there loses it, and goes if nothing is left.
+  /// address belongs to one Mac, however it is written: another Mac stored there loses it, and goes if nothing is left.
   public mutating func remember(_ mac: PairedMac) {
     if let address = mac.address {
-      for other in macs where other.key != mac.key && other.address == address {
+      for other in macs where other.key != mac.key && other.address.map({ TailnetRoute.isSame($0, address) }) == true {
         stopOpening(other.key)
       }
     }

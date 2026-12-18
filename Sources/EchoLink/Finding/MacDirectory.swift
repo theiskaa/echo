@@ -259,7 +259,8 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   /// The paired Mac that opening `address` means: the one whose key the address answered with, else the one stored
-  /// at it, as for a Mac whose key changed, so its dial explains; else the one found there by name.
+  /// at it, however it is written, as for a Mac whose key changed, so its dial explains; else the one found there by
+  /// name.
   ///
   /// - Parameter address: The address being opened.
   /// - Returns: The paired Mac, or nil for one never paired.
@@ -267,7 +268,7 @@ public struct MacDirectory: Equatable, Sendable {
     if let answered = key(at: address), let mac = paired.first(where: { $0.key == answered }) {
       return mac
     }
-    if let mac = paired.first(where: { $0.address == address }) {
+    if let mac = paired.first(where: { $0.address.map { TailnetRoute.isSame($0, address) } == true }) {
       return mac
     }
     let seen = found.first { $0.address == address }
