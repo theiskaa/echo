@@ -14,3 +14,14 @@ struct PadGrainFill: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("Today's grain, light and dark") {
+    LightAndDark {
+      PadGrainFill()
+        .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck)
+        .padding()
+        .background(Colors.page)
+    }
+  }
+#endif

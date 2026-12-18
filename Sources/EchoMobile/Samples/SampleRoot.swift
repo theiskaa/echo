@@ -66,7 +66,7 @@
         pane?.room(room)
       }
       .environment(\.livePinch, pane?.livePinch)
-      .environment(\.padLook, sample.pad)
+      .environment(\.padTexture, sample.texture)
       .modifier(KeyRowSliding())
       .background(alignment: .topLeading) {
         if sample.keyboard == "YES" {

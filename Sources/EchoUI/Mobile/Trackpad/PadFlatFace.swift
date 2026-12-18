@@ -20,3 +20,14 @@ struct PadFlatFace: View {
       }
   }
 }
+
+#if DEBUG
+  #Preview("Today's face, light and dark") {
+    LightAndDark {
+      PadFlatFace()
+        .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck)
+        .padding()
+        .background(Colors.page)
+    }
+  }
+#endif
