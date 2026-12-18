@@ -1,4 +1,5 @@
 import Foundation
+import System
 import Testing
 
 @testable import EchoLink
@@ -52,5 +53,26 @@ struct KeptFolderTests {
     let items = [root.appending(path: "a.txt"), root.appending(path: "b.txt")]
     let now = Date(timeIntervalSince1970: 1_000_000)
     #expect(KeptFolder.keep(items, in: kept, now: now) == KeptItems(moved: [], left: items))
+  }
+
+  @Test("a prune leaves the kept folder to another at work in it, in this copy of Echo or another")
+  func onePruneAtATime() throws {
+    let manager = FileManager.default
+    let root = manager.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? manager.removeItem(at: root) }
+    let stale = root.appending(path: "2026-12-01 at 10.31.05", directoryHint: .isDirectory)
+    try manager.createDirectory(at: stale, withIntermediateDirectories: true)
+    let made = try #require(try stale.resourceValues(forKeys: [.creationDateKey]).creationDate)
+    let now = made.addingTimeInterval(Keeping.longest + 1)
+    let path = FilePath(root.path(percentEncoded: false))
+    let other = try FileDescriptor.open(path, .readOnly, options: .directory)
+    defer { try? other.close() }
+    #expect(flock(other.rawValue, LOCK_SH | LOCK_NB) == 0)
+    KeptFolder.prune(root, now: now)
+    #expect(manager.fileExists(atPath: stale.path(percentEncoded: false)))
+    #expect(flock(other.rawValue, LOCK_UN) == 0)
+    KeptFolder.prune(root, now: now)
+    #expect(!manager.fileExists(atPath: stale.path(percentEncoded: false)))
   }
 }
