@@ -40,9 +40,9 @@ extension PicturePane {
       map.hide()
       return
     }
-    let size = ZoomMap.size(picture.shape)
+    let size = ZoomMap.size(picture.shape, look: .tokens)
     let area = CGRect(origin: .zero, size: bounds.size)
-    let speaker = ZoomMap.speakerRoom(in: area)
+    let speaker = ZoomMap.speakerRoom(in: area, look: .tokens)
     let corner = ZoomMap.corner(
       CGPoint(x: area.maxX - ViewerLayout.soundInset, y: area.minY + ViewerLayout.soundInset),
       reach: area.maxX - ViewerLayout.soundInset,

@@ -8,11 +8,12 @@ extension ZoomMapTests {
   @Test("the speaker's room is its button in the card's top trailing corner, with the map's inset round it")
   func speakerRoom() {
     let card = CGRect(x: 10, y: 20, width: 800, height: 500)
-    let room = ZoomMap.speakerRoom(in: card)
-    let inset = ZoomHintLook.mapInset
-    #expect(room.maxX == card.maxX - ViewerLayout.soundInset + inset)
-    #expect(room.minY == card.minY + ViewerLayout.soundInset - inset)
-    #expect(room.width == ViewerLayout.soundButton + 2 * inset)
+    let look = PictureLook.sample
+    let room = ZoomMap.speakerRoom(in: card, look: look)
+    let inset = look.mapInset
+    #expect(room.maxX == card.maxX - look.soundInset + inset)
+    #expect(room.minY == card.minY + look.soundInset - inset)
+    #expect(room.width == look.soundButton + 2 * inset)
   }
 
   @Test("a map that would reach under the speaker stands just below it, and one clear of it stays")

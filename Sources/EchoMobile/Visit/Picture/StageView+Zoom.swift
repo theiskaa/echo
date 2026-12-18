@@ -620,7 +620,12 @@
       let (stands, layout) = laidOut(at: pane.zoom, target: pane.zoomed ?? .zero)
       var landing = landed.moved(to: stands, scroll: layout.scroll)
       if mover == .typing, let caret = pane.followedCaret {
-        landing = landing.keeping(caret, scroll: layout.scroll, clearOf: floatingOver(stands.frame.origin))
+        landing = landing.keeping(
+          caret,
+          scroll: layout.scroll,
+          clearOf: floatingOver(stands.frame.origin),
+          look: .tokens
+        )
       }
       guard landing != landed else {
         return

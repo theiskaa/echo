@@ -66,7 +66,7 @@
     ///   - corner: Where its top trailing corner stands, on the stage.
     ///   - reduceMotion: Whether the person asked for less motion.
     func show(_ shown: CGRect, display: CGSize, corner: CGPoint, reduceMotion: Bool) {
-      let size = ZoomMap.size(display)
+      let size = ZoomMap.size(display, look: .tokens)
       CALayer.atOnce {
         frame = CGRect(x: corner.x - size.width, y: corner.y, width: size.width, height: size.height)
         part.frame = ZoomMap.part(shown, in: size)
