@@ -21,6 +21,14 @@ extension PicturePane {
     placing.askAgain()
   }
 
+  /// Whether the window can be seen: minimised or wholly covered, nothing is drawn, so a wait for a picture spends no
+  /// try and asks nothing, and starts over once it can be seen again and the picture kept has been drawn.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  func see(_ visible: Bool) {
+    placing.see(visible)
+  }
+
   /// Holds the viewport while the picture's room is on its way to another size, as the window enters or leaves full
   /// screen, so the other Mac is told only the size it goes to.
   ///

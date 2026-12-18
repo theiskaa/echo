@@ -64,6 +64,7 @@ extension MainController {
   ///
   /// - Parameter visible: Whether it can be seen.
   func setVisible(_ visible: Bool) {
+    pane.see(visible)
     echo.viewer?.visit.showPicture(visible)
   }
 

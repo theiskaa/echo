@@ -205,6 +205,21 @@ final class PicturePlacingTests {
     #expect(noPictures == 0)
   }
 
+  @Test("while the window can't be seen, a wait for the first picture spends no try and asks nothing")
+  func unseenHoldsRetries() async throws {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    #expect(await pane.started(generation(3, region: try Self.part(1000))))
+    pane.see(false)
+    let asked = told.count
+    for _ in 0...PicturePlacing.firstPictureTries {
+      await waitOut()
+    }
+    await clock.until(asleep: Motion.firstPictureWait)
+    #expect(told.count == asked)
+    #expect(noPictures == 0)
+  }
+
   @Test("neither still nor the layer shows before the window is left out, though both stills hold a picture")
   func stillsWaitForLeftOut() async throws {
     let (pane, leaveOut) = pane()

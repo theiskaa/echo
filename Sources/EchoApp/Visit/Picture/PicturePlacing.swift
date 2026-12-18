@@ -39,6 +39,8 @@ final class PicturePlacing {
   // The display whose generations are placed; nil before one shows in a visit.
   private var display: UInt32?
   private var swapTimer: Task<Void, Never>?
+  // Whether the window can be seen, so what is decoded is drawn.
+  private var isSeen = true
 
   /// Creates the placing for the pane's picture, with nothing placed and nothing shown.
   ///
@@ -136,6 +138,20 @@ final class PicturePlacing {
     stills.blank(over: picture.metalLayer)
     picture.placed = nil
     awaitStart()
+  }
+
+  /// Whether the window can be seen: while it can't, nothing is drawn, so a wait for a picture spends no try and asks
+  /// nothing; seen again, the picture kept is drawn, and a wait under way starts over with every try.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  func see(_ visible: Bool) {
+    guard visible != isSeen else {
+      return
+    }
+    isSeen = visible
+    if visible {
+      waitAfresh(forStart: false)
+    }
   }
 
   /// The stills stand where they show in the picture as laid out now.
@@ -259,11 +275,11 @@ final class PicturePlacing {
     }
   }
 
-  // A wait for a picture ended with none: while what is told is held, an ask would only wait for the hold, so the wait
-  // starts over with no try spent; else the other Mac is asked again and the wait starts over with one fewer, and with
-  // none left the visit says no picture drew.
+  // A wait for a picture ended with none: while what is told is held, an ask would only wait for the hold, and while
+  // the window can't be seen nothing is drawn, so the wait starts over with no try spent; else the other Mac is asked
+  // again and the wait starts over with one fewer, and with none left the visit says no picture drew.
   private func waitedForPicture(tries: Int, again: (Int) -> Void) {
-    if isHeld() {
+    if isHeld() || !isSeen {
       again(tries)
     } else if tries > 0 {
       askForPicture()
