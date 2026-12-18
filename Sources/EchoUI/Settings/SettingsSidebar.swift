@@ -3,8 +3,8 @@ import SwiftUI
 /// Settings' sidebar, floating over the pane at the window's side as System Settings' does: the search at its top, the
 /// sections as rows with their icons in their colours, in groups apart, the chosen one in the accent, and the version
 /// quietly at the foot. While something is searched it lists only the sections that match, each with the names on its
-/// page that do under it, or says that nothing does. Always laid out at its whole width, so hiding it cuts it off
-/// rather than laying it out again.
+/// page that do under it, or says that nothing does; what it lists scrolls under the search, which stays. Always laid
+/// out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
   let send: (SettingsEvent) -> Void
@@ -13,27 +13,31 @@ struct SettingsSidebar: View {
     VStack(alignment: .leading, spacing: 0) {
       SettingsSearchField(state: state.search, send: send)
         .padding(.bottom, SettingsLayout.searchGap)
-      if state.search.isSearching && state.sections.isEmpty {
-        Text(state.search.empty)
-          .font(Typography.sidebarSection)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity)
-      }
-      VStack(alignment: .leading, spacing: SettingsLayout.groupGap) {
-        ForEach(state.sections, id: \.first?.section) { group in
-          VStack(spacing: 0) {
-            ForEach(group) { row in
-              section(row)
-              ForEach(row.found.indices, id: \.self) { index in
-                found(row.found[index], in: row.section)
+      ScrollView(.vertical) {
+        VStack(alignment: .leading, spacing: 0) {
+          if state.search.isSearching && state.sections.isEmpty {
+            Text(state.search.empty)
+              .font(Typography.sidebarSection)
+              .foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity)
+          }
+          VStack(alignment: .leading, spacing: SettingsLayout.groupGap) {
+            ForEach(state.sections, id: \.first?.section) { group in
+              VStack(spacing: 0) {
+                ForEach(group) { row in
+                  section(row)
+                  ForEach(row.found.indices, id: \.self) { index in
+                    found(row.found[index], in: row.section)
+                  }
+                }
               }
             }
           }
+          .accessibilityElement(children: .contain)
+          .accessibilityLabel(state.label)
         }
       }
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel(state.label)
-      Spacer(minLength: 0)
+      .scrollBounceBehavior(.basedOnSize)
       Text(state.version)
         .font(Typography.sidebarVersion)
         .foregroundStyle(.tertiary)
