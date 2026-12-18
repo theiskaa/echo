@@ -52,8 +52,8 @@ final class StageController {
   /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
   /// as another begins; nil while none is under way.
   @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
-  // A paused visit's link closing in the background, and the time the system gave for it.
-  @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
+  // The time the system gave for a paused visit's link to close in the background, while it closes.
+  @ObservationIgnored private var closing: Int?
   @ObservationIgnored private let kind: DeviceKind
   // What the stage saves, as every visit's facts read it, and what follows the device for it.
   @ObservationIgnored private let saving: VisitSaving
@@ -628,7 +628,7 @@ final class StageController {
       drained.cancel()
       self?.endClosing()
     }
-    closing = (drained, time)
+    closing = time
     // Unstructured: the time is let go once the link has closed, also where the stage went meanwhile.
     Task { [weak self, system] in
       await drained.value
@@ -643,11 +643,11 @@ final class StageController {
   // Lets go of the time taken: the one taken for `time`'s pause, unless a later pause took its own since, or, with none
   // named, whichever is held.
   private func endClosing(_ time: Int? = nil) {
-    guard let closing, time == nil || time == closing.time else {
+    guard let closing, time == nil || time == closing else {
       return
     }
     self.closing = nil
-    system.endTime(closing.time)
+    system.endTime(closing)
   }
 
   // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
