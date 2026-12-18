@@ -136,4 +136,25 @@ extension FetchesTests {
     #expect(reports.all.count == 1)
     await fetches.settled()
   }
+
+  @Test("a copy made as the phone holds the Mac, dropping the only fetch waiting, lets those waiting to settle go on")
+  @MainActor
+  func droppedWaitingSettles() async throws {
+    let fake = FakeBringing(alone: .picture)
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
+    let session = fetches.begin()
+    fetches.letGo(since: 0)
+    let picture = try #require(FilesOffered(id: 1, purpose: .pastedPicture, items: 1, bytes: 9, name: "Picture.png"))
+    fetches.offer(picture, from: session, writes: true)
+    // Unstructured: waits to settle from before the newer copy comes, as a visit left does.
+    let settling = Task { @MainActor in await fetches.settled() }
+    // The main actor runs the wait as far as it begins waiting before going on here.
+    await Task.yield()
+    fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true, holding: 0)
+    await withTaskCancellationHandler {
+      await settling.value
+    } onCancel: {
+      settling.cancel()
+    }
+  }
 }

@@ -17,9 +17,6 @@ struct FetchWanted {
   let since: Int
   /// Whether the person asked for it, with Bring or a drag, rather than it coming by itself.
   let asked: Bool
-  /// Whether the person asked for it as they left the visit, which it then outlasts, as a copy that came by itself
-  /// does.
-  let outlasts: Bool
   /// The offer a drag's transfer began with, which counts its bytes only then.
   private(set) var begun: FileOffer?
 
@@ -29,12 +26,10 @@ struct FetchWanted {
   ///   - taken: What it takes.
   ///   - since: The clipboard's change count it is fetched under.
   ///   - asked: Whether the person asked for it.
-  ///   - outlasts: Whether they asked for it as they left the visit.
-  init(taken: Taken, since: Int, asked: Bool, outlasts: Bool = false) {
+  init(taken: Taken, since: Int, asked: Bool) {
     self.taken = taken
     self.since = since
     self.asked = asked
-    self.outlasts = outlasts
   }
 
   /// The number the other Mac offered it under.

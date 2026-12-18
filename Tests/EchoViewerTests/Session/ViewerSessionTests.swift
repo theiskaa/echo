@@ -303,6 +303,16 @@ struct ViewerSessionTests {
     _ = await run
   }
 
+  @Test("the Mac's word that nothing was copied answers only the newest let go sent, however many went before")
+  func nothingCopiedAnswersNewest() throws {
+    let session = try makeSession { _ in }
+    session.send(.letGo(LetGo()))
+    #expect(session.answersNewest(NothingCopied(heard: 1)))
+    session.send(.letGo(LetGo()))
+    #expect(!session.answersNewest(NothingCopied(heard: 1)))
+    #expect(session.answersNewest(NothingCopied(heard: 2)))
+  }
+
   // Waits until the session's three loops sleep: its clock probes, its stats tick and its silence check.
   func loopsAsleep(on clock: ManualClock, sourceLocation: SourceLocation = #_sourceLocation) async {
     await clock.until(

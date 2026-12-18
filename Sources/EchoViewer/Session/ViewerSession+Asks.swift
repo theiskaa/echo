@@ -28,6 +28,15 @@ extension ViewerSession {
     outbox.put(input.stamped(HostTime.now()))
   }
 
+  /// Whether the shared Mac's word that a let go sent nothing copied answers the newest let go sent, so a bring asked
+  /// with a newer one still waits. Read where the word is acted on, as a let go may go between its coming and then.
+  ///
+  /// - Parameter nothing: The word.
+  /// - Returns: Whether it answers the newest.
+  public nonisolated func answersNewest(_ nothing: NothingCopied) -> Bool {
+    letGoes.withLock { $0.answers(nothing) }
+  }
+
   /// The pointer's motion ended, as a finger lifted off a trackpad on the glass: a move waiting for the screen's next
   /// refresh goes now, so the last true point is never late.
   public nonisolated func movesEnded() {

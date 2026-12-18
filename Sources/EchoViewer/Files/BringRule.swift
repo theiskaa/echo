@@ -2,12 +2,13 @@ import EchoLink
 import EchoWire
 
 /// Whether files the other Mac offers come here by themselves, wait for the person to ask, or are left. Only after this
-/// Mac let go, in a visit where the person took control, and one offer a let go: the other Mac can't push offers at
-/// will. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste them there;
-/// and it is only what the device it comes to takes by itself (``BringAlone``). After a let go the person asked for,
-/// as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that hears of
-/// copies as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a copy made as
-/// it held it, maybe only to paste there: none of it comes by itself, and all of it waits for Bring.
+/// Mac let go, in a visit where the person took control, and one offer a let go, so the other Mac can't push offers at
+/// will; but for a device that hears of copies as they are made, which takes each offer made while it holds the other
+/// Mac, for Bring. What comes by itself is bounded, as nobody chose it: the person may have copied the files to paste
+/// them there; and it is only what the device it comes to takes by itself (``BringAlone``). After a let go the person
+/// asked for, as to bring what the other Mac copied, it all comes without Bring, as they chose it. On a device that
+/// hears of copies as they are made (``BringAlone/asMade``), an offer that comes while it holds the other Mac is a
+/// copy made as it held it, maybe only to paste there: none of it comes by itself, and all of it waits for Bring.
 public enum BringRule {
   /// What becomes of an offer.
   public enum Choice: Equatable, Sendable {

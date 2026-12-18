@@ -180,15 +180,21 @@ struct FetchQueue {
     guard choice == .bring else {
       return (choice, nil, stop, dropped)
     }
+    // What the person brought and still waits its turn goes first: a copy that comes by itself never takes its place.
+    if !asked, waiting?.asked == true {
+      return (.leave, nil, stop, dropped)
+    }
     waiting = FetchWanted(taken: .copied(offered), since: since, asked: asked)
     return (choice, wake, stop, dropped)
   }
 
-  /// Text copied on the other Mac came, on a device that takes copies as they are made: the offer waiting for Bring
-  /// is no longer what was copied there, and goes.
+  /// Text copied on the other Mac came: it answers what the person asked for at a let go, so a copy made there after
+  /// it comes, or asks, as one made with no ask does; and on a device that takes copies as they are made, the offer
+  /// waiting for Bring is no longer what was copied there, and goes.
   ///
   /// - Returns: Whether its card showed, and goes too.
   mutating func textCopied() -> Bool {
+    answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
     guard alone.asMade, asking != nil else {
       return false
     }
@@ -198,10 +204,13 @@ struct FetchQueue {
     return shown
   }
 
-  // A newer copy comes by itself: an older one that came by itself, under way or kept for the connection, is no longer
-  // wanted. One the person asked for, or that took the clipboard already, goes on.
+  // A newer copy comes by itself: an older one that came by itself, waiting its turn, under way or kept for the
+  // connection, is no longer wanted. One the person asked for, or that took the clipboard already, goes on.
   private mutating func supersede() -> (stop: Hook?, dropped: PartialArrival?) {
     var dropped: PartialArrival?
+    if let waiting, !waiting.asked, case .copied = waiting.taken {
+      self.waiting = nil
+    }
     if let held, !held.wanted.asked, case .copied = held.wanted.taken {
       self.held = nil
       dropped = held.partial
@@ -236,15 +245,13 @@ struct FetchQueue {
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
   ///   - ask: The number of the offer whose card showed (``ask``), which alone is brought; nil for whichever waits.
-  ///   - leaving: Whether the person pressed it as they left the visit: then it goes on as the visit is left, as a copy
-  ///     that came by itself does (``left()``).
   /// - Returns: The loop's wake-up, when an offer waited.
-  mutating func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Hook? {
+  mutating func bring(since: Int, ask: Int? = nil) -> Hook? {
     guard let asking, ask.map({ $0 == askCount }) ?? true else {
       return nil
     }
     self.asking = nil
-    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true, outlasts: leaving)
+    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true)
     return wake
   }
 
@@ -270,10 +277,19 @@ struct FetchQueue {
   }
 
   /// The person pressed the card's ✕: the fetch under way, else the one kept for the connection, else the copy waiting
-  /// its turn, else the offer waiting for Bring. One that took the clipboard already is past cancelling.
+  /// its turn, else the offer waiting for Bring. One that took the clipboard already is past cancelling. On a card
+  /// that asks, only the offer it asks about is put away, never one that took its place since.
   ///
+  /// - Parameter ask: The number of the offer whose card showed (``ask``); nil for a card that doesn't ask.
   /// - Returns: What that does.
-  mutating func cancelled() -> Cancel {
+  mutating func cancelled(ask: Int? = nil) -> Cancel {
+    if let ask {
+      guard asking != nil, ask == askCount else {
+        return .nothing
+      }
+      asking = nil
+      return .putAway
+    }
     guard current != nil else {
       if let held {
         self.held = nil
@@ -296,18 +312,18 @@ struct FetchQueue {
     return .underWay(cancel)
   }
 
-  /// The visit is being left: what the person asked for is cancelled, unless they asked for it as they left, and an
-  /// offer waiting for Bring dropped; what came by itself goes on.
+  /// The visit is being left: what the person asked for is cancelled, and an offer waiting for Bring dropped; what
+  /// came by itself goes on.
   ///
   /// - Returns: The drag that was waiting, whose promises fail, and the receiver's cancel when a fetch the person
   ///   asked for is under way.
   mutating func left() -> (dropped: FetchWanted?, cancel: Hook?) {
     asking = nil
-    if let waiting, waiting.asked, !waiting.outlasts {
-      self.waiting = nil
+    if waiting?.asked == true {
+      waiting = nil
     }
     defer { dragging = nil }
-    guard let current, current.asked, !current.outlasts, !isCancelled else {
+    guard current?.asked == true, !isCancelled else {
       return (dragging, nil)
     }
     isCancelled = true

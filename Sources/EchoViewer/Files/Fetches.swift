@@ -120,6 +120,8 @@ public actor Fetches {
     )
     dropped?.store.discard()
     stop?()
+    // A copy waiting its turn that the newer one took the place of may have been the last thing to settle.
+    settle()
     switch choice {
     case .bring:
       wake?()
@@ -146,14 +148,12 @@ public actor Fetches {
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
   ///   - ask: The number of the offer whose card showed (``FetchReport/ask``); nil for whichever waits.
-  ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts, as a copy that came by
-  ///     itself does.
   /// - Returns: Whether an offer was brought.
   @discardableResult
-  public nonisolated func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Bool {
+  public nonisolated func bring(since: Int, ask: Int? = nil) -> Bool {
     let (brought, wake) = queue.withLock { queue in
       let waited = queue.asks
-      let wake = queue.bring(since: since, ask: ask, leaving: leaving)
+      let wake = queue.bring(since: since, ask: ask)
       return (waited && !queue.asks, wake)
     }
     wake?()
@@ -185,8 +185,11 @@ public actor Fetches {
 
   /// The person pressed the card's ✕: a fetch under way is cancelled, the other Mac told and nothing kept; one waiting
   /// for the connection ends, and what came of it is thrown away; else an offer waiting for Bring is put away.
-  public nonisolated func cancel() {
-    switch queue.withLock({ $0.cancelled() }) {
+  ///
+  /// - Parameter ask: On a card that asks, the number of the offer it asked about (``FetchReport/ask``), which alone
+  ///   is put away; nil for a card that doesn't ask.
+  public nonisolated func cancel(ask: Int? = nil) {
+    switch queue.withLock({ $0.cancelled(ask: ask) }) {
     case .waiting(let held):
       held.partial.store.discard()
       report(held.wanted.report(.ended(.failed(.cancelled))))

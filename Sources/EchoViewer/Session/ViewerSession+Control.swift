@@ -115,10 +115,8 @@ extension ViewerSession {
     case .clipboard(let text):
       calls.copied(text)
     case .nothingCopied(let nothing):
-      // An answer to an older let go says nothing of the newest, which may still bring something.
-      if letGoes.withLock({ $0.answers(nothing) }) {
-        calls.nothingCopied()
-      }
+      // Judged where it is acted on (``answersNewest(_:)``), as a newer let go may go before then.
+      calls.nothingCopied(nothing)
       return false
     case .filesOffered(let files):
       if let fetching {

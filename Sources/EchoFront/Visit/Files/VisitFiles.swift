@@ -279,7 +279,7 @@ package final class VisitFiles {
   /// Cancels whichever the card shows: the transfer under way, or the fetch, or puts away files waiting for Bring.
   func cancel() {
     if ViewerPresenter.showsFetch(shown) {
-      fetches.cancel()
+      fetches.cancel(ask: fetch?.ask)
     } else {
       transfers.cancel()
     }
@@ -296,14 +296,12 @@ package final class VisitFiles {
 
   /// Brings the files the card asks about now, never an offer that took their place before the card was drawn again.
   ///
-  /// - Parameters:
-  ///   - since: This device's clipboard's change count now.
-  ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts.
-  func bringShown(since: Int, leaving: Bool) {
+  /// - Parameter since: This device's clipboard's change count now.
+  func bringShown(since: Int) {
     guard let ask = fetch?.ask else {
       return
     }
-    fetches.bring(since: since, ask: ask, leaving: leaving)
+    fetches.bring(since: since, ask: ask)
   }
 
   /// The visit's tries are over: what waits for its turn or for the connection ends, as the link went.
