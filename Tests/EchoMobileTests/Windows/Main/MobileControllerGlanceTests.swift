@@ -196,7 +196,6 @@ struct MobileControllerGlanceTests {
     controller.glance(.mac(choiceID: id(mini)))
     clock.advance(by: GlanceRule.lasting + .seconds(1))
     controller.enter(.active)
-    await eventually { controller.stage?.visit.shown != nil }
     await dialled(["Studio.local"])
   }
 
@@ -212,7 +211,6 @@ struct MobileControllerGlanceTests {
     let (inTime, kept) = try await made()
     kept.left = StageLeft(choiceID: id(studio), scale: .actual, at: leftAt(lasting))
     inTime.enter(.active)
-    await eventually { inTime.stage?.visit.shown != nil }
     await dialled(["Studio.local"])
   }
 

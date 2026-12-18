@@ -66,8 +66,8 @@ final class MobileController {
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
-  // The serial of the visit the person last stepped aside from to another page, which shows in its place while the
-  // choice is not its row.
+  // The opening of the visit the person last stepped aside from to another page (``VisitShown/opening``), which shows
+  // in its place while the choice is not its row.
   private var aside: Int?
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
@@ -895,7 +895,7 @@ final class MobileController {
       aside = nil
       return
     }
-    aside = shown.serial
+    aside = shown.opening
     // Another page takes the picture's place: its sound is muted at once, as at Back to the list. A sheet or the list
     // beside the picture covers it for a moment, and mutes nothing.
     visit?.muteSound()
@@ -967,7 +967,7 @@ final class MobileController {
     }
     if let known, known != shown.choiceID, chosen == .mac(choiceID: known) {
       chosen = .mac(choiceID: shown.choiceID)
-    } else if chosen == .add, aside != shown.serial, shown.typed || shown.scanned, shown.letIn,
+    } else if chosen == .add, aside != shown.opening, shown.typed || shown.scanned, shown.letIn,
       let mac = search.directory.listed.first(where: shown.visits)
     {
       chosen = .mac(choiceID: mac.choiceID)

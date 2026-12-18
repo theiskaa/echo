@@ -7,7 +7,7 @@ import EchoUI
 nonisolated struct SelectionFacts {
   /// The row the person chose, if any.
   var chosen: Chosen?
-  /// The serial of the visit the person last stepped aside from to another page, if any.
+  /// The opening of the visit the person last stepped aside from to another page (``VisitShown/opening``), if any.
   var aside: Int?
   /// A Mac's name and icon while they are changed, from its row, its page or in Settings, if they are.
   var editing: MacEdit?

@@ -11,6 +11,9 @@ package struct VisitShown: Equatable {
   package let choiceID: String
   /// Which visit it is: a new one, or the same Mac opened again, counts anew.
   package let serial: Int
+  /// Which Mac opened it is: the serial it was opened under, which stays while it pauses and goes on, as a page the
+  /// person chose over it stays chosen.
+  package let opening: Int
   /// What it shows.
   package var chrome: ViewerChromeState
   /// Whether the Mac let this one in: connected, or reconnecting after it did.
@@ -35,11 +38,12 @@ package struct VisitShown: Equatable {
   /// The Mac's icon, as the person chose it or as its name suggests.
   package let icon: MacIcon
 
-  /// Creates the visit as shown.
+  /// Creates the visit as shown, its opening its serial unless given.
   package init(
     address: String,
     choiceID: String,
     serial: Int,
+    opening: Int? = nil,
     chrome: ViewerChromeState,
     letIn: Bool,
     ended: Bool,
@@ -55,6 +59,7 @@ package struct VisitShown: Equatable {
     self.address = address
     self.choiceID = choiceID
     self.serial = serial
+    self.opening = opening ?? serial
     self.chrome = chrome
     self.letIn = letIn
     self.ended = ended
