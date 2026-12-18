@@ -606,15 +606,20 @@ final class StageController {
     }
     preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: now())
     endClosing()
+    // Time that runs out as it is given ran out before it was held: this pause's own link closes all the same.
     let time = system.beginTime { [weak self] in
-      self?.closing?.drained.cancel()
+      drained.cancel()
       self?.endClosing()
     }
     closing = (drained, time)
-    // Unstructured: the time is let go once the link has closed.
-    Task { [weak self] in
+    // Unstructured: the time is let go once the link has closed, also where the stage went meanwhile.
+    Task { [weak self, system] in
       await drained.value
-      self?.endClosing(time)
+      if let self {
+        endClosing(time)
+      } else {
+        system.endTime(time)
+      }
     }
   }
 
