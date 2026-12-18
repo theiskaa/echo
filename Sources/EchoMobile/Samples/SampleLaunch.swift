@@ -1,5 +1,6 @@
 #if DEBUG
   import CoreGraphics
+  import EchoUI
   import EchoWire
   import Foundation
 
@@ -19,7 +20,8 @@
   /// stand-in Mac answers three times slower, as over a slow link, and with `-cursor copy`, or another of the Mac's
   /// pointer shapes by its number on the wire, its drawn pointer takes that shape. `-held grace` or `-held locked`
   /// leaves a drag's button down on its pad with no finger, through a grace that runs out slowly enough to see, or as
-  /// the drag lock holds it. `-pointing trackpad` or `-pointing touch` draws the sample as fingers point so on the
+  /// the drag lock holds it. `-pad slab`, `-pad glass` or `-pad well` makes the trackpad under the picture so, to
+  /// compare its looks. `-pointing trackpad` or `-pointing touch` draws the sample as fingers point so on the
   /// device, whatever its own way. A narrower window is approximate: the sample is narrowed inside the device's whole
   /// window.
   struct SampleLaunch {
@@ -59,6 +61,8 @@
     let pointing: String?
     /// How the live stage's pad holds a drag's button with no finger, "grace" or "locked"; nil for not at all.
     let held: String?
+    /// How the trackpad under the picture is made, to compare its looks; today's where the launch names none.
+    let pad: PadLook
 
     /// The sample a launch's arguments ask for.
     ///
@@ -89,6 +93,9 @@
         .flatMap { Self.cursor(named: $0) }
       pointing = arguments["pointing"] as? String
       held = arguments["held"] as? String
+      let look = (arguments["pad"] as? String)
+        .flatMap(PadLook.init(rawValue:))
+      pad = look ?? .flat
     }
 
     // The copy's and the link's pointers by name, any shape by its number on the wire.

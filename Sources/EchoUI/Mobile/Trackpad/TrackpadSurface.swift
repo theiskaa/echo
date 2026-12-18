@@ -1,39 +1,25 @@
 import SwiftUI
 
-/// The trackpad under the picture: one made slab as wide as the picture and with its corner, flush with it, a half
-/// step lighter than the page, finely grained as a Mac trackpad's matte glass, with one crisp hairline round it and
-/// nothing printed on it. With Reduce Transparency it is the flat surface alone, and with Increase Contrast its edge is
-/// stronger. It is the trackpad while the person controls in Trackpad mode, and what the watching card stands on
-/// before. A tap to click dips it for a moment, as a trackpad gives under a press; with Reduce Motion it only dims for
-/// that moment. While it is the trackpad its corner is engraved in it (``PadPlacesView``).
+/// The trackpad under the picture: one made surface as wide as the picture and with its corner, flush with it, its
+/// face as its look makes it (``PadLook``) and nothing printed on it. It is the trackpad while the person controls in
+/// Trackpad mode, and what the watching card stands on before. A tap to click dips it for a moment, as a trackpad gives
+/// under a press; with Reduce Motion it only dims for that moment. While it is the trackpad its corner is engraved in
+/// its face (``PadPlacesView``).
 struct TrackpadSurface: View {
   /// Counts the taps that clicked on it: each new one dips it.
   let presses: Int
   /// Its corner; nil while it shows none, as under the watching card.
   var places: PadPlacesState?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-  @Environment(\.colorSchemeContrast) private var contrast
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.displayScale) private var displayScale
+  @Environment(\.padLook) private var look
 
   var body: some View {
-    shape
-      .fill(Colors.padSlab)
-      .overlay {
-        if !reduceTransparency, let grain = PadGrain.image(scheme, scale: displayScale) {
-          shape
-            .fill(ImagePaint(image: grain))
-        }
-      }
-      .overlay {
-        shape
-          .strokeBorder(edge, lineWidth: ControlLayout.hairline)
-      }
+    face
       .overlay {
         if let places {
           PadPlacesView(state: places)
-            .clipShape(shape)
+            .clipShape(PadFaceLayout.shape)
+            .padding(.bottom, foot)
             .transition(.opacity)
         }
       }
@@ -48,23 +34,37 @@ struct TrackpadSurface: View {
       .accessibilityHidden(true)
   }
 
-  private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: TouchLayout.padCorner, style: .continuous)
+  // The face its look makes.
+  @ViewBuilder private var face: some View {
+    switch look {
+    case .flat: PadFlatFace()
+    case .slab: PadSlabFace()
+    case .glass: PadGlassFace()
+    case .well: PadWellFace()
+    }
   }
 
-  // The hairline round the pad, stronger where Increase Contrast asks.
-  private var edge: Color {
-    contrast == .increased ? Colors.padEdgeStrong : Colors.padEdge
+  // How much of its foot is the slab's side rather than its face, which the corner stands above.
+  private var foot: CGFloat {
+    switch look {
+    case .slab: PadFaceLayout.slabSide
+    case .flat, .glass, .well: .zero
+    }
   }
 }
 
 #if DEBUG
-  #Preview("Light and dark") {
+  #Preview("Each look, light and dark") {
     LightAndDark {
-      TrackpadSurface(presses: 0)
-        .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
-        .padding()
-        .background(Colors.page)
+      VStack(spacing: Spacing.l) {
+        ForEach(PadLook.allCases, id: \.self) { look in
+          TrackpadSurface(presses: 0, places: PadPlacesState())
+            .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck)
+            .environment(\.padLook, look)
+        }
+      }
+      .padding()
+      .background(Colors.page)
     }
   }
 #endif
