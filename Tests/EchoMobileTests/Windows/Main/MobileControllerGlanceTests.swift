@@ -221,9 +221,21 @@ struct MobileControllerGlanceTests {
     let (controller, preferences) = try await made()
     preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
     controller.enter(.active)
-    await eventually { controller.stage?.visit.shown != nil }
     await dialled(["Studio.local"])
     #expect(preferences.left == nil)
+  }
+
+  @Test("a scene made again that goes away while the paired Macs are read opens the Mac it left only once it is back")
+  func leftWaitsForTheScene() async throws {
+    let (controller, preferences) = try await made()
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
+    controller.enter(.active)
+    controller.enter(.background)
+    await eventually { controller.state.home.everyMac.count == 2 }
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+    controller.enter(.active)
+    await dialled(["Studio.local"])
   }
 
   @Test("an ask closes the scan sheet, Settings and Help › Gestures, so nothing stands over the Mac it opens")

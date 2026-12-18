@@ -47,6 +47,9 @@ final class MobileController {
   private var columns = MobileColumnsChoice()
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
+  // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:
+  // it opens as the scene is active again.
+  @ObservationIgnored private var leftWaits = false
   // Whether Settings is open, the pages open in it, why the last Forget failed, and a Mac's name and icon while they
   // are changed.
   private var settings = MobileSettingsSession()
@@ -1043,15 +1046,20 @@ final class MobileController {
           front = .list
         }
         #if DEBUG
-          if !settleGlanceOnList() {
-            openLeft()
-          }
+          leftWaits = !settleGlanceOnList()
         #else
-          openLeft()
+          leftWaits = true
         #endif
       }
       // Never while the scene is away, which it may have left during the read.
-      guard isActive, asked || visit?.shown == nil else {
+      guard isActive else {
+        return
+      }
+      if leftWaits {
+        leftWaits = false
+        openLeft()
+      }
+      guard asked || visit?.shown == nil else {
         return
       }
       if afresh {
