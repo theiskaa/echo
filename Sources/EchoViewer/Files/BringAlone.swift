@@ -3,16 +3,16 @@ import EchoWire
 /// What comes from the other Mac by itself after a let go, up to ``BringRule/most``, as the device it comes to has room
 /// for it: a Mac takes files or a picture, as either goes on its clipboard and is pasted; an iPhone or iPad takes a
 /// picture alone, onto its clipboard, one picture file as a picture (``PictureFile``), and asks before other files,
-/// which want a place the person chooses. It takes what it would take while it holds the other Mac as well after any
-/// let go, as the offer of a copy made just before the person left comes once they did.
+/// which want a place the person chooses. While it holds the other Mac it takes nothing by itself (``BringRule``).
 public enum BringAlone: Equatable, Sendable {
   /// Files or a picture.
   case anything
   /// A picture alone: files wait for Bring.
   case picture
 
-  /// Whether what is copied on the other Mac comes as it is made while this device holds that Mac, rather than only
-  /// after a let go: on an iPhone or iPad, whose person leaves Echo for another app without giving control back.
+  /// Whether what is copied on the other Mac is offered as it is made while this device holds that Mac, rather than
+  /// only after a let go: on an iPhone or iPad, whose person leaves Echo for another app without giving control back.
+  /// Text comes then; files and a picture wait for Bring.
   public var asMade: Bool {
     self == .picture
   }

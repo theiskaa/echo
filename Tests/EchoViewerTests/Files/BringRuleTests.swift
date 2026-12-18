@@ -144,7 +144,7 @@ struct BringRuleTests {
     #expect(Self.choice(try Self.offered((32 << 20) + 1), alone: .anything, asked: false) == .ask)
   }
 
-  @Test("on a phone holding the other Mac, a picture or one picture file comes with no let go, other files wait")
+  @Test("on a phone holding the other Mac, nothing comes by itself: a picture and files alike wait for Bring")
   func asMade() throws {
     func choice(_ offered: FilesOffered, alone: BringAlone = .picture, writes: Bool = true) -> BringRule.Choice {
       BringRule.choice(
@@ -157,8 +157,8 @@ struct BringRuleTests {
         taken: false
       )
     }
-    #expect(choice(try Self.offered(1, picture: true)) == .bring)
-    #expect(choice(try Self.file("Shot.png")) == .bring)
+    #expect(choice(try Self.offered(1, picture: true)) == .ask)
+    #expect(choice(try Self.file("Shot.png")) == .ask)
     #expect(choice(try Self.file("report.pdf")) == .ask)
     #expect(choice(try Self.file("Shot.png", bytes: BringRule.most + 1)) == .ask)
     #expect(choice(try Self.offered(1, picture: true), writes: false) == .leave)

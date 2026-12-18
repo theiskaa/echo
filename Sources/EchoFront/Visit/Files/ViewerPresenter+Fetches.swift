@@ -21,10 +21,10 @@ extension ViewerPresenter {
     switch report.stage {
     case .asking:
       return CornerCardState(
-        line: ViewerWords.bringHere(report.name, items: report.items),
+        line: picture ? ViewerWords.bringWhatCopied(name) : ViewerWords.bringHere(report.name, items: report.items),
         detail: ViewerWords.offeredSize(size, on: name),
         action: ViewerWords.bring,
-        cancel: ViewerWords.cancelTransfer,
+        cancel: ViewerWords.putAway(here: here),
         mark: .offered
       )
     case .tooBig:

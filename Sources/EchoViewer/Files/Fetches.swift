@@ -81,17 +81,14 @@ public actor Fetches {
     return session
   }
 
-  /// This Mac let go of the other: an offer may follow, and the card of one standing unseen, made as this device held
-  /// the other Mac, shows now.
+  /// This Mac let go of the other: an offer may follow.
   ///
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now, which tells a copy made here after.
   ///   - asked: Whether the person asked for what the other Mac copied, which then comes without Bring.
   public nonisolated func letGo(since: Int, asked: Bool = false) {
     let now = elapsed()
-    if let unseen = queue.withLock({ $0.letGo(at: now, since: since, asked: asked) }) {
-      report(FetchReport(unseen, stage: .asking))
-    }
+    queue.withLock { $0.letGo(at: now, since: since, asked: asked) }
   }
 
   /// The other Mac offered what was copied there: fetched now, shown with Bring, or left, as ``BringRule`` says. One
@@ -111,7 +108,7 @@ public actor Fetches {
     holding: Int? = nil
   ) {
     let now = elapsed()
-    let (choice, wake, stop, dropped, hides) = queue.withLock {
+    let (choice, wake, stop, dropped) = queue.withLock {
       $0.offer(offered, from: session, writes: writes, holding: holding, at: now)
     }
     Log.files.notice(
@@ -130,8 +127,6 @@ public actor Fetches {
       report(FetchReport(offered, stage: .asking))
     case .tooBig:
       report(FetchReport(offered, stage: .tooBig))
-    case .leave where hides:
-      report(nil)
     case .leave:
       break
     }
