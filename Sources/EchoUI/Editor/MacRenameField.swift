@@ -17,3 +17,11 @@ struct MacRenameField: View {
     )
   }
 }
+
+#if DEBUG
+  #Preview("Renaming a Mac in its row") {
+    MacRenameField(editor: PreviewStates.editorNamed) { _ in }
+      .padding(Spacing.l)
+      .frame(width: MainLayout.sidebarWidth)
+  }
+#endif

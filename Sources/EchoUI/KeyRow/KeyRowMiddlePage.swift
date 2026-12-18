@@ -230,3 +230,26 @@ struct KeyRowMiddlePage: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("A phone's own keys with ⌃ pinned at their edge, and its shortcut keys") {
+    let row = PreviewStates.keyRowPinned
+    let layout = KeyRowFit.layout(
+      width: PreviewStates.phoneWidth,
+      key: KeyRowLayout.key,
+      left: row.left,
+      middle: row.middle,
+      right: row.right,
+      shortcuts: row.shortcuts
+    )
+    let room = layout.shortcutsRoom
+    VStack(spacing: Spacing.l) {
+      KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: row, rests: true) { _ in }
+        .frame(width: (CGFloat(layout.whole) + layout.cut) * layout.cell)
+      KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: row, rests: false) { _ in }
+        .frame(width: (CGFloat(room.whole) + room.cut) * room.cell)
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

@@ -133,3 +133,22 @@ struct TypingField: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("Waiting, composing, a line, a long line, and an empty one") {
+    // A line of the words' height at the default text size, as the typing row measures it.
+    let line: CGFloat = 22
+    let strips = [
+      PreviewStates.stripWaiting, PreviewStates.stripComposing, PreviewStates.stripLine, PreviewStates.stripLineLong,
+      PreviewStates.stripLineEmpty,
+    ]
+    VStack(spacing: Spacing.l) {
+      ForEach(Array(strips.enumerated()), id: \.offset) { _, strip in
+        TypingField(state: strip, text: line) { _ in }
+      }
+    }
+    .frame(width: PreviewStates.phoneWidth)
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

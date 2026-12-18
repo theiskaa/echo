@@ -127,3 +127,18 @@ struct MessageTail: View {
     return Text("\(lead) \(strong)")
   }
 }
+
+#if DEBUG
+  #Preview("Ended, comparing the code and waiting, light and dark") {
+    LightAndDark {
+      HStack(alignment: .top, spacing: Spacing.xl) {
+        ForEach([PreviewStates.ended, PreviewStates.compare, PreviewStates.matched], id: \.title) { message in
+          MessageTail(message: message) { _ in }
+            .frame(width: ViewerLayout.messageWidth)
+        }
+      }
+      .padding(Spacing.l)
+      .background(Palette.card)
+    }
+  }
+#endif

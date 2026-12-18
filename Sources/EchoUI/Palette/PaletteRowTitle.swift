@@ -21,3 +21,17 @@ struct PaletteRowTitle: View {
     return text
   }
 }
+
+#if DEBUG
+  #Preview("Matched letters in bold, and none") {
+    VStack(alignment: .leading, spacing: Spacing.m) {
+      ForEach(PreviewStates.paletteSearching.rows) { row in
+        PaletteRowTitle(title: row.title, matched: row.matched)
+      }
+      ForEach(PreviewStates.palette.rows.prefix(2)) { row in
+        PaletteRowTitle(title: row.title, matched: row.matched)
+      }
+    }
+    .padding()
+  }
+#endif

@@ -44,3 +44,15 @@ struct PadStand: View {
     return PadRoom.split(in: room, display: display, zoom: zoom, cover: cover)
   }
 }
+
+#if DEBUG
+  #Preview("Where the window stands it, light and dark") {
+    let deck = CGRect(x: .zero, y: .zero, width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
+    LightAndDark {
+      PadStand(deck: deck, room: deck.size, display: nil, cover: nil, presses: .zero, places: PadPlacesState())
+        .frame(width: deck.width, height: deck.height, alignment: .topLeading)
+        .padding()
+        .background(Palette.page)
+    }
+  }
+#endif
