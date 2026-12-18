@@ -241,8 +241,7 @@ public actor Transfers {
     if let latest = queue.withLock({ $0.stage }) {
       shown.stage = latest
     }
-    // All of it went and no word of how it ended came: the other Mac may have placed it.
-    job.mayHaveLanded = job.mayHaveLanded || end == .unanswered
+    job.mayHaveLanded = CutRule.mayHaveLanded(after: end, resuming: resuming, before: job.mayHaveLanded)
     let linkEnded = await Self.ended(link, after: end, pause: pause)
     let sessionEnding = Task.isCancelled || linkEnded
     var next = CutRule.next(

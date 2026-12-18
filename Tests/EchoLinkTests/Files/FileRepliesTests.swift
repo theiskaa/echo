@@ -44,7 +44,7 @@ struct FileRepliesTests {
   // The receiver's end, played from `replies`, each read taking the next; the reads after the first `leading` wait
   // until `held` lets them, and every read past the last waits for good. What the sender sent is kept, so are the
   // bytes on the lane it came to, how many reads were under way as each began, and, each time the sender finished its
-  // direction, how many messages it had sent by then.
+  // direction, how many messages it had sent by then. A send of `failing` goes, though the sender is told it failed.
   static func receiver(
     _ replies: [Reply],
     leading: Int,
@@ -52,17 +52,22 @@ struct FileRepliesTests {
     sent: Recorder<FileMessage>,
     bytes: Recorder<Int>,
     reading: Recorder<Int> = Recorder(),
-    finishes: Recorder<Int> = Recorder()
+    finishes: Recorder<Int> = Recorder(),
+    failing: FileMessage? = nil
   ) -> SideStream<FileMessage> {
     let waiting = Mutex(replies)
     let read = Mutex(0)
     let inFlight = Mutex(0)
     return SideStream<FileMessage>(
-      send: { framed in
+      send: { (framed: Data) async throws(LinkError) in
         let kind = framed[framed.startIndex + Framing.headerSize - 1]
-        if let message = try? FileMessage.decode(kind: kind, body: framed.dropFirst(Framing.headerSize)) {
-          sent.record(message)
-          bytes.record(SideCredit.cost(of: message))
+        guard let message = try? FileMessage.decode(kind: kind, body: framed.dropFirst(Framing.headerSize)) else {
+          return
+        }
+        sent.record(message)
+        bytes.record(SideCredit.cost(of: message))
+        if message == failing {
+          throw .closed
         }
       },
       receive: { (_: Int) async throws(LinkError) -> (kind: UInt8, body: Data)? in
@@ -188,6 +193,33 @@ struct FileRepliesTests {
     await eventually { sent.last == .done }
     hold.yield()
     #expect(await end == expected)
+    #expect(sent.last == .done)
+  }
+
+  @Test("done the sender is told failed, though it may have gone, leaves the transfer unanswered, not cut")
+  func doneMayHaveGone() async throws {
+    let (walk, offer) = try Self.offer(Self.small)
+    let sent = Recorder<FileMessage>()
+    let (held, _) = AsyncStream<Void>.makeStream()
+    let stream = Self.receiver(
+      [.message(.accept)],
+      leading: 1,
+      held: held,
+      sent: sent,
+      bytes: Recorder(),
+      failing: .done
+    )
+    let end = await FileSending.send(
+      walk,
+      as: offer,
+      on: stream,
+      source: Self.small.source,
+      pace: Self.pace,
+      cancelling: { _ in },
+      lingering: {},
+      progress: { _ in }
+    )
+    #expect(end == .unanswered)
     #expect(sent.last == .done)
   }
 

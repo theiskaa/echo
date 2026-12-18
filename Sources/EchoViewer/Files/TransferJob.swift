@@ -23,8 +23,8 @@ struct TransferJob {
   var restarts = 0
   /// How many times taking it up met no answer while the session went on, as the other Mac was still placing it.
   var silences = 0
-  /// Whether the other Mac may have placed it: all of it was sent and no word of how it ended came, so sending it
-  /// from the start could land it twice.
+  /// Whether the other Mac may have placed it, as ``CutRule/mayHaveLanded(after:resuming:before:)`` says, so sending
+  /// it from the start could land it twice.
   var mayHaveLanded = false
 
   /// A job not yet begun.
