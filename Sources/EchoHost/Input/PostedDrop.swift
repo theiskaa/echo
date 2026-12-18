@@ -61,7 +61,8 @@ final class PostedDrop {
   /// - Parameters:
   ///   - files: The files.
   ///   - point: In global points from the top left.
-  ///   - goes: Whether the drop still goes, asked once its panel shows, just before the press is posted.
+  ///   - goes: Whether the drop still goes, asked once its panel shows, just before the press is posted, and again
+  ///     before each drag and the release.
   /// - Returns: Whether its press was posted there, and whether the place there took them.
   func drop(_ files: [URL], at point: CGPoint, while goes: @Sendable () -> Bool) async -> DropOutcome {
     guard CGPreflightPostEventAccess(), let source = CGEventSource(stateID: .privateState) else {
@@ -123,13 +124,40 @@ final class PostedDrop {
     panel.setFrameOrigin(Self.aside(from: point))
     for offset in Self.path {
       try? await pause(Self.step)
+      guard goes() else {
+        return await cutShort(panel, at: area, source, since: start)
+      }
       Self.post(.leftMouseDragged, at: CGPoint(x: point.x + offset.dx, y: point.y + offset.dy), source)
     }
     try? await pause(Self.hover)
+    guard goes() else {
+      return await cutShort(panel, at: area, source, since: start)
+    }
     Self.post(.leftMouseUp, at: point, source)
     await wait(until: deadline) { self.operation != nil }
     let ended = operation.map { "ended taking \($0.rawValue)" } ?? "had no end"
     Log.files.notice("The drop's drag \(ended, privacy: .public) after \(self.since(start), privacy: .public)")
+    return DropOutcome(pressed: true, taken: operation.map { !$0.isEmpty })
+  }
+
+  // A drag cut once its press went, as the session ended or the screen locked, is let go over its own panel, brought
+  // back under the point, which takes nothing: the press is balanced, and the place there gets no drop. Released at
+  // once if the panel isn't there in time, as a press is never left held.
+  private func cutShort(_ panel: NSPanel, at area: CGRect, _ source: CGEventSource, since start: Duration) async
+    -> DropOutcome
+  {
+    let point = CGPoint(x: area.midX, y: area.midY)
+    panel.setFrame(Self.cocoa(area), display: true)
+    let back = elapsed()
+    await wait(until: back + Self.toShow) {
+      FrontWindow.at(point, in: ScreenWindows.listed())?.number == UInt32(panel.windowNumber)
+    }
+    Self.post(.leftMouseUp, at: point, source)
+    await wait(until: elapsed() + Self.toBegin) { self.operation != nil }
+    let ended = operation.map { "ended taking \($0.rawValue)" } ?? "had no end"
+    Log.files.notice(
+      "The drop's drag was cut and \(ended, privacy: .public) after \(self.since(start), privacy: .public)"
+    )
     return DropOutcome(pressed: true, taken: operation.map { !$0.isEmpty })
   }
 
