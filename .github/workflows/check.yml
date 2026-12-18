@@ -64,10 +64,10 @@ jobs:
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
       - name: simulator tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        # Mobile's and the UI's tests again, where what is fenced for iOS runs: in a simulator of the step's own, named
-        # for the run and deleted after by its id, and any a job stopped at its time limit left on a kept runner, shut
-        # down, deleted first. One at a time: side by side on a simulator still starting, some outlast a session's limits
-        # on the real clock. The step fails unless both bundles the scheme names ran tests.
+        # Mobile's, the UI's and the model's tests again, where what is fenced for iOS runs: in a simulator of the
+        # step's own, named for the run and deleted after by its id, and any a job stopped at its time limit left on a
+        # kept runner, shut down, deleted first. One at a time: side by side on a simulator still starting, some
+        # outlast a session's limits on the real clock. The step fails unless every bundle the scheme names ran tests.
         timeout-minutes: 10
         run: |
           xcrun simctl list devices | perl -ne 'print "$1\n" if /^\s+Echo check[^(]*\(([0-9A-F-]{36})\) \(Shutdown\)/' |
@@ -80,7 +80,7 @@ jobs:
             -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             -resultBundlePath "$RUNNER_TEMP/simulator.xcresult"
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/simulator.xcresult" > "$RUNNER_TEMP/tests.json"
-          for bundle in EchoMobileTests EchoUITests; do
+          for bundle in EchoMobileTests EchoUITests EchoModelTests; do
             count=$(BUNDLE=$bundle perl -MJSON::PP -0777 -ne '
               sub cases {
                 my ($n) = @_;
