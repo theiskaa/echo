@@ -34,6 +34,65 @@
       }
     }
 
+    @Test("the zoom to type starts moving at the first refresh after typing begins, before the keyboard tells its room")
+    func movesAtOnce() throws {
+      let clock = ManualClock()
+      try typing(clock: clock) { stage, _ in
+        let moved = try #require(firstMove(stage, clock: clock))
+        #expect(moved < 1.5 / 120)
+      }
+    }
+
+    @Test("the keyboard's room coming as the zoom to type moves sends it on at the speed it has, never from rest")
+    func roomKeepsTheSpeed() throws {
+      let clock = ManualClock()
+      try typing(clock: clock) { stage, pane in
+        frames(stage, 4, clock: clock)
+        let before = stage.zooming.speed(at: pane.refreshTime())
+        keyboardCame(pane, stage)
+        let after = stage.zooming.speed(at: pane.refreshTime())
+        #expect(before > 0)
+        #expect(abs(after - before) < before * 0.05)
+      }
+    }
+
+    @Test("the zoom to type moves on the spring Echo's keyboard rises on, and takes the one it first tells as it comes")
+    func ridesTheKeyboard() throws {
+      try typing(keyboardTime: 0.5) { stage, _ in
+        #expect(response(stage) == Motion.typingSettle(keyboard: 0.5))
+      }
+      try typing { stage, pane in
+        #expect(response(stage) == Motion.zoomSettle)
+        refresh(stage, in: 1.0 / 120)
+        pane.keyboard(moves: 0.4)
+        keyboardCame(pane, stage)
+        #expect(response(stage) == Motion.typingSettle(keyboard: 0.4))
+        #expect(Motion.typingSettle(keyboard: 0.4) < Motion.zoomSettle)
+      }
+    }
+
+    @Test("the zoom to type back to Fit, moving as the keyboard's room goes, rests in the room left, never from rest")
+    func backToFitOnTheWay() throws {
+      let clock = ManualClock()
+      try typing(clock: clock) { stage, pane in
+        keyboardCame(pane, stage)
+        refresh(stage, in: 10)
+        pane.keyboardWent(byPerson: true)
+        frames(stage, 4, clock: clock)
+        let before = stage.zooming.speed(at: pane.refreshTime())
+        pane.room(PictureRoom(whole: whole, row: row))
+        stage.update()
+        let after = stage.zooming.speed(at: pane.refreshTime())
+        #expect(before < 0)
+        #expect(abs(after - before) < abs(before) * 0.05)
+        let fit = try #require(pane.stands(at: .fit)?.frame)
+        #expect(heading(stage)?.frame == fit)
+        refresh(stage, in: 20)
+        #expect(stage.zooming.isIdle)
+        #expect(stage.pictureFrame == fit)
+      }
+    }
+
     @Test("the zoom to type comes to rest where its spring was going, and the caret heard again moves nothing after")
     func noJumpAfterRest() throws {
       try typing { stage, pane in
@@ -268,15 +327,19 @@
     }
 
     // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up, `at` told as the
-    // caret, and Echo's keyboard just asked for, so the zoom to type has begun to settle; `told` records what the Mac
-    // is told from then on.
+    // caret, Echo's keyboard told to take `keyboardTime` before, and the keyboard just asked for, so the zoom to type
+    // has begun to settle; `told` records what the Mac is told from then on.
     private func typing(
       at caret: CGRect? = nil,
+      keyboardTime: Double? = nil,
+      clock: ManualClock = ManualClock(),
       told: Recorder<Viewport> = Recorder(),
       _ body: (StageView, StagePane) throws -> Void
     ) throws {
-      try controlled.run { stage, pane in
+      let made = ControlledStage(room: PictureRoom(whole: whole, row: row), clock: clock)
+      try made.run { stage, pane in
         pane.events.resized = { told.record($0) }
+        pane.keyboardTime = keyboardTime
         pane.caret = caret ?? self.caret
         pane.input.typing = true
         #expect(pane.keyboardUp)
@@ -307,6 +370,38 @@
     private func keyboardCame(_ pane: StagePane, _ stage: StageView) {
       pane.room(PictureRoom(whole: whole, row: row, keyboard: keyboard))
       stage.update()
+    }
+
+    // The stage's refreshes at 120 Hz, `count` of them, `clock` keeping their time.
+    private func frames(_ stage: StageView, _ count: Int, clock: ManualClock) {
+      for _ in 0..<count {
+        guard let last = stage.pane?.refreshTime() else {
+          return
+        }
+        clock.advance(by: .seconds(1.0 / 120))
+        stage.stepSettle(at: last + 1.0 / 120, after: last)
+      }
+    }
+
+    // How long after the settle's start, stepped a refresh at a time at 120 Hz, the picture first shows a zoom other
+    // than the one it started at; nil where it hasn't within a second.
+    private func firstMove(_ stage: StageView, clock: ManualClock) -> Double? {
+      let from = stage.canvas.layer.sublayerTransform.m11
+      for frame in 1...120 {
+        frames(stage, 1, clock: clock)
+        if stage.canvas.layer.sublayerTransform.m11 != from {
+          return Double(frame) / 120
+        }
+      }
+      return nil
+    }
+
+    // The response of the spring the settle under way moves on; nil for none.
+    private func response(_ stage: StageView) -> Double? {
+      guard case .settling(_, let motion, _, _) = stage.zooming else {
+        return nil
+      }
+      return Double(motion.response)
     }
 
     // Where the settle under way comes to rest.

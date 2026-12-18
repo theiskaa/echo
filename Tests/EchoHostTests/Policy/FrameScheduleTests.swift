@@ -71,9 +71,25 @@ struct FrameScheduleTests {
     schedule.encoded(id: 1, bytes: 20_000, qp: 44, changed: screen, sharpened: false, key: true, at: 0)
     schedule.acknowledged(1, received: 10 * millisecond, at: 20 * millisecond)
     #expect(schedule.next(at: 100 * millisecond) == .wait(until: Sharpening.stillFor))
-    // On this slow link no step of four QP fits 150 ms of it, so the picture goes to sharp a second after it went.
-    #expect(schedule.next(at: Sharpening.stillFor) == .wait(until: Sharpening.longStill))
-    #expect(schedule.next(at: Sharpening.longStill) == .sharpen(qp: Sharpening.sharp))
+    // On this slow link no step of four QP fits 150 ms of it, so the key frame's new picture goes to sharp in one step.
+    #expect(schedule.next(at: Sharpening.stillFor) == .sharpen(qp: Sharpening.sharp))
+  }
+
+  @Test("a key frame that mends a frame lost on the link waits the second for its step to sharp, as typing may go on")
+  func mendingKeyWaits() {
+    var schedule = FrameSchedule(pixels: screen, captureInterval: interval)
+    schedule.captured(changed: screen, at: 0)
+    _ = schedule.next(at: 0)
+    schedule.encoded(id: 1, bytes: 20_000, qp: 44, changed: screen, sharpened: false, key: true, at: 0)
+    schedule.dropped(1)
+    guard case .new(_, key: true) = schedule.next(at: 10 * millisecond) else {
+      Issue.record("no key frame followed the dropped one")
+      return
+    }
+    schedule.encoded(id: 2, bytes: 20_000, qp: 44, changed: screen, sharpened: false, key: true, at: 10 * millisecond)
+    schedule.acknowledged(2, received: 20 * millisecond, at: 30 * millisecond)
+    let wait = schedule.next(at: Sharpening.stillFor)
+    #expect(wait == .wait(until: 10 * millisecond + Sharpening.longStill))
   }
 
   @Test("a picture whose encode failed waits again, as a key frame if it was one")

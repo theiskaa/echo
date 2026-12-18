@@ -15,17 +15,18 @@ struct CaretClipTests {
     #expect(CaretClip.origin(keeping: caret, shown: topLeft, picture: picture) == CGPoint(x: 712, y: 482))
   }
 
-  @Test("a caret in the comfort zone of what shows moves nothing")
+  @Test("a caret in the band of what shows moves nothing")
   func inSight() {
     let caret = CGRect(x: 0.25, y: 0.25, width: 0.001, height: 0.02)
     #expect(CaretClip.origin(keeping: caret, shown: topLeft, picture: picture) == nil)
   }
 
-  @Test("a caret just past the zone's foot moves the view down the least that brings it back")
+  @Test("a caret typed along its line just past the band's foot moves the view down the least that brings it back")
   func pastTheFoot() {
-    // The zone ends 400 points down what shows; the caret's foot is at 0.43 × 982 = 422.26.
+    // The band ends 400 points down what shows; the caret's foot is at 0.43 × 982 = 422.26.
     let caret = CGRect(x: 0.25, y: 0.41, width: 0.001, height: 0.02)
-    let moved = CaretClip.origin(keeping: caret, shown: topLeft, picture: picture)
+    let last = caret.offsetBy(dx: -0.005, dy: .zero)
+    let moved = CaretClip.origin(keeping: caret, after: last, shown: topLeft, picture: picture)
     #expect(moved?.x == 0)
     #expect(abs((moved?.y ?? 0) - (482 - 22.26)) < 0.001)
   }
@@ -41,14 +42,5 @@ struct CaretClipTests {
     let top = CaretClip.origin(keeping: head, shown: shown, picture: narrow)
     #expect(top?.x == -100)
     #expect(top?.y == 482)
-  }
-
-  @Test("a zoom to type stands its place in the middle of what shows, kept on the picture")
-  func about() {
-    let size = topLeft.size
-    let middle = CaretClip.origin(about: CGPoint(x: 0.5, y: 0.5), shown: size, picture: picture)
-    #expect(middle == CGPoint(x: 356, y: 241))
-    let corner = CaretClip.origin(about: CGPoint(x: 0.95, y: 0.02), shown: size, picture: picture)
-    #expect(corner == CGPoint(x: 712, y: 482))
   }
 }

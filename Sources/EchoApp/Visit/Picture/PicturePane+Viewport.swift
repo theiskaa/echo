@@ -57,19 +57,21 @@ extension PicturePane {
   /// pixels but never more than the display's own; nothing while a pinch or a settle moves it, but what a settle held
   /// for its picture asked, again.
   func reportViewport() {
-    if laysOutFit {
+    if zoomHoldsViewport {
+      guard zooms.settleHold != nil else {
+        return
+      }
+    } else if laysOutFit {
       zooms.ask(shown: nil, zoom: .zero, picture: picture.pixels)
-    } else if !zoomHoldsViewport, let value = zooms.laidOut {
+    } else if let value = zooms.laidOut {
       zooms.ask(shown: shownPart?.rect, zoom: value, picture: wholePixels)
-    } else if zooms.settleHold == nil {
-      return
     }
     tellAsked()
   }
 
   /// Whether a pinch or a settle moves the zoom, so the viewport waits to be told until it rests.
   var zoomHoldsViewport: Bool {
-    !laysOutFit && !zooms.phase.isIdle
+    !zooms.phase.isIdle && (!laysOutFit || zooms.shown != nil)
   }
 
   /// Tells the other Mac what is asked of the display shown now, if it is to be told now.
@@ -90,6 +92,28 @@ extension PicturePane {
     return tell(viewport)
   }
 
+  /// A new generation's first picture drew, which answers what was last asked of the other Mac (``AskTime``).
+  func answered() {
+    zooms.askTime.answered(at: elapsed())
+  }
+
+  /// How many of this Mac's pixels across a part of the display spans at the zoom the view rests at, or a settle under
+  /// way comes to rest at, so a new generation's pictures are judged where they will show (``StillSwap``).
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  /// - Returns: The pixels.
+  func restingSpans(_ region: Region?) -> CGFloat {
+    guard let fit = fitValue else {
+      return .zero
+    }
+    // A pinch under way shows the picture at its own zoom, as a transform of it as laid out.
+    var zoom = zooms.shown?.value ?? zooms.laidOut ?? fit
+    if case .settling = zooms.phase {
+      zoom = zooms.settlesTo.value(fit: fit)
+    }
+    return PictureParts.share(region).width * picture.shape.width * zoom
+  }
+
   /// Tells the other Mac `viewport`, if it is to be told now.
   ///
   /// - Parameter viewport: The viewport.
@@ -99,6 +123,7 @@ extension PicturePane {
     guard let told = report.next(viewport) else {
       return false
     }
+    zooms.askTime.asked(at: elapsed())
     events.resized(told)
     return true
   }

@@ -16,7 +16,7 @@ extension Picture {
     let width = CVPixelBufferGetWidth(picture)
     let height = CVPixelBufferGetHeight(picture)
     assumeIsolated { owner in
-      guard owner.life.halts == halts, owner.line.size?.width == width, owner.line.size?.height == height else {
+      guard owner.life.halts == halts, owner.line.takes(width: width, height: height, shownAt: at) else {
         return
       }
       // While a start is under way only the stream it starts gets here: its picture shows it runs.
@@ -39,11 +39,81 @@ extension Picture {
     }
   }
 
-  /// A new generation: nothing captured, waiting, due or being encoded for the old one goes out.
-  func forgetFrames() {
-    line.forget()
+  /// A new generation: nothing captured, waiting, due or being encoded for the old one goes out, and no picture is
+  /// taken afresh for it.
+  ///
+  /// - Parameter keepingTools: Whether the stream changes part in place, so its converter and encoder may go on.
+  func forgetFrames(keepingTools: Bool = false) {
+    line.forget(keepingTools: keepingTools)
     wake?.task.cancel()
     wake = nil
+    fresh?.cancel()
+    fresh = nil
+  }
+
+  /// The stream changed part in place: should no picture of the new part come within ``freshWithin``, as a still
+  /// screen may bring none, one is taken afresh, up to ``freshTries`` times while none comes.
+  ///
+  /// - Parameter id: The stream.
+  func awaitPicture(of id: UInt64) {
+    let generation = line.generation
+    let pause = streaming.pause
+    fresh?.cancel()
+    // Unstructured: waits for the new part's first picture, and takes one when none came; the next generation or the
+    // picture's end cancels it.
+    fresh = Task {
+      for _ in 0..<Self.freshTries {
+        guard (try? await pause(Self.freshWithin)) != nil, !Task.isCancelled,
+          await self.takePicture(of: id, for: generation)
+        else {
+          return
+        }
+      }
+      Log.picture.error("No picture of the new part came, nor could one be taken; it waits for the screen to change")
+    }
+  }
+
+  // Takes a picture of the stream afresh while its generation has none: whether to try again, as none could be taken.
+  private func takePicture(of id: UInt64, for generation: UInt32) async -> Bool {
+    // Only with the stream's filter up to date, leaving out every window that must reach no viewer: an update running
+    // is waited for, and with one still owed it is tried again later.
+    if let update = filterUpdate, update.stream == id {
+      await update.done.wait()
+    }
+    guard line.generation == generation, !line.hasCapture, let (held, running) = life.held, held == id else {
+      return false
+    }
+    guard !life.isChanging, filterUpdate?.stream != id, hidden.allows(life.leftOut) else {
+      return true
+    }
+    let heard = life.changesHeard
+    let now = streaming.now
+    // The whole picture is new, as the first of a part is.
+    let taken = await answered {
+      await running.stream.snapshot()
+        .map { picture in
+          let whole = ChangedArea(nil, width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
+          return Captured(picture: picture, at: now(), changed: whole)
+        }
+    }
+    guard line.generation == generation, !line.hasCapture, life.holds(id) else {
+      return false
+    }
+    // What it leaves out may have changed while it was taken: it goes only if nothing did.
+    guard let taken = taken ?? nil, life.changesHeard == heard, hidden.allows(life.leftOut),
+      line.takes(
+        width: CVPixelBufferGetWidth(taken.picture),
+        height: CVPixelBufferGetHeight(taken.picture),
+        shownAt: taken.at
+      )
+    else {
+      return true
+    }
+    line.shown(since: taken.at)
+    if line.arrived(taken, at: streaming.now()) {
+      proceed()
+    }
+    return false
   }
 
   private func encode(
@@ -72,7 +142,8 @@ extension Picture {
   ) {
     switch line.encoded(frame, as: request, of: held, for: step) {
     case .stale:
-      return
+      // One of a generation before back from the encoder this one shares: this one's encode may go now.
+      break
     case .dropped(let remake):
       Log.picture.error("The encoder dropped a frame")
       if remake {

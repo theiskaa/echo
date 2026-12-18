@@ -46,9 +46,10 @@ final class StageStills {
   /// - Parameters:
   ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
   ///   - region: The part of the display it shows; nil for all of it.
+  ///   - qp: How finely the picture it is of was encoded.
   ///   - picture: The layer the pictures are drawn in.
-  func stand(_ image: CGImage?, region: Region?, over picture: CALayer) {
-    cover.stand(image, region: region)
+  func stand(_ image: CGImage?, region: Region?, qp: UInt8 = .zero, over picture: CALayer) {
+    cover.stand(image, region: region, qp: qp)
     CALayer.atOnce {
       picture.endFadeIn()
       picture.opacity = .zero
@@ -56,13 +57,15 @@ final class StageStills {
     }
   }
 
-  /// The new generation's first picture is drawn: the layer fades in over the stills, and once it shows fully the
-  /// still before goes, and the whole picture with it where the layer shows all of the display.
+  /// The new generation's first picture is drawn: the layer fades in over the stills, or shows at once, and once it
+  /// shows fully the still before goes, and the whole picture with it where the layer shows all of the display.
   ///
-  /// - Parameter picture: The layer the pictures are drawn in.
-  func firstDrawn(in picture: CALayer) {
+  /// - Parameters:
+  ///   - picture: The layer the pictures are drawn in.
+  ///   - fades: Whether it fades in, else shows at once.
+  func firstDrawn(in picture: CALayer, fades: Bool = true) {
     let stood = cover.firstDrawn()
-    picture.fadeIn { [weak self] in
+    let done = { [weak self] in
       guard let self else {
         return
       }
@@ -71,6 +74,15 @@ final class StageStills {
         show()
       }
     }
+    guard fades else {
+      CALayer.atOnce {
+        picture.endFadeIn()
+        picture.opacity = 1
+      }
+      done()
+      return
+    }
+    picture.fadeIn(done: done)
   }
 
   /// Stands the stills where they show in the picture's view as laid out now.

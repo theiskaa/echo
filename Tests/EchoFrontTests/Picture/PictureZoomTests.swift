@@ -52,6 +52,41 @@ struct PictureZoomTests {
     #expect(PictureZoom.landing(0.96, fit: fit) == .zoomed(1))
   }
 
+  @Test("where Fit and 100% are near, a zoom let go slowly past 100%'s window rests where it is")
+  func overlappingStopsEnd() {
+    let fit: CGFloat = 0.9
+    #expect(PictureZoom.landing(1.6, fit: fit) == .zoomed(1.6))
+    #expect(PictureZoom.landing(2, fit: fit) == .zoomed(2))
+    #expect(PictureZoom.landing(1.07, fit: fit) == .zoomed(1))
+  }
+
+  @Test("a pinch in a little quicker or slower lands a little nearer or farther, never a stop away")
+  func quickInIsContinuous() {
+    var last = PictureZoom.landing(1.5, fit: phone)
+      .value(fit: phone)
+    var widest: CGFloat = 1
+    for step in 1...800 {
+      let speed = -CGFloat(step) / 100
+      let value = PictureZoom.landing(1.5, speed: speed, fit: phone)
+        .value(fit: phone)
+      #expect(value <= last)
+      widest = max(widest, last / value)
+      last = value
+    }
+    #expect(widest < 1.09)
+  }
+
+  @Test("past either end the zoom shows moving as slowly as its give lets it, and between them as fast as the fingers")
+  func shownSpeedFollowsTheGive() {
+    let moment: CGFloat = 0.000_01
+    for (asked, speed) in [(CGFloat(2.4), CGFloat(3)), (2.4, -3), (phone / 1.3, -2), (1, 2)] {
+      let shown = PictureZoom.shown(asked, fit: phone)
+      let after = PictureZoom.shown(asked * exp(speed * moment), fit: phone)
+      let shows = log(after / shown) / moment
+      #expect(abs(PictureZoom.shownSpeed(speed, shown: shown, fit: phone) - shows) < 0.001)
+    }
+  }
+
   @Test("where Fit is past 100% Fit is the only stop")
   func fitPastActual() {
     let fit: CGFloat = 1.3
@@ -118,9 +153,9 @@ struct PictureZoomTests {
   @Test("one notch of a wheel with ⌘ leaves Fit and 100%, so a notch at a time never sticks on a stop")
   func notchClearsStops() {
     let fit: CGFloat = 0.5
-    let fromFit = PictureZoom.landing(fit * PictureZoom.scrolled(-1, lines: true), fit: fit, restsBetween: true)
-    let fromActualIn = PictureZoom.landing(PictureZoom.scrolled(-1, lines: true), fit: fit, restsBetween: true)
-    let fromActualOut = PictureZoom.landing(PictureZoom.scrolled(1, lines: true), fit: fit, restsBetween: true)
+    let fromFit = PictureZoom.landing(fit * PictureZoom.scrolled(-1, lines: true), fit: fit)
+    let fromActualIn = PictureZoom.landing(PictureZoom.scrolled(-1, lines: true), fit: fit)
+    let fromActualOut = PictureZoom.landing(PictureZoom.scrolled(1, lines: true), fit: fit)
     #expect(fromFit != .fit)
     #expect(fromActualIn != .zoomed(1))
     #expect(fromActualOut != .zoomed(1))

@@ -37,15 +37,16 @@ struct StagePaneTypingTests {
     return (pane, asked)
   }
 
-  @Test("the keyboard over a phone's Fit zooms to type, about the caret")
+  @Test("the keyboard over a phone's Fit zooms to type about the caret, to show its text as 13-point text at 100%")
   func keyboardZooms() throws {
     let (pane, asked) = pane()
     pane.heard(Focus(window: nil, caret: caret, field: .notText, turn: 0))
     pane.input.typing = true
-    #expect(asked.all == [.zoomed(1)])
-    #expect(pane.zoom == .zoomed(1))
-    let middle = try #require(pane.middle)
     let shown = try #require(caret)
+    let readable = TypingZoom.lineCaret / (Pointer.share(shown.height) * CGFloat(builtIn.pointHeight))
+    #expect(asked.all == [.zoomed(readable)])
+    #expect(pane.zoom == .zoomed(readable))
+    let middle = try #require(pane.middle)
     #expect(abs(middle.x - (Pointer.share(shown.x) + Pointer.share(shown.width) / 2)) < 0.0001)
   }
 

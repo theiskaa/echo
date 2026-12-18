@@ -17,9 +17,15 @@ extension Motion {
   /// of 0.35 s having less than a hundredth of a point left of the 56 pt the row moves it; and a row that a key hides
   /// and the next touch brings back within it tells the Mac nothing, as every size told starts its picture afresh.
   public static let roomSettle = Duration.seconds(slideDuration * 2)
-  /// How long the picture's zoom takes to come to rest on iOS, once let go or asked for, on a spring with no bounce, in
-  /// seconds: a pinch's settle onto a stop, back from past an end or on to where its flick lands.
-  public static let zoomSettle = 0.4
+  /// How long the picture's zoom takes to come to rest, once let go or asked for, on springs with no bounce, in
+  /// seconds, for a long move, as from Fit to 100% or on to where a flick lands: at 0.4 s a zoom from rest was 82% of
+  /// its way in 200 ms and a move to twice the size rested at 588 ms; at 0.34 s it is 88% there in 200 ms and rests at
+  /// 522 ms, quicker within the 0.3 to 0.4 s a zoom's spring is usually given, and still slow enough to follow.
+  public static let zoomSettle = 0.34
+  /// How long a short settle takes, in seconds, as a snap onto Fit or 100% from near it, back from past an end, or a
+  /// small correction: a snap of 8% rests at 327 ms on it where it took 482 ms on the long move's 0.4 s, and no
+  /// quicker, so it never reads as a jump. A settle between the two takes a response between.
+  public static let zoomSnap = 0.26
   /// How long a move of the picture's view on iOS that no finger drives takes, as the caret kept in sight, on a spring
   /// with no bounce, in seconds; a new target while it moves redirects it from its own speed.
   public static let follow = 0.3
@@ -32,9 +38,10 @@ extension Motion {
   /// the picture again, which it starts with a key frame: well past the time a Mac takes to answer a new part, so a
   /// part still waiting then lost its first picture on the way, or the picture never drew.
   public static let firstPictureWait = Duration.milliseconds(1500)
-  /// The most a zoom out on the Mac past the picture showing, with no picture of the whole display under it, waits for
-  /// a picture of the part it asked for before it settles anyway: an edge showing a moment beats a zoom that never
-  /// comes to rest. As long as a new part waits for its first picture before the Mac is asked again.
+  /// The most a zoom out on the Mac past the picture showing, with no picture of the whole display under it, waits at
+  /// the edge of what that picture covers for a picture of the part it asked for before it goes on anyway: an edge
+  /// showing a moment beats a zoom that never comes to rest. As long as a new part waits for its first picture before
+  /// the Mac is asked again.
   public static let zoomOutHold = Duration.milliseconds(1500)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)

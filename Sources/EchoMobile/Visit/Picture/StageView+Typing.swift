@@ -4,15 +4,18 @@
   import UIKit
 
   extension StageView {
-    /// Moves the view the least that keeps the caret in sight above what covers the picture's foot, and clear of Echo's
-    /// keyboard floating over it (``CaretMove``), on the follow spring, which a new caret redirects from its own speed;
-    /// at once with Reduce Motion. The Mac is asked for where it comes to rest as it does, and on the way only where
+    /// Keeps the caret in sight above what covers the picture's foot, and clear of Echo's keyboard floating over it
+    /// (``CaretMove``): where it went past the band of what shows, from the caret kept in sight before, says where it
+    /// comes back to. The view moves there on the follow spring, which a new caret redirects from its own speed; at
+    /// once with Reduce Motion. The Mac is asked for where it comes to rest as it does, and on the way only where
     /// the caret leaves the pictures drawn now, or what shows leaves what is drawn, so typing along a line restarts no
     /// picture for each place the view passes. While the zoom to type settles, it is where that comes to rest that
     /// keeps the caret in sight (``reaim()``), so the two never pull apart.
     ///
     /// - Parameter caret: The caret, as shares of the display.
     func follow(caret: CGRect) {
+      let last = keptCaret
+      keptCaret = caret
       if case .settling(_, _, _, .typing) = zooming {
         reaim()
         return
@@ -21,16 +24,19 @@
         return
       }
       let size = layout.size
-      let box = CGRect(
-        x: caret.minX * size.width,
-        y: caret.minY * size.height,
-        width: caret.width * size.width,
-        height: caret.height * size.height
-      )
       let from = following?.spring.target ?? scroller.contentOffset
       let shown = CGRect(origin: CGPoint(x: from.x, y: from.y + coverTop), size: uncovered.size)
       let floating = floatingOver(uncovered.origin)
-      guard let moved = CaretMove.shown(keeping: box, in: shown, picture: size, clearOf: floating, look: .tokens) else {
+      guard
+        let moved = CaretMove.shown(
+          keeping: Self.box(caret, on: size),
+          after: last.map { Self.box($0, on: size) },
+          in: shown,
+          picture: size,
+          clearOf: floating,
+          look: .tokens
+        )
+      else {
         return
       }
       let target = layout.offset(CGPoint(x: moved.x, y: moved.y - coverTop), room: uncovered.size)
@@ -48,6 +54,16 @@
         following = (FollowSpring(from: scroller.contentOffset, to: target, response: Motion.follow), nil)
         followTicks.start(in: window?.windowScene)
       }
+    }
+
+    // A box as shares of the display, in the points of a picture `size` large.
+    private static func box(_ shares: CGRect, on size: CGSize) -> CGRect {
+      CGRect(
+        x: shares.minX * size.width,
+        y: shares.minY * size.height,
+        width: shares.width * size.width,
+        height: shares.height * size.height
+      )
     }
 
     /// Steps the view kept on the caret to a refresh.

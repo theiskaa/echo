@@ -72,6 +72,9 @@ final class StagePane {
   @ObservationIgnored var caret: CGRect?
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
+  /// How long Echo's keyboard last took to come or go, in seconds, as it told; nil before it has. The zoom to type
+  /// moves on the spring it rises on (``Motion/typingSettle(keyboard:)``).
+  @ObservationIgnored var keyboardTime: Double?
   /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
   /// display or the visit.
   @ObservationIgnored var mapAsked = false
@@ -201,6 +204,11 @@ final class StagePane {
   // The part the view wants while it moves and hasn't come to rest, which is asked only once it does, or where what
   // shows leaves what is drawn.
   @ObservationIgnored var moving = MoveAsk()
+  // How long the Mac takes to answer what is asked of the display, measured as its first pictures draw.
+  @ObservationIgnored var askTime = AskTime()
+  // Whether the pinch under way asks ahead of the fingers' lift, and the wait after which it counts as paused.
+  @ObservationIgnored var pinchAsk = PinchAsk()
+  @ObservationIgnored var pinchPause: Task<Void, Never>?
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
   @ObservationIgnored var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it

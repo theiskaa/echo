@@ -4,8 +4,9 @@
 /// caret, a clock), on to the finest, as far as such a step fits. Text must end up readable, so a picture still not
 /// sharp then goes to sharp in one step, however little finer, of at most a second of the link; on a link too slow for
 /// that, to the finest that fits, and no further until the link carries twice as much, rather than one step so large
-/// it holds the next keystroke back long. A new picture always goes before the next step, and waits at most for the
-/// step being sent.
+/// it holds the next keystroke back long. The first picture of a new stream or part, as after a zoom, takes that one
+/// step at once, as long as nothing coarse was sent over it. A new picture always goes before the next step, and waits
+/// at most for the step being sent.
 struct Sharpening {
   // Long enough that ordinary typing (125–250 ms between keys) doesn't start it, short enough that a pause reads sharp.
   static let stillFor: UInt64 = 300_000_000
@@ -32,6 +33,12 @@ struct Sharpening {
   // The last step went as far as the link allows, short of sharp, at this rate: no more until the link carries twice
   // that, as a slow link that came back shows once a step crosses it.
   private var settledAt: Int?
+  // Whether the coarse parts are the first picture of a new stream or part, as after a zoom, a move or a connect, with
+  // nothing coarse sent over it since: text the person has only just come to, nothing typed, so it goes to sharp in one
+  // step at once, as after a second still, rather than a step short of it first and the rest a second on. At 200 KB/s
+  // that took a 1172×1170 part of the bench's page from its first picture to sharp in 1.3 to 1.5 s. A key frame that
+  // only mends a frame lost on the link is no new picture: typing may go on over it.
+  private var isNew = false
 
   /// A new picture went at `qp`, covering `area` pixels; coarse parts add up, sharp ones leave earlier coarse parts
   /// coarse. A small change, a typed letter or the caret, no coarser than the coarse parts already are, leaves the wait
@@ -43,10 +50,12 @@ struct Sharpening {
   ///   - pixels: The whole picture's pixels.
   ///   - at: When it went.
   ///   - small: Whether it was a small change.
-  mutating func sent(qp: UInt8, area: Int, of pixels: Int, at: UInt64, small: Bool = false) {
+  ///   - first: Whether it was the first picture of a new stream or part.
+  mutating func sent(qp: UInt8, area: Int, of pixels: Int, at: UInt64, small: Bool = false, first: Bool = false) {
     guard qp > Self.sharp else {
       return
     }
+    isNew = first
     // Parts already sharpened to QP 22 stay out: only the new coarse area needs going over again.
     let earlier: (qp: UInt8, area: Int) = coarse.flatMap { $0.qp > Self.sharp ? $0 : nil } ?? (qp, 0)
     let older = earlier.area > 0
@@ -79,11 +88,12 @@ struct Sharpening {
     guard let coarse else {
       return
     }
-    // A step a second on that left the picture short of sharp was the most the link allows: no more until the picture
-    // goes coarse again, though what a step costs is learned lower meanwhile.
-    if qp > Self.sharp, at >= coarseAt + Self.longStill {
+    // A step a second on, or a new picture's one step, that left the picture short of sharp was the most the link
+    // allows: no more until the picture goes coarse again, though what a step costs is learned lower meanwhile.
+    if qp > Self.sharp, isNew || at >= coarseAt + Self.longStill {
       settledAt = bytesPerSecond
     }
+    isNew = false
     // At the finest, nothing is left to do: no more wake-ups for it.
     self.coarse = qp > QualityRule.finest ? (qp, coarse.area) : nil
   }
@@ -110,9 +120,10 @@ struct Sharpening {
       quality.predicted(changed: coarse.area, qp: qp) <= Double(bytesPerSecond) * Double(time) / 1_000_000_000
     }
     let steps = coarse.qp >= target + Self.leastGain ? target...(coarse.qp - Self.leastGain) : nil
-    // A second on, a step short of sharp goes only when sharp doesn't fit even the larger budget below: one step to
-    // readable rather than two.
-    if let finer = steps?.first(where: { fits($0, Self.stepBudget) }), !long || finer <= Self.sharp {
+    // A second on, or for a new picture, a step short of sharp goes only when sharp doesn't fit even the larger budget
+    // below: one step to readable rather than two.
+    let oneStep = long || isNew
+    if let finer = steps?.first(where: { fits($0, Self.stepBudget) }), !oneStep || finer <= Self.sharp {
       return finer
     }
     // A picture sent at QP 23 to 25 is too close to sharp for a step of `leastGain`, yet its text isn't readable.
@@ -122,7 +133,7 @@ struct Sharpening {
     if fits(Self.sharp, Self.stepBudget) {
       return Self.sharp
     }
-    guard long else {
+    guard oneStep else {
       return nil
     }
     let short = Self.sharp..<coarse.qp

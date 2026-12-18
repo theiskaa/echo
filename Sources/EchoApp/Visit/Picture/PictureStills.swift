@@ -34,7 +34,7 @@ final class PictureStills {
 
   /// Puts the stills under everything the picture's view holds, the whole picture under the part.
   ///
-  /// - Parameter canvas: The picture's view's layer.
+  /// - Parameter canvas: The layer that holds what the picture's view shows.
   func lie(in canvas: CALayer) {
     for layer in [before, whole] {
       canvas.insertSublayer(layer, at: .zero)
@@ -47,10 +47,11 @@ final class PictureStills {
   /// - Parameters:
   ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
   ///   - region: The part of the display it shows; nil for all of it.
+  ///   - qp: How finely the picture it is of was encoded.
   ///   - picture: The layer the pictures are drawn in.
   ///   - frame: Where a part of the display stands in the picture's view.
-  func stand(_ image: CGImage?, region: Region?, over picture: CALayer, frame: (Region?) -> CGRect) {
-    cover.stand(image, region: region)
+  func stand(_ image: CGImage?, region: Region?, qp: UInt8, over picture: CALayer, frame: (Region?) -> CGRect) {
+    cover.stand(image, region: region, qp: qp)
     Self.atOnce {
       picture.removeAnimation(forKey: Self.fadeIn)
       picture.opacity = .zero
@@ -62,14 +63,14 @@ final class PictureStills {
     }
   }
 
-  /// The new generation's first picture is drawn: the layer fades in over the stills, and once it shows fully the
-  /// still before goes, and the whole picture with it where the layer shows all of the display. Where nothing may show
-  /// yet, the cover moves on at once and the layer stays hidden until it may.
+  /// The new generation's first picture is drawn: the layer fades in over the stills, or shows at once, and once it
+  /// shows fully the still before goes, and the whole picture with it where the layer shows all of the display. Where
+  /// nothing may show yet, the cover moves on at once and the layer stays hidden until it may.
   ///
   /// - Parameters:
   ///   - picture: The layer the pictures are drawn in.
-  ///   - reduceMotion: Whether the person asked for less motion, so the layer shows at once.
-  func firstDrawn(in picture: CALayer, reduceMotion: Bool) {
+  ///   - fades: Whether it fades in, else shows at once, as with less motion.
+  func firstDrawn(in picture: CALayer, fades: Bool) {
     let shows = mayShow
     let stood = cover.firstDrawn()
     let done = { [weak self] in
@@ -81,7 +82,7 @@ final class PictureStills {
         self.show()
       }
     }
-    guard shows, !reduceMotion else {
+    guard shows, fades else {
       Self.atOnce {
         picture.opacity = shows ? 1 : .zero
       }

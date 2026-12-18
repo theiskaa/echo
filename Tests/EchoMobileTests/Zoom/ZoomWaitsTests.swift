@@ -13,39 +13,31 @@ struct ZoomWaitsTests {
     #expect(ZoomWaits.none.asksAtOnce)
   }
 
-  @Test("a zoom to type past Fit holds and asks only once the keyboard's room comes or the wait runs out")
+  @Test("a zoom to type past Fit asks only once the keyboard's room comes, or the wait runs out")
   func typingPastFit() {
     var waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: true)
     #expect(!waits.asksAtOnce)
-    let early = waits.step(at: 1 + wait / 2, began: nil, roomComing: true)
-    #expect(early == (asks: false, holds: true))
-    let due = waits.step(at: 1 + wait, began: nil, roomComing: true)
-    #expect(due == (asks: true, holds: false))
+    let early = waits.step(at: 1 + wait / 2, roomComing: true)
+    #expect(!early)
+    let due = waits.step(at: 1 + wait, roomComing: true)
+    #expect(due)
+    #expect(waits == .none)
+    let after = waits.step(at: 1 + wait * 2, roomComing: false)
+    #expect(!after)
+  }
+
+  @Test("the keyboard's room coming asks the Mac at the next refresh, not once the wait runs out")
+  func roomCame() {
+    var waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: true)
+    let came = waits.step(at: 1 + wait / 4, roomComing: false)
+    #expect(came)
     #expect(waits == .none)
   }
 
-  @Test("the keyboard's room coming ends the hold at once, though the ask still waits its time")
-  func roomCame() {
-    var waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: true)
-    let came = waits.step(at: 1 + wait / 2, began: nil, roomComing: false)
-    #expect(came == (asks: false, holds: false))
-    #expect(waits.settle == nil)
-    #expect(waits.ask == 1 + wait)
-  }
-
-  @Test("a zoom to type back to Fit holds but never asks")
+  @Test("a zoom to type back to Fit asks at once")
   func typingToFit() {
-    var waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: false)
+    let waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: false)
     #expect(waits.asksAtOnce)
-    let held = waits.step(at: 1, began: nil, roomComing: true)
-    #expect(held == (asks: false, holds: true))
-  }
-
-  @Test("a settle already under way never holds again")
-  func began() {
-    var waits = ZoomWaits.settling(at: 1, typing: true, roomComing: true, pastFit: false)
-    let stepped = waits.step(at: 1, began: 1, roomComing: true)
-    #expect(stepped == (asks: false, holds: false))
   }
 
   @Test("aimed again, the zoom asks now unless it still waits to ask for the keyboard's room")

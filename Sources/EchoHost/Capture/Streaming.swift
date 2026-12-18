@@ -43,6 +43,9 @@ struct Streaming: Sendable {
     let hide: (Listing) async -> Bool
     /// Stops capturing.
     let stop: () async -> Void
+    /// A picture of what the stream captures now, of its part and at its size, taken afresh rather than waited for:
+    /// nil when none could be taken.
+    let snapshot: () async -> CVPixelBuffer?
   }
 
   /// Lists what can be captured, looking for the windows to leave out, by number.

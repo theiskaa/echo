@@ -10,7 +10,9 @@
     let keysSent: [UInt64]
     let keysPosted: [UInt64]
     let asks: [UInt64]
+    let askedOrigins: [CGPoint]
     let phases: [(BenchScene.Phase, UInt64)]
+    let encoders: Int
     let end: UInt64
 
     private static let millisecond = 1_000_000.0
@@ -137,6 +139,33 @@
       let sharp = final.first { $0.qp <= Self.sharp }
         .map { Double($0.presented - asked) / Self.millisecond }
       return (generations.count, first, sharp ?? .nan)
+    }
+
+    /// For a run that moved the part shown, each part asked after the first, in order: from the viewport told to the
+    /// first picture of it shown and to the first shown at QP 22 or finer, in ms; how long the encoder took over the
+    /// first frame encoded for it, in ms; and whether that first frame was drawn of another part, a late picture taken
+    /// for it.
+    var parts: [(first: Double, sharp: Double, keyEncode: Double, stale: Bool)] {
+      let generations = Set(encoded.keys.map { UInt32($0 >> 32) })
+        .sorted()
+        .dropFirst()
+      return generations.compactMap { generation in
+        let frames = encoded.filter { $0.key >> 32 == generation }
+          .sorted { $0.key < $1.key }
+          .map(\.value)
+        guard let first = frames.first, let index = asks.lastIndex(where: { $0 <= first.submittedAt }) else {
+          return nil
+        }
+        let asked = asks[index]
+        let pictures = shown.filter { $0.generation == generation && $0.presented >= asked }
+        let since = { (time: UInt64) in Double(time - min(time, asked)) / Self.millisecond }
+        let firstShown = pictures.first.map { since($0.presented) } ?? .nan
+        let sharp = pictures.first { $0.qp <= Self.sharp }
+          .map { since($0.presented) }
+        let encode =
+          first.encodedAt > first.submittedAt ? Double(first.encodedAt - first.submittedAt) / Self.millisecond : .nan
+        return (firstShown, sharp ?? .nan, encode, first.origin != askedOrigins[index])
+      }
     }
 
     /// Bytes the Mac encoded, in KB, and frames shown.

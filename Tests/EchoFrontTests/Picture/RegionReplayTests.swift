@@ -49,11 +49,13 @@ struct RegionReplayTests {
     taken.append(ask.ask(shown: nil, zoom: 0.4, picture: CGSize(width: 2_048, height: 1_152)) ? 1 : 0)
     var move = MoveAsk()
     let want = MoveAsk.Want(shown: shown, zoom: 1, picture: picture, heading: CGPoint(x: 1, y: 0))
-    taken.append(move.moved(want, covered: false) ? 1 : 0)
+    let bare = MoveAsk.Cover(shown, drawn: nil, whole: false)
+    let all = MoveAsk.Cover(shown, drawn: CGRect(x: 0, y: 0, width: 1, height: 1), whole: true)
+    taken.append(move.moved(want, cover: bare, at: .zero, answer: AskTime.first) ? 1 : 0)
     move.asked()
-    taken.append(move.moved(want, covered: false) ? 1 : 0)
+    taken.append(move.moved(want, cover: bare, at: .milliseconds(16), answer: AskTime.first) ? 1 : 0)
     move.started()
-    taken.append(move.moved(want, covered: true) ? 1 : 0)
+    taken.append(move.moved(want, cover: all, at: .milliseconds(33), answer: AskTime.first) ? 1 : 0)
     taken.append(move.rests() == nil ? 0 : 1)
     taken.append(move.rests() == nil ? 0 : 1)
     let drawn = CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5)
@@ -62,9 +64,9 @@ struct RegionReplayTests {
     }
     #expect(
       taken == [
-        1.0, 0.155, 0.263, 0.39, 0.325, 1997.0, 936.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-        1.0, 0.275, 0.263, 0.39, 0.325, 1997.0, 936.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.263, 0.39, 0.325, 1997.0,
-        936.0, 1.0, 0.283, 0.269, 0.325, 0.271, 1664.0, 780.0, 1.0, 0.288, 0.273, 0.279, 0.232, 1426.0, 669.0,
+        1.0, 0.155, 0.263, 0.39, 0.326, 1998.0, 938.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        0.0, 0.255, 0.263, 0.39, 0.326, 1998.0, 938.0, 0.0, 0.0, 0.0, 0.0, 0.255, 0.263, 0.39, 0.326, 1998.0,
+        938.0, 1.0, 0.282, 0.269, 0.325, 0.272, 1666.0, 782.0, 1.0, 0.288, 0.273, 0.279, 0.233, 1428.0, 670.0,
         1.0, -1.0, 5120.0, 2880.0, 1.0, -1.0, 2048.0, 1152.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
       ]
     )
@@ -81,13 +83,9 @@ struct RegionReplayTests {
       let back = ShownPart.offset(middle: part.middle, room: room, picture: picture)
       taken += [back.x, back.y].map(rounded)
     }
-    for (pixels, screen) in [(CGFloat(1_000), CGFloat(1_000)), (900, 1_000), (2_000, 1_000), (980, 1_000)] {
-      taken.append(StillSwap.isSharp(still: pixels, spans: screen) ? 1 : 0)
-    }
     #expect(
       taken == [
         0.2, 0.214, 0.0, 0.0, 0.5, 0.429, 600.0, 300.0, 0.8, 0.786, 1200.0, 800.0, 0.19, 0.207, -20.0, -10.0,
-        1.0, 1.0, 1.0, 1.0,
       ]
     )
   }

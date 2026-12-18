@@ -6,8 +6,8 @@ import Foundation
 /// each of the Mac's points, so 1 is 100%. Fit follows the picture's room, so a turn fits it afresh, and a zoom at or
 /// under the room's Fit is Fit. Every rule here is worked in log zoom, so halving and doubling are the same distance at
 /// every zoom. Fit and 100% are stops a zoom that comes to rest near settles on; the most is an end, not a stop; past
-/// either end a pinch gives a little at a falling rate; a pinch carries on after its lift by its speed, and a quick one
-/// in lands on Fit. Pure.
+/// either end a pinch gives a little at a falling rate; a pinch carries on after its lift by its speed, a pinch in the
+/// farther the quicker it is, so a quick one lands on Fit. Pure.
 package enum PictureZoom: Equatable {
   /// As large as fits the room.
   case fit
@@ -27,11 +27,13 @@ package enum PictureZoom: Equatable {
   // How far a pinch's speed carries the zoom on after the lift, in seconds: a scroll view's fast deceleration, 0.99 a
   // millisecond, projected to its rest.
   private static let carry: CGFloat = 0.099
-  // The most a flick carries the zoom, in log zoom: doubling or halving.
+  // The most a flick out carries the zoom, in log zoom: doubling.
   private static let flickMost: CGFloat = log(2)
-  // A pinch in faster than this, in log zoom a second, lands on Fit whatever its projection says: the zoom closing to
-  // a third in about a quarter second. A starting value.
-  private static let quickIn: CGFloat = -4
+  // How quick a pinch in is, in log zoom a second, whose carry is twice what its speed alone gives: the carry grows by
+  // the square of its speed over this, so a pinch in at 5, the zoom closing to a third in about a fifth of a second,
+  // lands on Fit from 150% on a phone, at 4 short of it near 50%, and a pinch a little quicker or slower always lands a
+  // little nearer or farther, never on another stop by a jump. A starting value.
+  private static let quickIn: CGFloat = 3
 
   /// The zoom at a size, in a room whose Fit is `fit`: Fit at or under it, and never past the most.
   ///
@@ -76,28 +78,48 @@ package enum PictureZoom: Equatable {
     return limit * exp(asked > limit ? shown : -shown)
   }
 
-  /// Where a zoom that is let go at a size, moving at a speed, comes to rest: carried on by its speed, held between Fit
-  /// and the most, then onto a stop within its window; a quick pinch in lands on Fit.
+  /// Where a zoom that is let go at a size, moving at a speed, comes to rest: carried on by its speed, a pinch in the
+  /// farther the quicker it is, held between Fit and the most, then onto a stop within its window.
   ///
   /// - Parameters:
   ///   - value: Where it was let go.
   ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
   ///   - fit: The room's Fit, as a size.
-  ///   - restsBetween: Whether, where Fit and 100% are so near their windows overlap, a zoom outside both rests where
-  ///     it is, as on a Mac, rather than on the nearer of the two.
   /// - Returns: The zoom it comes to rest at.
-  package static func landing(
-    _ value: CGFloat,
-    speed: CGFloat = .zero,
-    fit: CGFloat,
-    restsBetween: Bool = false
-  ) -> PictureZoom {
-    guard speed > quickIn, value > 0 else {
+  package static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> PictureZoom {
+    guard value > 0 else {
       return .fit
     }
-    let carried = min(max(speed * carry, -flickMost), flickMost)
-    let rest = min(max(value * exp(carried), fit), top(fit: fit))
-    return PictureZoom(stop(rest, fit: fit, restsBetween: restsBetween) ?? rest, fit: fit)
+    let rest = min(max(value * exp(carried(speed)), fit), top(fit: fit))
+    return PictureZoom(stop(rest, fit: fit) ?? rest, fit: fit)
+  }
+
+  /// How fast a pinch's zoom shows moving as the fingers move it at `speed`, showing `shown`: as fast between Fit and
+  /// the most; past either end slower, as its give takes less of each step the farther past it is
+  /// (``shown(_:fit:gives:)``), so a zoom let go there starts back at the speed it showed.
+  ///
+  /// - Parameters:
+  ///   - speed: How fast the fingers move the zoom, in log zoom a second.
+  ///   - shown: The size shown.
+  ///   - fit: The room's Fit, as a size.
+  /// - Returns: How fast the zoom shown moves, in log zoom a second.
+  package static func shownSpeed(_ speed: CGFloat, shown: CGFloat, fit: CGFloat) -> CGFloat {
+    let limit = min(max(shown, fit), top(fit: fit))
+    guard shown != limit, shown > 0, limit > 0 else {
+      return speed
+    }
+    let left = 1 - min(abs(log(shown / limit)), give) / give
+    return speed * band * left * left
+  }
+
+  // How far a pinch's speed carries the zoom on, in log zoom: out, as far as its speed carries it, never past doubling;
+  // in, farther the quicker it is (``quickIn``).
+  private static func carried(_ speed: CGFloat) -> CGFloat {
+    guard speed < 0 else {
+      return min(speed * carry, flickMost)
+    }
+    let quick = speed / quickIn
+    return speed * carry * (1 + quick * quick)
   }
 
   /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
@@ -174,15 +196,12 @@ package enum PictureZoom: Equatable {
     return PictureZoom(nearest ?? min(max(next, fit), top), fit: fit)
   }
 
-  // The stop a size settles on, if any: Fit and 100%, each within its window, the nearer where both are; where their
-  // windows would overlap, unless a zoom between rests, the nearer of the two whatever the size, split at their
-  // geometric middle; Fit alone where it is past 100%.
-  private static func stop(_ value: CGFloat, fit: CGFloat, restsBetween: Bool) -> CGFloat? {
+  // The stop a size settles on, if any: Fit and 100%, each within its window, the nearer where both are, so where
+  // the two are so near their windows overlap, any size between them settles on one and any past 100%'s window rests
+  // where it is; Fit alone where it is past 100%.
+  private static func stop(_ value: CGFloat, fit: CGFloat) -> CGFloat? {
     guard fit < 1 else {
       return abs(log(value / fit)) <= window ? fit : nil
-    }
-    if !restsBetween, log(1 / fit) < 2 * window {
-      return value < sqrt(fit) ? fit : 1
     }
     let near = [fit, 1].filter { abs(log(value / $0)) <= window }
     return near.min { abs(log(value / $0)) < abs(log(value / $1)) }

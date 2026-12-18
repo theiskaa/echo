@@ -41,6 +41,8 @@ actor Picture {
   private(set) var life = StreamLife<Running>()
   var line = FrameLine()
   var wake: (at: UInt64, task: Task<Void, Never>)?
+  /// The wait for a part's first picture, which takes one afresh when none came.
+  var fresh: Task<Void, Never>?
   // The stream whose start is waited on, by its number, and the wait.
   var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
   /// The streams whose start hasn't returned.
@@ -70,6 +72,12 @@ actor Picture {
   /// How many filters in a row may go unanswered, each retiring its stream for a new one, before the picture stops
   /// rather than start again and again.
   static let unansweredFilters = 3
+  /// How long another part of the same size waits for a picture of its own before one is taken afresh, as a still
+  /// screen may bring none once the stream has changed: ScreenCaptureKit's first picture of a new part came 9 to 13 ms
+  /// after the change on a MacBook Pro (3456×2234, macOS 26.2), and this is three capture intervals past that.
+  static let freshWithin = Duration.milliseconds(50)
+  /// How many pictures in a row are taken afresh for a part that brings none before it waits for the screen instead.
+  static let freshTries = 3
   /// How long a listing is waited for before it counts as failed: well past the tens of milliseconds one takes. Not
   /// measured on a Mac just woken, where the first may take longer.
   static let listingLasts = Duration.seconds(5)
@@ -432,11 +440,13 @@ actor Picture {
       .resume(returning: listing)
   }
 
-  // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
-  // new one starts. Its frames start over as a new generation, with a key frame at the new size. The new size is set
+  // The same display at another size or part: the running stream changes in place, so the picture doesn't stop while a
+  // new one starts. Its frames start over as a new generation, with a key frame. At another size, the new size is set
   // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped.
-  // Nil when it can't, and a whole new stream starts instead. Overtaken by a newer start or resize while it waits, it
-  // gives way: the newer one has the stream, at its own size.
+  // At the same size the converter and encoder go on, and only a picture shown once the change returned counts, as
+  // one of the part before looks the same; should none come, one is taken afresh. Nil when it can't, and a whole new
+  // stream starts instead. Overtaken by a newer start or resize while it waits, it gives way: the newer one has the
+  // stream, at its own size.
   private func resize(for viewport: Viewport) async throws(HostError) -> StreamStarted? {
     guard let (id, running) = life.held, running.display.id == viewport.display, !life.isChanging else {
       return nil
@@ -453,11 +463,16 @@ actor Picture {
       proceed()
       return started(on: running.display, size: size, region: viewport.region)
     }
-    guard let converter = streaming.converter(size), let encoder = streaming.encoder(size) else {
+    let sameSize = line.size == size
+    let kept = line.tools(at: size)
+    guard let converter = kept?.convert ?? streaming.converter(size),
+      let encoder = kept?.encode ?? streaming.encoder(size)
+    else {
       return nil
     }
-    forgetFrames()
+    forgetFrames(keepingTools: kept != nil)
     line.prepare(size, converter: converter)
+    line.partChanges(at: streaming.now(), sameSize: sameSize)
     let begun = change { $0.resizeBegan(id) }
     // A filter left unanswered while the stream resizes is this resize's to deal with, as it is once it settles.
     settling.insert(id)
@@ -473,6 +488,7 @@ actor Picture {
     guard returned else {
       return nil
     }
+    line.partChanged(at: streaming.now())
     // Any filter update owed is applied before a frame can go. One left unanswered retired the stream: a new one
     // starts instead, unless that stopped the picture for good.
     let settled = await settled(id, hiding: hiding)
@@ -487,6 +503,9 @@ actor Picture {
     }
     let started = runs(on: running.display, size: size, for: viewport, with: encoder)
     proceed()
+    if sameSize {
+      awaitPicture(of: id)
+    }
     return started
   }
 

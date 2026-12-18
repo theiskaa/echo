@@ -1,0 +1,72 @@
+import CoreGraphics
+import EchoFront
+import EchoUI
+import Testing
+
+@testable import EchoMobile
+
+struct PicturePinchTests {
+  // A Mac's screen at 16:10 in its pixels and points, and the picture's room on an upright iPad, as the room's own
+  // tests lay it out, with the keys row under it.
+  private let display = CGSize(width: 2560, height: 1600)
+  private let points = CGSize(width: 1440, height: 900)
+  private let room = PictureRoom(whole: CGSize(width: 804, height: 1096), row: 48)
+  private let nativeScale: CGFloat = 2
+
+  // Where the picture stands at Fit, centred with its row, and past Fit, the whole room less the row at its foot.
+  private var fitted: CGRect {
+    room.fitted(display: display)
+  }
+  private var whole: (frame: CGRect, shown: CGSize) {
+    (CGRect(origin: .zero, size: room.whole), CGSize(width: room.whole.width, height: room.whole.height - room.foot))
+  }
+
+  // Where the pinch's anchor shows on the stage at a zoom, as the stage stands the picture for it: in its frame at
+  // Fit and under it, the whole room past it.
+  private func anchorShows(_ pinch: PicturePinch, at zoom: CGFloat, fit: CGFloat) -> CGPoint {
+    let stands: (frame: CGRect, shown: CGSize) = zoom > fit ? whole : (fitted, fitted.size)
+    let scale = pinch.scale(for: zoom)
+    let offset = pinch.offset(scale: scale, picture: fitted.size, in: stands.frame, shown: stands.shown, coverTop: 0)
+    return CGPoint(
+      x: stands.frame.minX - offset.x + pinch.anchor.x * fitted.width * scale,
+      y: stands.frame.minY - offset.y + pinch.anchor.y * fitted.height * scale
+    )
+  }
+
+  @Test("a pinch from Fit keeps the picture under the fingers as it leaves Fit's frame for the whole room, and at rest")
+  func anchorHoldsThroughFit() {
+    let fit = fitted.width / points.width
+    let at = CGPoint(x: fitted.midX, y: fitted.midY)
+    let pinch = PicturePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: fit, laidOut: fit, shown: fit, at: at)
+    var drift: CGFloat = 0
+    for step in 0...100 {
+      let zoom = fit * (0.95 + CGFloat(step) / 100 * 0.15)
+      let shows = anchorShows(pinch, at: zoom, fit: fit)
+      drift = max(drift, hypot(shows.x - at.x, shows.y - at.y))
+    }
+    #expect(drift < 1)
+    let target = fit * 1.1
+    let layout = StageLayout(
+      room: whole.frame.size,
+      shown: whole.shown,
+      zoom: target,
+      display: display,
+      points: points,
+      nativeScale: nativeScale
+    )
+    let landing = ZoomLanding(
+      pinch,
+      at: target,
+      stands: whole,
+      scroll: layout.scroll,
+      picture: fitted.size,
+      coverTop: 0,
+      middle: nil
+    )
+    let rests = CGPoint(
+      x: landing.frame.minX - landing.offset.x + pinch.anchor.x * layout.size.width,
+      y: landing.frame.minY - landing.offset.y + pinch.anchor.y * layout.size.height
+    )
+    #expect(hypot(rests.x - at.x, rests.y - at.y) < 1)
+  }
+}

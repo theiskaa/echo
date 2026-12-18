@@ -30,18 +30,54 @@ extension PicturePane {
       return
     }
     let room = zoomRoom
-    let speed = zooms.phase.speed(at: CACurrentMediaTime())
+    let now = CACurrentMediaTime()
+    let speed = zooms.phase.speed(at: now)
+    let drift = zooms.phase.drift(at: now)
     let pinch = pinch(about: point ?? CGPoint(x: room.width / 2, y: room.height / 2))
     caretScroll.stop()
     typing.handMoved()
-    settle(pinch, to: target, speed: speed, by: .hand)
+    settle(pinch, to: target, speed: speed, drift: drift, by: .hand)
+  }
+
+  /// Fit or 100% chosen, by the person or by a zoom to type, on the settle spring from where the picture shows at the
+  /// speed it has: 100% from Fit opens at the picture's top left, where the other Mac's menu bar is, a zoom to type
+  /// about its place, and 100% from another zoom about the middle of what shows. Already resting there, nothing moves.
+  ///
+  /// - Parameters:
+  ///   - target: Fit, or 100%.
+  ///   - place: The place a zoom to type stands about, as shares of the display; nil for none.
+  ///   - mover: What zooms it.
+  func spring(to target: PictureZoom, about place: CGPoint?, by mover: ZoomHint.Mover) {
+    guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
+      return
+    }
+    let there = target == .fit ? laysOutFit : zooms.laidOut == target.value(fit: fit)
+    if zooms.phase.isIdle, zooms.zoom == target, there {
+      return
+    }
+    let room = zoomRoom
+    let middle: CGPoint? =
+      if target == .fit {
+        nil
+      } else if let place {
+        place
+      } else if aimedZoom == .fit {
+        CGPoint(x: room.width / 2 / scroll.size.width, y: room.height / 2 / scroll.size.height)
+      } else {
+        shownPart?.middle ?? PaneZooming.centre
+      }
+    let now = CACurrentMediaTime()
+    let speed = zooms.phase.speed(at: now)
+    let drift = zooms.phase.drift(at: now)
+    let pinch = pinch(about: CGPoint(x: room.width / 2, y: room.height / 2))
+    settle(pinch, to: target, middle: middle, speed: speed, drift: drift, by: mover, chosen: true)
   }
 
   // A zoom from what shows now, holding the point of the picture under `point` of what shows.
-  private func pinch(about point: CGPoint) -> PicturePinch {
+  func pinch(about point: CGPoint) -> PicturePinch {
     let value = shownValue ?? 1
     let offset = scrolledTo
-    let size = picture.frame.size
+    let size = shownSize
     let anchor = CGPoint(
       x: size.width > 0 ? (point.x + offset.x) / size.width : PaneZooming.centre.x,
       y: size.height > 0 ? (point.y + offset.y) / size.height : PaneZooming.centre.y
@@ -108,7 +144,7 @@ extension PicturePane {
       guard event.scrollingDeltaY != 0, let fit = fitValue, let value = aimedValue else {
         return
       }
-      let target = PictureZoom.landing(value * factor, fit: fit, restsBetween: true)
+      let target = PictureZoom.landing(value * factor, fit: fit)
       zoom(to: target, about: roomPoint(of: event))
     default:
       break
@@ -128,6 +164,7 @@ extension PicturePane {
     typing.handMoved()
     zooms.phase = .following(pinch(about: point))
     zooms.pinch = PinchReading(at: time)
+    zooms.pinchBegins()
   }
 
   /// A step of the pinch, growing it by `magnification`, at `time`, in seconds.
@@ -145,6 +182,7 @@ extension PicturePane {
     zooms.phase = .following(pinch)
     show(pinch)
     zoomMoved(by: .hand)
+    pinchMoved()
   }
 
   /// The fingers lift at `time`, in seconds: the zoom is carried on by its speed to where it rests, which on a Mac may
@@ -161,160 +199,23 @@ extension PicturePane {
       return
     }
     zooms.pinch = nil
-    let landing = PictureZoom.landing(pinch.shown, speed: speed, fit: fit, restsBetween: true)
-    settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
+    // Past an end the picture showed moving slower than the fingers, by its give.
+    let shows = PictureZoom.shownSpeed(speed, shown: pinch.shown, fit: fit)
+    let landing = PictureZoom.landing(pinch.shown, speed: shows, fit: fit)
+    settle(self.pinch(about: pinch.at), to: landing, speed: shows, by: .hand)
   }
 
-  // The picture laid out at the pinch's zoom, its anchor where it stands.
-  private func show(_ pinch: PicturePinch) {
-    guard let scroll = scroll(at: pinch.shown) else {
+  /// The picture shown at the pinch's zoom, its anchor where it stands.
+  ///
+  /// - Parameter pinch: The pinch.
+  func show(_ pinch: PicturePinch) {
+    guard let scroll = scroll(at: pinch.shown, whole: false) else {
       return
     }
     let offset = CGPoint(
       x: pinch.anchor.x * scroll.size.width - pinch.at.x,
       y: pinch.anchor.y * scroll.size.height - pinch.at.y
     )
-    place(at: pinch.shown, offset: offset)
-  }
-
-  // A zoom let go, or asked for, comes to rest at `target` about its anchor: the other Mac is asked at once for what
-  // will show there, and the picture settles there on a spring with no bounce, laid out afresh at each refresh. With
-  // Reduce Motion, or where there is no way to go, it is there at once.
-  private func settle(_ pinch: PicturePinch, to target: PictureZoom, speed: CGFloat, by mover: ZoomHint.Mover) {
-    guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
-      stopZooming()
-      return
-    }
-    let room = zoomRoom
-    let frame = CGRect(origin: .zero, size: room)
-    let landed = ZoomLanding(
-      pinch,
-      at: target.value(fit: fit),
-      stands: (frame, room),
-      scroll: scroll,
-      picture: picture.frame.size,
-      coverTop: .zero,
-      middle: nil
-    )
-    let motion = landed.settle(
-      from: 1,
-      showing: CGPoint(x: -scrolledTo.x, y: -scrolledTo.y),
-      in: frame,
-      speed: speed,
-      response: Motion.zoomSettle
-    )
-    settleLink?.invalidate()
-    settleLink = nil
-    zooms.dropHold()
-    zooms.settlesFrom = pinch.laidOut
-    zooms.settlesTo = target
-    zooms.phase = .settling(landed, motion, began: nil, by: mover)
-    let told = ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
-    guard pinch.laidOut > 0 else {
-      rest(at: landed, by: mover)
-      return
-    }
-    // Out past the picture showing, with no picture of the whole display under it, the settle waits for a picture
-    // of the part asked for to show, moving or with Reduce Motion, so the edges it opens never show empty: until then
-    // the picture showing stays over the room. It waits only for one on its way, as the ask went now or a generation
-    // of the part waits for its first picture, and never past ``Motion/zoomOutHold``; a new session, another zoom,
-    // display or visit ends the wait.
-    let opens = target == .fit ? Self.whole : landed.part.rect
-    let covered = MoveAsk.covers(opens, drawn: placing.shownShare, whole: placing.stills.cover.whole != nil)
-    let asked = zooms.ask.region
-    let awaited = placing.awaitedPart
-    guard target.value(fit: fit) < pinch.laidOut, !covered, let shown = placing.shown, shown.region != asked,
-      told || awaited.map({ $0.region == asked }) == true
-    else {
-      startSettle()
-      return
-    }
-    let cap = after(Motion.zoomOutHold) { pane in
-      pane.startSettle()
-    }
-    zooms.hold(SettleHold(asked: asked, placed: awaited), cap: cap)
-  }
-
-  /// A generation's pictures show: a settle held for a picture of their part starts.
-  ///
-  /// - Parameters:
-  ///   - generation: The generation.
-  ///   - region: The part of the display they show; nil for all of it.
-  func revealed(_ generation: UInt32, showing region: Region?) {
-    if zooms.settleHold?.releases(generation, showing: region) == true {
-      startSettle()
-    }
-  }
-
-  /// A settle under way starts moving, if it is still to, or with Reduce Motion comes to rest at once: at once, or
-  /// once the picture it waited for shows.
-  func startSettle() {
-    guard case .settling(let landed, _, _, let mover) = zooms.phase, settleLink == nil else {
-      return
-    }
-    zooms.dropHold()
-    guard !reduceMotion() else {
-      rest(at: landed, by: mover)
-      return
-    }
-    let link = displayLink(target: self, selector: #selector(stepSettle(_:)))
-    link.add(to: .main, forMode: .common)
-    settleLink = link
-  }
-
-  // All of the display, as shares of it.
-  private static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
-
-  @objc private func stepSettle(_ link: CADisplayLink) {
-    stepSettle(at: link.targetTimestamp, after: link.timestamp)
-  }
-
-  /// Steps the settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds; one no refresh
-  /// has stepped yet begins at `last`, the refresh before. At rest, the zoom ends there.
-  ///
-  /// - Parameters:
-  ///   - time: When the refresh shows.
-  ///   - last: When the refresh before it showed.
-  func stepSettle(at time: CFTimeInterval, after last: CFTimeInterval) {
-    guard case .settling(let landed, let motion, let began, let mover) = zooms.phase else {
-      return
-    }
-    let start = began ?? last
-    zooms.phase = .settling(landed, motion, began: start, by: mover)
-    let step = motion.step(at: time - start)
-    guard !step.rests else {
-      rest(at: landed, by: mover)
-      return
-    }
-    place(at: zooms.settlesFrom * step.scale, offset: step.offset)
-    zoomMoved(by: mover)
-  }
-
-  // A settle came to rest: the picture is laid out at the zoom it rests at, at Fit as Fit lays it out, the other Mac is
-  // asked for what shows, and the person's choice is the visit's and the display's to keep.
-  private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
-    // As the room's Fit stands now: a screen of another scale or a larger room may have made it overtake the zoom the
-    // settle set out for, which then rests at Fit.
-    let target = fitValue.map { PictureZoom(zooms.settlesTo.value(fit: $0), fit: $0) } ?? zooms.settlesTo
-    let before = zooms.zoom
-    stopZooming()
-    if target == .fit {
-      zooms.zoom = .fit
-      zooms.laidOut = nil
-      picture.isScrolling = false
-    } else if let fit = fitValue {
-      place(at: target.value(fit: fit), offset: landed.offset)
-      zooms.zoom = target
-    }
-    relayOut()
-    zoomMoved(by: mover)
-    if before.scale != zooms.zoom.scale {
-      typing.chose(zooms.zoom.scale, sizes: typingSizes)
-      fitWaits = false
-      scaleTurn &+= 1
-      tellFocus()
-    }
-    tellZoom()
-    keepShownZoom()
+    show(at: pinch.shown, offset: offset)
   }
 }

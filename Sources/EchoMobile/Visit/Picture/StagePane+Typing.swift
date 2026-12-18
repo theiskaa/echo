@@ -23,7 +23,7 @@ extension StagePane {
       return
     }
     let kept = typingZoom.zoom
-    typingZoom.personMoved(to: value, fit: fit, typing: keyboardUp)
+    typingZoom.personMoved(to: value, fit: fit, typing: keyboardUp, caret: caretHeight)
     if typingZoom.zoom != kept {
       keepTypingZoom(typingZoom.zoom)
     }
@@ -90,6 +90,15 @@ extension StagePane {
     return caret
   }
 
+  /// How tall the caret the Mac told is, in its points, which the zoom to type reads the text's size by; nil where the
+  /// app tells none or the display's size isn't known.
+  var caretHeight: CGFloat? {
+    guard let caret, let points else {
+      return nil
+    }
+    return caret.height * points.height
+  }
+
   /// What the zoom to type aims at: the caret the Mac told, else the box about the click typing started soon after.
   var aimedCaret: CGRect? {
     caret ?? input.clickAim.box(on: points)
@@ -106,6 +115,16 @@ extension StagePane {
   func lookAgainAtCaret() {
     if let caret = followedCaret {
       stage.followCaret(caret)
+    }
+  }
+
+  /// Echo's keyboard comes, goes or changes height over `duration` seconds, as it tells: the zoom to type moves on the
+  /// spring it moves on from now, and one under way takes it as the room it leaves comes.
+  ///
+  /// - Parameter duration: How long it takes, in seconds; none for at once, which changes nothing.
+  func keyboard(moves duration: Double) {
+    if duration > 0 {
+      keyboardTime = duration
     }
   }
 
@@ -158,7 +177,7 @@ extension StagePane {
     }
     let click = input.clickAim.place ?? place
     let anchor = TypingZoom.anchor(caret: caret, click: click, pointer: input.pointerPoint(in: Self.unit))
-    if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit) {
+    if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit, caret: caretHeight) {
       zoomTyping(target, about: anchor, middle: anchor)
     }
   }

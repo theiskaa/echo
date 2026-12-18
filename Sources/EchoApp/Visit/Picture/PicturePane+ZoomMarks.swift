@@ -18,20 +18,29 @@ extension PicturePane {
     }
     let room = scroller.frame
     hint.show(ViewerWords.zoomHint(value, fit: fit), in: room, reduceMotion: reduceMotion())
-    hintTimer?.cancel()
-    guard let wait = zooms.hint.goes(after: now) else {
-      return
+    if hintTimer == nil, let wait = zooms.hint.goes(after: now) {
+      hintTimer = hintGoes(after: wait)
     }
-    hintTimer = after(wait) { pane in
-      pane.zooms.hint.went()
-      pane.hint.hide()
+  }
+
+  // The one wait for the hint to go, however often the zoom moves meanwhile: once it is up, the hint goes, or, moved
+  // since, it waits on for what is left.
+  private func hintGoes(after wait: Duration) -> Task<Void, Never> {
+    after(wait) { pane in
+      pane.hintTimer = nil
+      if let left = pane.zooms.hint.goes(after: pane.elapsed()) {
+        pane.hintTimer = pane.hintGoes(after: left)
+      } else {
+        pane.zooms.hint.went()
+        pane.hint.hide()
+      }
     }
   }
 
   /// The map stands in the top trailing corner below the speaker while the picture shows past Fit, with the part that
   /// shows; it goes at Fit.
   func showMap() {
-    let zoomed = (zooms.laidOut ?? .zero) > (fitValue ?? .infinity)
+    let zoomed = (zooms.shown?.value ?? zooms.laidOut ?? .zero) > (fitValue ?? .infinity)
     let shows = ZoomMap.shows(zoomed: zoomed, typing: false)
     defer {
       dropStats(shows)
@@ -105,14 +114,15 @@ extension PicturePane {
   }
 
   // The view scrolled, by hand or by the pane: while the person moves it, the other Mac is asked only where what shows
-  // leaves what is drawn, once until it starts that part (``MoveAsk``); else for what shows, as ``RegionAsk`` says.
+  // leaves what is drawn, once until it starts that part (``MoveAsk``); else for what shows, as ``RegionAsk`` says. A
+  // scroll the clip view keeps as the picture is sized afresh asks nothing: it is told once scrolled where it rests.
   func viewMoved() {
     guard !laysOutFit else {
       return
     }
     placeStills()
     showMap()
-    guard zooms.phase.isIdle else {
+    guard zooms.phase.isIdle, !resizes else {
       return
     }
     if zooms.handMoves {
@@ -123,15 +133,17 @@ extension PicturePane {
   }
 
   // The view moves by hand and shows a part not yet at rest: it is only the part wanted, asked for where what shows
-  // leaves both the pictures drawn now and the last picture of the whole display under them.
+  // leaves both the pictures drawn now and the last picture of the whole display under them, or moving slowly, leaves
+  // the pictures drawn now (``MoveAsk``).
   private func moveAsks() {
     guard let value = zooms.laidOut, let shown = shownPart?.rect else {
       return
     }
     let want = MoveAsk.Want(shown: shown, zoom: value, picture: wholePixels)
-    let whole = placing.stills.cover.whole != nil
-    let covered = MoveAsk.covers(shown, drawn: placing.drawnShare, whole: whole)
-    guard zooms.moving.moved(want, covered: covered), zooms.ask(shown: shown, zoom: value, picture: wholePixels) else {
+    let cover = MoveAsk.Cover(shown, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
+    guard zooms.moving.moved(want, cover: cover, at: elapsed(), answer: zooms.askTime.answer),
+      zooms.ask(shown: shown, zoom: value, picture: wholePixels, moving: true)
+    else {
       return
     }
     zooms.moving.asked()

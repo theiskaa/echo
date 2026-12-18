@@ -1,9 +1,10 @@
 import EchoWire
 
-/// A settle out past the picture showing, with no picture of the whole display under it, held until a picture of the
-/// part it asked for shows, so the edges it opens never show empty: the first of any generation of that part, from the
-/// one placed for it already or first started for it on. Whoever holds it lets it go on a new session, another
-/// display or ask, and after ``Motion/zoomOutHold`` at most.
+/// A zoom out past the picture showing, with no picture of the whole display under it, held at the edge of what the
+/// picture showing covers until a picture of the part it asked for shows, so the edges it opens never show empty: the
+/// first of any generation of that part, from the one placed for it already or first started for it on. Whoever holds
+/// it sends it on with a new session, lets it go with another display or ask, and sends it on after
+/// ``Motion/zoomOutHold`` at most.
 nonisolated struct SettleHold {
   /// The part of the display asked for; nil for all of it.
   let asked: Region?

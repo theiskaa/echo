@@ -80,10 +80,10 @@ struct DrawnPictureTests {
   func redrawCountsOnce() async throws {
     let drawn = DrawnPicture()
     let told = Recorder<String>()
-    drawn.await(2, overSharp: true) {
+    drawn.await(2, bar: StillSwap.detailed) {
       told.record("first")
-    } drawn: {
-      told.record("shown")
+    } drawn: { fades in
+      told.record(fades ? "shown" : "cut")
     }
     let key = PictureTag(generation: 2, frame: 1, qp: 44, isKey: true)
     let picture = try Self.picture()
@@ -100,30 +100,46 @@ struct DrawnPictureTests {
   func otherGenerationTellsNothing() async throws {
     let drawn = DrawnPicture()
     let told = Recorder<String>()
-    drawn.await(2, overSharp: false) {
+    drawn.await(2, bar: nil) {
       told.record("first")
-    } drawn: {
-      told.record("shown")
+    } drawn: { fades in
+      told.record(fades ? "shown" : "cut")
     }
     drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 9, qp: 22))
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
     await eventually { told.all == ["shown"] }
   }
 
-  @Test("a picture that changes what shows takes a sharp still's place at once, and the wait's end at the first")
+  @Test("a picture that changes what shows takes a sharp still's place at once, unfaded, as the wait's end the first")
   @MainActor
   func changeShowsAtOnce() async throws {
     let drawn = DrawnPicture()
     let told = Recorder<String>()
-    drawn.await(2, overSharp: true) {
+    drawn.await(2, bar: StillSwap.detailed) {
       told.record("first")
-    } drawn: {
-      told.record("shown")
+    } drawn: { fades in
+      told.record(fades ? "shown" : "cut")
     }
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 2, qp: 40))
-    await eventually { told.all == ["first", "shown"] }
+    await eventually { told.all == ["first", "cut"] }
     #expect(drawn.enough(2) == nil)
+  }
+
+  @Test("no still is made of a picture of the awaited generation that never showed: a quick turn back keeps the last")
+  func noStillOfHidden() async throws {
+    let drawn = DrawnPicture(tell: { _ in })
+    drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 1, qp: 18))
+    drawn.await(2, bar: StillSwap.detailed) {
+    } drawn: { _ in
+    }
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
+    #expect(drawn.hides)
+    #expect(await drawn.still() == nil)
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 2, qp: 22, isSharpening: true))
+    let still = try #require(await drawn.still())
+    #expect(still.generation == 2)
+    #expect(still.qp == 22)
   }
 
   @Test("a still of a decoded picture is made, as a new generation stands one where it showed on a device")
