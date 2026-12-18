@@ -32,6 +32,19 @@ struct FrameCountTests {
     #expect(count.late == 0)
   }
 
+  @Test("a screen going from 60 refreshes a second to 120 counts none late, each gap judged by the refresh before")
+  func rateChanges() {
+    var count = FrameCount()
+    var time = 5.0
+    count.add(at: time, interval: 1.0 / 60)
+    time += 1.0 / 60
+    count.add(at: time, interval: 1.0 / 120)
+    time += 1.0 / 120
+    count.add(at: time, interval: 1.0 / 120)
+    #expect(count.frames == 2)
+    #expect(count.late == 0)
+  }
+
   @Test("the first refresh only starts the count")
   func firstStarts() {
     var count = FrameCount()
