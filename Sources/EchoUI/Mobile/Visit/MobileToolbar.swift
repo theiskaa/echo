@@ -149,7 +149,7 @@ struct MobileToolbar: ToolbarContent {
       .popover(isPresented: Binding(get: { savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
         if let card = savingCard {
           SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
-            .presentationBackground(Palette.page)
+            .presentationBackground(Colors.page)
         }
       }
   }

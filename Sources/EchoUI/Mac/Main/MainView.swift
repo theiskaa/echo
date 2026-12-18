@@ -36,7 +36,7 @@ public struct MainView<Picture: View>: View {
     } card: { slide in
       Card(state: state, slide: slide, send: send, picture: picture)
     }
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
     .environment(\.hoverPaused, state.isResizing)
     .ignoresSafeArea()
   }

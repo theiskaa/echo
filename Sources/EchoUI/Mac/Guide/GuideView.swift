@@ -85,7 +85,7 @@ public struct GuideView<DragIcon: View>: View {
     switch state.status {
     case .waiting(let text):
       HStack(spacing: Spacing.xs) {
-        StateDot(color: Palette.waiting)
+        StateDot(color: Colors.waiting)
         Text(text)
           .font(Typography.small)
           .foregroundStyle(.secondary)
@@ -112,7 +112,7 @@ public struct GuideView<DragIcon: View>: View {
       GuideView(state: state, icon: AppIconArt(side: GuideLayout.icon)) { _ in }
         .padding(Spacing.xxl)
         .background(
-          LinearGradient(colors: [Palette.card, Palette.fill], startPoint: .topLeading, endPoint: .bottomTrailing)
+          LinearGradient(colors: [Colors.card, Colors.fill], startPoint: .topLeading, endPoint: .bottomTrailing)
         )
     }
 

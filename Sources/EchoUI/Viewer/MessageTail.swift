@@ -78,7 +78,7 @@ struct MessageTail: View {
         .textSelection(.enabled)
     }
     .padding(ViewerLayout.codeBoxPadding)
-    .background(Palette.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(Colors.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
     .accessibilityElement(children: .combine)
     .padding(.top, ViewerLayout.codeGap)
   }
@@ -138,7 +138,7 @@ struct MessageTail: View {
         }
       }
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

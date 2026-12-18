@@ -5,9 +5,9 @@ import SwiftUI
 /// look, smaller, the hint with the zoom in words and the map with the part that shows outlined.
 public enum ZoomHintLook {
   /// Its ground, as the overlay chips'.
-  public static let ground = Palette.overlay
+  public static let ground = Colors.overlay
   /// Its words, and the map's lines.
-  public static let ink = Palette.overlayText
+  public static let ink = Colors.overlayText
   /// How much of the ink the map's outline takes.
   public static let line = 0.7
   /// How much of the ink the map's outline takes with Increase Contrast.

@@ -15,9 +15,9 @@ struct HomeStep: View {
     layout {
       Text(number, format: .number)
         .font(Typography.headline)
-        .foregroundStyle(Palette.acting)
+        .foregroundStyle(Colors.acting)
         .frame(width: IconLayout.icon * tileScale, height: IconLayout.icon * tileScale)
-        .background(Palette.accentSoft, in: Circle())
+        .background(Colors.accentSoft, in: Circle())
       Text(text)
         .font(look.name)
         .fixedSize(horizontal: false, vertical: true)
@@ -45,7 +45,7 @@ struct HomeStep: View {
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif

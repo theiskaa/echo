@@ -62,7 +62,7 @@ struct ThisMacRow: View {
       Button(thisMac.line) { send(.fixSharing) }
         .buttonStyle(.plain)
         .font(Typography.caption)
-        .foregroundStyle(Palette.waiting)
+        .foregroundStyle(Colors.waiting)
     } else {
       Text(thisMac.line)
         .font(Typography.caption)
@@ -88,7 +88,7 @@ struct ThisMacRow: View {
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
   }
 
   #Preview("Not shared, and watched only, dark") {
@@ -98,7 +98,7 @@ struct ThisMacRow: View {
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
     .preferredColorScheme(.dark)
   }
 #endif

@@ -40,6 +40,6 @@ extension KeyRowEditorRow where Trailing == EmptyView {
     }
     .padding()
     .frame(width: PreviewStates.phoneWidth)
-    .background(Palette.listCard)
+    .background(Colors.listCard)
   }
 #endif

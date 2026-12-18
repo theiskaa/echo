@@ -21,6 +21,6 @@ struct KeyRowMark: View {
       }
     }
     .padding()
-    .background(Palette.listCard)
+    .background(Colors.listCard)
   }
 #endif

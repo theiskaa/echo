@@ -18,7 +18,7 @@ struct CardFace: ViewModifier {
       }
       .overlay {
         shape
-          .strokeBorder(isOnStage ? Palette.cardStrokeOnStage : Palette.cardStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(isOnStage ? Colors.cardStrokeOnStage : Colors.cardStroke, lineWidth: ControlLayout.hairline)
           .opacity(edge)
           .allowsHitTesting(false)
       }
@@ -26,7 +26,7 @@ struct CardFace: ViewModifier {
 
   private var ground: some View {
     shape
-      .fill(isOnStage ? Palette.cardOnStage : Palette.card)
+      .fill(isOnStage ? Colors.cardOnStage : Colors.card)
       .animation(reduceMotion ? Motion.reduced : Motion.cardGround, value: isOnStage)
   }
 

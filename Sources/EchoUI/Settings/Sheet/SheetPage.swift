@@ -15,7 +15,7 @@ struct SheetPage<Content: View>: View {
       .padding(SettingsLayout.columnInset)
     }
     .scrollBounceBehavior(.basedOnSize)
-    .background(Palette.listGround)
+    .background(Colors.listGround)
     .sheetPageTitle(title)
   }
 }

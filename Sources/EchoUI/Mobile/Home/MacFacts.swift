@@ -38,7 +38,7 @@ struct MacFacts: View {
       MacFacts(facts: PreviewStates.macFacts(PreviewStates.macLinks.mac)) { _ in }
         .frame(width: MainLayout.pageWidth)
         .padding()
-        .background(Palette.listGround)
+        .background(Colors.listGround)
     }
   }
 #endif

@@ -26,7 +26,7 @@ struct SecondaryClickMark: View {
       var parting = Path()
       parting.move(to: CGPoint(x: body.midX, y: body.minY))
       parting.addLine(to: CGPoint(x: body.midX, y: buttons))
-      let ink = GraphicsContext.Shading.color(Palette.padPlaceInk)
+      let ink = GraphicsContext.Shading.color(Colors.padPlaceInk)
       context.stroke(shell, with: ink, lineWidth: line)
       context.fill(button, with: ink)
       context.stroke(parting, with: ink, lineWidth: line)
@@ -46,7 +46,7 @@ struct SecondaryClickMark: View {
           .frame(width: mark.width * 4, height: mark.height * 4)
       }
       .padding()
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

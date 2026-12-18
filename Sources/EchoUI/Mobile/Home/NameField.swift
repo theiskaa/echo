@@ -26,10 +26,10 @@ struct NameField: View {
     VStack(spacing: 0) {
       NameField(field: PreviewStates.nameField) { _ in }
         .padding(Spacing.xl)
-        .background(Palette.page)
+        .background(Colors.page)
       NameField(field: PreviewStates.nameFieldTyped) { _ in }
         .padding(Spacing.xl)
-        .background(Palette.page)
+        .background(Colors.page)
         .environment(\.colorScheme, .dark)
     }
     .frame(width: 460)

@@ -101,7 +101,7 @@ struct WatchingBar: View {
       Label(bar.take, systemImage: Self.takeSymbol)
       if shown, let keys = bar.keys {
         Text(keys)
-          .foregroundStyle(Palette.onAccent.opacity(WatchingBarLayout.keysInk))
+          .foregroundStyle(Colors.onAccent.opacity(WatchingBarLayout.keysInk))
       }
     }
   }

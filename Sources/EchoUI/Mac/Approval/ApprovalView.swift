@@ -52,7 +52,7 @@ public struct ApprovalView: View {
     .padding(.top, ApprovalLayout.iconGap)
     .padding(.bottom, Spacing.m)
     .frame(maxWidth: .infinity)
-    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
     .padding(.top, ApprovalLayout.codeGap)
     .padding(.bottom, Spacing.m)
     VStack(alignment: .leading, spacing: Spacing.s) {
@@ -76,7 +76,7 @@ public struct ApprovalView: View {
     .padding(.top, ApprovalLayout.codeGap)
     Text(state.countdown)
       .font(Typography.caption)
-      .foregroundStyle(state.urgent ? AnyShapeStyle(Palette.waiting) : AnyShapeStyle(.tertiary))
+      .foregroundStyle(state.urgent ? AnyShapeStyle(Colors.waiting) : AnyShapeStyle(.tertiary))
       .monospacedDigit()
       .contentTransition(countdownChange)
       // Each second rolls down, and the last ten turn orange as they begin.

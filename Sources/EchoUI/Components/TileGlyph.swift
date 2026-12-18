@@ -33,7 +33,7 @@ enum TileGlyph {
         .scaledToFit()
         .symbolVariant(.fill)
         .fontWeight(TileLayout.glyphWeight)
-        .foregroundStyle(Palette.onAccent)
+        .foregroundStyle(Colors.onAccent)
         .frame(width: box.width, height: box.height)
     )
     renderer.scale = TileLayout.inkScale

@@ -19,7 +19,7 @@ struct TrackpadSurface: View {
 
   var body: some View {
     shape
-      .fill(Palette.padSlab)
+      .fill(Colors.padSlab)
       .overlay {
         if !reduceTransparency, let grain = PadGrain.image(scheme, scale: displayScale) {
           shape
@@ -54,7 +54,7 @@ struct TrackpadSurface: View {
 
   // The hairline round the pad, stronger where Increase Contrast asks.
   private var edge: Color {
-    contrast == .increased ? Palette.padEdgeStrong : Palette.padEdge
+    contrast == .increased ? Colors.padEdgeStrong : Colors.padEdge
   }
 }
 
@@ -64,7 +64,7 @@ struct TrackpadSurface: View {
       TrackpadSurface(presses: 0)
         .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
         .padding()
-        .background(Palette.page)
+        .background(Colors.page)
     }
   }
 #endif

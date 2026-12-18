@@ -52,6 +52,6 @@ struct SettingsPageView: View {
       .padding(SettingsLayout.columnInset)
     }
     .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
   }
 #endif

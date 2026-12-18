@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// The Mac's Settings' pane, under the page and around the sidebar: white in light, as System Settings'.
   static let settingsPane = adaptive(light: .white, dark: PlatformColor(hex: 0x1C1C1C))
   /// A group of rows on that pane: the light grey of macOS's own grouped form, a step off the pane either way.

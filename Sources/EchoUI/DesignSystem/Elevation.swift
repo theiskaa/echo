@@ -14,10 +14,10 @@ enum Elevation {
 
   var color: Color {
     switch self {
-    case .selection: Palette.selectionShadow
-    case .raised: Palette.raisedShadow
-    case .card: Palette.cardShadow
-    case .floating: Palette.settingsSidebarShadow
+    case .selection: Colors.selectionShadow
+    case .raised: Colors.raisedShadow
+    case .card: Colors.cardShadow
+    case .floating: Colors.settingsSidebarShadow
     }
   }
 

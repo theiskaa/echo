@@ -6,10 +6,10 @@ extension View {
   ///
   /// - Returns: The view on its panel.
   func panelGround() -> some View {
-    background(Palette.panel, in: RoundedRectangle(cornerRadius: SettingsLayout.panelRadius, style: .continuous))
+    background(Colors.panel, in: RoundedRectangle(cornerRadius: SettingsLayout.panelRadius, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: SettingsLayout.panelRadius, style: .continuous)
-          .strokeBorder(Palette.panelStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Colors.panelStroke, lineWidth: ControlLayout.hairline)
       }
   }
 }

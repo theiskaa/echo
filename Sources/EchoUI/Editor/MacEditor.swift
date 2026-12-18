@@ -39,7 +39,7 @@ struct MacEditor: View {
         .scaledToFit()
         .fontWeight(.thin)
         // Not `.secondary`, which turns vibrant on glass and takes the colour of what is behind.
-        .foregroundStyle(Palette.device)
+        .foregroundStyle(Colors.device)
         .contentTransition(iconChange)
         .frame(width: EditorLayout.figure, height: EditorLayout.figure)
         .accessibilityHidden(true)
@@ -152,7 +152,7 @@ struct MacEditor: View {
       }
       .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

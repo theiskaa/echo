@@ -33,7 +33,7 @@ struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
       }
       .padding(MainLayout.sidebarInset)
       .frame(width: MainLayout.sidebarWidth)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

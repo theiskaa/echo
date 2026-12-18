@@ -41,10 +41,10 @@ struct SettingsSearchField: View {
     }
     .padding(.horizontal, SettingsLayout.searchInset)
     .frame(height: SettingsLayout.searchHeight)
-    .background(Palette.searchField, in: Capsule())
+    .background(Colors.searchField, in: Capsule())
     .overlay {
       Capsule()
-        .strokeBorder(Palette.focusRing, lineWidth: ControlLayout.focusRing)
+        .strokeBorder(Colors.focusRing, lineWidth: ControlLayout.focusRing)
         .padding(-ControlLayout.focusRing)
         .opacity(focused && appearsActive ? 1 : 0)
     }
@@ -64,7 +64,7 @@ struct SettingsSearchField: View {
       }
       .padding(Spacing.m)
       .frame(width: MainLayout.sidebarWidth)
-      .background(Palette.settingsSidebar)
+      .background(Colors.settingsSidebar)
     }
   }
 #endif

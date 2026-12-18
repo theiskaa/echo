@@ -13,14 +13,14 @@ struct GlyphButtonBody: View {
   var body: some View {
     configuration.label
       .font(.system(size: MainLayout.glyph))
-      .foregroundStyle(onStage ? Palette.glyphOnStage : Palette.glyph)
+      .foregroundStyle(onStage ? Colors.glyphOnStage : Colors.glyph)
       .frame(width: MainLayout.toggleSide, height: MainLayout.toggleSide)
       .background(fill, in: Circle())
       .overlay {
         if ringed {
           Circle()
             .strokeBorder(
-              onStage ? Palette.toggleStrokeOnStage : Palette.toggleStroke,
+              onStage ? Colors.toggleStrokeOnStage : Colors.toggleStroke,
               lineWidth: ControlLayout.hairline
             )
         }
@@ -34,10 +34,10 @@ struct GlyphButtonBody: View {
 
   private var fill: Color {
     if configuration.isPressed {
-      return onStage ? Palette.controlPressedOnStage : Palette.controlPressed
+      return onStage ? Colors.controlPressedOnStage : Colors.controlPressed
     }
     guard isLit else { return .clear }
-    return onStage ? Palette.glyphHoverOnStage : Palette.glyphHover
+    return onStage ? Colors.glyphHoverOnStage : Colors.glyphHover
   }
 
   private var isLit: Bool {
@@ -55,7 +55,7 @@ struct GlyphButtonBody: View {
       .buttonStyle(GlyphButtonStyle(ringed: true))
       .help(PreviewStates.sidebarHome.toggle.help(shown: true))
       .padding(Spacing.l)
-      .background(Palette.groundRecessed)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

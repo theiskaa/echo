@@ -20,7 +20,7 @@ struct MacPage<Above: View, Below: View>: View {
         device: page.symbol,
         badge: page.badge,
         figure: .page,
-        ground: Palette.page,
+        ground: Colors.page,
         faded: page.isDimmed
       )
       Text(page.name)
@@ -60,7 +60,7 @@ struct MacPage<Above: View, Below: View>: View {
         if let note = page.note {
           Text(note)
             .font(Typography.small)
-            .foregroundStyle(Palette.pageNote)
+            .foregroundStyle(Colors.pageNote)
         }
       }
       .modifier(ClearOfKeyboard())
@@ -106,7 +106,7 @@ extension MacPage where Above == EmptyView, Below == EmptyView {
         ForEach(PreviewStates.macPages, id: \.name) { page in
           MacPage(page: page) { _ in }
             .frame(width: 640, height: 400)
-            .background(Palette.card)
+            .background(Colors.card)
           Divider()
         }
       }
@@ -120,7 +120,7 @@ extension MacPage where Above == EmptyView, Below == EmptyView {
         ForEach(PreviewStates.macPages, id: \.name) { page in
           MacPage(page: page) { _ in }
             .frame(width: 640, height: 400)
-            .background(Palette.card)
+            .background(Colors.card)
           Divider()
         }
       }

@@ -51,14 +51,14 @@ struct CardHeader: View {
   #Preview("A Mac's page, connecting and on the stage") {
     VStack(spacing: 0) {
       CardHeader(header: PreviewStates.headerHome, leading: MainLayout.headerInset, hold: 0, onStage: false) { _ in }
-        .background(Palette.card)
+        .background(Colors.card)
       CardHeader(header: PreviewStates.headerConnecting, leading: MainLayout.headerInset, hold: 0, onStage: false) {
         _ in
       }
-      .background(Palette.card)
+      .background(Colors.card)
       CardHeader(header: PreviewStates.headerOnStage, leading: PreviewStates.headerBesideToggle, hold: 0, onStage: true)
       { _ in }
-      .background(Palette.cardOnStage)
+      .background(Colors.cardOnStage)
     }
     .frame(width: PreviewStates.cardWidth)
   }
@@ -71,7 +71,7 @@ struct CardHeader: View {
       }
     }
     .frame(width: PreviewStates.cardWidth)
-    .background(Palette.card)
+    .background(Colors.card)
     .preferredColorScheme(.dark)
   }
 #endif

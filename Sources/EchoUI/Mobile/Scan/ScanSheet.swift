@@ -61,10 +61,10 @@ struct ScanSheet<Camera: View>: View {
         .transition(rising)
       }
     }
-    .background(Palette.page)
+    .background(Colors.page)
     // Its words in colours of their own: the system's quiet styles are drawn vibrant on the sheet's glass and plain
     // once it is opaque.
-    .foregroundStyle(Palette.label, Palette.secondaryLabel, Palette.resting)
+    .foregroundStyle(Colors.label, Colors.secondaryLabel, Colors.resting)
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
     .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
     .presentationDetents(showsPage ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: detent)
@@ -267,18 +267,18 @@ struct ScanSheet<Camera: View>: View {
     VStack(spacing: Spacing.l) {
       Image(systemName: "checkmark")
         .font(.system(size: ScanLayout.tickIcon, weight: .semibold))
-        .foregroundStyle(Palette.live)
+        .foregroundStyle(Colors.live)
         .frame(width: ScanLayout.tick, height: ScanLayout.tick)
         .overlay {
           RoundedRectangle(cornerRadius: ScanLayout.tickCorner)
-            .strokeBorder(Palette.live, lineWidth: ScanLayout.tickRing)
+            .strokeBorder(Colors.live, lineWidth: ScanLayout.tickRing)
         }
         .accessibilityHidden(true)
       Text(scanned)
         .font(Typography.calloutTitle)
         .padding(.horizontal, Spacing.l)
         .frame(minHeight: ScanLayout.chip)
-        .background(Palette.fill, in: Capsule())
+        .background(Colors.fill, in: Capsule())
     }
   }
 }

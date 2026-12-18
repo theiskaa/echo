@@ -16,7 +16,7 @@ public struct AppIconTile: View {
   public var body: some View {
     AppIconArt(side: side * AppIconLayout.tileShare)
       .shadow(
-        color: Palette.shadow.opacity(AppIconLayout.shadowOpacity),
+        color: Colors.shadow.opacity(AppIconLayout.shadowOpacity),
         radius: side * AppIconLayout.shadowRadiusShare,
         y: side * AppIconLayout.shadowDropShare
       )

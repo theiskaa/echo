@@ -42,7 +42,7 @@ struct HomeLine: View {
         .frame(width: PreviewStates.phoneWidth, alignment: .leading)
       HomeLine(line: "Can't reach · opened Wednesday", status: "Can't reach")
         .frame(width: HomeLayout.row * 2, alignment: .leading)
-      HomeLine(line: "Sharing · this network", status: "Sharing", dot: Palette.live)
+      HomeLine(line: "Sharing · this network", status: "Sharing", dot: Colors.live)
         .frame(width: HomeLayout.row * 2, alignment: .leading)
     }
     .font(Typography.caption)

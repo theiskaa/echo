@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// The pointer Trackpad mode draws: black, as the Mac's own arrow.
   public static let cursorInk = Color.black
   /// The light edge round it, as round the Mac's own.

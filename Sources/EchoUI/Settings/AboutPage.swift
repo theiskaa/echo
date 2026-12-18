@@ -39,7 +39,7 @@ struct AboutPage: View {
       AboutPage(state: PreviewStates.settingsAbout) { _ in }
         .padding(SettingsLayout.columnInset)
         .frame(width: SettingsLayout.column)
-        .background(Palette.settingsPane)
+        .background(Colors.settingsPane)
     }
   }
 #endif

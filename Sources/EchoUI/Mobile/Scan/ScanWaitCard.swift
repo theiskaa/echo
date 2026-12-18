@@ -13,7 +13,7 @@ struct ScanWaitCard: View {
         device(wait.mac)
         HStack(spacing: Spacing.xs) {
           ForEach(0..<MainLayout.ringCount, id: \.self) { _ in
-            StateDot(color: Palette.resting, side: ScanLayout.dot)
+            StateDot(color: Colors.resting, side: ScanLayout.dot)
           }
         }
         device(wait.device)
@@ -44,7 +44,7 @@ struct ScanWaitCard: View {
     .multilineTextAlignment(.center)
     .padding(Spacing.xl)
     .frame(maxWidth: SheetLayout.column)
-    .background(Palette.listCard, in: RoundedRectangle(cornerRadius: ScanLayout.cardCorner))
+    .background(Colors.listCard, in: RoundedRectangle(cornerRadius: ScanLayout.cardCorner))
     .elevation(.raised)
     .padding(ScanLayout.cardInset)
   }
@@ -68,7 +68,7 @@ struct ScanWaitCard: View {
         ScanWaitCard(wait: PreviewStates.scanAllow) {}
       }
       .frame(width: PreviewStates.phoneWidth)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif

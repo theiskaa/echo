@@ -37,7 +37,7 @@ struct MessageWords: View {
       }
       .multilineTextAlignment(.center)
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

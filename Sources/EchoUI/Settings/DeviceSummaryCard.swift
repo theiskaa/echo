@@ -28,7 +28,7 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
           .font(look.summaryName)
         HStack(spacing: ControlLayout.dotGap) {
           if let isLive = summary.isLive {
-            StateDot(color: isLive ? Palette.live : Palette.resting)
+            StateDot(color: isLive ? Colors.live : Colors.resting)
           }
           Text(summary.status)
             .font(look.detail)
@@ -69,7 +69,7 @@ extension DeviceSummaryCard where Editor == EmptyModifier {
       }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif

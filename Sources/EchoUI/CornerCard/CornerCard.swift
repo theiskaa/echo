@@ -122,7 +122,7 @@ public struct CornerCard: View {
     switch state.mark {
     case .offered:
       Image(systemName: "arrow.down.circle.fill")
-        .foregroundStyle(Palette.acting)
+        .foregroundStyle(Colors.acting)
     case .going:
       if let progress = state.progress {
         ProgressRing(value: progress)
@@ -132,10 +132,10 @@ public struct CornerCard: View {
       }
     case .done:
       Image(systemName: "checkmark.circle.fill")
-        .foregroundStyle(Palette.live)
+        .foregroundStyle(Colors.live)
     case .problem:
       Image(systemName: "exclamationmark.triangle.fill")
-        .foregroundStyle(Palette.waiting)
+        .foregroundStyle(Colors.waiting)
     }
   }
 }

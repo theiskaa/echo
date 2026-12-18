@@ -59,8 +59,8 @@
       }
       let dark = stage.traitCollection.userInterfaceStyle == .dark
       let tint: UIColor = stage.tintColor
-      let ink = dragging ? tint : UIColor(dark ? Palette.contactInkDark : Palette.contactInkLight)
-      let strengths = dark ? Palette.contactDark : Palette.contactLight
+      let ink = dragging ? tint : UIColor(dark ? Colors.contactInkDark : Colors.contactInkLight)
+      let strengths = dark ? Colors.contactDark : Colors.contactLight
       front()
       CALayer.atOnce {
         room.frame = pad
@@ -71,7 +71,7 @@
           press.colors = strengths.map { ink.withAlphaComponent($0).cgColor } + [ink.withAlphaComponent(.zero).cgColor]
           press.position = here
           if !reduceMotion {
-            trail(finger, to: here, ink: ink.withAlphaComponent(dark ? Palette.trailDark : Palette.trailLight))
+            trail(finger, to: here, ink: ink.withAlphaComponent(dark ? Colors.trailDark : Colors.trailLight))
           }
         }
       }
@@ -92,17 +92,17 @@
       let shift = CGAffineTransform(translationX: -pad.minX, y: -pad.minY)
       let corner = CAShapeLayer()
       corner.path = places.cornerInside.applying(shift).cgPath
-      corner.fillColor = tint.withAlphaComponent(Palette.cornerFlash).cgColor
+      corner.fillColor = tint.withAlphaComponent(Colors.cornerFlash).cgColor
       let arc = CAShapeLayer()
       arc.path = places.arc.applying(shift).cgPath
       arc.fillColor = nil
-      arc.strokeColor = tint.withAlphaComponent(Palette.cornerFlashArc).cgColor
+      arc.strokeColor = tint.withAlphaComponent(Colors.cornerFlashArc).cgColor
       arc.lineWidth = TouchLayout.padLine
       let ring = CAShapeLayer()
       let radius = TouchLayout.cornerRing / 2
       ring.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
       ring.fillColor = nil
-      ring.strokeColor = tint.withAlphaComponent(Palette.cornerFlashArc).cgColor
+      ring.strokeColor = tint.withAlphaComponent(Colors.cornerFlashArc).cgColor
       ring.lineWidth = TouchLayout.cursorEdge
       ring.position = CGPoint(x: point.x - pad.minX, y: point.y - pad.minY)
       front()
@@ -144,8 +144,8 @@
       let ring = CAShapeLayer()
       let radius = TouchLayout.heldRing / 2
       ring.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
-      ring.fillColor = tint.withAlphaComponent(Palette.heldFill).cgColor
-      ring.strokeColor = tint.withAlphaComponent(Palette.cornerFlashArc).cgColor
+      ring.fillColor = tint.withAlphaComponent(Colors.heldFill).cgColor
+      ring.strokeColor = tint.withAlphaComponent(Colors.cornerFlashArc).cgColor
       ring.lineWidth = TouchLayout.cursorEdge
       front()
       CALayer.atOnce {

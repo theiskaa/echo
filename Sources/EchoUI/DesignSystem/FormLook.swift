@@ -27,16 +27,16 @@ enum FormLook {
   /// The group's ground.
   var ground: Color {
     switch self {
-    case .window: Palette.group
-    case .card: Palette.settingsGroup
-    case .page, .sheet: Palette.listCard
+    case .window: Colors.group
+    case .card: Colors.settingsGroup
+    case .page, .sheet: Colors.listCard
     }
   }
 
   /// The group's hairline edge: none in the Mac's Settings, whose groups are told apart by their grey alone.
   var edge: Color {
     switch self {
-    case .window, .page, .sheet: Palette.groupStroke
+    case .window, .page, .sheet: Colors.groupStroke
     case .card: .clear
     }
   }

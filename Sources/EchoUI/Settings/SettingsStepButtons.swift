@@ -14,10 +14,10 @@ struct SettingsStepButtons: View {
     .padding(.horizontal, Spacing.xxs)
     .background {
       Capsule()
-        .fill(Palette.stepFace)
+        .fill(Colors.stepFace)
         .overlay {
           Capsule()
-            .strokeBorder(Palette.toggleStroke, lineWidth: ControlLayout.hairline)
+            .strokeBorder(Colors.toggleStroke, lineWidth: ControlLayout.hairline)
         }
         .elevation(.selection)
     }
@@ -46,7 +46,7 @@ struct SettingsStepButtons: View {
         SettingsStepButtons(state: PreviewStates.settings(.picture).steps) { _ in }
       }
       .padding(Spacing.l)
-      .background(Palette.settingsPane)
+      .background(Colors.settingsPane)
     }
   }
 #endif

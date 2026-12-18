@@ -39,7 +39,7 @@ struct KeyRowEditorPage: View {
     }
     // Always ready to move and remove, in iOS's grouped look on the page's ground, as Settings' pages stand on it.
     .scrollContentBackground(.hidden)
-    .background(Palette.listGround)
+    .background(Colors.listGround)
     #if os(iOS)
       .listStyle(.insetGrouped)
       .environment(\.editMode, .constant(.active))

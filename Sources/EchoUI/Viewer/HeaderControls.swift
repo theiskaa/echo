@@ -140,7 +140,7 @@ struct HeaderControls<Lead: View, More: View>: View {
       Image(systemName: symbol)
         .font(.system(size: ViewerLayout.icon))
         .frame(width: ControlLayout.segment, height: ControlLayout.segment)
-        .background(selected ? Palette.segment : .clear, in: Circle())
+        .background(selected ? Colors.segment : .clear, in: Circle())
         .contentShape(ControlTouch.circle)
         // Lit as the stats card fades in, and let go as it fades out.
         .animation(Motion.strong(Motion.crossFade), value: selected)
@@ -180,7 +180,7 @@ extension HeaderControls where Lead == EmptyView, More == EmptyView {
   #Preview("Controlling, on the dark card") {
     HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
       .padding()
-      .background(Palette.cardOnStage)
+      .background(Colors.cardOnStage)
       .environment(\.colorScheme, .dark)
   }
 

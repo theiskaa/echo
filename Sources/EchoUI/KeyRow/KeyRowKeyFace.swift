@@ -134,7 +134,7 @@ struct KeyRowKeyFace: View {
         // Quiet by its ink: on the row's glass the face's own opacity doesn't show.
         .foregroundStyle(quietInk)
       Capsule()
-        .fill(Palette.onAccent)
+        .fill(Colors.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
         .offset(y: ink.height / 2 + KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height / 2 - lift)
         .opacity(locked ? 1 : 0)

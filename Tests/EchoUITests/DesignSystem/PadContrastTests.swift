@@ -15,8 +15,8 @@ struct PadContrastTests {
   @Test("the pad stands a half step lighter than iOS's page, in light and in dark")
   func padIsAHalfStep() {
     for scheme in [ColorScheme.light, .dark] {
-      let page = luminance(Palette.groundRecessed, in: scheme)
-      let pad = luminance(Palette.padSlab, in: scheme)
+      let page = luminance(Colors.groundRecessed, in: scheme)
+      let pad = luminance(Colors.padSlab, in: scheme)
       #expect(pad > page)
       #expect(Self.half.contains(contrast(pad, page)))
     }
@@ -25,8 +25,8 @@ struct PadContrastTests {
   @Test("the words on the pad stand at least 4.5 to 1 against it, in light and dark")
   func wordsReadOnThePad() {
     for scheme in [ColorScheme.light, .dark] {
-      for ink in [Palette.padInk, Palette.padInkSoft, Palette.padLink] {
-        #expect(contrast(luminance(ink, in: scheme), luminance(Palette.padSlab, in: scheme)) >= Self.words)
+      for ink in [Colors.padInk, Colors.padInkSoft, Colors.padLink] {
+        #expect(contrast(luminance(ink, in: scheme), luminance(Colors.padSlab, in: scheme)) >= Self.words)
       }
     }
   }

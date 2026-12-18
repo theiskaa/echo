@@ -16,7 +16,7 @@ struct AllKeysList: View {
           Section(section.title) {
             ForEach(section.keys, id: \.key) { cap in
               key(cap)
-                .listRowBackground(Palette.group)
+                .listRowBackground(Colors.group)
             }
           }
         }
@@ -27,7 +27,7 @@ struct AllKeysList: View {
           } label: {
             Label(state.customize, systemImage: KeyRowSymbols.customize)
           }
-          .listRowBackground(Palette.group)
+          .listRowBackground(Colors.group)
         }
       }
       .navigationTitle(state.title)
@@ -50,14 +50,14 @@ struct AllKeysList: View {
     return layout {
       Text(cap.name)
         .font(Typography.body)
-        .foregroundStyle(Palette.label)
+        .foregroundStyle(Colors.label)
       if !stacked {
         Spacer(minLength: Spacing.s)
       }
       if let keys = cap.keys {
         Text(keys)
           .font(Typography.body)
-          .foregroundStyle(Palette.secondaryLabel)
+          .foregroundStyle(Colors.secondaryLabel)
           .accessibilityHidden(true)
       }
     }

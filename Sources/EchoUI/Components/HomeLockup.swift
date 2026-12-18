@@ -22,7 +22,7 @@ struct HomeLockup: View {
         .lineLimit(1)
     }
     // A colour, not the hierarchy's style, in which the bar over the iPad's list drew nothing of a canvas.
-    .foregroundStyle(Palette.label)
+    .foregroundStyle(Colors.label)
     // The bar lays an item as narrow as it can be, which would cut the name.
     .fixedSize()
     .accessibilityElement(children: .ignore)

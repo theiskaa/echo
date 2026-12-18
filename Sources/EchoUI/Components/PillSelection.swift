@@ -7,10 +7,10 @@ struct PillSelection<Outline: InsettableShape>: View {
 
   var body: some View {
     outline
-      .fill(Palette.selection)
+      .fill(Colors.selection)
       .overlay {
         outline
-          .strokeBorder(Palette.selectionStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Colors.selectionStroke, lineWidth: ControlLayout.hairline)
       }
       .elevation(.selection)
   }
@@ -29,7 +29,7 @@ extension PillSelection where Outline == Capsule {
       PillSelection()
         .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
         .padding(Spacing.l)
-        .background(Palette.groundRecessed)
+        .background(Colors.groundRecessed)
     }
   }
 #endif

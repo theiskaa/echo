@@ -11,7 +11,7 @@ extension View {
     if ViewerLayout.controlsOnGlass {
       glassEffect(.regular.interactive(), in: shape)
     } else {
-      background(Palette.fill, in: shape)
+      background(Colors.fill, in: shape)
     }
   }
 }

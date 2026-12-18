@@ -39,7 +39,7 @@ struct SliderRow: View {
       }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

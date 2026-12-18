@@ -54,13 +54,13 @@ struct ArrowJoystick: View {
           .opacity(way.arrow == lit ? 1 : 0)
       }
       Circle()
-        .fill(Palette.joystickDot)
+        .fill(Colors.joystickDot)
         .overlay {
           Circle()
             .strokeBorder(Color.accentColor.opacity(JoystickLook.dotRingInk), lineWidth: drawnLook.dotRing * side)
             .opacity(lit == nil ? 0 : 1)
         }
-        .shadow(color: Palette.shadow.opacity(JoystickLook.dotShadowInk), radius: drawnLook.dotShadow * side)
+        .shadow(color: Colors.shadow.opacity(JoystickLook.dotShadowInk), radius: drawnLook.dotShadow * side)
         .frame(width: drawnLook.dot * side, height: drawnLook.dot * side)
         .offset(dot(side: side))
         .animation(knob == nil ? Motion.knobReturn : Motion.knobFollow, value: knob)

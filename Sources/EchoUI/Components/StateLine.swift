@@ -36,13 +36,13 @@ struct StateLine: View {
   #Preview("With a dot and without, light and dark") {
     LightAndDark {
       VStack(alignment: .leading, spacing: Spacing.s) {
-        StateLine(detail: PreviewStates.sidebarMacs[0].detail, dot: Palette.live)
+        StateLine(detail: PreviewStates.sidebarMacs[0].detail, dot: Colors.live)
         StateLine(detail: PreviewStates.sidebarMacs[2].detail, dot: nil)
       }
       .font(Typography.caption)
       .foregroundStyle(.secondary)
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
     }
   }
 #endif

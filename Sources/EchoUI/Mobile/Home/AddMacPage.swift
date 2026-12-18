@@ -223,7 +223,7 @@ struct AddMacPage: View {
             AddMacPage(page: sample.state) { _ in }
           }
           .frame(width: SheetLayout.column, height: SheetLayout.column)
-          .background(Palette.listGround)
+          .background(Colors.listGround)
           Divider()
         }
       }
@@ -238,7 +238,7 @@ struct AddMacPage: View {
           AddMacPage(page: sample.state) { _ in }
         }
         .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
-        .background(Palette.listGround)
+        .background(Colors.listGround)
       }
     }
   }
@@ -248,7 +248,7 @@ struct AddMacPage: View {
       AddMacPage(page: PreviewStates.addMacFound) { _ in }
     }
     .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
-    .background(Palette.listGround)
+    .background(Colors.listGround)
     .preferredColorScheme(.dark)
   }
 #endif

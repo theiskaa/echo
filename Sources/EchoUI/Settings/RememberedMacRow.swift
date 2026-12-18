@@ -38,7 +38,7 @@ struct RememberedMacRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
   }
 
   #Preview("Let hear, dark") {
@@ -49,7 +49,7 @@ struct RememberedMacRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
     .preferredColorScheme(.dark)
   }
 #endif

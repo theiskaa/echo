@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension Palette {
+extension Colors {
   /// Settings' section icons, each from its top colour to its foot colour, the hue moving a little as it darkens, the
   /// same in light and dark. Grey for Sharing, the device's own settings.
   static let tileSharingTop = Color(hex: 0xA9B0B9)

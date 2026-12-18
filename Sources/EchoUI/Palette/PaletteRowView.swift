@@ -41,7 +41,7 @@ struct PaletteRowView: View {
       .background {
         if lit {
           RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(Palette.paletteTint)
+            .fill(Colors.paletteTint)
         }
       }
       .contentShape(Rectangle())
@@ -57,7 +57,7 @@ struct PaletteRowView: View {
   private var name: some View {
     PaletteRowTitle(title: row.title, matched: row.matched)
       .font(Typography.body)
-      .foregroundStyle(row.runs ? Palette.label : Palette.secondaryLabel)
+      .foregroundStyle(row.runs ? Colors.label : Colors.secondaryLabel)
       .fixedSize(horizontal: false, vertical: true)
   }
 
@@ -65,13 +65,13 @@ struct PaletteRowView: View {
     if saysWhy, let reason = row.reason {
       Text(reason)
         .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryLabel)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
     } else if let keys = row.keys {
       Text(keys)
         .font(Typography.small)
         .monospacedDigit()
-        .foregroundStyle(Palette.tertiaryLabel)
+        .foregroundStyle(Colors.tertiaryLabel)
     }
   }
 
@@ -79,7 +79,7 @@ struct PaletteRowView: View {
     if lit {
       return .accentColor
     }
-    return row.runs ? Palette.secondaryLabel : Palette.tertiaryLabel
+    return row.runs ? Colors.secondaryLabel : Colors.tertiaryLabel
   }
 }
 

@@ -45,7 +45,7 @@ struct HomeMacPage: View {
         HomeMacPage(shown: PreviewStates.mobileOfflinePage) { _ in }
       }
       .padding()
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif

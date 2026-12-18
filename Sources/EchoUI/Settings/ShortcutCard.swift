@@ -64,6 +64,6 @@ extension ShortcutCard where Recorder == EmptyView {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.settingsPane)
+    .background(Colors.settingsPane)
   }
 #endif

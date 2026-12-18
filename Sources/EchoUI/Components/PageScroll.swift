@@ -46,19 +46,19 @@ struct PageScroll<Page: View>: View {
         MacPage(page: PreviewStates.macPages[0]) { _ in }
       }
       .frame(width: 480, height: 480)
-      .background(Palette.page)
+      .background(Colors.page)
       Divider()
       PageScroll {
         MacPage(page: PreviewStates.macPages[0]) { _ in }
       }
       .frame(width: 480, height: 240)
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 
   #Preview("A message taller than its room, dark") {
     PageScroll {
-      ViewerMessageView(message: PreviewStates.lostPairing, ground: Palette.page) { _ in }
+      ViewerMessageView(message: PreviewStates.lostPairing, ground: Colors.page) { _ in }
     }
     .frame(width: 320, height: 200)
     .preferredColorScheme(.dark)

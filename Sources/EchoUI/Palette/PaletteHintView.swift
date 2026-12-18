@@ -13,7 +13,7 @@ struct PaletteHintView: View {
         .frame(minWidth: ControlLayout.keyCap, minHeight: ControlLayout.keyCap)
         .overlay {
           RoundedRectangle(cornerRadius: ControlLayout.keyCapRadius, style: .continuous)
-            .strokeBorder(Palette.paletteKeyRim)
+            .strokeBorder(Colors.paletteKeyRim)
         }
     }
     .accessibilityElement(children: .combine)

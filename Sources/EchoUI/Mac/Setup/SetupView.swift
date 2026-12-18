@@ -48,7 +48,7 @@ public struct SetupView: View {
       footer
     }
     .frame(width: SettingsLayout.setupWidth)
-    .background(Palette.window)
+    .background(Colors.window)
     .topOfWindow()
   }
 
@@ -107,7 +107,7 @@ public struct SetupView: View {
     VStack(spacing: 0) {
       Divider()
       HStack(spacing: Spacing.s) {
-        StateDot(color: state.isReady ? Palette.live : Palette.waiting, side: ControlLayout.statusDot)
+        StateDot(color: state.isReady ? Colors.live : Colors.waiting, side: ControlLayout.statusDot)
         Text(state.status)
           .font(Typography.small)
           .foregroundStyle(.secondary)

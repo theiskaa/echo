@@ -24,7 +24,7 @@ struct PadPlacesView: View {
   private func corner(_ places: PadPlaces) -> some View {
     ZStack(alignment: .topLeading) {
       places.arc
-        .stroke(contrast == .increased ? Palette.padPlaceStrong : Palette.padArc, lineWidth: TouchLayout.padLine)
+        .stroke(contrast == .increased ? Colors.padPlaceStrong : Colors.padArc, lineWidth: TouchLayout.padLine)
       if !state.cornerUsed {
         SecondaryClickMark()
           .frame(width: places.cornerMark.width, height: places.cornerMark.height)
@@ -44,7 +44,7 @@ struct PadPlacesView: View {
         }
       }
       .padding()
-      .background(Palette.page)
+      .background(Colors.page)
     }
   }
 #endif

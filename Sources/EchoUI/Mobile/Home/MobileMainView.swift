@@ -166,7 +166,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // With the editor's role the system's bar keeps its title at the leading side, in any room.
     .toolbarRole(.editor)
     #if os(iOS)
-      .toolbarBackground(Palette.page, for: .navigationBar)
+      .toolbarBackground(Colors.page, for: .navigationBar)
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
       // Beside a picture at the page's whole height the rail holds what the bar would.
       .toolbarVisibility(stand == nil ? .automatic : .hidden, for: .navigationBar)
@@ -294,7 +294,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // to how it ended, and Try Again, change what it says in place (``VisitNotePage``).
   @ViewBuilder private var stage: some View {
     if let note = state.stage.note {
-      VisitNotePage(note: note, ground: Palette.page) { send(.main(.viewer($0))) }
+      VisitNotePage(note: note, ground: Colors.page) { send(.main(.viewer($0))) }
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     }
     switch state.stage {
@@ -386,7 +386,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
   private var ground: Color {
-    state.stage.isListPage ? Palette.listGround : Palette.page
+    state.stage.isListPage ? Colors.listGround : Colors.page
   }
 
   // The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more; beside

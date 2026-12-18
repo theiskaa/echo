@@ -13,11 +13,11 @@ struct DragWell<Icon: View>: View {
         .frame(maxWidth: .infinity, minHeight: GuideLayout.well, maxHeight: GuideLayout.well)
         .background(
           RoundedRectangle(cornerRadius: Radius.group, style: .continuous)
-            .fill(Palette.fillSoft)
+            .fill(Colors.fillSoft)
         )
         .overlay(
           RoundedRectangle(cornerRadius: Radius.group, style: .continuous)
-            .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
+            .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)
         )
       Text(caption)
         .font(Typography.caption)
@@ -37,7 +37,7 @@ struct DragWell<Icon: View>: View {
     DragWell(icon: AppIconArt(side: GuideLayout.icon), caption: PreviewStates.guideAccessibility.wellCaption ?? "")
       .padding()
       .frame(width: GuideLayout.width)
-      .background(Palette.window)
+      .background(Colors.window)
       .preferredColorScheme(.dark)
   }
 #endif

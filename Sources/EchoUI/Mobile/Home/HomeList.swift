@@ -111,7 +111,7 @@ struct HomeList<Live: View>: View {
     }
     .background {
       if oneColumn {
-        Palette.listGround
+        Colors.listGround
           .ignoresSafeArea()
       }
     }
@@ -292,7 +292,7 @@ struct HomeList<Live: View>: View {
         .transition(.opacity)
       }
     }
-    .background(oneColumn ? Palette.listCard : .clear, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(oneColumn ? Colors.listCard : .clear, in: RoundedRectangle(cornerRadius: Radius.group))
     .clipShape(RoundedRectangle(cornerRadius: oneColumn ? Radius.group : 0))
   }
 

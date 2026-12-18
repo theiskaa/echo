@@ -28,7 +28,7 @@ public struct StatsView: View {
     .padding(.horizontal, Spacing.m)
     .padding(.vertical, ViewerLayout.statsPadding)
     .frame(maxWidth: ViewerLayout.statsWidth * CGFloat(columns))
-    .background(Palette.overlay, in: .rect(cornerRadius: Radius.stats))
+    .background(Colors.overlay, in: .rect(cornerRadius: Radius.stats))
   }
 
   private func column(_ lines: [StatsLine]) -> some View {
@@ -57,12 +57,12 @@ public struct StatsView: View {
 
   private func label(_ line: StatsLine) -> some View {
     Text(line.label)
-      .foregroundStyle(Palette.overlayText.opacity(ViewerLayout.statsLabel))
+      .foregroundStyle(Colors.overlayText.opacity(ViewerLayout.statsLabel))
   }
 
   private func value(_ line: StatsLine) -> some View {
     Text(line.value)
-      .foregroundStyle(Palette.overlayText)
+      .foregroundStyle(Colors.overlayText)
   }
 }
 

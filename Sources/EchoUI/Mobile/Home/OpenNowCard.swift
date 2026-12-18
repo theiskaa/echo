@@ -40,7 +40,7 @@ struct OpenNowCard<Live: View>: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .buttonStyle(PillRowStyle(outline: outline))
-    .background(Palette.listCard, in: outline)
+    .background(Colors.listCard, in: outline)
     // Where the visit stands changes in place, as watching giving way to reconnecting.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
     .onGeometryChange(for: CGFloat.self) { proxy in
@@ -58,7 +58,7 @@ struct OpenNowCard<Live: View>: View {
       .font(.system(size: HomeLayout.pictureIcon))
       .foregroundStyle(.secondary)
       .frame(width: size.width, height: size.height)
-      .background(Palette.fill, in: screen)
+      .background(Colors.fill, in: screen)
       .overlay {
         live
           .clipShape(screen)
@@ -99,7 +99,7 @@ struct OpenNowCard<Live: View>: View {
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth)
-      .background(Palette.listGround)
+      .background(Colors.listGround)
     }
   }
 #endif
