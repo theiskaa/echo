@@ -298,17 +298,20 @@ public actor Fetches {
   private func finish(_ wanted: FetchWanted, _ ended: FetchReport.Stage, resumed: Bool, linkEnded: Bool) {
     Log.files.notice("A fetch ended: \(ended.logged, privacy: .public)")
     let sessionEnding = Task.isCancelled || linkEnded
-    let ((dropped, superseded, cancelled, asks), ask) = queue.withLock {
-      ($0.finished(ended, resumed: resumed, sessionEnding: sessionEnding), $0.ask)
+    let ((dropped, superseded, cancelled, asks), ask, settled) = queue.withLock {
+      ($0.finished(ended, resumed: resumed, sessionEnding: sessionEnding), $0.ask, $0.isSettled)
     }
     dropped?.store.discard()
     if !ended.isPlaced {
       wanted.failDelivery()
     }
-    // One a newer copy took the place of ends unseen: the newer one's card follows at once.
+    // One a newer copy took the place of ends unseen: the newer one's card follows at once, and where nothing follows,
+    // as text copied after took the place of the newer one, its own card goes.
     if !superseded {
       let shown: FetchReport.Stage = cancelled ? .ended(.failed(.cancelled)) : dropped == nil ? ended : .ended(.dropped)
       report(wanted.report(shown))
+    } else if asks == nil, settled {
+      report(nil)
     }
     if let asks {
       report(FetchReport(asks, stage: .asking, ask: ask))

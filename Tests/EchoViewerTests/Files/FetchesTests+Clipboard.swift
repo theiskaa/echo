@@ -136,4 +136,32 @@ extension FetchesTests {
     #expect(ends == [.landed(FileLanding(outcome: .onClipboard, name: "Picture.png"))])
   }
 
+  @Test("a picture stopped by files that wait for Bring, whose ask text copied after took away, leaves no card behind")
+  func stoppedPictureLeavesNoCard() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing(alone: .picture)
+    let reports = Told<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
+    fetches.letGo(since: 5)
+    fetches.offer(try Self.picture(1, Self.first), from: session, writes: true)
+    let slow = try #require(await streams.next())
+    _ = try await slow.next()
+    try await slow.send(
+      .offer(try #require(FileOffer(purpose: .pastedPicture, items: 1, bytes: 9, name: "Picture.png")))
+    )
+    #expect(try await slow.next() == .accept)
+    let files = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))
+    fetches.offer(files, from: session, writes: true, holding: 5)
+    while try await slow.next() != nil {}
+    fetches.textCopied()
+    await slow.end()
+    await fetches.settled()
+    #expect(reports.last == .some(nil))
+  }
 }
