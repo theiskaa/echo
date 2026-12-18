@@ -45,7 +45,8 @@
           return true
         },
         hide: { _ in true },
-        stop: { self.stop() }
+        stop: { self.stop() },
+        snapshot: { self.snapshot() }
       )
     }
 
@@ -56,6 +57,28 @@
       source.setEventHandler { [weak self] in self?.tick() }
       timer.withLock { $0 = source }
       source.resume()
+    }
+
+    // The whole picture of the part asked for, drawn now.
+    private func snapshot() -> CVPixelBuffer? {
+      let shape = shape.withLock { $0 }
+      let picture = scene.tick(
+        into: {
+          var buffer: CVPixelBuffer?
+          guard let pool = shape.pool else {
+            return nil
+          }
+          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+          return buffer
+        },
+        origin: shape.origin,
+        whole: true,
+        at: HostTime.now()
+      )
+      if let picture {
+        Self.mark(picture.0, origin: shape.origin)
+      }
+      return picture?.0
     }
 
     private func stop() {
@@ -88,6 +111,7 @@
       else {
         return
       }
+      Self.mark(picture, origin: shape.origin)
       let changed = ChangedArea(rects, width: shape.width, height: shape.height)
       let box = Captured(picture: picture, at: now, changed: changed)
       let deliver = deliver
@@ -96,18 +120,27 @@
       }
     }
 
+    private static let originKey = "dev.theiskaa.echo.bench.origin"
+
+    /// Notes on a picture the top left of the part of the screen it was drawn of.
+    static func mark(_ picture: CVPixelBuffer, origin: CGPoint) {
+      CVBufferSetAttachment(picture, originKey as CFString, origin.dictionaryRepresentation, .shouldNotPropagate)
+    }
+
+    /// The top left of the part of the screen a picture was drawn of, as noted on it.
+    static func origin(of picture: CVPixelBuffer) -> CGPoint? {
+      guard let value = CVBufferCopyAttachment(picture, originKey as CFString, nil) as? NSDictionary else {
+        return nil
+      }
+      return CGPoint(dictionaryRepresentation: value)
+    }
+
     private static func pixels(_ value: Double) -> Double {
       value.rounded()
     }
 
     // The size and part a stream captures: a part is drawn at the screen's own scale, so its pixels are the screen's.
     private static func shape(_ size: StreamSize, _ region: Region?, scene: BenchScene) -> Shape {
-      let origin = region.map {
-        CGPoint(
-          x: Self.pixels(Double($0.x) / 65_535.0 * Double(scene.width)),
-          y: Self.pixels(Double($0.y) / 65_535.0 * Double(scene.height))
-        )
-      }
       let attributes: [String: Any] = [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
         kCVPixelBufferWidthKey as String: size.width,
@@ -116,7 +149,19 @@
       ]
       var pool: CVPixelBufferPool?
       CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
-      return Shape(width: size.width, height: size.height, origin: origin ?? .zero, pool: pool)
+      let origin = origin(of: region, width: scene.width, height: scene.height)
+      return Shape(width: size.width, height: size.height, origin: origin, pool: pool)
+    }
+
+    /// The top left of a part of a screen of this size, in pixels: the part is drawn at the screen's own scale.
+    static func origin(of region: Region?, width: Int, height: Int) -> CGPoint {
+      guard let region else {
+        return .zero
+      }
+      return CGPoint(
+        x: pixels(Double(region.x) / 65_535.0 * Double(width)),
+        y: pixels(Double(region.y) / 65_535.0 * Double(height))
+      )
     }
   }
 #endif

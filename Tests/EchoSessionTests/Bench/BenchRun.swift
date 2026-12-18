@@ -181,7 +181,8 @@
         }
         let width = UInt32(Double(region.width) / 65_535 * Double(Self.size.width))
         let height = UInt32(Double(region.height) / 65_535 * Double(Self.size.height))
-        ledger.asked(at: HostTime.now())
+        let origin = BenchCapture.origin(of: region, width: Self.size.width, height: Self.size.height)
+        ledger.asked(at: HostTime.now(), origin: origin)
         viewer.resize(Viewport(display: 1, width: width & ~1, height: height & ~1, region: region))
       }
     }
@@ -233,20 +234,25 @@
         open: { plan, queue, deliver, _ in
           BenchCapture(plan, scene: scene, queue: queue, deliver: deliver).stream
         },
-        converter: live.converter,
+        converter: { size in
+          guard let convert = live.converter(size) else {
+            return nil
+          }
+          return { picture in
+            let converted = convert(picture)
+            if let converted, let origin = BenchCapture.origin(of: picture) {
+              BenchCapture.mark(converted, origin: origin)
+            }
+            return converted
+          }
+        },
         encoder: { size in
           guard let encode = live.encoder(size) else {
             return nil
           }
+          ledger.madeEncoder()
           return { picture, request, done in
-            ledger.encoding(
-              generation: request.generation,
-              id: request.id,
-              capturedAt: request.capturedAt,
-              qp: request.qp,
-              key: request.key,
-              sharpening: request.sharpening
-            )
+            ledger.encoding(request, of: BenchCapture.origin(of: picture))
             encode(picture, request) { frame in
               if let frame {
                 ledger.encoded(generation: frame.generation, id: frame.id, at: frame.encodedAt, bytes: frame.bytes)
