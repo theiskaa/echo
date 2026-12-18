@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// What the command palette is drawn from: the device it is on, the open visit, the window's own items, the keys, the
 /// actions run lately, what was typed and the row the person chose.

@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// The command palette from the open visit and the window: the actions run lately, then Files, This visit and Echo,

@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// Everything the chrome around and over a visit's picture is drawn from: the two Macs, where the visit has got to,
 /// what the person chose, which waits have lasted, and what the device adds.

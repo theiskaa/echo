@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
 /// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while
@@ -46,15 +46,17 @@ package enum ZoomMap {
     zoomed && typing && clicked
   }
 
-  /// The map's size: the display's shape, as large as fits ``ZoomHintLook/map``.
+  /// The map's size: the display's shape, as large as fits ``PictureLook/map``.
   ///
-  /// - Parameter display: The display's size.
+  /// - Parameters:
+  ///   - display: The display's size.
+  ///   - look: The sizes over the picture, which give the map's room.
   /// - Returns: The map's size; none for a display of no size.
-  package static func size(_ display: CGSize) -> CGSize {
+  package static func size(_ display: CGSize, look: PictureLook) -> CGSize {
     guard display.width > 0, display.height > 0 else {
       return .zero
     }
-    let room = ZoomHintLook.map
+    let room = look.map
     let scale = min(room.width / display.width, room.height / display.height)
     return CGSize(width: display.width * scale, height: display.height * scale)
   }
@@ -108,16 +110,18 @@ package enum ZoomMap {
   /// Where the speaker stands over the picture, with the room the map keeps clear around it: in the top trailing
   /// corner of the picture's card, counted from its top left.
   ///
-  /// - Parameter card: The picture's card, from the top left.
+  /// - Parameters:
+  ///   - card: The picture's card, from the top left.
+  ///   - look: The sizes over the picture, which give the speaker's and the room round it.
   /// - Returns: The room.
-  package static func speakerRoom(in card: CGRect) -> CGRect {
+  package static func speakerRoom(in card: CGRect, look: PictureLook) -> CGRect {
     CGRect(
-      x: card.maxX - ViewerLayout.soundInset - ViewerLayout.soundButton,
-      y: card.minY + ViewerLayout.soundInset,
-      width: ViewerLayout.soundButton,
-      height: ViewerLayout.soundButton
+      x: card.maxX - look.soundInset - look.soundButton,
+      y: card.minY + look.soundInset,
+      width: look.soundButton,
+      height: look.soundButton
     )
-    .insetBy(dx: -ZoomHintLook.mapInset, dy: -ZoomHintLook.mapInset)
+    .insetBy(dx: -look.mapInset, dy: -look.mapInset)
   }
 
   /// Where the map's top trailing corner stands so it never lies under the speaker: where it is, unless what it reaches

@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// What the View menu shows of the open visit: which items apply now, and which are on.
 package struct ViewerMenuState: Equatable {

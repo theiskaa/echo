@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// A Mac's page, as every front end shows it beside its row.
 package enum MacPagePresenter {

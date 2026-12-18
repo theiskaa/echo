@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The open visit as the command palette lists its rows: the Mac's name, where the visit stands, what the View menu
 /// says of the picture, the Mac's displays and the way out.

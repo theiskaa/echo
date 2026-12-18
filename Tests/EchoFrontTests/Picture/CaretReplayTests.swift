@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoModel
 import Testing
 
 @testable import EchoFront
@@ -19,11 +20,6 @@ struct CaretReplayTests {
     }
   }
 
-  @Test("the caret comes 16 points clear of a floating keyboard")
-  func clearance() {
-    #expect(CaretMove.clearance == 16)
-  }
-
   @Test("a caret kept in sight moves what shows to the same places")
   func caretMoves() {
     var taken: [Double] = []
@@ -39,7 +35,7 @@ struct CaretReplayTests {
     ]
     for caret in carets {
       for floating in [nil, CGRect(x: 0, y: 100, width: 600, height: 200)] {
-        if let moved = CaretMove.shown(keeping: caret, in: shown, picture: picture, clearOf: floating) {
+        if let moved = CaretMove.shown(keeping: caret, in: shown, picture: picture, clearOf: floating, look: .sample) {
           taken += [rounded(moved.x), rounded(moved.y)]
         } else {
           taken.append(-1)

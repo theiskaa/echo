@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// Where a zoom stands as the window's controls and the View menu say it: Fit, 100%, or between, where neither of the
 /// two shows chosen, and whether Zoom In and Zoom Out go anywhere from it: out from any zoom past Fit, in up to the

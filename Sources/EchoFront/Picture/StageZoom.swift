@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 import Foundation
 
 /// How large the picture shows on the stage: at Fit, or zoomed to any size from Fit to the most, in screen points for

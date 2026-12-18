@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 extension VisitShown {
   /// The control shortcut takes control, said at the picture's foot as a visit's picture first arrives, when the Mac

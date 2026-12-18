@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The actions run lately from the command palette, as this device keeps them: the latest first, at most ``most``,
 /// each once. A display's row and Disconnect are never kept: a display is one Mac's own, and Return on a palette

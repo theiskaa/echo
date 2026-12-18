@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The system symbols of the command palette's rows that no other control shows.
 package enum PaletteSymbols {

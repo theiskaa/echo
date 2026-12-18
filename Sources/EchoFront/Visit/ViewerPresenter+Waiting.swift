@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// What a visit says while it waits on the other Mac: connecting, comparing the code, waiting for Allow there, and
 /// Echo reopening there.

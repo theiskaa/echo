@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 
 /// The form for a shortcut of the person's own as it shows: new or edited, its name, the four modifiers in macOS's

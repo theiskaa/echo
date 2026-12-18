@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The Mac's commands the panel over the keys row can show while ⌘ is held, as the person's row keeps them. Pure.
 package enum KeyRowCommands {

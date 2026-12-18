@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// A Mac's row in a list of the person's Macs, as every front end lists it.
 package enum MacRowPresenter {

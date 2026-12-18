@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// The words of the editor of a Mac's name and icon, and of the pencil and the button that open it.

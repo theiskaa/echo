@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 extension Chosen {
   /// The row chosen: the person's choice while it is still listed, wherever a look found it, else the first Mac,

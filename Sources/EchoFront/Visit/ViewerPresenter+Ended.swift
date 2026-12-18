@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoViewer
 
 /// How a visit ended: the header's state, and on the card why, with what to do next.

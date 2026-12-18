@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The command palette as the window keeps it: open, leaving or gone; what is typed in it, the row selected with the
 /// arrows, whether its field has the keys, and the row run while it leaves, which runs once it is gone, once however

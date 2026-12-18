@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The control shortcut's card in Settings, wherever it shows: its keys, or while it records, what to type and why the
 /// last key typed did nothing, with the way back to the shortcut the device starts with.

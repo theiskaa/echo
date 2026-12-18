@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoModel
 
 /// Where a zoom let go, or asked for, comes to rest on the stage, in the room the picture has at that zoom: the scale
 /// of the picture's view as laid out now that shows it there, where the scroll view stands on the stage and is
@@ -85,8 +86,14 @@ package struct ZoomLanding: Equatable {
   ///   - caret: The caret, as shares of the display.
   ///   - scroll: How the picture scrolls as laid out at its zoom in its room.
   ///   - floating: Where Echo's keyboard floats over what shows there, from its top left, in points; nil for none.
+  ///   - look: The sizes over the picture, which say how far clear of the keyboard the caret comes.
   /// - Returns: The landing.
-  package func keeping(_ caret: CGRect, scroll: PictureScroll, clearOf floating: CGRect? = nil) -> ZoomLanding {
+  package func keeping(
+    _ caret: CGRect,
+    scroll: PictureScroll,
+    clearOf floating: CGRect? = nil,
+    look: PictureLook
+  ) -> ZoomLanding {
     let size = scroll.size
     let caret = CGRect(
       x: caret.minX * size.width,
@@ -95,7 +102,7 @@ package struct ZoomLanding: Equatable {
       height: caret.height * size.height
     )
     let shown = CGRect(origin: offset, size: room)
-    guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
+    guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating, look: look) else {
       return self
     }
     return ZoomLanding(scale: scale, frame: frame, offset: moved, middle: middle, room: room, scroll: scroll)

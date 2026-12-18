@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// A Mac as listed, with its row, kept together through a draw so neither is looked up again by the other's id.
 package struct ListedRow: Equatable {

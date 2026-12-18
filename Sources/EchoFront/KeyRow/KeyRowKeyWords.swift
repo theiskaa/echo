@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// The keys row's keys in words: what each key shows, and what VoiceOver reads for it, on the row, in the list of every

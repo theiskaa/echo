@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 import Foundation
 import Testing
@@ -31,6 +31,10 @@ struct KeyRowEditingTests {
   func reorder() {
     let moved = KeyRowEditing.apply(.reorder(.middle, IndexSet(integer: 0), 3), to: standard)
     #expect(moved.row.middle == [.tab, .control, .escape, .option, .shift, .command, .paste])
+    let first = KeyRowEditing.apply(.reorder(.middle, IndexSet([1, 3]), 0), to: standard)
+    #expect(first.row.middle == [.tab, .option, .escape, .control, .shift, .command, .paste])
+    let last = KeyRowEditing.apply(.reorder(.middle, IndexSet([0, 2]), 7), to: standard)
+    #expect(last.row.middle == [.tab, .option, .shift, .command, .paste, .escape, .control])
   }
 
   @Test("a key steps up or down its part, and not past either end")

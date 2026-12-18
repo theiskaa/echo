@@ -36,11 +36,11 @@ enum PanelPresenter {
       openSetup: MenuWords.openSetup,
       settings: MenuBarWords.settings,
       settingsKeys: MenuKeys.settings.shown,
-      settingsKey: KeyEquivalent(MenuKeys.settings.key),
+      settingsKey: MenuKeys.settings.key,
       checkUpdates: MenuWords.checkUpdates,
       quit: MenuWords.quit,
       quitKeys: MenuKeys.quit.shown,
-      quitKey: KeyEquivalent(MenuKeys.quit.key),
+      quitKey: MenuKeys.quit.key,
       // Only a shared Mac can be paired with, so only then is there a code to show.
       pairCode: sharing ? PairCodeWords.menu : nil,
       // An update hands sharing over as it stands: the switch holds until Echo quits or opens again.

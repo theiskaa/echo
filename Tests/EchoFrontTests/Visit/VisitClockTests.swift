@@ -1,7 +1,7 @@
 import EchoLink
+import EchoModel
 import EchoTestClock
 import EchoTestSupport
-import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation

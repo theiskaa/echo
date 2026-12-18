@@ -29,7 +29,7 @@ nonisolated enum CaretClip {
       width: shown.width,
       height: shown.height
     )
-    guard let moved = CaretMove.shown(keeping: box, in: fromTop, picture: picture) else {
+    guard let moved = CaretMove.shown(keeping: box, in: fromTop, picture: picture, look: .tokens) else {
       return nil
     }
     let top = shown.height < picture.height ? moved.y : fromTop.minY

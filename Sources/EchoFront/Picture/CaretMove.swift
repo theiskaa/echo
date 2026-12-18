@@ -1,15 +1,14 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// How the view moves to keep the caret in sight while the person types: inside a comfort zone of what shows, clear of
 /// the keyboard, the row and the strip, nothing moves, so typing along a line moves the view only every few words;
 /// past it the view moves the least that brings the caret back; out of view altogether, as in a new field or a line
 /// wrapping back, the caret comes a third of the way across and to the middle down, so the line ahead shows. A keyboard
 /// floating over what shows covers only its own part: a caret under it moves the view the least that brings it
-/// ``clearance`` clear above, below or beside, and one anywhere else moves nothing for it. Kept on the display. Pure.
+/// ``PictureLook/caretClearance`` clear above, below or beside, and one anywhere else moves nothing for it. Kept on the
+/// display. Pure.
 package enum CaretMove {
-  /// How far clear of a floating keyboard the caret comes to show.
-  package static let clearance = CaretRoom.clearance
   // The comfort zone's margins, as shares of what shows: a sixth from each side, a quarter from the top and a fifth
   // from the bottom. Starting values.
   private static let side: CGFloat = 1.0 / 6
@@ -26,10 +25,15 @@ package enum CaretMove {
   ///   - shown: What shows of the picture, uncovered, in its points.
   ///   - picture: The picture's size, in points.
   ///   - floating: Where Echo's keyboard floats over what shows, from its top left, in the same points; nil for none.
+  ///   - look: The sizes over the picture, which say how far clear of the keyboard the caret comes.
   /// - Returns: The new top left of what shows; nil where nothing moves.
-  package static func shown(keeping caret: CGRect, in shown: CGRect, picture: CGSize, clearOf floating: CGRect? = nil)
-    -> CGPoint?
-  {
+  package static func shown(
+    keeping caret: CGRect,
+    in shown: CGRect,
+    picture: CGSize,
+    clearOf floating: CGRect? = nil,
+    look: PictureLook
+  ) -> CGPoint? {
     let zone = CGRect(
       x: shown.minX + shown.width * side,
       y: shown.minY + shown.height * top,
@@ -45,7 +49,7 @@ package enum CaretMove {
     }
     origin = kept(origin, shown: shown.size, picture: picture)
     if let floating {
-      origin = clear(caret, of: floating, from: origin, shown: shown.size, picture: picture)
+      origin = clear(caret, of: floating, by: look.caretClearance, from: origin, shown: shown.size, picture: picture)
     }
     return origin == shown.origin ? nil : origin
   }
@@ -63,6 +67,7 @@ package enum CaretMove {
   private static func clear(
     _ caret: CGRect,
     of floating: CGRect,
+    by clearance: CGFloat,
     from origin: CGPoint,
     shown: CGSize,
     picture: CGSize

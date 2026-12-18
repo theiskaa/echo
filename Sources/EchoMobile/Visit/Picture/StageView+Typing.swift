@@ -30,7 +30,7 @@
       let from = following?.spring.target ?? scroller.contentOffset
       let shown = CGRect(origin: CGPoint(x: from.x, y: from.y + coverTop), size: uncovered.size)
       let floating = floatingOver(uncovered.origin)
-      guard let moved = CaretMove.shown(keeping: box, in: shown, picture: size, clearOf: floating) else {
+      guard let moved = CaretMove.shown(keeping: box, in: shown, picture: size, clearOf: floating, look: .tokens) else {
         return
       }
       let target = layout.offset(CGPoint(x: moved.x, y: moved.y - coverTop), room: uncovered.size)

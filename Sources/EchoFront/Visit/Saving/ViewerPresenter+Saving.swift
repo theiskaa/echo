@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// What a visit shows of what the device saves: the mark beside its state, a leaf for the person's own modes and a
 /// thermometer for heat, the card the mark opens, with a line for each step that holds and Save Energy's switch, the

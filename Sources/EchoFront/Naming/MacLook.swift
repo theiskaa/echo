@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 
 /// A name and an icon chosen for a Mac. Either left nil is automatic: the Mac's own name, and the icon the name shown

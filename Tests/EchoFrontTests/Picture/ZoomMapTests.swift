@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 import Testing
 
 @testable import EchoFront
@@ -31,13 +31,14 @@ struct ZoomMapTests {
 
   @Test("the map takes the display's shape, as large as fits its room")
   func size() {
-    let wide = ZoomMap.size(CGSize(width: 2880, height: 1800))
-    #expect(wide.width == ZoomHintLook.map.width)
-    #expect(abs(wide.height - ZoomHintLook.map.width * 0.625) < 0.0001)
-    let tall = ZoomMap.size(CGSize(width: 1080, height: 1920))
-    #expect(tall.height == ZoomHintLook.map.height)
-    #expect(tall.width < ZoomHintLook.map.width)
-    #expect(ZoomMap.size(.zero) == .zero)
+    let look = PictureLook.sample
+    let wide = ZoomMap.size(CGSize(width: 2880, height: 1800), look: look)
+    #expect(wide.width == look.map.width)
+    #expect(abs(wide.height - look.map.width * 0.625) < 0.0001)
+    let tall = ZoomMap.size(CGSize(width: 1080, height: 1920), look: look)
+    #expect(tall.height == look.map.height)
+    #expect(tall.width < look.map.width)
+    #expect(ZoomMap.size(.zero, look: look) == .zero)
   }
 
   @Test("the part that shows is outlined where it is on the display")

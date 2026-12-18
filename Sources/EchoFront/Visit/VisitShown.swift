@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// A visit as the main window shows it: which Mac it is and which visit, what it shows, whether the Mac let this one in
 /// and whether the visit ended, whether its picture has the card, how many times a click on the picture while watching

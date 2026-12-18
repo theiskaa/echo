@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 
 /// The keys of the Mac's commands, on the panel shown while ⌘ is held and in the menu named for the Mac: each one's

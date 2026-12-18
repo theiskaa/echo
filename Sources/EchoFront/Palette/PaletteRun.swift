@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// A palette row run, waiting for the palette to be gone: its action, and its name as it was run, which says what it
 /// was to do, as Give Back Control or Show LG. It runs once the palette is gone only if a row of that action and name

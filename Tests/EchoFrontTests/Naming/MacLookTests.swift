@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 import Testing
 

@@ -104,9 +104,9 @@ struct ZoomLandingTests {
   func keepingTheCaret() {
     let landing = landing(about: .zero, middle: CGPoint(x: 0.3, y: 0.2))
     let inside = CGRect(x: 0.3, y: 0.2, width: 0.001, height: 0.02)
-    #expect(landing.keeping(inside, scroll: layout.scroll) == landing)
+    #expect(landing.keeping(inside, scroll: layout.scroll, look: .tokens) == landing)
     let below = CGRect(x: 0.3, y: 0.8, width: 0.001, height: 0.02)
-    let kept = landing.keeping(below, scroll: layout.scroll)
+    let kept = landing.keeping(below, scroll: layout.scroll, look: .tokens)
     let shown = CGRect(origin: kept.offset, size: kept.room)
     let caret = CGRect(
       x: below.minX * layout.size.width,
@@ -127,7 +127,7 @@ struct ZoomLandingTests {
       y: caret.midY * layout.size.height - landing.offset.y
     )
     let floating = CGRect(x: seen.x - 100, y: seen.y - 50, width: 200, height: 100)
-    let kept = landing.keeping(caret, scroll: layout.scroll, clearOf: floating)
+    let kept = landing.keeping(caret, scroll: layout.scroll, clearOf: floating, look: .tokens)
     let after = CGRect(
       x: caret.minX * layout.size.width - kept.offset.x,
       y: caret.minY * layout.size.height - kept.offset.y,

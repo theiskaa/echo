@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 extension MacIcon {
   /// The kind of device a name suggests, by its words, so "Dominik's MacBook" isn't taken for a mini, nor "Studio's

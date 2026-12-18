@@ -1,9 +1,9 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Levels, enforced by each target's dependencies: Wire and UI (0), Link (1), Host and Viewer (2), Front (3), the front
-// ends (4): the Mac's app and the iPad's Mobile. Wire, UI, Link, Viewer, Front and Mobile also build for iOS; Host and
-// the Mac's app are the Mac's alone.
+// Levels, enforced by each target's dependencies: Wire and Model (0), UI and Link (1), Host and Viewer (2), Front (3),
+// the front ends (4): the Mac's app and the iPad's Mobile. Wire, Model, UI, Link, Viewer, Front and Mobile also build
+// for iOS; Host and the Mac's app are the Mac's alone.
 let concurrency: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
   .enableUpcomingFeature("InferIsolatedConformances"),
@@ -23,13 +23,14 @@ let package = Package(
   ],
   targets: [
     .target(name: "EchoWire", swiftSettings: nonisolated),
-    .target(name: "EchoUI", swiftSettings: nonisolated),
+    .target(name: "EchoModel", swiftSettings: nonisolated),
+    .target(name: "EchoUI", dependencies: ["EchoModel"], swiftSettings: nonisolated),
     .target(name: "EchoLink", dependencies: ["EchoWire"], swiftSettings: nonisolated),
     .target(name: "EchoHost", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
     .target(name: "EchoViewer", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
     .target(
       name: "EchoFront",
-      dependencies: ["EchoWire", "EchoUI", "EchoLink", "EchoViewer"],
+      dependencies: ["EchoWire", "EchoModel", "EchoLink", "EchoViewer"],
       swiftSettings: nonisolated
     ),
     .executableTarget(
@@ -62,7 +63,8 @@ let package = Package(
       swiftSettings: tests
     ),
     .testTarget(name: "EchoTestClockTests", dependencies: ["EchoTestClock"], swiftSettings: tests),
-    .testTarget(name: "EchoUITests", dependencies: ["EchoUI", "EchoTestClock"], swiftSettings: tests),
+    .testTarget(name: "EchoModelTests", dependencies: ["EchoModel"], swiftSettings: tests),
+    .testTarget(name: "EchoUITests", dependencies: ["EchoUI", "EchoModel", "EchoTestClock"], swiftSettings: tests),
     .testTarget(
       name: "EchoLinkTests",
       dependencies: ["EchoLink", "EchoWire", "EchoTestClock", "EchoTestSupport"],
@@ -81,7 +83,9 @@ let package = Package(
     ),
     .testTarget(
       name: "EchoFrontTests",
-      dependencies: ["EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestClock", "EchoTestSupport"],
+      dependencies: [
+        "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoModel", "EchoTestClock", "EchoTestSupport",
+      ],
       swiftSettings: tests
     ),
     .testTarget(

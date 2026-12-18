@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The keys row's keys as the Mac's key codes, and the codes of the keys that repeat while a finger holds them. Pure.
 package enum KeyRowCodes {
