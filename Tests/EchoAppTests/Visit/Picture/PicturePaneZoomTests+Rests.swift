@@ -55,6 +55,34 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.laidOut == shown)
   }
 
+  @Test("100% and Fit chosen while a picture shows each set off on the settle spring, 100% opening at the top left")
+  func choiceSprings() async throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    let asked = try #require(told.last)
+    let started = StreamStarted(generation: 1, display: display.id, width: asked.width, height: asked.height)
+    #expect(await pane.started(started))
+    pane.show(scale: .actual)
+    guard case .settling(_, _, _, .hand) = pane.zooms.phase else {
+      Issue.record("no settle to 100%")
+      return
+    }
+    #expect(pane.zooms.zoom == .fit)
+    pane.stepSettle(at: 10, after: .zero)
+    #expect(pane.zooms.zoom == .zoomed(1))
+    #expect(pane.scrolledTo == .zero)
+    #expect(kept[display.id] != nil)
+    pane.show(scale: .fit)
+    guard case .settling(_, _, _, .hand) = pane.zooms.phase else {
+      Issue.record("no settle to Fit")
+      return
+    }
+    pane.stepSettle(at: 20, after: 10)
+    #expect(pane.laysOutFit)
+    #expect(standings.last == .fit)
+    #expect(kept[display.id] == nil)
+  }
+
   @Test("100% reached from a zoom near it asks the other Mac afresh at its own pixels", arguments: [1, 2])
   func actualAsksFullPixels(scale: CGFloat) throws {
     let display = display.scaled(by: scale)

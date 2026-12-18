@@ -37,6 +37,37 @@ extension PicturePane {
     settle(pinch, to: target, speed: speed, by: .hand)
   }
 
+  /// Fit or 100% chosen, by the person or by a zoom to type, on the settle spring from where the picture shows at the
+  /// speed it has: 100% from Fit opens at the picture's top left, where the other Mac's menu bar is, a zoom to type
+  /// about its place, and 100% from another zoom about the middle of what shows. Already resting there, nothing moves.
+  ///
+  /// - Parameters:
+  ///   - target: Fit, or 100%.
+  ///   - place: The place a zoom to type stands about, as shares of the display; nil for none.
+  ///   - mover: What zooms it.
+  func spring(to target: PictureZoom, about place: CGPoint?, by mover: ZoomHint.Mover) {
+    guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
+      return
+    }
+    if zooms.phase.isIdle, zooms.zoom == target, target == .fit || zooms.laidOut == target.value(fit: fit) {
+      return
+    }
+    let room = zoomRoom
+    let middle: CGPoint? =
+      if target == .fit {
+        nil
+      } else if let place {
+        place
+      } else if aimedZoom == .fit {
+        CGPoint(x: room.width / 2 / scroll.size.width, y: room.height / 2 / scroll.size.height)
+      } else {
+        shownPart?.middle ?? PaneZooming.centre
+      }
+    let speed = zooms.phase.speed(at: CACurrentMediaTime())
+    let pinch = pinch(about: CGPoint(x: room.width / 2, y: room.height / 2))
+    settle(pinch, to: target, middle: middle, speed: speed, by: mover, chosen: true)
+  }
+
   // A zoom from what shows now, holding the point of the picture under `point` of what shows.
   private func pinch(about point: CGPoint) -> PicturePinch {
     let value = shownValue ?? 1
@@ -177,10 +208,18 @@ extension PicturePane {
     place(at: pinch.shown, offset: offset)
   }
 
-  // A zoom let go, or asked for, comes to rest at `target` about its anchor: the other Mac is asked at once for what
-  // will show there, and the picture settles there on a spring with no bounce, laid out afresh at each refresh. With
-  // Reduce Motion, or where there is no way to go, it is there at once.
-  private func settle(_ pinch: PicturePinch, to target: PictureZoom, speed: CGFloat, by mover: ZoomHint.Mover) {
+  // A zoom let go, or asked for, comes to rest at `target` about its anchor, or with `middle` in the middle of what
+  // shows: the other Mac is asked at once for what will show there, and the picture settles there on a spring with no
+  // bounce, laid out afresh at each refresh. With Reduce Motion, or where there is no way to go, it is there at once.
+  // One `chosen` through Fit or 100% is no new choice as it rests.
+  private func settle(
+    _ pinch: PicturePinch,
+    to target: PictureZoom,
+    middle: CGPoint? = nil,
+    speed: CGFloat,
+    by mover: ZoomHint.Mover,
+    chosen: Bool = false
+  ) {
     guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
       stopZooming()
       return
@@ -194,7 +233,7 @@ extension PicturePane {
       scroll: scroll,
       picture: picture.frame.size,
       coverTop: .zero,
-      middle: nil
+      middle: middle
     )
     let motion = landed.settle(
       from: 1,
@@ -208,6 +247,7 @@ extension PicturePane {
     zooms.dropHold()
     zooms.settlesFrom = pinch.laidOut
     zooms.settlesTo = target
+    zooms.settleChosen = chosen
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
     let told = ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
     guard pinch.laidOut > 0, !rests(motion) else {
@@ -319,13 +359,19 @@ extension PicturePane {
     }
     relayOut()
     zoomMoved(by: mover)
-    if before.scale != zooms.zoom.scale {
+    if before.scale != zooms.zoom.scale, mover == .hand, !zooms.settleChosen {
       typing.chose(zooms.zoom.scale, sizes: typingSizes)
       fitWaits = false
       scaleTurn &+= 1
-      tellFocus()
     }
+    tellFocus()
     tellZoom()
-    keepShownZoom()
+    switch mover {
+    case .hand:
+      keepShownZoom()
+    case .typing:
+      // The caret may have moved while the zoom to type came: it is kept in sight from where it rests.
+      act(typing.look(at: elapsed(), in: typingRoom))
+    }
   }
 }

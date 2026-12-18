@@ -145,7 +145,7 @@ extension PicturePane {
         return
       }
       choose(.fit)
-      if scale == .fit {
+      if aimedZoom == .fit {
         fitWaits = false
       }
     }
@@ -188,16 +188,11 @@ extension PicturePane {
   func act(_ step: PaneTyping.Step?) {
     switch step {
     case .zoom(let place):
-      choose(.actual)
-      guard scale == .actual else {
-        return
-      }
-      let origin = CaretClip.origin(about: place, shown: scroller.contentSize, picture: picture.frame.size)
-      caretScroll.jump(to: origin)
+      choose(.actual, about: place)
     case .fit:
       choose(.fit)
     case .keep(let box):
-      guard scale == .actual else {
+      guard scale == .actual, zooms.phase.isIdle else {
         return
       }
       var shown = scroller.contentView.bounds
@@ -231,10 +226,13 @@ extension PicturePane {
     tellFocus()
   }
 
-  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too.
-  private func choose(_ scale: ViewerScale) {
+  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too: 100% about `place`
+  // for a zoom to type.
+  private func choose(_ scale: ViewerScale, about place: CGPoint? = nil) {
     choosingScale = true
+    choosingAbout = place
     events.event(.scale(scale))
+    choosingAbout = nil
     choosingScale = false
   }
 

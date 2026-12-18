@@ -261,6 +261,38 @@ final class PicturePaneTypingTests {
     #expect(pane.scale == .fit)
   }
 
+  @Test("a zoom to type springs to 100% about the caret and back to Fit as control goes, neither the person's choice")
+  func zoomToTypeSprings() async throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    #expect(await pane.started(StreamStarted(generation: 1, display: display.id, width: 1280, height: 720)))
+    pane.zoomsToType = true
+    pane.apply(controlling)
+    pane.heard(try field(at: 0.9, 0.9))
+    pane.input.typed()
+    #expect(scales == [.actual])
+    guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
+      Issue.record("no settle to 100%")
+      return
+    }
+    #expect(pane.scale == .fit)
+    pane.stepSettle(at: 10, after: .zero)
+    #expect(pane.scale == .actual)
+    // The caret's place stands in the middle of what shows, kept on the picture: here its bottom right corner.
+    let shown = pane.scroller.contentView.bounds
+    #expect(abs(shown.maxX - pane.picture.frame.width) < 1)
+    #expect(abs(shown.minY) < 1)
+    pane.apply(watching)
+    await pane.fitting?.value
+    #expect(scales == [.actual, .fit])
+    guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
+      Issue.record("no settle to Fit")
+      return
+    }
+    pane.stepSettle(at: 20, after: 10)
+    #expect(pane.scale == .fit)
+  }
+
   @Test("with Zoom to Type off, typing at Fit keeps Fit")
   func zoomOff() throws {
     let pane = pane()

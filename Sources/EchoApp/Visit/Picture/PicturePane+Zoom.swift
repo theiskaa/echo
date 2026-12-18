@@ -56,6 +56,14 @@ extension PicturePane {
     return zooms.laidOut ?? fit
   }
 
+  /// The zoom the picture is on its way to: where a settle under way comes to rest, else where it rests.
+  var aimedZoom: PictureZoom {
+    if case .settling = zooms.phase {
+      return zooms.settlesTo
+    }
+    return zooms.zoom
+  }
+
   /// Where the scroll view is scrolled to: the top left of what shows, in the picture's points from its own top left,
   /// less than zero where the picture stands in from the room's edge.
   var scrolledTo: CGPoint {

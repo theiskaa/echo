@@ -42,13 +42,4 @@ struct CaretClipTests {
     #expect(top?.x == -100)
     #expect(top?.y == 482)
   }
-
-  @Test("a zoom to type stands its place in the middle of what shows, kept on the picture")
-  func about() {
-    let size = topLeft.size
-    let middle = CaretClip.origin(about: CGPoint(x: 0.5, y: 0.5), shown: size, picture: picture)
-    #expect(middle == CGPoint(x: 356, y: 241))
-    let corner = CaretClip.origin(about: CGPoint(x: 0.95, y: 0.02), shown: size, picture: picture)
-    #expect(corner == CGPoint(x: 712, y: 482))
-  }
 }
