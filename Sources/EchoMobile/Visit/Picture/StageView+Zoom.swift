@@ -499,8 +499,8 @@
     // draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
     // fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
     // cross-fades, then is laid out again in true points. A trackpad under the picture keeps following the pinch's
-    // zoom as it settles, so the pad and the picture move as one. A zoom to type while the room Echo's keyboard takes
-    // is still to change holds where it starts till that room is known, or for a moment at most.
+    // zoom as it settles, so the pad and the picture move as one. A zoom to type moves at once, on the spring Echo's
+    // keyboard rises on, and asks the Mac only once the room the keyboard takes is known (``ZoomWaits``).
     private func settle(
       _ pinch: PicturePinch,
       to landing: PictureZoom,
@@ -533,12 +533,14 @@
         coverTop: coverTop,
         middle: middle
       )
+      let response = mover == .typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : Motion.zoomSettle
+      let spring = mover == .typing ? Motion.typingSpring(keyboard: pane.keyboardTime) : Motion.zoomSettleSpring
       let motion = landed.settle(
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
         speed: speed,
-        response: Motion.zoomSettle
+        response: response
       )
       let now = pane.refreshTime()
       zooming = .settling(landed, motion, began: nil, by: mover)
@@ -552,7 +554,7 @@
       if waits.asksAtOnce {
         pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
       }
-      withAnimation(fades ? nil : Motion.zoomSettleSpring) {
+      withAnimation(fades ? nil : spring) {
         pane.zoomed(to: landing, middle: part.middle)
       }
       if mover == .hand {
@@ -601,17 +603,16 @@
     /// Echo's keyboard, the keys row or the strip of typed text came or went over it: its middle in the middle of what
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
     /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:)``). It goes on from where the picture shows
-    /// now at the speed it has, so nothing jumps, and the Mac is asked for where it rests now, once the keyboard's room
-    /// is known. A zoom to type back to Fit that still holds where it starts settles again for Fit in the room as it
-    /// is now. A zoom let go by fingers, which rests about them, and a settle to Fit under way go on as they were.
+    /// now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it last told
+    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. A zoom to type back to Fit
+    /// settles again for Fit in the room as it is now, from where it shows at the speed it has. A zoom let go by
+    /// fingers, which rests about them, and any other settle to Fit go on as they were.
     func reaim() {
-      guard case .settling(let landed, _, let began, let mover) = zooming, let pane, let shown = shownNow else {
+      guard case .settling(let landed, let motion, _, let mover) = zooming, let pane, let shown = shownNow else {
         return
       }
-      if pane.zoom == .fit, began == nil, mover == .typing,
-        let pinch = pinch(about: CGPoint(x: uncovered.midX, y: uncovered.midY))
-      {
-        settle(pinch, to: .fit, speed: .zero, fades: false, by: mover)
+      if pane.zoom == .fit, mover == .typing, let pinch = pinch(about: CGPoint(x: uncovered.midX, y: uncovered.midY)) {
+        settle(pinch, to: .fit, speed: zooming.speed(at: pane.refreshTime()), fades: false, by: mover)
         return
       }
       guard landed.middle != nil, pane.zoom != .fit else {
@@ -635,7 +636,7 @@
         showing: shown.origin,
         in: scroller.frame,
         speed: zooming.speed(at: pane.refreshTime()),
-        response: Motion.zoomSettle
+        response: mover == .typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : motion.response
       )
       zooming = .settling(landing, onward, began: nil, by: mover)
       pane.scrolled(to: landing.part.middle)
@@ -701,8 +702,8 @@
 
     /// Steps the settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds; a settle no
     /// refresh has stepped yet begins at `last`, the refresh before, so its first step shows one refresh of its way,
-    /// however long the work as it was asked for took. A zoom to type holds where it starts while it waits for the room
-    /// Echo's keyboard takes. A trackpad that follows a pinch follows its zoom at each step.
+    /// however long the work as it was asked for took. A zoom to type that waits to ask the Mac asks once the room
+    /// Echo's keyboard takes has come. A trackpad that follows a pinch follows its zoom at each step.
     ///
     /// - Parameters:
     ///   - time: When the refresh shows.
@@ -711,12 +712,8 @@
       guard case .settling(let landed, let motion, let began, let mover) = zooming else {
         return
       }
-      let waited = waits.step(at: time, began: began, roomComing: pane?.keyboardRoomComing == true)
-      if waited.asks {
+      if waits.step(at: time, roomComing: pane?.keyboardRoomComing == true) {
         ask(for: landed)
-      }
-      if waited.holds {
-        return
       }
       let start = began ?? last
       zooming = .settling(landed, motion, began: start, by: mover)

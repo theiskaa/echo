@@ -118,6 +118,16 @@ extension StagePane {
     }
   }
 
+  /// Echo's keyboard comes, goes or changes height over `duration` seconds, as it tells: the zoom to type moves on the
+  /// spring it moves on from now, and one under way takes it as the room it leaves comes.
+  ///
+  /// - Parameter duration: How long it takes, in seconds; none for at once, which changes nothing.
+  func keyboard(moves duration: Double) {
+    if duration > 0 {
+      keyboardTime = duration
+    }
+  }
+
   /// Echo's keyboard floats over the window there, or no longer does: a caret followed is looked at again, so a
   /// keyboard moved over it moves the view, and one moved beside it moves nothing.
   ///

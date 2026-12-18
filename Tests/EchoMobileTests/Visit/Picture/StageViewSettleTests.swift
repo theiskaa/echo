@@ -32,8 +32,8 @@
       }
     }
 
-    @Test("a zoom to type begun a while after the stage was laid out holds for a moment from when it began")
-    func typingHoldsFromItsStart() throws {
+    @Test("a zoom to type begun a while after the stage was laid out begins at the first refresh after it was asked")
+    func typingBeginsFromItsStart() throws {
       let clock = ManualClock()
       try ControlledStage(room: PictureRoom(whole: whole, row: row), clock: clock)
         .run { stage, pane in
@@ -43,10 +43,8 @@
           #expect(now == laidOut + 2)
           pane.input.typing = true
           try #require(!stage.zooming.isIdle)
-          stage.stepSettle(at: now + 0.05, after: now)
-          #expect(began(stage) == .some(nil))
-          stage.stepSettle(at: now + TypingZoom.roomWait, after: now + TypingZoom.roomWait - refresh)
-          #expect(began(stage) == now + TypingZoom.roomWait - refresh)
+          stage.stepSettle(at: now + refresh, after: now)
+          #expect(began(stage) == now)
         }
     }
 
@@ -83,23 +81,19 @@
       }
     }
 
-    @Test("a zoom to type holds where it starts while Echo's keyboard's room is to come, and no longer than a moment")
-    func typingHoldsForTheRoom() throws {
+    @Test("a zoom to type moves at its first refresh while Echo's keyboard's room is still to come")
+    func typingMovesBeforeTheRoom() throws {
       try controlled.run { stage, pane in
         pane.input.typing = true
         try #require(!stage.zooming.isIdle)
+        try #require(pane.keyboardRoomComing)
         let now = pane.refreshTime()
-        stage.stepSettle(at: now + 0.05, after: now)
-        #expect(began(stage) == .some(nil))
-        stage.stepSettle(at: now + TypingZoom.roomWait - refresh, after: now)
-        #expect(began(stage) == .some(nil))
-        // A refresh stalled past the moment the zoom holds for goes on at once.
-        stage.stepSettle(at: now + 1, after: now + 1 - refresh)
-        #expect(began(stage) == now + 1 - refresh)
+        stage.stepSettle(at: now + refresh, after: now)
+        #expect(began(stage) == now)
       }
     }
 
-    @Test("a zoom to type back to Fit as Echo's keyboard goes holds, then heads for Fit in the room the keyboard left")
+    @Test("a zoom to type back to Fit as Echo's keyboard goes moves at once, then heads for Fit in the room left")
     func backToFitHeadsForTheRoomLeft() throws {
       try controlled.run { stage, pane in
         pane.input.typing = true
@@ -112,7 +106,7 @@
         pane.keyboardWent(byPerson: true)
         let went = pane.refreshTime()
         stage.stepSettle(at: went + 0.05, after: went)
-        #expect(began(stage) == .some(nil))
+        #expect(began(stage) == went)
         pane.room(PictureRoom(whole: whole, row: row))
         stage.update()
         let fit = try #require(pane.stands(at: .fit)?.frame)

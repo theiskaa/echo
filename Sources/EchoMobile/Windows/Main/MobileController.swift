@@ -273,6 +273,13 @@ final class MobileController {
     stage?.pane.input.hardwareKeyboard ?? keyboardAttached
   }
 
+  /// Echo's keyboard comes, goes or changes height over `duration` seconds, as it tells: the zoom to type rides it.
+  ///
+  /// - Parameter duration: How long it takes, in seconds.
+  func keyboard(moves duration: Double) {
+    stage?.pane.keyboard(moves: duration)
+  }
+
   /// Echo's keyboard floats over the window there, or no longer does: the caret is kept clear of it.
   ///
   /// - Parameter frame: Where, in the window's coordinates; nil while it is docked or down.

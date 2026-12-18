@@ -34,6 +34,28 @@ extension Motion {
     }
   }
 
+  /// The response of the spring with no bounce the zoom to type moves on, in seconds: the one Echo's keyboard rises on,
+  /// from the duration it last told (``keyboardResponse(_:)``), so the picture zooms as the keyboard rises, as one;
+  /// the zoom's own settle (``zoomSettle``) before it has told one.
+  ///
+  /// - Parameter duration: How long Echo's keyboard last took to come or go, in seconds, as it told; nil for none yet.
+  /// - Returns: The response, in seconds.
+  public static func typingSettle(keyboard duration: Double?) -> Double {
+    guard let duration, duration > 0 else {
+      return zoomSettle
+    }
+    return keyboardResponse(duration)
+  }
+
+  /// What the window takes the zoom to type on, as the picture settles on the same spring
+  /// (``typingSettle(keyboard:)``).
+  ///
+  /// - Parameter duration: How long Echo's keyboard last took to come or go, in seconds, as it told; nil for none yet.
+  /// - Returns: The animation.
+  public static func typingSpring(keyboard duration: Double?) -> Animation {
+    .spring(duration: typingSettle(keyboard: duration), bounce: .zero)
+  }
+
   /// The response of the keyboard's own spring that comes to rest, but for a thousandth of its travel, in `duration`.
   ///
   /// - Parameter duration: How long the keyboard takes, in seconds, as it tells.
