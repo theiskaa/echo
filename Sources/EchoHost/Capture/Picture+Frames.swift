@@ -83,7 +83,7 @@ extension Picture {
     guard line.generation == generation, !line.hasCapture, let (held, running) = life.held, held == id else {
       return false
     }
-    guard !life.isChanging, !life.updating, !life.owesUpdate, hidden.allows(life.leftOut) else {
+    guard !life.isChanging, filterUpdate?.stream != id, hidden.allows(life.leftOut) else {
       return true
     }
     let heard = life.changesHeard
@@ -109,6 +109,7 @@ extension Picture {
     else {
       return true
     }
+    line.shown(since: taken.at)
     if line.arrived(taken, at: streaming.now()) {
       proceed()
     }
@@ -141,7 +142,8 @@ extension Picture {
   ) {
     switch line.encoded(frame, as: request, of: held, for: step) {
     case .stale:
-      return
+      // One of a generation before back from the encoder this one shares: this one's encode may go now.
+      break
     case .dropped(let remake):
       Log.picture.error("The encoder dropped a frame")
       if remake {

@@ -49,9 +49,16 @@ struct FrameLine {
   // The converter and encoder frames last went with, and their size: another part of the stream at that size goes on
   // with them rather than with new ones, whose first key frame waits on the encoder's start.
   private var tools: (size: StreamSize, convert: Streaming.Convert, encode: Streaming.Encode)?
-  // A capture counts only once shown at or after this host time: while the stream changes to another part at the same
-  // size, a picture of the part before, on its way already, looks like one of the new part.
+  // A capture counts only once shown at or after this host time: while the stream changes to another part, a picture
+  // of a part before at the same size, on its way already, looks like one of the new part.
   private var shownFrom: UInt64 = 0
+  // The encoder goes on from the generation before: its first frame of this one must decode alone, as the viewer has
+  // none of the frames before, and its failures in a row still count.
+  private var goesOn = false
+  // Encodes of this generation out on the encoder, and those of generations before still out on it, by generation: a
+  // generation's first goes once those are back, one encode out on an encoder at a time.
+  private var out = 0
+  private var outBefore: [UInt32: Int] = [:]
   /// Whether a capture counted for this generation.
   private(set) var hasCapture = false
   private var newest: Captured?
@@ -101,6 +108,13 @@ struct FrameLine {
   ///
   /// - Parameter keepingTools: Whether the stream changes part in place, so its converter and encoder may go on.
   mutating func forget(keepingTools: Bool = false) {
+    if keepingTools, out > 0 {
+      outBefore[generation] = out
+    } else if !keepingTools {
+      outBefore = [:]
+    }
+    out = 0
+    goesOn = keepingTools
     generation &+= 1
     schedule.restart(pixels: 0)
     encoder = nil
@@ -128,10 +142,15 @@ struct FrameLine {
     shownFrom = 0
   }
 
-  /// The stream is about to change to another part at the size it runs at: no capture counts until it has, as nothing
-  /// tells a picture of the part before from one of the new.
-  mutating func partChanges() {
-    shownFrom = .max
+  /// The stream is about to change to another part. At the size it runs at, no capture counts until it has, as nothing
+  /// tells a picture of the part before from one of the new; at another, one shown since the change was asked for,
+  /// as only a picture of a part before that one at the new size, still on its way, can have it too.
+  ///
+  /// - Parameters:
+  ///   - at: When the change is asked for, in host time.
+  ///   - sameSize: Whether the part is at the size the stream runs at.
+  mutating func partChanges(at: UInt64, sameSize: Bool) {
+    shownFrom = sameSize ? .max : at
   }
 
   /// The stream changed to the part, and its change returned then: a capture shown since counts.
@@ -143,13 +162,22 @@ struct FrameLine {
     }
   }
 
+  /// A picture taken afresh, then, counted: one shown before it that comes after would take the picture back in time.
+  ///
+  /// - Parameter at: When it was taken, in host time.
+  mutating func shown(since at: UInt64) {
+    shownFrom = max(shownFrom, at)
+  }
+
   /// The stream runs with what it must leave out left out: frames go from now.
   ///
   /// - Parameter encoder: An encoder of the stream's size.
   mutating func run(with encoder: @escaping Streaming.Encode) {
     self.encoder = encoder
-    failures = 0
-    remakes = 0
+    if !goesOn {
+      failures = 0
+      remakes = 0
+    }
     if let size, let converter {
       tools = (size, converter, encoder)
     }
@@ -189,7 +217,7 @@ struct FrameLine {
   ///   - leaving: How many encoded frames the link hasn't yet taken, waiting or being handed over.
   /// - Returns: The step.
   mutating func next(at now: UInt64, leaving: Int = 0) -> Step {
-    guard let encoder else {
+    guard let encoder, outBefore.isEmpty else {
       return .wait(until: nil)
     }
     let step = schedule.next(at: now, leaving: leaving)
@@ -202,12 +230,14 @@ struct FrameLine {
         schedule.failed(step, changed: held?.changed.pixels ?? 0)
         return .wait(until: held == nil ? nil : now + Self.retryAfter)
       }
+      out += 1
       return .encode(picture, with: encoder, as: request(picture, qp: qp, key: key, sharpening: false), for: step)
     case .sharpen(let qp):
       guard let last else {
         schedule.failed(step, changed: 0)
         return .wait(until: nil)
       }
+      out += 1
       return .encode(last, with: encoder, as: request(last, qp: qp, key: false, sharpening: true), for: step)
     case .wait(let until):
       return .wait(until: until)
@@ -257,9 +287,16 @@ struct FrameLine {
     for step: FrameSchedule.Step
   ) -> Outcome {
     guard request.generation == generation else {
+      if let before = outBefore[request.generation] {
+        outBefore[request.generation] = before > 1 ? before - 1 : nil
+      }
       return .stale
     }
-    guard let frame else {
+    out = max(out - 1, 0)
+    // An encoder going on from the part before may make its first frame of this one need a frame of that part, as a
+    // key frame is only asked for: as good as dropped, and after enough, a new encoder, whose first frame decodes
+    // alone.
+    guard let frame, !goesOn || frame.isKey else {
       if !request.sharpening, newest == nil {
         retry = held
       }
@@ -267,6 +304,7 @@ struct FrameLine {
       failures += 1
       return .dropped(remake: failures >= Self.failuresBeforeRemake)
     }
+    goesOn = false
     failures = 0
     remakes = 0
     // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before,
@@ -310,6 +348,9 @@ struct FrameLine {
       return false
     }
     self.encoder = encoder
+    goesOn = false
+    out = 0
+    outBefore = [:]
     if let converter {
       tools = (size, converter, encoder)
     }

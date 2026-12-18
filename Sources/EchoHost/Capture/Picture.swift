@@ -463,6 +463,7 @@ actor Picture {
       proceed()
       return started(on: running.display, size: size, region: viewport.region)
     }
+    let sameSize = line.size == size
     let kept = line.tools(at: size)
     guard let converter = kept?.convert ?? streaming.converter(size),
       let encoder = kept?.encode ?? streaming.encoder(size)
@@ -471,9 +472,7 @@ actor Picture {
     }
     forgetFrames(keepingTools: kept != nil)
     line.prepare(size, converter: converter)
-    if kept != nil {
-      line.partChanges()
-    }
+    line.partChanges(at: streaming.now(), sameSize: sameSize)
     let begun = change { $0.resizeBegan(id) }
     // A filter left unanswered while the stream resizes is this resize's to deal with, as it is once it settles.
     settling.insert(id)
@@ -504,7 +503,7 @@ actor Picture {
     }
     let started = runs(on: running.display, size: size, for: viewport, with: encoder)
     proceed()
-    if kept != nil {
+    if sameSize {
       awaitPicture(of: id)
     }
     return started
