@@ -50,10 +50,8 @@ final class CaretScroll: NSObject {
     link?.add(to: .main, forMode: .common)
   }
 
-  /// Puts the clip view's origin at `origin` at once.
-  ///
-  /// - Parameter origin: Where, in the picture's points.
-  func jump(to origin: CGPoint) {
+  // Puts the clip view's origin at `origin` at once.
+  private func jump(to origin: CGPoint) {
     stop()
     place(origin)
   }

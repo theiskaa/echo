@@ -17,7 +17,7 @@ final class PicturePaneTypingTests {
   private let clock = ManualClock()
   private let window = KeyWindow()
   // A 5K display: at Fit in the pane its 13-point text shows at about 5 points.
-  private let display = DisplayInfo(
+  let display = DisplayInfo(
     id: 1,
     name: "Studio Display",
     pixelWidth: 5120,
@@ -35,7 +35,7 @@ final class PicturePaneTypingTests {
   )
   // What the pane asked the visit for, Fit or 100%, what it kept for the next picture, and whether it wanted focus, in
   // turn; and whether the visit refuses a change of scale, as while it reconnects.
-  private var scales: [ViewerScale] = []
+  var scales: [ViewerScale] = []
   private var kept: [ViewerScale] = []
   private var focusWanted: [Bool] = []
   private var refusing = false
@@ -46,7 +46,7 @@ final class PicturePaneTypingTests {
 
   // A pane in a window that says it is key, whose visit takes Fit or 100% as the window's controls do, showing it on
   // the pane at once unless it refuses. Its keys are never caught from this Mac.
-  private func pane(reduceMotion: Bool = true) -> PicturePane {
+  func pane(reduceMotion: Bool = true) -> PicturePane {
     var events = PaneEvents.none
     weak var made: PicturePane?
     events.event = { [weak self] event in
@@ -83,11 +83,11 @@ final class PicturePaneTypingTests {
     return pane
   }
 
-  private var controlling: ViewerChromeState {
+  var controlling: ViewerChromeState {
     PreviewStates.controlling
   }
 
-  private var watching: ViewerChromeState {
+  var watching: ViewerChromeState {
     var chrome = PreviewStates.controlling
     chrome.mode = .watching
     return chrome
@@ -101,7 +101,7 @@ final class PicturePaneTypingTests {
     return chrome
   }
 
-  private func field(at x: Double, _ y: Double, turn: UInt8 = 0) throws -> Focus {
+  func field(at x: Double, _ y: Double, turn: UInt8 = 0) throws -> Focus {
     let caret = try #require(
       Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(0.02))
     )
@@ -258,6 +258,38 @@ final class PicturePaneTypingTests {
     #expect(scales == [.actual])
     pane.apply(watching)
     await eventually { self.scales == [.actual, .fit] }
+    #expect(pane.scale == .fit)
+  }
+
+  @Test("a zoom to type springs to 100% about the caret and back to Fit as control goes, neither the person's choice")
+  func zoomToTypeSprings() async throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    #expect(await pane.started(StreamStarted(generation: 1, display: display.id, width: 1280, height: 720)))
+    pane.zoomsToType = true
+    pane.apply(controlling)
+    pane.heard(try field(at: 0.9, 0.9))
+    pane.input.typed()
+    #expect(scales == [.actual])
+    guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
+      Issue.record("no settle to 100%")
+      return
+    }
+    #expect(pane.scale == .fit)
+    pane.stepSettle(at: 10, after: .zero)
+    #expect(pane.scale == .actual)
+    // The caret's place stands in the middle of what shows, kept on the picture: here its bottom right corner.
+    let shown = pane.scroller.contentView.bounds
+    #expect(abs(shown.maxX - pane.picture.frame.width) < 1)
+    #expect(abs(shown.minY) < 1)
+    pane.apply(watching)
+    await pane.fitting?.value
+    #expect(scales == [.actual, .fit])
+    guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
+      Issue.record("no settle to Fit")
+      return
+    }
+    pane.stepSettle(at: 20, after: 10)
     #expect(pane.scale == .fit)
   }
 

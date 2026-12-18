@@ -34,7 +34,7 @@ final class PictureStills {
 
   /// Puts the stills under everything the picture's view holds, the whole picture under the part.
   ///
-  /// - Parameter canvas: The picture's view's layer.
+  /// - Parameter canvas: The layer that holds what the picture's view shows.
   func lie(in canvas: CALayer) {
     for layer in [before, whole] {
       canvas.insertSublayer(layer, at: .zero)

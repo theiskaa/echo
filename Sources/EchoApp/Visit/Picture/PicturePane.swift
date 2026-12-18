@@ -74,6 +74,8 @@ final class PicturePane: NSView {
   var focusTold = false
   /// Whether the pane itself is changing Fit or 100%, as a zoom to type comes or goes, so it isn't the person's choice.
   var choosingScale = false
+  /// The place a zoom to type the pane is choosing stands about, as shares of the display, while it chooses it.
+  var choosingAbout: CGPoint?
   /// Time on the pane's clock, which typing is timed by.
   let elapsed: () -> Duration
   /// Tells the visit whether the other Mac's focus is wanted, set once a visit runs here.
@@ -284,6 +286,7 @@ final class PicturePane: NSView {
     placing.startOver()
     zooms.moving = MoveAsk()
     hintTimer?.cancel()
+    hintTimer = nil
     hint.hide()
     map.hide()
     if typingDisplayChanged() {
@@ -379,26 +382,63 @@ final class PicturePane: NSView {
   }
 
   /// Fit, or one of the other Mac's pixels per pixel here, with the picture scrolling and opening at its top left,
-  /// where its menu bar is; the viewport is reported if it changed.
+  /// where its menu bar is, or about the place a zoom to type stands about; the viewport is reported if it changed.
+  /// While a picture of the display is placed it gets there on the settle spring, from where it shows at the speed it
+  /// has; before, as a visit opens at the zoom it keeps, with Reduce Motion, or while a pinch holds the zoom, at once.
   func show(scale: ViewerScale) {
     let target: PictureZoom = scale == .fit ? .fit : .zoomed(1)
-    if scale != self.scale, !choosingScale {
+    // The person's choice, also of where a zoom to type is on its way, which then stays theirs.
+    if !choosingScale, scale != aimedZoom.scale || typingSettles {
       typing.chose(scale, sizes: typingSizes)
       fitWaits = false
       scaleTurn &+= 1
     }
     caretScroll.stop()
+    let mover: ZoomHint.Mover = choosingScale ? .typing : .hand
+    guard springs(to: target) else {
+      lay(scale, about: choosingAbout, by: mover)
+      return
+    }
+    spring(to: target, about: choosingAbout, by: mover)
+  }
+
+  // Whether a zoom to type, or one back from it, is on its way.
+  private var typingSettles: Bool {
+    guard case .settling(_, _, _, .typing) = zooms.phase else {
+      return false
+    }
+    return true
+  }
+
+  // Whether Fit or 100% chosen gets there on the settle spring: once a picture of the display is placed, without
+  // Reduce Motion, no pinch under way, and 100% past Fit.
+  private func springs(to target: PictureZoom) -> Bool {
+    guard !reduceMotion(), picture.placed != nil, let fit = fitValue else {
+      return false
+    }
+    if case .following = zooms.phase {
+      return false
+    }
+    return target == .fit || PictureZoom(1, fit: fit) != .fit
+  }
+
+  // Fit or 100% laid out at once.
+  private func lay(_ scale: ViewerScale, about place: CGPoint?, by mover: ZoomHint.Mover) {
+    let target: PictureZoom = scale == .fit ? .fit : .zoomed(1)
     stopZooming()
     let from = zooms.zoom
     let laidOut = zooms.laidOut
+    let fit = fitValue
     if scale == .fit {
       zooms.zoom = .fit
       zooms.laidOut = nil
-    } else if from == .fit || fitValue.map({ PictureZoom(1, fit: $0) == .fit }) == true {
+    } else if let place, let fit, PictureZoom(1, fit: fit) != .fit {
+      lay(at: 1, middle: place, fit: fit)
+    } else if from == .fit || fit.map({ PictureZoom(1, fit: $0) == .fit }) == true {
       // From Fit, 100% opens at the picture's top left, where the other Mac's menu bar is; so it does from any zoom
       // where 100% is under Fit, which a zoom about the middle would only come to.
       lay(at: 1, topLeft: .zero)
-    } else if let fit = fitValue, from != target || laidOut != target.value(fit: fit) {
+    } else if let fit, from != target || laidOut != target.value(fit: fit) {
       // A spring stopped on its way shows a zoom it never came to rest at: 100% is laid out again.
       lay(at: 1, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
     }
@@ -406,10 +446,10 @@ final class PicturePane: NSView {
     relayOut()
     tellFocus()
     if from != zooms.zoom || laidOut != zooms.laidOut {
-      zoomMoved(by: choosingScale ? .typing : .hand)
+      zoomMoved(by: mover)
     }
     tellZoom()
-    if !choosingScale {
+    if mover == .hand {
       keepShownZoom()
     }
   }
@@ -453,10 +493,8 @@ final class PicturePane: NSView {
   func newSession() {
     report.newSession()
     placing.newSession()
-    // Its generations are numbered afresh: a settle held for one of the session before's starts.
-    if zooms.settleHold != nil {
-      startSettle()
-    }
+    // Its generations are numbered afresh: a zoom out held for one of the session before's goes on.
+    goOn()
   }
 
   /// A new generation of the picture started: placed where it shows unless it is of another display, and a part asked
@@ -541,10 +579,13 @@ final class PicturePane: NSView {
     releaseReports(.resizing)
   }
 
-  // Zoomed, the picture is sized again when the new screen's scale differs, keeping the middle of what shows.
+  // Zoomed, the picture is sized again when the new screen's scale differs, keeping the middle of what shows; a zoom
+  // under way goes on from the zoom it shows.
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    if !laysOutFit {
+    if !zooms.phase.isIdle {
+      zoomUnderWayMoved()
+    } else if !laysOutFit {
       let before = picture.frame.size
       relayZoom()
       if before != picture.frame.size {

@@ -5,9 +5,9 @@ import EchoWire
 
 extension PicturePane {
   /// How the pane shows the picture now, as typing reads it at each key: whether the person's input goes to the other
-  /// Mac, Fit or 100%, Zoom to Type, and the display's size.
+  /// Mac, Fit or 100%, where a zoom under way is going, Zoom to Type, and the display's size.
   var typingRoom: PaneTyping.Room {
-    var room = PaneTyping.Room(controlling: input.controlling, scale: scale, zoomsToType: zoomsToType)
+    var room = PaneTyping.Room(controlling: input.controlling, scale: aimedZoom.scale, zoomsToType: zoomsToType)
     if let display, display.pointWidth > 0, display.pointHeight > 0 {
       room.points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     }
@@ -145,7 +145,7 @@ extension PicturePane {
         return
       }
       choose(.fit)
-      if scale == .fit {
+      if aimedZoom == .fit {
         fitWaits = false
       }
     }
@@ -188,16 +188,11 @@ extension PicturePane {
   func act(_ step: PaneTyping.Step?) {
     switch step {
     case .zoom(let place):
-      choose(.actual)
-      guard scale == .actual else {
-        return
-      }
-      let origin = CaretClip.origin(about: place, shown: scroller.contentSize, picture: picture.frame.size)
-      caretScroll.jump(to: origin)
+      choose(.actual, about: place)
     case .fit:
       choose(.fit)
     case .keep(let box):
-      guard scale == .actual else {
+      guard scale == .actual, zooms.phase.isIdle else {
         return
       }
       var shown = scroller.contentView.bounds
@@ -231,10 +226,13 @@ extension PicturePane {
     tellFocus()
   }
 
-  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too.
-  private func choose(_ scale: ViewerScale) {
+  // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too: 100% about `place`
+  // for a zoom to type.
+  private func choose(_ scale: ViewerScale, about place: CGPoint? = nil) {
     choosingScale = true
+    choosingAbout = place
     events.event(.scale(scale))
+    choosingAbout = nil
     choosingScale = false
   }
 
