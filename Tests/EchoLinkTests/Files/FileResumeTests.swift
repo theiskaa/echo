@@ -187,6 +187,24 @@ struct FileResumeTests {
     #expect(target.events.last == "discard /in")
   }
 
+  @Test("a file whose size changed before any of its bytes came fails the resume as unreadable, and nothing is kept")
+  func changedSizeBeforeBytes() async throws {
+    let source = FileTree(["/d": .folder, "/d/a": .file(.noise(Self.size), runs: false)])
+    let target = FileTree()
+    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
+    let (first, cut, _) = SideStream<FileMessage>.memoryPair()
+    try await first.send(.entry(walk.items[0].entry))
+    try await first.finish()
+    let received = await FileReceiving.receive(try Self.offer(walk), on: cut, into: target.store(at: "/in"))
+    let partial = try Self.partial(received)
+    #expect(partial.held == (0, 0))
+    source.put(.file(.noise(Self.size + 1), runs: false), at: "/d/a")
+    let resumed = try await Self.resume(walk, from: source, partial)
+    #expect(resumed.sent == .failed(.couldntRead))
+    #expect(resumed.received == .failed(.couldntRead))
+    #expect(target.events.last == "discard /in")
+  }
+
   @Test("a block half there when the transfer is cut is thrown away, and made again on the resume")
   func insideBlock() async throws {
     let bytes = Data.logLines(200_000)

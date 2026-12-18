@@ -188,16 +188,19 @@ struct FileMaking {
 
   // Opens the file the receiver holds part of, after the bytes it holds when the file still looks as it was walked and
   // the digest of its first bytes is the receiver's; else at its start, to be sent whole again. Nil when it can't be
-  // opened, or is no longer a file of the size offered, which can't be sent as offered.
+  // opened, or is no longer a file of the size offered, which can't be sent as offered, held from its start or not.
   private func resumedFile(_ item: FileWalk.Item, at start: Start) -> (file: FileRead, offset: UInt64)? {
     guard let url = item.source, case .file(let size, let runs) = item.entry.item else {
+      return nil
+    }
+    let look = source.look(url)
+    guard case .file(size, _, _)? = look else {
       return nil
     }
     guard start.offset > 0 else {
       return fresh(item)
     }
-    let look = source.look(url)
-    guard case .file(size, _, _)? = look, let file = source.open(url) else {
+    guard let file = source.open(url) else {
       return nil
     }
     if look == .file(size: size, runs: runs, changed: item.entry.changed),
