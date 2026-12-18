@@ -11,8 +11,8 @@
     /// about Trackpad mode's pointer, which stays still. While it moves it follows the fingers each frame, counted from
     /// their landing, a transform of what is already drawn scaling it, so it stays smooth whatever the link does,
     /// giving a little past either end; let through after the fingers moved, it catches up what they did meanwhile over
-    /// a moment (``PinchCatchUp``) rather than jumping there. A trackpad's pinch begun while a zoom settles takes it from
-    /// where it shows. Let go, it is carried on by its speed onto where it comes to rest
+    /// a moment (``PinchCatchUp``) rather than jumping there. A trackpad's pinch begun while a zoom settles takes it
+    /// from where it shows. Let go, it is carried on by its speed onto where it comes to rest
     /// (``PictureZoom/landing(_:speed:fit:)``), the Mac is asked at once for what will show there, and it settles there
     /// on a spring with no bounce, then is laid out again in true points.
     ///

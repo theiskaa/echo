@@ -289,8 +289,8 @@ nonisolated struct FingerGestures {
   /// nothing else, so it zooms from their first spread, unless a third finger was down. While they control the Mac,
   /// two fingers may scroll it or a third may join them, but the zoom is the picture's alone and sends nothing, so it
   /// starts as soon as their own samples lean to a pinch (``TwoFingerPan/leans``), before the count of fingers has
-  /// settled (``FingerCount``); told a scroll after, or passed by a third finger, it is given back. The zoom counts from
-  /// their landing, so what they spread meanwhile is not lost.
+  /// settled (``FingerCount``); told a scroll after, or passed by a third finger, it is given back. The zoom counts
+  /// from their landing, so what they spread meanwhile is not lost.
   ///
   /// - Parameter controlling: Whether the person controls the Mac.
   /// - Returns: Whether it does.

@@ -477,7 +477,8 @@ struct FingerGesturesTests {
     _ = gestures.landed(at: after(30))
     let controlling = gestures.givesBackPinch(controlling: true)
     #expect(!controlling)
-    let watching = FingerGestures().givesBackPinch(controlling: false)
+    let watcher = FingerGestures()
+    let watching = watcher.givesBackPinch(controlling: false)
     #expect(!watching)
   }
 

@@ -169,8 +169,10 @@ struct ZoomSettleTests {
       snap: 0.26
     )
     var time: CGFloat = 0
-    while !motion.step(at: time).rests {
+    var step = motion.step(at: time)
+    while !step.rests {
       time += 0.001
+      step = motion.step(at: time)
     }
     let before = motion.step(at: time - 0.001)
     #expect(time < 0.4)

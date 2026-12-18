@@ -48,7 +48,8 @@ struct PinchCatchUpTests {
     let first = try #require(steps.first)
     let biggest = try #require(steps.max())
     #expect(first < biggest / 4)
-    #expect(steps.suffix(10).allSatisfy { $0 == .zero })
+    let ending = steps.suffix(10)
+    #expect(ending.allSatisfy { $0 == .zero })
     #expect(biggest < log(1.3) / 8)
   }
 

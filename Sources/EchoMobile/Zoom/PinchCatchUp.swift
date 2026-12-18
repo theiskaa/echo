@@ -13,6 +13,9 @@ nonisolated struct PinchCatchUp {
   // of travel, nothing is held back.
   private static let leastSpread: CGFloat = 0.002
   private static let leastTravel: CGFloat = 0.25
+  // The ease in and out a catch-up gains by, 3t² − 2t³, whose speed is none at either end.
+  private static let easeRise: CGFloat = 3
+  private static let easeFall: CGFloat = 2
   // When it starts and how long it takes, in seconds on the refreshes' clock.
   private let start: Double
   private let length: Double
@@ -61,6 +64,6 @@ nonisolated struct PinchCatchUp {
       return .zero
     }
     let along = CGFloat(min(max((time - start) / length, .zero), 1))
-    return 1 - along * along * (3 - 2 * along)
+    return 1 - along * along * (Self.easeRise - Self.easeFall * along)
   }
 }
