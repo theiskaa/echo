@@ -83,6 +83,16 @@ struct VisitDropTests {
     return hand
   }
 
+  // A file named `name` on this device, in a folder of its own.
+  private func file(_ name: String) throws -> URL {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: name)
+    try Data("notes".utf8)
+      .write(to: file)
+    return file
+  }
+
   private func exists(_ folder: URL) -> Bool {
     FileManager.default.fileExists(atPath: folder.path(percentEncoded: false))
   }
@@ -212,6 +222,45 @@ struct VisitDropTests {
     let why = ViewerWords.displayChanged("Notes.txt")
     await eventually { visit.shown?.chrome.transfer?.line == why }
     #expect(visit.shown?.chrome.transfer?.line == why)
+    visit.disconnect()
+  }
+
+  @Test(
+    "files dropped while controlling that wait their turn never go once the person chose Watch, even with Control again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func waitingDropStopsAtWatch() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    let files = try #require(visit.files)
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    let first = try file("One.txt")
+    let second = try file("Two.txt")
+    defer {
+      try? FileManager.default.removeItem(at: first.deletingLastPathComponent())
+      try? FileManager.default.removeItem(at: second.deletingLastPathComponent())
+    }
+    files.drop(x: 10, y: 10) { .files([first]) }
+    files.drop(x: 10, y: 10) { .files([second]) }
+    let stream = try #require(await streams.next())
+    guard case .offer = try await stream.next() else {
+      Issue.record("the first drop wasn't offered")
+      return
+    }
+    visit.send(.watch)
+    visit.send(.control)
+    try await stream.send(.refuse(.noRoom))
+    await stream.end()
+    let cancelled = TransferReport.Stage.ended(.failed(.cancelled))
+    await eventually { files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled }
+    #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled)
     visit.disconnect()
   }
 }

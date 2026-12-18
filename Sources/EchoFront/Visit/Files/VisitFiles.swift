@@ -69,6 +69,7 @@ package final class VisitFiles {
   private let takesDrops: () -> Bool
   private let takesOnDrop: () -> Bool
   private let take: () -> (@MainActor @Sendable () -> Bool)?
+  private let controlled: () -> @MainActor @Sendable () -> Bool
   private let place: () -> DisplayPlace?
   private let aimed: (DisplayPlace) -> Bool
   private let changed: () -> Void
@@ -93,6 +94,8 @@ package final class VisitFiles {
   ///     unless said.
   ///   - take: Takes control for files let go so: whether control was taken, and what they go under only while it
   ///     holds, as the same visit controlled without a break since; nil where it wasn't.
+  ///   - controlled: What files placed now go under while controlling: whether control holds, unbroken since now;
+  ///     always unless said.
   ///   - place: Where a place on the picture lands now; nil while the display asked for isn't shown, when nothing
   ///     dropped is taken.
   ///   - aimed: Whether what was let go at a place still lands there: false once another display was chosen.
@@ -104,6 +107,7 @@ package final class VisitFiles {
     takesDrops: @escaping () -> Bool,
     takesOnDrop: @escaping () -> Bool = { false },
     take: @escaping () -> (@MainActor @Sendable () -> Bool)? = { nil },
+    controlled: @escaping () -> @MainActor @Sendable () -> Bool = { { true } },
     place: @escaping () -> DisplayPlace?,
     aimed: @escaping (DisplayPlace) -> Bool,
     bringing: Bringing,
@@ -119,6 +123,7 @@ package final class VisitFiles {
     self.takesDrops = takesDrops
     self.takesOnDrop = takesOnDrop
     self.take = take
+    self.controlled = controlled
     self.place = place
     self.aimed = aimed
     self.changed = changed
@@ -176,9 +181,9 @@ package final class VisitFiles {
 
   /// Files let go on the picture go to the other Mac, only while it takes them and shows the display they were let go
   /// on: promised ones once the app that promised them hands them over, and only if that is still so then; and any
-  /// only if it is still so as their turn comes behind others. Let go where the picture takes none but letting go
-  /// takes control, control is taken first, and they go only while it holds, unbroken; where it couldn't be taken,
-  /// nothing goes and the card says so.
+  /// only if it is still so as their turn comes behind others. They go only while control holds, unbroken since they
+  /// were let go, so none waiting goes once the person chose Watch. Let go where the picture takes none but letting go
+  /// takes control, control is taken first; where it couldn't be taken, nothing goes and the card says so.
   ///
   /// - Parameters:
   ///   - x: Where they were let go across the other Mac's display.
@@ -200,22 +205,19 @@ package final class VisitFiles {
   ) {
     let takes = !sent && !covered && !takesDrops() && takesOnDrop() && place() != nil
     drag(over: false)
-    var holds = holds
-    if takes {
-      guard let taken = take() else {
-        refuse(.notControlled)
-        return
-      }
-      holds = { [holds] in holds() && taken() }
+    guard let control = takes ? take() : controlled() else {
+      refuse(.notControlled)
+      return
     }
-    guard !covered, takesDrops(), holds(), let aimed = landing(opened) else {
+    let goes: @MainActor @Sendable () -> Bool = { holds() && control() }
+    guard !covered, takesDrops(), goes(), let aimed = landing(opened) else {
       return
     }
     switch read() {
     case .files(let files):
-      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: holds))
+      transfers.add(placed(FileDrop(files: files, x: x, y: y), at: aimed, holds: goes))
     case .promised(let name, let count, let handOver):
-      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: holds)
+      receive(name, count: count, handOver, x: x, y: y, at: aimed, holds: goes)
     case nil:
       break
     }

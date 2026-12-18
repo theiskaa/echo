@@ -176,4 +176,45 @@ struct VisitWatchingFilesTests {
     #expect(mac.shown?.chrome.chosen == .watching)
     mac.disconnect()
   }
+
+  @Test(
+    "files dropped while watching on an iPad go on the next connection as control comes back, before its picture draws",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func dropGoesAcrossAReconnect() async throws {
+    let (link, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (again, macAgain, closeAgain) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { closeAgain() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link), .success(again)])
+    front.facts.here = .iPad
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    let files = try #require(visit.files)
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    var streamsAgain = macAgain.fileStreams()
+      .makeAsyncIterator()
+    let file = try Self.file()
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    files.drop(x: 10, y: 10) { .files([file]) }
+    #expect(visit.shown?.chrome.chosen == .controlling)
+    let stream = try #require(await streams.next())
+    guard case .offer = try await stream.next() else {
+      Issue.record("the drop wasn't offered")
+      return
+    }
+    closeFirst()
+    try await macAgain.welcome()
+    try await macAgain.startPicture()
+    let offeredAgain = try #require(await streamsAgain.next())
+    guard case .offer(let offer) = try await offeredAgain.next() else {
+      Issue.record("the drop wasn't offered again")
+      return
+    }
+    #expect(offer.name == "Notes.txt")
+    await offeredAgain.end()
+    visit.disconnect()
+  }
 }
