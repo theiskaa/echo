@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A key at the command palette's foot, as Rex draws its hints: what it does, then the key in an outlined cap.
+/// A key at the command palette's foot: what it does, then the key in an outlined cap.
 struct PaletteHintView: View {
   let hint: PaletteHint
 

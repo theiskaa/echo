@@ -276,7 +276,7 @@ struct PalettePresenterTests {
   }
 
   private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
-    PaletteFacts(visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
+    PaletteFacts(here: .iPad, visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
   }
 
   private static func visit(_ standing: PaletteStanding) -> PaletteVisit {

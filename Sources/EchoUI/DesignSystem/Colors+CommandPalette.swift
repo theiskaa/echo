@@ -5,7 +5,7 @@ extension Colors {
   /// its rows. White in light mode; in dark, the system's raised dark grey, a step above the dimmed window.
   static let paletteCard = adaptive(light: .white, dark: paletteCardDark)
 
-  /// The lit row: a tint of the accent, its name keeping its own colour, as Rex lights a row.
+  /// The lit row: a tint of the accent, its name keeping its own colour.
   static let paletteTint = adaptive(
     light: PlatformColor.controlAccentColor.withAlphaComponent(0.14),
     dark: PlatformColor.controlAccentColor.withAlphaComponent(0.32)

@@ -86,8 +86,7 @@ final class PaletteController {
     case .run(let action):
       session.run(running(action))
     case .runChosen:
-      let shown = state
-      session.run(running(shown?.lit ?? shown?.chosen))
+      session.run(running(state?.chosen))
     case .step(let step):
       guard let shown = state else {
         return
@@ -225,9 +224,7 @@ final class PaletteController {
 
   // The run of the row shown with an action, if it runs now.
   private func running(_ action: PaletteAction?) -> PaletteRun? {
-    state?.rows
-      .first { $0.action == action && $0.runs }
-      .map(PaletteRun.init)
+    state.flatMap { PaletteRun(action, among: $0.rows) }
   }
 
   // A row run as the palette left, once it is gone: only if it still runs now, as it was named when run.

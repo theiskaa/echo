@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A row's name with the letters that matched what was typed in bold, as Rex marks why a row is there.
+/// A row's name with the letters that matched what was typed in bold, which says why a row is there.
 struct PaletteRowTitle: View {
   let title: String
   /// The matched letters, by their places in the name.
