@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// Everything the main window draws: the sidebar, the card's header and stage, and what shows over them.
 public struct MainState: Equatable, Sendable {

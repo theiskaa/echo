@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What a finger on ⌘ in a middle of the keys row that scrolls did, as the device's slide beside the key's button tells
 /// it (``KeyRowSlideFeed``): its points in the window as the device tells it, in the row's room as the middle hears it.

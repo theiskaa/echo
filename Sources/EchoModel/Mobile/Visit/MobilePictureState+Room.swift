@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the picture's room asks of the picture's state, each its own answer: whether its room ends above the keys row,
 /// whether it rests at Fit, whether it rests zoomed past Fit, the shape a pinch fits it by, and whether the pad's own

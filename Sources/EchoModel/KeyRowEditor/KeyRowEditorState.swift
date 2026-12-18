@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// Customize Keys, where the person arranges the keys row: the row as it lays out now, with one line saying whether its
 /// middle scrolls at that width; the left card's keys, the middle's and More's, each to remove, move to another part or

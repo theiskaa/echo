@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// Where a visit's picture stands on its page: under the system's bar with the keys row at its foot, as on an upright
 /// phone and an iPad, or at the page's whole height beside a rail that holds the bar's controls and the keys, on the

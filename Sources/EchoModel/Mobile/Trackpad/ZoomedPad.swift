@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// A zoom past Fit while the picture's room is a trackpad that has a pad at Fit: the display's shape and how many times
 /// Fit the zoom is, by which the pad under the picture shrinks and the picture's room grows (``PadRoom``).

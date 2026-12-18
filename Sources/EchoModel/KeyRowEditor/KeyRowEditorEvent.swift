@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the person does in Customize Keys.
 public enum KeyRowEditorEvent: Equatable, Sendable {

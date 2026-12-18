@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the person does in the window on iOS.
 public enum MobileEvent: Equatable, Sendable {

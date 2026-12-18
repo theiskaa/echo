@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// The page for adding a Mac on iOS, down one column: Echo's icon and the title, then, where the device can scan, what
 /// to do on the Mac and Scan Code; that Local Network is off for Echo, when a look found it so; until this device first

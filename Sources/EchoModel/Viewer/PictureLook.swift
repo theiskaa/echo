@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// The sizes of what stands over the Mac's picture that the picture's rules make room for: how far clear of a floating
 /// keyboard the caret comes, the speaker in the card's top trailing corner, and the map of the display while zoomed.

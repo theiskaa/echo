@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in two
 /// short steps, the other ways to add a Mac, and why the camera can't scan where it can't. The one thing to do here

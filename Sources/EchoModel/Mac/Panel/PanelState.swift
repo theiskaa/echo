@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the menu bar panel draws: sharing, who is using this Mac, the other Macs, then Settings and Quit.
 public struct PanelState: Equatable, Sendable {

@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// One of the panel's last rows, as a menu's item: the row the keyboard and the pointer light, its words, its shortcut
 /// as written and its key, and what choosing it sends, by a click or by Return.

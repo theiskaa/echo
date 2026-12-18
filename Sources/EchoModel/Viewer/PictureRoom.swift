@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// The room the Mac's picture has, with what stands at its foot: the keys row, the strip of typed text over it, and
 /// Echo's own keyboard under them. The strip takes none of the picture's room and never moves the picture: where the

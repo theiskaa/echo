@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// The Mac's picture as iOS draws it: the shape it stands in, what the visit shows over it, the control note while it
 /// shows, the line at its foot, as the control hint, and how far it rises to keep the place the person works at clear

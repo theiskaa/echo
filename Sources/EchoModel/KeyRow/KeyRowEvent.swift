@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {

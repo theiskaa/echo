@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What Settings draws: the sidebar, the previous and next section's buttons with the section's name in the title
 /// band, and every section's page, of which the chosen one shows.

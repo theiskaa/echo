@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// Where the ghost travels: from the middle of the card's icon to where Echo lands in System Settings' list, in the
 /// overlay's points from its top left, and when its loop began.

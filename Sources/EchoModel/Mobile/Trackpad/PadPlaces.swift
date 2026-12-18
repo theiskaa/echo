@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// The Mac trackpad's own place on the pad under the picture: a corner at its foot whose tap right-clicks at the
 /// pointer, as a MacBook's. It stands on the side of the hand that holds the device: the right, or the left with Left

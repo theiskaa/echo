@@ -1,4 +1,5 @@
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 /// What the sidebar draws and how it stands: this Mac, the other Macs, "Add a Mac…" and the gear.
 public struct SidebarState: Equatable, Sendable {
