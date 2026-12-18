@@ -29,15 +29,16 @@ struct SavedFolderLinkedTests {
     try Data(text.utf8)
       .write(to: url.appending(path: "logo.txt"))
     if let target {
-      try FileManager.default.createSymbolicLink(
-        atPath: sub.appending(path: "media").path(percentEncoded: false),
-        withDestinationPath: target
-      )
+      let media = sub.appending(path: "media")
+      try FileManager.default.createSymbolicLink(atPath: media.path(percentEncoded: false), withDestinationPath: target)
     }
   }
 
   private static func text(_ url: URL) -> String? {
-    (try? Data(contentsOf: url)).map { String(decoding: $0, as: UTF8.self) }
+    guard let data = try? Data(contentsOf: url) else {
+      return nil
+    }
+    return String(decoding: data, as: UTF8.self)
   }
 
   @Test("a link that names another item at the top still reaches it once saved beside a folder of that name")

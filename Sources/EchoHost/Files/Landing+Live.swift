@@ -60,7 +60,8 @@ extension Landing {
   // the top together, in one folder (``SavedFolder/together(_:)``).
   private static func save(_ items: [URL], into folder: URL) -> String? {
     var first: String?
-    for (index, item) in SavedFolder.together(items).enumerated() {
+    let items = SavedFolder.together(items)
+    for (index, item) in items.enumerated() {
       let name = item.lastPathComponent
       let numbered = (2...FreeName.most).lazy
         .map { FreeName.numbered(name, $0) }
