@@ -136,11 +136,12 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   as `internal/scripts/structure.txt` lists them, banned calls (`print`, a `shared` singleton, `try!`, `AnyView`,
   `DispatchQueue.main`, sleeps) in sources and tests, a sentence name on every test, one chained call per line, one
   top-level type per file named after it, a reason above every unstructured `Task`, unsafe code only in allowed files
-  and no stale or missing entry, and no number but 0, 1 or 2 in a view;
+  and no stale or missing entry, no more waits in a test target (`settle`, `eventually`, the real clock) than
+  `internal/scripts/baselines/waits.txt` allows, and no number but 0, 1 or 2 in a view;
 - `swift test` and a release build, warnings as errors;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
-- `EchoMobile`'s tests again in an iOS simulator the step makes and deletes, where what is fenced for iOS is run and
-  not only built, warnings as errors;
+- `EchoMobile`'s and `EchoUI`'s tests again in an iOS simulator the step makes and deletes, where what is fenced for
+  iOS is run and not only built, warnings as errors; the step fails unless both bundles ran tests;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
