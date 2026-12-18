@@ -1,14 +1,25 @@
 import CoreGraphics
 
-/// The zoom to type: as Echo's keyboard comes over the Mac's picture while its text is too small to read, under 8
-/// points, which is under ``textLine`` screen points for each of the Mac's points, the picture zooms in, to 100% the
-/// first time and afterwards to the zoom the person last pinched to while typing, one for the device. It stays while
-/// focus moves between fields and buttons, which takes the keyboard away and brings it back, and ends as the person
-/// pinches back to Fit, hides the keyboard, takes Watch or leaves; hidden or given back, the zoom and the middle from
-/// before come back, unless the person zoomed or panned meanwhile. Pure.
+/// The zoom to type: as Echo's keyboard comes over the Mac's picture, the picture zooms in so the text typed into
+/// shows as large as the person likes to type at (``readable(caret:zoom:)``): the Mac's 13-point text at 100% the
+/// first time, and afterwards at the zoom the person last pinched to while typing, one for the device; never out, and
+/// not at all where that is hardly larger than it shows. It stays while focus moves between fields and buttons, which
+/// takes the keyboard away and brings it back, and ends as the person pinches back to Fit, hides the keyboard, takes
+/// Watch or leaves; hidden or given back, the zoom and the middle from before come back, unless the person zoomed or
+/// panned meanwhile. The Mac, with only Fit and Actual Size, zooms where its text shows under ``textLine``. Pure.
 package struct TypingZoom: Equatable {
   /// The zoom under which the Mac's text is too small to type into: its 13-point text under 8 points.
   package static let textLine: CGFloat = 0.6
+  /// How tall the caret is in the Mac's 13-point text, in its points: the line height macOS lays 13-point system text
+  /// at, measured, which a zoom of 1 shows 16 screen points tall.
+  package static let lineCaret: CGFloat = 16
+  /// The shortest and tallest caret, as shares of ``lineCaret``, taken for a line of text the zoom reads by: from
+  /// 6.5-point text to 52-point; past either, as a selection told for a caret, the zoom to type is as for 13-point
+  /// text.
+  package static let caretRange: ClosedRange<CGFloat> = 0.5...4
+  /// The least the zoom to type magnifies: a fifth or more, so the keyboard never brings a zoom too small to be worth
+  /// the move; where the text shows nearly as large already, nothing moves.
+  package static let least: CGFloat = 1.2
 
   /// The zoom it zooms to, in screen points for each of the Mac's points.
   package private(set) var zoom: CGFloat
@@ -29,7 +40,51 @@ package struct TypingZoom: Equatable {
       && lhs.moved == rhs.moved
   }
 
-  /// Echo's keyboard came over the picture: the zoom to take, if the text is too small and no zoom to type holds yet.
+  /// Echo's keyboard came over the picture: the zoom to take, if no zoom to type holds yet and the text typed into
+  /// would show at least ``least`` times larger at its readable zoom (``readable(caret:zoom:)``), which it never
+  /// zooms past the most.
+  ///
+  /// - Parameters:
+  ///   - shown: The zoom shown.
+  ///   - middle: The middle of what shows, as shares of the display; nil for the picture's top left.
+  ///   - fit: The room's Fit.
+  ///   - caret: How tall the caret is, in the Mac's points; nil where the app won't say.
+  /// - Returns: The zoom; nil for none.
+  package mutating func keyboardCame(
+    over shown: PictureZoom,
+    middle: CGPoint?,
+    fit: CGFloat,
+    caret: CGFloat?
+  ) -> PictureZoom? {
+    let wanted = min(Self.readable(caret: caret, zoom: zoom), PictureZoom.top(fit: fit))
+    guard before == nil, wanted >= shown.value(fit: fit) * Self.least else {
+      return nil
+    }
+    let target = PictureZoom(wanted, fit: fit)
+    guard target != shown else {
+      return nil
+    }
+    before = (shown, middle)
+    moved = false
+    return target
+  }
+
+  /// The zoom that shows a caret `caret` points tall as tall as the Mac's 13-point text shows at `zoom`, the zoom to
+  /// type: larger for smaller text, smaller for larger; `zoom` itself for a caret unknown or outside ``caretRange``.
+  ///
+  /// - Parameters:
+  ///   - caret: How tall the caret is, in the Mac's points; nil where the app won't say.
+  ///   - zoom: The zoom to type.
+  /// - Returns: The zoom.
+  package static func readable(caret: CGFloat?, zoom: CGFloat) -> CGFloat {
+    guard let caret, caretRange.contains(caret / lineCaret) else {
+      return zoom
+    }
+    return zoom * lineCaret / caret
+  }
+
+  /// The Mac's zoom to type, which has only Fit and Actual Size: Echo's keyboard, or a key, came over the picture: the
+  /// zoom to take, if the text is too small, under ``textLine``, and no zoom to type holds yet.
   ///
   /// - Parameters:
   ///   - shown: The zoom shown.
@@ -50,13 +105,15 @@ package struct TypingZoom: Equatable {
   }
 
   /// The person zoomed to `shown` or panned while it holds: nothing comes back as it ends, and a zoom past Fit while
-  /// the keyboard is up is the zoom to type from now on; back at Fit, it ends.
+  /// the keyboard is up is the zoom to type from now on, kept as the zoom that shows the Mac's 13-point text as large
+  /// as they chose to see the text they type into; back at Fit, it ends.
   ///
   /// - Parameters:
   ///   - shown: The zoom they came to; nil for a pan.
   ///   - fit: The room's Fit.
   ///   - typing: Whether Echo's keyboard is up.
-  package mutating func personMoved(to shown: CGFloat?, fit: CGFloat, typing: Bool) {
+  ///   - caret: How tall the caret is, in the Mac's points; nil where the app won't say.
+  package mutating func personMoved(to shown: CGFloat?, fit: CGFloat, typing: Bool, caret: CGFloat? = nil) {
     guard before != nil else {
       return
     }
@@ -69,7 +126,7 @@ package struct TypingZoom: Equatable {
       return
     }
     if typing {
-      zoom = shown
+      zoom = shown / Self.readable(caret: caret, zoom: 1)
     }
   }
 
