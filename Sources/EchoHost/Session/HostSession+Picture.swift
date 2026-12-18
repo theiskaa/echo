@@ -15,6 +15,10 @@ extension HostSession {
       var said: Result<Displays, HostError>?
       while true {
         let listing = await Result(catching: capturing.displays)
+        // A listing given up as the session ends tells the viewer nothing.
+        guard !Task.isCancelled else {
+          return
+        }
         if listing != said {
           try await tell(listing, wires)
           said = listing
@@ -85,10 +89,11 @@ extension HostSession {
   }
 
   /// Sends each frame as it is encoded, and tells the picture of one that never left or that the link took only after
-  /// a wait.
+  /// a wait. None goes once the session is ended from here, handed over or its tasks are ending.
   ///
+  /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func send() async throws(LinkError) {
+  func send(_ wires: Wires) async throws(LinkError) {
     var measure = HostMeasure()
     // The run's last moments are logged however the session ends.
     defer {
@@ -96,7 +101,7 @@ extension HostSession {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }
     }
-    for await encoded in capturing.frames {
+    for await encoded in capturing.frames where !wires.gate.isShut {
       let waiting = capturing.frames.count
       var flags: FrameFlags = encoded.isKey ? .keyFrame : []
       if encoded.isSharpening {

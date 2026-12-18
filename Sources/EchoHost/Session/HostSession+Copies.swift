@@ -35,9 +35,9 @@ extension HostSession {
     let gate = wires.gate
     let posting = posting
     // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second;
-    // a copy made as the viewer held this Mac only with the screen unlocked since, as posting sees it.
+    // and the screen unlocked as the read was asked and since, as posting sees it, which hears of a lock first.
     let goes: @Sendable () -> Bool = {
-      gate.goes(.offers, since: read.stops) && (read.turns == nil || posting.lockState() == (false, read.locks))
+      gate.goes(.offers, since: read.stops) && !read.locked && posting.lockState() == (false, read.locks)
     }
     // Offers made while the copy is read or walked, as a drag, are newer than it: they stay, and it isn't offered.
     let before = await offers.issued

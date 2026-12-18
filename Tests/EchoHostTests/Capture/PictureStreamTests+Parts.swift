@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoWire
 import Testing
 
@@ -30,6 +31,27 @@ extension PictureStreamTests {
     #expect(next?.generation == 2)
     #expect(streams.encodersMade.withLock { $0 } == 1)
     #expect(streams.convertersMade.withLock { $0 } == 1)
+    await picture.finish()
+  }
+
+  @Test("the same part asked for again once the display's scaling changed is set on the stream afresh")
+  func partAfterScaling() async throws {
+    let (left, _) = try parts()
+    let picture = streams.picture(hiding: hidden)
+    let resized = { [streams] in
+      streams.asked.count { event in
+        guard case .resized = event else {
+          return false
+        }
+        return true
+      }
+    }
+    _ = try await picture.start(for: left)
+    _ = try await picture.start(for: left)
+    #expect(resized() == 0)
+    streams.points.withLock { $0 = CGSize(width: 28, height: 21) }
+    _ = try await picture.start(for: left)
+    #expect(resized() == 1)
     await picture.finish()
   }
 

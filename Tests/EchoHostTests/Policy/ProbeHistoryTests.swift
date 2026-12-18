@@ -36,6 +36,12 @@ struct ProbeHistoryTests {
     #expect(Self.history(.roundTrip, [10, 60, 11, 90, 10, 70, 120, 11, 10, 80]).swing == 70)
   }
 
+  @Test("one-way delays further apart than half the clock's range swing by their whole difference, never trapping")
+  func farApart() {
+    let (low, high) = (UInt64(1) << 63, (UInt64(1) << 63) - 1)
+    #expect(Self.history(.oneWay, [0, low, high, high, high]).swing == UInt64.max)
+  }
+
   @Test("one-way delays that wrap around zero swing as their differences do")
   func wrapped() {
     let below = UInt64.max - 15

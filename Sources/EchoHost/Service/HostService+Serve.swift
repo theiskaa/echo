@@ -177,7 +177,8 @@ extension HostService {
   }
 
   // Registers the Mac's session as the one running, the session before giving way; nil when sharing was turned off,
-  // or the Mac forgotten or stopped, while it was being let in, also one paired just now and forgotten before this.
+  // or the Mac forgotten or stopped, while it was being let in, also one paired just now and forgotten before this,
+  // or when it left meanwhile, so a Mac gone never ends the session running.
   // Nothing waits between those checks and the session being registered, so Stop, Forget, sharing off or a newer
   // session reach it from then on.
   private func seat(_ guest: Guest, control chosen: Bool, posting: Posting) async -> Seat? {
@@ -193,7 +194,7 @@ extension HostService {
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil
-    guard !sharingStops, !full.hasEnded, !forgotten, !isStopped else {
+    guard !sharingStops, !full.hasEnded, !forgotten, !isStopped, !Task.isCancelled, !link.hasEnded else {
       return nil
     }
     // A viewer that can only watch, by its leave or because this Mac can't post without Accessibility, sees this Mac's

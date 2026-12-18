@@ -168,7 +168,7 @@ struct HostSession: Sendable {
   // What this Mac sends by itself: the frames, its routes once, its tailnet's Macs once to a viewer that asks, its
   // clock probes, the picture's notices and the lock.
   private func addSending(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
-    group.addTask { try await send() }
+    group.addTask { try await send(wires) }
     if ties.routes != nil {
       group.addTask { try await handOver(wires) }
     }
@@ -184,12 +184,14 @@ struct HostSession: Sendable {
   }
 
   // The end from here, and the gate opening once the session this one replaced has let go: never for a wait cut
-  // short as the session is cancelled, as the one before may still hold a key.
+  // short as the session is cancelled, as the one before may still hold a key. What that session pasted here up to
+  // then is taken as looked at first, so none of it goes to this viewer.
   private func addEnding(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await end(wires) }
     if let after = ties.after {
       group.addTask {
         await after()
+        await posting.skipCopies()
         guard !Task.isCancelled else {
           return
         }

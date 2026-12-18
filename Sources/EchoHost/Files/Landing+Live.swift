@@ -56,9 +56,11 @@ extension Landing {
     return DropSpot(window: window.number)
   }
 
-  // Each item under the first free name in the folder: moved, as it is Echo's own copy.
+  // Each item under the first free name in the folder: moved, as it is Echo's own copy; those a link in them names at
+  // the top together, in one folder (``SavedFolder/together(_:)``).
   private static func save(_ items: [URL], into folder: URL) -> String? {
     var first: String?
+    let items = SavedFolder.together(items)
     for (index, item) in items.enumerated() {
       let name = item.lastPathComponent
       let numbered = (2...FreeName.most).lazy

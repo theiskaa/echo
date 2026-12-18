@@ -33,6 +33,8 @@ struct Posting: Sendable {
   let again: @Sendable () async -> Void
   /// The clipboard's change count, which macOS never asks about: a copy made since one was looked at changes it.
   var copyCount: @Sendable () async -> Int = { 0 }
+  /// Takes what is on the clipboard now as looked at, so nothing copied before, as the session before pasted, goes.
+  var skipCopies: @Sendable () async -> Void = {}
   /// Puts what the viewer pasted on this Mac's clipboard and posts ⌘V, as one step in turn with the input, only if it
   /// still goes then and as it is written: nil once pasted; ``FileFailure/cancelled`` when it no longer went, before
   /// `pasted` made it; ``FileFailure/couldntWrite`` when `pasted` made nothing, as its files couldn't be kept, or the

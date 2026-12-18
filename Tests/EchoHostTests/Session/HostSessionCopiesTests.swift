@@ -22,6 +22,7 @@ struct HostSessionCopiesTests {
     _ device: ViewerKind,
     hands: FakeHands = FakeHands(),
     mayControl: Bool = true,
+    after: (@Sendable () async -> Void)? = nil,
     _ body: (Link, ManualClock) async throws -> Void
   ) async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -35,6 +36,7 @@ struct HostSessionCopiesTests {
       ended: AsyncStream { _ in },
       told: { _ in },
       files: files.source,
+      after: after,
       device: device
     )
     try await body(viewer, clock)
@@ -220,6 +222,49 @@ struct HostSessionCopiesTests {
     }
   }
 
+  @Test("a let go posting saw the screen locked under sends nothing copied, though it unlocked before the read")
+  func letGoUnderLock() async throws {
+    let hands = FakeHands()
+    try await Self.session(.mac, hands: hands) { viewer, _ in
+      try await Self.hold(viewer, hands)
+      Self.copy(.text(try #require(ClipboardText("made as the screen locked"))), on: hands)
+      hands.lockState.withLock { $0 = (locked: true, locks: 1) }
+      hands.afterPost.withLock { $0 = { hands.lockState.withLock { $0 = (locked: false, locks: 1) } } }
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 1)))
+      #expect(hands.looks.withLock { $0 } == 0)
+    }
+  }
+
+  @Test("a let go sends nothing copied once posting saw the screen lock after it, though the gate heard of no lock")
+  func lockAfterLetGo() async throws {
+    let hands = FakeHands()
+    try await Self.session(.mac, hands: hands) { viewer, _ in
+      try await Self.hold(viewer, hands)
+      Self.copy(.text(try #require(ClipboardText("made before the lock"))), on: hands)
+      hands.afterPost.withLock { $0 = { hands.lockState.withLock { $0 = (locked: true, locks: 1) } } }
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 1)))
+      #expect(hands.looks.withLock { $0 } == 0)
+    }
+  }
+
+  @Test("what the session before left on the clipboard as it let go never goes to the viewer that took its place")
+  func copyBeforeTakingPlace() async throws {
+    let hands = FakeHands()
+    let (before, skipped) = (Release(), Release())
+    hands.skipping.withLock { $0 = { skipped.open() } }
+    let after: @Sendable () async -> Void = { await before.wait() }
+    try await Self.session(.mac, hands: hands, after: after) { viewer, _ in
+      Self.copy(.text(try #require(ClipboardText("pasted by the viewer before"))), on: hands)
+      before.open()
+      await skipped.wait()
+      try await Self.hold(viewer, hands)
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 1)))
+    }
+  }
+
   @Test("input posting dropped as the screen was locked never makes an iPhone hold this Mac")
   func lockedInputHoldsNothing() async throws {
     let hands = FakeHands()
@@ -277,6 +322,19 @@ struct HostSessionCopiesTests {
       try await viewer.input.send(.letGo(LetGo()))
       #expect(try await Self.nextCopy(on: viewer) == .clipboard(later))
       #expect(hands.looks.withLock { $0 } == 2)
+    }
+  }
+
+  // The first answer to a let go the viewer hears: what was copied, or that nothing was.
+  private static func answer(on viewer: Link) async throws -> ControlMessage {
+    while true {
+      let message = try await viewer.control.receive()
+      switch message {
+      case .clipboard, .filesOffered, .nothingCopied:
+        return message
+      default:
+        continue
+      }
     }
   }
 

@@ -31,8 +31,10 @@ actor Picture {
   private let send: AsyncStream<Event>.Continuation
   private var listening: Task<Void, Never>?
   private let showingPointer: Bool
-  // The viewport the stream was last made for: the same one again is the viewer asking for the picture again.
+  // The viewport the stream was last made for: the same one again is the viewer asking for the picture again. And the
+  // display's size in points then, which a part of it was placed in.
   private var shown: Viewport?
+  private var shownOn = CGSize.zero
   let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.capture", qos: .userInteractive)
   let streaming: Streaming
   let hidden: HiddenWindows
@@ -332,18 +334,26 @@ actor Picture {
         }
         starting = (id, answer)
         unanswered.insert(id)
+        // Unsafe: the stream's start is called once, here, and nothing else of the stream is used while it runs but its
+        // stop, which ScreenCaptureKit takes from any thread; it runs off the picture's queue only as far as its call.
+        nonisolated(unsafe) let start = stream.start
         // Unstructured: ScreenCaptureKit's start can't be cancelled, and nothing waits on it once the stream runs or
-        // the start is given up.
-        Task {
-          let ran = await Result { () async throws(HostError) in try await stream.start() }
-          self.unanswered.remove(id)
-          self.began(id, ran)
+        // the start is given up. It holds the picture only weakly, so one that never answers never keeps it.
+        Task { [weak self] in
+          let ran = await Result { () async throws(HostError) in try await unsafe start() }
+          await self?.answered(id, ran)
         }
       }
     } onCancel: {
       // Unstructured: a hop to this actor from the cancellation, which can't wait.
       Task { await self.began(id, .failure(.captureFailed)) }
     }
+  }
+
+  // A stream's start answered: its stop needn't wait for it any more, and the wait for it ends, if it still waits.
+  private func answered(_ id: UInt64, _ ran: Result<Void, HostError>) {
+    unanswered.remove(id)
+    began(id, ran)
   }
 
   /// The wait for a stream's start ends, if it still waits.
@@ -368,8 +378,11 @@ actor Picture {
       return
     }
     guard !unanswered.contains(id) else {
-      // Unstructured: the stop runs to its end on its own.
-      Task { await self.stop(running) }
+      // Unsafe: the stream is let go, so nothing but this stop calls it from now; ScreenCaptureKit takes a stop from
+      // any thread.
+      nonisolated(unsafe) let stop = running.stream.stop
+      // Unstructured: the stop runs to its end on its own, holding only the stream, never the picture.
+      Task { await unsafe stop() }
       return
     }
     guard await answered({ await running.stream.stop() }) != nil else {
@@ -434,6 +447,19 @@ actor Picture {
     }
   }
 
+  /// The displays as the viewer is told about them, listed as ``listed(_:)`` lists, so a listing that never answers,
+  /// as while this Mac wakes, holds up neither the session nor its end.
+  ///
+  /// - Returns: The displays.
+  /// - Throws: ``HostError/screenRecordingOff`` when Echo may not record the screen, ``HostError/captureFailed`` when
+  ///   the listing failed, went unanswered in time, or the caller was cancelled.
+  func described() async throws(HostError) -> Displays {
+    guard let listing = await listed([]) else {
+      throw .captureFailed
+    }
+    return try listing.get().screen.described
+  }
+
   // A listing waited on ends, if it still waits.
   private func listed(_ number: UInt64, _ listing: sending Result<Listing, HostError>?) {
     listingWaits.removeValue(forKey: number)?
@@ -454,8 +480,10 @@ actor Picture {
     let hiding = hidden.numbers
     let size = Self.size(of: running.display, for: viewport)
     // The same size of the same part goes on as it is, rather than a new encoder starting coarse; only the very same
-    // viewport again, as when the viewer asks for the picture again, asks for a key frame.
-    if line.runs(at: size), shown?.region == viewport.region {
+    // viewport again, as when the viewer asks for the picture again, asks for a key frame. A part is placed in the
+    // display's points, so one whose scaling changed since is set on the stream again.
+    let points = running.display.points()
+    if line.runs(at: size), shown?.region == viewport.region, viewport.region == nil || points == shownOn {
       if viewport == shown {
         line.schedule.requestKeyFrame()
       }
@@ -527,6 +555,7 @@ actor Picture {
     let started = started(on: display, size: size, region: viewport.region)
     line.run(with: encoder)
     shown = viewport
+    shownOn = display.points()
     return started
   }
 

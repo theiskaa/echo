@@ -63,6 +63,7 @@ extension Posting {
       copied: { await clipboard.copied(asking: false, files: true) },
       again: { await clipboard.again() },
       copyCount: { await clipboard.count },
+      skipCopies: { await clipboard.skipCurrent() },
       paste: pasting(on: poster),
       drags: drags,
       locks: locks,

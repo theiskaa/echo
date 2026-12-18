@@ -3,7 +3,7 @@ import System
 
 extension SavedFolder {
   /// Moves items that arrived whole into the folder, made first when it isn't there, each under its own name or the
-  /// first free one after it.
+  /// first free one after it; items a link in them names at the top go in together, in one folder (``together(_:)``).
   ///
   /// - Parameters:
   ///   - items: The items, where they arrived.
@@ -19,6 +19,7 @@ extension SavedFolder {
   /// are, and when that can't be told for sure, those saved are reported in neither list, never at a place that may
   /// hold something else nor as left where they arrived, which no longer holds them.
   static func save(_ items: [URL], in folder: URL, moving: ExclusiveMove) -> KeptItems {
+    let items = together(items)
     guard let held = held(folder) else {
       return KeptItems(moved: [], left: items)
     }

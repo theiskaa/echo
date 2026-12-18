@@ -22,7 +22,7 @@ extension Capturing {
   ) -> Capturing {
     let watch = DisplayWatch()
     return Capturing(
-      displays: { () async throws(HostError) in try await Screen.current().described },
+      displays: { () async throws(HostError) in try await picture.described() },
       start: { viewport, wanted async throws(HostError) in
         try await picture.start(for: viewport, by: streams.number, while: wanted)
       },

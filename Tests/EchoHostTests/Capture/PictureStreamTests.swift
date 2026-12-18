@@ -136,6 +136,22 @@ struct PictureStreamTests {
     await picture.finish()
   }
 
+  @Test("a finished picture whose start never answered is let go, though the start and its stop are still out")
+  func unansweredStartLetsGo() async throws {
+    var picture: Picture? = streams.picture(hiding: hidden)
+    weak let watched = picture
+    streams.hold(.start)
+    let starting = Task { [picture] in try await picture?.start(for: viewport) }
+    let (start, deadline) = await streams.held(.start, until: Picture.startLasts)
+    deadline?.open()
+    _ = try? await starting.value
+    await picture?.finish()
+    picture = nil
+    #expect(watched == nil)
+    start?.open()
+    #expect(await streams.stopped() == 1)
+  }
+
   @Test("a stop that never answers holds up the picture's end only until its time is up")
   func stopUnanswered() async throws {
     let picture = streams.picture(hiding: hidden)
@@ -167,6 +183,28 @@ struct PictureStreamTests {
     again?.open()
     _ = try await picture.start(for: viewport)
     #expect(streams.streams == 1)
+    await picture.finish()
+  }
+
+  @Test("a listing of the displays that never answers fails once its time is up, and at once when its caller ends")
+  func displaysUnanswered() async throws {
+    let picture = streams.picture(hiding: hidden)
+    streams.hold(.list)
+    streams.deaf.withLock { $0 = [.list] }
+    let listing = Task { try await picture.described() }
+    let (late, deadline) = await streams.held(.list, until: Picture.listingLasts)
+    deadline?.open()
+    await #expect(throws: HostError.captureFailed) {
+      try await listing.value
+    }
+    let cancelled = Task { try await picture.described() }
+    let (later, _) = await streams.held(.list, until: Picture.listingLasts)
+    cancelled.cancel()
+    await #expect(throws: HostError.captureFailed) {
+      try await cancelled.value
+    }
+    late?.open()
+    later?.open()
     await picture.finish()
   }
 
