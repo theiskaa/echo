@@ -9,7 +9,7 @@ struct ThisMacRow: View {
   /// "Rename" and "Edit Name and Icon…", in its menu.
   let rename: String
   let editLook: String
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: MainLayout.rowGap) {
@@ -29,7 +29,7 @@ struct ThisMacRow: View {
       .padding(.horizontal, MainLayout.rowInset)
       .frame(height: MainLayout.rowHeight)
       .contentShape(Rectangle())
-      .macEditing(editor, for: .thisMac, rename: rename, editLook: editLook, send: send)
+      .macEditing(editor, for: .thisMac, rename: rename, editLook: editLook, send: sendMain)
       if let person = thisMac.person {
         PanelPersonRow(person: person) { send(.panel($0)) }
       }
@@ -48,18 +48,22 @@ struct ThisMacRow: View {
 
   @ViewBuilder private var name: some View {
     if let editor, editor.shows(.thisMac, at: .inPlace) {
-      MacRenameField(editor: editor) { send(.editor($0)) }
+      MacRenameField(editor: editor) { sendMain(.editor($0)) }
     } else {
       Text(thisMac.name)
         .font(Typography.name)
-        .onTapGesture(count: 2) { send(.edit(.thisMac, .inPlace)) }
+        .onTapGesture(count: 2) { sendMain(.edit(.thisMac, .inPlace)) }
     }
+  }
+
+  private func sendMain(_ event: MainEvent) {
+    send(.main(event))
   }
 
   // What it needs is a link to where it is fixed; otherwise its line only says whether it is shared.
   @ViewBuilder private var line: some View {
     if thisMac.needsFix {
-      Button(thisMac.line) { send(.fixSharing) }
+      Button(thisMac.line) { sendMain(.fixSharing) }
         .buttonStyle(.plain)
         .font(Typography.caption)
         .foregroundStyle(Colors.waiting)

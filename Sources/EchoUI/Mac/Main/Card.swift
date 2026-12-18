@@ -10,7 +10,7 @@ import SwiftUI
 struct Card<Picture: View>: View {
   let state: MainState
   let slide: SidebarSlide
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
   let picture: Picture
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,7 +19,7 @@ struct Card<Picture: View>: View {
       if !state.layout.headerRidesInBar {
         // On the window's ground, never the card's, so it keeps its ink as the card darkens; over a message that takes
         // the screen, on the message's dark ground.
-        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: send)
+        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: sendMain)
           // Its last control as far from the window's edge with no card's inset beside it.
           .padding(.trailing, takesScreen ? WindowChrome.cardInset : .zero)
           // On the way out of full screen its band opens and its words come in with the window's move.
@@ -54,7 +54,7 @@ struct Card<Picture: View>: View {
     .clipShape(shape)
     .overlay(alignment: .top) {
       if let prompt = state.prompt {
-        SwitchPrompt(prompt: prompt, send: send)
+        SwitchPrompt(prompt: prompt, send: sendMain)
           .padding(.top, MainLayout.promptTop)
           .transition(PageEntrance.arriving(reduceMotion: reduceMotion, leaving: Motion.strong(Motion.cardOut)))
       }
@@ -94,9 +94,9 @@ struct Card<Picture: View>: View {
     case .mac(let page):
       // A page taller than the card, as in the smallest window, scrolls rather than being cut off.
       ViewThatFits(in: .vertical) {
-        MacPage(page: page, send: send)
+        MacPage(page: page, send: sendMain)
         ScrollView {
-          MacPage(page: page, send: send)
+          MacPage(page: page, send: sendMain)
         }
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
@@ -104,15 +104,19 @@ struct Card<Picture: View>: View {
       EmptyPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting(let message):
-      ConnectingPage(message: message) { send(.viewer($0)) }
+      ConnectingPage(message: message) { sendMain(.viewer($0)) }
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .message(let message):
-      ViewerMessageView(message: message, ground: messageGround) { send(.viewer($0)) }
+      ViewerMessageView(message: message, ground: messageGround) { sendMain(.viewer($0)) }
         .darkOnStage(state.isOnStage)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .picture:
       EmptyView()
     }
+  }
+
+  private func sendMain(_ event: MainEvent) {
+    send(.main(event))
   }
 
   // Rounded in a window; square while the stage takes the screen.

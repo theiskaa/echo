@@ -4,7 +4,7 @@ import SwiftUI
 /// message or its picture. The picture is the caller's view, framed at ``MainState/pictureRoom``.
 public struct MainView<Picture: View>: View {
   let state: MainState
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
   let picture: Picture
 
   /// Creates the window's content.
@@ -13,7 +13,7 @@ public struct MainView<Picture: View>: View {
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
   ///   - picture: The other Mac's picture, shown while the stage has it.
-  public init(state: MainState, send: @escaping (MainEvent) -> Void, @ViewBuilder picture: () -> Picture) {
+  public init(state: MainState, send: @escaping (MainWindowEvent) -> Void, @ViewBuilder picture: () -> Picture) {
     self.state = state
     self.send = send
     self.picture = picture()
@@ -28,8 +28,8 @@ public struct MainView<Picture: View>: View {
       chromeShare: state.chromeShare,
       windowButtons: state.windowButtons,
       toggleWords: state.sidebar.toggle,
-      toggle: { send(.toggleSidebar) },
-      dismissOverlay: { send(.dismissSidebarOverlay) }
+      toggle: { send(.main(.toggleSidebar)) },
+      dismissOverlay: { send(.main(.dismissSidebarOverlay)) }
     ) { overCard in
       // Shown over the card, the editor is that copy's alone (``SidebarState/besideCard``).
       Sidebar(state: overCard ? state.sidebar : state.sidebar.besideCard, send: send)

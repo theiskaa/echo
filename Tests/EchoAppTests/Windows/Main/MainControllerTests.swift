@@ -63,6 +63,19 @@ struct MainControllerTests {
     #expect(main.session.editing == nil)
   }
 
+  @Test("Setup from the sidebar opens Setup and keeps the name being changed, as anything else done in the window does")
+  func panelFromSidebar() throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    var setups = 0
+    let main = MainController.bare(preferences, openSetup: { setups += 1 })
+    main.send(.main(.edit(.thisMac, .onRow)))
+    main.send(.main(.editor(.name("Desk"))))
+    main.send(.panel(.openSetup))
+    #expect(setups == 1)
+    #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
+    #expect(main.session.editing == nil)
+  }
+
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")
   func renameStarts() async throws {
     let preferences = Preferences(PreferenceStore.inMemory())

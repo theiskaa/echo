@@ -1,10 +1,7 @@
-/// What the person does in the main window.
+/// What the person does in the views the Mac's main window and the window on iOS share.
 public enum MainEvent: Equatable, Sendable {
   /// Chooses a row of the sidebar, whose page the card then shows.
   case select(SidebarItem)
-  /// What the menu bar panel also does, from the sidebar: sharing on or off, Stop, a callout's button, Settings or
-  /// Setup.
-  case panel(PanelEvent)
   /// Opens Sharing in Settings, from this Mac's line saying what it needs.
   case fixSharing
   /// Enters or leaves full screen, from the header's button.
