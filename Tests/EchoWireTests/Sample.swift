@@ -95,6 +95,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-key-repeat-wanted") { ControlMessage.keyRepeatWanted(KeyRepeatWanted()) },
     Sample("control-keeps-sent-files") { ControlMessage.keepsSentFiles(KeepsSentFiles()) },
     Sample("control-keeps-sent-files-wanted") { ControlMessage.keepsSentFilesWanted(KeepsSentFilesWanted()) },
+    Sample("control-nothing-copied") { ControlMessage.nothingCopied(NothingCopied()) },
     Sample("control-sound-wanted") {
       ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
     },

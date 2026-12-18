@@ -142,7 +142,7 @@ extension ViewerSession {
     // are kept were taken by the reader, and what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
-      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted:
+      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted, .nothingCopied:
       break
     }
     return true

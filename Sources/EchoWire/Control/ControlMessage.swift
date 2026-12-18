@@ -68,4 +68,6 @@ public enum ControlMessage: Sendable, Equatable {
   case keepsSentFiles(KeepsSentFiles)
   /// The viewer asks whether the shared Mac keeps files sent to be kept.
   case keepsSentFilesWanted(KeepsSentFilesWanted)
+  /// Nothing copied on the shared Mac went as the viewer let go.
+  case nothingCopied(NothingCopied)
 }

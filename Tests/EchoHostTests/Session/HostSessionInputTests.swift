@@ -242,6 +242,23 @@ struct HostSessionInputTests {
     _ = await session
   }
 
+  @Test("a let go with nothing new copied here is answered at once that nothing was copied")
+  func letGoWithNothingCopied() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.input.send(.letGo(LetGo()))
+    while true {
+      let message = try await viewer.control.receive()
+      if case .nothingCopied = message {
+        break
+      }
+    }
+    #expect(hands.looks.withLock { $0 } == 1)
+    close()
+    _ = await session
+  }
+
   @Test("text read here as the screen locks never leaves, and the next copy after unlocking goes")
   func clipboardLockedDuringRead() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
