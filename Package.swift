@@ -1,9 +1,9 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Levels, enforced by each target's dependencies: Wire and UI (0), Link (1), Host and Viewer (2), Front (3), the front
-// ends (4): the Mac's app and the iPad's Mobile. Wire, UI, Link, Viewer, Front and Mobile also build for iOS; Host and
-// the Mac's app are the Mac's alone.
+// Levels, enforced by each target's dependencies: Wire and Model (0), UI and Link (1), Host and Viewer (2), Front (3),
+// the front ends (4): the Mac's app and the iPad's Mobile. Wire, Model, UI, Link, Viewer, Front and Mobile also build
+// for iOS; Host and the Mac's app are the Mac's alone.
 let concurrency: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
   .enableUpcomingFeature("InferIsolatedConformances"),
