@@ -5,7 +5,7 @@ enum PadFaceLayout {
   /// The pad's shape: the picture's corner, so the two read as one pair, edge over edge.
   static let shape = RoundedRectangle(cornerRadius: TouchLayout.padCorner, style: .continuous)
   /// The clear border round the face, as it is asked for.
-  static let border: CGFloat = 1.25
+  static let border: CGFloat = 1
 
   /// The border as a screen draws it: a whole number of its pixels, so no edge gets a half pixel the others don't and
   /// it is the same weight on all four sides.
