@@ -249,18 +249,17 @@ public actor Transfers {
       after: end,
       resumable: job.drop.purpose == .dropped,
       resuming: resuming,
-      sessionEnding: sessionEnding
+      sessionEnding: sessionEnding,
+      mayHaveLanded: job.mayHaveLanded
     )
     if resuming, end == .dropped, !sessionEnding {
       job.silences += 1
     }
     // A cancel the link cut short still ends it: nothing cancelled goes again; nor does one already sent from the start
-    // again as often as it may be. One that may have landed is never sent from the start, and one whose taking up
-    // keeps meeting no answer stops being taken up: each ends without word of how it went.
+    // again as often as it may be. One whose taking up keeps meeting no answer stops being taken up, and ends without
+    // word of how it went.
     if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
       next = .end(.failed(.cancelled))
-    } else if next == .sendAgain, job.mayHaveLanded {
-      next = .end(.unanswered)
     } else if next == .sendAgain, job.restarts >= Self.restarts {
       next = .end(.dropped)
     } else if next == .keep(resuming: true), job.silences >= Self.silences {
