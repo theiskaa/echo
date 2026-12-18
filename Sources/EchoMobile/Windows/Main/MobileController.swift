@@ -558,6 +558,8 @@ final class MobileController {
       preferences.haptics = on
     case .zoomToType(let on):
       preferences.zoomsToType = on
+    case .lineTyping(let on):
+      preferences.lineTyping = on
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .swipeKey(let place):
@@ -1143,6 +1145,7 @@ final class MobileController {
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
       zoomsToType: preferences.zoomsToType,
+      lineTyping: preferences.lineTyping,
       keyRow: preferences.keyRow,
       rowWidth: stage?.pane.rowWidth,
       shortcut: settings.shortcut,
@@ -1244,7 +1247,12 @@ final class MobileController {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
-    var strip = KeyRowPresenter.strip(input.typed, mac: mac, sending: input.controlling)
+    var strip = KeyRowPresenter.strip(
+      input.typed,
+      mac: mac,
+      sending: input.controlling,
+      offersLine: preferences.lineTyping
+    )
     strip?.veiled = inBackground
     return strip
   }

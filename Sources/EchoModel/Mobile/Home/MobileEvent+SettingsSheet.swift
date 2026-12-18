@@ -14,6 +14,7 @@ extension MobileEvent {
     case .showKeys(let place): self = .showKeys(place)
     case .haptics(let on): self = .haptics(on)
     case .zoomToType(let on): self = .zoomToType(on)
+    case .lineTyping(let on): self = .lineTyping(on)
     case .keyEditor(let event): self = .keyEditor(event)
     case .shortcutEditor(let event): self = .shortcutEditor(event)
     case .periodEscapes(let on): self = .periodEscapes(on)

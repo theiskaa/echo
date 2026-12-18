@@ -59,14 +59,18 @@ nonisolated enum KeyRowPresenter {
   /// reach, apart, to edit again or discard. Its two circles are
   /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
-  /// nothing sends.
+  /// nothing sends. Live · Line leads it while the keyboard is up only with Line Typing on, or while Line still holds
+  /// a line written before it was turned off, which goes or is discarded first; otherwise typing is Live and the row
+  /// shows only for what waits or what it says.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
   ///   - mac: The Mac's name.
   ///   - sending: Whether input goes to the Mac now.
+  ///   - offersLine: Whether Line Typing is on, so Live · Line shows over the keyboard.
   /// - Returns: The row; nil while it doesn't show.
-  static func strip(_ typed: TypingShown, mac: String, sending: Bool) -> TypingStripState? {
+  static func strip(_ typed: TypingShown, mac: String, sending: Bool, offersLine: Bool) -> TypingStripState? {
+    let offers = typed.keyboardUp && (offersLine || typed.line)
     guard typed.shows else {
       return nil
     }
@@ -91,6 +95,9 @@ nonisolated enum KeyRowPresenter {
       case (.moved, nil): KeyRowWords.typedMoved(mac)
       case (nil, nil): nil
       }
+    guard offers || typed.drafts || !typed.attempts.isEmpty || note != nil else {
+      return nil
+    }
     let line = typed.line && typed.keyboardUp
     let modes = TypingStripModes(
       label: KeyRowWords.typingMode,
@@ -117,7 +124,7 @@ nonisolated enum KeyRowPresenter {
       edit: KeyRowWords.edit,
       discard: KeyRowWords.discard,
       canEdit: typed.edits,
-      modes: typed.keyboardUp ? modes : nil,
+      modes: offers ? modes : nil,
       placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
       caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
     )

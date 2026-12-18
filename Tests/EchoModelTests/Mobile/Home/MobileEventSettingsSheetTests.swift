@@ -16,6 +16,7 @@ struct MobileEventSettingsSheetTests {
       (.showKeys(2), .showKeys(2)),
       (.haptics(true), .haptics(true)),
       (.zoomToType(true), .zoomToType(true)),
+      (.lineTyping(true), .lineTyping(true)),
       (.keyEditor(.remove(.escape)), .keyEditor(.remove(.escape))),
       (.shortcutEditor(.save), .shortcutEditor(.save)),
       (.periodEscapes(true), .periodEscapes(true)),

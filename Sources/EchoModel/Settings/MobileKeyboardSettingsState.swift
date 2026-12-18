@@ -1,6 +1,6 @@
 /// Keyboard in Settings on iOS: the control shortcut; the way to Customize Keys, when the keys row shows and whether
-/// its keys play haptics; Zoom to Type; the hardware keyboard's switches and Trackpad Swipes; and Customize Keys' page
-/// itself, with the form for a shortcut of the person's own while one is open.
+/// its keys play haptics; Zoom to Type and Line Typing; the hardware keyboard's switches and Trackpad Swipes; and
+/// Customize Keys' page itself, with the form for a shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -18,6 +18,8 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var keysFootnote: String
   /// The switch for whether the picture zooms in on where the person types as Echo's keyboard comes up.
   public var zoomToType: SwitchRowState
+  /// The switch for whether Live and Line show over Echo's keyboard, so the person can write a line before it goes.
+  public var lineTyping: SwitchRowState
   /// "Hardware Keyboard", over the switches.
   public var hardwareKeyboard: String
   /// The control shortcut, as the Mac's Settings draws it.
@@ -41,6 +43,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     haptics: SwitchRowState?,
     keysFootnote: String,
     zoomToType: SwitchRowState,
+    lineTyping: SwitchRowState,
     hardwareKeyboard: String,
     shortcut: ShortcutCardState,
     remaps: SwitchRowState,
@@ -56,6 +59,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.haptics = haptics
     self.keysFootnote = keysFootnote
     self.zoomToType = zoomToType
+    self.lineTyping = lineTyping
     self.hardwareKeyboard = hardwareKeyboard
     self.shortcut = shortcut
     self.remaps = remaps

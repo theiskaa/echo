@@ -9,12 +9,13 @@ import Observation
 /// ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys row
 /// shows, whether its keys play haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how
 /// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
-/// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
-/// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
-/// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
-/// zoom the picture zooms to as the keyboard comes over text too small to type into and whether it does, how fast
-/// Trackpad mode's pointer goes, the places on Trackpad mode's pad as the person has them, the Macs each paired Mac
-/// said its tailnet has, the actions last run from the command palette, and where files sent or pasted go on the Macs.
+/// with no pick, whether Live and Line show over the keyboard, whether the tip about the Mac trackpad's gestures has
+/// shown, whether Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the
+/// keys row as the person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom
+/// each Mac's displays were last left at, the zoom the picture zooms to as the keyboard comes over text too small to
+/// type into and whether it does, how fast Trackpad mode's pointer goes, the places on Trackpad mode's pad as the
+/// person has them, the Macs each paired Mac said its tailnet has, the actions last run from the command palette, and
+/// where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -31,6 +32,7 @@ final class MobilePreferences {
     static let pointing = "pointing"
     static let pointingDefault = "pointingDefault"
     static let lines = "typingLines"
+    static let lineTyping = "lineTyping"
     static let gestureTip = "gestureTip"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
@@ -130,6 +132,12 @@ final class MobilePreferences {
   /// Live. Only the choice is kept, never a line.
   var lines: Set<String> {
     didSet { defaults.set(lines.sorted(), forKey: Key.lines) }
+  }
+
+  /// Whether Live and Line show over Echo's keyboard, as Settings' Line Typing says: off, so every key goes as it is
+  /// typed, until the person turns it on. Off, no Mac types in Line, whatever ``lines`` keeps for when it is on again.
+  var lineTyping: Bool {
+    didSet { defaults.set(lineTyping, forKey: Key.lineTyping) }
   }
 
   /// How fingers point on a Mac the person picked no way for, as they chose in Settings: Trackpad until they choose,
@@ -265,6 +273,7 @@ final class MobilePreferences {
     pointing = picked.compactMapValues(TouchMode.init(rawValue:))
     pointingDefault = TouchMode.preferred(kept: defaults.string(forKey: Key.pointingDefault))
     lines = Set(defaults.stringArray(forKey: Key.lines) ?? [])
+    lineTyping = defaults.bool(forKey: Key.lineTyping)
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     trackpadLessonDone = defaults.bool(forKey: Key.trackpadLesson)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))

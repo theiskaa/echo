@@ -70,6 +70,11 @@ nonisolated struct TypingShown: Equatable {
     !waiting.isEmpty || !composing.isEmpty
   }
 
+  /// Whether Line can be left now, as Live · Line's switch can: Line is on and nothing typed waits in it.
+  var leavesLine: Bool {
+    line && !drafts
+  }
+
   /// Whether an uncertain send's text can come back to edit: nothing else waits, and no password field takes it.
   var edits: Bool {
     !drafts && !secret

@@ -382,6 +382,19 @@ struct MobileSettingsPresenterTests {
     #expect(settings(here: .iPhone).keyboard.zoomToType.isOn)
   }
 
+  @Test("Keyboard has Line Typing, off until the person turns it on, on every device")
+  func lineTypingSwitch() {
+    let off = settings().keyboard.lineTyping
+    #expect(off.title == "Line Typing")
+    #expect(
+      off.detail == "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent."
+    )
+    #expect(!off.isOn)
+    #expect(off.symbol == SettingsRowSymbols.lineTyping)
+    #expect(settings(MobileKeysChoice(lineTyping: true)).keyboard.lineTyping.isOn)
+    #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
+  }
+
   @Test("the iPad's Picture page has Save Energy, Automatically while on and Off once turned off, and no stats switch")
   func picture() {
     let on = settings().picture
