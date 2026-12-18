@@ -22,7 +22,7 @@ extension PicturePane {
       return
     }
     let shown = wholePixels(at: pinch.shown)
-    guard let ahead = zooms.pinchAhead(shown, at: elapsed(), answer: placing.askTime.answer) else {
+    guard let ahead = zooms.pinchAhead(shown, at: elapsed(), answer: zooms.askTime.answer) else {
       return
     }
     let value = min(max(ahead, fit), PictureZoom.top(fit: fit))

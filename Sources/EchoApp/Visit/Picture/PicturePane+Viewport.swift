@@ -90,6 +90,11 @@ extension PicturePane {
     return tell(viewport)
   }
 
+  /// A new generation's first picture drew, which answers what was last asked of the other Mac (``AskTime``).
+  func answered() {
+    zooms.askTime.answered(at: elapsed())
+  }
+
   /// How many of this Mac's pixels across a part of the display spans at the zoom the view rests at, or a settle under
   /// way comes to rest at, so a new generation's pictures are judged where they will show (``StillSwap``).
   ///
@@ -115,7 +120,7 @@ extension PicturePane {
     guard let told = report.next(viewport) else {
       return false
     }
-    placing.askTime.asked(at: elapsed())
+    zooms.askTime.asked(at: elapsed())
     events.resized(told)
     return true
   }

@@ -14,6 +14,8 @@ nonisolated struct PaneZooming {
   var phase = ZoomPhase.idle
   /// The pinch under way, as the trackpad's steps tell it.
   var pinch: PinchReading?
+  /// How long the other Mac takes to answer what it is asked of the display, measured as its first pictures draw.
+  var askTime = AskTime()
   /// Whether the pinch under way asks ahead of the fingers' lift (``PinchAsk``).
   private(set) var pinchAsk = PinchAsk()
   // The wait after which the pinch under way counts as paused.

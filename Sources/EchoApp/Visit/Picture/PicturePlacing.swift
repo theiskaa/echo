@@ -21,13 +21,10 @@ final class PicturePlacing {
   var noPicture: () -> Void = {}
   /// Told with a generation and the part it shows as its pictures take the place of what stood for the picture before.
   var revealed: (UInt32, Region?) -> Void = { _, _ in }
-  /// How many of this Mac's pixels across a part of the display spans at the zoom the view rests at, or comes to rest
-  /// at; nil for all of the display. As laid out now, unless told.
+  /// How many of this Mac's pixels across a part of the display, nil for all, spans where the view rests or will.
   var spans: (Region?) -> CGFloat
-  /// The time gone by, on a clock that never jumps, which the answers to what is asked are measured on.
-  var elapsed: () -> Duration = { .zero }
-  /// How long the other Mac takes to answer what it is asked of the display, measured as its first pictures draw.
-  var askTime = AskTime()
+  /// Told as a new generation's first picture draws, which answers what was asked of the other Mac.
+  var answered: () -> Void = {}
   /// How many times the other Mac is asked for the picture again while a first picture, or a start, doesn't come.
   static let firstPictureTries = 3
   private let picture: PictureView
@@ -53,9 +50,7 @@ final class PicturePlacing {
     self.picture = picture
     self.clock = clock
     self.reduceMotion = reduceMotion
-    spans = { region in
-      picture.scale.pixels(picture.frame(of: region).size).width
-    }
+    spans = { picture.scale.pixels(picture.frame(of: $0).size).width }
     if let canvas = picture.layer {
       stills.lie(in: canvas)
     }
@@ -183,10 +178,8 @@ final class PicturePlacing {
       frame: picture.frame(of:)
     )
     // What stood for a picture that never showed stays, and so does what it showed.
-    if !(fetched == nil && hidden) {
-      shown = still.flatMap { still in
-        part.map { (still.generation, $0.region) }
-      }
+    if fetched != nil || !hidden {
+      shown = still.flatMap { still in part.map { (still.generation, $0.region) } }
     }
     parts.started(started, session: drawn.session)
     picture.placed = (started.region, CGSize(width: Int(started.width), height: Int(started.height)))
@@ -210,13 +203,13 @@ final class PicturePlacing {
       guard let self, placings == placed else {
         return
       }
-      askTime.answered(at: elapsed())
+      answered()
       waitForSharpening(generation, placed: placed)
     } drawn: { [weak self] fades in
       guard let self, placings == placed else {
         return
       }
-      askTime.answered(at: elapsed())
+      answered()
       swapTimer?.cancel()
       stills.firstDrawn(in: picture.metalLayer, fades: fades && !reduceMotion())
       shown = (generation, region)

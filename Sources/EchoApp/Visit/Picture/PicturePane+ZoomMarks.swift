@@ -131,7 +131,7 @@ extension PicturePane {
     }
     let want = MoveAsk.Want(shown: shown, zoom: value, picture: wholePixels)
     let cover = MoveAsk.Cover(shown, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
-    guard zooms.moving.moved(want, cover: cover, at: elapsed(), answer: placing.askTime.answer),
+    guard zooms.moving.moved(want, cover: cover, at: elapsed(), answer: zooms.askTime.answer),
       zooms.ask(shown: shown, zoom: value, picture: wholePixels, moving: true)
     else {
       return

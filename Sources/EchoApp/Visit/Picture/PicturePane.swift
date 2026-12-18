@@ -226,7 +226,9 @@ final class PicturePane: NSView {
     placing.spans = { [weak self] region in
       self?.restingSpans(region) ?? .zero
     }
-    placing.elapsed = elapsed
+    placing.answered = { [weak self] in
+      self?.answered()
+    }
     picture.isZooming = { [weak self] in
       self?.zooms.phase.isIdle == false
     }
