@@ -210,7 +210,7 @@ extension PicturePane {
     zooms.settlesTo = target
     zooms.phase = .settling(landed, motion, began: nil, by: mover)
     let told = ask(shown: target == .fit ? nil : landed.part.rect, value: target.value(fit: fit))
-    guard pinch.laidOut > 0 else {
+    guard pinch.laidOut > 0, !rests(motion) else {
       rest(at: landed, by: mover)
       return
     }
@@ -260,6 +260,17 @@ extension PicturePane {
     let link = displayLink(target: self, selector: #selector(stepSettle(_:)))
     link.add(to: .main, forMode: .common)
     settleLink = link
+  }
+
+  // Whether a settle has nothing left that shows: its size and its scroll each within half of one of this Mac's pixels
+  // of where they rest, as a pinch let go where it stood, so it rests at once rather than stepping a spring that
+  // moves nothing.
+  private func rests(_ motion: ZoomSettle) -> Bool {
+    let size = picture.frame.size
+    let pixel = 1 / picture.scale.factor
+    let grows = abs(motion.toScale - motion.fromScale) * max(size.width, size.height)
+    let moves = max(abs(motion.toOffset.x - motion.fromOffset.x), abs(motion.toOffset.y - motion.fromOffset.y))
+    return grows < pixel / 2 && moves < pixel / 2
   }
 
   // All of the display, as shares of it.

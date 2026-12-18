@@ -42,6 +42,19 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.zoom.value(fit: fit) == value)
   }
 
+  @Test("a pinch let go where it stands rests there at once, with no spring that moves nothing")
+  func stillPinchRestsAtOnce() throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    pane.beginPinch(at: CGPoint(x: 400, y: 300), time: 0)
+    pane.movePinch(0.3, time: 0.1)
+    let shown = try #require(pane.zooms.laidOut)
+    pane.endPinch(time: 1)
+    #expect(pane.settleLink == nil)
+    #expect(pane.zooms.phase.isIdle)
+    #expect(pane.zooms.laidOut == shown)
+  }
+
   @Test("100% reached from a zoom near it asks the other Mac afresh at its own pixels", arguments: [1, 2])
   func actualAsksFullPixels(scale: CGFloat) throws {
     let display = display.scaled(by: scale)
