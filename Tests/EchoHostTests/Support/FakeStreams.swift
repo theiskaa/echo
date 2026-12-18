@@ -40,6 +40,8 @@ final class FakeStreams: Sendable {
     /// A running stream given a new filter, with the windows it leaves out from now.
     case hid(Int, Set<UInt32>)
     case stopped(Int)
+    /// A picture of a stream taken afresh, by the stream's number.
+    case snapshot(Int)
     case encoding(EncodeRequest)
     /// A held encode answered, by its request's number: what it brought is on the capture queue from now.
     case answered(UInt32)
@@ -68,8 +70,11 @@ final class FakeStreams: Sendable {
   let makesEncoder = Mutex(true)
   let encodersMade = Mutex(0)
   let failedEncodes = Mutex(0)
-  /// Whether a picture can be converted.
+  /// Whether a picture can be converted, and how many converters were made.
   let converts = Mutex(true)
+  let convertersMade = Mutex(0)
+  /// Whether a stream gives a picture taken afresh when asked.
+  let snapshots = Mutex(true)
   /// Whether the frames encoded decode alone when asked to, as an encoder does, or never.
   let makesKeyFrames = Mutex(true)
   /// Calls that, once held, wait for their gate even as their task is cancelled, as a ScreenCaptureKit call that never
@@ -80,6 +85,8 @@ final class FakeStreams: Sendable {
 
   private let held = Mutex<Set<Call>>([.sleep])
   private let opened = Mutex<[Open]>([])
+  // Each stream's size now, by its number.
+  private let sizes = Mutex<[Int: StreamSize]>([:])
   private let log = Mutex<[Event]>([])
   private let events: AsyncStream<Event>
   private let report: AsyncStream<Event>.Continuation
@@ -228,11 +235,13 @@ final class FakeStreams: Sendable {
           opened.append(Open(queue: queue, deliver: deliver, stopped: stopped))
           return opened.count
         }
+        self.sizes.withLock { $0[number] = plan.size }
         self.note(.opened(number, leavingOut: plan.hiding.hidden))
         return self.stream(number)
       },
       converter: { _ in
-        { picture in self.converts.withLock { $0 } ? picture : nil }
+        self.convertersMade.withLock { $0 += 1 }
+        return { picture in self.converts.withLock { $0 } ? picture : nil }
       },
       encoder: { _ in
         guard self.makesEncoder.withLock({ $0 }) else {
@@ -262,7 +271,11 @@ final class FakeStreams: Sendable {
       resize: { size, _ in
         await self.pass(.resize)
         self.note(.resized(number, width: size.width, height: size.height))
-        return self.resizes.withLock { $0 }
+        let resizes = self.resizes.withLock { $0 }
+        if resizes {
+          self.sizes.withLock { $0[number] = size }
+        }
+        return resizes
       },
       hide: { listing in
         await self.pass(.hide)
@@ -275,6 +288,15 @@ final class FakeStreams: Sendable {
       stop: {
         await self.pass(.stop)
         self.note(.stopped(number))
+      },
+      snapshot: {
+        self.note(.snapshot(number))
+        guard self.snapshots.withLock({ $0 }), let size = self.sizes.withLock({ $0[number] }) else {
+          return nil
+        }
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, size.width, size.height, kCVPixelFormatType_32BGRA, nil, &made)
+        return made
       }
     )
   }

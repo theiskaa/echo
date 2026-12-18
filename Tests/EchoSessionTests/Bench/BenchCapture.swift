@@ -45,7 +45,8 @@
           return true
         },
         hide: { _ in true },
-        stop: { self.stop() }
+        stop: { self.stop() },
+        snapshot: { self.snapshot() }
       )
     }
 
@@ -56,6 +57,28 @@
       source.setEventHandler { [weak self] in self?.tick() }
       timer.withLock { $0 = source }
       source.resume()
+    }
+
+    // The whole picture of the part asked for, drawn now.
+    private func snapshot() -> CVPixelBuffer? {
+      let shape = shape.withLock { $0 }
+      let picture = scene.tick(
+        into: {
+          var buffer: CVPixelBuffer?
+          guard let pool = shape.pool else {
+            return nil
+          }
+          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+          return buffer
+        },
+        origin: shape.origin,
+        whole: true,
+        at: HostTime.now()
+      )
+      if let picture {
+        Self.mark(picture.0, origin: shape.origin)
+      }
+      return picture?.0
     }
 
     private func stop() {

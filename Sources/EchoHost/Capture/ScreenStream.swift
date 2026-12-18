@@ -28,6 +28,11 @@ final class ScreenStream: NSObject, SCStreamOutput {
   private let display: CGDirectDisplayID
   // Its size in points as the stream was made, for a display no longer there to read.
   private let pointsAtStart: CGSize
+  // What the stream captures now and how, which a picture taken afresh is taken with: changed as the stream takes a
+  // new filter or part, and read by a picture taken meanwhile.
+  private let taking = NSLock()
+  private var filter: SCContentFilter
+  private var configuration: SCStreamConfiguration
 
   /// Creates a stream, not yet started.
   ///
@@ -54,6 +59,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
     self.stream = stream
     self.stops = stops
+    self.filter = filter
+    self.configuration = configuration
     self.showingPointer = showingPointer
     self.display = display.displayID
     pointsAtStart = points
@@ -91,6 +98,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
     let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
     do {
       try await stream.updateConfiguration(configuration)
+      taking.withLock { self.configuration = configuration }
       return true
     } catch {
       Log.picture.error("The stream couldn't change size, so it starts again: \(error, privacy: .public)")
@@ -122,12 +130,29 @@ final class ScreenStream: NSObject, SCStreamOutput {
   ///   - display: The display captured.
   /// - Returns: Whether the stream took the new filter.
   func hide(_ hidden: [SCWindow], on display: SCDisplay) async -> Bool {
+    let filter = SCContentFilter(display: display, excludingWindows: hidden)
     do {
-      try await stream.updateContentFilter(SCContentFilter(display: display, excludingWindows: hidden))
+      try await stream.updateContentFilter(filter)
+      taking.withLock { self.filter = filter }
       return true
     } catch {
       Log.picture.error("The stream didn't take what it leaves out: \(error, privacy: .public)")
       return false
+    }
+  }
+
+  /// A picture of what the stream captures now, taken afresh with its filter and configuration, so it leaves out what
+  /// the stream leaves out and is of its part and size.
+  ///
+  /// - Returns: The picture; nil when none could be taken.
+  func snapshot() async -> CVPixelBuffer? {
+    let (filter, configuration) = taking.withLock { (self.filter, self.configuration) }
+    do {
+      return try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
+        .imageBuffer
+    } catch {
+      Log.picture.error("A picture couldn't be taken afresh: \(error, privacy: .public)")
+      return nil
     }
   }
 

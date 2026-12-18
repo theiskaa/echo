@@ -54,17 +54,24 @@
       var panScroll = pan
       panScroll.plan = [(.still, .seconds(1)), (.scroll, .seconds(4)), (.still, .seconds(2))]
       // Parts of a still screen, each left long enough to go sharp, as a zoom that comes to rest.
-      var zoom = rated(800_000)
-      zoom.plan = [(.still, .seconds(9))]
-      zoom.pans = [800, 18_000, 34_000, 9_000].enumerated()
-        .compactMap { step, x in
-          Region(x: UInt16(x), y: 8_000, width: 30_000, height: 30_000)
-            .map { (after: .milliseconds(1_000 + step * 2_000), region: $0) }
-        }
+      func zooms(_ rate: Double, every: Int) -> BenchRun {
+        var zoom = rated(rate)
+        zoom.plan = [(.still, .milliseconds(1_000 + 4 * every))]
+        zoom.pans = [800, 18_000, 34_000, 9_000].enumerated()
+          .compactMap { step, x in
+            Region(x: UInt16(x), y: 8_000, width: 30_000, height: 30_000)
+              .map { (after: .milliseconds(1_000 + step * every), region: $0) }
+          }
+        return zoom
+      }
+      let zoom = zooms(800_000, every: 2_000)
+      // The same on a slow link, where sharp takes more than one step.
+      let slowZoom = zooms(200_000, every: 3_000)
       return [
         ("lan", plain), ("r800", rated(800_000)), ("r200", rated(200_000)), ("r100", rated(100_000)),
         ("r50", rated(50_000)), ("drop", drop), ("return", returning), ("jitter", jitter), ("blackout", blackout),
         ("pan", pan), ("panscroll", panScroll), ("zoom", zoom),
+        ("zoom200", slowZoom),
       ]
     }
 

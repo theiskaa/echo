@@ -46,6 +46,14 @@ struct FrameLine {
   private(set) var generation: UInt32 = 0
   private var converter: Streaming.Convert?
   private var encoder: Streaming.Encode?
+  // The converter and encoder frames last went with, and their size: another part of the stream at that size goes on
+  // with them rather than with new ones, whose first key frame waits on the encoder's start.
+  private var tools: (size: StreamSize, convert: Streaming.Convert, encode: Streaming.Encode)?
+  // A capture counts only once shown at or after this host time: while the stream changes to another part at the same
+  // size, a picture of the part before, on its way already, looks like one of the new part.
+  private var shownFrom: UInt64 = 0
+  /// Whether a capture counted for this generation.
+  private(set) var hasCapture = false
   private var newest: Captured?
   private var retry: Captured?
   private var last: Captured?
@@ -68,9 +76,31 @@ struct FrameLine {
     self.size == size && encoder != nil
   }
 
+  /// The converter and encoder frames last went with, when they are of this size.
+  ///
+  /// - Parameter size: The size asked for.
+  /// - Returns: The converter and the encoder, or nil when none of that size is kept.
+  func tools(at size: StreamSize) -> (convert: Streaming.Convert, encode: Streaming.Encode)? {
+    tools.flatMap { $0.size == size ? ($0.convert, $0.encode) : nil }
+  }
+
+  /// Whether a capture of this size, shown then, is of the stream as it is now.
+  ///
+  /// - Parameters:
+  ///   - width: Its width in pixels.
+  ///   - height: Its height in pixels.
+  ///   - at: When the screen showed it, in host time.
+  /// - Returns: Whether it counts.
+  func takes(width: Int, height: Int, shownAt at: UInt64) -> Bool {
+    size?.width == width && size?.height == height && at >= shownFrom
+  }
+
   /// A new generation: nothing captured, waiting, due or being encoded for the old one goes out, and nothing is
-  /// scheduled until ``run(with:)`` gives an encoder.
-  mutating func forget() {
+  /// scheduled until ``run(with:)`` gives an encoder. The converter and encoder kept for another part of the same size
+  /// go too, unless kept for one now.
+  ///
+  /// - Parameter keepingTools: Whether the stream changes part in place, so its converter and encoder may go on.
+  mutating func forget(keepingTools: Bool = false) {
     generation &+= 1
     schedule.restart(pixels: 0)
     encoder = nil
@@ -78,6 +108,11 @@ struct FrameLine {
     newest = nil
     retry = nil
     last = nil
+    hasCapture = false
+    shownFrom = 0
+    if !keepingTools {
+      tools = nil
+    }
   }
 
   /// A stream of this size is about to start or to change to it: a capture at this size that comes meanwhile is kept,
@@ -90,6 +125,22 @@ struct FrameLine {
     schedule.restart(pixels: size.width * size.height)
     self.converter = converter
     self.size = size
+    shownFrom = 0
+  }
+
+  /// The stream is about to change to another part at the size it runs at: no capture counts until it has, as nothing
+  /// tells a picture of the part before from one of the new.
+  mutating func partChanges() {
+    shownFrom = .max
+  }
+
+  /// The stream changed to the part, and its change returned then: a capture shown since counts.
+  ///
+  /// - Parameter at: When the change returned, in host time.
+  mutating func partChanged(at: UInt64) {
+    if shownFrom == .max {
+      shownFrom = at
+    }
   }
 
   /// The stream runs with what it must leave out left out: frames go from now.
@@ -99,6 +150,9 @@ struct FrameLine {
     self.encoder = encoder
     failures = 0
     remakes = 0
+    if let size, let converter {
+      tools = (size, converter, encoder)
+    }
   }
 
   /// The picture is kept for the same viewer's next session: nothing goes until that session says what it shows, and
@@ -120,6 +174,7 @@ struct FrameLine {
       return false
     }
     captures += 1
+    hasCapture = true
     let merged = newest.map { $0.changed.union(held.changed) } ?? held.changed
     let added = merged.pixels - (newest?.changed.pixels ?? 0)
     newest = Captured(picture: held.picture, at: held.at, changed: merged)
@@ -255,6 +310,9 @@ struct FrameLine {
       return false
     }
     self.encoder = encoder
+    if let converter {
+      tools = (size, converter, encoder)
+    }
     return true
   }
 
