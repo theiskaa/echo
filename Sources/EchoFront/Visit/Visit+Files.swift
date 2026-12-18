@@ -134,6 +134,32 @@ extension Visit {
     state.place
   }
 
+  /// Whether a leave the person asked for waits for the card asking to bring what was copied on the Mac, on an iPhone
+  /// or iPad, which asks before each copy made as it holds the Mac: the card is the ask, and the leave goes once Bring
+  /// or Not Now answers it, a copy brought coming as the visit is left, as a copy does then. A second leave goes at
+  /// once, so one the card no longer stands for never holds. A Mac, which takes what was copied as it lets go, never
+  /// waits.
+  ///
+  /// - Parameter leave: The leave, run once the card is answered.
+  /// - Returns: Whether it waits.
+  func asksBeforeLeaving(then leave: @escaping @MainActor () -> Void) -> Bool {
+    guard leavesAfterAsk == nil, front.bringAlone.asMade, shown?.chrome.transfer?.mark == .offered else {
+      leavesAfterAsk = nil
+      return false
+    }
+    leavesAfterAsk = leave
+    return true
+  }
+
+  // The card asking to bring what was copied on the Mac was answered: the leave that waited for it goes.
+  func leaveAsked() {
+    guard let leave = leavesAfterAsk else {
+      return
+    }
+    leavesAfterAsk = nil
+    leave()
+  }
+
   /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
   /// files and a picture alike, but for a picture larger than one is held. Only while controlling, as a visit only
   /// watched never takes what was copied there; a palette's bring takes control first (``bringCopied(heardSince:)``).

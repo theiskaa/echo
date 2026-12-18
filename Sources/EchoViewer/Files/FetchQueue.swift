@@ -218,14 +218,17 @@ struct FetchQueue {
 
   /// The person pressed Bring: the offer waiting for it is fetched.
   ///
-  /// - Parameter since: This Mac's clipboard's change count now.
+  /// - Parameters:
+  ///   - since: This Mac's clipboard's change count now.
+  ///   - leaving: Whether the person pressed it as they left the visit: then it goes on as the visit is left, as a copy
+  ///     that came by itself does (``left()``).
   /// - Returns: The loop's wake-up, when an offer waited.
-  mutating func bring(since: Int) -> Hook? {
+  mutating func bring(since: Int, leaving: Bool = false) -> Hook? {
     guard let asking else {
       return nil
     }
     self.asking = nil
-    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true)
+    waiting = FetchWanted(taken: .copied(asking), since: since, asked: !leaving)
     return wake
   }
 

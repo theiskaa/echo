@@ -142,11 +142,14 @@ public actor Fetches {
 
   /// The person pressed Bring: the offer waiting for it is fetched, whether or not its card shows yet.
   ///
-  /// - Parameter since: This Mac's clipboard's change count now.
+  /// - Parameters:
+  ///   - since: This Mac's clipboard's change count now.
+  ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts, as a copy that came by
+  ///     itself does.
   /// - Returns: Whether an offer waited for it.
   @discardableResult
-  public nonisolated func bring(since: Int) -> Bool {
-    let (asked, wake) = queue.withLock { queue in (queue.asks, queue.bring(since: since)) }
+  public nonisolated func bring(since: Int, leaving: Bool = false) -> Bool {
+    let (asked, wake) = queue.withLock { queue in (queue.asks, queue.bring(since: since, leaving: leaving)) }
     wake?()
     return asked
   }

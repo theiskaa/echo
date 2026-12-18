@@ -104,6 +104,9 @@ package final class Visit {
   @ObservationIgnored var bringNote: String?
   /// ``copiesHeard`` as the palette of the bring waiting opened.
   @ObservationIgnored var bringSince = 0
+  /// The leave the person asked for while the card asked to bring what was copied on the Mac, which goes once it is
+  /// answered (``asksBeforeLeaving(then:)``).
+  @ObservationIgnored var leavesAfterAsk: (@MainActor () -> Void)?
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -146,6 +149,12 @@ package final class Visit {
     }
     guard !state.isVisiting(address, key: key) else {
       front.present()
+      return
+    }
+    let asks = asksBeforeLeaving { [weak self] in
+      self?.connect(to: address, called: name, expecting: key, typed: typed, invite: invite, counting: first)
+    }
+    guard !asks else {
       return
     }
     disconnect()
@@ -260,6 +269,7 @@ package final class Visit {
     if leaving.stopsAttempt {
       sessions?.cancel()
     }
+    leavesAfterAsk = nil
     front.surface.endDrag()
     input?.release()
     session?.wantSound(false)

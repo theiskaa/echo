@@ -123,6 +123,34 @@ struct VisitAsMadeTests {
   }
 
   @Test(
+    "leaving as a phone asks to bring what the Mac copied waits for Bring or Not Now, and a second leave goes at once",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [ViewerEvent.bringFiles, .cancelTransfer, .leave]
+  )
+  func leaveAsksFirst(_ answer: ViewerEvent) async throws {
+    let (visit, mac, close) = try await holding()
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    try await mac.control.send(.filesOffered(try SideStream<FileMessage>.offered(1, picture: .png)))
+    await untilObserved { visit.shown?.chrome.transfer?.mark == .offered }
+    visit.send(.leave)
+    #expect(visit.visiting == "Studio.local")
+    visit.send(answer)
+    #expect(visit.visiting == nil)
+    guard answer == .bringFiles else {
+      return
+    }
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("the Mac was asked for nothing")
+      return
+    }
+    #expect(fetch.id == 1)
+    await stream.end()
+  }
+
+  @Test(
     "a picture still coming as a phone leaves the visit lands on its clipboard once it comes",
     .enabled(if: Frame.pictureDecodes)
   )
