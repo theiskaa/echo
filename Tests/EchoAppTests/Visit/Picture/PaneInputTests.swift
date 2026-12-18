@@ -806,4 +806,43 @@ struct PaneInputTests {
     #expect(told == 3)
     routing.end()
   }
+
+  @Test("the window keyed again while input is held, as the palette gives control back, sends nothing copied here")
+  func heldThroughGiveBack() throws {
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
+    let window = KeyWindow()
+    window.key = false
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      catchesKeys: { false },
+      heldFlags: { [] }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .alwaysAllow })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    pasteboard.clearContents()
+    pasteboard.setString("copied here", forType: .string)
+    routing.held = true
+    window.key = true
+    routing.route()
+    var watching = PreviewStates.controlling
+    watching.mode = .watching
+    routing.route(watching, covered: false)
+    routing.held = false
+    let copies = recorder.all.filter { message in
+      guard case .clipboard = message else {
+        return false
+      }
+      return true
+    }
+    #expect(!routing.controlling)
+    #expect(copies.isEmpty)
+    routing.end()
+  }
 }

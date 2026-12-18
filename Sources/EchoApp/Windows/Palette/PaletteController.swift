@@ -15,6 +15,7 @@ final class PaletteController {
   private let actions: MainMenuActions
   private let showDisplay: (UInt32) -> Void
   private let host: () -> NSWindow?
+  private let holdInput: (Bool) -> Void
   private let hosting: NSHostingView<PaletteOverlay>
   private let window: PaletteWindow
   private var session = PaletteSession()
@@ -30,18 +31,22 @@ final class PaletteController {
   ///   - actions: The main menu's own items, which its rows run.
   ///   - showDisplay: Shows another of the Mac's displays, as the window's picker does.
   ///   - host: The main window, once it is made.
+  ///   - holdInput: Holds the picture's input, or lets it go, so the main window keyed again as the palette leaves
+  ///     resumes control only once the row run has changed what the visit shows.
   init(
     echo: EchoController,
     preferences: Preferences,
     actions: MainMenuActions,
     showDisplay: @escaping (UInt32) -> Void,
-    host: @escaping () -> NSWindow?
+    host: @escaping () -> NSWindow?,
+    holdInput: @escaping (Bool) -> Void
   ) {
     self.echo = echo
     self.preferences = preferences
     self.actions = actions
     self.showDisplay = showDisplay
     self.host = host
+    self.holdInput = holdInput
     hosting = NSHostingView(rootView: PaletteOverlay(state: nil) { _ in })
     hosting.sizingOptions = []
     window = PaletteWindow(content: hosting)
@@ -195,7 +200,8 @@ final class PaletteController {
 
   // Drawn anew while the palette is open or leaving; once it is gone, its window goes, and the main window has the keys
   // back if the palette still had them, not when another window or app took them. The row run, if any, runs then,
-  // only with the main window key.
+  // only with the main window key. The picture's input is held meanwhile, so control never resumes, nor what was
+  // copied here goes, under a row that gives it back.
   private func finish(_ run: PaletteRun?) {
     guard !session.holds else {
       draw(state)
@@ -216,6 +222,8 @@ final class PaletteController {
     guard hadKeys, let host, host.isVisible else {
       return
     }
+    holdInput(true)
+    defer { holdInput(false) }
     host.makeKey()
     if let run, host.isKeyWindow {
       perform(run)

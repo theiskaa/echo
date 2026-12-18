@@ -61,6 +61,16 @@ final class PaneInput {
   var routed: () -> Void = {}
   /// Told on ⌃⌘K while every key goes to the other Mac, which opens the command palette.
   var palette: () -> Void = {}
+  /// Whether input is held here while the command palette leaves and runs its row: the main window is key again
+  /// before the row has changed what the visit shows, so control resumes, and what was copied here goes, only once it
+  /// has.
+  var held = false {
+    didSet {
+      if held != oldValue {
+        route()
+      }
+    }
+  }
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
   /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on
@@ -261,7 +271,7 @@ final class PaneInput {
   /// Routes input again, as the window became key or stopped being key, or another Space came on screen. Without a
   /// visit nothing goes and nothing is caught.
   func route() {
-    let wanted = InputRoute.isControlling(focus, chrome, covered: covered)
+    let wanted = InputRoute.isControlling(focus, chrome, covered: covered || held)
     defer { catchKeys() }
     guard wanted != controlling else {
       // Control that stopped for a moment, as the picture paused, stops for good as the person chooses to watch or this
@@ -309,7 +319,7 @@ final class PaneInput {
 
   // Changing what the tap catches keeps the tap; it goes only when nothing is caught, or the visit ends.
   private func catchKeys() {
-    switch InputRoute.caught(focus, chrome, systemShortcuts: preferences.systemShortcuts, covered: covered) {
+    switch InputRoute.caught(focus, chrome, systemShortcuts: preferences.systemShortcuts, covered: covered || held) {
     case .everything:
       keys.start(everything: true)
     case .toggle:
