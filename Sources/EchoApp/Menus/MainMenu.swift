@@ -201,36 +201,30 @@ enum MainMenu {
     return item
   }
 
-  // Settings' items in View: the previous and next section in the sidebar's order, then each section in that order
-  // with its key, the one shown ticked.
-  private static func fillSettings(_ view: NSMenu, _ actions: MainMenuActions) {
-    view.addItem(
-      MenuAction.item(
-        SettingsWords.previousSection,
-        chord: MenuKeys.settingsPrevious,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasPrevious == true) }
-      ) { actions.settingsSend(.previous) }
+  // Command Palette…, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other Mac, as ⌘K
+  // is that Mac's then. A hidden twin answers ⌃⌘K always.
+  private static func fillPalette(_ view: NSMenu, _ actions: MainMenuActions) {
+    let applies = { MenuAction.Look(enabled: actions.paletteApplies()) }
+    let item = MenuAction.item(
+      MainMenuWords.palette,
+      chord: PaletteShortcut.menu,
+      look: applies,
+      action: actions.palette
     )
-    view.addItem(
-      MenuAction.item(
-        SettingsWords.nextSection,
-        chord: MenuKeys.settingsNext,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasNext == true) }
-      ) { actions.settingsSend(.next) }
-    )
-    view.addItem(.separator())
-    for (section, chord) in zip(SettingsPresenter.sections, MenuKeys.settingsSections) {
-      view.addItem(
-        MenuAction.item(
-          section.title,
-          chord: chord,
-          look: {
-            let shown = actions.settingsMenu()?.section
-            return MenuAction.Look(enabled: shown != nil, on: shown == section)
-          }
-        ) { actions.settingsSend(.choose(section)) }
-      )
+    follow(actions.paletteChord) { chord in
+      item.keyEquivalent = chord.character
+      item.keyEquivalentModifierMask = chord.modifiers.eventFlags
     }
+    let twin = MenuAction.item(
+      MainMenuWords.palette,
+      chord: PaletteShortcut.menuControlling,
+      look: applies,
+      action: actions.palette
+    )
+    twin.isHidden = true
+    twin.allowsKeyEquivalentWhenHidden = true
+    view.addItem(item)
+    view.addItem(twin)
   }
 
   // The window's own items in View: the sidebar and full screen.
