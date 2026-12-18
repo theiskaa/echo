@@ -145,7 +145,7 @@ extension StagePane {
   ///   - live: What must show in the pictures drawn now, as the caret typed at, as shares of the display; nil for
   ///     nothing.
   func moves(_ part: CGRect, pixels: CGSize, zoom: CGFloat, heading: CGPoint, live: CGRect? = nil) {
-    let drawn = pictures == nil ? nil : region.map(Self.share) ?? Self.all
+    let drawn = pictures == nil ? nil : PictureParts.share(region)
     let cover = MoveAsk.Cover(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
     guard moving.moved(part, cover: cover, at: elapsed(), answer: askTime.answer) else {
       return
@@ -203,19 +203,6 @@ extension StagePane {
     if ask.ask(shown: wanted.part, zoom: value, picture: wanted.pixels, leaving: true) {
       tell(next())
     }
-  }
-
-  // All of the display, as shares of it.
-  private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
-
-  // A part of the display as the wire carries it, as shares of it.
-  private static func share(_ region: Region) -> CGRect {
-    CGRect(
-      x: CGFloat(Pointer.share(region.x)),
-      y: CGFloat(Pointer.share(region.y)),
-      width: CGFloat(Pointer.share(region.width)),
-      height: CGFloat(Pointer.share(region.height))
-    )
   }
 
   /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and

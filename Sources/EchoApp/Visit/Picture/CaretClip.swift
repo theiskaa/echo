@@ -25,8 +25,8 @@ nonisolated enum CaretClip {
     )
     guard
       let moved = CaretMove.shown(
-        keeping: box(caret, on: picture),
-        after: last.map { box($0, on: picture) },
+        keeping: CaretMove.box(caret, on: picture),
+        after: last.map { CaretMove.box($0, on: picture) },
         in: fromTop,
         picture: picture,
         look: .tokens

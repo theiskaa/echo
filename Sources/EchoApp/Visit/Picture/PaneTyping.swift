@@ -81,14 +81,7 @@ nonisolated struct PaneTyping {
       aim.focusMoved()
     }
     turn = focus.turn
-    let told = focus.placedCaret.map { region in
-      CGRect(
-        x: Pointer.share(region.x),
-        y: Pointer.share(region.y),
-        width: Pointer.share(region.width),
-        height: Pointer.share(region.height)
-      )
-    }
+    let told = focus.placedCaret.map { PictureParts.share($0) }
     if let forgotten, forgotten.caret == told, forgotten.turn == focus.turn {
       return nil
     }

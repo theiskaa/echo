@@ -67,6 +67,22 @@ package enum CaretMove {
     return origin == shown.origin ? nil : origin
   }
 
+  /// A box given as shares of the display, as the Mac tells a caret, in the points of a picture `size` large, as
+  /// ``shown(keeping:after:in:picture:clearOf:look:)`` takes it.
+  ///
+  /// - Parameters:
+  ///   - shares: The box, as shares of the display from its top left.
+  ///   - size: The picture's size, in points.
+  /// - Returns: The box, in the picture's points.
+  package static func box(_ shares: CGRect, on size: CGSize) -> CGRect {
+    CGRect(
+      x: shares.minX * size.width,
+      y: shares.minY * size.height,
+      width: shares.width * size.width,
+      height: shares.height * size.height
+    )
+  }
+
   /// Where the caret went since `last`, and the caret to keep in sight: `last` itself where no edge moved by
   /// ``CaretZone/still`` or more.
   ///
