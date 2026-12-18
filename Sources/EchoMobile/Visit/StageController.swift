@@ -295,9 +295,10 @@ final class StageController {
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
-  // The screen it kept lit may sleep again, as the follow that would have let it go is stopped. A visit under way ends
-  // with it, as its session would keep it and what it saves going with no stage to show it; one paused stays kept as
-  // left, for a scene made again.
+  // The screen it kept lit may sleep again, as the follow that would have let it go is stopped. Nothing watches the
+  // device from here. A visit under way ends with it, as its session would keep it going with no stage to show it; one
+  // paused has let go of its Mac already, and is left to drain, so its last copy still lands, and stays kept as left,
+  // for a scene made again.
   isolated deinit {
     for following in followings {
       following.stop()
@@ -306,7 +307,9 @@ final class StageController {
       system.keepsScreenLit(false)
     }
     saving.stop()
-    visit.disconnect()
+    if scene.leftAt == nil {
+      visit.disconnect()
+    }
   }
 
   /// Opens the Mac at `address`, at `scale` once its picture draws where one is given, as a scene made again soon

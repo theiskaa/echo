@@ -14,18 +14,20 @@
       .timeLimit(.minutes(1))
     )
     func overlappingReaders() async {
-      let turned = Told<Bool>()
-      let signals = DeviceSignals.live(battery: BatteryWatch { turned.record($0) })
+      // Monitoring as each reader starts or stops, in turn.
+      let set = Told<Bool>()
+      let signals = DeviceSignals.live(battery: BatteryWatch { set.record($0) })
       let (older, newer) = (Self.saving(signals), Self.saving(signals))
       older.follow()
       newer.follow()
-      await turned.until { !turned.all.isEmpty }
+      await set.until { set.all.count == 2 }
+      #expect(set.all == [true, true])
       older.stop()
-      await MainActor.turn()
-      #expect(turned.all == [true])
+      await set.until { set.all.count == 3 }
+      #expect(set.all.last == true)
       newer.stop()
-      await turned.until { turned.last == false }
-      #expect(turned.all == [true, false])
+      await set.until { set.all.count == 4 }
+      #expect(set.all == [true, true, true, false])
     }
 
     // What one window saves, following `signals`.

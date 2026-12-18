@@ -176,7 +176,13 @@ struct VisitTests {
     #expect(visit.carried == first.tally.carried)
     closeFirst()
     try await macAgain.letIn()
-    await eventually { visit.carried == first.tally.carried + second.tally.carried }
+    // Paused once the visit has heard the second session in, so the session drains rather than stopping at once.
+    await eventually {
+      guard case .connected = visit.state.phase else {
+        return false
+      }
+      return visit.carried == first.tally.carried + second.tally.carried
+    }
     await pause(visit)
     second.tally.received(5_000)
     visit.resume()

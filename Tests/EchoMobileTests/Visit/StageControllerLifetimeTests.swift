@@ -57,11 +57,36 @@ struct StageControllerLifetimeTests {
       stage.enter(.active)
       stage.visit.connect(to: "Studio.local", called: "Studio", expecting: studio)
       try await mac.letIn()
-      await mac.answer()
+      await Observed.until { stage.visit.shown?.letIn == true }
       await followed.told.until { followed.told.all == [true] }
     }
     #expect(visit?.shown == nil)
     await followed.told.until { followed.told.last == false }
+    // The visit's session lasts while its last copy may still come, then its link closes.
+    await clock.untilSession(asleepBeside: LastCopyRule.copy)
+    await clock.pass(LastCopyRule.copy, answeredBy: mac)
+    await host.untilClosed()
+    #expect(host.hasEnded)
+  }
+
+  @Test("a stage let go while its visit is paused still takes the last copy of the visit it left")
+  func pausedVisitKeepsLastCopy() throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    var visit: Visit?
+    let left: Int?
+    do {
+      let stage = makeStage(signals: .cool) { _, _, _, _, _ throws(LinkError) in link }
+      visit = stage.visit
+      stage.enter(.active)
+      stage.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+      stage.visit.state.choose(.controlling)
+      left = stage.visit.shown?.serial
+      stage.enter(.background)
+    }
+    let kept = try #require(visit)
+    let serial = try #require(left)
+    #expect(kept.state.writesCopy(from: serial))
   }
 
   private func makeStage(
