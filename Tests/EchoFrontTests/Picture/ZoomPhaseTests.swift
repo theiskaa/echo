@@ -83,6 +83,7 @@ struct ZoomPhaseTests {
     #expect(abs(now.speed - motion.speed(at: 0.1)) < 1e-9)
     #expect(abs(drift.x - motion.drift(at: 0.1).x) < 1e-9)
     #expect(abs(drift.y - motion.drift(at: 0.1).y) < 1e-9)
-    #expect(ZoomPhase.following(pinch).velocity(at: 5.1).drift == nil)
+    let following = ZoomPhase.following(pinch)
+    #expect(following.velocity(at: 5.1).drift == nil)
   }
 }
