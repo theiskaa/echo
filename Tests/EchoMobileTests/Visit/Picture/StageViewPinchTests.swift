@@ -55,6 +55,18 @@
       }
     }
 
+    @Test("a scroll with ⌘ whose one notch came all as it began still zooms by it")
+    func scrollZoomTakesItsFirstMove() throws {
+      try controlled.run { stage, pane in
+        let fit = try #require(pane.fit)
+        let middle = CGPoint(x: stage.bounds.midX, y: stage.bounds.midY)
+        stage.zoom(.began, scrolled: -PictureZoom.scrollStep, about: middle)
+        stage.zoom(.ended, scrolled: .zero, about: middle)
+        let zoom = try #require(pane.zoomed)
+        #expect(zoom > fit)
+      }
+    }
+
     @Test("a pinch let go stops waiting to count as paused")
     func letGoEndsThePause() throws {
       try controlled.run { stage, pane in

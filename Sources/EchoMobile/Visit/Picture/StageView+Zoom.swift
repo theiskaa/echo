@@ -106,7 +106,8 @@
     }
 
     /// A trackpad's or mouse's scroll with ⌘ while watching zooms the picture about the pointer, as a pinch does:
-    /// ``PictureZoom/scrollStep`` points of scroll zoom by a quarter, up zooming in.
+    /// ``PictureZoom/scrollStep`` points of scroll zoom by a quarter, up zooming in. What it scrolled as it began or
+    /// ended counts too, as a mouse wheel's one notch may come all as it begins.
     ///
     /// - Parameters:
     ///   - state: The scroll's state.
@@ -120,14 +121,27 @@
           catchZoom()
         }
         beginZoom(about: point)
+        if scrolled != .zero {
+          scrollZoom(scrolled, about: point)
+        }
       case .changed:
-        scrollSpread *= PictureZoom.scrolled(scrolled)
-        moveZoom(scrollSpread, about: point)
-      case .ended, .cancelled, .failed:
+        scrollZoom(scrolled, about: point)
+      case .ended:
+        if scrolled != .zero {
+          scrollZoom(scrolled, about: point)
+        }
+        endZoom(speed: .zero)
+      case .cancelled, .failed:
         endZoom(speed: .zero)
       default:
         break
       }
+    }
+
+    // The scroll with ⌘ zooms on by how far it scrolled down since the last, in points.
+    private func scrollZoom(_ scrolled: CGFloat, about point: CGPoint) {
+      scrollSpread *= PictureZoom.scrolled(scrolled)
+      moveZoom(scrollSpread, about: point)
     }
 
     /// Shows a zoom under way as the fingers move: what the picture's view holds, as already drawn, is only transformed

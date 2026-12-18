@@ -31,15 +31,16 @@
         }
     }
 
-    // The originals, each moved into one folder of Echo's own.
+    // The originals, each moved into one folder of Echo's own; none once the visit they were picked for ended, and
+    // what came before it is let go.
     private static func handOver(_ items: [PhotosPickerItem]) async -> HandedOver? {
       var files: [URL] = []
-      for item in items {
+      for item in items where !Task.isCancelled {
         if let photo = try? await item.loadTransferable(type: PickedPhoto.self) {
           files.append(photo.file)
         }
       }
-      let handed = await PickedCopy.handed(files)
+      let handed = Task.isCancelled ? nil : await PickedCopy.handed(files)
       for file in files {
         try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
       }

@@ -573,6 +573,19 @@ struct StageInputTouchTests {
     )
   }
 
+  @Test("in Trackpad mode a scroll after files were dropped goes to the drawn pointer, not where they landed")
+  func scrollAfterDropAtDrawnPointer() throws {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    for _ in 0..<2 {
+      input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
+      input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+      input.filesDropped()
+    }
+    let told = try move(half, half)
+    #expect(sent.all.filter { $0 == told }.count == 2)
+  }
+
   @Test("a coast cut by a display switch is ended once, and a finger landing after it ends nothing more")
   func displaySwitchEndsCoast() {
     let (input, sent) = StageInput.controlling()

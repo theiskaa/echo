@@ -60,12 +60,14 @@ package final class VisitInput {
   // clipboard meanwhile waits to read it, as that end says whether they are read again or went.
   private var dropped: Set<Int> = []
   // The pastes whose copies were read while files were on their way, or behind those that were, in the order pressed:
-  // each goes once the files before it ended. A ⌘V with nothing new copied waits only behind another paste waiting.
-  private var waiting: [(number: Int, key: Key, copy: PasteCopy?)] = []
+  // each goes once the files before it ended, with its V's up as it came here, if it came while it waited. A ⌘V with
+  // nothing new copied waits only behind another paste waiting.
+  private var waiting: [(number: Int, key: Key, copy: PasteCopy?, up: Key?)] = []
   // The clipboard's number of the text the last ⌘V that went read, which a let go has read afresh.
   private var lastText: Int?
-  // The keys of the ⌘Vs that sent nothing, in order, each of whose up is still to come and goes nowhere.
-  private var unsent: [UInt16] = []
+  // The keys of the ⌘Vs that sent nothing, with each one's number, in order, each of whose up is still to come and
+  // goes nowhere.
+  private var unsent: [(code: UInt16, number: Int)] = []
   // The keys whose down went to the other Mac and whose up hasn't: their up always goes.
   private var held: Set<UInt16> = []
   // The buttons whose press went to the other Mac and whose release hasn't, each with the press, and where the pointer
@@ -152,9 +154,12 @@ package final class VisitInput {
   @discardableResult
   private func deliver(_ message: InputMessage) -> Bool {
     if case .key(let key) = message, !key.down, !held.contains(key.code),
-      let index = unsent.firstIndex(of: key.code)
+      let index = unsent.firstIndex(where: { $0.code == key.code })
     {
-      unsent.remove(at: index)
+      let number = unsent.remove(at: index).number
+      if let paste = waiting.firstIndex(where: { $0.number == number }) {
+        waiting[paste].up = key
+      }
       return false
     }
     rule.sent()
@@ -331,7 +336,7 @@ package final class VisitInput {
     if let lastText {
       clipboard.again(lastText)
     }
-    for case (_, _, let copy?) in waiting {
+    for case (_, _, let copy?, _) in waiting {
       clipboard.again(copy.number)
       copy.done()
     }
@@ -424,8 +429,8 @@ package final class VisitInput {
           continue
         }
         // Its V's up waits with it, as its ⌘V goes only once the files before it ended.
-        unsent.append(key.code)
-        waiting.append((number, key, copy))
+        unsent.append((key.code, number))
+        waiting.append((number, key, copy, nil))
       case .paste(let number, let key, let read):
         let waitsForDropped = if case .clipboard = read { !dropped.isEmpty } else { false }
         if reading == nil, !waitsForDropped {
@@ -485,9 +490,9 @@ package final class VisitInput {
     case .unusable(let miss):
       copy.done()
       missed(miss)
-      unsent.append(key.code)
+      unsent.append((key.code, number))
     case .files, .picture:
-      unsent.append(key.code)
+      unsent.append((key.code, number))
       send(files: copy, number: number)
     }
   }
@@ -519,10 +524,10 @@ package final class VisitInput {
 
   // The pastes that waited for files go once those ended, in order: files as a transfer, which the pastes after them
   // wait for in turn; text with its ⌘V, and a ⌘V with nothing new or that may not be read as itself, each with its
-  // V's up, kept back as it waited.
+  // V's up as it came, kept back as it waited, or with the ⌘V's modifiers while it is still to come.
   private func goOn() {
     while copies.isEmpty, !waiting.isEmpty {
-      let (number, key, copy) = waiting.removeFirst()
+      let (number, key, copy, up) = waiting.removeFirst()
       switch copy?.copy {
       case .files, .picture:
         if let copy {
@@ -540,7 +545,7 @@ package final class VisitInput {
         continue
       }
       copy?.done()
-      if let up = Key(code: key.code, down: false, modifiers: key.modifiers) {
+      if let up = up ?? Key(code: key.code, down: false, modifiers: key.modifiers) {
         transmit(.key(up))
       }
     }

@@ -47,6 +47,9 @@ final class MobileController {
   private var columns = MobileColumnsChoice()
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
+  // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:
+  // it opens as the scene is active again.
+  @ObservationIgnored private var leftWaits = false
   // Whether Settings is open, the pages open in it, why the last Forget failed, and a Mac's name and icon while they
   // are changed.
   private var settings = MobileSettingsSession()
@@ -63,8 +66,8 @@ final class MobileController {
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
-  // The serial of the visit the person last stepped aside from to another page, which shows in its place while the
-  // choice is not its row.
+  // The opening of the visit the person last stepped aside from to another page (``VisitShown/opening``), which shows
+  // in its place while the choice is not its row.
   private var aside: Int?
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
@@ -892,7 +895,7 @@ final class MobileController {
       aside = nil
       return
     }
-    aside = shown.serial
+    aside = shown.opening
     // Another page takes the picture's place: its sound is muted at once, as at Back to the list. A sheet or the list
     // beside the picture covers it for a moment, and mutes nothing.
     visit?.muteSound()
@@ -964,7 +967,7 @@ final class MobileController {
     }
     if let known, known != shown.choiceID, chosen == .mac(choiceID: known) {
       chosen = .mac(choiceID: shown.choiceID)
-    } else if chosen == .add, aside != shown.serial, shown.typed || shown.scanned, shown.letIn,
+    } else if chosen == .add, aside != shown.opening, shown.typed || shown.scanned, shown.letIn,
       let mac = search.directory.listed.first(where: shown.visits)
     {
       chosen = .mac(choiceID: mac.choiceID)
@@ -1043,15 +1046,20 @@ final class MobileController {
           front = .list
         }
         #if DEBUG
-          if !settleGlanceOnList() {
-            openLeft()
-          }
+          leftWaits = !settleGlanceOnList()
         #else
-          openLeft()
+          leftWaits = true
         #endif
       }
       // Never while the scene is away, which it may have left during the read.
-      guard isActive, asked || visit?.shown == nil else {
+      guard isActive else {
+        return
+      }
+      if leftWaits {
+        leftWaits = false
+        openLeft()
+      }
+      guard asked || visit?.shown == nil else {
         return
       }
       if afresh {

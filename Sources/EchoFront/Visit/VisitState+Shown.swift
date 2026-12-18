@@ -113,6 +113,7 @@ extension VisitState {
         address: opened.address,
         choiceID: opened.choiceID,
         serial: opened.serial,
+        opening: opened.opening,
         chrome: chrome,
         letIn: isLetIn,
         ended: isEnded,

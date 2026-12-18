@@ -6,6 +6,9 @@ struct VisitOpened {
   /// Which visit it is, so a session's last updates never reach the next one: each Mac opened counts anew, and so
   /// does a visit that goes on past a pause, codes that differed or pairing again.
   var serial = 0
+  /// The serial it was opened under, which a pause, codes that differed or pairing again keep: the same visit for as
+  /// long as it is open.
+  var opening = 0
   /// Its address, as the list of Macs has it.
   let address: String
   /// The name and key it was opened with, until a Mac lets this device in: a visit opened with no key to expect, as

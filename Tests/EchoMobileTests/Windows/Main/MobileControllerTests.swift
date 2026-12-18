@@ -1219,6 +1219,32 @@ struct MobileControllerTests {
     #expect(controller.state.bar?.name == "Studio")
   }
 
+  @Test(
+    "another Mac's page chosen over a visit's picture stays in front as the scene goes away and comes back soon",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func asideOverPause() async throws {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let controller = try await controller(
+      paired: [work, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.everyMac.count == 2 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await eventually { controller.state.isOnStage }
+    controller.send(.main(.select(.mac("Work.local"))))
+    controller.enter(.background)
+    controller.enter(.active)
+    #expect(controller.stage?.visit.shown?.ended == false)
+    #expect(controller.state.selected == .mac("Work.local"))
+    #expect(!controller.state.isOnStage)
+  }
+
   @Test("Show brings the visit back in front and puts the list away")
   func showBringsVisitBack() async throws {
     let work = PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)

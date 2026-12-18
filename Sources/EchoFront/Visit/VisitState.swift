@@ -119,6 +119,7 @@ struct VisitState {
     self = fresh(showsStats: showsStats)
     opened = mac
     cutOff()
+    opened?.opening = serials
     runs = true
   }
 

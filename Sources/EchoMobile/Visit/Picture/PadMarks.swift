@@ -22,8 +22,8 @@
     private let room = CALayer()
     // The press under each finger, by its touch.
     private var presses: [ObjectIdentifier: CAShapeLayer] = [:]
-    // The trail behind each finger, by its touch, with the points it runs through, last the finger's.
-    private var trails: [ObjectIdentifier: (layer: CAShapeLayer, points: [CGPoint])] = [:]
+    /// The trail behind each finger, by its touch, with the points it runs through, last the finger's.
+    private(set) var trails: [ObjectIdentifier: (layer: CAShapeLayer, points: [CGPoint])] = [:]
     // The ring where a drag's finger lifted while its button stays down.
     private var heldRing: CAShapeLayer?
     private weak var stage: UIView?
@@ -167,6 +167,10 @@
     // A finger's trail reaches it at `point`, as far back along its path as a trail reaches, and fades once it rests.
     private func trail(_ finger: ObjectIdentifier, to point: CGPoint, ink: UIColor) {
       var trail = trails[finger] ?? (newTrail(), [])
+      // A finger resting as another moves is told at the same place again, which adds no point and lets its trail fade.
+      guard trail.points.last != point else {
+        return
+      }
       trail.points.append(point)
       var length = CGFloat.zero
       var kept = [trail.points[trail.points.count - 1]]

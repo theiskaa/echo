@@ -55,18 +55,21 @@ nonisolated enum PickedCopy {
   }
 
   // Each file under its own name into a folder of its own in a new folder, so two of one name both come, those that
-  // fail counted as missed.
+  // fail counted as missed. Once the visit they were picked for ended, none goes, and the folder goes with what came.
   private static func copied(_ urls: [URL], _ place: (URL, URL) throws -> Void) -> HandedOver? {
     guard let folder = folder() else {
       return nil
     }
     let files = urls.indices.compactMap { index -> URL? in
+      guard !Task.isCancelled else {
+        return nil
+      }
       let own = folder.appending(path: String(index), directoryHint: .isDirectory)
       let into = own.appending(path: urls[index].lastPathComponent)
       let made = (try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)) != nil
       return made && (try? place(urls[index], into)) != nil ? into : nil
     }
-    guard !files.isEmpty else {
+    guard !files.isEmpty, !Task.isCancelled else {
       try? FileManager.default.removeItem(at: folder)
       return nil
     }

@@ -88,6 +88,7 @@ extension StageInput {
   ///   - selected: The selection inside it.
   func compose(_ text: String, selected: Range<Int>) {
     buffer.mark(text, selected: selected)
+    forgetMoveOnceEmpty()
     showTyped()
   }
 
@@ -228,6 +229,7 @@ extension StageInput {
   // a once. Longer text and a fix of what was sent go with nothing held there, so no piece of them becomes a shortcut,
   // and leave the latches as they were.
   private func go(_ sent: [TypingBuffer.Sent]) {
+    forgetMoveOnceEmpty()
     if buffer.changedItself {
       tellTyped()
     } else {
@@ -252,6 +254,14 @@ extension StageInput {
       case .fix(let deletes, let text):
         plainly(deletes: deletes, text)
       }
+    }
+  }
+
+  // Once nothing waits and nothing is being composed, no text is left to go where the Mac's focus may have moved: the
+  // strip's note goes, and what is typed next goes as typed.
+  private func forgetMoveOnceEmpty() {
+    if hold.moved, buffer.unsent.isEmpty, buffer.marked == nil {
+      hold.moved = false
     }
   }
 
