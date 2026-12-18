@@ -25,6 +25,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var windowInsets = EdgeInsets()
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
+  // Whether the command palette is in sight or coming into it, which the keys row makes way for on the same curve.
+  @State private var paletteRisen = false
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
@@ -110,7 +112,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .presentationSizing(.form)
       }
     }
-    .modifier(PalettePresenting(state: state.palette) { send(.palette($0)) })
+    .modifier(PalettePresenting(state: state.palette, risen: $paletteRisen) { send(.palette($0)) })
     .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
       if let scan = state.scan {
         // The window's width, not the sheet's own, which a form makes compact, says which sheet it is.
@@ -239,7 +241,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           StageRail(
             bar: bar,
             items: state.windowItems,
-            keys: slot.row ? nil : state.keys,
+            keys: slot.row ? nil : keys,
             watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
             panelWidth: stand.picture.width * RailLayout.panelShare,
@@ -325,7 +327,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @ViewBuilder private var keyRow: some View {
     if slot.stands {
       KeyRowSlot(
-        keys: slot.row ? state.keys : nil,
+        keys: slot.row ? keys : nil,
         watching: slot.take == .slot ? state.picture?.watching : nil,
         strip: strip,
         send: { send(.keys($0)) },
@@ -338,6 +340,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
       )
     }
+  }
+
+  // The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
+  // as the palette and its keyboard come, on their curve.
+  private var keys: KeyRowState? {
+    paletteRisen ? nil : state.keys
   }
 
   // The keys row's height at the person's text size, which the watching bar and an empty place take too.
@@ -442,7 +450,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // may control, and Take Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
   private var slot: KeySlot {
     KeySlotRule.slot(
-      keys: state.keys != nil,
+      keys: keys != nil,
       watching: state.picture?.watching != nil,
       controlling: state.picture?.chrome.chosen == .controlling,
       underBar: stand == nil,

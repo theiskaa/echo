@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Actions, first in a menu of the visit's controls, apart from them: opens the command palette, by touch, so its list
-/// shows whole with no keyboard over it.
+/// Actions, first in a menu of the visit's controls, apart from them: opens the command palette, its field taking the
+/// keys.
 struct PaletteMenuItem: View {
   /// "Actions"; nil for nothing.
   let title: String?

@@ -139,6 +139,14 @@ struct PalettePresenterTests {
     #expect(PalettePresenter.state(facts).hints == PaletteWords.hints)
   }
 
+  @Test("without a hardware keyboard the on-screen keyboard comes up with the palette, and with one none does")
+  func softKeyboard() {
+    var facts = Self.facts(Self.visit(.controlling))
+    #expect(PalettePresenter.state(facts).softKeyboard)
+    facts.hardwareKeyboard = true
+    #expect(!PalettePresenter.state(facts).softKeyboard)
+  }
+
   @Test("a chosen row stays chosen while it shows and runs, else the first that runs is")
   func chosenKept() {
     var facts = Self.facts(Self.visit(.controlling))

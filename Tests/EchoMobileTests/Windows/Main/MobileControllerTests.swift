@@ -710,7 +710,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
-    controller.send(.openPalette(typing: true))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     #expect(controller.state.palette?.typing == true)
     #expect(input.covered)
@@ -735,10 +735,10 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
-    controller.send(.openPalette(typing: false))
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
+    controller.send(.openPalette)
     #expect(input.controlling)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     #expect(controller.state.palette != nil)
   }
 
@@ -759,7 +759,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "an iPhone's keys row has Actions right before the arrows, which opens the palette and holds the picture's input",
+    "an iPhone's Actions key, before the arrows, opens the palette, its field taking keys, holding input, not the row",
     .enabled(if: Frame.pictureDecodes)
   )
   func actionsKeyOpensPalette() async throws {
@@ -775,9 +775,10 @@ struct MobileControllerTests {
     #expect(controller.state.palette == nil)
     #expect(input.controlling)
     controller.send(.keys(.lift(.palette)))
-    #expect(controller.state.palette?.typing == false)
+    #expect(controller.state.palette?.typing == true)
     #expect(!input.controlling)
     #expect(!input.takesKeys)
+    #expect(controller.state.keys?.isEnabled == true)
     controller.send(.palette(.close))
     controller.send(.palette(.dismissed))
     #expect(input.controlling)
@@ -797,7 +798,7 @@ struct MobileControllerTests {
   func paletteRunsAfterLeaving() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     #expect(controller.state.palette == nil)
@@ -815,11 +816,11 @@ struct MobileControllerTests {
   func paletteRemembersRun() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.toggleStats)))
     controller.send(.palette(.dismissed))
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     let recent = controller.state.palette?.sections.first
     #expect(recent?.title == PaletteWords.recent)
     #expect(recent?.rows.map(\.action) == [.toggleStats])
@@ -835,7 +836,7 @@ struct MobileControllerTests {
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
     let files = try #require(controller.stage?.visit.files)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendPhotos)))
     controller.send(.palette(.dismissed))
@@ -862,7 +863,7 @@ struct MobileControllerTests {
     let input = try #require(controller.stage?.pane.input)
     controller.keyboard(attached: false)
     controller.send(.toggleKeys)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     #expect(controller.state.palette?.rows.contains { $0.action == .toggleKeyboard && $0.runs } == true)
     controller.send(.palette(.run(.toggleKeyboard)))
@@ -878,7 +879,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.toggleControl)))
     controller.send(.main(.viewer(.watch)))
@@ -895,7 +896,7 @@ struct MobileControllerTests {
   func paletteRowRevalidates() async throws {
     let (controller, mac, close) = try await watching()
     defer { close() }
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     try await mac.control.send(.notice(.locked))
@@ -1024,7 +1025,7 @@ struct MobileControllerTests {
   func showRowAsksByID() async throws {
     let (controller, close) = try await controllingTwoDisplays()
     defer { close() }
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.showDisplay(2))))
     controller.send(.palette(.dismissed))
@@ -1040,7 +1041,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controllingTwoDisplays()
     defer { close() }
     let asked = Recorder<Int>()
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
@@ -1065,7 +1066,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     let asked = Recorder<Int>()
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
@@ -1095,7 +1096,7 @@ struct MobileControllerTests {
     let file = folder.appending(path: "Notes.txt")
     try Data("notes".utf8)
       .write(to: file)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
@@ -1117,7 +1118,7 @@ struct MobileControllerTests {
   func failedPickerShowsOnTheCard() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
@@ -1136,7 +1137,7 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     controller.send(.goBack)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
@@ -1150,14 +1151,14 @@ struct MobileControllerTests {
     let input = try #require(controller.stage?.pane.input)
     controller.send(.toggleKeys)
     controller.keyboard(attached: false)
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     #expect(controller.state.palette?.hints.isEmpty == true)
     controller.send(.palette(.close))
     controller.send(.palette(.dismissed))
     _ = input.began(.test(Self.aUsage, 0, "a"))
     _ = input.ended(.test(Self.aUsage, 0, "a"))
-    controller.send(.openPalette(typing: true))
+    controller.send(.openPalette)
     #expect(controller.state.palette?.hints.isEmpty == false)
   }
 
@@ -1174,14 +1175,14 @@ struct MobileControllerTests {
     #expect(PaletteShortcut.chord(showsKeys: controller.menu.showsKeys) == PaletteShortcut.menu)
   }
 
-  @Test("Return in a palette opened by touch runs the row it would light, as the keyboard takes over")
+  @Test("a palette opened by touch lights the first row that runs, as its field takes the keys, and Return runs it")
   func returnAfterTouchRunsChosen() async throws {
     let controller = try await controller(nearby: { [] })
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
-    #expect(controller.state.palette?.lit == nil)
     let chosen = try #require(controller.state.palette?.chosen)
     #expect(chosen == .gestures)
+    #expect(controller.state.palette?.lit == chosen)
     controller.send(.palette(.runChosen))
     #expect(controller.state.palette == nil)
     controller.send(.palette(.dismissed))
@@ -2117,7 +2118,7 @@ struct MobileControllerTests {
 
   // Send Files run from the palette over the visit, its picker up.
   private func pickFiles(_ controller: MobileController) throws {
-    controller.send(.openPalette(typing: false))
+    controller.send(.openPalette)
     controller.send(.palette(.appeared))
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))

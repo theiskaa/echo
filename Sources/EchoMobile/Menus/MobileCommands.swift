@@ -34,7 +34,7 @@ struct MobileCommands: Commands {
     }
     CommandGroup(after: .sidebar) {
       Button(PaletteWords.title, systemImage: PaletteSymbols.palette) {
-        menu?.send(.openPalette(typing: true))
+        menu?.send(.openPalette)
       }
       .keyboardShortcut(KeyboardShortcut(PaletteShortcut.chord(showsKeys: menu?.state.showsKeys ?? true)))
       .disabled(menu?.state.settingsOn != true)

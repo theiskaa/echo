@@ -100,8 +100,8 @@ public enum MobileEvent: Equatable, Sendable {
   case showGestures
   /// Closes Help › Gestures.
   case closeGestures
-  /// Opened the command palette: by the keyboard's ⌘K or ⌃⌘K (true), its search field taking the keys, or by touch.
-  case openPalette(typing: Bool)
+  /// Opened the command palette, by the keyboard's ⌘K or ⌃⌘K or by touch: its search field takes the keys either way.
+  case openPalette
   /// Did something in the command palette.
   case palette(PaletteEvent)
   /// Opens the card that says what the device saves, from the bar's saving mark.

@@ -20,9 +20,11 @@ public struct PaletteState: Equatable, Sendable {
   public var empty: String?
   /// How a hardware keyboard drives it, as keys at its foot; none without one.
   public var hints: [PaletteHint]
-  /// Whether the search field takes the keys as it opens, as when opened with the keyboard; by touch, the list shows
-  /// whole without the on-screen keyboard over it.
+  /// Whether the search field has the keys: as it opens, however it was opened, and until the person moves to the list.
   public var typing: Bool
+  /// Whether the on-screen keyboard comes up as its field takes the keys, as no hardware keyboard is attached: the
+  /// panel then comes as the keyboard does, on its curve.
+  public var softKeyboard: Bool
 
   /// Creates the state.
   public init(
@@ -35,7 +37,8 @@ public struct PaletteState: Equatable, Sendable {
     chosen: PaletteAction? = nil,
     empty: String? = nil,
     hints: [PaletteHint] = [],
-    typing: Bool = false
+    typing: Bool = false,
+    softKeyboard: Bool = false
   ) {
     self.title = title
     self.prompt = prompt
@@ -47,10 +50,11 @@ public struct PaletteState: Equatable, Sendable {
     self.empty = empty
     self.hints = hints
     self.typing = typing
+    self.softKeyboard = softKeyboard
   }
 
-  /// The row lit for Return: the chosen one while the keyboard drives the palette, as when it opened by the keyboard
-  /// or something is typed; nil while it opened by touch with nothing typed.
+  /// The row lit for Return: the chosen one while the field has the keys or something is typed; nil while the list
+  /// has them with nothing typed.
   public var lit: PaletteAction? {
     typing || !query.isEmpty ? chosen : nil
   }

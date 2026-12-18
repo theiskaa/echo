@@ -61,19 +61,26 @@ enum PaletteLayout {
 
   /// Where the panel stands in a room and how tall its rows may stand: on a narrow room under its top, as wide as it
   /// less ``edge`` each side, its rows down to the room's foot, a keyboard's top; on a wide one ``topShare`` down,
-  /// ``width`` wide, its rows up to ``most``; never wider than the room, and its rows never under ``least``.
+  /// ``width`` wide, its rows up to ``most``; never wider than the room, and its rows never under ``least``. Where it
+  /// hangs is the room's own, whatever a keyboard covers, so a keyboard coming up as it opens moves only its foot.
   ///
   /// - Parameters:
-  ///   - room: The room's size, clear of the bars and a keyboard.
+  ///   - room: The room's size, clear of the bars.
+  ///   - keyboard: How far up the room's foot a keyboard covers.
   ///   - width: The panel's width on a wide room, as the text size scales it.
   ///   - chrome: The panel's height but its rows: its field and its foot.
   /// - Returns: The gap above the panel, its width, and its rows' most.
-  static func panel(room: CGSize, width: CGFloat, chrome: CGFloat) -> (top: CGFloat, width: CGFloat, rows: CGFloat) {
+  static func panel(
+    room: CGSize,
+    keyboard: CGFloat = .zero,
+    width: CGFloat,
+    chrome: CGFloat
+  ) -> (top: CGFloat, width: CGFloat, rows: CGFloat) {
     let narrow = compact(room.width)
     let share = room.height * topShare
     let top = narrow ? edge : share.rounded()
     let across = max(narrow ? room.width - edge * 2 : min(width, room.width - edge * 2), .zero)
-    let down = room.height - top - chrome - edge
+    let down = room.height - keyboard - top - chrome - edge
     return (top, across, max(narrow ? down : min(down, most), least))
   }
 }

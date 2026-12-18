@@ -23,13 +23,11 @@ extension MobileController {
 
   /// Opens the palette afresh, or closes it if it is open, as ⌘K does both; not while a picker it opened is up. The
   /// picture's input is held at once.
-  ///
-  /// - Parameter typing: Whether its field takes the keys at once, as when the keyboard opened it.
-  func openPalette(typing: Bool) {
+  func openPalette() {
     guard picking == nil else {
       return
     }
-    palette.toggle(typing: typing, heard: visit?.copiesHeard ?? .zero)
+    palette.toggle(heard: visit?.copiesHeard ?? .zero)
     settlePalette()
   }
 

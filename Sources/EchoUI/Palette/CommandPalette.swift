@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The command palette, after Rex's: one opaque panel hung near the room's top, on a phone just under the status bar.
-/// Its search field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column; on a
-/// narrow room a round close button stands beside it. Under it the actions run lately, then Echo's actions in their
-/// sections, a section that can't run saying why once; while typing, one list, best first, the matched letters bold.
-/// The lit row stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the foot, but for
-/// the accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows, held
-/// ones moving on at the system's key repeat, Return, Esc and ⌘K, and with the list in front a letter starts the
-/// search.
+/// Its search field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column, and takes
+/// the keys the moment the palette opens, so the on-screen keyboard rises with it, and lets them go as it leaves; on a
+/// narrow room a round close button stands beside it.
+/// Under it the actions run lately, then Echo's actions in their sections, a section that can't run saying why once;
+/// while typing, one list, best first, the matched letters bold. The lit row stands on a tint and is kept in sight. A
+/// hardware keyboard gets its keys as caps at the foot, but for the accessibility text sizes, where the rows need the
+/// room. Every key works wherever the keys are: the arrows, held ones moving on at the system's key repeat, Return, Esc
+/// and ⌘K, and with the list in front a letter starts the search.
 struct CommandPalette: View {
   // Where the keys go in it.
   private enum Focus: Hashable {
@@ -16,8 +17,12 @@ struct CommandPalette: View {
   }
 
   let state: PaletteState
-  /// The room it stands in, clear of the bars and a keyboard.
+  /// The room it stands in, clear of the bars, whatever a keyboard covers.
   let room: CGSize
+  /// How far up the room's foot a keyboard covers, which its rows stop at.
+  let keyboard: CGFloat
+  /// Whether it is going, closed, as it fades.
+  let leaves: Bool
   let send: (PaletteEvent) -> Void
   @FocusState private var focus: Focus?
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -26,6 +31,25 @@ struct CommandPalette: View {
   // How tall the rows stand together, and the panel but its rows, as they last laid out.
   @State private var rowsHeight: CGFloat = .zero
   @State private var chrome = PaletteLayout.row * 2
+  // What the field shows, following what is typed both ways. The field is bound to it rather than to a binding made
+  // afresh each time the window draws, which UIKit takes as new text, laying the field out again and restarting its
+  // caret, so the caret never blinked while the window under the palette kept drawing.
+  @State private var text: String
+
+  init(
+    state: PaletteState,
+    room: CGSize,
+    keyboard: CGFloat = .zero,
+    leaves: Bool = false,
+    send: @escaping (PaletteEvent) -> Void
+  ) {
+    self.state = state
+    self.room = room
+    self.keyboard = keyboard
+    self.leaves = leaves
+    self.send = send
+    _text = State(initialValue: state.query)
+  }
 
   var body: some View {
     VStack(spacing: .zero) {
@@ -59,16 +83,34 @@ struct CommandPalette: View {
       EscapeKey(title: state.close) { send(.escape) }
     }
     .onAppear {
+      // As it comes, in the same moment, so the keyboard rises with it rather than after it.
       focus = state.typing ? .field : .list
+    }
+    .onChange(of: leaves) { _, leaves in
+      // Nothing in it keeps the keys as it goes: UIKit's focus, asking a field or a list already removed for them
+      // after a commit, crashes.
+      if leaves {
+        focus = nil
+      }
     }
     .onChange(of: state.typing) { _, typing in
       if typing {
         focus = .field
       }
     }
+    .onChange(of: text) { _, typed in
+      if typed != state.query {
+        send(.query(typed))
+      }
+    }
+    .onChange(of: state.query) { _, query in
+      if query != text {
+        text = query
+      }
+    }
     .onChange(of: focus) { _, now in
       let typing = now == .field
-      if typing != state.typing {
+      if typing != state.typing, !leaves {
         send(.typing(typing))
       }
     }
@@ -76,7 +118,7 @@ struct CommandPalette: View {
 
   // Where the panel stands in the room, and how tall its rows may stand.
   private var place: (top: CGFloat, width: CGFloat, rows: CGFloat) {
-    PaletteLayout.panel(room: room, width: wideWidth, chrome: chrome)
+    PaletteLayout.panel(room: room, keyboard: keyboard, width: wideWidth, chrome: chrome)
   }
 
   private var compact: Bool {
@@ -105,7 +147,7 @@ struct CommandPalette: View {
       HStack(spacing: PaletteLayout.rowGap) {
         PaletteSymbol(name: Self.searchSymbol, style: Colors.secondaryLabel)
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)
-        TextField(state.prompt, text: Binding(get: { state.query }, set: { send(.query($0)) }))
+        TextField(state.prompt, text: $text)
           .textFieldStyle(.plain)
           .font(Typography.body)
           .focused($focus, equals: .field)
