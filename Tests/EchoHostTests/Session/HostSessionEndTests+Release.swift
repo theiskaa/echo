@@ -23,6 +23,24 @@ extension HostSessionEndTests {
     #expect(wires.gate.phase == .closed)
   }
 
+  @Test("ended from here, no frame leaves while every key held is still being let go of")
+  func noFrameWhileLettingGo() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let (hands, screen, cut) = (FakeHands(holdsFinish: true), FakeScreen(), Release())
+    hands.cutting.withLock { $0 = { cut.open() } }
+    let (ended, end) = AsyncStream<Closing>.makeStream()
+    async let session: Void = SessionFixture.run(host, screen: screen, hands: hands, ended: ended)
+    end.yield(.goodbye)
+    await cut.wait()
+    screen.send(isKey: true)
+    hands.letFinish()
+    _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.ended) ? true : nil }
+    close()
+    _ = await session
+    let frame = try? await viewer.video.receive()
+    #expect(frame == nil)
+  }
+
   @Test("a session starts knowing the lock as posting knows it, before the lock watch tells it, so nothing is taken up")
   func startsLocked() {
     let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

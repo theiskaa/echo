@@ -32,9 +32,10 @@ extension HostSession {
       wires.gate.withdraw()
     }
     stopTaking(wires)
-    await releaseInput(wires)
-    // Handing over, the picture is kept first, so the next session finds it at once whatever the notice takes.
+    // The picture stops, or handing over is kept for the next session, while held keys are let go of, as a drop being
+    // posted may hold that up: no frame goes to this viewer meanwhile, and the next session finds the picture at once.
     async let settled: Void = settlePicture(closing, wires)
+    await releaseInput(wires)
     // What other tasks send after it, the viewer ignores: it leaves on the notice.
     await Self.within(Self.goodbye, pause: waits.pause) {
       try? await link.control.send(.notice(.ended))

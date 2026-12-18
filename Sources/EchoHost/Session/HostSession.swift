@@ -168,7 +168,7 @@ struct HostSession: Sendable {
   // What this Mac sends by itself: the frames, its routes once, its tailnet's Macs once to a viewer that asks, its
   // clock probes, the picture's notices and the lock.
   private func addSending(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
-    group.addTask { try await send() }
+    group.addTask { try await send(wires) }
     if ties.routes != nil {
       group.addTask { try await handOver(wires) }
     }
