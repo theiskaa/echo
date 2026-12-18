@@ -180,18 +180,21 @@ public actor HostService {
     )
   }
 
-  /// Throws away whatever dropped files a session left arriving, as when Echo quit before it ended, drops the link cut
-  /// that wait to be taken up, and kept drops past their time: at launch.
+  /// Throws away whatever dropped files a session left arriving, as when Echo quit before it ended, and drops the link
+  /// cut that wait to be taken up, unless another copy of Echo still runs and may hold them; and kept drops past their
+  /// time: at launch.
   ///
   /// - Parameters:
   ///   - arrivals: Echo's own folder where dropped files arrive.
   ///   - kept: Echo's own folder where dropped files stay once handed over.
-  public static func clearArrivals(_ arrivals: URL, kept: URL) {
-    try? FileManager.default.removeItem(at: arrivals)
+  /// - Returns: This copy's hold on the arrivals, kept for as long as it runs.
+  public static func clearArrivals(_ arrivals: URL, kept: URL) -> ArrivalsClaim {
+    let claim = ArrivalsClaim(arrivals)
     // Unstructured: a walk of the kept folder that runs to its end on its own, so launch doesn't wait on the disk.
     Task.detached(priority: .utility) {
       KeptFolder.prune(kept, now: .now)
     }
+    return claim
   }
 
   /// Switches back off the accessibility trees of the Chromium apps Echo switched on to follow a viewer's focus into

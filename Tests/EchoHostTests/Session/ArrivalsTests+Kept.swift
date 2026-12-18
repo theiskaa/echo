@@ -41,6 +41,15 @@ extension ArrivalsTests {
     #expect(hands.drops.withLock { $0.isEmpty } && hands.pasted.withLock { $0.isEmpty })
   }
 
+  @Test("files sent to be kept that are saved where it can't be told for sure are said saved, and nothing is shown")
+  func keptSavedUnplaced() async throws {
+    let landing = FakeLanding()
+    landing.sentUnplaced.withLock { $0 = ["report.pdf"] }
+    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, as: .kept, landing: landing)
+    #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
+    #expect(landing.revealed.withLock { $0.isEmpty })
+  }
+
   @Test("a viewer that asks hears that this Mac keeps sent files, before the reply to its next clock probe")
   func keepsAnswered() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

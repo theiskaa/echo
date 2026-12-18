@@ -84,6 +84,8 @@ final class EchoController {
   @ObservationIgnored let opening = DropOpening()
   /// Where files another Mac drops arrive, and where they stay once handed over.
   @ObservationIgnored private let folders: DropFolders
+  /// This copy's hold on where files arrive, so another copy launching meanwhile leaves what arrives here alone.
+  @ObservationIgnored private let arrivals: ArrivalsClaim
   /// The time now, for when a Mac began to ask or to use this one.
   @ObservationIgnored let now: () -> Date
   /// The time gone by on a clock that never jumps, as the service tells a Stop's hold by.
@@ -137,7 +139,7 @@ final class EchoController {
     self.now = now
     self.elapsed = elapsed
     lifetime = SharingLifetime(serving: serving, pause: pause)
-    HostService.clearArrivals(folders.arrivals, kept: folders.kept)
+    arrivals = HostService.clearArrivals(folders.arrivals, kept: folders.kept)
     search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
     self.preferences = preferences

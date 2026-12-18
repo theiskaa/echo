@@ -8,8 +8,8 @@ import Synchronization
 
 /// Where files land in memory, unless a folder on the disk is given for them to arrive and be kept in: they arrive in a
 /// tree, are kept under `/kept`, a drop the link cut waits under `/held`, files sent to be kept go under
-/// `/Downloads/Echo`, the point shows whatever spot the test sets, and keeping, saving, showing and clearing are
-/// recorded.
+/// `/Downloads/Echo`, or where it can't be told, the point shows whatever spot the test sets, and keeping, saving,
+/// showing and clearing are recorded.
 final class FakeLanding: Sendable {
   let tree = FileTree()
   let room = Mutex<Int64?>(Int64.max)
@@ -25,6 +25,9 @@ final class FakeLanding: Sendable {
   let stays = Mutex<Set<String>>([])
   /// The names of items sent to be kept that can't be saved, which stay where they were kept.
   let sentStays = Mutex<Set<String>>([])
+  /// The names of items sent to be kept that are saved where it can't be told for sure, as in a folder renamed
+  /// meanwhile.
+  let sentUnplaced = Mutex<Set<String>>([])
   /// Where files arrive and are kept on the disk instead, as a Mac keeps them.
   let disk: KeptOnDisk?
 
@@ -46,7 +49,9 @@ final class FakeLanding: Sendable {
       saveSent: { items in
         self.sentSaved.withLock { $0.append(items) }
         let folder = URL(filePath: "/Downloads/Echo")
-        return Self.moved(items, to: folder, but: self.sentStays.withLock { $0 })
+        let unplaced = self.sentUnplaced.withLock { $0 }
+        let placed = items.filter { !unplaced.contains($0.lastPathComponent) }
+        return Self.moved(placed, to: folder, but: self.sentStays.withLock { $0 })
       },
       hold: { self.move($0, to: "/held") },
       adopt: { self.move($0, to: "/arriving") }

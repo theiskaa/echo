@@ -168,6 +168,22 @@ struct TransferQueueTests {
     #expect(queue.cancelling {})
   }
 
+  @Test("files pasted to be kept, taken up after a cut, are no paste the person's newer copy cancels")
+  func keptPasteTakenUpNotDropped() throws {
+    var queue = TransferQueue()
+    _ = queue.serve(wake: {})
+    let source = FileTree(["/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false)]).source
+    let offer = try #require(FileOffer(purpose: .kept, items: 1, bytes: 1, name: "a.txt"))
+    var job = TransferJob(drop: Self.drop("a.txt", purpose: .pastedFiles))
+    job.cut = TransferJob.Cut(walk: FileWalk([URL(filePath: "/d/a.txt")], source: source), offer: offer, source: source)
+    let shown = TransferReport(name: "a.txt", count: 1, stage: .paused(sent: 0, of: 1))
+    _ = queue.keep(job, shown: shown)
+    #expect(queue.next() != nil)
+    _ = queue.droppedPastes()
+    #expect(!queue.isCancelled)
+    #expect(!queue.sendsPaste)
+  }
+
   @Test("a drop let go at a place waits until the session's display is known, and again on the next session")
   func dropWaitsForItsDisplay() {
     var queue = TransferQueue(awaitsDisplay: true)

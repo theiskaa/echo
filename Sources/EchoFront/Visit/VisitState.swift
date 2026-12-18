@@ -385,10 +385,11 @@ struct VisitState {
   }
 
   /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
-  /// let in: it shows Connecting at once, with nothing of an ending left, and watching, so nothing copied there is
-  /// written here until control is taken again.
+  /// let in: it shows Connecting at once, with nothing of an ending left, no note from before, and watching, so nothing
+  /// copied there is written here until control is taken again.
   mutating func again() {
     onStage = false
+    passingNote = nil
     phase = .connecting
     connectingShown = true
     reconnectingShown = false

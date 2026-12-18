@@ -351,14 +351,15 @@ struct Arrivals {
   }
 
   // Saved where files sent to be kept go, and put nowhere: no drop, no paste. What couldn't be saved there is shown
-  // where it waits, so it isn't lost.
+  // where it waits, so it isn't lost. Saved where it can't be told for sure, as in a folder renamed meanwhile, they are
+  // saved still, under the name they were sent by.
   private func saveSent(_ items: [URL], _ first: String) async -> (FileOutcome, String) {
     let sent = landing.saveSent(items)
-    guard sent.isWhole, let saved = sent.moved.first else {
+    guard sent.isWhole else {
       await landing.folder.reveal(sent.left)
       return (.shown, first)
     }
-    return (.saved, saved.lastPathComponent)
+    return (.saved, sent.moved.first?.lastPathComponent ?? first)
   }
 
   // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.

@@ -163,7 +163,7 @@ struct TransferQueue {
       return nil
     }
     isCancelled = false
-    begin(job.drop.purpose)
+    begin(job.purpose)
     return job
   }
 
@@ -237,7 +237,7 @@ struct TransferQueue {
   }
 
   /// Every paste waiting leaves the queue, and the one under way is cancelled, from the moment it was taken, if
-  /// cancelling still changes anything; drops stay as they are.
+  /// cancelling still changes anything; drops stay as they are, as do files pasted to be kept taken up after a cut.
   ///
   /// - Returns: The pastes that waited, which fail, the cancel of the one under way, if it is told now, and the card
   ///   under way, which says how many wait behind it.
@@ -246,7 +246,7 @@ struct TransferQueue {
     waiting.removeAll { $0.drop.purpose != .dropped }
     current?.waiting = waiting.count
     let card = current.map { stamped($0) }
-    guard let active, active != .dropped, current?.isCancellable ?? true, !isCancelled, over == nil else {
+    guard sendsPaste, current?.isCancellable ?? true, !isCancelled, over == nil else {
       return (pastes, nil, card)
     }
     isCancelled = true

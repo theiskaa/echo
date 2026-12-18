@@ -286,13 +286,20 @@ struct SavedFolderTests {
     #expect(Self.text(item) == "a")
   }
 
-  @Test("items moved into a folder whose place can't be told for sure are reported as not saved")
+  @Test("items moved into a folder whose place can't be told for sure are reported neither at a place nor left")
   func placeUnknown() throws {
     let (root, arrived, saved) = try Self.places()
     defer { try? FileManager.default.removeItem(at: root) }
     let item = arrived.appending(path: "a.txt")
+    let stuck = arrived.appending(path: "b.txt")
     try Self.file(item, "a")
-    let unplaced = ExclusiveMove(move: ExclusiveMove.live.move, place: { _ in nil })
-    #expect(SavedFolder.save([item], in: saved, moving: unplaced) == KeptItems(moved: [], left: [item]))
+    try Self.file(stuck, "b")
+    let unplaced = ExclusiveMove(
+      move: { name, from, to, into in
+        name == "b.txt" ? .failed : ExclusiveMove.live.move(name, from, to, into)
+      },
+      place: { _ in nil }
+    )
+    #expect(SavedFolder.save([item, stuck], in: saved, moving: unplaced) == KeptItems(moved: [], left: [stuck]))
   }
 }

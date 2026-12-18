@@ -34,13 +34,28 @@ struct TransferJob {
     self.drop = drop
   }
 
+  /// Why it goes: as it was offered, once it was, which files pasted to be kept change.
+  var purpose: FilePurpose {
+    cut?.offer.purpose ?? drop.purpose
+  }
+
+  /// Whether it may be taken up once the link cut it, as the other Mac took it: a drop, or files it took to keep, which
+  /// land where nothing newer can be, pasted or not; never a paste, as one landing late could overwrite a newer copy
+  /// there.
+  var isResumable: Bool {
+    switch purpose {
+    case .dropped, .kept: true
+    case .pastedFiles, .pastedPicture, .dragged: false
+    }
+  }
+
   /// Its card: where it had got to, or just read, under the name of the first thing dropped, and why it goes: as it
   /// was offered, once it was.
   var report: TransferReport {
     var report =
       shown
       ?? TransferReport(name: drop.files.first?.lastPathComponent ?? "", count: drop.files.count, stage: .reading)
-    report.purpose = cut?.offer.purpose ?? drop.purpose
+    report.purpose = purpose
     report.keepAsked = drop.kept
     report.paste = drop.paste
     return report
