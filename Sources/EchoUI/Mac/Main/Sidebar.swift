@@ -5,7 +5,7 @@ import SwiftUI
 /// cuts it off rather than laying it out again.
 struct Sidebar: View {
   let state: SidebarState
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -32,11 +32,11 @@ struct Sidebar: View {
               rename: state.rename,
               editLook: state.editLook,
               forget: state.forgets[mac.id],
-              send: send
+              send: sendMain
             )
           }
           AddMacRow(title: state.add, isSelected: state.selected == .add) {
-            send(.select(.add))
+            sendMain(.select(.add))
           }
         }
         .padding(.horizontal, MainLayout.sidebarInset)
@@ -55,6 +55,10 @@ struct Sidebar: View {
     .padding(.top, state.topBand)
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
+  }
+
+  private func sendMain(_ event: MainEvent) {
+    send(.main(event))
   }
 
   private func heading(_ title: String) -> some View {

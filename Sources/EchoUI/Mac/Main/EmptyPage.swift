@@ -4,13 +4,13 @@ import SwiftUI
 /// Mac, and Open Setup and Look Again.
 struct EmptyPage: View {
   let page: EmptyPageState
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
 
   var body: some View {
     PageIntro(title: page.title, detail: page.detail) {
       Button(page.openSetup) { send(.panel(.openSetup)) }
       if let lookAgain = page.lookAgain {
-        Button(lookAgain) { send(.lookAgain) }
+        Button(lookAgain) { send(.main(.lookAgain)) }
       }
     }
     .pageFrame()

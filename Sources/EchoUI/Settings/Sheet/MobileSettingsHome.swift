@@ -6,7 +6,7 @@ import SwiftUI
 /// that closes Settings in the bar.
 struct MobileSettingsHome: View {
   let state: MobileSettingsState
-  let send: (MobileEvent) -> Void
+  let send: (SettingsSheetEvent) -> Void
 
   var body: some View {
     SheetPage(title: state.title) {
@@ -31,7 +31,7 @@ struct MobileSettingsHome: View {
     }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button(state.close, systemImage: "xmark", role: .close) { send(.closeSettings) }
+        Button(state.close, systemImage: "xmark", role: .close) { send(.close) }
       }
     }
   }

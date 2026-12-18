@@ -254,7 +254,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///
   /// - Parameter state: What the window draws.
   func draw(_ state: MainState) {
-    let send: (MainEvent) -> Void = { [weak controller] in controller?.send($0) }
+    let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
     hosting.rootView = MainView(state: state, send: send) { [stage] in
       stage
     }
@@ -265,7 +265,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     if appearance?.name != look?.name {
       appearance = look
     }
-    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded, send: send)
+    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded) { send(.main($0)) }
   }
 
   /// Where the window buttons end, measured (``NSWindow/buttonsEnd``): the toggle stands a gap after them.

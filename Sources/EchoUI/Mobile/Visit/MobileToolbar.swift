@@ -88,7 +88,7 @@ struct MobileToolbar: ToolbarContent {
     HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch, middle: layout.middle) {
       send(.main($0))
     } lead: {
-      PaletteMenuItem(title: windowItems?.palette, send: send)
+      PaletteMenuItem(title: windowItems?.palette) { send(.openPalette(typing: false)) }
     } more: {
       if let items = windowItems {
         ViewMenuItems(state: items, send: send)

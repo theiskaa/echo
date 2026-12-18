@@ -7,7 +7,7 @@ import SwiftUI
 struct MobileMacPage: View {
   let mac: RememberedMac
   let state: MobileMacsSettingsState
-  let send: (MobileEvent) -> Void
+  let send: (SettingsSheetEvent) -> Void
   // The Mac whose Forget was tapped, while its question is up.
   @State private var forgetting: RememberedMac?
 

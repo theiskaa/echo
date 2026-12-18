@@ -107,6 +107,19 @@ final class MainController {
   /// Handles what the person does in the window.
   ///
   /// - Parameter event: What they did.
+  func send(_ event: MainWindowEvent) {
+    switch event {
+    case .main(let event):
+      send(event)
+    case .panel(let event):
+      keepLook()
+      router.handle(event)
+    }
+  }
+
+  /// Handles what the person does in the views the window shares with iOS's.
+  ///
+  /// - Parameter event: What they did.
   func send(_ event: MainEvent) {
     // Anything else done in the window, as a click on another row or a new edit, keeps the name being changed, as a
     // click away from the editor does.
@@ -116,8 +129,6 @@ final class MainController {
     switch event {
     case .select(let item):
       choose(item)
-    case .panel(let event):
-      router.handle(event)
     case .fixSharing:
       router.openSettings(.sharing)
     case .toggleSidebar:

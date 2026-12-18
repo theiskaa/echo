@@ -23,7 +23,7 @@ struct SidebarOverlay<Content: View>: View {
 #if DEBUG
   #Preview("Over the dark card") {
     SidebarOverlay {
-      Sidebar(state: PreviewStates.sidebarVisiting) { _ in }
+      PreviewStates.visitingSidebar
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(width: PreviewStates.mainSize.width / 2, height: PreviewStates.mainSize.height)
@@ -32,7 +32,7 @@ struct SidebarOverlay<Content: View>: View {
 
   #Preview("Over the dark card, dark") {
     SidebarOverlay {
-      Sidebar(state: PreviewStates.sidebarVisiting) { _ in }
+      PreviewStates.visitingSidebar
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(width: PreviewStates.mainSize.width / 2, height: PreviewStates.mainSize.height)
