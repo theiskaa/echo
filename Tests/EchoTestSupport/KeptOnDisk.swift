@@ -45,12 +45,18 @@ public struct KeptOnDisk: Sendable {
     return KeptFolder.keep(items, in: kept, now: Date(timeIntervalSince1970: 1_000_000))
   }
 
-  /// Whether something is at a place.
+  /// What a file holds, read from the disk.
   ///
-  /// - Parameter item: The place.
-  /// - Returns: Whether it is.
-  public func holds(_ item: URL) -> Bool {
-    FileManager.default.fileExists(atPath: item.path(percentEncoded: false))
+  /// - Parameter item: The file.
+  /// - Returns: Its bytes.
+  /// - Throws: The file system's error when nothing there can be read.
+  public func bytes(at item: URL) throws -> Data {
+    try Data(contentsOf: item)
+  }
+
+  /// Whether the folder where files arrive is gone.
+  public var arrivingGone: Bool {
+    !FileManager.default.fileExists(atPath: arriving.path(percentEncoded: false))
   }
 
   /// The names of the files in the kept folder, whichever transfer's folder holds them, sorted.

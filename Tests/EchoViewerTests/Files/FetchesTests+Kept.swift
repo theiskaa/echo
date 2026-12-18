@@ -54,7 +54,7 @@ extension FetchesTests {
     copied(by: fake) + fake.revealed.all.flatMap { $0 }
   }
 
-  @Test("files put on the clipboard, or shown when a copy was made here since, are still there once the visit ends")
+  @Test("files put on the clipboard, or shown as a copy was made here since, can be read once the visit's folder goes")
   func handedOverOutlastsVisit() async throws {
     for takes in [true, false] {
       let disk = try KeptOnDisk()
@@ -65,7 +65,8 @@ extension FetchesTests {
       #expect(told == .landed(FileLanding(outcome: takes ? .onClipboard : .shown, name: "a.txt")))
       let handed = takes ? Self.copied(by: fake) : fake.revealed.all.flatMap { $0 }
       #expect(handed.map(\.lastPathComponent) == ["a.txt", "b.txt", "c.txt"])
-      #expect(handed.allSatisfy(disk.holds))
+      #expect(disk.arrivingGone)
+      #expect(try handed.map(disk.bytes) == ["a", "b", "c"].map { Data($0.utf8) })
     }
   }
 

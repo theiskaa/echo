@@ -1121,6 +1121,9 @@ struct MobileControllerTests {
     controller.send(.palette(.dismissed))
     controller.pickFailed()
     await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
+    let card = controller.stage?.visit.shown?.chrome.transfer
+    #expect(card?.line == "This iPad couldn't read the files you picked.")
+    #expect(card?.mark == .problem)
   }
 
   @Test(
