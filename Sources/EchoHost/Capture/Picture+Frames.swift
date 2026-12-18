@@ -75,9 +75,18 @@ extension Picture {
 
   // Takes a picture of the stream afresh while its generation has none: whether to try again, as none could be taken.
   private func takePicture(of id: UInt64, for generation: UInt32) async -> Bool {
+    // Only with the stream's filter up to date, leaving out every window that must reach no viewer: an update running
+    // is waited for, and with one still owed it is tried again later.
+    if let update = filterUpdate, update.stream == id {
+      await update.done.wait()
+    }
     guard line.generation == generation, !line.hasCapture, let (held, running) = life.held, held == id else {
       return false
     }
+    guard !life.isChanging, !life.updating, !life.owesUpdate, hidden.allows(life.leftOut) else {
+      return true
+    }
+    let heard = life.changesHeard
     let now = streaming.now
     // The whole picture is new, as the first of a part is.
     let taken = await answered {
@@ -90,7 +99,8 @@ extension Picture {
     guard line.generation == generation, !line.hasCapture, life.holds(id) else {
       return false
     }
-    guard let taken = taken ?? nil,
+    // What it leaves out may have changed while it was taken: it goes only if nothing did.
+    guard let taken = taken ?? nil, life.changesHeard == heard, hidden.allows(life.leftOut),
       line.takes(
         width: CVPixelBufferGetWidth(taken.picture),
         height: CVPixelBufferGetHeight(taken.picture),

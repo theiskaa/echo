@@ -72,4 +72,60 @@ extension PictureStreamTests {
     #expect(streams.asked.contains { if case .snapshot(1) = $0 { true } else { false } })
     await picture.finish()
   }
+
+  @Test("a picture taken afresh for a part waits for a window being left out, and is taken with it left out")
+  func freshLeavesOut() async throws {
+    let (left, right) = try parts()
+    let picture = streams.picture(hiding: hidden)
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: left)
+    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    _ = try await picture.start(for: right)
+    let wait = try #require(await streams.sleeping(Picture.freshWithin))
+    streams.hold(.hide)
+    hidden.hide(7)
+    let hide = try #require(await streams.waiting(.hide))
+    wait.open()
+    await streams.drained(1)
+    #expect(!streams.asked.contains { if case .snapshot = $0 { true } else { false } })
+    hide.open()
+    let next = await streams.next(of: picture, on: &frames)
+    #expect(next?.generation == 2)
+    let order = streams.asked.compactMap { event -> String? in
+      switch event {
+      case .hid(1, [7]): "hid"
+      case .snapshot(1): "snapshot"
+      default: nil
+      }
+    }
+    #expect(order == ["hid", "snapshot"])
+    await picture.finish()
+  }
+
+  @Test("a picture taken afresh while a window came to be left out never goes, and one is taken again with it left out")
+  func freshTakenAgain() async throws {
+    let (left, right) = try parts()
+    let picture = streams.picture(hiding: hidden)
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: left)
+    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    _ = try await picture.start(for: right)
+    streams.hold(.snapshot)
+    try #require(await streams.sleeping(Picture.freshWithin))
+      .open()
+    let shot = try #require(await streams.waiting(.snapshot))
+    hidden.hide(7)
+    #expect(await streams.next { if case .hid(1, [7]) = $0 { true } else { nil } } == true)
+    shot.open()
+    try #require(await streams.sleeping(Picture.freshWithin))
+      .open()
+    try #require(await streams.waiting(.snapshot))
+      .open()
+    let next = await streams.next(of: picture, on: &frames)
+    #expect(next?.generation == 2)
+    #expect(streams.asked.count { if case .snapshot(1) = $0 { true } else { false } } == 2)
+    await picture.finish()
+  }
 }

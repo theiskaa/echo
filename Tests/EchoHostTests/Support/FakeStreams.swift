@@ -17,6 +17,7 @@ final class FakeStreams: Sendable {
     case stop
     case sleep
     case encode
+    case snapshot
   }
 
   /// A call held until the test lets it go on.
@@ -291,6 +292,7 @@ final class FakeStreams: Sendable {
       },
       snapshot: {
         self.note(.snapshot(number))
+        await self.pass(.snapshot)
         guard self.snapshots.withLock({ $0 }), let size = self.sizes.withLock({ $0[number] }) else {
           return nil
         }
