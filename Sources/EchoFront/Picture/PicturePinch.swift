@@ -48,9 +48,11 @@ package struct PicturePinch {
   }
 
   /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
-  /// anchor's share of the picture under it, but a picture narrower than what shows centred across, and one shorter at
-  /// its top. A picture larger than what shows is kept covering it, so as it grows past what shows it moves on from
-  /// where it stood rather than jumping to the anchor, which it then nears as it grows.
+  /// anchor's share of the picture under it, but a picture narrower than what shows centred across. Down, a picture
+  /// shorter than what shows stays anywhere inside it, and one taller keeps covering it, so the band it may stand in
+  /// narrows to nothing as it fills what shows and widens again past it: as it grows from Fit, where it may stand
+  /// lower than the top, it keeps the anchor where it stands, and as it grows past what shows it moves on from where it
+  /// stood rather than jumping to the anchor, which it then nears as it grows.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view.
@@ -63,7 +65,7 @@ package struct PicturePinch {
     return CGPoint(
       x: size.width < room.width
         ? -(room.width - size.width) / 2 : Self.within(anchor.x * size.width - at.x, size.width - room.width),
-      y: size.height <= room.height ? .zero : Self.within(anchor.y * size.height - at.y, size.height - room.height)
+      y: Self.within(anchor.y * size.height - at.y, size.height - room.height)
     )
   }
 
@@ -83,9 +85,10 @@ package struct PicturePinch {
     return CGPoint(x: offset.x, y: offset.y - coverTop)
   }
 
-  // An offset kept between none and `most`, so the picture covers what shows.
-  private static func within(_ offset: CGFloat, _ most: CGFloat) -> CGFloat {
-    min(max(offset, .zero), most)
+  // An offset kept between none and `past`, how far the picture reaches past what shows, less than none where it is
+  // shorter: so a picture larger than what shows covers it, and one smaller stays inside it.
+  private static func within(_ offset: CGFloat, _ past: CGFloat) -> CGFloat {
+    min(max(offset, min(past, .zero)), max(past, .zero))
   }
 
   /// How far the transform of what the picture's view holds scales it as laid out, to show `value`.

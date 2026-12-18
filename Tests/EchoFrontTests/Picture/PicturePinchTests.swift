@@ -17,7 +17,7 @@ struct PicturePinchTests {
     }
   }
 
-  @Test("a picture growing past what shows moves on from where it stood, never jumping, and keeps covering it")
+  @Test("a picture growing past what shows moves on from where it stood, never jumping, inside it or covering it")
   func growsOnSmoothly() {
     let pinch = PicturePinch(anchor: CGPoint(x: 0.3, y: 0.7), from: 1, laidOut: 1, shown: 1, at: .zero)
     let picture = CGSize(width: 400, height: 260)
@@ -28,7 +28,8 @@ struct PicturePinchTests {
       let scale = 2 + CGFloat(step) / 100
       let offset = pinch.offset(scale: scale, picture: picture, room: room, at: at)
       let size = CGSize(width: picture.width * scale, height: picture.height * scale)
-      #expect(offset.y >= 0 && offset.y <= max(.zero, size.height - room.height))
+      let past = size.height - room.height
+      #expect(offset.y >= min(.zero, past) && offset.y <= max(.zero, past))
       if let last {
         #expect(abs(offset.x - last.x) < 6)
         #expect(abs(offset.y - last.y) < 6)

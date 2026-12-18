@@ -54,6 +54,13 @@
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
+    /// The pinch the fingers or a trackpad move, while they do: where the fingers landed on the stage, which a pinch
+    /// given back goes back about; the spread, the point and the speed they last asked for; and what it has still to
+    /// catch up of what they did before it was let through, which each refresh shows more of until it has.
+    var asked: (landed: CGPoint, spread: CGFloat, at: CGPoint, speed: CGFloat, left: PinchCatchUp?)?
+    /// Whether the settle under way gives back a pinch that was no pinch, which a finger landing finishes rather than
+    /// keeps halfway.
+    var givingBack = false
     /// The screen's refreshes while a zoom is under way, at the display's top rate, which its settle steps on.
     let zoomFrames = StageTicker(rates: StageTicker.top, counts: true)
     /// Whether a scroll under way zooms the picture, as it began with ⌘ while watching, to its end whatever control
@@ -176,7 +183,7 @@
         self?.glide($0)
       }
       zoomFrames.tick = { [weak self] in
-        self?.stepSettle($0)
+        self?.stepZoom($0)
       }
       followTicks.tick = { [weak self] in
         self?.stepFollow($0)
@@ -336,12 +343,14 @@
       super.point(inside: point, with: event) && point.y < bounds.maxY - cover
     }
 
-    /// Whether a point of the stage is on the picture, rather than in the room around it.
+    /// Whether a point of the stage is on the picture, rather than in the room around it: on what shows of it, where
+    /// its card stands, as a picture shorter than what shows may stand anywhere down it.
     ///
     /// - Parameter point: The point, on the stage.
     /// - Returns: Whether it is.
     func onPicture(_ point: CGPoint) -> Bool {
-      scroller.frame.contains(point)
+      let shows = card.frame.isEmpty ? scroller.frame : card.frame
+      return shows.contains(point)
     }
 
     /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the
@@ -423,6 +432,7 @@
       let middle = pane.middle
       let layout = StageLayout(
         room: scroller.bounds.size,
+        shown: uncovered.size,
         zoom: pane.zoomed,
         display: pane.shape,
         points: pane.points,
@@ -445,8 +455,8 @@
       marks.keepSize(under: 1)
       scroller.contentSize = layout.size
       let margin = layout.margin
-      // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the row covers none of the picture,
-      // and the card rises clear of a keyboard instead.
+      // At 100% the Mac's bottom can be scrolled up above the keys row, and a picture shorter than what shows stands
+      // anywhere down it; at Fit the row covers none of the picture, and the card rises clear of a keyboard instead.
       let covered = layout.fits ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
@@ -622,10 +632,10 @@
       return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
     }
 
-    // Where a zoom opens: about the middle the pane kept, else at the picture's top left.
+    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows.
     private func opening(_ layout: StageLayout, about middle: CGPoint?) -> CGPoint {
       guard let middle else {
-        return CGPoint(x: -layout.margin.width, y: -layout.margin.height)
+        return CGPoint(x: -layout.margin.width, y: .zero)
       }
       return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
     }

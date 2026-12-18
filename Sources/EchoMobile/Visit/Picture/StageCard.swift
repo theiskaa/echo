@@ -15,6 +15,8 @@
     /// Its shape, which the picture's scroll view shows only inside, so a picture shorter than its room has the card's
     /// corner at its foot too. A view, so it moves in the animation the card moves in, as the face and the edge do.
     let clip = UIView()
+    // The size the shadow's shape was made for, made again only as it changes.
+    private var shadowSize: CGSize?
 
     /// Creates the card, with no frame yet.
     init() {
@@ -36,6 +38,11 @@
       colour(ground.traitCollection)
     }
 
+    /// Where it stands round what shows of the picture, on the stage, as it stands at rest; empty before it stands.
+    var frame: CGRect {
+      ground.frame
+    }
+
     /// Stands the card round what shows of the picture: its face, edge, shape and shadow all at once, or all in the
     /// animation it is told in, which UIKit carries each of.
     ///
@@ -46,6 +53,10 @@
       ground.frame = frame
       edge.frame = frame
       clip.frame = clipped
+      guard shadowSize != frame.size else {
+        return
+      }
+      shadowSize = frame.size
       let bounds = CGRect(origin: .zero, size: frame.size)
       ground.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: MainLayout.screenRadius).cgPath
     }

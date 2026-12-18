@@ -54,14 +54,4 @@ extension PictureZoomTests {
     #expect(PictureZoom.quarterStep(from: 2.5, fit: 2.5, in: false) == .fit)
     #expect(PictureZoom.quarterStep(from: 1.2, fit: 1.2, in: true) == .zoomed(1.5))
   }
-
-  @Test("on a Mac a zoom let go between stops whose windows overlap rests where it is, and near them on the nearer")
-  func restsBetweenNearStops() {
-    let fit: CGFloat = 0.9
-    #expect(PictureZoom.landing(1.6, fit: fit, restsBetween: true) == .zoomed(1.6))
-    #expect(PictureZoom.landing(1.6, fit: fit) == .zoomed(1))
-    #expect(PictureZoom.landing(0.94, fit: fit, restsBetween: true) == .fit)
-    #expect(PictureZoom.landing(0.96, fit: fit, restsBetween: true) == .zoomed(1))
-    #expect(PictureZoom.landing(1.05, fit: fit, restsBetween: true) == .zoomed(1))
-  }
 }

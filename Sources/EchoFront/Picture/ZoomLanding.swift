@@ -21,6 +21,8 @@ package struct ZoomLanding: Equatable {
   package let middle: CGPoint?
   /// How much of the scroll view shows uncovered at rest, in points.
   package let room: CGSize
+  // The picture's size as laid out there, in points.
+  private let size: CGSize
 
   /// Where a zoom comes to rest.
   ///
@@ -56,6 +58,7 @@ package struct ZoomLanding: Equatable {
     part = ShownPart(offset: self.offset, room: room, picture: scroll.size)
     self.middle = middle
     self.room = room
+    size = scroll.size
   }
 
   /// The same landing in the room the picture has there now, as Echo's keyboard, the keys row or the strip of typed
@@ -108,21 +111,26 @@ package struct ZoomLanding: Equatable {
     return ZoomLanding(scale: scale, frame: frame, offset: moved, middle: middle, room: room, scroll: scroll)
   }
 
-  /// The way there from where the picture shows now.
+  /// The way there from where the picture shows now, which keeps the picture over what shows of the scroll view.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view as laid out that shows it now.
   ///   - origin: Where the picture's top left shows now, on the stage.
   ///   - frame: Where the scroll view stands on the stage while it settles.
   ///   - speed: How fast the scale grows as it starts, as a share of itself a second.
-  ///   - response: The spring's response, in seconds.
+  ///   - drift: How fast where it seems scrolled to moves as it starts, in points a second, as a settle sent on here
+  ///     moved it; nil for as its scale carries it about the point that stays still, as a pinch let go.
+  ///   - response: The springs' response for a long move, in seconds.
+  ///   - snap: Their response for a short one, as a snap onto a stop; nil for `response`.
   /// - Returns: The settle.
   package func settle(
     from scale: CGFloat,
     showing origin: CGPoint,
     in frame: CGRect,
     speed: CGFloat,
-    response: CGFloat
+    drift: CGPoint? = nil,
+    response: CGFloat,
+    snap: CGFloat? = nil
   ) -> ZoomSettle {
     ZoomSettle(
       fromScale: scale,
@@ -130,7 +138,11 @@ package struct ZoomLanding: Equatable {
       fromOffset: CGPoint(x: frame.minX - origin.x, y: frame.minY - origin.y),
       toOffset: CGPoint(x: offset.x + frame.minX - self.frame.minX, y: offset.y + frame.minY - self.frame.minY),
       speed: speed,
-      response: response
+      drift: drift,
+      room: frame.size,
+      picture: self.scale > 0 ? CGSize(width: size.width / self.scale, height: size.height / self.scale) : nil,
+      response: response,
+      snap: snap
     )
   }
 }

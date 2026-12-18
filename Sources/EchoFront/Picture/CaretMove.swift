@@ -54,11 +54,12 @@ package enum CaretMove {
     return origin == shown.origin ? nil : origin
   }
 
-  // The top left of what shows, kept on the picture.
+  // The top left of what shows, kept on the picture, or a picture smaller than what shows kept inside it.
   private static func kept(_ origin: CGPoint, shown: CGSize, picture: CGSize) -> CGPoint {
-    CGPoint(
-      x: min(max(origin.x, .zero), max(.zero, picture.width - shown.width)),
-      y: min(max(origin.y, .zero), max(.zero, picture.height - shown.height))
+    let past = CGSize(width: picture.width - shown.width, height: picture.height - shown.height)
+    return CGPoint(
+      x: min(max(origin.x, min(.zero, past.width)), max(.zero, past.width)),
+      y: min(max(origin.y, min(.zero, past.height)), max(.zero, past.height))
     )
   }
 

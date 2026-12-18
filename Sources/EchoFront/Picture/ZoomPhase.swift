@@ -24,6 +24,18 @@ package enum ZoomPhase {
     return motion.speed(at: began.map { time - $0 } ?? .zero)
   }
 
+  /// How fast a settle under way moves the picture now besides its scale, in points a second, at `time` on the
+  /// refreshes' clock; as it starts, for one no refresh has stepped yet. Nil for no settle.
+  ///
+  /// - Parameter time: When, in seconds.
+  /// - Returns: The speed, across and down.
+  package func drift(at time: Double) -> CGPoint? {
+    guard case .settling(_, let motion, let began, _) = self else {
+      return nil
+    }
+    return motion.drift(at: began.map { time - $0 } ?? .zero)
+  }
+
   /// Whether no zoom is under way.
   package var isIdle: Bool {
     if case .idle = self {
