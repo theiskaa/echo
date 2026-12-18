@@ -146,14 +146,12 @@ public actor Fetches {
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
   ///   - ask: The number of the offer whose card showed (``FetchReport/ask``); nil for whichever waits.
-  ///   - leaving: Whether the person pressed it as they left the visit, which it then outlasts, as a copy that came by
-  ///     itself does.
   /// - Returns: Whether an offer was brought.
   @discardableResult
-  public nonisolated func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Bool {
+  public nonisolated func bring(since: Int, ask: Int? = nil) -> Bool {
     let (brought, wake) = queue.withLock { queue in
       let waited = queue.asks
-      let wake = queue.bring(since: since, ask: ask, leaving: leaving)
+      let wake = queue.bring(since: since, ask: ask)
       return (waited && !queue.asks, wake)
     }
     wake?()

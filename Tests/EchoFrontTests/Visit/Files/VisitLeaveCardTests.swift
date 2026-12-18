@@ -8,11 +8,11 @@ import Testing
 
 @testable import EchoFront
 
-/// How a leave on a phone waits for the card asking to bring what the Mac copied, and goes once nothing asks any more,
-/// through a whole visit to a Mac played on the other end of a link in memory.
+/// How a leave on a phone goes at once while the card asks to bring what the Mac copied, which it puts away, through a
+/// whole visit to a Mac played on the other end of a link in memory.
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
-struct VisitLeaveAskTests {
+struct VisitLeaveCardTests {
   private let clock = ManualClock()
   private let homeKey = KeyHash.sample("Home")
   private let studioKey = KeyHash.sample("Studio")
@@ -53,11 +53,25 @@ struct VisitLeaveAskTests {
   }
 
   @Test(
-    "opening another Mac as a phone asks to bring what the Mac copied first, then opens it with either answer",
-    .enabled(if: Frame.pictureDecodes),
-    arguments: [ViewerEvent.bringFiles, .cancelTransfer]
+    "leaving as a phone while the card asks to bring what the Mac copied leaves at once and brings nothing",
+    .enabled(if: Frame.pictureDecodes)
   )
-  func switchAsksFirst(_ answer: ViewerEvent) async throws {
+  func leaveGoesAtOnce() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let visit = try await asking(by: mac, dials: [.success(link)])
+    let fetches = try #require(visit.files?.fetches)
+    visit.send(.leave)
+    #expect(visit.visiting == nil)
+    // Nothing waits or comes: a fetch would wait here for the Mac, which never answers it.
+    await fetches.settled()
+  }
+
+  @Test(
+    "opening another Mac as a phone while the card asks opens it at once and brings nothing from the Mac left",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func switchGoesAtOnce() async throws {
     let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
     let (second, _, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
     defer {
@@ -65,38 +79,9 @@ struct VisitLeaveAskTests {
       closeSecond()
     }
     let visit = try await asking(by: studioMac, dials: [.success(first), .success(second)])
+    let fetches = try #require(visit.files?.fetches)
     visit.connect(to: "Work.local", called: "Work", expecting: workKey)
-    #expect(visit.visiting == "Studio.local")
-    visit.send(answer)
     #expect(visit.visiting == "Work.local")
-  }
-
-  @Test(
-    "a leave waiting for the ask goes once text copied on the Mac takes the place of what it asked about",
-    .enabled(if: Frame.pictureDecodes)
-  )
-  func leaveGoesAsTheAskGoes() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer { close() }
-    let visit = try await asking(by: mac, dials: [.success(link)])
-    visit.send(.leave)
-    #expect(visit.visiting == "Studio.local")
-    try await mac.control.send(.clipboard(try #require(ClipboardText("made there"))))
-    await untilObserved { visit.shown?.chrome.transfer == nil }
-    #expect(visit.visiting == nil)
-  }
-
-  @Test(
-    "a leave waiting for the ask goes as the visit ends by itself, so nothing is left to leave on a later answer",
-    .enabled(if: Frame.pictureDecodes)
-  )
-  func leaveGoesAsTheVisitEnds() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer { close() }
-    let visit = try await asking(by: mac, dials: [.success(link)])
-    visit.send(.leave)
-    try await mac.control.send(.notice(.ended))
-    await untilObserved { visit.shown?.ended != false }
-    #expect(visit.shown == nil)
+    await fetches.settled()
   }
 }

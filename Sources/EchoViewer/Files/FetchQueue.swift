@@ -236,15 +236,13 @@ struct FetchQueue {
   /// - Parameters:
   ///   - since: This Mac's clipboard's change count now.
   ///   - ask: The number of the offer whose card showed (``ask``), which alone is brought; nil for whichever waits.
-  ///   - leaving: Whether the person pressed it as they left the visit: then it goes on as the visit is left, as a copy
-  ///     that came by itself does (``left()``).
   /// - Returns: The loop's wake-up, when an offer waited.
-  mutating func bring(since: Int, ask: Int? = nil, leaving: Bool = false) -> Hook? {
+  mutating func bring(since: Int, ask: Int? = nil) -> Hook? {
     guard let asking, ask.map({ $0 == askCount }) ?? true else {
       return nil
     }
     self.asking = nil
-    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true, outlasts: leaving)
+    waiting = FetchWanted(taken: .copied(asking), since: since, asked: true)
     return wake
   }
 
@@ -296,18 +294,18 @@ struct FetchQueue {
     return .underWay(cancel)
   }
 
-  /// The visit is being left: what the person asked for is cancelled, unless they asked for it as they left, and an
-  /// offer waiting for Bring dropped; what came by itself goes on.
+  /// The visit is being left: what the person asked for is cancelled, and an offer waiting for Bring dropped; what
+  /// came by itself goes on.
   ///
   /// - Returns: The drag that was waiting, whose promises fail, and the receiver's cancel when a fetch the person
   ///   asked for is under way.
   mutating func left() -> (dropped: FetchWanted?, cancel: Hook?) {
     asking = nil
-    if let waiting, waiting.asked, !waiting.outlasts {
-      self.waiting = nil
+    if waiting?.asked == true {
+      waiting = nil
     }
     defer { dragging = nil }
-    guard let current, current.asked, !current.outlasts, !isCancelled else {
+    guard current?.asked == true, !isCancelled else {
       return (dragging, nil)
     }
     isCancelled = true

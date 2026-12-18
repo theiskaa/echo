@@ -70,9 +70,7 @@ extension Visit {
         show(ask)
       }
     case .leave, .close:
-      if !asksBeforeLeaving(then: { [weak self] in self?.disconnect() }) {
-        disconnect()
-      }
+      disconnect()
     case .codesMatch:
       codesMatch()
     case .codesDiffer:
@@ -90,10 +88,8 @@ extension Visit {
       break
     case .cancelTransfer:
       files?.cancel()
-      leaveAsked()
     case .bringFiles:
-      files?.bringShown(since: input?.count ?? 0, leaving: leavesAfterAsk != nil)
-      leaveAsked()
+      files?.bringShown(since: input?.count ?? 0)
     case .shareFiles:
       if case .saved(let items, _, _) = files?.shown.fetch?.stage {
         front.share?(items)
