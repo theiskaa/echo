@@ -8,7 +8,11 @@ extension Streaming {
       list: { hiding async throws(HostError) in
         let screen = try await Screen.current(hiding: hiding)
         let displays = screen.displays.map { display in
-          Listing.Display(id: display.displayID) { Screen.pixels(of: display) }
+          Listing.Display(
+            id: display.displayID,
+            points: { CGDisplayBounds(display.displayID).size },
+            pixels: { Screen.pixels(of: display) }
+          )
         }
         return Listing(displays: displays, hidden: Set(screen.hidden.map(\.windowID)), screen: screen)
       },

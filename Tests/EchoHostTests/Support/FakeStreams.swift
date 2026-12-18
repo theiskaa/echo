@@ -83,6 +83,8 @@ final class FakeStreams: Sendable {
   let deaf = Mutex<Set<Call>>([])
   /// Host time, which only a test moves.
   let now = Mutex<UInt64>(0)
+  /// Each display's size in points, which a test changes as the display's scaling changes.
+  let points = Mutex(CGSize(width: 32, height: 24))
 
   private let held = Mutex<Set<Call>>([.sleep])
   private let opened = Mutex<[Open]>([])
@@ -305,7 +307,7 @@ final class FakeStreams: Sendable {
 
   private func listing(of hiding: Set<UInt32>) -> Listing {
     let displays = [UInt32(1), 2].map { id in
-      Listing.Display(id: id) { Self.side }
+      Listing.Display(id: id, points: { self.points.withLock { $0 } }, pixels: { Self.side })
     }
     let found = hiding.subtracting(unlisted.withLock { $0 })
     return Listing(displays: displays, hidden: found, screen: Screen(displays: [], hidden: [], names: [:]))

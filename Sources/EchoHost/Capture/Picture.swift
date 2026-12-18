@@ -31,8 +31,10 @@ actor Picture {
   private let send: AsyncStream<Event>.Continuation
   private var listening: Task<Void, Never>?
   private let showingPointer: Bool
-  // The viewport the stream was last made for: the same one again is the viewer asking for the picture again.
+  // The viewport the stream was last made for: the same one again is the viewer asking for the picture again. And the
+  // display's size in points then, which a part of it was placed in.
   private var shown: Viewport?
+  private var shownOn = CGSize.zero
   let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.capture", qos: .userInteractive)
   let streaming: Streaming
   let hidden: HiddenWindows
@@ -478,8 +480,10 @@ actor Picture {
     let hiding = hidden.numbers
     let size = Self.size(of: running.display, for: viewport)
     // The same size of the same part goes on as it is, rather than a new encoder starting coarse; only the very same
-    // viewport again, as when the viewer asks for the picture again, asks for a key frame.
-    if line.runs(at: size), shown?.region == viewport.region {
+    // viewport again, as when the viewer asks for the picture again, asks for a key frame. A part is placed in the
+    // display's points, so one whose scaling changed since is set on the stream again.
+    let points = running.display.points()
+    if line.runs(at: size), shown?.region == viewport.region, viewport.region == nil || points == shownOn {
       if viewport == shown {
         line.schedule.requestKeyFrame()
       }
@@ -551,6 +555,7 @@ actor Picture {
     let started = started(on: display, size: size, region: viewport.region)
     line.run(with: encoder)
     shown = viewport
+    shownOn = display.points()
     return started
   }
 

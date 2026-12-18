@@ -7,6 +7,8 @@ struct Listing {
   struct Display {
     /// Its ID.
     let id: UInt32
+    /// Its size in points, which a part of it is placed in, read as it is asked; zero where it isn't read.
+    var points: () -> CGSize = { .zero }
     /// Its size in pixels, read as it is asked: a display's resolution may change while a stream of it runs.
     let pixels: () -> (width: Int, height: Int)
   }
