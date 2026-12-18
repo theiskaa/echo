@@ -26,6 +26,20 @@
       }
     }
 
+    @Test("a finger resting on the pad while another moves keeps one place of its trail, not one each time it is told")
+    func restingFingerKeepsOnePlace() throws {
+      try trackpad { stage, fingers in
+        let pad = try #require(DeckRule.frame(in: room, picture: picture))
+        let resting = ObjectIdentifier(fingers)
+        let moving = ObjectIdentifier(stage)
+        let still = CGPoint(x: pad.midX, y: pad.midY)
+        for step in 0..<50 {
+          fingers.placed([resting: still, moving: CGPoint(x: pad.minX + CGFloat(step), y: pad.midY)])
+        }
+        #expect(stage.marks.pad.trails[resting]?.points.count == 1)
+      }
+    }
+
     @Test("as the person gives control back, the pad's lights go at once, though no finger moved")
     func watchingClearsTheLights() throws {
       try trackpad { stage, fingers in
