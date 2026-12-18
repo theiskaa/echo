@@ -170,6 +170,21 @@ struct SharpeningTests {
     #expect(sharpening.next(still: second, now: second, quality: quality, bytesPerSecond: 800_000) == Sharpening.sharp)
   }
 
+  @Test(
+    "a new part's first picture, as after a zoom, goes sharp in one step at once, unless something was typed over it"
+  )
+  func newInOneStep() {
+    let picture = 1920 * 1080
+    let quality = QualityRule()
+    var zoomed = Sharpening()
+    zoomed.sent(qp: 44, area: picture, of: picture, at: 0, first: true)
+    let soon = second / 10
+    #expect(zoomed.next(still: second, now: soon, quality: quality, bytesPerSecond: 800_000) == Sharpening.sharp)
+    var typed = zoomed
+    typed.sent(qp: 40, area: 40 * 40, of: picture, at: soon / 2, small: true)
+    #expect(typed.next(still: second, now: soon, quality: quality, bytesPerSecond: 800_000) == 24)
+  }
+
   @Test("a step to sharp that would take over a second of the link goes only to the finest that fits one, once")
   func restBounded() {
     let quality = QualityRule()

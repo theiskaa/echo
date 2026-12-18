@@ -41,6 +41,8 @@ struct FrameSchedule {
   // The coarse parts the new picture being encoded goes over finer, which it so sharpens.
   private var refining = 0
   private(set) var keyNext = true
+  // Nothing of this stream has been sent yet: its first picture is new to the viewer.
+  private var startsAfresh = true
   // Kept for the next session, which hasn't said what it shows.
   private var held = false
 
@@ -287,7 +289,8 @@ struct FrameSchedule {
       if refining > 0 {
         sharpening.refined(to: qp)
       }
-      sharpening.sent(qp: qp, area: area, of: pixels, at: at, small: small)
+      sharpening.sent(qp: qp, area: area, of: pixels, at: at, small: small, first: key && startsAfresh)
+      startsAfresh = false
     }
     refining = 0
   }
