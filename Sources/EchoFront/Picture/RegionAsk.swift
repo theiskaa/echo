@@ -135,14 +135,17 @@ package struct RegionAsk: Equatable {
   // more than it spans at least, so it holds the side wherever its start stands on a whole pixel, and never more
   // than the display has.
   private static func count(_ share: CGFloat, of length: CGFloat) -> CGFloat {
-    let even = ((share * length + 1) / 2).rounded(.up) * 2
-    let most = (length / 2).rounded(.down) * 2
+    let pairs = (share * length + 1) / 2
+    let pairsHeld = length / 2
+    let even = pairs.rounded(.up) * 2
+    let most = pairsHeld.rounded(.down) * 2
     return min(max(even, 2), most)
   }
 
   // The whole pixel of `length` a side `count` pixels long starts on, from `share` of the display, slid within it.
   private static func start(_ share: CGFloat, count: CGFloat, of length: CGFloat) -> CGFloat {
-    let start = (share * length).rounded(.down)
+    let pixel = share * length
+    let start = pixel.rounded(.down)
     return min(max(start, .zero), length.rounded(.down) - count)
   }
 
