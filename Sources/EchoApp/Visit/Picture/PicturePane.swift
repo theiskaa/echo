@@ -28,6 +28,9 @@ final class PicturePane: NSView {
   var zooms = PaneZooming()
   /// The refreshes a settling zoom steps on, while one settles.
   var settleLink: CADisplayLink?
+  /// Whether the picture is sized afresh, as a zoom is laid out where it rests: the clip view keeps what scroll it can
+  /// meanwhile, which is no move to tell the other Mac of.
+  var resizes = false
   /// The wait for the zoom hint to go.
   var hintTimer: Task<Void, Never>?
   /// The zoom kept for one of the shown Mac's displays, by its number; nil for none.
@@ -224,6 +227,15 @@ final class PicturePane: NSView {
     }
     placing.revealed = { [weak self] generation, region in
       self?.revealed(generation, showing: region)
+    }
+    placing.spans = { [weak self] region in
+      self?.restingSpans(region) ?? .zero
+    }
+    placing.answered = { [weak self] in
+      self?.answered()
+    }
+    picture.isZooming = { [weak self] in
+      self?.zooms.phase.isIdle == false
     }
     picture.onPalette = { [weak self] in
       self?.openPalette()

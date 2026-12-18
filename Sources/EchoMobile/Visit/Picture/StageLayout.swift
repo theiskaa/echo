@@ -75,27 +75,26 @@ nonisolated struct StageLayout: Equatable {
     PictureScroll(size: size, margin: margin)
   }
 
-  /// Where the layer stands in the picture, and its pixels, for pictures of a part of the display: over that part, on
-  /// whole pixels; over all of the picture for all of the display.
+  /// Where the layer stands in the picture, and its pixels, for pictures of a part of the display: over that part
+  /// (``PartFrame``), on whole pixels at rest and as it is while a zoom moves; over all of the picture for all of the
+  /// display.
   ///
-  /// - Parameter region: The part the pictures show; nil for all of the display.
+  /// - Parameters:
+  ///   - region: The part the pictures show; nil for all of the display.
+  ///   - snapped: Whether its edges stand on whole pixels, as at rest.
   /// - Returns: The layer's frame in the picture's points, and its pixels.
-  func layer(for region: Region?) -> (frame: CGRect, pixels: CGSize) {
-    guard let region, nativeScale > 0 else {
+  func layer(for region: Region?, snapped: Bool = true) -> (frame: CGRect, pixels: CGSize) {
+    guard region != nil, nativeScale > 0 else {
       return (CGRect(origin: .zero, size: size), pixels)
     }
-    let left = round(Pointer.share(region.x) * pixels.width)
-    let top = round(Pointer.share(region.y) * pixels.height)
-    let right = round(Pointer.share(region.x + region.width) * pixels.width)
-    let bottom = round(Pointer.share(region.y + region.height) * pixels.height)
-    let part = CGSize(width: right - left, height: bottom - top)
+    let part = PartFrame.pixels(region, in: pixels, snapped: snapped)
     let frame = CGRect(
-      x: left / nativeScale,
-      y: top / nativeScale,
+      x: part.minX / nativeScale,
+      y: part.minY / nativeScale,
       width: part.width / nativeScale,
       height: part.height / nativeScale
     )
-    return (frame, part)
+    return (frame, CGSize(width: part.width.rounded(), height: part.height.rounded()))
   }
 
   private static func wholePixels(_ points: CGFloat, nativeScale: CGFloat) -> CGFloat {

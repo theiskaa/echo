@@ -80,4 +80,91 @@ struct RegionAskTests {
     #expect(part.maxX - shown.maxX > shown.minX - part.minX)
     #expect(part.minX < shown.minX)
   }
+
+  @Test("a zoom that rests within the drift past the one its part was asked at asks the part at its own pixels")
+  func restAsksOwnPixels() {
+    // A 2x iPad's room on a 14-inch MacBook Pro's display, centred, at 90% and then 100%: all of the display, both.
+    let display = CGSize(width: 3024, height: 1964)
+    var ask = RegionAsk()
+    ask.ask(shown: centred(at: 0.9), zoom: 0.9, picture: CGSize(width: 2722, height: 1768))
+    let asked = ask.ask(shown: centred(at: 1), zoom: 1, picture: display)
+    let part = ask.part ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+    #expect(asked)
+    #expect(abs(ask.pixels.width - display.width * part.width) <= RegionAsk.rounding)
+    #expect(abs(ask.pixels.height - display.height * part.height) <= RegionAsk.rounding)
+  }
+
+  @Test("a moving view within the drift asks nothing for pixels it lacks, and asks them once it rests")
+  func movingWaitsForRest() {
+    var ask = RegionAsk()
+    ask.ask(shown: centred(at: 0.9), zoom: 0.9, picture: CGSize(width: 2722, height: 1768))
+    let moving = ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3024, height: 1964), moving: true)
+    let rests = ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3024, height: 1964))
+    #expect(!moving)
+    #expect(rests)
+  }
+
+  @Test("a part asked at its own pixels is never asked again for a pixel or two the encoder's rounding takes")
+  func roundingAsksNothing() {
+    var ask = RegionAsk()
+    ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3024, height: 1964))
+    let again = ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3026, height: 1966))
+    #expect(!again)
+  }
+
+  @Test("a part stands on the picture's whole pixels, an even number of them across and down")
+  func wholeEvenPixels() throws {
+    var ask = RegionAsk()
+    ask.ask(shown: CGRect(x: 0.4013, y: 0.2071, width: 0.2697, height: 0.6011), zoom: 1, picture: picture)
+    let part = try #require(ask.part)
+    for (share, length) in [(part.minX, picture.width), (part.maxX, picture.width), (part.minY, picture.height)] {
+      let pixel = share * length
+      #expect(abs(pixel - pixel.rounded()) < 0.000_1)
+    }
+    #expect(ask.pixels.width.truncatingRemainder(dividingBy: 2) == 0)
+    #expect(ask.pixels.height.truncatingRemainder(dividingBy: 2) == 0)
+    #expect(abs(ask.pixels.width - part.width * picture.width) < 0.000_1)
+  }
+
+  @Test("a picture asked at Fit shows magnified by the zoom's gain past it, and the part asked at a zoom by nothing")
+  func magnifiedPastAsked() {
+    var ask = RegionAsk()
+    let fit = CGSize(width: 1210, height: 786)
+    #expect(ask.magnified(fit) == .zero)
+    ask.ask(shown: nil, zoom: .zero, picture: fit)
+    #expect(abs(ask.magnified(CGSize(width: 1815, height: 1179)) - 1.5) < 0.001)
+    ask.ask(shown: centred(at: 1), zoom: 1, picture: CGSize(width: 3024, height: 1964))
+    #expect(abs(ask.magnified(CGSize(width: 3024, height: 1964)) - 1) < 0.001)
+  }
+
+  @Test("a pan at one zoom asks parts of one pixel size wherever they stand, up to the display's edges")
+  func panKeepsOneSize() {
+    let display = CGSize(width: 3024, height: 1964)
+    var sizes: Set<CGSize> = []
+    // A room 1041.7 and then 1039.2 pixels across at the display's own pixels, whose edges fall between pixels.
+    for across in [CGFloat(1_041.7), 1_039.2] {
+      let size = CGSize(width: across / display.width, height: 700 / display.height)
+      var found: Set<CGSize> = []
+      let steps = 0...400
+      for step in steps {
+        let x = (1 - size.width) * CGFloat(step) / 400
+        let shown = CGRect(x: x, y: 0.31, width: size.width, height: size.height)
+        for heading in [CGPoint.zero, CGPoint(x: 1, y: 0), CGPoint(x: -1, y: 0)] {
+          var ask = RegionAsk()
+          ask.ask(shown: shown, zoom: 1, picture: display, heading: heading)
+          found.insert(ask.pixels)
+          #expect(ask.part.map { $0.minX >= 0 && $0.maxX <= 1.000_001 } == true)
+        }
+      }
+      #expect(found.count == 1)
+      sizes.formUnion(found)
+    }
+    #expect(sizes.count == 2)
+  }
+
+  // What a 2x iPad's room shows of a 14-inch MacBook Pro's display at `zoom`, in its middle.
+  private func centred(at zoom: CGFloat) -> CGRect {
+    let size = CGSize(width: 2360 / (3024 * zoom), height: 1640 / (1964 * zoom))
+    return CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
+  }
 }

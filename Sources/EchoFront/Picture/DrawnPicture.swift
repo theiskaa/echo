@@ -6,9 +6,11 @@ import VideoToolbox
 
 /// The picture last drawn on the picture's layer and the frame it is, kept as each reaches the layer: a new generation
 /// stands a still of it where it showed while its own first picture is on the way, so the layer never shows the
-/// picture before at the new generation's place. And the pictures of the generation awaited, each frame counted once
-/// however often it is drawn again: told on the main actor as the first is drawn, and once one may take the still's
-/// place (``StillSwap``). It holds one picture at a time, never writes one anywhere, and lets it go as the visit ends.
+/// picture before at the new generation's place; none is made of a picture of the generation awaited that never
+/// showed, so a quick turn back never stands one the person didn't see. And the pictures of the generation awaited,
+/// each frame counted once however often it is drawn again: told on the main actor as the first is drawn, and once one
+/// may take the still's place (``StillSwap``), with whether it fades in. It holds one picture at a time, never writes
+/// one anywhere, and lets it go as the visit ends.
 /// A still is made of the picture outside the lock the render queue takes, as a decoded picture is never written
 /// after the decoder hands it over. It counts the pictures drawn, so whoever makes a small still of the one held makes
 /// none while nothing new was drawn.
@@ -17,7 +19,7 @@ package final class DrawnPicture: Sendable {
     var picture: CVPixelBuffer?
     var image: CGImage?
     var keeping = PictureKeeping()
-    var drawn: (@MainActor @Sendable () -> Void)?
+    var drawn: (@MainActor @Sendable (_ fades: Bool) -> Void)?
     var first: (@MainActor @Sendable () -> Void)?
   }
 
@@ -83,8 +85,8 @@ package final class DrawnPicture: Sendable {
       switch tells {
       case .nothing:
         return nil
-      case .drawn:
-        return Self.told(&kept)
+      case .drawn(let fades):
+        return Self.told(&kept, fades: fades)
       case .first:
         defer {
           kept.first = nil
@@ -98,37 +100,38 @@ package final class DrawnPicture: Sendable {
   }
 
   /// Waits for pictures of `generation`: `drawn` is told on the main actor once one may take the place of the still
-  /// that stands for the picture before (``StillSwap``), and `first` as the first is drawn, if that one may not.
+  /// that stands for the picture before (``StillSwap``), with whether it fades in, and `first` as the first is drawn,
+  /// if that one may not.
   ///
   /// - Parameters:
   ///   - generation: The generation.
-  ///   - overSharp: Whether the still is about as sharp as the screen.
+  ///   - bar: The coarsest encoding that may take the still's place (``StillSwap/bar(over:detail:)``); nil for any.
   ///   - stale: The last frame of it that doesn't count, as the one drawn before the display's size changed, which a
   ///     redraw brings again, and every frame before it, which may land late; nil for none.
   ///   - first: Told as the first is drawn, if it may not take the still's place.
-  ///   - drawn: Told once one may.
+  ///   - drawn: Told once one may, with whether it fades in over the still or shows at once.
   package func await(
     _ generation: UInt32,
-    overSharp: Bool,
+    bar: UInt8?,
     stale: UInt32? = nil,
     first: @escaping @MainActor @Sendable () -> Void,
-    drawn: @escaping @MainActor @Sendable () -> Void
+    drawn: @escaping @MainActor @Sendable (_ fades: Bool) -> Void
   ) {
     kept.withLock { kept in
-      kept.keeping.await(generation, overSharp: overSharp, stale: stale)
+      kept.keeping.await(generation, bar: bar, stale: stale)
       kept.first = first
       kept.drawn = drawn
     }
   }
 
   /// Waits no longer for a picture of `generation` that may take the still's place: told now if one is drawn, else at
-  /// the first.
+  /// the first, fading in.
   ///
   /// - Parameter generation: The generation.
   /// - Returns: What to tell now, if it is due.
   package func enough(_ generation: UInt32) -> (@MainActor @Sendable () -> Void)? {
     kept.withLock { kept in
-      kept.keeping.enough(generation) ? Self.told(&kept) : nil
+      kept.keeping.enough(generation) ? Self.told(&kept, fades: true) : nil
     }
   }
 
@@ -141,27 +144,40 @@ package final class DrawnPicture: Sendable {
   }
 
   // The wait ended, under the lock: what it tells.
-  private static func told(_ kept: inout Kept) -> (@MainActor @Sendable () -> Void)? {
+  private static func told(_ kept: inout Kept, fades: Bool) -> (@MainActor @Sendable () -> Void)? {
     kept.first = nil
     defer {
       kept.drawn = nil
     }
-    return kept.drawn
-  }
-
-  /// A still of the picture last drawn, made off the main actor; nil where none is kept or it can't be made.
-  ///
-  /// - Returns: The still, the generation it is of, and the session that drew it (``PictureKeeping/session``).
-  @concurrent
-  package func still() async -> (image: CGImage, generation: UInt32, session: Int)? {
-    let (picture, image, kept, session) = kept.withLock {
-      ($0.picture, $0.image, $0.keeping.tag?.generation, $0.keeping.keptSession)
-    }
-    guard let generation = kept else {
+    guard let drawn = kept.drawn else {
       return nil
     }
+    return { @MainActor @Sendable in
+      drawn(fades)
+    }
+  }
+
+  /// Whether the picture kept is of the generation awaited and doesn't show yet, so no still is made of it.
+  package var hides: Bool {
+    kept.withLock { $0.keeping.tag != nil && !$0.keeping.shows }
+  }
+
+  /// A still of the picture last drawn, made off the main actor; nil where none is kept, it never showed (``hides``)
+  /// or it can't be made.
+  ///
+  /// - Returns: The still, the generation it is of, the session that drew it (``PictureKeeping/session``), and how
+  ///   finely it was encoded.
+  @concurrent
+  package func still() async -> (image: CGImage, generation: UInt32, session: Int, qp: UInt8)? {
+    let (picture, image, kept, session) = kept.withLock {
+      ($0.picture, $0.image, $0.keeping.shows ? $0.keeping.tag : nil, $0.keeping.keptSession)
+    }
+    guard let tag = kept else {
+      return nil
+    }
+    let generation = tag.generation
     if let image {
-      return (image, generation, session)
+      return (image, generation, session, tag.qp)
     }
     guard let picture else {
       return nil
@@ -172,7 +188,7 @@ package final class DrawnPicture: Sendable {
     guard status == noErr, let made else {
       return nil
     }
-    return (made, generation, session)
+    return (made, generation, session, tag.qp)
   }
 
   /// How many sessions began before the one now, so a generation started now is told from one of the same number

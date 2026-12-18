@@ -32,6 +32,12 @@ nonisolated struct PaneZooming {
   var phase = ZoomPhase.idle
   /// The pinch under way, as the trackpad's steps tell it.
   var pinch: PinchReading?
+  /// How long the other Mac takes to answer what it is asked of the display, measured as its first pictures draw.
+  var askTime = AskTime()
+  /// Whether the pinch under way asks ahead of the fingers' lift (``PinchAsk``).
+  private(set) var pinchAsk = PinchAsk()
+  // The wait after which the pinch under way counts as paused.
+  private var pinchPause: Task<Void, Never>?
   /// What the other Mac is asked for of the display.
   private(set) var ask = RegionAsk()
   /// What it is asked for while the view moves and hasn't come to rest.
@@ -60,27 +66,51 @@ nonisolated struct PaneZooming {
   private(set) var onward: Onward?
   // The wait after which a held zoom out goes on anyway.
   private var settleCap: Task<Void, Never>?
-  // The zoom the part asked was asked at; nil at Fit, or before anything was asked.
-  private var askedAt: CGFloat?
 
   /// The middle of the display, as shares of it.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
-  /// Asks afresh as ``RegionAsk`` says for what shows at `zoom`, and always as the zoom comes to 100% from another,
-  /// whose pixels the rule's drift would otherwise keep below the other Mac's own.
+  /// Asks afresh as ``RegionAsk`` says for what shows at `zoom`.
   ///
   /// - Parameters:
   ///   - shown: What shows, as shares of the display; nil at Fit.
   ///   - zoom: The zoom.
   ///   - picture: The pixels all of the display takes at that zoom.
+  ///   - moving: Whether the view moves and hasn't come to rest, about to leave what is drawn live (``MoveAsk``).
   /// - Returns: Whether the ask changed.
   @discardableResult
-  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize) -> Bool {
-    if shown != nil, zoom == 1, askedAt != 1 {
-      ask.forget()
-    }
-    askedAt = shown == nil ? nil : zoom
-    return ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture)
+  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, moving: Bool = false) -> Bool {
+    ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving, leaving: moving)
+  }
+
+  /// A pinch begins: it may ask ahead once again.
+  mutating func pinchBegins() {
+    pinchAsk = PinchAsk()
+    pinchPause?.cancel()
+    pinchPause = nil
+  }
+
+  /// The pinch under way shows `zoom` at `now`, and counts as paused if nothing moves it again before `pause` ends.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom it shows.
+  ///   - now: When.
+  ///   - pause: The wait.
+  mutating func pinchMoved(to zoom: CGFloat, at now: Duration, pause: Task<Void, Never>) {
+    pinchAsk.moved(to: zoom, at: now)
+    pinchPause?.cancel()
+    pinchPause = pause
+  }
+
+  /// The zoom the pinch under way asks for now, if it asks now (``PinchAsk``).
+  ///
+  /// - Parameters:
+  ///   - picture: The pixels all of the display takes at the zoom shown.
+  ///   - now: When.
+  ///   - answer: How long the other Mac takes to answer an ask.
+  /// - Returns: The zoom; nil for none.
+  mutating func pinchAhead(_ picture: CGSize, at now: Duration, answer: Duration) -> CGFloat? {
+    pinchAsk.due(at: now, magnified: ask.magnified(picture), answer: answer)
   }
 
   /// Holds a zoom out at the edge of the picture showing, until `cap` sends it on anyway.
@@ -114,6 +144,5 @@ nonisolated struct PaneZooming {
   /// Forgets what was asked, as for another display: the next ask goes whatever it is.
   mutating func forgetAsk() {
     ask.forget()
-    askedAt = nil
   }
 }

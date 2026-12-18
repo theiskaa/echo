@@ -114,14 +114,15 @@ extension PicturePane {
   }
 
   // The view scrolled, by hand or by the pane: while the person moves it, the other Mac is asked only where what shows
-  // leaves what is drawn, once until it starts that part (``MoveAsk``); else for what shows, as ``RegionAsk`` says.
+  // leaves what is drawn, once until it starts that part (``MoveAsk``); else for what shows, as ``RegionAsk`` says. A
+  // scroll the clip view keeps as the picture is sized afresh asks nothing: it is told once scrolled where it rests.
   func viewMoved() {
     guard !laysOutFit else {
       return
     }
     placeStills()
     showMap()
-    guard zooms.phase.isIdle else {
+    guard zooms.phase.isIdle, !resizes else {
       return
     }
     if zooms.handMoves {
@@ -132,15 +133,17 @@ extension PicturePane {
   }
 
   // The view moves by hand and shows a part not yet at rest: it is only the part wanted, asked for where what shows
-  // leaves both the pictures drawn now and the last picture of the whole display under them.
+  // leaves both the pictures drawn now and the last picture of the whole display under them, or moving slowly, leaves
+  // the pictures drawn now (``MoveAsk``).
   private func moveAsks() {
     guard let value = zooms.laidOut, let shown = shownPart?.rect else {
       return
     }
     let want = MoveAsk.Want(shown: shown, zoom: value, picture: wholePixels)
-    let whole = placing.stills.cover.whole != nil
-    let covered = MoveAsk.covers(shown, drawn: placing.drawnShare, whole: whole)
-    guard zooms.moving.moved(want, covered: covered), zooms.ask(shown: shown, zoom: value, picture: wholePixels) else {
+    let cover = MoveAsk.Cover(shown, drawn: placing.drawnShare, whole: placing.stills.cover.whole != nil)
+    guard zooms.moving.moved(want, cover: cover, at: elapsed(), answer: zooms.askTime.answer),
+      zooms.ask(shown: shown, zoom: value, picture: wholePixels, moving: true)
+    else {
       return
     }
     zooms.moving.asked()

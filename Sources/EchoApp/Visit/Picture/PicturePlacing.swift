@@ -21,10 +21,12 @@ final class PicturePlacing {
   var noPicture: () -> Void = {}
   /// Told with a generation and the part it shows as its pictures take the place of what stood for the picture before.
   var revealed: (UInt32, Region?) -> Void = { _, _ in }
+  /// How many of this Mac's pixels across a part of the display, nil for all, spans where the view rests or will.
+  var spans: (Region?) -> CGFloat
+  /// Told as a new generation's first picture draws, which answers what was asked of the other Mac.
+  var answered: () -> Void = {}
   /// How many times the other Mac is asked for the picture again while a first picture, or a start, doesn't come.
   static let firstPictureTries = 3
-  // All of the display, as shares of it.
-  private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
   private let picture: PictureView
   private let clock: any Clock<Duration>
   private let reduceMotion: () -> Bool
@@ -48,6 +50,8 @@ final class PicturePlacing {
     self.picture = picture
     self.clock = clock
     self.reduceMotion = reduceMotion
+    // Until told otherwise, as the view shows now, a zoom under way showing it at another size.
+    spans = { picture.scale.pixels(picture.frame(of: $0).size).width * picture.shown.a }
     stills.lie(in: picture.canvas)
   }
 
@@ -58,9 +62,7 @@ final class PicturePlacing {
 
   /// The part of the display the pictures drawn now show, as shares of it; nil before a generation is placed.
   var drawnShare: CGRect? {
-    picture.placed.map { placed in
-      placed.region.map(Self.share) ?? Self.all
-    }
+    picture.placed.map { PictureParts.share($0.region) }
   }
 
   /// What shows of the picture now, and the part of the display it shows: the generation whose pictures took the
@@ -70,7 +72,7 @@ final class PicturePlacing {
 
   /// The part of the display that shows a picture now (``shown``), as shares of it; nil while none does.
   var shownShare: CGRect? {
-    shown.map { $0.region.map(Self.share) ?? Self.all }
+    shown.map { PictureParts.share($0.region) }
   }
 
   /// The generation placed now and the part it shows, while its first picture is still to draw; nil for none.
@@ -143,11 +145,11 @@ final class PicturePlacing {
 
   /// A new generation of the picture started: one of a display other than the one shown is never placed, and its
   /// pictures never go. One placed stands the layer over the part it shows, its drawables at the generation's pixels,
-  /// before any of its pictures may go, and until they take its place a still of the last picture stands where that
-  /// showed, over the last picture of the whole display, the layer waiting behind them: its first picture takes the
-  /// place of a still magnified past its pixels, and one about as sharp as the screen that of a sharp picture, for at
-  /// most ``Motion/sharpenWait`` after the first (``StillSwap``). One whose display or visit changed while the still
-  /// was made isn't placed.
+  /// before any of its pictures may go, and until they take its place a still of the last picture shown stands where
+  /// that showed, over the last picture of the whole display, the layer waiting behind them: a picture as fine as what
+  /// stands, judged at the zoom the view rests at, takes its place, for at most ``Motion/sharpenWait`` after the first
+  /// (``StillSwap``). A picture of the generation before that never showed stands no still: what stood for it stays.
+  /// One whose display or visit changed while the still was made isn't placed.
   ///
   /// - Parameter started: The generation.
   /// - Returns: Whether it was placed, so its pictures may go.
@@ -156,6 +158,7 @@ final class PicturePlacing {
       return false
     }
     let placing = placings
+    let hidden = drawn.hides
     let fetched = await drawn.still()
     // Another visit, display or generation came while the still was made: this one stands on nothing.
     guard placing == placings else {
@@ -166,9 +169,16 @@ final class PicturePlacing {
       parts.part(of: still.generation, session: still.session, display: started.display)
     }
     let still = part == nil ? nil : fetched
-    stills.stand(still?.image, region: part?.region, over: picture.metalLayer, frame: picture.frame(of:))
-    shown = still.flatMap { still in
-      part.map { (still.generation, $0.region) }
+    stills.stand(
+      still?.image,
+      region: part?.region,
+      qp: still?.qp ?? .zero,
+      over: picture.metalLayer,
+      frame: picture.frame(of:)
+    )
+    // What stood for a picture that never showed stays, and so does what it showed.
+    if fetched != nil || !hidden {
+      shown = still.flatMap { still in part.map { (still.generation, $0.region) } }
     }
     parts.started(started, session: drawn.session)
     picture.placed = (started.region, CGSize(width: Int(started.width), height: Int(started.height)))
@@ -176,30 +186,31 @@ final class PicturePlacing {
     place()
     placings &+= 1
     startAwaited = nil
-    // As it shows, a zoom under way showing the view at another size.
-    let spans = picture.scale.pixels(picture.frame(of: part?.region).size).width * picture.shown.a
-    let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
-    awaitPictures(of: started.generation, showing: started.region, overSharp: overSharp)
+    let standing = stills.cover.standing(over: started.region, pixels: { CGFloat($0.width) }, spans: spans)
+    let detail = CGFloat(started.width) / max(1, spans(started.region))
+    awaitPictures(of: started.generation, showing: started.region, bar: StillSwap.bar(over: standing, detail: detail))
     return true
   }
 
-  // Waits for pictures of `generation` to take the place of what stands for the picture before: the layer fades in as
-  // one may, at most ``Motion/sharpenWait`` after the first, and the other Mac is asked again while the first doesn't
-  // come. It acts only until another generation is placed, or the display or the visit changes.
-  private func awaitPictures(of generation: UInt32, showing region: Region?, overSharp: Bool) {
+  // Waits for pictures of `generation` to take the place of what stands for the picture before: the layer fades in, or
+  // shows at once, as one may, at most ``Motion/sharpenWait`` after the first, and the other Mac is asked again while
+  // the first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
+  private func awaitPictures(of generation: UInt32, showing region: Region?, bar: UInt8?) {
     let placed = placings
     swapTimer?.cancel()
-    drawn.await(generation, overSharp: overSharp) { [weak self] in
+    drawn.await(generation, bar: bar) { [weak self] in
       guard let self, placings == placed else {
         return
       }
+      answered()
       waitForSharpening(generation, placed: placed)
-    } drawn: { [weak self] in
+    } drawn: { [weak self] fades in
       guard let self, placings == placed else {
         return
       }
+      answered()
       swapTimer?.cancel()
-      stills.firstDrawn(in: picture.metalLayer, reduceMotion: reduceMotion())
+      stills.firstDrawn(in: picture.metalLayer, fades: fades && !reduceMotion())
       shown = (generation, region)
       revealed(generation, region)
     }
@@ -285,13 +296,4 @@ final class PicturePlacing {
     }
   }
 
-  // A part of the display as the wire carries it, as shares of it.
-  private static func share(_ region: Region) -> CGRect {
-    CGRect(
-      x: CGFloat(Pointer.share(region.x)),
-      y: CGFloat(Pointer.share(region.y)),
-      width: CGFloat(Pointer.share(region.width)),
-      height: CGFloat(Pointer.share(region.height))
-    )
-  }
 }

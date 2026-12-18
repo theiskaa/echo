@@ -96,6 +96,28 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
+  @Test("a picture that comes as a settle moves is judged at the zoom it rests at, as on an iPad or iPhone")
+  func judgedWhereItRests() throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    pane.zoom(to: .zoomed(0.9), about: nil)
+    pane.stepSettle(at: 0.05, after: 0.04)
+    let between = try #require(pane.shownValue)
+    #expect(between < 0.9)
+    #expect(abs(pane.restingSpans(nil) - CGFloat(display.pixelWidth) * 0.9) < 0.5)
+  }
+
+  @Test("a picture that comes as a pinch shows the view larger than laid out is judged at the zoom the pinch shows")
+  func judgedWherePinchShows() throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
+    pane.movePinch(1, time: 0.01)
+    let shown = try #require(pane.shownValue)
+    #expect(pane.zooms.laidOut == nil)
+    #expect(abs(pane.restingSpans(nil) - CGFloat(display.pixelWidth) * shown) < 0.5)
+  }
+
   @Test("100% chosen while a spring away from it shows another zoom lays 100% out again and asks for its pixels")
   func actualAfterInterruptedSpring() throws {
     let pane = pane(reduceMotion: false)
@@ -565,5 +587,41 @@ extension PicturePaneZoomTests {
     #expect(await pane.started(started))
     pane.stepSettle(at: 0.1, after: 0.09)
     #expect(pane.metalLayer.drawableSize == CGSize(width: Int(asked.width), height: Int(asked.height)))
+  }
+}
+
+extension PicturePaneZoomTests {
+  @Test("a slow pinch from Fit asks the other Mac once, ahead of the fingers' lift, for the zoom it reaches")
+  func slowPinchAsksAhead() throws {
+    let pane = pane(showing: display.scaled(by: 2), scale: 2)
+    defer { pane.end() }
+    let asked = told.count
+    let atFit = try #require(told.last)
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
+    // A third again in about a second and a half, past which the picture asked at Fit shows clearly coarse.
+    for step in 1...100 {
+      clock.advance(by: .milliseconds(16))
+      pane.movePinch(exp(0.3 / 60) - 1, time: TimeInterval(step) / 60)
+    }
+    #expect(told.count == asked + 1)
+    // Near Fit the part with its margin is most of the display, so all of it comes, at the pixels of the zoom ahead.
+    let ahead = try #require(told.last)
+    #expect(ahead.region == nil)
+    #expect(CGFloat(ahead.width) >= CGFloat(atFit.width) * PinchAsk.soft)
+  }
+
+  @Test("a fast pinch from Fit asks the other Mac nothing until the fingers lift")
+  func fastPinchStaysLocal() throws {
+    let pane = pane(showing: display.scaled(by: 2), scale: 2)
+    defer { pane.end() }
+    let asked = told.count
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
+    for step in 1...20 {
+      clock.advance(by: .milliseconds(16))
+      pane.movePinch(exp(2.5 / 60) - 1, time: TimeInterval(step) / 60)
+    }
+    #expect(told.count == asked)
+    pane.endPinch(time: 1)
+    #expect(told.count == asked + 1)
   }
 }

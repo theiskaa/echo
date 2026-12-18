@@ -277,25 +277,24 @@ final class PictureView: NSView {
     placeLayer()
   }
 
-  /// Where a part of the display stands in the view, on whole pixels at rest; all of the view for all of it. While a
-  /// zoom shows the view at another size, the part stands exactly where it is, as whole pixels of the view as laid out
-  /// would be parts of one as it shows, and input maps to the display exactly.
+  /// Where a part of the display stands in the view (``PartFrame``): on whole pixels at rest; all of the view for all
+  /// of it. While a zoom moves, or shows the view at another size, the part stands exactly where it is, as whole
+  /// pixels of the view as laid out would be parts of one as it shows, and input maps to the display exactly.
   ///
   /// - Parameter region: The part; nil for all of the display.
   /// - Returns: Its frame, in the view's points from its foot.
   func frame(of region: Region?) -> CGRect {
-    guard let region else {
+    guard region != nil else {
       return bounds
     }
     let whole = scale.pixels(bounds.size)
-    let snap: (CGFloat) -> CGFloat = shown.isIdentity ? { $0.rounded() } : { $0 }
-    let left = snap(CGFloat(Pointer.share(region.x)) * whole.width)
-    let right = snap(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
-    let top = snap(CGFloat(Pointer.share(region.y)) * whole.height)
-    let foot = snap(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
-    let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
+    let part = PartFrame.pixels(region, in: whole, snapped: shown.isIdentity && !isZooming())
+    let pixels = NSRect(x: part.minX, y: whole.height - part.maxY, width: part.width, height: part.height)
     return scale.points(pixels)
   }
+
+  /// Whether a zoom moves the picture, so the parts of it stand where they are and only at rest on whole pixels.
+  var isZooming: () -> Bool = { false }
 
   // What the view holds stands over all of it, and the layer in it over the part the pictures show.
   private func standCanvas() {
