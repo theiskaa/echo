@@ -1219,7 +1219,10 @@ struct MobileControllerTests {
     #expect(controller.state.bar?.name == "Studio")
   }
 
-  @Test("another Mac's page chosen over a visit's picture stays in front as the scene goes away and comes back soon")
+  @Test(
+    "another Mac's page chosen over a visit's picture stays in front as the scene goes away and comes back soon",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func asideOverPause() async throws {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
