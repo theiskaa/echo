@@ -160,7 +160,7 @@ struct TrackpadLessonView: View {
           TrackpadLessonView(lesson: lesson, look: .pad) {}
             .frame(width: PreviewStates.phoneWidth, height: TrackpadLessonLayout.roomy * 1.5)
             .background {
-              TrackpadSurface(presses: 0)
+              TrackpadSurface()
             }
         }
       }

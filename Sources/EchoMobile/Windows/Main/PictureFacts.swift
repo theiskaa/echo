@@ -24,8 +24,6 @@ nonisolated struct PictureFacts: Equatable {
   var settled: ViewerChromeState?
   /// The trackpad lesson's step under way, while the person practises it on the trackpad.
   var lesson: PadGesture?
-  /// How many taps clicked on the trackpad, each of which dips its pad.
-  var padPresses = 0
   /// Whether the drag lock holds the trackpad's button down.
   var padLocked = false
   /// How tall the stage shows the picture while zoomed past Fit.

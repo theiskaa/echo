@@ -150,7 +150,6 @@
           place(at: convert(fingers.leadPoint, to: canvas))
         case .clicked(let point, let corner):
           marks.showPointer(at: point)
-          pane?.padPressed()
           pane?.place(point, in: size)
           if corner {
             cornerShown()

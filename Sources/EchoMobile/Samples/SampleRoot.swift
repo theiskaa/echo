@@ -40,7 +40,6 @@
         },
         scale: pane?.scale ?? .fit,
         between: pane?.between ?? false,
-        presses: pane?.padPresses ?? 0,
         shownHeight: pane?.shownHeight,
         zoomedPad: pane?.zoomedPad,
         zoomMoves: pane?.zoomMoves ?? false,

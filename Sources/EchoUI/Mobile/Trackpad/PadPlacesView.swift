@@ -39,7 +39,7 @@ struct PadPlacesView: View {
     LightAndDark {
       HStack(spacing: Spacing.l) {
         ForEach([PadPlacesState(), PadPlacesState(leftHanded: true, cornerUsed: true)], id: \.self) {
-          TrackpadSurface(presses: 0, places: $0)
+          TrackpadSurface(places: $0)
             .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
         }
       }

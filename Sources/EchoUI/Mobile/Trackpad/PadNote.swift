@@ -26,7 +26,7 @@ struct PadNote: View {
 #if DEBUG
   #Preview("On a phone's pad, light and dark") {
     LightAndDark {
-      TrackpadSurface(presses: 0)
+      TrackpadSurface()
         .overlay(alignment: .top) {
           PadNote(words: "Dragging · Tap to drop")
             .padding(.top, TouchLayout.padNoteInset)

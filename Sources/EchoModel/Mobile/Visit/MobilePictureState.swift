@@ -32,8 +32,6 @@ public struct MobilePictureState: Equatable, Sendable {
   /// What stands in the keys row's place while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
   public var watching: WatchingBarState?
-  /// Counts the taps that clicked on the trackpad: each new one dips the pad under the picture.
-  public var padPresses = 0
   /// The pad's corner as the person has it: on which side, and whether it was used.
   public var padPlaces = PadPlacesState()
   /// What the pad says while the drag lock holds its button down with no finger: "Dragging · Tap to drop"; nil

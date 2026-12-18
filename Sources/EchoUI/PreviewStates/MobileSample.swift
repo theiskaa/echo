@@ -87,13 +87,12 @@
     }
 
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
-    /// update and with its animation: at 100% the picture has the whole room. Its trackpad dips as the live stage's
-    /// taps click, and shows the live stage's lesson where it has one.
+    /// update and with its animation: at 100% the picture has the whole room. Its trackpad shows the live stage's
+    /// lesson where it has one.
     ///
     /// - Parameters:
     ///   - scale: The live stage's scale, which the bar's Fit and 100% show as the product's does.
     ///   - between: Whether the live stage's zoom is neither Fit nor 100%, so the bar shows neither chosen.
-    ///   - presses: How many taps clicked on the live stage's trackpad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
@@ -104,7 +103,6 @@
     func drawn(
       at scale: ViewerScale,
       between: Bool = false,
-      presses: Int = 0,
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
@@ -118,7 +116,6 @@
       scaled.picture?.chrome.scale = scale
       scaled.bar?.controls?.scale = scale
       scaled.bar?.controls?.between = between
-      scaled.picture?.padPresses = presses
       scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight
       scaled.picture?.zoomedPad = scale == .fit ? nil : zoomedPad
       scaled.picture?.zoomMoves = zoomMoves

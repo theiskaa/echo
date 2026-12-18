@@ -11,8 +11,8 @@ import SwiftUI
 /// row while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the
 /// card rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand
 /// above what covers its foot. While the room is a trackpad, the room under the picture is drawn as the pad
-/// (``DeckRule``, ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks
-/// and ends above what a keyboard brings to the room's foot; beside the rail, and held sideways with no room for one,
+/// (``DeckRule``, ``TrackpadSurface``), as wide as the picture and with its corner, and ends above what a keyboard
+/// brings to the room's foot; beside the rail, and held sideways with no room for one,
 /// the picture itself is the pad (``PicturePad``), its corner at its outer foot. A trackpad room past Fit keeps its
 /// pad, shrinking as the picture grows over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The
 /// trackpad's lesson stands on the pad where it has room, else in a card over the picture's foot
@@ -74,7 +74,6 @@ struct PictureCard<Picture: View>: View {
               room: room.size,
               display: state?.pinchShape,
               cover: cover,
-              presses: state?.padPresses ?? .zero,
               places: padPlaces
             )
             .transition(.opacity)

@@ -146,7 +146,7 @@
     }
 
     // A click of a tap: where it landed in Touch mode, with a ring there where one is asked for, or at the drawn
-    // pointer in Trackpad mode, where the pad dips and the tap is felt as a trackpad's click is.
+    // pointer in Trackpad mode, where the tap is felt as a trackpad's click is.
     private func click(_ button: UInt8, at point: CGPoint, ring: CGPoint?) {
       let size = canvas.bounds.size
       let time = Duration.seconds(CACurrentMediaTime())
@@ -160,7 +160,6 @@
         }
       case .pointer(let point):
         marks.showPointer(at: point)
-        pane?.padPressed()
       }
       pane?.place(place.point, in: size)
     }

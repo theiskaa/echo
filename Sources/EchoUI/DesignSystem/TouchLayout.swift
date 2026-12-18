@@ -20,13 +20,6 @@ public enum TouchLayout {
   public static let deck: CGFloat = 160
   /// The trackpad's corner: the picture's, so the two read as one pair, edge over edge.
   static let padCorner = MainLayout.screenRadius
-  /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take; the face's
-  /// tint comes on as quickly as the dip and goes over ``padTintOut``.
-  static let padPress: CGFloat = 0.985
-  static let padPressIn = 0.06
-  static let padPressOut = 0.18
-  /// How long a click's tint takes to leave the pad's face.
-  static let padTintOut = 0.24
   /// How strong the tap a tap to click gives is, of a light impact's: a touch under the hold's, which presses a button
   /// down and keeps it.
   public static let tapFeel: CGFloat = 0.7

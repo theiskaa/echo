@@ -85,7 +85,6 @@ extension MobilePresenterTests {
         trackpadRoom: trackpadRoom,
         settled: settled,
         lesson: lesson,
-        padPresses: 3,
         padLocked: padLocked,
         shownHeight: 300,
         zoomedPad: pad,
@@ -129,7 +128,6 @@ extension MobilePresenterTests {
       lift: 24,
       footCover: 40
     )
-    picture.padPresses = 3
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.zoomMoves = true
     picture.watching = WatchingBarState(
@@ -177,7 +175,6 @@ extension MobilePresenterTests {
     var picture = MobilePictureState(shape: nil, chrome: chrome, showsControlNote: true, lift: 24, footCover: 40)
     picture.trackpadRoom = true
     picture.lesson = TrackpadLessonPresenter.state(.scroll, mac: "Studio")
-    picture.padPresses = 3
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.padNote = "Dragging · Tap to drop"
     picture.shownHeight = 300
@@ -207,7 +204,6 @@ extension MobilePresenterTests {
     var chrome = visit.chrome
     chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
     var picture = MobilePictureState(shape: shape, chrome: chrome, showsControlNote: true, lift: 24, footCover: 40)
-    picture.padPresses = 3
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
@@ -235,7 +231,6 @@ extension MobilePresenterTests {
     let visit = visit(.reconnecting(watching), keys: "")
     let shown = whole(visit, chosen: chosen, lines: StageLines(), last: .keyOrClick, settled: settled)
     var picture = MobilePictureState(shape: shape, chrome: visit.chrome, lift: 24, footCover: 40)
-    picture.padPresses = 3
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
@@ -262,7 +257,6 @@ extension MobilePresenterTests {
       lift: 24,
       footCover: 40
     )
-    picture.padPresses = 3
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     #expect(shown.picture == picture)
     #expect(shown.stage != .picture)

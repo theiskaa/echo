@@ -12,7 +12,6 @@ extension StagePane {
       trackpadRoom: input.roomIsTrackpad,
       settled: input.settled,
       lesson: input.practising ? input.lessonStep : nil,
-      padPresses: padPresses,
       padLocked: input.padLocked,
       shownHeight: shownHeight,
       zoomedPad: zoomedPad,
