@@ -12,11 +12,11 @@ import SwiftUI
 /// button.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
-  let send: (MobileEvent) -> Void
+  let send: (SettingsSheetEvent) -> Void
   @ViewBuilder let recorder: Recorder
 
   var body: some View {
-    NavigationStack(path: Binding(get: { state.path }, set: { send(.settingsPath($0)) })) {
+    NavigationStack(path: Binding(get: { state.path }, set: { send(.path($0)) })) {
       MobileSettingsHome(state: state, send: send)
         .navigationDestination(for: MobileSettingsPage.self) { page in
           destination(page)
@@ -25,7 +25,7 @@ struct MobileSettingsView<Recorder: View>: View {
     // On the sheet and not in a page's bar, so the key reaches it whichever page is in front: the first page's bar has
     // the button a person sees.
     .background {
-      EscapeKey(title: state.close, isOn: state.closesOnEscape) { send(.closeSettings) }
+      EscapeKey(title: state.close, isOn: state.closesOnEscape) { send(.close) }
     }
   }
 

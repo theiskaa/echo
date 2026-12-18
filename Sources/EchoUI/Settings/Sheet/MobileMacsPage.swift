@@ -8,7 +8,7 @@ import SwiftUI
 struct MobileMacsPage: View {
   let state: MobileMacsSettingsState
   let title: String
-  let send: (MobileEvent) -> Void
+  let send: (SettingsSheetEvent) -> Void
 
   var body: some View {
     SheetPage(title: title) {

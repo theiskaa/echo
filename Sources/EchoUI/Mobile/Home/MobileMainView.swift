@@ -104,7 +104,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
-        MobileSettingsView(state: settings, send: send) {
+        MobileSettingsView(state: settings, send: { send(MobileEvent($0)) }) {
           recorder
         }
         .presentationSizing(.form)

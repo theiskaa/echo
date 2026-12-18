@@ -8,7 +8,7 @@ import SwiftUI
 struct MobileKeyboardPage<Recorder: View>: View {
   let state: MobileKeyboardSettingsState
   let title: String
-  let send: (MobileEvent) -> Void
+  let send: (SettingsSheetEvent) -> Void
   @ViewBuilder let recorder: Recorder
 
   var body: some View {
