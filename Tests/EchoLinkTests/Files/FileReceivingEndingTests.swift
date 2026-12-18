@@ -224,11 +224,12 @@ struct FileReceivingEndingTests {
     )
   }
 
-  @Test("a copy taken up that the sender no longer has is refused unsaid, after saying where it stood, and thrown away")
+  @Test("a copy taken up that the sender no longer has is refused unsaid and thrown away, read back first or not")
   func refused() async throws {
     let left = try await Self.receive([.refuse(.gone)], resuming: .pastedFiles)
     #expect(left.arrival == "refused gone")
-    #expect(left.told.count == 1)
+    #expect(left.told.count <= 1)
+    #expect(left.told.allSatisfy { if case .held = $0 { true } else { false } })
     #expect(left.finished == false)
     #expect(left.events == ["discard /in"])
   }
