@@ -11,6 +11,7 @@
   struct SceneBridgeViewTests {
     private struct Room: Equatable {
       let height: CGFloat
+      let duration: Double
       let animation: Animation?
     }
 
@@ -36,7 +37,7 @@
           title: title,
           fills: fills.record,
           phase: phases.record,
-          keyboard: { [rooms] in rooms.record(Room(height: $0, animation: $1)) },
+          keyboard: { [rooms] in rooms.record(Room(height: $0, duration: $1, animation: $2)) },
           hardwareKeyboard: keyboards.record,
           floating: floats.record
         )
@@ -121,9 +122,9 @@
       try joined { _, _, scene in
         let moves = Motion.keyboard(duration: seconds, curve: curve)
         keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
-        #expect(rooms.all == [Room(height: letters, animation: moves)])
+        #expect(rooms.all == [Room(height: letters, duration: seconds, animation: moves)])
         keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
-        #expect(rooms.all.last == Room(height: .zero, animation: moves))
+        #expect(rooms.all.last == Room(height: .zero, duration: seconds, animation: moves))
       }
     }
 
@@ -148,7 +149,8 @@
         keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
         let expected = [first, moved].map { window.convert($0, from: scene.screen.coordinateSpace) }
         #expect(floats.all == expected + [nil])
-        #expect(rooms.all == [Room(height: letters, animation: Motion.keyboard(duration: seconds, curve: curve))])
+        let moves = Motion.keyboard(duration: seconds, curve: curve)
+        #expect(rooms.all == [Room(height: letters, duration: seconds, animation: moves)])
       }
     }
 
@@ -183,7 +185,7 @@
         window.frame.size.height -= letters
         view.setNeedsLayout()
         view.layoutIfNeeded()
-        #expect(rooms.all.last == Room(height: .zero, animation: nil))
+        #expect(rooms.all.last == Room(height: .zero, duration: .zero, animation: nil))
       }
     }
 

@@ -443,7 +443,10 @@ final class PicturePaneTypingTests {
     pane.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
     pane.layoutSubtreeIfNeeded()
     let shown = pane.scroller.contentView.bounds
-    let expected = try #require(CaretClip.origin(keeping: try box(far), shown: shown, picture: pane.picture.frame.size))
+    let caret = try box(far)
+    let expected = try #require(
+      CaretClip.origin(keeping: caret, after: caret, shown: shown, picture: pane.picture.frame.size)
+    )
     #expect(pane.caretScroll.target == expected)
     #expect(expected != wide)
   }

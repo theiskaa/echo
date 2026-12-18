@@ -12,33 +12,83 @@ struct CaretMoveTests {
     CGRect(x: x, y: y, width: 2, height: 16)
   }
 
-  @Test("a caret inside the comfort zone moves nothing")
+  @Test("a caret inside the band moves nothing")
   func insideStays() {
-    for x in stride(from: 480 as CGFloat, through: 720, by: 40) {
-      for y in stride(from: 410 as CGFloat, through: 560, by: 30) {
+    for x in stride(from: 490 as CGFloat, through: 710, by: 40) {
+      for y in stride(from: 410 as CGFloat, through: 590, by: 30) {
         #expect(CaretMove.shown(keeping: caret(x, y), in: shown, picture: picture, look: .sample) == nil)
       }
     }
   }
 
-  @Test("a caret past the comfort zone moves the view the least that brings it back")
-  func leastMove() throws {
-    let right = try #require(CaretMove.shown(keeping: caret(770, 450), in: shown, picture: picture, look: .sample))
-    let zoneRight = shown.minX + shown.width * 5 / 6
-    #expect(abs(right.x - (shown.minX + 772 - zoneRight)) < 0.001)
-    #expect(right.y == shown.minY)
-    let below = try #require(CaretMove.shown(keeping: caret(600, 660), in: shown, picture: picture, look: .sample))
-    let zoneBottom = shown.minY + shown.height * 4 / 5
-    #expect(abs(below.y - (shown.minY + 676 - zoneBottom)) < 0.001)
-    #expect(below.x == shown.minX)
+  @Test("typing past four fifths across puts the caret back at three fifths, by a move that grows evenly past the edge")
+  func alongComesBack() throws {
+    var moves: [CGFloat] = []
+    for x in [722, 760, 799, 801, 803, 900] as [CGFloat] {
+      let typed = caret(x, 450)
+      let last = typed.offsetBy(dx: -8, dy: .zero)
+      let moved = try #require(
+        CaretMove.shown(keeping: typed, after: last, in: shown, picture: picture, look: .sample)
+      )
+      #expect(abs(typed.maxX - moved.x - shown.width * 0.6) < 0.001)
+      #expect(moved.y == shown.minY)
+      moves.append(moved.x - shown.minX)
+    }
+    for (move, next) in zip(moves, moves.dropFirst()) {
+      #expect(next > move)
+    }
+    #expect(abs(moves[4] - moves[3] - 2) < 0.001)
   }
 
-  @Test("a caret out of view comes a third of the way across and to the middle down")
-  func outOfView() throws {
+  @Test("deleting back past a fifth across puts the caret back at two fifths")
+  func backComesBack() throws {
+    let typed = caret(470, 450)
+    let last = typed.offsetBy(dx: 8, dy: .zero)
+    let moved = try #require(CaretMove.shown(keeping: typed, after: last, in: shown, picture: picture, look: .sample))
+    #expect(abs(typed.minX - moved.x - shown.width * 0.4) < 0.001)
+  }
+
+  @Test("a line wrapping to its start shows most of the new line: a quarter across, and down only past the band")
+  func lineWraps() throws {
+    let last = caret(780, 450)
+    let wrapped = caret(200, 470)
+    let moved = try #require(CaretMove.shown(keeping: wrapped, after: last, in: shown, picture: picture, look: .sample))
+    #expect(abs(wrapped.minX - moved.x - shown.width / 4) < 0.001)
+    #expect(moved.y == shown.minY)
+    let below = caret(600, 640)
+    let down = try #require(
+      CaretMove.shown(keeping: below, after: caret(600, 620), in: shown, picture: picture, look: .sample)
+    )
+    #expect(abs(below.minY - down.y - shown.height / 2) < 0.001)
+  }
+
+  @Test("a caret in a new place comes a third of the way across and halfway down")
+  func newPlace() throws {
     let far = caret(900, 750)
-    let moved = try #require(CaretMove.shown(keeping: far, in: shown, picture: picture, look: .sample))
-    #expect(abs(moved.x - (far.midX - shown.width / 3)) < 0.001)
-    #expect(abs(moved.y - (far.midY - shown.height / 2)) < 0.001)
+    for last in [nil, caret(500, 320)] {
+      let moved = try #require(
+        CaretMove.shown(keeping: far, after: last, in: shown, picture: picture, look: .sample)
+      )
+      #expect(abs(far.minX - moved.x - shown.width / 3) < 0.001)
+      #expect(abs(far.minY - moved.y - shown.height / 2) < 0.001)
+    }
+  }
+
+  @Test("a caret told again under a point and a half from the last is the last, and moves nothing at the band's edge")
+  func stillIsTheSame() {
+    let last = caret(719, 450)
+    let near = CGRect(x: 720, y: 450.5, width: 2, height: 16.5)
+    #expect(CaretMove.shown(keeping: near, after: last, in: shown, picture: picture, look: .sample) == nil)
+    let moved = caret(721.5, 450)
+    #expect(CaretMove.shown(keeping: moved, after: last, in: shown, picture: picture, look: .sample) != nil)
+  }
+
+  @Test("a steady line typed moves the view a handful of times each hundred characters, never back, caret in sight")
+  func steadyLine() {
+    let typed = TypedLine.type(look: .sample)
+    #expect(typed.moves <= 10)
+    #expect(typed.reversals == 0)
+    #expect(typed.hidden == 0)
   }
 
   @Test("the view is kept on the display")

@@ -72,6 +72,9 @@ final class StagePane {
   @ObservationIgnored var caret: CGRect?
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
+  /// How long Echo's keyboard last took to come or go, in seconds, as it told; nil before it has. The zoom to type
+  /// moves on the spring it rises on (``Motion/typingSettle(keyboard:)``).
+  @ObservationIgnored var keyboardTime: Double?
   /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
   /// display or the visit.
   @ObservationIgnored var mapAsked = false

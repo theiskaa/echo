@@ -13,6 +13,8 @@ final class CaretScroll: NSObject {
   private var link: CADisplayLink?
   // The refresh the spring last stepped to.
   private var last: CFTimeInterval?
+  // The caret last kept in sight, as shares of the display, which says where the next went.
+  private var kept: CGRect?
 
   /// Where the clip view is going, in the picture's points; nil while it rests.
   var target: CGPoint? {
@@ -30,6 +32,23 @@ final class CaretScroll: NSObject {
   ) {
     self.scroller = scroller
     self.reduceMotion = reduceMotion
+  }
+
+  /// Keeps `caret` in sight from where the clip view is going (``CaretClip``): where it went since the caret kept in
+  /// sight before says where it comes back to.
+  ///
+  /// - Parameters:
+  ///   - caret: The caret, as shares of the display from its top left.
+  ///   - shown: What shows of the picture: the clip view's bounds, in the picture's points.
+  ///   - picture: The picture's size, in points.
+  func keep(_ caret: CGRect, shown: CGRect, picture: CGSize) {
+    var going = shown
+    going.origin = target ?? shown.origin
+    let before = kept
+    kept = caret
+    if let origin = CaretClip.origin(keeping: caret, after: before, shown: going, picture: picture) {
+      move(to: origin)
+    }
   }
 
   /// Moves the clip view's origin to `origin` on the spring, or at once with Reduce Motion.

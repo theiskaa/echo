@@ -1,57 +1,94 @@
 import CoreGraphics
 import EchoModel
 
-/// How the view moves to keep the caret in sight while the person types: inside a comfort zone of what shows, clear of
-/// the keyboard, the row and the strip, nothing moves, so typing along a line moves the view only every few words;
-/// past it the view moves the least that brings the caret back; out of view altogether, as in a new field or a line
-/// wrapping back, the caret comes a third of the way across and to the middle down, so the line ahead shows. A keyboard
-/// floating over what shows covers only its own part: a caret under it moves the view the least that brings it
-/// ``PictureLook/caretClearance`` clear above, below or beside, and one anywhere else moves nothing for it. Kept on the
-/// display. Pure.
+/// How the view moves to keep the caret in sight while the person types (``CaretZone``): inside a band of what shows,
+/// clear of the keyboard, the row and the strip, nothing moves; past the band the view puts the caret back a little in
+/// from its edge rather than on it, so typing along a line moves the view once every few words, by the same amount
+/// however far past the edge the caret went. Where it went since the caret kept in sight before decides where it
+/// comes back to: along its line, a little back from the edge it crossed; to a line near it, as a line wrapping or a
+/// Return, near the line's start and halfway down; anywhere else, as a new field, a third of the way across and halfway
+/// down. A caret told again a little apart is the one before. A keyboard floating over what shows covers only its own
+/// part: a caret under it moves the view the least that brings it ``PictureLook/caretClearance`` clear above, below or
+/// beside, and one anywhere else moves nothing for it. Kept on the display. Pure.
 package enum CaretMove {
-  // The comfort zone's margins, as shares of what shows: a sixth from each side, a quarter from the top and a fifth
-  // from the bottom. Starting values.
-  private static let side: CGFloat = 1.0 / 6
-  private static let top: CGFloat = 1.0 / 4
-  private static let bottom: CGFloat = 1.0 / 5
-  // Where a caret out of view comes to, as shares of what shows across and down.
-  private static let across: CGFloat = 1.0 / 3
-  private static let down: CGFloat = 1.0 / 2
+  /// Where the caret went since the one kept in sight before.
+  enum Jump: Equatable {
+    /// Along the same line.
+    case along
+    /// To a line near it.
+    case line
+    /// Anywhere else, or nothing was kept in sight before.
+    case place
+  }
 
   /// Where what shows moves to keep `caret` in sight.
   ///
   /// - Parameters:
   ///   - caret: The caret, in the picture's points.
+  ///   - last: The caret the view kept in sight before, in the same points; nil for none, as in a new field.
   ///   - shown: What shows of the picture, uncovered, in its points.
   ///   - picture: The picture's size, in points.
   ///   - floating: Where Echo's keyboard floats over what shows, from its top left, in the same points; nil for none.
-  ///   - look: The sizes over the picture, which say how far clear of the keyboard the caret comes.
+  ///   - look: The sizes over the picture, which say where the caret may go and how far clear of the keyboard it
+  ///     comes.
   /// - Returns: The new top left of what shows; nil where nothing moves.
   package static func shown(
     keeping caret: CGRect,
+    after last: CGRect? = nil,
     in shown: CGRect,
     picture: CGSize,
     clearOf floating: CGRect? = nil,
     look: PictureLook
   ) -> CGPoint? {
-    let zone = CGRect(
-      x: shown.minX + shown.width * side,
-      y: shown.minY + shown.height * top,
-      width: shown.width * (1 - 2 * side),
-      height: shown.height * (1 - top - bottom)
-    )
-    var origin = shown.origin
-    if caret.intersects(shown) {
-      origin.x += past(caret.minX, caret.maxX, zone.minX, zone.maxX)
-      origin.y += past(caret.minY, caret.maxY, zone.minY, zone.maxY)
-    } else {
-      origin = CGPoint(x: caret.midX - shown.width * across, y: caret.midY - shown.height * down)
+    let zone = look.caretZone
+    let (caret, jump) = jump(to: caret, after: last, zone: zone)
+    let across = (low: 1 - zone.start, high: zone.start)
+    let down = (low: zone.top, high: zone.bottom)
+    let comesAcross: (low: CGFloat, high: CGFloat)
+    let comesDown: (low: CGFloat, high: CGFloat)
+    switch jump {
+    case .along:
+      comesAcross = (1 - zone.land, zone.land)
+      comesDown = down
+    case .line:
+      comesAcross = (zone.lineStart, zone.land)
+      comesDown = (zone.down, zone.down)
+    case .place:
+      comesAcross = (zone.across, zone.across)
+      comesDown = (zone.down, zone.down)
     }
+    var origin = shown.origin
+    origin.x += past(caret.minX - shown.minX, caret.maxX - shown.minX, shown.width, band: across, comes: comesAcross)
+    origin.y += past(caret.minY - shown.minY, caret.maxY - shown.minY, shown.height, band: down, comes: comesDown)
     origin = kept(origin, shown: shown.size, picture: picture)
     if let floating {
       origin = clear(caret, of: floating, by: look.caretClearance, from: origin, shown: shown.size, picture: picture)
     }
     return origin == shown.origin ? nil : origin
+  }
+
+  /// Where the caret went since `last`, and the caret to keep in sight: `last` itself where no edge moved by
+  /// ``CaretZone/still`` or more.
+  ///
+  /// - Parameters:
+  ///   - caret: The caret.
+  ///   - last: The caret kept in sight before; nil for none.
+  ///   - zone: Where the caret may go.
+  /// - Returns: The caret to keep in sight, and where it went.
+  static func jump(to caret: CGRect, after last: CGRect?, zone: CaretZone) -> (caret: CGRect, jump: Jump) {
+    guard let last else {
+      return (caret, .place)
+    }
+    let moves = [caret.minX - last.minX, caret.maxX - last.maxX, caret.minY - last.minY, caret.maxY - last.maxY]
+    if moves.allSatisfy({ abs($0) < zone.still }) {
+      return (last, .along)
+    }
+    let shared = min(caret.maxY, last.maxY) - max(caret.minY, last.minY)
+    if shared * 2 >= min(caret.height, last.height) {
+      return (caret, .along)
+    }
+    let near = abs(caret.midY - last.midY) <= zone.lines * max(caret.height, last.height)
+    return (caret, near ? .line : .place)
   }
 
   // The top left of what shows, kept on the picture, or a picture smaller than what shows kept inside it.
@@ -96,13 +133,21 @@ package enum CaretMove {
     return CGPoint(x: origin.x + least.dx, y: origin.y + least.dy)
   }
 
-  // How far a span is past a zone along one way: its near end to the zone's, the least way back.
-  private static func past(_ low: CGFloat, _ high: CGFloat, _ zoneLow: CGFloat, _ zoneHigh: CGFloat) -> CGFloat {
-    if low < zoneLow {
-      return low - zoneLow
+  // How far what shows moves along one way for a span from `low` to `high` in a room `length` long, both from what
+  // shows' start: past the band's low share its low end comes to the low share it comes back to; past the band's high
+  // share its high end comes to the high one, but never so far its low end passes the low one; inside, nothing.
+  private static func past(
+    _ low: CGFloat,
+    _ high: CGFloat,
+    _ length: CGFloat,
+    band: (low: CGFloat, high: CGFloat),
+    comes: (low: CGFloat, high: CGFloat)
+  ) -> CGFloat {
+    if low < length * band.low {
+      return low - length * comes.low
     }
-    if high > zoneHigh {
-      return min(high - zoneHigh, low - zoneLow)
+    if high > length * band.high {
+      return min(high - length * comes.high, low - length * comes.low)
     }
     return .zero
   }
