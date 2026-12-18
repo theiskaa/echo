@@ -11,7 +11,7 @@ struct TypedLine {
   var moves: Double = .zero
   /// How often the view turned back the way it came.
   var reversals = 0
-  /// How many refreshes showed the caret out of sight.
+  /// How many refreshes showed the caret out of sight, the view moving or at rest.
   var hidden = 0
 
   /// Types the line.
@@ -47,20 +47,19 @@ struct TypedLine {
       }
       last = caret
       for _ in 0..<12 {
-        guard var following = spring else {
-          continue
+        if var following = spring {
+          let rests = following.step(by: frame)
+          let way = following.velocity.x
+          if way != .zero, heading != .zero, (way > 0) != (heading > 0) {
+            typed.reversals += 1
+          }
+          heading = way == .zero ? heading : way
+          resting = following.position
+          spring = rests ? nil : following
         }
-        let rests = following.step(by: frame)
-        let way = following.velocity.x
-        if way != .zero, heading != .zero, (way > 0) != (heading > 0) {
-          typed.reversals += 1
-        }
-        heading = way == .zero ? heading : way
-        if caret.maxX > following.position.x + room.width || caret.minX < following.position.x {
+        if caret.maxX > resting.x + room.width || caret.minX < resting.x {
           typed.hidden += 1
         }
-        resting = following.position
-        spring = rests ? nil : following
       }
     }
     typed.moves = Double(moves) * 100 / Double(characters - (first ?? .zero))
