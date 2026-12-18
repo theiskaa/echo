@@ -135,21 +135,32 @@ Four things decide every change, in this order when they conflict:
 
 Run `internal/scripts/check.sh` before calling anything done. Every step runs even when one fails:
 
-- `internal/scripts/tests/rules-test.sh`, proving every rule below fires on a file that breaks it;
+- `internal/scripts/tests/rules-test.sh` and `internal/scripts/rules-selftest.sh`, proving every rule below fires on a
+  file that breaks it and stays silent on one that keeps it, the second over the cases in `internal/scripts/fixtures/`;
 - `internal/scripts/rules.sh`, the rules a compiler can't see: no outside package, the levels from the manifest,
   isolation settings on every target, imports in Wire, Model and UI, no `Sources/EchoUI/Model`, no SwiftUI, AppKit or
   UIKit in Front, each module's top-level folders and framework imports as `internal/scripts/structure.txt` lists
-  them, banned calls (`print`, a `shared` singleton, `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and
-  tests, a sentence name on every test, one chained call per line, one top-level type per file named after it, a
-  reason above every unstructured `Task`, unsafe code only in allowed files and no stale or missing entry, no key,
-  typed text or clipboard logged with `privacy: .public`, nothing outside a `Mac/` or `Mobile/` zone naming a type
-  declared in it, no device kind compared with `==` or `!=` (a `switch` decides it), no more waits in a test target
-  (`settle`, `eventually`, the real clock) than `internal/scripts/baselines/waits.txt` allows, and no number but
-  0, 1 or 2 in a view;
-- `swift test` and a release build, warnings as errors;
+  them, every top-level type in EchoModel, fenced or not, an `Equatable` and `Sendable` value and no class, actor or
+  `@Observable` (a case-less enum only by the name `rules.sh` lists), banned calls (`print`, a `shared` singleton,
+  `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and tests, a sentence name on every test, one chained
+  call per line, one top-level type per file named after it, a reason above every unstructured `Task`, unsafe code only
+  in allowed files and no stale or missing entry, no key (`keyCode`, `keyEvent`, a modifier), typed text or clipboard
+  logged with `privacy: .public`, nothing in EchoUI or EchoModel outside a `Mac/` or `Mobile/` zone naming a type
+  declared in it but `PreviewStates`, no device kind compared with `==` or `!=` against a named kind (a `switch`
+  decides it), no dropped `follow` result but the app-lifetime ones `internal/scripts/follow-allowlist.txt` counts, no
+  stored `static var`, top-level `var` or static lock or owner but those `internal/scripts/static-allowlist.txt` names,
+  a `#Preview` for every view in EchoUI and every preview, preview state and sample inside `#if DEBUG`, no more waits in
+  a test target (`settle`, `eventually`, the real clock) than `internal/scripts/baselines/waits.txt` allows, and no
+  number but 0, 1 or 2 in a view; a scanner that fails to read what it checks fails the step;
+- `internal/scripts/model-alone.sh`, EchoModel typechecked alone, with no other Echo module, for the Mac and for iOS;
+- the measure script's own test;
+- `swift test` and a release build, warnings as errors, whose binary holds the stats it logs and none of a debug
+  build's diagnostics;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
+- the shell's app built in Release for iOS, which holds no `MobileGallery`, `SampleRoot` or `SampleLaunch` symbol;
 - `EchoMobile`'s, `EchoUI`'s and `EchoModel`'s tests again in an iOS simulator the step makes and deletes, where what
-  is fenced for iOS is run and not only built, warnings as errors; the step fails unless every bundle ran tests;
+  is fenced for iOS is run and not only built, warnings as errors; the step fails unless each of the three bundles
+  passed tests, skipped ones not counted;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
@@ -165,6 +176,10 @@ swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-i
   -Xswiftc -warnings-as-errors
 xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
   -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
+xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
+! nm .build/xcode-release/Build/Products/Release-iphoneos/Echo.app/Echo \
+  | grep -E 'MobileGallery|SampleRoot|SampleLaunch'
 sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
 xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
   -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
