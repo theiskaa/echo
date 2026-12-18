@@ -310,11 +310,12 @@ package final class VisitInput {
   }
 
   // The let go goes at once, after every paste being read or on its way is dropped; one owed counts the clipboard as
-  // it was owed, so a copy made here since is newer than what the other Mac sends back.
+  // it was owed, so a copy made here since is newer than what the other Mac sends back. One the person asked for counts
+  // the clipboard afresh, as what comes after it is theirs over a copy made here before it.
   private func letGo(asked: Bool = false, since count: Int? = nil) {
     owed = nil
     drop()
-    if rule.sentSince || released == nil {
+    if asked || rule.sentSince || released == nil {
       released = count ?? clipboard.count()
     }
     rule.wentOut()

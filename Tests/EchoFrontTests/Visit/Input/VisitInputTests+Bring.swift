@@ -35,4 +35,19 @@ extension VisitInputTests {
     input.bring()
     #expect(order.all == ["told", "sent"])
   }
+
+  @Test("asking for what the Mac copied takes the text it sends, though a copy was made here since the let go before")
+  func bringTakesTextOverAnEarlierCopy() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    input.input(.letGo(LetGo()))
+    clipboard.copy(.text(try #require(ClipboardText("copied here before"))))
+    input.bring()
+    let text = try #require(ClipboardText("copied on the Mac"))
+    #expect(input.write(text))
+    input.bring()
+    clipboard.copy(.text(try #require(ClipboardText("copied here after"))))
+    #expect(!input.write(text))
+    #expect(clipboard.written == [text])
+  }
 }
