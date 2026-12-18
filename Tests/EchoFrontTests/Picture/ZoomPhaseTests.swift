@@ -7,7 +7,7 @@ struct ZoomPhaseTests {
   private let pinch = PicturePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 0.5, laidOut: 0.5, shown: 0.5, at: .zero)
 
   // A settle from half to whole, starting at the speed given.
-  private func settle(speed: CGFloat) -> ZoomSettle {
+  private func spring(speed: CGFloat) -> ZoomSettle {
     ZoomSettle(
       fromScale: 1,
       toScale: 2,
@@ -44,7 +44,7 @@ struct ZoomPhaseTests {
 
   @Test("a settle no refresh has stepped goes at the speed it starts at, whenever it is asked")
   func unstepped() {
-    let motion = settle(speed: 1)
+    let motion = spring(speed: 1)
     let phase = ZoomPhase.settling(landing, motion, began: nil, by: .hand)
     #expect(!phase.isIdle)
     #expect(phase.speed(at: 10) == motion.speed(at: .zero))
@@ -53,7 +53,7 @@ struct ZoomPhaseTests {
 
   @Test("a settle under way goes at its spring's speed for the time since it began")
   func stepped() {
-    let motion = settle(speed: 1)
+    let motion = spring(speed: 1)
     let phase = ZoomPhase.settling(landing, motion, began: 5, by: .typing)
     #expect(abs(phase.speed(at: 5.1) - motion.speed(at: 0.1)) < 1e-9)
     #expect(phase.speed(at: 5.1) != phase.speed(at: 5))
@@ -61,7 +61,7 @@ struct ZoomPhaseTests {
 
   @Test("a settle's first step begins at the refresh before it, and later steps count from there")
   func firstStep() throws {
-    let motion = settle(speed: 1)
+    let motion = spring(speed: 1)
     var phase = ZoomPhase.settling(landing, motion, began: nil, by: .hand)
     let stepped = phase.step(at: 10, after: 9.99)
     let first = try #require(stepped)
@@ -76,7 +76,7 @@ struct ZoomPhaseTests {
 
   @Test("a settle sent on from one under way takes its speed and drift from the same moment, and none for no settle")
   func velocity() throws {
-    let motion = settle(speed: 1)
+    let motion = spring(speed: 1)
     let phase = ZoomPhase.settling(landing, motion, began: 5, by: .hand)
     let now = phase.velocity(at: 5.1)
     let drift = try #require(now.drift)
