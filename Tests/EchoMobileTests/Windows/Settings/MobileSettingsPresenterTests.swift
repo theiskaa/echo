@@ -204,6 +204,20 @@ struct MobileSettingsPresenterTests {
     #expect(macs.forgetMac == "Forget This Mac")
   }
 
+  @Test("Files offers placing before saving, shows the choice made, and reads a place back as its choice")
+  func files() {
+    let macs = settings().macs
+    #expect(macs.sentFiles.title == "Files")
+    #expect(macs.sentFiles.choices == ["Place where I'm working", "Save to Downloads/Echo"])
+    #expect(macs.sentFiles.chosen == 0)
+    #expect(MobileSettingsPresenter.sentFilesMenu(.save).chosen == 1)
+    #expect([0, 1, 2].map(MobileSettingsPresenter.sentFiles) == [.place, .save, .place])
+    #expect(
+      macs.sentFilesFootnote
+        == "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them."
+    )
+  }
+
   @Test("a paired Mac is kept by its key, with the name chosen for it, and one with no address says none")
   func rememberedIdentity() {
     let key = KeyHash(bytes: Data(repeating: 3, count: 32))

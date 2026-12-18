@@ -59,13 +59,13 @@
           forgetMac: "Forget This Mac",
           forget: "Forget",
           sentFiles: MenuRowState(
-            title: "Sent Files",
+            title: "Files",
             choices: ["Place where I'm working", "Save to Downloads/Echo"],
             chosen: 0,
             symbol: SettingsRowSymbols.sentFiles
           ),
           sentFilesFootnote: """
-            For files you send or paste on any Mac. Files you drag onto the Mac's screen land where you drop them.
+            Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
             """
         ),
         picture: PicturePageState(
