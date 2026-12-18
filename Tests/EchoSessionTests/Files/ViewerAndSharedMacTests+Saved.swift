@@ -89,7 +89,7 @@ extension ViewerAndSharedMacTests {
     await reports.until {
       if case .saved = reports.last??.stage { true } else { false }
     }
-    let items: [URL]? = if case .saved(let items, _) = reports.last??.stage { items } else { nil }
+    let items: [URL]? = if case .saved(let items, _, _) = reports.last??.stage { items } else { nil }
     #expect(items?.map(\.lastPathComponent) == ["report.pdf", "movie.mov", "notes"])
     #expect(try OnDisk.files(under: saved) == ["movie.mov", "notes/a.txt", "report.pdf"])
     #expect((try? Data(contentsOf: saved.appending(path: "movie.mov"))) == .noise(200_000))

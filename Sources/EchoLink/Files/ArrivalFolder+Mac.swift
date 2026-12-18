@@ -3,14 +3,15 @@
 
   extension ArrivalFolder {
     /// Files that arrive in a folder of Echo's own (``disk(at:keep:reveal:cleared:)``), kept once whole in Echo's kept
-    /// folder for as long as ``KeptFolder`` keeps them, and shown in Finder.
+    /// folder for as long as ``KeptFolder`` keeps them, and shown in Finder. Each clear prunes the kept folder, whether
+    /// or not what was still arriving could be removed.
     ///
     /// - Parameters:
     ///   - folder: The session's folder, inside Echo's own in Application Support.
     ///   - kept: Echo's kept folder.
     /// - Returns: The folder.
     public static func disk(at folder: URL, keeping kept: URL) -> ArrivalFolder {
-      disk(
+      var arrivals = disk(
         at: folder,
         keep: { KeptFolder.keep($0, in: kept, now: .now) },
         reveal: { items in
@@ -18,9 +19,14 @@
           await MainActor.run {
             NSWorkspace.shared.activateFileViewerSelecting(there)
           }
-        },
-        cleared: { KeptFolder.prune(kept, now: .now) }
+        }
       )
+      let clear = arrivals.clear
+      arrivals.clear = {
+        clear()
+        KeptFolder.prune(kept, now: .now)
+      }
+      return arrivals
     }
   }
 #endif

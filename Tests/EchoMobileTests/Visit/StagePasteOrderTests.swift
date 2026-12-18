@@ -187,7 +187,7 @@ final class StagePasteOrderTests {
       await eventually { mac.pasted.all.count == 1 }
       await settle()
       #expect(mac.pasted.all == [HeldPicture.name], "back: \(back)")
-      #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled("Studio"), "back: \(back)")
+      #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled, "back: \(back)")
       // Out of front, the let go goes once the paste ended.
       await eventually { mac.letGone == (back ? 0 : 1) }
       #expect(mac.letGone == (back ? 0 : 1), "back: \(back)")
@@ -217,7 +217,7 @@ final class StagePasteOrderTests {
     await eventually { mac.pasted.all.count == 1 }
     await settle()
     #expect(mac.pasted.all == [HeldPicture.name])
-    #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled("Studio"))
+    #expect(stage.visit.shown?.chrome.transfer?.line != ViewerWords.cancelled)
     stage.visit.disconnect()
   }
 
@@ -374,7 +374,7 @@ final class StagePasteOrderTests {
       .drop(x: 10, y: 10, holds: { holds.withLock { $0 } }, read: { .files([file]) })
     holds.withLock { $0 = false }
     try await mac.land(mac.taken(at: 0))
-    let cancelled = ViewerWords.cancelled("Studio")
+    let cancelled = ViewerWords.cancelled
     await eventually { stage.visit.shown?.chrome.transfer?.line == cancelled || mac.taken.count > 1 }
     #expect(mac.taken.count == 1)
     stage.visit.disconnect()

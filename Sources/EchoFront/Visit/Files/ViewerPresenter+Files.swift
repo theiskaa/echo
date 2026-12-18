@@ -180,7 +180,7 @@ extension ViewerPresenter {
       }
       return problem(refused(refusal, bytes: report.bytes, name: name, control: control))
     case .failed(let failure):
-      return problem(failed(failure, file: file, name: name, here: here))
+      return problem(failed(failure, report, name: name, here: here))
     case .cut, .dropped:
       return problem(ViewerWords.linkDropped(file))
     case .unanswered:
@@ -217,12 +217,18 @@ extension ViewerPresenter {
     }
   }
 
-  private static func failed(_ failure: FileFailure, file: String, name: String, here: Here) -> String {
-    switch failure {
-    case .cancelled: ViewerWords.cancelled(name)
+  // The other Mac says only that a write failed, not which item, nor whether others were kept: of many, none is named.
+  // A paste that failed may have saved every file there and only not pasted them, so it says it wasn't pasted.
+  private static func failed(_ failure: FileFailure, _ report: TransferReport, name: String, here: Here) -> String {
+    let (file, count) = (report.name, report.count)
+    let pasted = report.purpose == .pastedFiles || report.purpose == .pastedPicture
+    return switch failure {
+    case .cancelled: ViewerWords.cancelled
     case .couldntRead: ViewerWords.couldntRead(file, here: here)
-    case .couldntWrite: ViewerWords.couldntWrite(name, file)
-    case .noRoom: ViewerWords.couldntWrite(name, file)
+    case .couldntWrite where pasted, .noRoom where pasted:
+      ViewerWords.couldntPaste(name, file, count: count, picture: report.purpose == .pastedPicture)
+    case .couldntWrite where count > 1, .noRoom where count > 1: ViewerWords.couldntWriteAll(name)
+    case .couldntWrite, .noRoom: ViewerWords.couldntWrite(name, file)
     case .badEntry: ViewerWords.notSent(file, name)
     }
   }

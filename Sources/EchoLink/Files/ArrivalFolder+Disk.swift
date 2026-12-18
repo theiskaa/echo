@@ -12,7 +12,7 @@ extension ArrivalFolder {
   ///   - folder: The folder of one session or visit, where files arrive.
   ///   - keep: Moves items that arrived whole to where they stay: those moved, and those left where they arrived.
   ///   - reveal: Shows items to the person; nothing unless said.
-  ///   - cleared: Done once the folder is removed; nothing unless said.
+  ///   - cleared: Done once the folder is gone, never while it couldn't be removed; nothing unless said.
   /// - Returns: The folder.
   public static func disk(
     at folder: URL,
@@ -46,7 +46,13 @@ extension ArrivalFolder {
       keep: keep,
       reveal: reveal,
       clear: {
-        try? FileManager.default.removeItem(at: folder)
+        do {
+          try FileManager.default.removeItem(at: folder)
+        } catch CocoaError.fileNoSuchFile {
+          // Never made, or gone already: nothing is left there.
+        } catch {
+          return
+        }
         cleared()
       }
     )

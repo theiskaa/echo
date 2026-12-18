@@ -12,6 +12,10 @@ extension ViewerWords {
     localized: "Waiting for the connection…",
     comment: "Viewer: files going either way wait, where they stood, for the dropped connection to come back"
   )
+  static let cancelled = String(
+    localized: "Cancelled.",
+    comment: "Viewer: the person cancelled files going to the other Mac or coming from it"
+  )
   static let tooMany = String(
     localized: "That's more than 100,000 items. Nothing was sent.",
     comment: "Viewer: too many files dropped at once"
@@ -112,10 +116,6 @@ extension ViewerWords {
       )
   }
 
-  static func cancelled(_ name: String) -> String {
-    String(localized: "Cancelled. Nothing was left on \(name).", comment: "Viewer: the person cancelled the files")
-  }
-
   static func noRoom(_ name: String, for size: String) -> String {
     String(localized: "\(name) has no room for \(size). Nothing was sent.", comment: "Viewer: the other Mac is full")
   }
@@ -178,9 +178,34 @@ extension ViewerWords {
 
   static func couldntWrite(_ name: String, _ file: String) -> String {
     String(
-      localized: "\(name) couldn't save \(file). Nothing was left there.",
-      comment: "Viewer: the other Mac couldn't write the files"
+      localized: "\(name) couldn't save \(file).",
+      comment: "Viewer: the other Mac couldn't write the one item sent"
     )
+  }
+
+  static func couldntWriteAll(_ name: String) -> String {
+    String(
+      localized: "\(name) couldn't save all of the files.",
+      comment: "Viewer: the other Mac couldn't write some or all of several items sent, and didn't say which"
+    )
+  }
+
+  static func couldntPaste(_ name: String, _ file: String, count: Int, picture: Bool) -> String {
+    if picture {
+      return String(
+        localized: "\(name) couldn't paste the picture.",
+        comment: "Viewer: a picture pasted on the other Mac couldn't be put on its clipboard"
+      )
+    }
+    return count == 1
+      ? String(
+        localized: "\(name) couldn't paste \(file).",
+        comment: "Viewer: the one item pasted on the other Mac couldn't be written or put on its clipboard"
+      )
+      : String(
+        localized: "\(name) couldn't paste the files.",
+        comment: "Viewer: items pasted on the other Mac couldn't all be written or put on its clipboard"
+      )
   }
 
   static func notSent(_ file: String, _ name: String) -> String {

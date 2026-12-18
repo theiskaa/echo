@@ -195,7 +195,7 @@ extension StageFilesTests {
     stage.visit.send(.cancelTransfer)
     #expect(try await stream.next() == .failed(.cancelled))
     await stream.end()
-    await eventually { stage.visit.shown?.chrome.transfer?.line == "Cancelled. Nothing was kept on this iPhone." }
+    await eventually { stage.visit.shown?.chrome.transfer?.line == "Cancelled." }
     #expect(try Self.nothingArriving(in: root))
     #expect(try OnDisk.files(under: root.appending(path: "Documents")).isEmpty)
     stage.visit.disconnect()

@@ -70,6 +70,18 @@ struct ViewerFetchesTests {
     #expect(card.mark == .problem)
   }
 
+  @Test("a save that failed here among several files names none of them, and says nothing of those that were kept")
+  func couldntSaveOneOfMany() throws {
+    let offered = try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 3, bytes: 300, name: "a.mov"))
+    for failure in [FileFailure.couldntWrite, .noRoom] {
+      let card = Self.card(FetchReport(offered, stage: .ended(.failed(failure))), here: .iPad)
+      #expect(card.line == "This iPad couldn't save all of the files.", "\(failure)")
+      #expect(card.mark == .problem)
+    }
+    let one = Self.card(try Self.report(.ended(.failed(.couldntWrite))))
+    #expect(one.line == "This Mac couldn't save a.mov.")
+  }
+
   @Test("a read that failed there among several files names none of them, as the other Mac says only that one failed")
   func couldntReadOneOfMany() throws {
     let offered = try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 3, bytes: 300, name: "a.mov"))
@@ -179,9 +191,9 @@ struct ViewerFetchesTests {
     #expect(Self.card(shown, here: .mac).line == "Shown in Finder")
     #expect(Self.card(shown, here: .iPhone).line == "In Files")
     let cancelled = try Self.report(.ended(.failed(.cancelled)))
-    #expect(Self.card(cancelled, here: .iPad).line == "Cancelled. Nothing was kept on this iPad.")
+    #expect(Self.card(cancelled, here: .iPad).line == "Cancelled.")
     let noFolder = try Self.report(.ended(.refused(.cantUseFolder)))
-    #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn't save a.mov. Nothing was kept.")
+    #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn't save a.mov.")
     let noRoom = try Self.report(.ended(.refused(.noRoom)))
     #expect(Self.card(noRoom, here: .mac).line == "This Mac has no room for \(Self.size). Nothing was brought.")
   }
