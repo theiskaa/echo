@@ -12,8 +12,6 @@ public enum CornerCardLayout {
   static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8)
   /// Its distance from the bottom and trailing edges of what it stands on.
   public static let inset = Spacing.m
-  /// The lines its main line wraps to before it is cut short, where a presenter doesn't let it run on.
-  public static let lines = 2
   /// The gap between the card's top and a note that rises over it.
   static let noteGap = Spacing.s
   /// The least width a card keeps its buttons beside its words in, under which they go under them.

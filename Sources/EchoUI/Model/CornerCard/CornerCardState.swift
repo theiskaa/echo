@@ -40,10 +40,13 @@ public struct CornerCardState: Equatable, Sendable {
     return alsoSaid.map { "\(line) \($0)" } ?? line
   }
 
+  /// The lines the main line wraps to before it is cut short, where a presenter doesn't let it run on.
+  public static let lines = 2
+
   /// Creates the state.
   public init(
     line: String,
-    lineLimit: Int? = CornerCardLayout.lines,
+    lineLimit: Int? = lines,
     detail: String? = nil,
     progress: Double? = nil,
     percent: String? = nil,
