@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 extension MacEdit {
   /// Starts changing a listed Mac's name and icon from what is chosen for it now, kept by its ``ListedMac/choiceID``.

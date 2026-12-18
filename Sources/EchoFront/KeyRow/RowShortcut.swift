@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 
 /// One of the person's own Mac shortcuts for the keys row: the id it is kept by, as names can repeat or be empty, its

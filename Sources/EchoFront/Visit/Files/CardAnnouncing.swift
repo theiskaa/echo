@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// What VoiceOver reads of the files card: what it says once a transfer or an offer ends or waits for the person, read
 /// once for each, as it says it, and only while the person can see the card. A redraw saying the same of the same one

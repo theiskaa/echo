@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// Where the open visit stands, as the command palette tells which of its rows run now and why the others can't.
 package enum PaletteStanding: Equatable, Sendable {

@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// Where the person's keys stand on the keys row: up to two in the left card, which stays; the middle's, which scroll
 /// where they don't fit; the favorites, which More swaps into the middle; and whether the arrows show in the right

@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 import EchoWire
 import Foundation
 

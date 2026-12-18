@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// Drawing a visit: what it shows now, published as it changes, and its waits counted down.
 extension Visit {

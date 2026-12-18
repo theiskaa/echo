@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
 /// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while

@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// The editor's state, from the draft, wherever a Mac's name and icon are changed. An iPhone's or an iPad's own name is
 /// changed in the same editor, drawn with its own icon and no icons to pick. Pure.

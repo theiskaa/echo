@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// What each change in Customize Keys does to the person's row. Pure.

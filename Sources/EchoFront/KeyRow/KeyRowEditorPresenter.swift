@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// Customize Keys as it shows: the row as it lays out, the left card's keys, the middle's and More's, each with the
 /// parts it can move to, the left card's only while it has room; More, which stays, and the arrows' switch; and the

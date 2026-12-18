@@ -1,5 +1,5 @@
 import EchoFront
-import EchoUI
+import EchoModel
 import EchoWire
 import Testing
 

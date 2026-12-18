@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// When the person's input goes to the other Mac: only during a visit, while controlling, with the window key, a live
 /// picture, and nothing over it; and which keys are caught first, by the Mac's event tap or this device's stage.

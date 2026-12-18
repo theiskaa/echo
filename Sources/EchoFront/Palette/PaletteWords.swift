@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// The command palette's words: its title, its search field, its sections, the rows only it has, why a row can't run

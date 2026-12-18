@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 extension PictureLook {
   /// The sizes over the picture in plain numbers, as the design system has them today.

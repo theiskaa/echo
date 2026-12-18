@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// When the control note starts showing over a visit's picture: as control begins on a live picture, the first time in
 /// a visit, and each time while the picture has the screen, where the note is the only words left; elsewhere the ring

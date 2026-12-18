@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The two Macs a visit is between, as it names and draws them.
 package struct VisitMacs: Equatable {

@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// When the home's card of the Mac open here wants a small still of the visit's picture. One is made at once, and
 /// again at each beat, while the card is in sight in an active scene with no sheet over the home and the visit shows

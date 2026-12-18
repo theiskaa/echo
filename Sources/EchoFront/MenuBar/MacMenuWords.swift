@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import Foundation
 
 /// The words of the menu named for the visited Mac, on a Mac and on iOS alike, and of the Mac's commands wherever they

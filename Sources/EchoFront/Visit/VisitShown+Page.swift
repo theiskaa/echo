@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 extension VisitShown {
   /// The visit on the card: connecting with its rings, a message, or the picture with its controls in the header, and

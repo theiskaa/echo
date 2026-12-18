@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 /// The menu named for the visited Mac, on a Mac and on iOS alike: Switch Apps, Spotlight and the Mac's commands this
 /// device keeps or may keep for itself, each sent with its own keys alone, so every one is a click away in every mode;

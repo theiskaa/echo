@@ -1,6 +1,6 @@
 import EchoLink
+import EchoModel
 import EchoTestSupport
-import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation

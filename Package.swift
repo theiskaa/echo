@@ -30,7 +30,7 @@ let package = Package(
     .target(name: "EchoViewer", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
     .target(
       name: "EchoFront",
-      dependencies: ["EchoWire", "EchoUI", "EchoLink", "EchoViewer"],
+      dependencies: ["EchoWire", "EchoModel", "EchoLink", "EchoViewer"],
       swiftSettings: nonisolated
     ),
     .executableTarget(
@@ -83,7 +83,9 @@ let package = Package(
     ),
     .testTarget(
       name: "EchoFrontTests",
-      dependencies: ["EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestClock", "EchoTestSupport"],
+      dependencies: [
+        "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoModel", "EchoTestClock", "EchoTestSupport",
+      ],
       swiftSettings: tests
     ),
     .testTarget(

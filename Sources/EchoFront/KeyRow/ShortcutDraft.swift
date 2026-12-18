@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 import EchoWire
 
 /// One of the person's own shortcuts while its form is open: the shortcut it edits, or a new one, as it stands. Pure.

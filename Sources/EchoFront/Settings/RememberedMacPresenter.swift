@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 
 /// A Mac this device opens as Settings lists it on every front end: in the name and icon chosen for it, with where it
 /// is opened and what Forget asks. Each front end says what the row is kept by, what Forget sends and what it asks.

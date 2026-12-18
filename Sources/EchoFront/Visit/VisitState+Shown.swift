@@ -1,5 +1,5 @@
 import EchoLink
-import EchoUI
+import EchoModel
 import EchoViewer
 
 /// What a visit's state shows: to the list of Macs, to what follows Echo's state, and on the window.

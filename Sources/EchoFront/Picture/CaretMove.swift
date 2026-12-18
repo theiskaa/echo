@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoModel
 
 /// How the view moves to keep the caret in sight while the person types: inside a comfort zone of what shows, clear of
 /// the keyboard, the row and the strip, nothing moves, so typing along a line moves the view only every few words;

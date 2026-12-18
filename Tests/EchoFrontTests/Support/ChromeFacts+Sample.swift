@@ -1,4 +1,4 @@
-import EchoUI
+import EchoModel
 
 @testable import EchoFront
 
