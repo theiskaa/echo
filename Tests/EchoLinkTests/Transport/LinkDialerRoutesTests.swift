@@ -36,17 +36,18 @@ struct LinkDialerRoutesTests {
   @Test("the asked address is tried alone for the head start")
   func headStart() async {
     let clock = ManualClock()
-    let dialled = Recorder<String>()
+    let dialled = Told<String>()
     let racing = race(on: clock) { address, limit async throws(LinkError) in
       dialled.record(address)
       return try await Self.hanging(address, limit)
     }
-    await eventually { dialled.all == ["work.local"] && clock.sleeping == 1 }
+    await dialled.until { dialled.all == ["work.local"] }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(249))
     #expect(clock.sleeping == 1)
     #expect(dialled.all == ["work.local"])
     clock.advance(by: .milliseconds(1))
-    await eventually { dialled.all == ["work.local", "100.101.102.103"] }
+    await dialled.until { dialled.all == ["work.local", "100.101.102.103"] }
     racing.cancel()
     _ = await racing.value
   }
@@ -60,7 +61,7 @@ struct LinkDialerRoutesTests {
       }
       return try await Self.hanging(address, limit)
     }
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
     #expect(try await racing.value.get() == "100.101.102.103")
   }
@@ -80,7 +81,7 @@ struct LinkDialerRoutesTests {
         return address
       }
     )
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
     #expect(try await racing.value.get() == "100.101.102.103")
     #expect(lost.all == ["work.local"])
@@ -113,7 +114,7 @@ struct LinkDialerRoutesTests {
     let fails = race(on: clock) { address, _ async throws(LinkError) in
       throw address == "work.local" ? LinkError.unreachable("work") : LinkError.tailscaleOff("work")
     }
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
     let failed = await fails.value
     #expect(throws: LinkError.tailscaleOff("work")) { try failed.get() }
@@ -124,15 +125,15 @@ struct LinkDialerRoutesTests {
       try? await clock.sleep(for: .seconds(1))
       return address
     }
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: .milliseconds(250), .seconds(1))
     clock.advance(by: .milliseconds(250))
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .seconds(1))
     clock.advance(by: .milliseconds(750))
     #expect(try await connects.value.get() == "work.local")
     let otherKey = race(on: clock) { address, _ async throws(LinkError) in
       throw address == "work.local" ? LinkError.otherKey("work") : LinkError.tailscaleOff("work")
     }
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: .milliseconds(250), .seconds(1))
     clock.advance(by: .milliseconds(250))
     let keyed = await otherKey.value
     #expect(throws: LinkError.otherKey("work")) { try keyed.get() }
@@ -148,13 +149,10 @@ struct LinkDialerRoutesTests {
       }
       throw .otherKey("work")
     }
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: .milliseconds(250), .seconds(1))
     clock.advance(by: .milliseconds(250))
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: .seconds(1), .milliseconds(4_750))
     clock.advance(by: .milliseconds(750))
-    await eventually { clock.sleeping == 0 }
-    // Past the limit, so a race that didn't stop ends anyway and the test never hangs.
-    clock.advance(by: .seconds(4))
     let outcome = await racing.value
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
   }
@@ -168,9 +166,9 @@ struct LinkDialerRoutesTests {
       try? await clock.sleep(for: limit)
       throw .unreachable(address)
     }
-    await eventually { clock.sleeping == 2 }
+    await clock.until(asleep: .seconds(5), .milliseconds(250))
     clock.advance(by: .milliseconds(250))
-    await eventually { limits.all.count == 2 && clock.sleeping == 2 }
+    await clock.until(asleep: .seconds(5), .milliseconds(4_750))
     #expect(limits.all == [.seconds(5), .milliseconds(4_750)])
     clock.advance(by: .milliseconds(4_750))
     let outcome = await racing.value
@@ -180,7 +178,7 @@ struct LinkDialerRoutesTests {
   @Test("cancelling the race cancels every dial")
   func cancelled() async {
     let clock = ManualClock()
-    let started = Recorder<String>()
+    let started = Told<String>()
     let stopped = Recorder<String>()
     let racing = race(on: clock) { address, _ async throws(LinkError) in
       started.record(address)
@@ -188,9 +186,9 @@ struct LinkDialerRoutesTests {
       stopped.record(address)
       throw .closed
     }
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
-    await eventually { started.all.count == 2 }
+    await started.until { started.all.count == 2 }
     racing.cancel()
     let outcome = await racing.value
     #expect(throws: LinkError.closed) { try outcome.get() }
