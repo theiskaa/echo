@@ -47,6 +47,14 @@ enum MobileSettingsWords {
     localized: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
     comment: "Settings › Keyboard: under Zoom to Type, what it does"
   )
+  static let lineTyping = String(
+    localized: "Line Typing",
+    comment: "Settings › Keyboard: the switch that shows Live and Line above the keyboard"
+  )
+  static let lineTypingDetail = String(
+    localized: "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent.",
+    comment: "Settings › Keyboard: under Line Typing, what it does"
+  )
   static let keysFootnote = String(
     localized: """
       Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \

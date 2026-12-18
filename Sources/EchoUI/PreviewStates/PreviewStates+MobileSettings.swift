@@ -110,6 +110,12 @@
             isOn: true,
             symbol: SettingsRowSymbols.zoomToType
           ),
+          lineTyping: SwitchRowState(
+            title: "Line Typing",
+            detail: "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent.",
+            isOn: false,
+            symbol: SettingsRowSymbols.lineTyping
+          ),
           hardwareKeyboard: "Hardware Keyboard",
           shortcut: ShortcutCardState(
             keys: ["⌘", "/"],

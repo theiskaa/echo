@@ -284,10 +284,10 @@ struct StageInputLineTests {
     let messages = sent()
     #expect(messages.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "deploy")
-    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true))
+    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
     #expect(strip.modes?.canSwitch == false)
     input.clearTyped()
-    let empty = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true))
+    let empty = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
     #expect(empty.modes?.canSwitch == true)
   }
 
@@ -298,7 +298,7 @@ struct StageInputLineTests {
     #expect(!input.line)
     input.type("a")
     #expect(try sent.all.last == text("a"))
-    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true))
+    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
     #expect(strip.modes?.lineOn == false)
     #expect(!strip.hasText)
     #expect(strip.note == nil)

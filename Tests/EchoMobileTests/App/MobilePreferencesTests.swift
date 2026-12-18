@@ -103,6 +103,18 @@ struct MobilePreferencesTests {
     #expect(!MobilePreferences(.live(defaults), kind: .iPhone).zoomsToType)
   }
 
+  @Test("line typing is off until the person turns it on, also where a Mac was last left in Line, and is kept")
+  func keepsLineTyping() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    defaults.set(["studio.local"], forKey: "typingLines")
+    let first = MobilePreferences(.live(defaults), kind: .iPhone)
+    #expect(!first.lineTyping)
+    #expect(first.lines == ["studio.local"])
+    first.lineTyping = true
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).lineTyping)
+  }
+
   @Test("zoom to type is on for a device that kept its choices before there was a switch for it")
   func zoomToTypeOnForEarlierChoices() throws {
     let suite = try TestDefaults()

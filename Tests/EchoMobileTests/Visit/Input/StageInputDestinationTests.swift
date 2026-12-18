@@ -49,7 +49,7 @@ struct StageInputDestinationTests {
     input.type("x")
     #expect(sent.all.isEmpty)
     #expect(input.typed.waiting == "deploy nowx")
-    let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true)
+    let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.send == "Insert Here")
     #expect(strip?.note == "Where this goes on Studio may have changed. Check before you send it.")
     input.sendTyped(returning: false)
@@ -94,12 +94,12 @@ struct StageInputDestinationTests {
     #expect(!input.typed.sends)
     input.sendTyped(returning: true)
     #expect(sent.all.isEmpty)
-    let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true)
+    let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.waiting.isEmpty == true)
     #expect(strip?.canSend == false)
     #expect(strip?.note == "Your typing is hidden while Studio asks for a password, and won't go there.")
     input.fieldHeard(focus(3))
-    #expect(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true)?.waiting == "my notes")
+    #expect(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)?.waiting == "my notes")
   }
 
   @Test("what is typed into a password field never joins a word that was being chosen before it")

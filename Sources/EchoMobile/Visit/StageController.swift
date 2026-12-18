@@ -170,7 +170,7 @@ final class StageController {
       visit?.keyChanged(inFront)
     }
     pane.input.lineKept = { [weak visit] in
-      visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
+      preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
     }
     pane.keptZoom = { [weak visit] display in
       visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
@@ -276,13 +276,22 @@ final class StageController {
     } apply: { [weak pane] on in
       pane?.zoomsToType = on
     }
+    // Line Typing, turned off in Settings, leaves Line as the switch would: at once with nothing waiting, else once
+    // the line is inserted or discarded. The Mac's own choice of Line is kept for when it is on again.
+    let lineTyping = follow { [weak preferences, weak pane] in
+      preferences?.lineTyping == false && pane?.input.typed.leavesLine == true
+    } apply: { [weak pane] leaves in
+      if leaves {
+        pane?.input.line = false
+      }
+    }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     let saveEnergy = follow { [weak preferences] in
       preferences?.saveEnergy ?? true
     } apply: { [weak saving] _ in
       saving?.save()
     }
-    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, saveEnergy]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, lineTyping, saveEnergy]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
