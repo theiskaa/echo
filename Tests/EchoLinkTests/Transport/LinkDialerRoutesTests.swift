@@ -95,13 +95,13 @@ struct LinkDialerRoutesTests {
       }
       throw .otherKey("work")
     }
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250), .seconds(1))
     clock.advance(by: .milliseconds(250))
     #expect(try await connects.value.get() == "100.101.102.103")
     let fails = race(on: clock) { address, _ async throws(LinkError) in
       throw address == "work.local" ? LinkError.unreachable("work") : LinkError.otherKey("work")
     }
-    await eventually { clock.sleeping == 1 }
+    await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
     let outcome = await fails.value
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
