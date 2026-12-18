@@ -29,6 +29,7 @@ final class MainController {
   /// the window's state, as nothing draws from it.
   @ObservationIgnored var proposedScreenOptions: NSApplication.PresentationOptions = []
   @ObservationIgnored private var visitFollowing: Following?
+  @ObservationIgnored private var destinationFollowing: Following?
 
   /// Creates the controller, with the sidebar as the person last left it.
   ///
@@ -59,6 +60,15 @@ final class MainController {
     } apply: { [weak self] in
       self?.visitChanged($0)
     }
+    // A Mac picked to switch to that is listed no more, forgotten or lost to a look, puts its question away, so the
+    // picture it covered is uncovered and nothing waits on a question that can't show.
+    destinationFollowing = follow { [weak self] in
+      self?.destinationListed ?? true
+    } apply: { [weak self] listed in
+      if !listed {
+        self?.session.switching = nil
+      }
+    }
   }
 
   /// What the window draws.
@@ -82,6 +92,11 @@ final class MainController {
       visit: visit
     )
     return MainPresenter.state(facts, session: session)
+  }
+
+  // Whether the Mac picked to switch to, if one is, is still listed.
+  private var destinationListed: Bool {
+    session.switching.map { $0.destination(in: echo.directory.listed) != nil } ?? true
   }
 
   /// Whether the window asks before leaving the Mac open for another.

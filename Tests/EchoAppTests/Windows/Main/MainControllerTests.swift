@@ -86,7 +86,7 @@ struct MainControllerTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(work)
     let main = controller(preferences, thisMac: .success(ThisMac(name: "home", identity: identity, store: store)))
-    await eventually { main.echo.directory.listed.count == 1 }
+    await main.echo.refreshMacs()
     let listed = try #require(main.echo.directory.listed.first)
     main.send(.edit(.mac(listed.id), .onRow))
     let look = MacLook(name: "Desk", icon: .iMac)
@@ -101,7 +101,7 @@ struct MainControllerTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(work)
     let main = controller(preferences, thisMac: .success(ThisMac(name: "home", identity: identity, store: store)))
-    await eventually { main.echo.directory.listed.count == 1 }
+    await main.echo.refreshMacs()
     let listed = try #require(main.echo.directory.listed.first)
     main.send(.select(.mac(listed.id)))
     let forget = try #require(main.state.sidebar.forgets[listed.id])
