@@ -102,6 +102,17 @@ struct StageInputHapticsTests {
     #expect(heard.played == [.light])
   }
 
+  @Test("a right-click at Trackpad mode's pointer plays a firmer tap than a click, at full strength, each time")
+  func rightClicks() {
+    let input = controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.secondary, at: landed, in: picture, time: .zero)
+    clock.advance(by: .seconds(1))
+    input.tap(Click.secondary, at: landed, in: picture, time: .seconds(1))
+    #expect(heard.played == [.medium, .medium])
+    #expect(heard.strengths == [1, 1])
+  }
+
   @Test("one finger's hold grabs and drops once each in its stroke, two fingers' hold plays nothing")
   func grabAndDrop() {
     let input = controlling()

@@ -210,7 +210,7 @@
             stage
           } else {
             standIn
-              .modifier(SampleStandIn(controlling: sample.controlling))
+              .modifier(SampleStandIn(controlling: sample.controlling, padUnder: sample.padUnder))
           }
         } recorder: {
           EmptyView()

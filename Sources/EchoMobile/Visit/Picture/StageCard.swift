@@ -5,7 +5,8 @@
   /// The picture's card as the stage draws it, round what shows of the picture, so it follows a zoom as the fingers
   /// move it without the window laying anything out: hugging a picture shorter than its room, and becoming the room as
   /// the picture fills it. Its face and shadow stand under the picture, its hairline edge over it, and its shape cuts
-  /// the picture, at the picture's corner, as the window's card has them. Neither takes a touch.
+  /// the picture, at the picture's corner, as the window's card has them. It casts no shadow while the trackpad stands
+  /// under it, so the pad's face stays even, top to bottom. Neither takes a touch.
   @MainActor
   final class StageCard {
     /// The card's face and its shadow, under the picture.
@@ -30,7 +31,6 @@
       clip.layer.cornerCurve = .continuous
       ground.layer.shadowOffset = CGSize(width: .zero, height: StageCardLook.shadowDrop)
       ground.layer.shadowRadius = StageCardLook.shadowRadius
-      ground.layer.shadowOpacity = 1
       edge.layer.borderWidth = StageCardLook.edgeWidth
       ground.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (view: UIView, _) in
         self?.colour(view.traitCollection)
@@ -49,7 +49,9 @@
     /// - Parameters:
     ///   - frame: Where, on the stage.
     ///   - clipped: The same, in the scroll view's own space, which scrolls with it.
-    func place(_ frame: CGRect, clipped: CGRect) {
+    ///   - shadowed: Whether it casts its shadow: not while the trackpad stands under it.
+    func place(_ frame: CGRect, clipped: CGRect, shadowed: Bool) {
+      ground.layer.shadowOpacity = shadowed ? 1 : .zero
       ground.frame = frame
       edge.frame = frame
       clip.frame = clipped

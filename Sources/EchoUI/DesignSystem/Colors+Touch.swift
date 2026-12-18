@@ -11,10 +11,6 @@ extension Colors {
   /// The one crisp hairline round the pad, and the stronger one Increase Contrast asks for.
   static let padEdge = adaptive(light: .black.withAlphaComponent(0.10), dark: .white.withAlphaComponent(0.11))
   static let padEdgeStrong = adaptive(light: .black.withAlphaComponent(0.28), dark: .white.withAlphaComponent(0.3))
-  /// The pad's fine grain, as a Mac trackpad's matte glass: how strong its darkest grains are in light, dark ink, and
-  /// its lightest in dark, light ink.
-  static let padGrainLight = 0.05
-  static let padGrainDark = 0.055
   /// The shade a card of the pad's surface casts over the picture, as the lesson's.
   static let padCardShade = adaptive(light: .black.withAlphaComponent(0.12), dark: .black.withAlphaComponent(0.45))
   /// The words on the pad: its lesson's line, and its quieter note, each at least 4.5 to 1 against the pad.
@@ -32,18 +28,19 @@ extension Colors {
     .withAlphaComponent(0.55)
   private static let placeInkDark = PlatformColor(hex: 0xA1A1A6)
     .withAlphaComponent(0.55)
-  /// The soft press under a finger on the light pad: dark. Under one that drags it takes the accent.
+  /// The flat press under a finger on the light pad: dark. Under one that drags it takes the accent.
   public static let contactInkLight = Color.black
-  /// The soft press under a finger on the dark pad: light.
+  /// The flat press under a finger on the dark pad: light.
   public static let contactInkDark = Color.white
-  /// How strong a finger's press is at its middle and at its softer step, in light.
-  public static let contactLight: [Double] = [0.10, 0.04]
-  /// How strong a finger's press is at its middle and at its softer step, in dark.
-  public static let contactDark: [Double] = [0.16, 0.05]
-  /// How strong the trail a moving finger leaves is, in light.
-  public static let trailLight = 0.07
-  /// How strong the trail a moving finger leaves is, in dark.
-  public static let trailDark = 0.07
+  /// How strong a finger's marks are, of their ink, in light: its press's flat fill and the crisp ring round it, and
+  /// the trail a moving finger leaves; each clear over the pad's etching.
+  public static let contactLight = (fill: 0.08, ring: 0.32, trail: 0.08)
+  /// The same in dark.
+  public static let contactDark = (fill: 0.12, ring: 0.38, trail: 0.1)
+  /// The same where Increase Contrast asks, in light: each stronger.
+  public static let contactLightStrong = (fill: 0.14, ring: 0.6, trail: 0.14)
+  /// The same where Increase Contrast asks, in dark.
+  public static let contactDarkStrong = (fill: 0.2, ring: 0.65, trail: 0.16)
   /// How strong the corner's fill is, in the accent, as a tap there right-clicks.
   public static let cornerFlash = 0.12
   /// How strong the corner's arc is, in the accent, as a tap there right-clicks.

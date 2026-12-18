@@ -2,7 +2,8 @@ import CoreGraphics
 import EchoUI
 
 /// A moment Echo marks with a haptic, each with what it plays, how strongly, and the stroke it plays once in, if it
-/// does. Choices tick, grabs are rigid, drops soft, a task's end says how it went; nothing marks continuous motion.
+/// does. Choices tick, grabs are rigid, drops soft, a click is light and a right-click firmer, a task's end says how
+/// it went; nothing marks continuous motion.
 nonisolated enum HapticMoment: Hashable {
   /// A finger landed on this key of the keys row.
   case keyDown(KeyRowKey)
@@ -20,6 +21,8 @@ nonisolated enum HapticMoment: Hashable {
   case appStep
   /// A tap clicked at Trackpad mode's pointer.
   case click
+  /// A tap right-clicked there: in the pad's corner, or two fingers'.
+  case secondaryClick
   /// A finger on the picture put Trackpad mode's pointer under it.
   case place
   /// One finger's hold pressed its button down, to drag.
@@ -55,7 +58,7 @@ nonisolated enum HapticMoment: Hashable {
   var haptic: Haptic {
     switch self {
     case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent, .commandsShown: .light
-    case .latchLocked, .tookControl: .medium
+    case .latchLocked, .tookControl, .secondaryClick: .medium
     case .arrowStep, .commandUnder, .appStep: .selection
     case .joystickRim, .grab: .rigid
     case .place, .drop, .gaveBack: .soft
@@ -71,9 +74,9 @@ nonisolated enum HapticMoment: Hashable {
   }
 
   /// Whether it plays each time it comes, however soon after the last: a click, so each click of a double click is
-  /// felt.
+  /// felt, and a right-click.
   var everyTime: Bool {
-    self == .click
+    self == .click || self == .secondaryClick
   }
 
   /// The stroke it plays once in; nil where each time it comes plays.

@@ -15,7 +15,12 @@
     @MainActor
     static func mobileStandIn(for picture: MobilePictureState?) -> some View {
       wallpaper
-        .modifier(SampleStandIn(controlling: picture?.chrome.mode == .controlling))
+        .modifier(
+          SampleStandIn(
+            controlling: picture?.chrome.mode == .controlling,
+            padUnder: picture?.trackpadRoom == true
+          )
+        )
     }
 
     /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its

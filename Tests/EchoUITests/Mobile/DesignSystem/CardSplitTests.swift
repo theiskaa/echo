@@ -57,6 +57,23 @@ struct CardSplitTests {
     #expect(laid.pad == CGRect(x: 0, y: 239, width: 386, height: 221))
   }
 
+  @Test("as a keyboard comes up a point at a time the pad's foot rises with it, never jumping or going")
+  func padFollowsKeyboard() {
+    var state = picture()
+    state.trackpadRoom = true
+    var last: CGRect?
+    for reach in stride(from: CGFloat.zero, through: 200, by: 1) {
+      let room = PictureRoom(whole: CGSize(width: 386, height: 716), row: 48, keyboard: reach, deck: true)
+      let pad = split(room.fitting, room: room, state: state).pad
+      #expect(pad != nil)
+      if let pad, let last {
+        #expect(abs(pad.maxY - last.maxY) <= 1)
+        #expect(abs(pad.minY - last.minY) <= 1)
+      }
+      last = pad
+    }
+  }
+
   @Test("a zoom back to Fit with a keyboard up keeps the pad it had past Fit, as short as the keyboard leaves it")
   func cardBackToFitUnderKeyboard() throws {
     let room = PictureRoom(whole: CGSize(width: 386, height: 716), row: 48, keyboard: 301, deck: true)

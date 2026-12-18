@@ -70,6 +70,8 @@
       .background(alignment: .topLeading) {
         if sample.keyboard == "YES" {
           KeyboardProbe()
+        } else if sample.keyboard == "cycle" {
+          KeyboardProbe(cycles: true)
         }
       }
       .task {
@@ -104,6 +106,9 @@
           }
           if let held = sample.held {
             hold(held, on: made)
+          }
+          if let finger = sample.finger {
+            rest(finger)
           }
           wantStill(of: made, inSight: cardInSight)
           if sample.frames {
@@ -160,6 +165,19 @@
       }
     }
 
+    // A finger rests in the middle of the live stage's pad once it stands, one that drags as the launch asks.
+    private func rest(_ finger: String) {
+      // Unstructured: waits for the stage to stand over the sample, then leaves the finger's mark on its pad.
+      Task {
+        try? await Task.sleep(for: Self.holdAfter)
+        for stage in StageView.shown() {
+          stage.restFinger(dragging: finger == Self.dragging)
+        }
+      }
+    }
+
+    // What the launch says for a finger that drags.
+    private static let dragging = "drag"
     // What the launch says for a drag the lock holds.
     private static let locked = "locked"
     // How long the stage is given to stand before a drag is left held on it.

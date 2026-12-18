@@ -20,14 +20,13 @@ public enum TouchLayout {
   public static let deck: CGFloat = 160
   /// The trackpad's corner: the picture's, so the two read as one pair, edge over edge.
   static let padCorner = MainLayout.screenRadius
-  /// How many of the screen's pixels across the pad's grain repeats in: large enough that no repeat shows.
-  static let padGrainTile = 128
-  /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take.
+  /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take; the face's
+  /// tint comes on as quickly as the dip and goes over ``padTintOut``.
   static let padPress: CGFloat = 0.985
   static let padPressIn = 0.06
   static let padPressOut = 0.18
-  /// How much more the dip shows as a fade than as a size, where Reduce Motion has it fade: to 85% at its deepest.
-  static let padPressFade: CGFloat = 10
+  /// How long a click's tint takes to leave the pad's face.
+  static let padTintOut = 0.24
   /// How strong the tap a tap to click gives is, of a light impact's: a touch under the hold's, which presses a button
   /// down and keeps it.
   public static let tapFeel: CGFloat = 0.7
@@ -53,11 +52,10 @@ public enum TouchLayout {
   /// How much the pad's corner shows until it is first used, and after: faint, then nearly nothing.
   static let padPlaceNew = 1.0
   static let padPlaceUsed = 0.45
-  /// The soft press under each finger on the pad: a fingertip across.
+  /// The flat press under each finger on the pad: a fingertip across.
   public static let contact: CGFloat = 44
-  /// How far into the press its light reaches at full and at its softer step, of its half width, past which it fades
-  /// to nothing at its edge.
-  public static let contactSteps: [CGFloat] = [0, 0.55, 0.72]
+  /// The width of the crisp ring round a finger's press.
+  public static let contactRing: CGFloat = 1.5
   /// How long a finger's press takes to fade once it lifts, and its trail once it rests.
   public static let contactOut = 0.15
   /// The short trail a moving finger leaves on the pad: how wide.

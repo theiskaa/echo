@@ -561,7 +561,7 @@
       watchFingers()
       catchZoom()
       followCut()
-      pane?.input.haptics.ready([.grab, .click, .drop])
+      pane?.input.haptics.ready([.grab, .click, .secondaryClick, .drop])
       guard let input = pane?.input else {
         return
       }
