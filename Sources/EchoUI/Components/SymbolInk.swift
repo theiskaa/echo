@@ -4,8 +4,8 @@ import SwiftUI
 /// centred on its ink, and its margins differ from symbol to symbol, so a symbol placed by its box can sit off centre
 /// and two of one box size can look two sizes; placed by its ink, it does neither.
 enum SymbolInk {
-  /// The bounds of the pixels any of whose bytes is above zero, in `pixels` drawn rows from the top, `bytesPerPixel`
-  /// bytes a pixel; nil where none is.
+  /// The bounds of the pixels any of whose bytes is above ``TileLayout/inkFloor``, in `pixels` drawn rows from the top,
+  /// `bytesPerPixel` bytes a pixel; nil where none is.
   static func bounds(of pixels: [UInt8], bytesPerRow: Int, bytesPerPixel: Int) -> CGRect? {
     guard bytesPerRow > 0, bytesPerPixel > 0 else {
       return nil
@@ -19,7 +19,7 @@ enum SymbolInk {
     for row in 0..<rows {
       for column in 0..<columns {
         let start = row * bytesPerRow + column * bytesPerPixel
-        guard pixels[start..<start + bytesPerPixel].contains(where: { $0 > 0 }) else {
+        guard pixels[start..<start + bytesPerPixel].contains(where: { $0 > TileLayout.inkFloor }) else {
           continue
         }
         left = min(left, column)

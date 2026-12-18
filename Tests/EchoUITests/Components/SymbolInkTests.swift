@@ -4,15 +4,15 @@ import Testing
 @testable import EchoUI
 
 struct SymbolInkTests {
-  @Test("a symbol's ink is the bounds of the pixels it covers at all, whichever of a pixel's bytes says so")
+  @Test("a symbol's ink is the bounds of the pixels it covers enough to be seen, whichever of a pixel's bytes says so")
   func bounds() {
-    // Four pixels a row of two bytes each, three rows; covered at (1, 0), faintly at (2, 1), and in a pixel's second
-    // byte only at (3, 1).
-    var pixels = [UInt8](repeating: 0, count: 8 * 3)
+    // Five pixels a row of two bytes each, three rows; covered at (1, 0), in a pixel's second byte only and just enough
+    // at (3, 1), and too faintly to be seen at (4, 2).
+    var pixels = [UInt8](repeating: 0, count: 10 * 3)
     pixels[1 * 2] = 200
-    pixels[8 + 2 * 2] = 1
-    pixels[8 + 3 * 2 + 1] = 90
-    let ink = SymbolInk.bounds(of: pixels, bytesPerRow: 8, bytesPerPixel: 2)
+    pixels[10 + 3 * 2 + 1] = TileLayout.inkFloor + 1
+    pixels[20 + 4 * 2] = TileLayout.inkFloor
+    let ink = SymbolInk.bounds(of: pixels, bytesPerRow: 10, bytesPerPixel: 2)
     #expect(ink == CGRect(x: 1, y: 0, width: 3, height: 2))
   }
 

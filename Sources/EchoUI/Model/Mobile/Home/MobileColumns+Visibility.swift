@@ -20,6 +20,21 @@ extension MobileColumns {
     guard !oneColumn else {
       return nil
     }
-    self = visibility == .detailOnly ? .page : .both
+    self = Self.isExactly(visibility, .detailOnly) ? .page : .both
+  }
+
+  // Whether the two are one in all they hold, not only in which columns show, which is all `==` compares: on iOS the
+  // split view's `.automatic` shows the page alone until the system lays the columns out, so it is `== .detailOnly`.
+  // Each is written out with its keys sorted, as two encodings of one value are then the same bytes.
+  private static func isExactly(_ visibility: NavigationSplitViewVisibility, _ other: NavigationSplitViewVisibility)
+    -> Bool
+  {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    do {
+      return try encoder.encode(visibility) == encoder.encode(other)
+    } catch {
+      return visibility == other
+    }
   }
 }
