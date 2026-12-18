@@ -99,6 +99,10 @@ final class PictureView: NSView {
       CATransaction.setDisableActions(true)
       canvas.setAffineTransform(shown)
       CATransaction.commit()
+      // At rest, the part the pictures show stands on whole pixels again.
+      if shown.isIdentity {
+        placeLayer()
+      }
     }
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
@@ -117,9 +121,16 @@ final class PictureView: NSView {
     InputMapping.picture(of: shape, in: bounds)
   }
 
-  // What of the picture can be seen, in the view as laid out.
+  // What of the picture can be seen, in the view as laid out: through a zoom under way, all that shows in the room the
+  // view is scrolled in, past the view's own edge too.
   private var seen: CGRect {
-    area.intersection(visibleRect.applying(shown.inverted()))
+    let room = clip.map { convert($0.bounds, from: $0) } ?? visibleRect
+    return area.intersection(room.applying(shown.inverted()))
+  }
+
+  // The view the picture is scrolled in, whose bounds are what shows.
+  private var clip: NSClipView? {
+    enclosingScrollView?.contentView
   }
 
   // At 100% while controlling, the picture glides with the pointer near the visible part's edge, and the pointer's
@@ -137,6 +148,8 @@ final class PictureView: NSView {
   private var shortcutPress = ShortcutPress()
   // Whether the scroll under way zooms the picture, as it began.
   private var scrollZooms = false
+  // Whether the scroll under way goes to the other Mac, as it began over the picture as it shows.
+  private var scrollGoes = true
   // A press carried out of the picture, and the drag here that may take over from it.
   private lazy var drag = PictureDrag { [weak self] in
     self?.input?.input($0)
@@ -264,7 +277,9 @@ final class PictureView: NSView {
     placeLayer()
   }
 
-  /// Where a part of the display stands in the view, on whole pixels; all of the view for all of it.
+  /// Where a part of the display stands in the view, on whole pixels at rest; all of the view for all of it. While a
+  /// zoom shows the view at another size, the part stands exactly where it is, as whole pixels of the view as laid out
+  /// would be parts of one as it shows, and input maps to the display exactly.
   ///
   /// - Parameter region: The part; nil for all of the display.
   /// - Returns: Its frame, in the view's points from its foot.
@@ -273,10 +288,11 @@ final class PictureView: NSView {
       return bounds
     }
     let whole = scale.pixels(bounds.size)
-    let left = round(CGFloat(Pointer.share(region.x)) * whole.width)
-    let right = round(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
-    let top = round(CGFloat(Pointer.share(region.y)) * whole.height)
-    let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
+    let snap: (CGFloat) -> CGFloat = shown.isIdentity ? { $0.rounded() } : { $0 }
+    let left = snap(CGFloat(Pointer.share(region.x)) * whole.width)
+    let right = snap(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
+    let top = snap(CGFloat(Pointer.share(region.y)) * whole.height)
+    let foot = snap(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
     let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
     return scale.points(pixels)
   }
@@ -298,6 +314,20 @@ final class PictureView: NSView {
     metalLayer.frame = frame(of: placed?.region)
     metalLayer.drawableSize = placed?.pixels ?? pixels
     CATransaction.commit()
+  }
+
+  // While a zoom shows the picture larger than the view as laid out, the picture where it shows past the view's own
+  // edge is the view's too, so a press there lands on it.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard !shown.isIdentity, let clip else {
+      return super.hitTest(point)
+    }
+    let onPicture = convert(point, from: clip)
+      .applying(shown.inverted())
+    guard area.contains(onPicture) else {
+      return super.hitTest(point)
+    }
+    return self
   }
 
   override func updateTrackingAreas() {
@@ -371,8 +401,9 @@ final class PictureView: NSView {
 
   override func mouseDragged(with event: NSEvent) {
     move(event)
+    // How far the press is out of the picture is measured as it shows, whatever the zoom.
     if isTakingInput {
-      drag.moved(event, at: onPicture(event.locationInWindow), picture: seen, in: self)
+      drag.moved(event, at: convert(event.locationInWindow, from: nil), picture: seen.applying(shown), in: self)
     }
   }
 
@@ -444,9 +475,18 @@ final class PictureView: NSView {
   }
 
   private func scrollThere(_ event: NSEvent) {
+    // A gesture beginning, or a step of a mouse's wheel, off the picture as it shows, as a zoom under way leaves room
+    // in the view, scrolls nothing there; one that began on it goes on to its end, wherever the pointer goes.
+    let steps = event.phase.isEmpty && event.momentumPhase.isEmpty
+    if steps || event.phase == .mayBegin || event.phase == .began {
+      scrollGoes = shown.isIdentity || seen.contains(onPicture(event.locationInWindow))
+    }
+    guard scrollGoes else {
+      return
+    }
     // Where the wheel is goes first, as a gesture begins and with each step of a mouse's wheel: the other Mac scrolls
     // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
-    if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
+    if event.phase == .began || steps {
       sendPointer(at: onPicture(event.locationInWindow))
     }
     if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
