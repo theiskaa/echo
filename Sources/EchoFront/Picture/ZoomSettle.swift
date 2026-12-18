@@ -5,13 +5,14 @@ import Foundation
 /// scrolled to, carried from where they are to where they rest on springs with no bounce, so each refresh can show
 /// them as a transform of what is already drawn. The scale moves in log, so halving and doubling take the same time.
 /// Let go, the offset follows the scale about the one point of the picture that shows in the same place at both ends,
-/// which so stays still, and the scale starts at the speed it is handed: toward its rest no faster than a spring with
-/// no bounce takes without passing it, and away from it slowing within a short way before it turns back
-/// (``SpringSpeed``). Sent on from another settle, both go on at the speeds they have, so what shows keeps its speed on
-/// the screen and a turn slows and turns back rather than stopping. The picture never leaves what shows uncovered past
-/// where it starts and rests. Its response goes with how far what shows moves on the screen, so a snap onto a stop is
-/// quicker than a long move, and it rests once what shows is within a fraction of a point of its rest and all but
-/// still, at once where nothing is left to move. Pure.
+/// which so stays still where that point is in sight, any way left past it going on a spring of its own, and the
+/// scale starts at the speed it is handed: toward its rest no faster than a spring with no bounce takes without
+/// passing it, and away from it slowing within a short way before it turns back (``SpringSpeed``). Sent on from
+/// another settle, both go on at the speeds they have, so what shows keeps its speed on the screen and a turn slows
+/// and turns back rather than stopping. The picture, at the size it has as it moves, never leaves what shows
+/// uncovered, nor leaves it where smaller, by more than it does where it starts or rests. Its response goes with how
+/// far what shows moves on the screen, so a snap onto a stop is quicker than a long move, and it rests once what shows
+/// is within a fraction of a point of its rest and all but still, at once where nothing is left to move. Pure.
 package struct ZoomSettle {
   /// The scale it starts at.
   package let fromScale: CGFloat
@@ -100,10 +101,19 @@ package struct ZoomSettle {
       driftLeft = CGPoint(x: fromOffset.x - toOffset.x, y: fromOffset.y - toOffset.y)
       driftSpeed = drift
     case (nil, true):
+      // The point that shows in the same place at both ends, held to one in sight where it rests: scales a hair apart
+      // would put it far off, and the offset would race about it; what that leaves of the way goes on its own.
       let grows = fromScale - toScale
-      carry = CGPoint(x: (fromOffset.x - toOffset.x) / grows, y: (fromOffset.y - toOffset.y) / grows)
+      let still = CGPoint(
+        x: Self.inSight((fromOffset.x - toOffset.x) / grows, at: toScale, toOffset.x, side: room.width),
+        y: Self.inSight((fromOffset.y - toOffset.y) / grows, at: toScale, toOffset.y, side: room.height)
+      )
+      carry = still
       scaleSpeed = SpringSpeed.start(speed, from: logs.from, to: logs.to, response: response, turn: Self.scaleTurn)
-      driftLeft = .zero
+      driftLeft = CGPoint(
+        x: fromOffset.x - toOffset.x - still.x * grows,
+        y: fromOffset.y - toOffset.y - still.y * grows
+      )
       driftSpeed = .zero
     case (nil, false):
       // With no scale to go no point stays still for a scale's speed to move about: the offset moves alone.
@@ -172,21 +182,59 @@ package struct ZoomSettle {
     )
   }
 
-  // The offset held where the picture at `scale` still covers what shows, or stays inside it where smaller, or between
-  // that and where it starts and rests.
+  // The offset held where the picture at `scale` still covers what shows, or stays inside it where smaller, but for
+  // as much as it leaves either side where it starts or rests.
   private func kept(_ offset: CGPoint, at scale: CGFloat) -> CGPoint {
     guard let picture else {
       return offset
     }
-    let past = CGSize(width: picture.width * scale - room.width, height: picture.height * scale - room.height)
     return CGPoint(
-      x: Self.kept(offset.x, past: past.width, ends: fromOffset.x, toOffset.x),
-      y: Self.kept(offset.y, past: past.height, ends: fromOffset.y, toOffset.y)
+      x: Self.kept(
+        offset.x,
+        side: picture.width,
+        room: room.width,
+        at: scale,
+        ends: (fromScale, fromOffset.x),
+        (toScale, toOffset.x)
+      ),
+      y: Self.kept(
+        offset.y,
+        side: picture.height,
+        room: room.height,
+        at: scale,
+        ends: (fromScale, fromOffset.y),
+        (toScale, toOffset.y)
+      )
     )
   }
 
-  private static func kept(_ offset: CGFloat, past: CGFloat, ends from: CGFloat, _ to: CGFloat) -> CGFloat {
-    min(max(offset, min(past, .zero, from, to)), max(past, .zero, from, to))
+  // Along one side: between none and how far the picture reaches past what shows, at each scale, widened by how far
+  // past that each end stands.
+  private static func kept(
+    _ offset: CGFloat,
+    side: CGFloat,
+    room: CGFloat,
+    at scale: CGFloat,
+    ends from: (scale: CGFloat, offset: CGFloat),
+    _ to: (scale: CGFloat, offset: CGFloat)
+  ) -> CGFloat {
+    func band(_ scale: CGFloat) -> (low: CGFloat, high: CGFloat) {
+      let past = side * scale - room
+      return (min(past, .zero), max(past, .zero))
+    }
+    let (fromBand, toBand, band) = (band(from.scale), band(to.scale), band(scale))
+    let below = min(from.offset - fromBand.low, to.offset - toBand.low, .zero)
+    let above = max(from.offset - fromBand.high, to.offset - toBand.high, .zero)
+    return min(max(offset, band.low + below), band.high + above)
+  }
+
+  // The point of the picture that shows in the same place at both ends, `still`, in its own points, held to one that
+  // shows in what shows at `scale` scrolled to `offset`, along a side `side` long.
+  private static func inSight(_ still: CGFloat, at scale: CGFloat, _ offset: CGFloat, side: CGFloat) -> CGFloat {
+    guard scale > 0, still.isFinite else {
+      return scale > 0 ? offset / scale : .zero
+    }
+    return min(max(still, offset / scale), (offset + side) / scale)
   }
 
   // The scale in log, held above none.

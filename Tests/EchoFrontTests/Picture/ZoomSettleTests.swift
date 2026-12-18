@@ -7,6 +7,41 @@ struct ZoomSettleTests {
   // What shows of the picture, in points.
   private let room = CGSize(width: 800, height: 600)
 
+  @Test("a settle sent on while the picture shrinks never shows past its far edge, at the size it has then")
+  func sentOnKeepsCovering() {
+    let motion = ZoomSettle(
+      fromScale: 1,
+      toScale: 0.5,
+      fromOffset: CGPoint(x: 800, y: 0),
+      toOffset: .zero,
+      speed: 0,
+      drift: .zero,
+      room: room,
+      picture: CGSize(width: 1600, height: 1200),
+      response: 0.34
+    )
+    for frame in 0...120 {
+      let step = motion.step(at: CGFloat(frame) / 120)
+      #expect(step.offset.x <= 1600 * step.scale - room.width + 0.001)
+    }
+  }
+
+  @Test("a settle between scales a hair apart moves the offset on its own spring, not at the speed of a homothety")
+  func nearScalesStayCalm() {
+    let motion = ZoomSettle(
+      fromScale: 0.5005,
+      toScale: 0.5,
+      fromOffset: CGPoint(x: 0, y: -150),
+      toOffset: CGPoint(x: 0, y: -250),
+      speed: 0.5,
+      room: room,
+      response: 0.34
+    )
+    #expect(abs(motion.drift(at: 0).y) < 2000)
+    let first = motion.step(at: 1.0 / 120)
+    #expect(abs(first.offset.y + 150) < 20)
+  }
+
   private func spring(speed: CGFloat = 0) -> ZoomSettle {
     ZoomSettle(
       fromScale: 2,
