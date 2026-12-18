@@ -386,10 +386,15 @@ public enum FileSending {
       }
       let end = await end(of: &group, lingering: parts.lingering)
       hear.finish()
-      guard end == .unanswered, let late = word.withLock({ $0 }) else {
+      // Sent whole, the receiver's word says what became of it; cut before, only a failure it already said does.
+      switch (end, word.withLock { $0 }) {
+      case (.unanswered, let late?):
+        return late
+      case (.cut, .failed(let failure)?):
+        return .failed(failure)
+      default:
         return end
       }
-      return late
     }
   }
 

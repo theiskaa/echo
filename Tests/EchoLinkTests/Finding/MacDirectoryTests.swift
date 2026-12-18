@@ -318,4 +318,23 @@ struct MacDirectoryTests {
     #expect(directory.listed.map(\.address) == ["100.101.102.103"])
     #expect(directory.listed.first?.sharing == true)
   }
+
+  @Test("opening an address written another way than where a Mac was paired expects that Mac's key")
+  func openingWrittenOtherwise() {
+    let paired = Self.opened("Studio", at: "fd7a:115c:a1e0::4")
+    let directory = Self.directory(paired: [paired])
+    #expect(directory.opening("fd7a:115c:a1e0:0:0:0:0:4") == ("Studio", Self.key))
+  }
+
+  @Test("a paired Mac that answers with its key only at its route is online, whatever a stale list says")
+  func onlineAtRoute() throws {
+    let directory = Self.directory(
+      paired: [try Self.routed("studio", at: "studio.local")],
+      tailnet: [FoundMac(name: "studio", address: "studio.tail1234.ts.net", online: false)],
+      answers: ["studio.local": nil, "100.101.102.103": Self.key]
+    )
+    let listed = try #require(directory.listed.first)
+    #expect(listed.address == "100.101.102.103")
+    #expect(listed.online == true)
+  }
 }

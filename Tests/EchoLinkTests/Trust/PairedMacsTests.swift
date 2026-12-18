@@ -210,4 +210,15 @@ struct PairedMacsTests {
     #expect(list.macs.first { $0.key == first }?.mayConnectHere == true)
     #expect(list.macs.first { $0.key == second }?.address == "work.local")
   }
+
+  @Test("an address belongs to one Mac however it is written: an IPv6 address written whole is the one written short")
+  func oneMacPerAddressWritten() {
+    let first = KeyHash(bytes: Data(repeating: 7, count: 32))
+    let second = KeyHash(bytes: Data(repeating: 8, count: 32))
+    var list = PairedMacs([
+      PairedMac(name: "old", address: "fd7a:115c:a1e0::4", key: first, mayConnectHere: false)
+    ])
+    list.remember(PairedMac(name: "new", address: "fd7a:115c:a1e0:0:0:0:0:4", key: second, mayConnectHere: false))
+    #expect(list.macs.map(\.key) == [second])
+  }
 }

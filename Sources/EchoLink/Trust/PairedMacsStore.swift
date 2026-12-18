@@ -118,14 +118,14 @@ public actor PairedMacsStore {
     return list.other(at: invite)
   }
 
-  /// The key paired last at exactly this address, if any.
+  /// The key paired last at this address, however it is written, if any.
   ///
   /// - Parameter address: The host name or address a viewer dialled.
   /// - Returns: The key, or nil.
   public func key(at address: String) async -> KeyHash? {
     await refresh()
     return list.macs
-      .last { $0.address == address }?
+      .last { $0.address.map { TailnetRoute.isSame($0, address) } == true }?
       .key
   }
 

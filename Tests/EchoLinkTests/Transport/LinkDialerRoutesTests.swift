@@ -194,4 +194,45 @@ struct LinkDialerRoutesTests {
     #expect(throws: LinkError.closed) { try outcome.get() }
     #expect(stopped.all.sorted() == ["100.101.102.103", "work.local"])
   }
+
+  @Test("a race cancelled after an address answered with another key ends closed")
+  func cancelledAfterOtherKey() async {
+    let clock = ManualClock()
+    let started = Told<String>()
+    let racing = race(on: clock) { address, limit async throws(LinkError) in
+      started.record(address)
+      guard address == "work.local" else {
+        return try await Self.hanging(address, limit)
+      }
+      throw .otherKey("work")
+    }
+    await clock.until(asleep: .milliseconds(250), .seconds(1))
+    clock.advance(by: .milliseconds(250))
+    await started.until { started.all.count == 2 }
+    racing.cancel()
+    let outcome = await racing.value
+    #expect(throws: LinkError.closed) { try outcome.get() }
+  }
+
+  @Test("a link made after the race was cancelled is closed, and the race ends closed")
+  func cancelledThenConnected() async {
+    let lost = Recorder<String>()
+    let started = Told<String>()
+    let racing = race(
+      ["work.local"],
+      on: ManualClock(),
+      lost: { lost.record($0) },
+      dial: { address, _ async throws(LinkError) in
+        started.record(address)
+        // Finishes its handshake however it is told to stop, as a dial cancelled too late does.
+        try? await ManualClock.never(.seconds(60))
+        return address
+      }
+    )
+    await started.until { started.all == ["work.local"] }
+    racing.cancel()
+    let outcome = await racing.value
+    #expect(throws: LinkError.closed) { try outcome.get() }
+    #expect(lost.all == ["work.local"])
+  }
 }

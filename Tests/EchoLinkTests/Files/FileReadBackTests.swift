@@ -10,9 +10,9 @@ import Testing
 // sender's word and to another transfer waiting, however long it would take.
 struct FileReadBackTests {
   // What a first stream left of a file of nine bytes: four of them.
-  private static func partial() async throws -> PartialArrival {
+  private static func partial(_ purpose: FilePurpose = .dropped) async throws -> PartialArrival {
     let target = FileTree()
-    let offer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: "a"))
+    let offer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 9, name: "a"))
     let place = try #require(WirePath(["a"]))
     let entry = try #require(FileEntry(path: place, changed: 0, item: .file(size: 9, runs: false)))
     let (first, cut, _) = SideStream<FileMessage>.memoryPair()
@@ -72,5 +72,32 @@ struct FileReadBackTests {
       return
     }
     #expect(kept.held == (0, 4))
+  }
+
+  @Test(
+    "a resume the person cancels as it reads back stops at once, and tells the sender it was cancelled",
+    .timeLimit(.minutes(1))
+  )
+  func personCancelsWhileReadingBack() async throws {
+    let partial = Self.endless(try await Self.partial())
+    let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
+    let arrival = await FileReceiving.resume(partial, on: host, cancelling: { cancel in cancel() })
+    await host.end()
+    #expect(arrival == .failed(.cancelled))
+    #expect(try await viewer.next() == .failed(.cancelled))
+  }
+
+  @Test(
+    "a resume the sender refuses as it reads back, as one that no longer has it, stops at once and is refused",
+    .timeLimit(.minutes(1))
+  )
+  func refusedWhileReadingBack() async throws {
+    let partial = Self.endless(try await Self.partial(.pastedFiles))
+    let (shared, viewer, _) = SideStream<FileMessage>.memoryPair()
+    try await shared.send(.refuse(.gone))
+    try await shared.finish()
+    let arrival = await FileReceiving.resume(partial, on: viewer)
+    await viewer.end()
+    #expect(arrival == .refused(.gone))
   }
 }
