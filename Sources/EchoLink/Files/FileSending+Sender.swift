@@ -58,12 +58,10 @@ extension FileSending {
       }
       do {
         try await stream.send(.done)
-      } catch {
-        return .cut
-      }
-      do {
         try await stream.finish()
       } catch {
+        // A sender the session's end cancels is told its send failed while the send goes on (``ShieldedSend``): done
+        // may have gone, and the files been placed.
         return .unanswered
       }
       return await last()

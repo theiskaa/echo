@@ -11,8 +11,8 @@ public enum FileEnd: Sendable, Equatable {
   /// The stream ended after the other Mac took it and before its last word, as when the link drops: it may be taken
   /// up again where it stopped.
   case cut
-  /// Everything went, and the word that it was whole, but the other Mac never said what became of it before the stream
-  /// ended or it was quiet too long: it may have landed. Taken up again, it is told where it stands.
+  /// Everything went, and the word that it was whole went or may have, but the other Mac never said what became of it
+  /// before the stream ended or it was quiet too long: it may have landed. Taken up again, it is told where it stands.
   case unanswered
   /// The connection, or the stream, ended before the other Mac took it.
   case dropped
