@@ -6,8 +6,9 @@ import EchoWire
 extension PicturePane {
   /// A zoom let go, or asked for, comes to rest at `target` about its anchor, or with `middle` in the middle of what
   /// shows: the other Mac is asked at once for what will show there, and the picture settles there on a spring with no
-  /// bounce, from where it shows at `speed`, and for a settle sent on at `drift`. With Reduce Motion it is there at once, and where nothing is left that
-  /// shows, it rests at once. One `chosen` through Fit or 100%, or a zoom to type, comes to rest as no new choice.
+  /// bounce, from where it shows at `speed`, and for a settle sent on at `drift`. With Reduce Motion it is there at
+  /// once, and where nothing is left that shows, it rests at once. One `chosen` through Fit or 100%, or a zoom to type,
+  /// comes to rest as no new choice.
   ///
   /// A zoom out past the picture showing, with no picture of the whole display under it, goes at once as far as that
   /// picture covers, so the edges it opens never show empty, and on from there once a picture of the part it asked for
