@@ -136,6 +136,22 @@ struct PictureStreamTests {
     await picture.finish()
   }
 
+  @Test("a finished picture whose start never answered is let go, though the start and its stop are still out")
+  func unansweredStartLetsGo() async throws {
+    var picture: Picture? = streams.picture(hiding: hidden)
+    weak let watched = picture
+    streams.hold(.start)
+    let starting = Task { [picture] in try await picture?.start(for: viewport) }
+    let (start, deadline) = await streams.held(.start, until: Picture.startLasts)
+    deadline?.open()
+    _ = try? await starting.value
+    await picture?.finish()
+    picture = nil
+    #expect(watched == nil)
+    start?.open()
+    #expect(await streams.stopped() == 1)
+  }
+
   @Test("a stop that never answers holds up the picture's end only until its time is up")
   func stopUnanswered() async throws {
     let picture = streams.picture(hiding: hidden)

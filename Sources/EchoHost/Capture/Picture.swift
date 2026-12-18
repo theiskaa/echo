@@ -332,18 +332,26 @@ actor Picture {
         }
         starting = (id, answer)
         unanswered.insert(id)
+        // Unsafe: the stream's start is called once, here, and nothing else of the stream is used while it runs but its
+        // stop, which ScreenCaptureKit takes from any thread; it runs off the picture's queue only as far as its call.
+        nonisolated(unsafe) let start = stream.start
         // Unstructured: ScreenCaptureKit's start can't be cancelled, and nothing waits on it once the stream runs or
-        // the start is given up.
-        Task {
-          let ran = await Result { () async throws(HostError) in try await stream.start() }
-          self.unanswered.remove(id)
-          self.began(id, ran)
+        // the start is given up. It holds the picture only weakly, so one that never answers never keeps it.
+        Task { [weak self] in
+          let ran = await Result { () async throws(HostError) in try await unsafe start() }
+          await self?.answered(id, ran)
         }
       }
     } onCancel: {
       // Unstructured: a hop to this actor from the cancellation, which can't wait.
       Task { await self.began(id, .failure(.captureFailed)) }
     }
+  }
+
+  // A stream's start answered: its stop needn't wait for it any more, and the wait for it ends, if it still waits.
+  private func answered(_ id: UInt64, _ ran: Result<Void, HostError>) {
+    unanswered.remove(id)
+    began(id, ran)
   }
 
   /// The wait for a stream's start ends, if it still waits.
@@ -368,8 +376,11 @@ actor Picture {
       return
     }
     guard !unanswered.contains(id) else {
-      // Unstructured: the stop runs to its end on its own.
-      Task { await self.stop(running) }
+      // Unsafe: the stream is let go, so nothing but this stop calls it from now; ScreenCaptureKit takes a stop from
+      // any thread.
+      nonisolated(unsafe) let stop = running.stream.stop
+      // Unstructured: the stop runs to its end on its own, holding only the stream, never the picture.
+      Task { await unsafe stop() }
       return
     }
     guard await answered({ await running.stream.stop() }) != nil else {
