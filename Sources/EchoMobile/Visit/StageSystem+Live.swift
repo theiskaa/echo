@@ -2,14 +2,12 @@
   import UIKit
 
   extension StageSystem {
-    // What the time taken is for, as the system's logs name it.
-    private static let closing = "Close the visit's link"
-
-    /// The app's own: its idle timer, and the time iOS gives an app going to the background.
-    static let live = StageSystem(
-      keepsScreenLit: { UIApplication.shared.isIdleTimerDisabled = $0 },
-      beginTime: { BackgroundTime.begin(named: closing, ranOut: $0) },
-      endTime: { BackgroundTime.end($0) }
-    )
+    /// The app's own: its idle timer, and the time iOS gives an app going to the background, held by `time`.
+    ///
+    /// - Parameter time: The app's background time, which the clipboard reads too.
+    /// - Returns: The system.
+    static func live(time: BackgroundTime) -> StageSystem {
+      StageSystem(keepsScreenLit: { UIApplication.shared.isIdleTimerDisabled = $0 }, time: time)
+    }
   }
 #endif

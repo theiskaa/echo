@@ -14,12 +14,18 @@
     ///
     /// - Parameters:
     ///   - speakers: The audio session the app's speakers share, made once for the app's life.
+    ///   - time: The time iOS gives the app in the background, which the system holds and the clipboard reads, made
+    ///     once for the app's life.
     ///   - version: The app's version and build, as its configuration read them.
     /// - Returns: The seams.
-    static func live(speakers: SpeakerSession, version: (number: String, build: String)) -> MobileSeams {
+    static func live(
+      speakers: SpeakerSession,
+      time: BackgroundTime,
+      version: (number: String, build: String)
+    ) -> MobileSeams {
       MobileSeams(
-        system: .live,
-        pasteboard: .live,
+        system: .live(time: time),
+        pasteboard: .live(time: time),
         arrivals: .live,
         copies: LaunchFolder.swept(),
         clock: ContinuousClock(),

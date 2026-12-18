@@ -9,7 +9,7 @@ import Foundation
 /// device plays haptics and what plays them, how Echo's page in the system's Settings opens, whether a hardware
 /// keyboard is attached, the camera that scans a Mac's code, the app's version, whether the device's path goes through
 /// a tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
-/// (``live(speakers:version:)``); tests pass their own.
+/// (``live(speakers:time:version:)``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
