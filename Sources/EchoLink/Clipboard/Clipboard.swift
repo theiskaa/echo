@@ -64,6 +64,13 @@
       seen = skipsCurrent ? pasteboard.changeCount : nil
     }
 
+    /// Takes what is on the clipboard now as looked at, as at the start on the shared Mac: it never goes.
+    public func skipCurrent() {
+      seen = pasteboard.changeCount
+      looked = nil
+      refused = nil
+    }
+
     /// Puts text the other Mac sent on the clipboard.
     ///
     /// - Parameters:

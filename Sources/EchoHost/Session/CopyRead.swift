@@ -8,7 +8,9 @@ struct CopyRead: Equatable, Sendable {
   /// How many let goes the viewer had sent in the session as it was asked, which the answer that nothing was copied
   /// says, so the viewer takes it only for its newest let go.
   var letGoes: UInt32 = 0
-  /// How many times posting had seen the screen lock as the copy was looked at, read only while it stays unlocked
-  /// since, as the gate hears of a lock after posting does.
+  /// How many times posting had seen the screen lock as the read was asked, read only while it stays unlocked since,
+  /// as the gate hears of a lock after posting does.
   var locks = 0
+  /// Whether posting saw the screen locked as the read was asked: then nothing is read, whatever came since.
+  var locked = false
 }

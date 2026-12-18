@@ -28,6 +28,8 @@ final class FakeHands: Sendable {
   let reads = Mutex<(count: @Sendable () async -> Int, copied: @Sendable () async -> ClipboardCopy?)?>(nil)
   /// Whether a look at the clipboard waits for ``letRead()``, as a read macOS is slow to give, and the looks waiting.
   let readsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  /// Runs as what is on the clipboard now is taken as seen, once `copies` is emptied.
+  let skipping = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times files or a picture were handed back to go again.
   let handedBack = Mutex(0)
   /// The files each posted drop carried, in turn.
@@ -223,6 +225,10 @@ final class FakeHands: Sendable {
           return self.clipboardCount.withLock { $0 }
         }
         return await reads.count()
+      },
+      skipCopies: {
+        self.copies.withLock { $0 = [] }
+        self.skipping.withLock { $0 }?()
       },
       paste: { pasted, goes in
         self.pasteTurns.withLock { $0 += 1 }

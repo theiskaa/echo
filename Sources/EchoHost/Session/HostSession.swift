@@ -184,12 +184,14 @@ struct HostSession: Sendable {
   }
 
   // The end from here, and the gate opening once the session this one replaced has let go: never for a wait cut
-  // short as the session is cancelled, as the one before may still hold a key.
+  // short as the session is cancelled, as the one before may still hold a key. What that session pasted here up to
+  // then is taken as looked at first, so none of it goes to this viewer.
   private func addEnding(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await end(wires) }
     if let after = ties.after {
       group.addTask {
         await after()
+        await posting.skipCopies()
         guard !Task.isCancelled else {
           return
         }

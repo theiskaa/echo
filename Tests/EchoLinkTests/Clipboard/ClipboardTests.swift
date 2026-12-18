@@ -35,6 +35,16 @@ final class ClipboardTests {
     #expect(clipboard.copied(asking: false) == nil)
   }
 
+  @Test("what was on the clipboard as it was taken as looked at is never sent; a later copy is")
+  func skipCurrent() throws {
+    let clipboard = clipboard()
+    copy("pasted by the viewer before")
+    clipboard.skipCurrent()
+    #expect(clipboard.copied(asking: false) == nil)
+    copy("after")
+    #expect(clipboard.copied(asking: false) == .text(try #require(ClipboardText("after"))))
+  }
+
   @Test("text the other Mac sent isn't sent back")
   func noEcho() throws {
     let clipboard = clipboard()

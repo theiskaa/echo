@@ -57,9 +57,10 @@ extension HostSession {
       if !lock.locked, wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
         wires.look.yield((found, stops, lock.locks))
       }
-      // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
+      // With the gate's stops and posting's lock as it was posted, so a lock and an unlock before its task reaches it
+      // still stop it.
       if case .letGo = message {
-        wires.copy.yield(CopyRead(stops: stops, letGoes: letGoes))
+        wires.copy.yield(CopyRead(stops: stops, letGoes: letGoes, locks: lock.locks, locked: lock.locked))
       } else if !lock.locked, watchesCopies, wires.gate.viewerHeld() {
         wires.holding.yield()
       }
