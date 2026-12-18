@@ -1,4 +1,6 @@
 import CoreGraphics
+import EchoFront
+import Foundation
 import Testing
 
 @testable import EchoApp
@@ -27,5 +29,23 @@ struct PinchReadingTests {
     #expect(reading.speed(liftedAt: 0.5) == 0)
     reading.step(0.1, at: 1)
     #expect(reading.speed(liftedAt: 1.01) == 0)
+  }
+
+  @Test(
+    "a steady pinch lets go at its own speed, and lands on the same zoom, whether the trackpad sent three steps or six"
+  )
+  func speedOverTime() {
+    // 50 ms closing at 4.2 in log zoom a second, let go at 150% where Fit is 50%.
+    let landings = [3, 6].map { count in
+      var reading = PinchReading(at: 0)
+      let gap = 0.05 / Double(count)
+      for step in 1...count {
+        reading.step(exp(-4.2 * gap) - 1, at: gap * Double(step))
+      }
+      let speed = reading.speed(liftedAt: 0.05)
+      #expect(abs(speed + 4.2) < 0.0001)
+      return PictureZoom.landing(1.5, speed: speed, fit: 0.5, restsBetween: true)
+    }
+    #expect(landings[0] == landings[1])
   }
 }
