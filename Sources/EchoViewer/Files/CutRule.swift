@@ -63,4 +63,18 @@ enum CutRule {
       return .end(end)
     }
   }
+
+  /// Whether the other Mac may have placed a transfer once a stream of it ended: all of it went, the word that it was
+  /// whole too or maybe, and no word of how it ended came; or it may have before, and this stream didn't show it
+  /// hadn't. A resume cut short shows it hadn't: it goes on only once the other Mac answers that it holds the files
+  /// unplaced, and the word that they were whole never went after.
+  ///
+  /// - Parameters:
+  ///   - end: How the stream ended.
+  ///   - resuming: Whether the stream took the transfer up.
+  ///   - before: Whether it may have placed it before this stream.
+  /// - Returns: Whether it may have.
+  static func mayHaveLanded(after end: FileEnd, resuming: Bool, before: Bool) -> Bool {
+    end == .unanswered || before && !(resuming && end == .cut)
+  }
 }
