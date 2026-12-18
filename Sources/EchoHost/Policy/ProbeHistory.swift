@@ -59,7 +59,8 @@ struct ProbeHistory {
       let sorted =
         samples.map { Int64(bitPattern: $0 &- first) }
         .sorted()
-      return UInt64(sorted[rank] - sorted[0])
+      // As bit patterns, so differences further apart than half the range never trap: the higher is never below.
+      return UInt64(bitPattern: sorted[rank]) &- UInt64(bitPattern: sorted[0])
     }
   }
 }
