@@ -90,7 +90,23 @@ extension PicturePane {
     return tell(viewport)
   }
 
-  /// Tells the other Mac `viewport`, if it is to be told now.
+  /// How many of this Mac's pixels across a part of the display spans at the zoom the view rests at, or a settle under
+  /// way comes to rest at, so a new generation's pictures are judged where they will show (``StillSwap``).
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  /// - Returns: The pixels.
+  func restingSpans(_ region: Region?) -> CGFloat {
+    guard let fit = fitValue else {
+      return .zero
+    }
+    var zoom = zooms.laidOut ?? fit
+    if case .settling = zooms.phase {
+      zoom = zooms.settlesTo.value(fit: fit)
+    }
+    return PictureParts.share(region).width * picture.shape.width * zoom
+  }
+
+    /// Tells the other Mac `viewport`, if it is to be told now.
   ///
   /// - Parameter viewport: The viewport.
   /// - Returns: Whether it was told now: not while held, nor when it is the one told last.

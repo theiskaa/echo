@@ -52,39 +52,39 @@ struct PictureKeepingTests {
   @Test("the generation awaited tells its first frame, then the one that takes the still's place ends the wait")
   func awaited() {
     var keeping = PictureKeeping()
-    keeping.await(2, overSharp: true, stale: nil)
+    keeping.await(2, bar: StillSwap.detailed, stale: nil)
     #expect(keeping.awaitsFirst(of: 2))
     let first = keeping.drew(coarse(2, 1))
     #expect(first == .first)
     #expect(!keeping.awaitsFirst(of: 2))
     let again = keeping.drew(coarse(2, 1))
     #expect(again == .nothing)
-    let fine = keeping.drew(PictureTag(generation: 2, frame: 2, qp: 20))
-    #expect(fine == .drawn)
+    let fine = keeping.drew(PictureTag(generation: 2, frame: 2, qp: 20, isSharpening: true))
+    #expect(fine == .drawn(fades: true))
     #expect(keeping.awaited == nil)
   }
 
   @Test("frames of the generation awaited from before the display's size changed don't count")
   func stale() {
     var keeping = PictureKeeping()
-    keeping.await(3, overSharp: false, stale: 4)
+    keeping.await(3, bar: nil, stale: 4)
     let old = keeping.drew(coarse(3, 4))
     #expect(old == nil)
     #expect(keeping.lastFrame(of: 3) == 4)
     let new = keeping.drew(coarse(3, 5))
-    #expect(new == .drawn)
+    #expect(new == .drawn(fades: true))
     #expect(keeping.lastFrame(of: 3) == 5)
   }
 
   @Test("enough ends the wait at once where a frame came, else lets the next frame end it")
   func enough() {
     var keeping = PictureKeeping()
-    keeping.await(1, overSharp: true, stale: nil)
+    keeping.await(1, bar: StillSwap.detailed, stale: nil)
     let early = keeping.enough(1)
     #expect(!early)
     let coarseFirst = keeping.drew(coarse(1, 1))
-    #expect(coarseFirst == .drawn)
-    keeping.await(2, overSharp: true, stale: nil)
+    #expect(coarseFirst == .drawn(fades: true))
+    keeping.await(2, bar: StillSwap.detailed, stale: nil)
     let first = keeping.drew(coarse(2, 1))
     #expect(first == .first)
     let other = keeping.enough(3)
@@ -98,7 +98,7 @@ struct PictureKeepingTests {
   func forget() {
     var keeping = PictureKeeping()
     _ = keeping.drew(coarse(1, 7))
-    keeping.await(2, overSharp: false, stale: nil)
+    keeping.await(2, bar: nil, stale: nil)
     keeping.forget()
     #expect(keeping.tag == nil)
     #expect(keeping.awaited == nil)
@@ -109,5 +109,18 @@ struct PictureKeepingTests {
     let fresh = keeping.drew(coarse(1, 6))
     #expect(fresh == .nothing)
     #expect(keeping.count == 2)
+  }
+
+  @Test("a picture of the generation awaited that may not show yet is kept but shows no still, until the wait ends")
+  func hiddenUntilShown() {
+    var keeping = PictureKeeping()
+    _ = keeping.drew(PictureTag(generation: 1, frame: 1, qp: 18))
+    #expect(keeping.shows)
+    keeping.await(2, bar: StillSwap.detailed, stale: nil)
+    _ = keeping.drew(coarse(2, 1))
+    #expect(keeping.tag == coarse(2, 1))
+    #expect(!keeping.shows)
+    _ = keeping.enough(2)
+    #expect(keeping.shows)
   }
 }

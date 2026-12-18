@@ -81,13 +81,9 @@ struct RegionReplayTests {
       let back = ShownPart.offset(middle: part.middle, room: room, picture: picture)
       taken += [back.x, back.y].map(rounded)
     }
-    for (pixels, screen) in [(CGFloat(1_000), CGFloat(1_000)), (900, 1_000), (2_000, 1_000), (980, 1_000)] {
-      taken.append(StillSwap.isSharp(still: pixels, spans: screen) ? 1 : 0)
-    }
     #expect(
       taken == [
         0.2, 0.214, 0.0, 0.0, 0.5, 0.429, 600.0, 300.0, 0.8, 0.786, 1200.0, 800.0, 0.19, 0.207, -20.0, -10.0,
-        1.0, 1.0, 1.0, 1.0,
       ]
     )
   }

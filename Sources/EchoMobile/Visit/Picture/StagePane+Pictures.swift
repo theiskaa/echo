@@ -9,10 +9,11 @@ import QuartzCore
 extension StagePane {
   /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
   /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
-  /// take its place, a still of the last picture before stands where that showed, over the last picture of the whole
-  /// display, and the layer waits behind them, so it never shows the picture before at the new place: its first
-  /// picture takes the place of a still magnified past its pixels, and one as fine as a sharp one, or one that changes
-  /// what shows, that of a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). Each frame
+  /// take its place, a still of the last picture shown before stands where that showed, over the last picture of the
+  /// whole display, and the layer waits behind them, so it never shows the picture before at the new place: a picture
+  /// as fine as what stands, judged at the zoom the view rests at, or one that changes what shows, takes its place, for
+  /// at most ``Motion/sharpenWait`` after the first (``StillSwap``); what stood for a picture that never showed stays.
+  /// Each frame
   /// counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
   /// shown isn't placed, and what lands at a place waits from then, nor one whose display or visit changed while the
@@ -56,9 +57,8 @@ extension StagePane {
       parts.part(of: still.generation, session: still.session, display: started.display)
     }
     let still = part == nil ? nil : fetched
-    stills.stand(still?.image, region: part?.region, over: metalLayer)
+    stills.stand(still?.image, region: part?.region, qp: still?.qp ?? .zero, over: metalLayer)
     stage.placed()
-    let spans = stage.spans(part?.region)
     parts.started(started, session: drawn.session)
     region = started.region
     let size = CGSize(width: Int(started.width), height: Int(started.height))
@@ -68,38 +68,38 @@ extension StagePane {
       metalLayer.drawableSize = size
     }
     let generation = started.generation
-    let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
+    let standing = stills.cover.standing(over: started.region, pixels: { CGFloat($0.width) }, spans: stage.spans)
+    let detail = CGFloat(started.width) / max(1, stage.spans(started.region))
     placings &+= 1
-    awaitPictures(of: generation, overSharp: overSharp)
+    awaitPictures(of: generation, bar: StillSwap.bar(over: standing, detail: detail))
     stage.placed()
     return true
   }
 
-  /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back
-  /// as one may, at most ``Motion/sharpenWait`` after the first, and what lands at a place goes to the Mac again only
-  /// then, as the person sees where it lands; the Mac is asked for the picture again while the first doesn't come. It
-  /// acts only until another generation is placed, or the display or the visit changes.
+  /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back,
+  /// fading in or at once, as one may, at most ``Motion/sharpenWait`` after the first, and what lands at a place goes
+  /// to the Mac again only then, as the person sees where it lands; the Mac is asked for the picture again while the
+  /// first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
   ///
   /// - Parameters:
   ///   - generation: The generation.
-  ///   - overSharp: Whether the still that stands is about as sharp as the screen, so the first picture may wait for
-  ///     sharper ones.
+  ///   - bar: The coarsest encoding that may take the still's place (``StillSwap/bar(over:detail:)``); nil for any.
   ///   - stale: A frame of it drawn before, which doesn't count when drawn again, nor does any before it; nil for
   ///     none.
-  func awaitPictures(of generation: UInt32, overSharp: Bool = false, after stale: UInt32? = nil) {
+  func awaitPictures(of generation: UInt32, bar: UInt8? = nil, after stale: UInt32? = nil) {
     let placed = placings
     swapTimer?.cancel()
-    drawn.await(generation, overSharp: overSharp, stale: stale) { [weak self] in
+    drawn.await(generation, bar: bar, stale: stale) { [weak self] in
       guard let self, placings == placed else {
         return
       }
       waitForSharpening(generation, placed: placed)
-    } drawn: { [weak self] in
+    } drawn: { [weak self] fades in
       guard let self, placings == placed else {
         return
       }
       swapTimer?.cancel()
-      stills.firstDrawn(in: metalLayer)
+      stills.firstDrawn(in: metalLayer, fades: fades)
       input.fence.displayShown()
     }
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)

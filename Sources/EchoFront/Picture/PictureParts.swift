@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoWire
 
 /// The parts of the display the last few generations of the picture showed, each with the session that started it: a
@@ -55,6 +56,21 @@ package struct PictureParts: Sendable {
   /// - Returns: The part.
   package func part(of generation: UInt32, session: Int, display: UInt32) -> Part? {
     all.last { $0.generation == generation && $0.session == session && $0.display == display }
+  }
+
+  /// A part of the display as the wire carries it, as shares of it.
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  /// - Returns: The part.
+  package static func share(_ region: Region?) -> CGRect {
+    region.map { region in
+      CGRect(
+        x: Pointer.share(region.x),
+        y: Pointer.share(region.y),
+        width: Pointer.share(region.width),
+        height: Pointer.share(region.height)
+      )
+    } ?? CGRect(x: 0, y: 0, width: 1, height: 1)
   }
 
   /// Forgets every generation, as another display shows or the visit ends.

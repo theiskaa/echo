@@ -55,6 +55,17 @@ extension PicturePaneZoomTests {
     #expect(abs(CGFloat(asked.width) - full) <= 2)
   }
 
+  @Test("a picture that comes as a settle moves is judged at the zoom it rests at, as on an iPad or iPhone")
+  func judgedWhereItRests() throws {
+    let pane = pane(reduceMotion: false)
+    defer { pane.end() }
+    pane.zoom(to: .zoomed(0.9), about: nil)
+    pane.stepSettle(at: 0.05, after: 0.04)
+    let between = try #require(pane.zooms.laidOut)
+    #expect(between < 0.9)
+    #expect(abs(pane.restingSpans(nil) - CGFloat(display.pixelWidth) * 0.9) < 0.5)
+  }
+
   @Test("100% chosen while a spring away from it shows another zoom lays 100% out again and asks for its pixels")
   func actualAfterInterruptedSpring() throws {
     let pane = pane(reduceMotion: false)

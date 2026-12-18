@@ -223,6 +223,9 @@ final class PicturePane: NSView {
     placing.revealed = { [weak self] generation, region in
       self?.revealed(generation, showing: region)
     }
+    placing.spans = { [weak self] region in
+      self?.restingSpans(region) ?? .zero
+    }
     picture.onPalette = { [weak self] in
       self?.openPalette()
     }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoWire
 
 /// What covers the stage's picture while it changes generation and while it shows only a part of the display: the
@@ -26,6 +27,8 @@ package struct StillCover<Still> {
   package private(set) var before: (still: Still, region: Region)?
   /// The last picture of the whole display.
   package private(set) var whole: Still?
+  // How finely the pictures the still before and the whole picture are of were encoded.
+  private var qp: (before: UInt8, whole: UInt8) = (.zero, .zero)
   /// The part the pictures drawn now show, as last placed; nil for all of it.
   package private(set) var region: Region?
   /// How much the layer shows.
@@ -49,9 +52,11 @@ package struct StillCover<Still> {
   /// as the whole picture, and the layer hides behind the stills until the new generation's first picture is drawn.
   ///
   /// - Parameters:
-  ///   - still: The still of the picture before; nil where none could be made, which leaves the stills as they are.
+  ///   - still: The still of the picture before; nil where none could be made, or the picture never showed, which
+  ///     leaves the stills as they are.
   ///   - region: The part of the display it shows; nil for all of it.
-  package mutating func stand(_ still: Still?, region: Region?) {
+  ///   - qp: How finely the picture it is of was encoded.
+  package mutating func stand(_ still: Still?, region: Region?, qp: UInt8 = .zero) {
     stood &+= 1
     live = .hidden
     guard let still else {
@@ -59,10 +64,39 @@ package struct StillCover<Still> {
     }
     if let region {
       before = (still, region)
+      self.qp.before = qp
     } else {
       // Newer than any part standing, and covering all of it.
       whole = still
       before = nil
+      self.qp.whole = qp
+    }
+  }
+
+  /// What stands for the picture before as a new generation showing `part` judges it (``StillSwap``): the still before
+  /// where one stands, else the whole picture; nil where neither does.
+  ///
+  /// - Parameters:
+  ///   - part: The part the new generation shows; nil for all of the display.
+  ///   - pixels: A still's pixels across.
+  ///   - spans: How many of the screen's pixels across a part of the display spans at the zoom the view rests at.
+  /// - Returns: What stands.
+  package func standing(
+    over part: Region?,
+    pixels: (Still) -> CGFloat,
+    spans: (Region?) -> CGFloat
+  ) -> StillSwap.Standing? {
+    if let before {
+      return StillSwap.Standing(
+        pixels: pixels(before.still),
+        region: before.region,
+        qp: qp.before,
+        over: part,
+        spans: spans
+      )
+    }
+    return whole.map { whole in
+      StillSwap.Standing(pixels: pixels(whole), region: nil, qp: qp.whole, over: part, spans: spans)
     }
   }
 

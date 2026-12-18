@@ -5,8 +5,10 @@ import EchoViewer
 /// late, is not kept, nor is a frame of the generation awaited from before the display's size changed, which is no
 /// picture of the display now. Each frame of the generation awaited counts once however often it is drawn again; the
 /// first tells the one waiting, and so does the one that may take the place of the still standing for the picture
-/// before (``StillSwap``), which ends the wait. Pictures drawn are counted throughout, so whoever makes a small still
-/// of the one kept makes none while nothing new was drawn. It holds no picture itself. Pure.
+/// before (``StillSwap``), which ends the wait. A picture of the generation awaited is kept though it doesn't show yet,
+/// so it shows the moment the wait ends; until then it is no picture the person saw, and no still is made of it.
+/// Pictures drawn are counted throughout, so whoever makes a small still of the one kept makes none while nothing new
+/// was drawn. It holds no picture itself. Pure.
 package struct PictureKeeping: Sendable {
   /// What a picture kept tells the one waiting for its generation.
   package enum Tells: Equatable, Sendable {
@@ -14,8 +16,8 @@ package struct PictureKeeping: Sendable {
     case nothing
     /// It is a picture of the generation awaited that may not take the still's place yet.
     case first
-    /// It may take the still's place; the wait is over.
-    case drawn
+    /// It may take the still's place, fading in over it or at once; the wait is over.
+    case drawn(fades: Bool)
   }
 
   /// The frame last kept; nil before any, and once forgotten.
@@ -32,8 +34,8 @@ package struct PictureKeeping: Sendable {
   private var newest: PictureTag?
   // The last frame of the generation awaited that doesn't count, and every frame before it.
   private var stale: UInt32?
-  // Whether the still standing is about as sharp as the screen.
-  private var overSharp = false
+  // The coarsest encoding that may take the still's place; nil for any.
+  private var bar: UInt8?
   // How many frames of the generation awaited were counted.
   private var counted = 0
 
@@ -60,11 +62,21 @@ package struct PictureKeeping: Sendable {
       return .nothing
     }
     counted += 1
-    guard StillSwap.reveals(tag, overSharp: overSharp) else {
+    switch StillSwap.reveal(tag, bar: bar) {
+    case .wait:
       return .first
+    case .fade:
+      awaited = nil
+      return .drawn(fades: true)
+    case .cut:
+      awaited = nil
+      return .drawn(fades: false)
     }
-    awaited = nil
-    return .drawn
+  }
+
+  /// Whether the picture kept shows, or may: none of the generation awaited does until one takes the still's place.
+  package var shows: Bool {
+    tag.map { tag in tag.generation != awaited || stale.map { tag.frame <= $0 } == true } ?? false
   }
 
   // Whether `tag` is of a frame before `newest`: an earlier frame of its generation, or of an earlier generation, the
@@ -80,12 +92,12 @@ package struct PictureKeeping: Sendable {
   ///
   /// - Parameters:
   ///   - generation: The generation.
-  ///   - overSharp: Whether the still standing is about as sharp as the screen.
+  ///   - bar: The coarsest encoding that may take the still's place (``StillSwap/bar(over:detail:)``); nil for any.
   ///   - stale: The last frame of it that doesn't count, and every frame before it; nil for none.
-  package mutating func await(_ generation: UInt32, overSharp: Bool, stale: UInt32?) {
+  package mutating func await(_ generation: UInt32, bar: UInt8?, stale: UInt32?) {
     awaited = generation
     self.stale = stale
-    self.overSharp = overSharp
+    self.bar = bar
     counted = 0
   }
 
@@ -98,7 +110,7 @@ package struct PictureKeeping: Sendable {
     guard awaited == generation else {
       return false
     }
-    overSharp = false
+    bar = nil
     guard counted >= 1 else {
       return false
     }
