@@ -35,16 +35,22 @@ struct MobileConfiguration {
     #endif
   }
 
-  /// The app's own: the version and build in its bundle, and its launch's arguments.
+  /// The app's own: the version and build in its bundle, and in a debug build its launch's arguments. A release build
+  /// never reads them, so the argument domain isn't in its binary at all.
   ///
   /// - Returns: The configuration.
   static func live() -> MobileConfiguration {
-    MobileConfiguration(
+    #if DEBUG
+      let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+    #else
+      let arguments: [String: Any] = [:]
+    #endif
+    return MobileConfiguration(
       version: (
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
       ),
-      arguments: UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+      arguments: arguments
     )
   }
 }
