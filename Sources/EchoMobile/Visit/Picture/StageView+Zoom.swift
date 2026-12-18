@@ -854,20 +854,17 @@
     ///   - time: When the refresh shows.
     ///   - last: When the refresh before it showed.
     func stepSettle(at time: CFTimeInterval, after last: CFTimeInterval) {
-      guard case .settling(let landed, let motion, let began, let mover) = zooming else {
+      guard let settle = zooming.step(at: time, after: last) else {
         return
       }
       if waits.step(at: time, roomComing: pane?.keyboardRoomComing == true) {
-        ask(for: landed)
+        ask(for: settle.landed)
       }
-      let start = began ?? last
-      zooming = .settling(landed, motion, began: start, by: mover)
-      let step = motion.step(at: time - start)
-      guard !step.rests else {
-        rest(at: landed, by: mover)
+      guard !settle.now.rests else {
+        rest(at: settle.landed, by: settle.mover)
         return
       }
-      show(scale: step.scale, offset: step.offset, by: mover)
+      show(scale: settle.now.scale, offset: settle.now.offset, by: settle.mover)
       if let pane, pane.livePinch.zoom != nil, let fit = pane.fit, fit > 0, let shown = shownNow {
         pane.livePinch.zoom = shown.zoom / fit
       }

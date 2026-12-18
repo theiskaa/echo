@@ -59,6 +59,21 @@ struct ZoomPhaseTests {
     #expect(phase.speed(at: 5.1) != phase.speed(at: 5))
   }
 
+  @Test("a settle's first step begins at the refresh before it, and later steps count from there")
+  func firstStep() throws {
+    let motion = settle(speed: 1)
+    var phase = ZoomPhase.settling(landing, motion, began: nil, by: .hand)
+    let stepped = phase.step(at: 10, after: 9.99)
+    let first = try #require(stepped)
+    #expect(abs(first.now.scale - motion.step(at: 0.01).scale) < 1e-9)
+    let steppedOn = phase.step(at: 10.01, after: 10)
+    let next = try #require(steppedOn)
+    #expect(abs(next.now.scale - motion.step(at: 0.02).scale) < 1e-9)
+    var idle = ZoomPhase.idle
+    let none = idle.step(at: 10, after: 9.99)
+    #expect(none == nil)
+  }
+
   @Test("a settle sent on from one under way takes its speed and drift from the same moment, and none for no settle")
   func velocity() throws {
     let motion = settle(speed: 1)

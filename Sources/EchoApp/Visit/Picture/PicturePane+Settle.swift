@@ -183,18 +183,15 @@ extension PicturePane {
   ///   - time: When the refresh shows.
   ///   - last: When the refresh before it showed.
   func stepSettle(at time: CFTimeInterval, after last: CFTimeInterval) {
-    guard case .settling(let landed, let motion, let began, let mover) = zooms.phase else {
+    guard let settle = zooms.phase.step(at: time, after: last) else {
       return
     }
-    let start = began ?? last
-    zooms.phase = .settling(landed, motion, began: start, by: mover)
-    let step = motion.step(at: time - start)
-    guard !step.rests else {
-      arrive(at: landed, by: mover)
+    guard !settle.now.rests else {
+      arrive(at: settle.landed, by: settle.mover)
       return
     }
-    show(at: zooms.settlesFrom * step.scale, offset: step.offset)
-    zoomMoved(by: mover)
+    show(at: zooms.settlesFrom * settle.now.scale, offset: settle.now.offset)
+    zoomMoved(by: settle.mover)
   }
 
   // Where a zoom from what shows now rests at `value`: about the zoom's anchor, or with `middle` in the middle of what

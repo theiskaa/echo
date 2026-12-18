@@ -38,6 +38,27 @@ package enum ZoomPhase {
     return (now.speed, now.drift)
   }
 
+  /// Steps a settle under way to the refresh shown at `time`, on the refreshes' clock, in seconds: one no refresh has
+  /// stepped yet begins at `last`, the refresh before, so its first step shows one refresh of its way, however long the
+  /// work as it was asked for took.
+  ///
+  /// - Parameters:
+  ///   - time: When the refresh shows.
+  ///   - last: When the refresh before it showed.
+  /// - Returns: Where it comes to rest, what zooms it, and where it stands at `time` (``ZoomSettle/step(at:)``); nil
+  ///   for no settle.
+  package mutating func step(
+    at time: Double,
+    after last: Double
+  ) -> (landed: ZoomLanding, mover: ZoomHint.Mover, now: (scale: CGFloat, offset: CGPoint, rests: Bool))? {
+    guard case .settling(let landed, let motion, let began, let mover) = self else {
+      return nil
+    }
+    let start = began ?? last
+    self = .settling(landed, motion, began: start, by: mover)
+    return (landed, mover, motion.step(at: time - start))
+  }
+
   /// Whether no zoom is under way.
   package var isIdle: Bool {
     if case .idle = self {
