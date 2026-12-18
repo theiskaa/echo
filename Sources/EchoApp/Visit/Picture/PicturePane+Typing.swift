@@ -200,11 +200,7 @@ extension PicturePane {
       guard scale == .actual else {
         return
       }
-      var shown = scroller.contentView.bounds
-      shown.origin = caretScroll.target ?? shown.origin
-      if let origin = CaretClip.origin(keeping: box, shown: shown, picture: picture.frame.size) {
-        caretScroll.move(to: origin)
-      }
+      caretScroll.keep(box, shown: scroller.contentView.bounds, picture: picture.frame.size)
     case nil:
       break
     }

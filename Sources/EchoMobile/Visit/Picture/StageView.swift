@@ -38,6 +38,8 @@
     let followTicks = StageTicker(rates: StageTicker.top)
     /// The view's move to keep the caret in sight, while one is under way, and the refresh it last stepped on.
     var following: (spring: FollowSpring, last: CFTimeInterval?)?
+    /// The caret the view was last asked to keep in sight, as shares of the display, which says where the next went.
+    var keptCaret: CGRect?
     /// The refreshes that step a coast after a scroll's lift.
     let coaster = StageTicker()
     /// The refreshes that step a glide.
