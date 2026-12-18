@@ -75,7 +75,7 @@ extension ViewerSession {
         if let transfers {
           add {
             await spoken.wait()
-            await transfers.serve(link)
+            await transfers.serve(link) { self.asked.say() }
           }
         }
         if let fetches, let fetching {
@@ -142,7 +142,9 @@ extension ViewerSession {
   // its way leaves in its place; the picture is drawn again for a new viewport without the viewport waiting for it.
   private nonisolated func tellAsks(_ link: Link) async throws(LinkError) {
     for await _ in asked.values {
-      while let message = asks.withLock({ $0.next() }) {
+      // Whether a drop's place is held is asked under the asks' lock, so a viewport given after the drop's last ask of
+      // its place never leaves before its offer is answered.
+      while let message = asks.withLock({ $0.next(holdingDisplay: transfers?.holdsDisplay ?? false) }) {
         if case .viewport = message {
           redraws.say()
           #if DEBUG

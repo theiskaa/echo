@@ -67,4 +67,30 @@ extension TransfersTests {
     serving.cancel()
     await serving.value
   }
+
+  @Test("a drop offered at a place holds another display back until the other Mac answers its offer, then lets it go")
+  func offerHoldsTheDisplay() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let released = Told<Bool>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { _ in })
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer, answered: { released.record(true) }) }
+    #expect(!transfers.holdsDisplay)
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    let stream = try #require(await streams.next())
+    guard case .offer = try await stream.next() else {
+      Issue.record("the drop wasn't offered")
+      return
+    }
+    #expect(transfers.holdsDisplay)
+    #expect(released.all.isEmpty)
+    try await stream.send(.refuse(.noRoom))
+    await released.until { !released.all.isEmpty }
+    #expect(!transfers.holdsDisplay)
+    await stream.end()
+    close()
+    serving.cancel()
+    await serving.value
+  }
 }

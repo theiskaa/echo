@@ -62,6 +62,13 @@ struct TransferQueue {
   private var cancelledOffer: FileOffer?
   // The ``TransferReport/order`` of the last card made, each in the step that made it.
   private var made = 0
+  // Tells the session a viewport of another display it held back may go, once no offer at a place waits for its answer.
+  private var answered: Hook?
+
+  /// Whether a drop's offer at a place waits for the other Mac's answer, from just before its place is asked a last
+  /// time: the Mac places it on whichever display it shows as the offer comes, so no viewport of another display goes
+  /// meanwhile.
+  private(set) var holdsDisplay = false
 
   /// Whether the person cancelled the transfer under way.
   private(set) var isCancelled = false
@@ -135,11 +142,14 @@ struct TransferQueue {
 
   /// A session's loop begins.
   ///
-  /// - Parameter wake: Wakes it when a drop comes.
+  /// - Parameters:
+  ///   - wake: Wakes it when a drop comes.
+  ///   - answered: Tells the session a viewport it held back may go; nothing unless said.
   /// - Returns: The offer of a drop cancelled while it waited for the connection, which the other Mac is now told.
-  mutating func serve(wake: @escaping Hook) -> FileOffer? {
+  mutating func serve(wake: @escaping Hook, answered: Hook? = nil) -> FileOffer? {
     serving = true
     self.wake = wake
+    self.answered = answered
     defer { cancelledOffer = nil }
     return cancelledOffer
   }
@@ -221,11 +231,22 @@ struct TransferQueue {
     defer {
       waiting.removeAll { $0.drop.purpose != .dropped }
       serving = false
+      holdsDisplay = false
+      answered = nil
       placesKnown = !awaitsDisplay
       keeps = nil
       wake = nil
     }
     return waiting.filter { $0.drop.purpose != .dropped }
+  }
+
+  /// A drop's offer at a place is about to be asked a last time where it lands, or its answer came.
+  ///
+  /// - Parameter held: Whether it waits for its answer.
+  /// - Returns: What tells the session a viewport it held back may go, once none waits any more.
+  mutating func holdDisplay(_ held: Bool) -> Hook? {
+    defer { holdsDisplay = held }
+    return holdsDisplay && !held ? answered : nil
   }
 
   /// The drop waiting for the connection shows again, once a paste's end took the card.

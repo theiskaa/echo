@@ -119,4 +119,19 @@ struct SessionAsksTests {
     }
     return messages
   }
+
+  @Test("another display's viewport waits while a drop's place is held, and goes once it isn't; the same one's goes")
+  func anotherDisplayWaitsForADrop() {
+    var asks = SessionAsks()
+    let other = Viewport(display: 2, width: 800, height: 600)
+    asks.resize(Self.small)
+    #expect(Self.told(&asks) == [Self.numbered(Self.small, 1)])
+    asks.resize(other)
+    #expect(asks.next(holdingDisplay: true) == nil)
+    asks.resize(Self.large)
+    #expect(asks.next(holdingDisplay: true) == Self.numbered(Self.large, 3))
+    asks.resize(other)
+    #expect(asks.next(holdingDisplay: true) == nil)
+    #expect(asks.next() == Self.numbered(other, 4))
+  }
 }
