@@ -433,8 +433,8 @@ struct FingerGesturesTests {
     #expect(pinches)
   }
 
-  @Test("while controlling a pinch waits for the count to settle at two and for the fingers to spread")
-  func controllingPinchWaits() {
+  @Test("while controlling the picture zooms once the fingers lean to a pinch, before their count has settled")
+  func controllingPinchLeans() {
     var gestures = FingerGestures()
     _ = gestures.landed(at: after(0))
     _ = gestures.landed(at: after(8))
@@ -443,12 +443,64 @@ struct FingerGesturesTests {
     gestures.paired(middle: .zero, spread: 102, at: after(16), scrolls: true)
     let small = gestures.pinches(controlling: true)
     #expect(!small)
-    gestures.paired(middle: .zero, spread: 130, at: after(24), scrolls: true)
-    let early = gestures.pinches(controlling: true)
-    #expect(!early)
-    gestures.travelled(by: .zero, at: after(80))
-    let spread = gestures.pinches(controlling: true)
-    #expect(spread)
+    gestures.paired(middle: .zero, spread: 104, at: after(24), scrolls: true)
+    let leans = gestures.pinches(controlling: true)
+    #expect(leans)
+    _ = gestures.landed(at: after(30))
+    let passed = gestures.pinches(controlling: true)
+    #expect(!passed)
+  }
+
+  @Test("while controlling, fingers that travel before they spread zoom nothing, and a lean told a scroll gives it back")
+  func controllingScrollGivesBack() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
+    gestures.paired(middle: CGPoint(x: 0, y: 2), spread: 104, at: after(16), scrolls: true)
+    let leans = gestures.pinches(controlling: true)
+    #expect(leans)
+    gestures.paired(middle: CGPoint(x: 0, y: 14), spread: 105, at: after(24), scrolls: true)
+    let scrolls = gestures.pinches(controlling: true)
+    #expect(!scrolls)
+    let givesBack = gestures.givesBackPinch(controlling: true)
+    #expect(givesBack)
+  }
+
+  @Test("a pinch told one keeps its zoom as a third finger joins, and a pinch while watching is never given back")
+  func toldPinchKept() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
+    gestures.paired(middle: .zero, spread: 120, at: after(16), scrolls: true)
+    _ = gestures.landed(at: after(30))
+    let controlling = gestures.givesBackPinch(controlling: true)
+    #expect(!controlling)
+    let watching = FingerGestures().givesBackPinch(controlling: false)
+    #expect(!watching)
+  }
+
+  @Test("a gentle pinch while controlling zooms the picture within 70 ms of the fingers first moving")
+  func gentlePinchStartsSoon() throws {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.paired(middle: .zero, spread: 200, at: after(8), scrolls: true)
+    gestures.twoBegan(rightEdge: false)
+    // Spreading half its first distance a second, the middle drifting 20 points a second, sampled at 120 a second.
+    var zooms: Int?
+    for frame in 1...60 where zooms == nil {
+      let elapsed = Double(frame) / 120
+      let time = after(8) + .seconds(elapsed)
+      gestures.travelled(by: CGPoint(x: 0, y: 20.0 / 120), at: time)
+      gestures.paired(middle: CGPoint(x: 0, y: 20 * elapsed), spread: 200 * (1 + 0.5 * elapsed), at: time, scrolls: true)
+      if gestures.pinches(controlling: true) {
+        zooms = frame
+      }
+    }
+    let frames = try #require(zooms)
+    #expect(Double(frames - 1) / 120 < 0.07)
   }
 
   @Test("where two fingers scroll nothing, fingers that travel and then spread still zoom")

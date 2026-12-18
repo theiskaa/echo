@@ -341,18 +341,17 @@
       }
     }
 
-    // A pinch of two fingers that spread before they moved zooms the picture, about their middle, or about Trackpad
-    // mode's pointer, from the moment it is told a pinch.
+    // A pinch of two fingers that lean to a pinch zooms the picture, about their middle, or about Trackpad mode's
+    // pointer, counted from where they landed; told no pinch after all, its zoom is given back, and a pinch told one
+    // that a third finger joins holds where it is until it ends.
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
-      switch pinch.state {
-      case .began, .changed:
-        if fingers.gestures.pinches(controlling: pane?.input.controlling == true) {
-          zoom(pinch, about: pinch.location(in: self))
-        }
-      case .ended, .cancelled, .failed:
-        zoom(pinch, about: pinch.location(in: self))
-      default:
-        break
+      let controlling = pane?.input.controlling == true
+      let givesBack = fingers.gestures.givesBackPinch(controlling: controlling)
+      let ends = [.ended, .cancelled, .failed].contains(pinch.state)
+      if fingers.gestures.pinches(controlling: controlling) || ends && !givesBack {
+        zoom(pinch, about: pinch.location(in: self), since: fingers.gestures.pinchSince)
+      } else if givesBack {
+        giveBackZoom()
       }
     }
 

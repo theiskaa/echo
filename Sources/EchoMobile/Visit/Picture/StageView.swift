@@ -54,6 +54,10 @@
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
+    /// The pinch the fingers or a trackpad move, while they do: where the fingers landed on the stage, which a pinch
+    /// given back goes back about; the spread, the point and the speed they last asked for; and what it has still to
+    /// catch up of what they did before it was let through, which each refresh shows more of until it has.
+    var asked: (landed: CGPoint, spread: CGFloat, at: CGPoint, speed: CGFloat, left: PinchCatchUp?)?
     /// The screen's refreshes while a zoom is under way, at the display's top rate, which its settle steps on.
     let zoomFrames = StageTicker(rates: StageTicker.top, counts: true)
     /// Whether a scroll under way zooms the picture, as it began with ⌘ while watching, to its end whatever control
@@ -176,7 +180,7 @@
         self?.glide($0)
       }
       zoomFrames.tick = { [weak self] in
-        self?.stepSettle($0)
+        self?.stepZoom($0)
       }
       followTicks.tick = { [weak self] in
         self?.stepFollow($0)

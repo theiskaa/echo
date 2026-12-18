@@ -287,17 +287,33 @@ nonisolated struct FingerGestures {
 
   /// Two fingers spread or closed: whether the pinch zooms the picture. While the person watches, two fingers do
   /// nothing else, so it zooms from their first spread, unless a third finger was down. While they control the Mac,
-  /// two fingers may scroll it or a third may join them, so it zooms only once the count has settled at two
-  /// (``FingerCount``, 50 ms after the second landed) and their own samples showed them spread before they travelled
-  /// (``TwoFingerPan``); the zoom then counts from their landing, so what they spread meanwhile is not lost.
+  /// two fingers may scroll it or a third may join them, but the zoom is the picture's alone and sends nothing, so it
+  /// starts as soon as their own samples lean to a pinch (``TwoFingerPan/leans``), before the count of fingers has
+  /// settled (``FingerCount``); told a scroll after, or passed by a third finger, it is given back. The zoom counts from
+  /// their landing, so what they spread meanwhile is not lost.
   ///
   /// - Parameter controlling: Whether the person controls the Mac.
   /// - Returns: Whether it does.
   func pinches(controlling: Bool) -> Bool {
-    guard controlling else {
-      return count.standing(of: 2) != .passed
+    guard count.standing(of: 2) != .passed else {
+      return false
     }
-    return count.standing(of: 2) == .acts && pan.pinches == true
+    return !controlling || pan.leans
+  }
+
+  /// Whether a zoom the two fingers made is given back as they are found no pinch: while they control the Mac, until
+  /// their own samples told a pinch; while the person watches, two fingers do nothing else, so it never is.
+  ///
+  /// - Parameter controlling: Whether the person controls the Mac.
+  /// - Returns: Whether it is.
+  func givesBackPinch(controlling: Bool) -> Bool {
+    controlling && pan.pinches != true
+  }
+
+  /// Where the two fingers landed, their middle in the stage's points, and how far they have spread since, as a share
+  /// of their first distance, which a pinch counts from; nil before their first sample.
+  var pinchSince: (landed: CGPoint, spread: CGFloat)? {
+    pan.spreadSince
   }
 
   /// Two fingers began to pan the picture: they pan it to their lift, and their spread zooms nothing.

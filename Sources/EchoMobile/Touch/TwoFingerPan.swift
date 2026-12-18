@@ -39,6 +39,11 @@ nonisolated struct TwoFingerPan {
   /// How far the fingers spread or close, as a share of their first distance, for a pinch: two fingers scrolling
   /// together drift apart a little, which mustn't zoom the picture. Unmeasured.
   private static let spread: CGFloat = 0.1
+  /// How far toward ``spread`` the fingers have spread, ahead of their travel toward ``travel``, for the picture to
+  /// start zooming here before they are told a pinch: 3% of their first distance, which a gentle pinch spreads in a
+  /// few touch frames; a scroll that drifts this far apart before it travels zooms the picture a little and gives it
+  /// back as the scroll is told. A starting value.
+  private static let lean: CGFloat = 0.3
   /// How far their middle travels, in points, for a scroll. Unmeasured.
   private static let travel: CGFloat = 10
   /// The share of the travel held before a scroll began that goes with each step: its first, then each after it, of
@@ -52,6 +57,16 @@ nonisolated struct TwoFingerPan {
   /// Whether they pinch, which scrolls nothing, or scroll, which never zooms the picture: decided once while they
   /// stay down, by which their samples show first, the spread or the travel; nil until then.
   private(set) var pinches: Bool?
+  /// Whether they look like a pinch: told one, or not yet told either and spread past ``lean`` further than they
+  /// travelled; the picture zooms here meanwhile, as nothing of it goes to the Mac.
+  var leans: Bool {
+    pinches ?? leaning
+  }
+  /// Where the two landed, their middle in the stage's points, and how far they have spread since, as a share of
+  /// their first distance; nil before their first sample.
+  var spreadSince: (landed: CGPoint, spread: CGFloat)? {
+    landing.map { ($0.middle, $0.spread > 0 ? latest / $0.spread : 1) }
+  }
   // How far their middle has travelled since they began to move, as the pan reads it.
   private var travel = CGPoint.zero
   // The travel held before the scroll began that is still to go.
@@ -60,6 +75,9 @@ nonisolated struct TwoFingerPan {
   private var fromRightEdge = false
   // Where the two landed: their middle and the distance between them; nil before their first sample.
   private var landing: (middle: CGPoint, spread: CGFloat)?
+  // The distance between them at their latest sample, and whether they lean to a pinch before either is told.
+  private var latest: CGFloat = 0
+  private var leaning = false
   private var lift = LiftSpeed()
 
   /// A second finger landed beside the first: the two are read afresh from their next sample, and decide afresh.
@@ -67,6 +85,7 @@ nonisolated struct TwoFingerPan {
     landing = nil
     lift = LiftSpeed()
     pinches = nil
+    leaning = false
   }
 
   /// The two fingers are here: the first sample after they paired is where they landed, and each after it may decide
@@ -80,6 +99,7 @@ nonisolated struct TwoFingerPan {
   ///   - scrolls: Whether two fingers may scroll the Mac.
   mutating func sampled(middle: CGPoint, spread: CGFloat, at time: Duration, scrolls: Bool = true) {
     lift.add(FingerSample(point: middle, time: time))
+    latest = spread
     guard let landing else {
       self.landing = (middle, spread)
       return
@@ -89,6 +109,7 @@ nonisolated struct TwoFingerPan {
     }
     let moved = scrolls ? hypot(middle.x - landing.middle.x, middle.y - landing.middle.y) / Self.travel : .zero
     let spreads = abs(spread / landing.spread - 1) / Self.spread
+    leaning = spreads >= Self.lean && spreads > moved
     if max(moved, spreads) >= 1 {
       pinches = spreads > moved
     }
