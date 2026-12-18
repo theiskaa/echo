@@ -59,12 +59,16 @@ extension EchoController {
     }
   }
 
-  /// Stops opening a paired Mac, and forgets it once it is paired neither way.
+  /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one is under way,
+  /// is left first, so a reconnect never brings back the Mac just forgotten.
   ///
   /// - Parameter id: Its row.
   func forgetOpened(_ id: String) {
     guard let thisMac, let mac = macs.mac(row: id) else {
       return
+    }
+    if visits(row: id) {
+      viewer?.visit.send(.leave)
     }
     // Unstructured: a click hands the store one short change.
     Task {
@@ -76,6 +80,19 @@ extension EchoController {
       await refreshMacs()
       forgetLook(of: mac)
     }
+  }
+
+  /// Whether the visit under way is to the paired Mac on `row`, found by its key wherever a look found it.
+  ///
+  /// - Parameter id: Its row.
+  /// - Returns: Whether it is.
+  func visits(row id: String) -> Bool {
+    let mac = macs.mac(row: id)
+    let listed = directory.listed.first { $0.pairedKey != nil && $0.pairedKey == mac?.key }
+    guard let listed else {
+      return false
+    }
+    return ForgetRule.endsVisit(listed, visit: viewer?.visit.shown)
   }
 
   // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for

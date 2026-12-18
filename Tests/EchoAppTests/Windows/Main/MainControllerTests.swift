@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoHost
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import Foundation
 import Testing
@@ -107,5 +108,31 @@ struct MainControllerTests {
     main.send(.forget(try #require(forget.mac.forgetEvent)))
     await eventually { main.echo.macs.isEmpty }
     #expect(main.state.sidebar.forgets.isEmpty)
+  }
+
+  @Test("Forget in Settings of the Mac open here leaves it first, as the window's Forget does")
+  func forgetFromSettingsLeaves() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: true)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(work)
+    let main = MainController.bare(
+      preferences,
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      dial: { _, name, _, _, _ async throws(LinkError) in
+        do {
+          try await ManualClock.never(.seconds(1))
+        } catch {
+          throw .unreachable(name)
+        }
+        throw .unreachable(name)
+      }
+    )
+    await main.echo.refreshMacs()
+    main.echo.open("work.local")
+    #expect(main.echo.viewer?.visit.visiting == "work.local")
+    main.echo.send(.forgetOpened(id: work.rowID))
+    #expect(main.echo.viewer?.visit.visiting == nil)
   }
 }

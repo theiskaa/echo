@@ -7,9 +7,7 @@ extension MainController {
   ///
   /// - Parameter id: The Mac's row in Settings' list of Macs opened from here.
   func forgetOpened(_ id: String) {
-    let mac = echo.macs.mac(row: id)
-    let listed = echo.directory.listed.first { $0.pairedKey != nil && $0.pairedKey == mac?.key }
-    if let listed, ForgetRule.endsVisit(listed, visit: visit) {
+    if echo.visits(row: id) {
       send(.viewer(.leave))
     }
     echo.send(.forgetOpened(id: id))
