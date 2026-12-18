@@ -785,6 +785,35 @@ struct StageControllerTests {
     #expect(script.follows == 2)
   }
 
+  @Test(
+    "the device goes unwatched through a pause, whether the stage saw its visit begin before the pause or after",
+    arguments: [true, false]
+  )
+  func unwatchedThroughPause(sawBegin: Bool) async throws {
+    let (link, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let followed = FollowedSignals()
+    let (stage, _) = try await makeStage(paired: [studio], signals: followed.signals) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in
+      link
+    }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    if sawBegin {
+      await MainActor.turn()
+      #expect(followed.told.all == [true])
+    }
+    stage.enter(.background)
+    await MainActor.turn()
+    #expect(followed.told.all == (sawBegin ? [true, false] : []))
+    stage.enter(.active)
+    #expect(followed.told.last == true)
+  }
+
   @Test("no step down is taken while nobody watches the device, even as Save Energy is turned off and on")
   func noStepDownUnwatched() async throws {
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)

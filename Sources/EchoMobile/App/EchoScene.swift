@@ -10,6 +10,9 @@ public struct EchoScene: Scene {
   // The time iOS gives the app in the background, which every window's stage holds and the clipboard reads, made once
   // for the app's life.
   @State private var time = BackgroundTime.live()
+  // The device's battery monitoring, which every window's stage holds while it follows the device, made once for the
+  // app's life.
+  @State private var battery = BatteryWatch.live()
   // What the app reads of its bundle and its launch, read once for the app's life, which its windows take from.
   @State private var configuration = MobileConfiguration.live()
 
@@ -23,7 +26,7 @@ public struct EchoScene: Scene {
   /// The scene's content.
   public var body: some Scene {
     WindowGroup {
-      MobileRoot(kind: kind, speakers: speakers, time: time, configuration: $configuration)
+      MobileRoot(kind: kind, speakers: speakers, time: time, battery: battery, configuration: $configuration)
     }
     .commands {
       MobileCommands()

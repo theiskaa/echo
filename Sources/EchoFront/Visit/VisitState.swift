@@ -11,9 +11,9 @@ import EchoWire
 struct VisitState {
   /// What letting go of the Mac takes, as a visit is left or paused.
   struct Leaving: Equatable {
-    /// Whether the attempt under way stops at once. Before the Mac let this device in there is nothing to let go of
-    /// or copy: the link goes now, and the prompt there with it, rather than staying until its time runs out or, on a
-    /// switch, getting in beside the next visit.
+    /// Whether the attempt under way stops at once. Before the Mac let this device in, or while it reconnects, there
+    /// is nothing to let go of or copy: the link goes now, and the prompt there with it, rather than staying until its
+    /// time runs out or, on a switch, getting in beside the next visit.
     let stopsAttempt: Bool
     /// The serial of the visit left, if control was taken in it: only then may its last copy still arrive here.
     let left: Int?
@@ -477,9 +477,13 @@ struct VisitState {
   }
 
   // The visit's hold on the Mac ends, as it is left or paused: its sessions stop, and only a visit in which control
-  // was taken is waited on for a last copy.
+  // was taken is waited on for a last copy. Only a session the Mac has in now has one to send.
   private mutating func letGo() -> Leaving {
-    let stopsAttempt = !isLetIn && !isEnded
+    let stopsAttempt =
+      switch phase {
+      case .connected, .ended: false
+      case .connecting, .waiting, .reconnecting: true
+      }
     leaving = tookControl ? opened?.serial : nil
     runs = false
     waited = nil

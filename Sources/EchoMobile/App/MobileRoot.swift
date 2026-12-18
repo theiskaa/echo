@@ -21,6 +21,8 @@ struct MobileRoot: View {
   let speakers: SpeakerSession
   /// The time iOS gives the app in the background, made once for the app's life.
   let time: BackgroundTime
+  /// The device's battery monitoring, made once for the app's life.
+  let battery: BatteryWatch
   /// What the app read of its bundle and its launch, once for the app's life.
   @Binding var configuration: MobileConfiguration
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
@@ -130,7 +132,13 @@ struct MobileRoot: View {
           probe.start(sharing: speakers)
         }
       #endif
-      let made = Self.controller(kind: kind, speakers: speakers, time: time, configuration: configuration)
+      let made = Self.controller(
+        kind: kind,
+        speakers: speakers,
+        time: time,
+        battery: battery,
+        configuration: configuration
+      )
       controller = made
       #if DEBUG
         // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
@@ -182,11 +190,12 @@ struct MobileRoot: View {
     kind: DeviceKind,
     speakers: SpeakerSession,
     time: BackgroundTime,
+    battery: BatteryWatch,
     configuration: MobileConfiguration
   ) -> MobileController? {
     #if os(iOS)
       let preferences = MobilePreferences(.standard, kind: kind)
-      var seams = MobileSeams.live(speakers: speakers, time: time, version: configuration.version)
+      var seams = MobileSeams.live(speakers: speakers, time: time, battery: battery, version: configuration.version)
       #if DEBUG
         // A launch that pins a saving step holds it whatever the device says (``SavingPin``).
         if let pin = configuration.saving {

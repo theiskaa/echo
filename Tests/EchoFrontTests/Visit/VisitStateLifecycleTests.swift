@@ -30,16 +30,19 @@ struct VisitStateLifecycleTests {
     #expect(state.showsStats)
   }
 
-  @Test("leaving stops the attempt at once only before the Mac let this device in")
+  @Test("leaving stops the attempt at once unless the Mac has this device in now, so a reconnect's dial goes with it")
   func leavingStopsAttempt() {
     var asking = VisitState.open()
     var letIn = VisitState.open()
     _ = letIn.connected(.sample())
+    var reconnecting = VisitState.open()
+    _ = reconnecting.connected(.sample())
+    reconnecting.retry(from: .sample())
     var ended = VisitState.open()
     ended.end(.stopped)
     var none = VisitState()
-    let stops = [asking.leave(), letIn.leave(), ended.leave(), none.leave()].map { $0?.stopsAttempt }
-    #expect(stops == [true, false, false, nil])
+    let left = [asking.leave(), letIn.leave(), reconnecting.leave(), ended.leave(), none.leave()]
+    #expect(left.map { $0?.stopsAttempt } == [true, false, true, false, nil])
   }
 
   @Test("the last copy of a visit left is written only if control was taken in it, and until it has drained")

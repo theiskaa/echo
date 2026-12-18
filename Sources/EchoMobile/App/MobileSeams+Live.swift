@@ -16,11 +16,13 @@
     ///   - speakers: The audio session the app's speakers share, made once for the app's life.
     ///   - time: The time iOS gives the app in the background, which the system holds and the clipboard reads, made
     ///     once for the app's life.
+    ///   - battery: The device's battery monitoring, which the signals hold, made once for the app's life.
     ///   - version: The app's version and build, as its configuration read them.
     /// - Returns: The seams.
     static func live(
       speakers: SpeakerSession,
       time: BackgroundTime,
+      battery: BatteryWatch,
       version: (number: String, build: String)
     ) -> MobileSeams {
       MobileSeams(
@@ -32,7 +34,7 @@
         uptime: { .seconds(ProcessInfo.processInfo.systemUptime) },
         now: { .now },
         dial: ViewerSession.dialDirectly,
-        signals: .live,
+        signals: .live(battery: battery),
         playsHaptics: CHHapticEngine.capabilitiesForHardware().supportsHaptics,
         haptics: .live,
         openSettings: {

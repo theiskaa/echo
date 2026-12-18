@@ -13,16 +13,21 @@
 
     /// The device's own: its thermal state, Low Power Mode and battery as the system posts their changes, and whether
     /// its network is metered or in Low Data Mode, from a path monitor, whose first path the first reading waits for
-    /// (``SignalReadings``). The monitor, the observers and battery monitoring last only while the stream is read. The
-    /// battery's level and state are logged as they change, for reading a run afterwards.
-    static let live = DeviceSignals {
-      AsyncStream { readings in
-        // Unstructured: follows the device for as long as the stream is read; cancelled as it ends, which stops the
-        // path monitor and the observers and turns battery monitoring off.
-        let following = Task { @MainActor in
-          await follow { readings.yield($0) }
+    /// (``SignalReadings``). The monitor, the observers and the hold on battery monitoring last only while the stream
+    /// is read. The battery's level and state are logged as they change, for reading a run afterwards.
+    ///
+    /// - Parameter battery: The app's battery monitoring, which every window's signals hold.
+    /// - Returns: The signals.
+    static func live(battery: BatteryWatch) -> DeviceSignals {
+      DeviceSignals {
+        AsyncStream { readings in
+          // Unstructured: follows the device for as long as the stream is read; cancelled as it ends, which stops the
+          // path monitor and the observers and lets go of battery monitoring.
+          let following = Task { @MainActor in
+            await follow(battery: battery) { readings.yield($0) }
+          }
+          readings.onTermination = { _ in following.cancel() }
         }
-        readings.onTermination = { _ in following.cancel() }
       }
     }
 
@@ -30,10 +35,10 @@
     // system posts its notifications on a queue of its own; each is taken on the main actor, where the device is read
     // again.
     @MainActor
-    private static func follow(_ tell: (SavingFacts) -> Void) async {
+    private static func follow(battery: BatteryWatch, _ tell: (SavingFacts) -> Void) async {
       let device = UIDevice.current
-      device.isBatteryMonitoringEnabled = true
-      defer { device.isBatteryMonitoringEnabled = false }
+      battery.hold()
+      defer { battery.release() }
       // The thermal state is read before its notification is followed, as Foundation asks.
       var readings = SignalReadings()
       var battery = read(device, into: &readings.facts).line

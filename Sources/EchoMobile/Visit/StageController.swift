@@ -295,13 +295,20 @@ final class StageController {
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
-  // The screen it kept lit may sleep again, as the follow that would have let it go is stopped.
+  // The screen it kept lit may sleep again, as the follow that would have let it go is stopped. Nothing watches the
+  // device from here. A visit under way ends with it, as its session would keep it going with no stage to show it; one
+  // paused has let go of its Mac already, and is left to drain, so its last copy still lands, and stays kept as left,
+  // for a scene made again.
   isolated deinit {
     for following in followings {
       following.stop()
     }
     if screenLit {
       system.keepsScreenLit(false)
+    }
+    saving.stop()
+    if scene.leftAt == nil {
+      visit.disconnect()
     }
   }
 
@@ -644,7 +651,8 @@ final class StageController {
   }
 
   // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
-  // no longer kept as left.
+  // no longer kept as left. A visit seen to begin only once the scene had left it, as a move queued before a pause, is
+  // followed from its resume.
   private func visitMoved() {
     restoreScale()
     // The interval to a first picture is over once the visit has the stage, ended or was left.
@@ -655,7 +663,7 @@ final class StageController {
     if wasUnderWay, !underWay {
       preferences.left = nil
       saving.stop()
-    } else if underWay, !wasUnderWay {
+    } else if underWay, !wasUnderWay, scene.leftAt == nil {
       saving.follow()
     }
     wasUnderWay = underWay
