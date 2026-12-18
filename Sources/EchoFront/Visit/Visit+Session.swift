@@ -8,7 +8,7 @@ extension Visit {
   private enum Update {
     case state(ViewerState)
     case copied(ClipboardText)
-    case nothingCopied
+    case nothingCopied(NothingCopied)
     case offered(FilesOffered, Fetches.Session)
     case dragged(DragOffered, Fetches.Session)
     case pointerShape(PointerShape)
@@ -152,7 +152,7 @@ extension Visit {
       store: front.store,
       clock: clock,
       copied: { report.yield(.copied($0)) },
-      nothingCopied: { report.yield(.nothingCopied) },
+      nothingCopied: { report.yield(.nothingCopied($0)) },
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },
       pointerShape: front.surface.pointerShape.map { _ in shapes },
@@ -240,7 +240,11 @@ extension Visit {
         return
       }
       hearing.input?.write(text, asMade: isCurrent && front.bringAlone.asMade)
-    case .nothingCopied:
+    case .nothingCopied(let nothing):
+      // Only the answer to the newest let go sent, now, as a Bring since sends a newer one.
+      guard hearing.session.answersNewest(nothing) else {
+        return
+      }
       hearing.fetches?.nothingCopied()
       if isCurrent {
         bringFoundNothing()

@@ -120,4 +120,41 @@ extension FetchQueueTests {
     queue.bring(since: 7, ask: queue.ask)?()
     #expect(woken.all.count == 1)
   }
+
+  @Test("text that answers a let go asked for gives a copy made after it no leave to come unasked")
+  func textRetiresTheAsk() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    queue.letGo(at: .zero, since: 3, asked: true)
+    _ = queue.textCopied()
+    #expect(queue.offer(try Self.report(), from: session, writes: true, holding: 4, at: .seconds(1)).choice == .ask)
+  }
+
+  @Test("files made as the phone holds the Mac drop an older picture still waiting its turn, which never starts")
+  func newerFilesDropWaitingPicture() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    queue.letGo(at: .zero, since: 7)
+    #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: .zero).choice == .bring)
+    let newer = queue.offer(try Self.report(2), from: session, writes: true, holding: 7, at: .seconds(1))
+    #expect(newer.choice == .ask && queue.asks)
+    if case .some = queue.next() {
+      Issue.record("the older picture still starts")
+    }
+  }
+
+  @Test("the card's ✕ puts away only the offer whose card showed, never one that took its place since")
+  func putAwayOnlyItsOwnOffer() throws {
+    var (queue, session, _) = Self.holdingPhone()
+    _ = queue.offer(try Self.report(1), from: session, writes: true, holding: 7, at: .zero)
+    let first = queue.ask
+    _ = queue.offer(try Self.report(2), from: session, writes: true, holding: 7, at: .seconds(1))
+    if case .putAway = queue.cancelled(ask: first) {
+      Issue.record("the newer offer was put away")
+    }
+    #expect(queue.asks)
+    if case .putAway = queue.cancelled(ask: queue.ask) {
+    } else {
+      Issue.record("the offer shown wasn't put away")
+    }
+    #expect(!queue.asks)
+  }
 }

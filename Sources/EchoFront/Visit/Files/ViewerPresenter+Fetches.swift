@@ -49,7 +49,7 @@ extension ViewerPresenter {
       let line = ViewerWords.placedSome(placement.placed, of: placement.asked, in: placement.folder)
       return CornerCardState(line: line, mark: .problem)
     case .saved(let items, let count, let asked):
-      return saved(items, count: count, of: asked, named: report.name, from: name)
+      return saved(items, count: count, of: asked)
     case .ended(let end):
       return ended(end, report, from: name, here: here, size: size, control: control)
     }
@@ -58,13 +58,7 @@ extension ViewerPresenter {
   // Files saved in this device's folder for the Mac they came from, named as the Files app shows the way there, with
   // Share… to send them on; when some couldn't be, how many of them were, as a problem. Saved where it can't be told
   // for sure, as into a folder renamed meanwhile, they are only said to be in Files, by no name, with nothing to share.
-  private static func saved(
-    _ items: [URL],
-    count: Int,
-    of asked: Int,
-    named offered: String,
-    from name: String
-  ) -> CornerCardState {
+  private static func saved(_ items: [URL], count: Int, of asked: Int) -> CornerCardState {
     let mark: CornerCardState.Mark = count < asked ? .problem : .done
     guard let first = items.first else {
       return CornerCardState(line: ViewerWords.savedInFiles(count, of: asked), mark: mark)

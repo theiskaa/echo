@@ -184,11 +184,13 @@ struct FetchQueue {
     return (choice, wake, stop, dropped)
   }
 
-  /// Text copied on the other Mac came, on a device that takes copies as they are made: the offer waiting for Bring
-  /// is no longer what was copied there, and goes.
+  /// Text copied on the other Mac came: it answers what the person asked for at a let go, so a copy made there after
+  /// it comes, or asks, as one made with no ask does; and on a device that takes copies as they are made, the offer
+  /// waiting for Bring is no longer what was copied there, and goes.
   ///
   /// - Returns: Whether its card showed, and goes too.
   mutating func textCopied() -> Bool {
+    answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
     guard alone.asMade, asking != nil else {
       return false
     }
@@ -198,10 +200,13 @@ struct FetchQueue {
     return shown
   }
 
-  // A newer copy comes by itself: an older one that came by itself, under way or kept for the connection, is no longer
-  // wanted. One the person asked for, or that took the clipboard already, goes on.
+  // A newer copy comes by itself: an older one that came by itself, waiting its turn, under way or kept for the
+  // connection, is no longer wanted. One the person asked for, or that took the clipboard already, goes on.
   private mutating func supersede() -> (stop: Hook?, dropped: PartialArrival?) {
     var dropped: PartialArrival?
+    if let waiting, !waiting.asked, case .copied = waiting.taken {
+      self.waiting = nil
+    }
     if let held, !held.wanted.asked, case .copied = held.wanted.taken {
       self.held = nil
       dropped = held.partial
@@ -268,10 +273,19 @@ struct FetchQueue {
   }
 
   /// The person pressed the card's ✕: the fetch under way, else the one kept for the connection, else the copy waiting
-  /// its turn, else the offer waiting for Bring. One that took the clipboard already is past cancelling.
+  /// its turn, else the offer waiting for Bring. One that took the clipboard already is past cancelling. On a card
+  /// that asks, only the offer it asks about is put away, never one that took its place since.
   ///
+  /// - Parameter ask: The number of the offer whose card showed (``ask``); nil for a card that doesn't ask.
   /// - Returns: What that does.
-  mutating func cancelled() -> Cancel {
+  mutating func cancelled(ask: Int? = nil) -> Cancel {
+    if let ask {
+      guard asking != nil, ask == askCount else {
+        return .nothing
+      }
+      asking = nil
+      return .putAway
+    }
     guard current != nil else {
       if let held {
         self.held = nil

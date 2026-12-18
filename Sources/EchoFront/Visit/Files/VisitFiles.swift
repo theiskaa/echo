@@ -279,7 +279,7 @@ package final class VisitFiles {
   /// Cancels whichever the card shows: the transfer under way, or the fetch, or puts away files waiting for Bring.
   func cancel() {
     if ViewerPresenter.showsFetch(shown) {
-      fetches.cancel()
+      fetches.cancel(ask: fetch?.ask)
     } else {
       transfers.cancel()
     }

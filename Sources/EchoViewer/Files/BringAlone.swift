@@ -3,7 +3,8 @@ import EchoWire
 /// What comes from the other Mac by itself after a let go, up to ``BringRule/most``, as the device it comes to has room
 /// for it: a Mac takes files or a picture, as either goes on its clipboard and is pasted; an iPhone or iPad takes a
 /// picture alone, onto its clipboard, one picture file as a picture (``PictureFile``), and asks before other files,
-/// which want a place the person chooses. While it holds the other Mac it takes nothing by itself (``BringRule``).
+/// which are saved in its folder for the Mac they came from. While it holds the other Mac it takes nothing by itself
+/// (``BringRule``).
 public enum BringAlone: Equatable, Sendable {
   /// Files or a picture.
   case anything

@@ -183,8 +183,11 @@ public actor Fetches {
 
   /// The person pressed the card's ✕: a fetch under way is cancelled, the other Mac told and nothing kept; one waiting
   /// for the connection ends, and what came of it is thrown away; else an offer waiting for Bring is put away.
-  public nonisolated func cancel() {
-    switch queue.withLock({ $0.cancelled() }) {
+  ///
+  /// - Parameter ask: On a card that asks, the number of the offer it asked about (``FetchReport/ask``), which alone
+  ///   is put away; nil for a card that doesn't ask.
+  public nonisolated func cancel(ask: Int? = nil) {
+    switch queue.withLock({ $0.cancelled(ask: ask) }) {
     case .waiting(let held):
       held.partial.store.discard()
       report(held.wanted.report(.ended(.failed(.cancelled))))
