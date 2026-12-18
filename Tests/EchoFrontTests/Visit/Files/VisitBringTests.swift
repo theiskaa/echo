@@ -108,7 +108,7 @@ struct VisitBringTests {
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await mac.letInWithPicture()
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     visit.bringCopied()
     while true {
@@ -118,7 +118,7 @@ struct VisitBringTests {
     }
     try await mac.control.send(.notice(notice))
     try await mac.control.send(.filesOffered(try Self.big()))
-    await eventually { visit.files?.shown.fetch?.stage == .asking }
+    await untilObserved { visit.shown != nil && visit.files?.shown.fetch?.stage == .asking }
     #expect(visit.files?.shown.fetch?.stage == .asking)
     visit.disconnect()
   }

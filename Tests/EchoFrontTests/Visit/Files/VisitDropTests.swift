@@ -236,7 +236,7 @@ struct VisitDropTests {
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await mac.letInWithPicture()
-    await eventually { visit.shown?.chrome.hasPicture == true }
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     let files = try #require(visit.files)
     var streams = mac.fileStreams()
@@ -259,7 +259,9 @@ struct VisitDropTests {
     try await stream.send(.refuse(.noRoom))
     await stream.end()
     let cancelled = TransferReport.Stage.ended(.failed(.cancelled))
-    await eventually { files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled }
+    await untilObserved {
+      visit.shown != nil && files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled
+    }
     #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled)
     visit.disconnect()
   }
