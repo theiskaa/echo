@@ -242,7 +242,7 @@ struct HostSessionInputTests {
     _ = await session
   }
 
-  @Test("a let go with nothing new copied here is answered at once that nothing was copied")
+  @Test("a let go with nothing new copied here is answered at once that nothing was copied, with the let goes heard")
   func letGoWithNothingCopied() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
@@ -250,7 +250,8 @@ struct HostSessionInputTests {
     try await viewer.input.send(.letGo(LetGo()))
     while true {
       let message = try await viewer.control.receive()
-      if case .nothingCopied = message {
+      if case .nothingCopied(let answer) = message {
+        #expect(answer.heard == 1)
         break
       }
     }

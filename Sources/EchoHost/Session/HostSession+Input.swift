@@ -21,6 +21,7 @@ extension HostSession {
   /// - Throws: ``LinkError`` when the link ends.
   func input(_ wires: Wires) async throws(LinkError) {
     var freshness = InputFreshness()
+    var letGoes: UInt32 = 0
     while true {
       let message = try await link.input.receive()
       let arrived = HostTime.now()
@@ -32,6 +33,7 @@ extension HostSession {
       // A let go ends every paste offered before it, whether it is posted or not.
       if case .letGo = message {
         wires.gate.viewerLetGo()
+        letGoes &+= 1
       }
       var went = message
       var lock = (locked: false, locks: 0)
@@ -57,7 +59,7 @@ extension HostSession {
       }
       // With the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       if case .letGo = message {
-        wires.copy.yield(CopyRead(stops: stops))
+        wires.copy.yield(CopyRead(stops: stops, letGoes: letGoes))
       } else if !lock.locked, watchesCopies, wires.gate.viewerHeld() {
         wires.holding.yield()
       }
@@ -128,7 +130,7 @@ extension HostSession {
     for await read in wires.copies {
       let went = try await sendCopy(read, wires, offers, said: &said)
       if !went, read.turns == nil {
-        try await link.control.send(.nothingCopied(NothingCopied()))
+        try await link.control.send(.nothingCopied(NothingCopied(heard: read.letGoes)))
       }
     }
   }

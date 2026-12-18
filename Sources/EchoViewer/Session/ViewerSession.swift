@@ -53,6 +53,9 @@ public actor ViewerSession {
   // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
   let measure = ViewerMeasure()
   let outbox: InputOutbox
+  // The let goes put in the outbox on the link now, which tell whether the Mac's word that nothing was copied answers
+  // the newest.
+  let letGoes = Mutex(LetGoTally())
   // What the app asked, set from it without waiting. One task tells the shared Mac what it is to be told, woken by
   // `asked`, so a cap or focus wanted leaves before the viewport given after it and the newest is the last the Mac
   // hears.

@@ -48,6 +48,7 @@ extension ViewerSession {
     Log.viewing.notice("Connected")
     if afterHandover {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
+      letGoes.withLock { $0.handedOver() }
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
     try await run(link, name: hostName) { limit async throws(LinkError) in
