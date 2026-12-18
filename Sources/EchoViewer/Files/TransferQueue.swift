@@ -202,10 +202,14 @@ struct TransferQueue {
     placed(job) && offerable(job)
   }
 
-  /// The visit knows which display the session shows: drops let go at a place may be offered, until it ends.
+  /// The visit knows which display the session shows: drops let go at a place may be offered, until it ends. Word that
+  /// comes while no session serves is of one that ended, and changes nothing.
   ///
   /// - Returns: The loop's wake-up.
   mutating func knowsPlaces() -> Hook? {
+    guard serving else {
+      return nil
+    }
     placesKnown = true
     return wake
   }
