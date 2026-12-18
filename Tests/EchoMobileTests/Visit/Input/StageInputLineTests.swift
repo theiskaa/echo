@@ -271,6 +271,18 @@ struct StageInputLineTests {
     #expect(try sent() == [text("ls")])
   }
 
+  @Test("a line deleted to nothing after the Mac's focus may have moved leaves nothing waiting, so Live sends at once")
+  func emptiedLineForgetsTheMove() {
+    let (input, sent) = writing()
+    input.type("l")
+    input.typedMayMove()
+    input.typeDelete()
+    input.line = false
+    input.type("s")
+    #expect(input.typed.waiting.isEmpty)
+    #expect(!sent().isEmpty)
+  }
+
   @Test("the line waits through a pause and the picture coming back, and Live is chosen again only once it is empty")
   func pauseAndModes() throws {
     let (input, sent) = writing()
