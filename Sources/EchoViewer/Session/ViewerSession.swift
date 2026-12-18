@@ -119,6 +119,7 @@ public actor ViewerSession {
   ///   - clock: What every wait of the session sleeps on, and what its silence is told by; the continuous clock unless
   ///     said.
   ///   - copied: Called with text copied on the shared Mac, on no particular thread.
+  ///   - nothingCopied: Called as the shared Mac says a let go sent nothing copied there, on no particular thread.
   ///   - offered: Called with files or a picture copied on the shared Mac, offered as this Mac let go, and the
   ///     session's turn at fetching, on no particular thread.
   ///   - dragged: Called with the files a drag on the shared Mac carries, offered as the pointer left the picture with
@@ -147,6 +148,7 @@ public actor ViewerSession {
     store: PairedMacsStore,
     clock: any Clock<Duration> = ContinuousClock(),
     copied: @escaping @Sendable (ClipboardText) -> Void,
+    nothingCopied: @escaping @Sendable () -> Void = {},
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
@@ -173,6 +175,7 @@ public actor ViewerSession {
     calls = SessionCalls(
       report: report,
       copied: copied,
+      nothingCopied: nothingCopied,
       offered: offered,
       dragged: dragged,
       pointerShape: pointerShape,

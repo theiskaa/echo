@@ -114,6 +114,9 @@ extension ViewerSession {
       watching?.pictureStarted(started)
     case .clipboard(let text):
       calls.copied(text)
+    case .nothingCopied:
+      calls.nothingCopied()
+      return false
     case .filesOffered(let files):
       if let fetching {
         calls.offered(files, fetching)
@@ -142,7 +145,7 @@ extension ViewerSession {
     // are kept were taken by the reader, and what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
-      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted, .nothingCopied:
+      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted:
       break
     }
     return true

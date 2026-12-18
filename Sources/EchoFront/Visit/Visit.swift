@@ -102,6 +102,8 @@ package final class Visit {
   @ObservationIgnored var bringWaits: Task<Void, Never>?
   /// The line saying the Mac is asked for what was copied there, while a bring waits for its answer.
   @ObservationIgnored var bringNote: String?
+  /// ``copiesHeard`` as the palette of the bring waiting opened.
+  @ObservationIgnored var bringSince = 0
 
   /// Creates the visit over what a front end gives it.
   ///
