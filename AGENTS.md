@@ -27,12 +27,17 @@ Four things decide every change, in this order when they conflict:
 ## Structure
 
 - One Swift package, `Package.swift`, one target per responsibility, each library target on one line.
-  Levels: `EchoWire` and `EchoUI` are level 0. `EchoLink` is level 1, on Wire.
-  `EchoHost` and `EchoViewer` are level 2, on Wire and Link. `EchoFront` is level 3, on UI, Link and Viewer: the
-  decisions and words the windowed front ends share. The front ends are level 4. A target
-  depends only on lower levels; Host and Viewer never on each other; only `EchoFront`, the front ends and the icon
-  tool use `EchoUI`, which imports SwiftUI alone. A target is created in the change that first puts real code
-  in it; none exists empty.
+  Levels: `EchoWire` and `EchoModel` are level 0. `EchoUI` is level 1, on Model; `EchoLink` is level 1, on Wire.
+  `EchoHost` and `EchoViewer` are level 2, on Wire and Link. `EchoFront` is level 3, on Wire, Model, Link and Viewer:
+  the decisions and words the windowed front ends share. The front ends are level 4. A target depends only on lower
+  levels; Host and Viewer never on each other. A target is created in the change that first puts real code in it;
+  none exists empty.
+- `EchoModel` holds what each screen shows and what the person did there: every window's states and events, plain
+  `Equatable` and `Sendable` values, no class, actor or `@Observable`. It imports Foundation and CoreGraphics alone
+  and no Echo module, so a viewer on another toolkit could draw from it.
+- `EchoUI` holds the design system, the components and the views, which draw EchoModel's states and send its events.
+  It imports SwiftUI alone, besides EchoModel, which it re-exports. Only the front ends and the icon tool use it;
+  `EchoFront` never does, and decides through EchoModel's values.
 - Each front end is its own level-4 target over the same levels below it: `EchoApp`, the Mac app with its window and
   menu bar item, an executable; `EchoMobile`, the iPad and iPhone app, a library that the Xcode project in `Mobile/`
   runs from a shell holding only `@main`, the one read of which device it runs on, its plist, its privacy manifest and
@@ -56,9 +61,9 @@ Four things decide every change, in this order when they conflict:
 
 - Swift 6 language mode, macOS 26. Each front end defaults to `MainActor` and marks what leaves it `nonisolated`.
   Every level below them defaults to nonisolated and writes its isolation out.
-- `EchoWire`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26. What only a Mac
-  has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own version in the
-  change that first needs it.
+- `EchoWire`, `EchoModel`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26.
+  What only a Mac has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own
+  version in the change that first needs it.
 - Values by default. An `actor` when state is shared. A `class` only where AppKit or a C callback
   demands one.
 - Dependencies arrive through `init`. No singletons, no `static let shared`, no global mutable state,
@@ -132,18 +137,18 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
 
 - `internal/scripts/tests/rules-test.sh`, proving every rule below fires on a file that breaks it;
 - `internal/scripts/rules.sh`, the rules a compiler can't see: no outside package, the levels from the manifest,
-  isolation settings on every target, imports in Wire and UI, no SwiftUI, AppKit or UIKit in Front, each module's
-  top-level folders and framework imports as `internal/scripts/structure.txt` lists them, banned calls (`print`, a
-  `shared` singleton, `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and tests, a sentence name on every
-  test, one chained call per line, one top-level type per file named after it, a reason above every unstructured
-  `Task`, unsafe code only in allowed files and no stale or missing entry, no key, typed text or clipboard logged with
-  `privacy: .public`, no device kind compared with `==` or `!=` (a `switch` decides it), no more waits in a test
-  target (`settle`, `eventually`, the real clock) than `internal/scripts/baselines/waits.txt` allows, and no number
-  but 0, 1 or 2 in a view;
+  isolation settings on every target, imports in Wire, Model and UI, no `Sources/EchoUI/Model`, no SwiftUI, AppKit or
+  UIKit in Front, each module's top-level folders and framework imports as `internal/scripts/structure.txt` lists
+  them, banned calls (`print`, a `shared` singleton, `try!`, `AnyView`, `DispatchQueue.main`, sleeps) in sources and
+  tests, a sentence name on every test, one chained call per line, one top-level type per file named after it, a
+  reason above every unstructured `Task`, unsafe code only in allowed files and no stale or missing entry, no key,
+  typed text or clipboard logged with `privacy: .public`, no device kind compared with `==` or `!=` (a `switch`
+  decides it), no more waits in a test target (`settle`, `eventually`, the real clock) than
+  `internal/scripts/baselines/waits.txt` allows, and no number but 0, 1 or 2 in a view;
 - `swift test` and a release build, warnings as errors;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
-- `EchoMobile`'s and `EchoUI`'s tests again in an iOS simulator the step makes and deletes, where what is fenced for
-  iOS is run and not only built, warnings as errors; the step fails unless both bundles ran tests;
+- `EchoMobile`'s, `EchoUI`'s and `EchoModel`'s tests again in an iOS simulator the step makes and deletes, where what
+  is fenced for iOS is run and not only built, warnings as errors; the step fails unless every bundle ran tests;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
