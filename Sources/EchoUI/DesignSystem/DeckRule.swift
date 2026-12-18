@@ -4,9 +4,11 @@ import SwiftUI
 /// from ``PictureRoom/gap`` under it to the room's foot, or with a keyboard up or the strip of typed text over the keys
 /// row to ``PictureRoom/gap`` above the top of what stands there, so none of it runs on behind the keys row, the strip
 /// or the keyboard. It is the pad itself, one surface, drawn while the person controls in Trackpad mode. It stands only
-/// where what shows of it is at least ``TouchLayout/deck`` tall: under an upright phone's picture, and an iPad window's
-/// with that room to spare; never beside a picture, as on a phone held sideways, and never under one zoomed past Fit,
-/// which has the whole room. It asks the room, never the device. Pure.
+/// where the room has at least ``TouchLayout/deck`` under the picture: under an upright phone's picture, and an iPad
+/// window's with that room to spare; never beside a picture, as on a phone held sideways, and never under one zoomed
+/// past Fit, which has the whole room. A keyboard or the strip shortens it, as past Fit (``PadRoom``), and it goes only
+/// where less than ``TouchLayout/contact`` of it is left, so the room laid out for a pad never stands empty. It asks
+/// the room, never the device. Pure.
 public enum DeckRule {
   /// The pad's frame in the room.
   ///
@@ -15,11 +17,12 @@ public enum DeckRule {
   ///   - picture: Where the picture stands in it.
   ///   - cover: The top of what stands at the room's foot past the keys row, the strip over it or a keyboard, as a
   ///     height in the room (``PictureRoom/cover``); nil while neither shows.
-  /// - Returns: The frame; nil where what shows of the room under the picture is too small for a thumb.
+  /// - Returns: The frame; nil where the room under the picture is too small for a thumb, or what a cover leaves of it
+  ///   for a fingertip.
   public static func frame(in room: CGSize, picture: CGRect, cover: CGFloat? = nil) -> CGRect? {
     let top = picture.maxY + PictureRoom.gap
     let foot = cover.map { min(room.height, $0 - PictureRoom.gap) } ?? room.height
-    guard foot - top >= TouchLayout.deck else {
+    guard room.height - top >= TouchLayout.deck, foot - top >= TouchLayout.contact else {
       return nil
     }
     return CGRect(x: picture.minX, y: top, width: picture.width, height: foot - top)

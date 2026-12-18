@@ -57,6 +57,21 @@ struct CardSplitTests {
     #expect(laid.pad == CGRect(x: 0, y: 239, width: 386, height: 221))
   }
 
+  @Test("a zoom back to Fit with a keyboard up keeps the pad it had past Fit, as short as the keyboard leaves it")
+  func cardBackToFitUnderKeyboard() throws {
+    let room = PictureRoom(whole: CGSize(width: 386, height: 716), row: 48, keyboard: 301, deck: true)
+    let size = room.fitting
+    var zoomed = picture(.actual)
+    zoomed.trackpadRoom = true
+    zoomed.zoomedPad = ZoomedPad(display: Self.display, zoom: 1.2)
+    let past = try #require(split(size, room: room, state: zoomed).pad)
+    var fit = picture()
+    fit.trackpadRoom = true
+    let back = split(size, room: room, state: fit)
+    #expect(past == CGRect(x: 0, y: 259, width: 386, height: 100))
+    #expect(back.pad == past)
+  }
+
   @Test("at Actual Size the picture has the room above the row under the bar, and the whole room beside either rail")
   func cardAtActualSize() {
     let room = PictureRoom(whole: CGSize(width: 1164, height: 736), row: 48)
