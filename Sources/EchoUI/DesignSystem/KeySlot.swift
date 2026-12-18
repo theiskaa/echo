@@ -18,7 +18,8 @@ struct KeySlot: Equatable, Sendable {
   var stands: Bool
   /// Whether the keys row shows in that place.
   var row: Bool
-  /// Whether the place stands with nothing in it, as while controlling with the row away.
+  /// Whether the place stands with nothing in it, as while controlling with the row away, or watching with no Take
+  /// Control at hand.
   var empty: Bool
   /// Whether the strip of typed text takes room over the place, rather than standing in it while it is empty.
   var stripOver: Bool
