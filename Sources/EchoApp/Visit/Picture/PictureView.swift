@@ -210,22 +210,23 @@ final class PictureView: NSView {
     placeLayer()
   }
 
-  /// Where a part of the display stands in the view, on whole pixels; all of the view for all of it.
+  /// Where a part of the display stands in the view (``PartFrame``): on whole pixels at rest, and as it is while a zoom
+  /// moves; all of the view for all of it.
   ///
   /// - Parameter region: The part; nil for all of the display.
   /// - Returns: Its frame, in the view's points from its foot.
   func frame(of region: Region?) -> CGRect {
-    guard let region else {
+    guard region != nil else {
       return bounds
     }
     let whole = scale.pixels(bounds.size)
-    let left = round(CGFloat(Pointer.share(region.x)) * whole.width)
-    let right = round(CGFloat(Pointer.share(region.x + region.width)) * whole.width)
-    let top = round(CGFloat(Pointer.share(region.y)) * whole.height)
-    let foot = round(CGFloat(Pointer.share(region.y + region.height)) * whole.height)
-    let pixels = NSRect(x: left, y: whole.height - foot, width: right - left, height: foot - top)
+    let part = PartFrame.pixels(region, in: whole, snapped: !isZooming())
+    let pixels = NSRect(x: part.minX, y: whole.height - part.maxY, width: part.width, height: part.height)
     return scale.points(pixels)
   }
+
+  /// Whether a zoom moves the picture, so the parts of it stand where they are and only at rest on whole pixels.
+  var isZooming: () -> Bool = { false }
 
   // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,
   // over all of the view at its pixels.

@@ -209,6 +209,8 @@ extension PicturePane {
     zooms.dropHold()
     zooms.phase = .idle
     zooms.pinch = nil
+    // The parts of the picture come to whole pixels at the next layout.
+    picture.needsLayout = true
   }
 
   /// Another display shows: what was asked of the one before goes, and its map with it until the new display's zoom

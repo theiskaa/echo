@@ -530,18 +530,20 @@
       window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
     }
 
-    /// Stands the layer over the part of the display the pictures drawn now show, on whole pixels, at once, drawing
-    /// them at their own pixels, and the stills where theirs show.
+    /// Stands the layer over the part of the display the pictures drawn now show, at once, drawing them at their own
+    /// pixels, and the stills where theirs show: on whole pixels at rest, and as they are while a zoom moves, so the
+    /// zoom's transform scales them with the picture and they come to whole pixels once, as it rests.
     func placeLayer() {
       guard let pane, let layout else {
         return
       }
-      let layer = layout.layer(for: pane.region)
+      let snapped = zooming.isIdle
+      let layer = layout.layer(for: pane.region, snapped: snapped)
       CALayer.atOnce {
         pane.metalLayer.frame = layer.frame
         pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
       }
-      pane.stills.place({ layout.layer(for: $0).frame }, region: pane.region)
+      pane.stills.place({ layout.layer(for: $0, snapped: snapped).frame }, region: pane.region)
     }
 
     /// How many of the screen's pixels across a part of the display spans at the zoom shown, or the one a zoom under

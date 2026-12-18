@@ -226,6 +226,9 @@ final class PicturePane: NSView {
     placing.spans = { [weak self] region in
       self?.restingSpans(region) ?? .zero
     }
+    picture.isZooming = { [weak self] in
+      self?.zooms.phase.isIdle == false
+    }
     picture.onPalette = { [weak self] in
       self?.openPalette()
     }

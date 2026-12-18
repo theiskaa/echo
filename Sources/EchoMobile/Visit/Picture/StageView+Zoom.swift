@@ -441,6 +441,7 @@
       // The pinch moves the picture now.
       cancelPicturePan()
       zooming = .following(pinch)
+      placeLayer()
       tick = ZoomTick()
       zoomMark = Log.signposter.beginInterval("Zoom")
       zoomFrames.start(in: window?.windowScene)
