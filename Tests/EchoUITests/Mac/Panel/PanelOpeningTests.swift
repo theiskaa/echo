@@ -29,6 +29,7 @@
       hosting.rootView = PanelView(state: stopped, opening: 2) { _ in }
       _ = hosting.fittingSize
       let drawn = frames(of: hosting, for: 0.35)
+      #expect(drawn.count >= 2)
       let last = drawn.last
       #expect(drawn.allSatisfy { $0 == last })
       window.close()
