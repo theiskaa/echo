@@ -74,7 +74,7 @@ struct StageRail: View {
   // The Mac's name over where it stands, as a menu of the bar's controls and the window's items.
   private var name: some View {
     Menu {
-      PaletteMenuItem(title: items?.palette) { send(.openPalette(typing: false)) }
+      PaletteMenuItem(title: items?.palette) { send(.openPalette) }
       if let controls = bar.controls {
         ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
       }
@@ -136,7 +136,7 @@ struct StageRail: View {
     VStack(spacing: WatchingBarLayout.railGap) {
       if let actions = watching.actions {
         Button {
-          send(.openPalette(typing: false))
+          send(.openPalette)
         } label: {
           Image(systemName: KeyRowSymbols.palette)
             .font(Typography.pageButton)

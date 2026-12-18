@@ -21,6 +21,15 @@ struct PaletteLayoutTests {
     #expect(place.rows == PaletteLayout.most)
   }
 
+  @Test("a keyboard coming up shortens the panel's rows to its top and leaves where the panel hangs as it was")
+  func keyboard() {
+    let room = CGSize(width: 820, height: 1_100)
+    let open = PaletteLayout.panel(room: room, width: PaletteLayout.width, chrome: 92)
+    let typing = PaletteLayout.panel(room: room, keyboard: 600, width: PaletteLayout.width, chrome: 92)
+    #expect(typing.top == open.top)
+    #expect(typing.rows == 1_100 - 600 - open.top - 92 - PaletteLayout.edge)
+  }
+
   @Test("an iPad's narrow window takes the phone's panel, and large text never makes it wider than the room")
   func narrowAndLargeText() {
     #expect(PaletteLayout.compact(375))

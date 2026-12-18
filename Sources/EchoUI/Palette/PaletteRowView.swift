@@ -3,8 +3,9 @@ import SwiftUI
 /// A row of the command palette: its symbol in the column the field's glyph stands in, its name with the matched
 /// letters bold, and at the trailing end its keys in the tertiary colour, or why it can't run where its section doesn't
 /// say so once; under the name where the row is too narrow for both, as at the largest text sizes. Lit, it stands on a
-/// tint of the accent, its symbol in the accent; a row that can't run steps back and takes no tap. VoiceOver reads its
-/// name, its keys, then why it can't run.
+/// tint of the accent, its symbol in the accent; pressed by a finger, on the pressed fill at once, as a system list's
+/// row (``PaletteRowPressStyle``); a row that can't run steps back and takes no tap. VoiceOver reads its name, its
+/// keys, then why it can't run.
 struct PaletteRowView: View {
   let row: PaletteRow
   /// Whether it is lit, so Return runs it.
@@ -46,7 +47,11 @@ struct PaletteRowView: View {
       }
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    #if os(iOS)
+      .buttonStyle(PaletteRowPressStyle(radius: radius))
+    #else
+      .buttonStyle(.plain)
+    #endif
     .disabled(!row.runs)
     .accessibilityLabel(row.title)
     .accessibilityValue(row.keys ?? "")

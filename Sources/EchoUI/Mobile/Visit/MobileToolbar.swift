@@ -88,7 +88,7 @@ struct MobileToolbar: ToolbarContent {
     HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch, middle: layout.middle) {
       send(.main($0))
     } lead: {
-      PaletteMenuItem(title: windowItems?.palette) { send(.openPalette(typing: false)) }
+      PaletteMenuItem(title: windowItems?.palette) { send(.openPalette) }
     } more: {
       if let items = windowItems {
         ViewMenuItems(state: items, send: send)
@@ -109,7 +109,7 @@ struct MobileToolbar: ToolbarContent {
   // Actions, the round button that opens the command palette by touch, its symbol in the accent.
   private func paletteButton(_ palette: String) -> some View {
     Button {
-      send(.openPalette(typing: false))
+      send(.openPalette)
     } label: {
       Image(systemName: KeyRowSymbols.palette)
         .foregroundStyle(Color.accentColor)

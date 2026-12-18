@@ -36,20 +36,19 @@ package struct PaletteSession: Equatable {
     phase != .gone
   }
 
-  /// Opens it afresh, or closes it if it is open, as ⌘K does both. While it leaves, nothing: it opens again only once
-  /// it is gone, so the row run as it left still runs, and its leaving is never taken for a newer one's.
+  /// Opens it afresh, its field taking the keys however it was opened, so a keyboard comes up to search at once, or
+  /// closes it if it is open, as ⌘K does both. While it leaves, nothing: it opens again only once it is gone, so the
+  /// row run as it left still runs, and its leaving is never taken for a newer one's.
   ///
-  /// - Parameters:
-  ///   - typing: Whether its field takes the keys at once, as when the keyboard opened it.
-  ///   - heard: How many copies and offers the visit has heard.
-  package mutating func toggle(typing: Bool, heard: Int) {
+  /// - Parameter heard: How many copies and offers the visit has heard.
+  package mutating func toggle(heard: Int) {
     switch phase {
     case .open:
       close()
     case .leaving:
       break
     case .gone:
-      self = PaletteSession(phase: .open, onScreen: onScreen, typing: typing, heardAtOpen: heard)
+      self = PaletteSession(phase: .open, onScreen: onScreen, typing: true, heardAtOpen: heard)
     }
   }
 

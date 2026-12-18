@@ -70,7 +70,7 @@ final class PaletteController {
     guard !session.holds, let host = host(), host.isKeyWindow else {
       return
     }
-    session.toggle(typing: true, heard: .zero)
+    session.toggle(heard: .zero)
     show(over: host)
   }
 

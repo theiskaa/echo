@@ -170,7 +170,7 @@ final class MobileController {
     owner = self
     scan.accepted = { owner?.open($0, of: $1) }
     // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
-    stage?.pane.events.palette = { owner?.openPalette(typing: true) }
+    stage?.pane.events.palette = { owner?.openPalette() }
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
@@ -340,7 +340,7 @@ final class MobileController {
           ) : nil,
         gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
         savingOpen: savingOpen,
-        keys: keyRow(covered: covered),
+        keys: keyRow(covered: pictureCovered(in: listed, palette: false)),
         strip: strip(covered: covered),
         windowItems: windowItems(covered: covered),
         palette: paletteState(listed: listed)
@@ -595,12 +595,12 @@ final class MobileController {
       stage?.switchPointing()
     case .skipLesson:
       stage?.pane.input.skipLesson()
-    case .openPalette(let typing):
-      openPalette(typing: typing)
+    case .openPalette:
+      openPalette()
     case .palette(let event):
       answer(event)
     case .keys(.lift(.palette)), .keys(.activate(.palette)):
-      openPalette(typing: false)
+      openPalette()
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -1159,8 +1159,8 @@ final class MobileController {
   }
 
   // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
-  // covered or not.
-  private func rowShown(_ keys: ShowKeys, covered: Bool) -> KeyRowShown {
+  // covered or not, and its input held by the command palette or not.
+  private func rowShown(_ keys: ShowKeys, covered: Bool, held: Bool = false) -> KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden
     }
@@ -1169,7 +1169,7 @@ final class MobileController {
       covered: covered,
       keys: keys,
       helps: rowHelps,
-      sending: input.controlling,
+      sending: input.controlling || held,
       deck: input.roomIsTrackpad
     )
   }
@@ -1215,9 +1215,11 @@ final class MobileController {
     )
   }
 
-  // The keys row as it shows, while it does, with the picture covered or not.
+  // The keys row as it shows, while it does, with the picture covered or not. The command palette's hold on the input
+  // leaves it as it stood: the window draws it away as the palette comes into sight, on the curve the palette's
+  // keyboard comes on, and back as it goes.
   private func keyRow(covered: Bool) -> KeyRowState? {
-    let shown = rowShown(preferences.showKeys, covered: covered)
+    let shown = rowShown(preferences.showKeys, covered: covered, held: palette.holds)
     guard shown != .hidden, let pane = stage?.pane else {
       return nil
     }

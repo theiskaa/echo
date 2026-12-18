@@ -6,7 +6,7 @@ struct PaletteSessionTests {
   @Test("Esc empties the field first, and closes the palette only once it is empty")
   func escapeClearsThenCloses() {
     var session = PaletteSession()
-    session.toggle(typing: true, heard: 0)
+    session.toggle(heard: 0)
     session.type("sen")
     session.escape()
     #expect(session.isOpen)
@@ -18,7 +18,7 @@ struct PaletteSessionTests {
   @Test("a row runs only once the palette has gone, and a second tap or Return before then runs nothing more")
   func runsOnceAfterLeaving() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.run(Self.ran(.sendFiles))
     session.run(Self.ran(.sendFiles))
     session.run(Self.ran(.settings))
@@ -30,7 +30,7 @@ struct PaletteSessionTests {
   @Test("closing without running a row runs nothing as the palette leaves")
   func closingRunsNothing() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.close()
     #expect(session.dismissed() == nil)
   }
@@ -39,7 +39,7 @@ struct PaletteSessionTests {
   func holdsUntilGone() {
     var session = PaletteSession()
     #expect(!session.holds)
-    session.toggle(typing: true, heard: 0)
+    session.toggle(heard: 0)
     #expect(session.holds)
     session.escape()
     #expect(!session.isOpen)
@@ -51,12 +51,12 @@ struct PaletteSessionTests {
   @Test("opening it again while it leaves does nothing, so the row run as it left still runs once it is gone")
   func reopeningWhileLeavingKeepsTheRow() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.run(Self.ran(.sendPhotos))
-    session.toggle(typing: true, heard: 1)
+    session.toggle(heard: 1)
     #expect(!session.isOpen)
     #expect(session.dismissed() == Self.ran(.sendPhotos))
-    session.toggle(typing: true, heard: 2)
+    session.toggle(heard: 2)
     #expect(session.isOpen)
     #expect(session.heardAtOpen == 2)
   }
@@ -64,23 +64,24 @@ struct PaletteSessionTests {
   @Test("told it finished leaving while it is open, as a card that becomes a sheet, it runs nothing and stays open")
   func dismissedWhileOpen() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     #expect(session.dismissed() == nil)
     #expect(session.isOpen)
   }
 
-  @Test("opening again starts empty, with the copies heard so far, and toggling while open closes it")
+  @Test("opening again starts empty, its field taking the keys, with the copies heard so far; toggling open closes it")
   func toggles() {
     var session = PaletteSession()
-    session.toggle(typing: true, heard: 3)
+    session.toggle(heard: 3)
     session.type("fit")
-    session.toggle(typing: true, heard: 4)
+    session.focus(false)
+    session.toggle(heard: 4)
     #expect(!session.isOpen)
     _ = session.dismissed()
-    session.toggle(typing: false, heard: 5)
+    session.toggle(heard: 5)
     #expect(session.isOpen)
     #expect(session.query.isEmpty)
-    #expect(!session.typing)
+    #expect(session.typing)
     #expect(session.heardAtOpen == 5)
   }
 
@@ -98,11 +99,11 @@ struct PaletteSessionTests {
   @Test("closed before it ever came on screen, it is gone at once, with the row run, as no leaving will be told")
   func goneAtOnceUnshown() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
+    session.toggle(heard: 0)
     #expect(session.settled() == nil)
     #expect(!session.holds)
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.run(Self.ran(.sendFiles))
     #expect(session.settled() == Self.ran(.sendFiles))
     #expect(!session.holds)
@@ -111,7 +112,7 @@ struct PaletteSessionTests {
   @Test("a row run as a card leaves and a sheet shows runs only once both have left")
   func waitsForEveryPresentation() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.appeared()
     session.appeared()
     session.run(Self.ran(.sendFiles))
@@ -125,11 +126,11 @@ struct PaletteSessionTests {
   @Test("a presentation that came after the palette was gone still counts once it opens again, until it leaves")
   func latePresentationCounts() {
     var session = PaletteSession()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.close()
     _ = session.settled()
     session.appeared()
-    session.toggle(typing: false, heard: 0)
+    session.toggle(heard: 0)
     session.appeared()
     #expect(session.dismissed() == nil)
     session.run(Self.ran(.fit))

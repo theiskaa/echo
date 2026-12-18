@@ -21,6 +21,8 @@
     private let rowEditor: MacEditorState?
     // Whether its connecting fails a moment after it shows, as by the name ``PreviewStates/connectFails``.
     private let connectingFails: Bool
+    // The palette the sample opened with, which opening it again brings back; nil for the usual one.
+    private let palette: PaletteState?
 
     /// Finds the sample by its name; nil when no sample has it.
     ///
@@ -51,6 +53,7 @@
       savingCard = sample.savingCard ?? device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
       rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
       connectingFails = name == PreviewStates.connectFails
+      palette = sample.palette
     }
 
     /// Whether the sample connects now and fails in a moment (``connectingFailed()``).
@@ -186,6 +189,10 @@
       case .saveEnergy(let on), .settings(.picture(.saveEnergy(let on))):
         state.savingCard?.saveEnergy.isOn = on
         state.settings?.picture.saveEnergy?.isOn = on
+      case .openPalette:
+        openPalette()
+      case .palette(let event):
+        answer(event)
       default:
         break
       }
@@ -217,8 +224,8 @@
       }
     }
 
-    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Done closes it, and the paste
-    // tip's button takes the tip away.
+    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Done closes it, the paste tip's
+    // button takes the tip away, and Actions opens the palette.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {
       case .press(.more):
@@ -237,7 +244,36 @@
         state.keys?.allKeys = nil
       case .openSystemSettings, .takeControl:
         state.keys?.tip = nil
+      case .lift(.palette), .activate(.palette):
+        openPalette()
       default:
+        break
+      }
+    }
+
+    // The palette opened, its field taking the keys, or closed where it is open, as ⌘K closes it: the sample's own,
+    // with a hardware keyboard's hints where it has them, or the usual one, with none, as with no hardware keyboard.
+    private mutating func openPalette() {
+      var opened = palette ?? device.samples { PreviewStates.palette }
+      if palette == nil {
+        opened.hints = []
+      }
+      opened.typing = true
+      opened.softKeyboard = opened.hints.isEmpty
+      state.palette = state.palette == nil ? opened : nil
+    }
+
+    // The palette's field taking the keys or giving them up, and what is typed, which narrows nothing; a row run, Esc
+    // and a tap outside close it.
+    private mutating func answer(_ event: PaletteEvent) {
+      switch event {
+      case .query(let query):
+        state.palette?.query = query
+      case .typing(let typing):
+        state.palette?.typing = typing
+      case .run, .runChosen, .escape, .close:
+        state.palette = nil
+      case .step, .appeared, .dismissed:
         break
       }
     }

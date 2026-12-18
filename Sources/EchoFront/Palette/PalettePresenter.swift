@@ -41,7 +41,8 @@ package enum PalettePresenter {
       chosen: chosen,
       empty: sections.isEmpty ? PaletteWords.noMatch(query) : nil,
       hints: facts.hardwareKeyboard ? PaletteWords.hints : [],
-      typing: facts.typing
+      typing: facts.typing,
+      softKeyboard: !facts.hardwareKeyboard
     )
   }
 

@@ -1,24 +1,40 @@
 import SwiftUI
 
 /// The command palette over the window while it is open: the panel hung near the top over a light dim, which a tap
-/// outside closes. It comes at once in a short fade, settling from a touch smaller at its top, and goes in a shorter
-/// fade alone, as it answers a key pressed many times a day; with Reduce Motion it only fades. Both are transitions, so
-/// a second ⌘K mid-way turns them from where they are. It says when it came on screen and when it finished leaving, so
-/// what was run shows only after it is gone.
+/// outside closes. It stands in the window from its open, its field taking the keys at once, but comes into sight only
+/// as the on-screen keyboard its field brings up does, on the keyboard's own curve, the panel settling from a touch
+/// smaller at its top and the dim with it, so the three read as one move. With no such keyboard, as with a hardware
+/// keyboard or one already up, it comes at once on a spring of its own. It goes in a short fade alone, as it answers a
+/// key pressed many times a day; with Reduce Motion it only fades, coming and going. It hangs where the room puts it
+/// whatever a keyboard covers, which only shortens its rows. It says when it came on screen and when it finished
+/// leaving, so what was run shows only after it is gone.
 struct PalettePresenting: ViewModifier {
   let state: PaletteState?
+  /// Whether it is in sight, or coming into it: the window draws the keys row away then, on the same curve.
+  @Binding var risen: Bool
   let send: (PaletteEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // Whether the panel shows, which lags the state as it leaves, so its leaving is told once it is done.
+  @Environment(\.keyboardRoom) private var keyboardRoom
+  @Environment(\.keyboardMotion) private var keyboardMotion
+  // Whether it stands in the window, in sight or not, which lags the state as it leaves, so its leaving is told once it
+  // is done.
   @State private var shown = false
+  // Whether it is in sight, or coming into it.
+  @State private var seen = false
   // What it last showed, drawn as it fades out after the state is gone.
   @State private var last: PaletteState?
+  // How tall the room is whatever a keyboard covers, as it last laid out.
+  @State private var whole: CGFloat = .zero
+
+  init(state: PaletteState?, risen: Binding<Bool> = .constant(false), send: @escaping (PaletteEvent) -> Void) {
+    self.state = state
+    _risen = risen
+    self.send = send
+  }
 
   func body(content: Content) -> some View {
     content
       .overlay {
-        // The dim and the panel come and go as two, each with its own transition: one nested in a container that
-        // comes would only ride the container's.
         GeometryReader { room in
           ZStack(alignment: .top) {
             if shown, let state = state ?? last {
@@ -27,11 +43,30 @@ struct PalettePresenting: ViewModifier {
                 .contentShape(Rectangle())
                 .onTapGesture { send(.close) }
                 .accessibilityHidden(true)
-                .transition(AnyTransition(OpacityTransition()))
-              CommandPalette(state: state, room: room.size, send: send)
-                .transition(motion)
+                .opacity(seen ? 1 : 0)
+              CommandPalette(
+                state: state,
+                room: CGSize(width: room.size.width, height: room.size.height + keyboard(over: room.size)),
+                keyboard: keyboard(over: room.size),
+                leaves: self.state == nil,
+                send: send
+              )
+              // Settling from its top only as it comes: as it goes it only fades.
+              .scaleEffect(seen || self.state == nil || reduceMotion ? 1 : PaletteLayout.scale, anchor: .top)
+              .opacity(seen ? 1 : 0)
             }
           }
+        }
+        // The room whatever a keyboard covers, which the panel hangs in, beside the room clear of it, which its rows
+        // reach down to as the keyboard moves.
+        .background {
+          Color.clear
+            .ignoresSafeArea(.keyboard)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+              proxy.size.height
+            } action: { height in
+              whole = height
+            }
         }
       }
       .onChange(of: state, initial: true) { _, now in
@@ -39,33 +74,69 @@ struct PalettePresenting: ViewModifier {
           last = now
         }
       }
-      .onChange(of: state != nil, initial: true) { _, shows in
-        guard shows != shown else {
+      .onChange(of: state != nil, initial: true) { _, opens in
+        if opens {
+          open()
+        } else {
+          leave()
+        }
+      }
+      .onChange(of: keyboardRoom) { _, room in
+        if waits, room > .zero {
+          rise(on: keyboardMotion ?? Motion.paletteIn)
+        }
+      }
+      .task(id: waits) {
+        guard waits else {
           return
         }
-        withAnimation(Motion.strong(shows ? Motion.cardIn : Motion.cardOut)) {
-          shown = shows
-        } completion: {
-          if !shows {
-            last = nil
-            send(.dismissed)
-          }
-        }
-        if shows {
-          send(.appeared)
+        // Its field never brought the keyboard up: it comes alone.
+        try? await Task.sleep(for: Motion.paletteKeyboardWait)
+        if !Task.isCancelled, waits {
+          rise(on: Motion.paletteIn)
         }
       }
   }
 
-  // The panel settling into place from its top as it comes, and only fading as it goes; a fade alone with Reduce
-  // Motion.
-  private var motion: AnyTransition {
-    let fades = AnyTransition(OpacityTransition())
-    guard !reduceMotion else {
-      return fades
+  // Whether it stands unseen, waiting for the on-screen keyboard to come up.
+  private var waits: Bool {
+    shown && !seen && state?.softKeyboard == true
+  }
+
+  // It stands in the window, its field taking the keys as it does, and comes into sight now unless the on-screen
+  // keyboard is coming up, which it comes with.
+  private func open() {
+    shown = true
+    send(.appeared)
+    if state?.softKeyboard != true || keyboardRoom > .zero {
+      rise(on: Motion.paletteIn)
     }
-    let settles = ScaleTransition(PaletteLayout.scale, anchor: .top)
-    return .asymmetric(insertion: AnyTransition(settles.combined(with: .opacity)), removal: fades)
+  }
+
+  private func rise(on animation: Animation) {
+    withAnimation(reduceMotion ? Motion.reduced : animation) {
+      seen = true
+      risen = true
+    }
+  }
+
+  private func leave() {
+    guard shown else {
+      return
+    }
+    withAnimation(Motion.paletteOut) {
+      seen = false
+      risen = false
+    } completion: {
+      shown = false
+      last = nil
+      send(.dismissed)
+    }
+  }
+
+  // How far up the foot of a room clear of a keyboard the keyboard covers.
+  private func keyboard(over room: CGSize) -> CGFloat {
+    max(whole - room.height, .zero)
   }
 }
 

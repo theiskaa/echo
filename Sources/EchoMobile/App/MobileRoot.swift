@@ -31,12 +31,15 @@ struct MobileRoot: View {
   @State private var phase = ScenePhase.active
   // How far up the window's foot Echo's own keyboard reaches, as the scene last said.
   @State private var keyboardRoom: CGFloat = 0
+  // The animation Echo's own keyboard last moved on, as the scene last said.
+  @State private var keyboardMotion: Animation?
 
   var body: some View {
     content
       .modifier(BarOnTop())
       .environment(\.windowFillsScreen, fillsScreen)
       .environment(\.keyboardRoom, keyboardRoom)
+      .environment(\.keyboardMotion, keyboardMotion)
       .environment(\.keyInk, KeyInkMeasure(name: "font", measure: KeyInkReader.of))
       .environment(controller?.stage?.pane.input.beat)
       #if os(iOS)
@@ -47,6 +50,7 @@ struct MobileRoot: View {
             phase = $0
             controller?.enter($0)
           } keyboard: { room, animation in
+            keyboardMotion = animation
             withAnimation(animation) {
               keyboardRoom = room
             }
