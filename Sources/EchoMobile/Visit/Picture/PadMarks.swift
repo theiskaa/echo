@@ -10,8 +10,11 @@
   /// less motion too, or held while the lock holds it.
   @MainActor
   final class PadMarks {
-    /// The name each finger's press layer carries, by which it is told from the pad's other marks.
-    static let pressName = "press"
+    #if DEBUG
+      /// The name each finger's press layer carries in a debug build, by which a test tells it from the pad's other
+      /// marks.
+      static let pressName = "press"
+    #endif
 
     /// Whether the person asked for less motion.
     var reduceMotion = false
@@ -193,7 +196,9 @@
     // A finger's press: a flat disc, a fingertip across, with a crisp ring at its edge.
     private func newPress() -> CAShapeLayer {
       let press = CAShapeLayer()
-      press.name = Self.pressName
+      #if DEBUG
+        press.name = Self.pressName
+      #endif
       let radius = (TouchLayout.contact - TouchLayout.contactRing) / 2
       press.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
       press.lineWidth = TouchLayout.contactRing
