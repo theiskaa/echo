@@ -30,11 +30,13 @@ extension PicturePane {
       return
     }
     let room = zoomRoom
-    let speed = zooms.phase.speed(at: CACurrentMediaTime())
+    let now = CACurrentMediaTime()
+    let speed = zooms.phase.speed(at: now)
+    let drift = zooms.phase.drift(at: now)
     let pinch = pinch(about: point ?? CGPoint(x: room.width / 2, y: room.height / 2))
     caretScroll.stop()
     typing.handMoved()
-    settle(pinch, to: target, speed: speed, by: .hand)
+    settle(pinch, to: target, speed: speed, drift: drift, by: .hand)
   }
 
   // A zoom from what shows now, holding the point of the picture under `point` of what shows.
@@ -161,8 +163,10 @@ extension PicturePane {
       return
     }
     zooms.pinch = nil
-    let landing = PictureZoom.landing(pinch.shown, speed: speed, fit: fit)
-    settle(self.pinch(about: pinch.at), to: landing, speed: speed, by: .hand)
+    // Past an end the picture showed moving slower than the fingers, by its give.
+    let shows = PictureZoom.shownSpeed(speed, shown: pinch.shown, fit: fit)
+    let landing = PictureZoom.landing(pinch.shown, speed: shows, fit: fit)
+    settle(self.pinch(about: pinch.at), to: landing, speed: shows, by: .hand)
   }
 
   // The picture laid out at the pinch's zoom, its anchor where it stands.
@@ -177,10 +181,17 @@ extension PicturePane {
     place(at: pinch.shown, offset: offset)
   }
 
-  // A zoom let go, or asked for, comes to rest at `target` about its anchor: the other Mac is asked at once for what
-  // will show there, and the picture settles there on a spring with no bounce, laid out afresh at each refresh. With
-  // Reduce Motion, or where there is no way to go, it is there at once.
-  private func settle(_ pinch: PicturePinch, to target: PictureZoom, speed: CGFloat, by mover: ZoomHint.Mover) {
+  // A zoom let go, or asked for, comes to rest at `target` about its anchor, its scale going on at `speed` and, for a
+  // settle sent on, its offset at `drift`: the other Mac is asked at once for what will show there, and the picture
+  // settles there on a spring with no bounce, laid out afresh at each refresh. With Reduce Motion, or where there is
+  // no way to go, it is there at once.
+  private func settle(
+    _ pinch: PicturePinch,
+    to target: PictureZoom,
+    speed: CGFloat,
+    drift: CGPoint? = nil,
+    by mover: ZoomHint.Mover
+  ) {
     guard let fit = fitValue, let scroll = scroll(at: target.value(fit: fit)) else {
       stopZooming()
       return
@@ -201,7 +212,9 @@ extension PicturePane {
       showing: CGPoint(x: -scrolledTo.x, y: -scrolledTo.y),
       in: frame,
       speed: speed,
-      response: Motion.zoomSettle
+      drift: drift,
+      response: Motion.zoomSettle,
+      snap: Motion.zoomSnap
     )
     settleLink?.invalidate()
     settleLink = nil
