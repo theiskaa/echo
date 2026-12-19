@@ -7,7 +7,7 @@
   /// A send waits before it goes and a message that arrived waits before it is read, so the lanes go on whole once
   /// released; a session that gives up meanwhile stops waiting. A link made during a hold isn't held, as a fresh
   /// connection on a stalled path connects at once. Side streams are left alone. A class, as its `Mutex` can't be
-  /// copied.
+  /// copied, and not an actor, as a hold is made and released where nothing waits, and a cancelled wait ends at once.
   package final class LinkFault: Sendable {
     private struct State {
       var links = 0

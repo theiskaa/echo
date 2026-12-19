@@ -8,8 +8,6 @@ struct ClockAlignment {
   private var samples: [ClockSample] = []
 
   /// Adds a probe's reply.
-  ///
-  /// - Parameter sample: The sample.
   mutating func add(_ sample: ClockSample) {
     samples.append(sample)
     if samples.count > Self.kept {

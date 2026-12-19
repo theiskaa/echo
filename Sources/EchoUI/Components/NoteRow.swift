@@ -1,0 +1,47 @@
+import SwiftUI
+
+/// A sentence in a row's place in a ``FormGroup``, such as that a list is empty or why it is, with a button under it
+/// when there is something to do about it, in the group's look.
+struct NoteRow: View {
+  let text: String
+  /// The button, if there is something to do.
+  var action: FormAction?
+  @Environment(\.formLook) private var look
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Spacing.m) {
+      Text(text)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      if let action {
+        Button(action.title, action: action.perform)
+          .formButton(look.button)
+      }
+    }
+    .padding(.vertical, look.noteInset)
+    .frame(maxWidth: .infinity, minHeight: look.rowHeight, alignment: .leading)
+    .padding(.horizontal, look.rowInset.leading)
+  }
+}
+
+#if DEBUG
+  #Preview("Alone in the Mac's Settings, and over a button on a page, light and dark") {
+    let add = PreviewStates.addMacLocalNetworkOff
+    LightAndDark(alignment: .top) {
+      VStack(spacing: Spacing.l) {
+        FormGroup(look: .card) {
+          NoteRow(text: PreviewStates.settingsNoMacs.allowed.empty)
+        }
+        if let sentence = add.localNetwork {
+          FormGroup(look: .page) {
+            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
+          }
+        }
+      }
+      .padding(Spacing.xl)
+      .frame(width: SettingsLayout.setupWidth)
+      .background(Colors.page)
+    }
+  }
+#endif

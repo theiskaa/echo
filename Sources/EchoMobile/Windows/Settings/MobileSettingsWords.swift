@@ -1,0 +1,281 @@
+import EchoFront
+import Foundation
+
+/// The words of Settings on iOS.
+enum MobileSettingsWords {
+  static let title = String(localized: "Settings", comment: "Settings: the title of its first page")
+  static let close = String(localized: "Close", comment: "Settings: what VoiceOver reads for the button that closes it")
+  static let pairedMacs = String(
+    localized: "Paired Macs",
+    comment: "Settings › Macs: the group of the Macs this device has paired with"
+  )
+  static let none = String(
+    localized: "None yet. A Mac you pair with is listed here.",
+    comment: "Settings › Macs: in place of the Macs, above Add a Mac, before any is paired"
+  )
+  static let forgetMac = String(
+    localized: "Forget This Mac",
+    comment: "Settings › Macs, a Mac's page: forgets the Mac, after asking"
+  )
+  static let remaps = String(
+    localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+    comment: "Settings › Keyboard: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
+  )
+  static let keys = String(localized: "Keys", comment: "Settings › Keyboard: the group over the keys row's choices")
+  static let showKeys = String(localized: "Show Keys", comment: "Settings › Keyboard: when the keys row shows, a menu")
+  static let automatically = String(
+    localized: "Automatically",
+    comment: "Settings › Keyboard: Show Keys' choice that shows the keys row when the screen is touched"
+  )
+  static let always = String(
+    localized: "Always",
+    comment: "Settings › Keyboard: Show Keys' choice that shows the keys row whenever the person controls the Mac"
+  )
+  static let never = String(
+    localized: "Never",
+    comment: "Settings › Keyboard: Show Keys' choice that never shows the keys row"
+  )
+  static let haptics = String(
+    localized: "Haptics",
+    comment: "Settings › Keyboard: the switch for the keys row's haptics"
+  )
+  static let hapticsDetail = String(
+    localized: "A light tap as you press a key",
+    comment: "Settings › Keyboard: under the switch for the keys row's haptics"
+  )
+  static let zoomToTypeDetail = String(
+    localized: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
+    comment: "Settings › Keyboard: under Zoom to Type, what it does"
+  )
+  static let lineTyping = String(
+    localized: "Line Typing",
+    comment: "Settings › Keyboard: the switch that shows Live and Line above the keyboard"
+  )
+  static let lineTypingDetail = String(
+    localized: "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent.",
+    comment: "Settings › Keyboard: under Line Typing, what it does"
+  )
+  static let keysFootnote = String(
+    localized: """
+      Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \
+      when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
+      """,
+    comment: "Settings › Keyboard: under the keys row's choices"
+  )
+  static let keyboardFromView = String(
+    localized: "Bring the keyboard up or put it away from View in the bar.",
+    comment: "Settings › Keyboard: after the keys row's footnote, with Never chosen on a device with no menu bar"
+  )
+  static let hardwareKeyboard = String(
+    localized: "Hardware Keyboard",
+    comment: "Settings › Keyboard: the group over the keyboard's switches"
+  )
+  static let periodEscapes = String(
+    localized: "Use ⌘. as Esc",
+    comment: "Settings › Keyboard: the switch that sends ⌘. to the Mac as the Esc key"
+  )
+  static let swipeKey = String(
+    localized: "Trackpad Swipes",
+    comment: "Settings › Keyboard: the menu of the key that, held, makes a trackpad's two-finger swipe the Mac's"
+  )
+  static let swipeOff = String(
+    localized: "Off",
+    comment: "Settings › Keyboard: Trackpad Swipes' choice that leaves every two-finger scroll a scroll"
+  )
+
+  /// Trackpad Swipes' choice of a key.
+  ///
+  /// - Parameter key: The key's symbol, ⌃ or ⌥.
+  /// - Returns: The choice's words.
+  static func swipeWith(_ key: String) -> String {
+    String(
+      localized: "With \(key)",
+      comment: "Settings › Keyboard: Trackpad Swipes' choice of the key held to swipe; the key's symbol, ⌃ or ⌥"
+    )
+  }
+
+  /// Under the hardware keyboard's switches, with a key chosen for Trackpad Swipes: what it does.
+  ///
+  /// - Parameter key: The key's symbol, ⌃ or ⌥.
+  /// - Returns: The line.
+  static func swipeLine(_ key: String) -> String {
+    String(
+      localized: """
+        Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
+        three fingers do on a Mac. A Magic Mouse's scroll with \(key) held swipes too, as the two can't be told apart.
+        """,
+      comment: "Settings › Keyboard: under the hardware keyboard's switches, what Trackpad Swipes does; the key held"
+    )
+  }
+  static let pointing = String(
+    localized: "Pointing",
+    comment: "Settings › Touch: the group over how fingers point on a Mac the person picked no way for"
+  )
+  static let pointingAutomatically = String(
+    localized: "Automatically",
+    comment: "Settings › Touch: Pointing's choice that leaves it to the size of the window"
+  )
+  static let pointingTouch = String(
+    localized: "Touch",
+    comment: "Settings › Touch: Pointing's choice where a tap clicks where it lands"
+  )
+  static let pointingTrackpad = String(
+    localized: "Trackpad",
+    comment: "Settings › Touch: Pointing's choice where one finger moves a pointer, as on a laptop's trackpad"
+  )
+  static let pointingTouchLine = String(
+    localized: "Touch: tap what you want to click.",
+    comment: "Settings › Touch: under Pointing's choices, what Touch does"
+  )
+  static let pointingTrackpadLine = String(
+    localized: "Trackpad: slide to move a pointer, tap to click.",
+    comment: "Settings › Touch: under Pointing's choices, what Trackpad does"
+  )
+  static let pointingForOneMac = String(
+    localized: "Use Trackpad or Use Touch in the View menu sets it for one Mac.",
+    comment: "Settings › Touch: under Pointing's choices, where the way to point is set for the Mac being controlled"
+  )
+
+  /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
+  /// Trackpad either way up, but Touch upright where the Mac's screen leaves no room for the trackpad under it.
+  static func pointingAutomaticallyLine(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: """
+          Automatically: Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for \
+          the trackpad.
+          """,
+        comment: """
+          Settings › Touch: under Pointing's choices, what Automatically picks on this iPad: Trackpad held either way, \
+          and Touch only upright when the Mac's screen is too tall for the trackpad under its picture
+          """
+      )
+    case .iPhone:
+      String(
+        localized: "Automatically: Trackpad on this iPhone.",
+        comment: "Settings › Touch on an iPhone: under Pointing's choices, what Automatically picks on this iPhone"
+      )
+    }
+  }
+  static let pointingDefault = String(
+    localized: "Default",
+    comment: "Settings › Macs, a Mac's page: Pointing's choice that follows the way chosen in Settings › Touch"
+  )
+  static let macPointingFootnote = String(
+    localized: "Default follows Settings › Touch.",
+    comment: "Settings › Macs, a Mac's page: under Pointing's menu"
+  )
+  static let trackingSpeed = String(
+    localized: "Tracking Speed",
+    comment: "Settings › Touch: the group over the slider for how fast Trackpad mode's pointer goes"
+  )
+
+  /// Tracking Speed's step as VoiceOver reads it: "3 of 5".
+  static func trackingStep(_ step: Int, of steps: Int) -> String {
+    String(
+      localized: "\(step) of \(steps)",
+      comment: "Settings › Touch: Tracking Speed's step as VoiceOver reads it, counted from the slowest"
+    )
+  }
+  static let leftHanded = String(
+    localized: "Left Hand",
+    comment: "Settings › Touch: the switch that puts the trackpad's right-click corner on its left"
+  )
+  static let leftHandedDetail = String(
+    localized: "The pad's right-click corner is on its left.",
+    comment: "Settings › Touch: under Left Hand, what it does"
+  )
+  static let dragging = String(
+    localized: "Dragging",
+    comment: "Settings › Touch: the menu of when a drag on the trackpad drops"
+  )
+  static let dragDropsAfterLift = String(
+    localized: "Drops after you lift",
+    comment: "Settings › Touch › Dragging: a drag drops a moment after the finger lifts"
+  )
+  static let dragDropsOnTap = String(
+    localized: "Drops when you tap",
+    comment: "Settings › Touch › Dragging: a drag holds after the finger lifts until a tap"
+  )
+  static let sentFiles = String(
+    localized: "Files",
+    comment: "Settings › Macs: the menu of where files sent or pasted from this device go on the Mac"
+  )
+  static let sentFilesPlace = String(
+    localized: "Place where I'm working",
+    comment: "Settings › Macs › Files: files go into the document or field in front on the Mac, as a paste does"
+  )
+  static let sentFilesSave = String(
+    localized: "Save to Downloads/Echo",
+    comment: "Settings › Macs › Files: files are saved in the Echo folder in the Mac's Downloads, and put nowhere"
+  )
+  static let sentFilesFootnote = String(
+    localized: "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.",
+    comment: "Settings › Macs: under Files; what it is for, and that files dragged onto the Mac's picture aren't"
+  )
+  static let gestures = String(
+    localized: "Gestures",
+    comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
+  )
+  static let saveEnergyAutomatically = String(
+    localized: "Automatically",
+    comment: "Settings › Picture: where Save Energy stands while it is on, as Echo then saves whenever a mode is on"
+  )
+  static let saveEnergyOff = String(
+    localized: "Off",
+    comment: "Settings › Picture: where Save Energy stands while it is off"
+  )
+  static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
+
+  static func thisDevice(_ here: Here) -> String {
+    here.inHand.namedFirst
+  }
+
+  static func hardwareFootnote(_ here: Here) -> String {
+    let system = here.inHand.system
+    return String(
+      localized: """
+        \(system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
+        in \(system).
+        """,
+      comment: "Settings › Keyboard: under the hardware keyboard's switches; the system is the device's, as \"iPadOS\""
+    )
+  }
+
+  /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
+  /// sleeps sooner in Low Power Mode, that it does.
+  static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
+    let device = here.inHand
+    return if sleepsSooner {
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
+          Power Mode \(device.named)'s screen sleeps sooner. A warm \(device.kind) slows the picture either way.
+          """,
+        comment: """
+          Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode; it is named \
+          as "this iPad", then as "iPad"
+          """
+      )
+    } else {
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm \
+          \(device.kind) slows the picture either way.
+          """,
+        comment: "Settings › Picture: under Save Energy; the device is named as \"iPad\""
+      )
+    }
+  }
+
+  static func forgetDetail(_ name: String, here: Here) -> String {
+    String(
+      localized: "To open it again, pair again while you're near it. On \(name), forget \(here.inHand.named) too.",
+      comment: """
+        Settings › Macs: under the question before forgetting a Mac; the name is the Mac's, and the device is named as \
+        "this iPad"
+        """
+    )
+  }
+}

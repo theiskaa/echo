@@ -1,5 +1,5 @@
-import CryptoKit
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -9,50 +9,51 @@ import Testing
 @testable import EchoHost
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
+@Suite(.timeLimit(.minutes(1)))
 struct OffersTests {
   // How a fetch was answered: refused, or offered and received whole into the viewer's tree, by the names at its top.
-  private enum Fetched: Equatable {
+  enum Fetched: Equatable {
     case refused(FileRefusal)
     case received(FileOffer, [String])
     case ended
   }
 
-  private let keys = (
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  let keys = (
+    viewer: KeyHash.sample("viewer"),
+    host: KeyHash.sample("host")
   )
-  private static let files = FileTree([
+  static let files = FileTree([
     "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false), "/d/notes": .folder,
     "/d/notes/a.txt": .file(Data("hello".utf8), runs: false),
   ])
-  private static let report = ClipboardCopy.files([URL(filePath: "/d/report.pdf")])
+  static let report = ClipboardCopy.files([URL(filePath: "/d/report.pdf")])
+
+  /// More than the credit window, copied on the shared Mac as /d/big.
+  static var big: FileTree {
+    FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
+  }
 
   // A session on the shared Mac whose clipboard finds these copies in turn, run while `body` plays the viewer.
-  private func session<Value>(
+  func session<Value>(
     copies: [ClipboardCopy?],
     hands: FakeHands = FakeHands(),
     screen: FakeScreen = FakeScreen(),
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
     landing: Landing = .refusing,
     sent: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
-    files: FileTree = Self.files,
+    files: FileSource = Self.files.source,
     _ body: (Link) async throws -> Value
   ) async throws -> Value {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     hands.copies.withLock { $0 = copies }
-    async let session: Void? = try? HostSession.run(
+    async let session: Void = Self.serve(
       host,
-      capturing: screen.capturing,
-      posting: hands.posting,
-      mayControl: true,
+      hands: hands,
+      screen: screen,
       pause: pause,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       landing: landing,
       sent: sent,
-      files: files.source,
-      paceWait: { _ in },
-      dragWait: { _ in }
+      files: files
     )
     // Answered once the session runs, so what the viewer opens comes to the session, not before it.
     _ = try await Self.answered(on: viewer)
@@ -62,9 +63,66 @@ struct OffersTests {
     return value
   }
 
+  // A session that may control, on `host`, offering what `hands` copied, read from `files`, and holding the fetches the
+  // link cuts in `fetches`; it ends as the link does or as `ended` says, posts only once `after` returns, its sends are
+  // paced by `paceWait` and the viewer is too quiet as `quietWait` says.
+  static func serve(
+    _ host: Link,
+    hands: FakeHands,
+    screen: FakeScreen = FakeScreen(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    landing: Landing = .refusing,
+    sent: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
+    fetches: HeldTransfers<Offered>? = nil,
+    files: FileSource,
+    ended: AsyncStream<Closing> = AsyncStream { _ in },
+    after: (@Sendable () async -> Void)? = nil,
+    paceWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
+    quietWait: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
+  ) async {
+    _ = try? await HostSession.run(
+      host,
+      capturing: screen.capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: pause,
+      ended: ended,
+      told: { _ in },
+      landing: landing,
+      sent: sent,
+      fetches: fetches,
+      files: files,
+      paceWait: paceWait,
+      quietWait: quietWait,
+      dragWait: { _ in },
+      after: after
+    )
+  }
+
+  // Hands whose clipboard holds /d/big.
+  static func copyingBig() -> FakeHands {
+    let hands = FakeHands()
+    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
+    return hands
+  }
+
+  // Asks for what the viewer was offered at its let go on a stream of its own, and accepts the offer it is answered
+  // with: the stream and the offer. One answered otherwise fails the test.
+  static func fetchAccepted(on viewer: Link) async throws -> (stream: SideStream<FileMessage>, offer: FileOffer) {
+    let offered = try await offered(viewer)
+    let stream = try await viewer.openFileStream()
+    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
+    guard case .offer(let offer) = try await stream.next() else {
+      Issue.record("no offer came")
+      throw CancellationError()
+    }
+    try await stream.send(.accept)
+    return (stream, offer)
+  }
+
   // Whether a clock probe sent now is answered; the control lane is read in order, so what came before it was read.
   @discardableResult
-  private static func answered(on viewer: Link) async throws -> Bool {
+  static func answered(on viewer: Link) async throws -> Bool {
     let id = UInt32.random(in: 1...UInt32.max)
     try await viewer.control.send(.clockProbe(ClockProbe(id: id, sent: 42)))
     while true {
@@ -75,7 +133,7 @@ struct OffersTests {
   }
 
   // Lets go, and reads the control lane until the shared Mac says something of what was copied.
-  private static func letGo(_ viewer: Link) async throws -> ControlMessage {
+  static func letGo(_ viewer: Link) async throws -> ControlMessage {
     try await viewer.input.send(.letGo(LetGo()))
     while true {
       let message = try await viewer.control.receive()
@@ -89,7 +147,7 @@ struct OffersTests {
   }
 
   // Lets go, expecting an offer.
-  private static func offered(_ viewer: Link) async throws -> FilesOffered {
+  static func offered(_ viewer: Link) async throws -> FilesOffered {
     guard case .filesOffered(let offered) = try await letGo(viewer) else {
       Issue.record("nothing was offered")
       throw CancellationError()
@@ -98,7 +156,7 @@ struct OffersTests {
   }
 
   // Fetches an offer on a new stream, taking what comes into `target`, as a viewer does.
-  private static func fetch(_ id: UInt32, on viewer: Link, into target: FileTree = FileTree()) async throws -> Fetched {
+  static func fetch(_ id: UInt32, on viewer: Link, into target: FileTree = FileTree()) async throws -> Fetched {
     let stream = try await viewer.openFileStream()
     try await stream.send(.fetch(try #require(FileFetch(id: id))))
     let fetched: Fetched
@@ -123,7 +181,7 @@ struct OffersTests {
   }
 
   // Whether nothing more comes on a stream: it ended, or was cut, as a read cut short cuts it.
-  private static func ended(_ stream: SideStream<FileMessage>) async -> Bool {
+  static func ended(_ stream: SideStream<FileMessage>) async -> Bool {
     let next = try? await stream.next()
     return next == nil
   }
@@ -150,6 +208,78 @@ struct OffersTests {
       #expect(picture.items == 1)
       #expect(picture.bytes == UInt64(png.count))
       #expect(picture.id > files.id)
+    }
+  }
+
+  @Test("files whose walk outlasts control here are never offered, so nothing of their names leaves")
+  func controlEndsDuringTheWalk() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("after"))
+    var walking = Self.files.source
+    let look = walking.look
+    walking.look = { url in
+      // Control goes as the walk reads the copy: the next ask of Accessibility says so.
+      hands.answers.withLock { $0 = [false] }
+      return look(url)
+    }
+    try await session(copies: [Self.report, .text(text)], hands: hands, files: walking) { viewer in
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.copies.withLock { $0.count } == 1 }
+      try await viewer.input.send(.letGo(LetGo()))
+      // Copies are taken one at a time, so the text comes only once the files were dealt with.
+      while true {
+        let message = try await viewer.control.receive()
+        if case .filesOffered = message {
+          Issue.record("files were offered after control ended")
+        }
+        if message == .clipboard(text) {
+          break
+        }
+      }
+    }
+  }
+
+  @Test("a newer copy whose walk outlasts control here leaves the files offered before it standing, fetched")
+  func newerCopyWalkOutlastsControl() async throws {
+    let hands = FakeHands()
+    let looks = Mutex(0)
+    var walking = Self.files.source
+    let look = walking.look
+    walking.look = { url in
+      // Control goes as the second copy is walked: the next ask of Accessibility says so.
+      if looks.withLock({ looks in
+        looks += 1
+        return looks
+      }) > 1 {
+        hands.answers.withLock { $0 = [false] }
+      }
+      return look(url)
+    }
+    try await session(copies: [Self.report, Self.report], hands: hands, files: walking) { viewer in
+      let offered = try await Self.offered(viewer)
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.copies.withLock { $0.isEmpty } && hands.answers.withLock { $0.isEmpty } }
+      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
+        Issue.record("the files offered weren't sent")
+        return
+      }
+    }
+  }
+
+  @Test("text copied once control here ended never goes, and leaves the files offered before it standing, fetched")
+  func textThatCantGoLeavesTheOffer() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("after"))
+    try await session(copies: [Self.report, .text(text)], hands: hands) { viewer in
+      let offered = try await Self.offered(viewer)
+      // Control goes before the text is read: the next ask of Accessibility says so.
+      hands.answers.withLock { $0 = [false] }
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.answers.withLock { $0.isEmpty } }
+      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
+        Issue.record("the files offered weren't sent")
+        return
+      }
     }
   }
 
@@ -198,14 +328,15 @@ struct OffersTests {
     }
   }
 
-  @Test("a copy found while the screen is locked waits on the clipboard, and is offered once it is unlocked")
+  @Test("a copy made while the screen is locked isn't read, waits on the clipboard, and is offered once it is unlocked")
   func waitsForUnlock() async throws {
     let hands = FakeHands()
     try await session(copies: [Self.report], hands: hands) { viewer in
       hands.lock(true)
       while try await viewer.control.receive() != .notice(.locked) {}
       try await viewer.input.send(.letGo(LetGo()))
-      await eventually { hands.looks.withLock { $0 } == 1 }
+      await settle()
+      #expect(hands.looks.withLock { $0 } == 0)
       #expect(hands.copies.withLock { $0.count } == 1)
       hands.lock(false)
       while try await viewer.control.receive() != .notice(.unlocked) {}
@@ -215,30 +346,11 @@ struct OffersTests {
 
   @Test("a fetch under way stops once the screen locks, the viewer told it was cancelled, and the copy goes again")
   func lockedDuringFetch() async throws {
-    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let hands = FakeHands()
-    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      files: big.source,
-      paceWait: { _ in }
-    )
+    let hands = Self.copyingBig()
+    async let session: Void = Self.serve(host, hands: hands, files: Self.big.source)
     try await Self.answered(on: viewer)
-    let offered = try await Self.offered(viewer)
-    let stream = try await viewer.openFileStream()
-    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer(let offer) = try await stream.next() else {
-      Issue.record("no offer came")
-      return
-    }
-    try await stream.send(.accept)
+    let (stream, offer) = try await Self.fetchAccepted(on: viewer)
     // Held at the credit window while nothing is read; locked meanwhile.
     hands.lock(true)
     while try await viewer.control.receive() != .notice(.locked) {}
@@ -248,6 +360,106 @@ struct OffersTests {
     // Ending this side lets the sender's transfer end.
     await stream.end()
     await eventually { hands.handedBack.withLock { $0 } == 1 }
+    close()
+    _ = await session
+  }
+
+  @Test("a fetch held at the credit window stops when the screen locks and unlocks again before any credit comes")
+  func lockedAndUnlockedDuringFetch() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = Self.copyingBig()
+    async let session: Void = Self.serve(host, hands: hands, files: Self.big.source)
+    try await Self.answered(on: viewer)
+    let (stream, _) = try await Self.fetchAccepted(on: viewer)
+    // Never given credit back, so the sender comes to wait for it; locked and unlocked meanwhile, so no piece after it
+    // would see a lock.
+    hands.lock(true)
+    while try await viewer.control.receive() != .notice(.locked) {}
+    hands.lock(false)
+    while try await viewer.control.receive() != .notice(.unlocked) {}
+    var last: FileMessage?
+    while let message = try await stream.next() {
+      last = message
+      if message == .failed(.cancelled) {
+        break
+      }
+    }
+    #expect(last == .failed(.cancelled))
+    await stream.end()
+    await eventually { hands.handedBack.withLock { $0 } == 1 }
+    close()
+    _ = await session
+  }
+
+  @Test(
+    "a fetch held at the credit window is cut once the viewer says nothing for the quiet limit on the session's clock"
+  )
+  func quietOnTheSessionsClock() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = Self.copyingBig()
+    let fetches = HeldTransfers<Offered>(pause: ManualClock.never)
+    let quiet = ManualClock()
+    async let session: Void = Self.serve(
+      host,
+      hands: hands,
+      // Only the wait for the viewer to end its side once a fetch is over returns: at once.
+      pause: { duration in
+        guard duration != FileGrace.lingering else {
+          return
+        }
+        try await ManualClock.never(duration)
+      },
+      fetches: fetches,
+      files: Self.big.source,
+      quietWait: { try await quiet.sleep(for: $0) }
+    )
+    try await Self.answered(on: viewer)
+    let (stream, offer) = try await Self.fetchAccepted(on: viewer)
+    // Read, but never given credit back, so the sender comes to wait for it: the cost of each message read, and the
+    // stream's end.
+    let costs = Recorder<Int>()
+    let ends = Recorder<Bool>()
+    async let reading: Void = {
+      while let message = try? await stream.next() {
+        costs.record(SideCredit.cost(of: message))
+      }
+      ends.record(true)
+    }()
+    // Credit runs out once the next piece at the starting pace wouldn't fit in what may sit unread.
+    let pace = SidePace()
+    let unread = min(pace.unread, FileCredit.window)
+    await eventually { costs.all.reduce(0, +) + Framing.headerSize + pace.piece > unread }
+    let held = costs.all.reduce(0, +)
+    // The watch looks six times in each quiet limit, and tells a wait quiet once it heard nothing for all six: five
+    // looks on, nothing more came and the stream still stands.
+    let look = FileSending.quietLimit / 6
+    for _ in 0..<5 {
+      await eventually { quiet.sleeping > 0 }
+      quiet.advance(by: look)
+    }
+    await settle()
+    #expect(ends.all.isEmpty)
+    #expect(costs.all.reduce(0, +) == held)
+    // Within two looks more, the fetch is cut; if it isn't, the link is, so the read ends either way.
+    for _ in 0..<3 where ends.all.isEmpty && !Task.isCancelled {
+      await eventually { quiet.sleeping > 0 || !ends.all.isEmpty }
+      quiet.advance(by: look)
+    }
+    await eventually { !ends.all.isEmpty }
+    if ends.all.isEmpty {
+      close()
+    }
+    await reading
+    #expect(ends.all == [true])
+    await stream.end()
+    // Kept to be taken up: a resume of it is answered with where to go on from, not refused.
+    let resuming = try await viewer.openFileStream()
+    try await resuming.send(.resume(FileResume(offer: offer)))
+    // Nothing of it was held here, so the sender goes on from the start of the first item whatever the digest.
+    let nothing = FileDigest(InlineArray(repeating: 0))
+    try await resuming.send(.held(FileHeld(item: 0, offset: 0, digest: nothing)))
+    #expect(try await resuming.next() == .from(FileFrom(offset: 0)))
+    await resuming.end()
     close()
     _ = await session
   }
@@ -288,270 +500,5 @@ struct OffersTests {
       #expect(await Self.ended(silent))
       await silent.end()
     }
-  }
-
-  // Presses the primary button and waits for the press to be noted, as the drag pasteboard's count is read.
-  private static func press(_ viewer: Link, hands: FakeHands) async throws {
-    let noted = hands.dragCounts.withLock { $0 }
-    try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
-    await eventually { hands.dragCounts.withLock { $0 } > noted }
-  }
-
-  // Whether the shared Mac offers a drag before it notes the next press: the drag pasteboard is read in turn, so an
-  // offer would have gone before it, and before the answer to a probe sent after it.
-  private static func offersNothing(_ viewer: Link, hands: FakeHands) async throws -> Bool {
-    try await press(viewer, hands: hands)
-    let probe = UInt32.random(in: 1...UInt32.max)
-    try await viewer.control.send(.clockProbe(ClockProbe(id: probe, sent: 42)))
-    while true {
-      switch try await viewer.control.receive() {
-      case .dragOffered:
-        return false
-      case .clockReply(let reply) where reply.id == probe:
-        return true
-      default:
-        continue
-      }
-    }
-  }
-
-  @Test("a drag begun under the press is offered as it leaves the picture, by the names it goes by, then fetched")
-  func draggedOut() async throws {
-    let hands = FakeHands()
-    let dragged = [URL(filePath: "/d/report.pdf"), URL(filePath: "/d/notes")]
-    let target = FileTree()
-    try await session(copies: [], hands: hands) { viewer in
-      try await Self.press(viewer, hands: hands)
-      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
-      try await viewer.input.send(.draggedOut(DraggedOut()))
-      var offered: DragOffered?
-      while offered == nil {
-        if case .dragOffered(let message) = try await viewer.control.receive() {
-          offered = message
-        }
-      }
-      let drag = try #require(offered)
-      #expect(drag.items.map(\.name) == ["report.pdf", "notes"])
-      #expect(drag.items.map(\.kind) == [.file, .folder])
-      let fetched = try await Self.fetch(drag.id, on: viewer, into: target)
-      let offer = try #require(FileOffer(purpose: .dragged, items: 3, bytes: 9, name: "report.pdf"))
-      #expect(fetched == .received(offer, ["report.pdf", "notes"]))
-      #expect(try await Self.fetch(drag.id, on: viewer) == .refused(.gone))
-    }
-  }
-
-  // Begins a drag of `files` under a press, carries it out, and reads the control lane until it is offered.
-  private static func dragged(_ files: [URL], from viewer: Link, hands: FakeHands) async throws -> DragOffered {
-    try await press(viewer, hands: hands)
-    hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: files, promises: 0) }
-    try await viewer.input.send(.draggedOut(DraggedOut()))
-    while true {
-      if case .dragOffered(let message) = try await viewer.control.receive() {
-        return message
-      }
-    }
-  }
-
-  @Test("a drag takes the place of a copy standing, and a drag fetched while the screen is locked is refused so")
-  func dragReplacesCopy() async throws {
-    let hands = FakeHands()
-    try await session(copies: [Self.report], hands: hands) { viewer in
-      let copy = try await Self.offered(viewer)
-      let drag = try await Self.dragged([URL(filePath: "/d/notes")], from: viewer, hands: hands)
-      #expect(drag.id > copy.id)
-      #expect(try await Self.fetch(copy.id, on: viewer) == .refused(.gone))
-      hands.lock(true)
-      while try await viewer.control.receive() != .notice(.locked) {}
-      #expect(try await Self.fetch(drag.id, on: viewer) == .refused(.locked))
-      // A drag is the person's act under their press, never offered again by itself.
-      #expect(hands.handedBack.withLock { $0 } == 0)
-    }
-  }
-
-  @Test(
-    "a dragged item gone by the time it is fetched fails as unreadable, and one of nothing there isn't offered"
-  )
-  func draggedItemGone() async throws {
-    let hands = FakeHands()
-    let files = FileTree([
-      "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false), "/d/notes": .folder,
-      "/d/notes/a.txt": .file(Data("hello".utf8), runs: false),
-    ])
-    try await session(copies: [], hands: hands, files: files) { viewer in
-      let drag = try await Self.dragged([URL(filePath: "/d/report.pdf")], from: viewer, hands: hands)
-      #expect(files.move("/d/report.pdf", to: "/d/moved.pdf"))
-      let stream = try await viewer.openFileStream()
-      try await stream.send(.fetch(try #require(FileFetch(id: drag.id))))
-      #expect(try await stream.next() == .failed(.couldntRead))
-      await stream.end()
-      try await Self.press(viewer, hands: hands)
-      hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: [URL(filePath: "/d/gone")], promises: 0) }
-      try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
-    }
-  }
-
-  @Test("a drag the viewer carries out with no press, or one begun before the press, is never offered")
-  func dragNotUnderThePress() async throws {
-    let hands = FakeHands()
-    let dragged = [URL(filePath: "/d/report.pdf")]
-    try await session(copies: [], hands: hands) { viewer in
-      hands.drag.withLock { $0 = DragLook.Named(count: 5, files: dragged, promises: 0) }
-      try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
-      try await viewer.input.send(.draggedOut(DraggedOut()))
-      #expect(try await Self.offersNothing(viewer, hands: hands))
-    }
-  }
-
-  @Test("an offer of what is dragged out of the picture, sent by the viewer, is a bad entry at the door")
-  func draggedFromTheViewer() async throws {
-    try await session(copies: []) { viewer in
-      let stream = try await viewer.openFileStream()
-      try await stream.send(.offer(try #require(FileOffer(purpose: .dragged, items: 1, bytes: 1, name: "a"))))
-      #expect(try await stream.next() == .failed(.badEntry))
-      await stream.end()
-    }
-  }
-
-  @Test("a fetch leaving goes while a drop arriving waits, and the drop then lands")
-  func bothWays() async throws {
-    let landing = FakeLanding()
-    try await session(copies: [Self.report], landing: landing.landing) { viewer in
-      let offered = try await Self.offered(viewer)
-      // A drop accepted and then held, its file half sent.
-      let drop = try await viewer.openFileStream()
-      try await drop.send(.offer(try #require(FileOffer(purpose: .dropped, items: 1, bytes: 8, name: "a"))))
-      #expect(try await drop.next() == .accept)
-      let path = try #require(WirePath(["a"]))
-      let entry = try #require(FileEntry(path: path, changed: 0, item: .file(size: 8, runs: false)))
-      try await drop.send(.entry(entry))
-      guard case .received = try await Self.fetch(offered.id, on: viewer) else {
-        Issue.record("the fetch waited for the drop")
-        return
-      }
-      try await drop.send(.data(try #require(FileData(Data("12345678".utf8)))))
-      try await drop.send(.done)
-      #expect(try await drop.next() == .landed(FileLanding(outcome: .shown, name: "a")))
-      await drop.end()
-    }
-  }
-
-  @Test("a viewer that fetches and never reads leaves the session answering")
-  func neverReads() async throws {
-    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let hands = FakeHands()
-    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      files: big.source,
-      paceWait: { _ in }
-    )
-    try await Self.answered(on: viewer)
-    let offered = try await Self.offered(viewer)
-    let stream = try await viewer.openFileStream()
-    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer = try await stream.next() else {
-      Issue.record("no offer came")
-      return
-    }
-    try await stream.send(.accept)
-    #expect(try await Self.answered(on: viewer))
-    close()
-    _ = await session
-    await stream.end()
-  }
-
-  @Test("a fetch the link cut goes on from where it stopped on the viewer's next session, and lands once, whole")
-  func cutThenResumed() async throws {
-    let big = Data.noise(1_000_000)
-    let files = FileTree(["/c": .folder, "/c/big": .file(big, runs: false)])
-    let fetches = HeldTransfers<Offered>(pause: ManualClock.never)
-    let target = FileTree()
-    let hands = FakeHands()
-    hands.copies.withLock { $0 = [.files([URL(filePath: "/c/big")])] }
-    // The first session: the viewer takes part of the copy, then the link is cut under both.
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let first: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      fetches: fetches,
-      files: files.source,
-      paceWait: { _ in }
-    )
-    _ = try await Self.answered(on: viewer)
-    let offered = try await Self.offered(viewer)
-    let stream = try await viewer.openFileStream()
-    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer(let offer) = try await stream.next() else {
-      Issue.record("nothing was offered on the stream")
-      return
-    }
-    try await stream.send(.accept)
-    var breaking = target.store(at: "/in")
-    let file = breaking.file
-    let written = Mutex(0)
-    breaking.file = { path in
-      file(path)
-        .map { opened in
-          FileWrite(
-            write: { bytes in
-              if written.withLock({ count in
-                count += bytes.count
-                return count > 300_000
-              }) {
-                close()
-              }
-              return opened.write(bytes)
-            },
-            close: opened.close
-          )
-        }
-    }
-    guard case .cut(let partial) = await FileReceiving.receive(offer, on: stream, into: breaking) else {
-      Issue.record("the fetch wasn't cut")
-      return
-    }
-    await stream.end()
-    close()
-    _ = await first
-    // The next session: the viewer takes it up where it stands.
-    let (next, nextHost, closeNext) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let second: Void? = try? HostSession.run(
-      nextHost,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      fetches: fetches,
-      files: files.source,
-      paceWait: { _ in }
-    )
-    _ = try await Self.answered(on: next)
-    let resuming = try await next.openFileStream()
-    try await resuming.send(.resume(FileResume(offer: offer)))
-    let arrival = await FileReceiving.resume(partial, on: resuming)
-    #expect(arrival == .arrived(["big"]))
-    #expect(target.node("/in/big") == .file(big, runs: false))
-    #expect(target.events.contains("reopen /in/big at \(partial.held.offset)") && partial.held.offset > 0)
-    try await resuming.send(.landed(FileLanding(outcome: .onClipboard, name: "big")))
-    try? await resuming.finish()
-    await resuming.end()
-    closeNext()
-    _ = await second
   }
 }

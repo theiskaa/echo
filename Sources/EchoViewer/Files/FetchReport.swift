@@ -1,5 +1,6 @@
 import EchoLink
 import EchoWire
+import Foundation
 
 /// Where the files the other Mac offered, copied or dragged out of the picture, have got to, for the window: waiting
 /// for Bring, coming, or how they came.
@@ -17,8 +18,16 @@ public struct FetchReport: Equatable, Sendable {
     /// A picture came whole, but something was copied here meanwhile, so it was left off the clipboard, as a picture
     /// has nowhere else to go.
     case leftOffClipboard
+    /// A picture came whole while this device's clipboard couldn't be written, as with Echo in the background or the
+    /// device locked: nothing was written, and the other Mac offers it again at the next let go.
+    case clipboardAway
     /// Dragged out of the picture, and put where the drop asked, all of it or some.
     case placed(DragPlacement)
+    /// Files came whole to a device that keeps them in a folder for them rather than on its clipboard, and stay there
+    /// until the person deletes them: each item saved whose place can be told, where it is now, which Share… hands
+    /// over; how many were saved, more than those when where some went can't be told for sure, as into a folder renamed
+    /// meanwhile; and of how many came.
+    case saved([URL], saved: Int, of: Int)
     /// Over.
     case ended(FileEnd)
 
@@ -28,6 +37,30 @@ public struct FetchReport: Equatable, Sendable {
         return true
       }
       return false
+    }
+
+    /// The stage for the log: a fixed word for each, never a name or a folder, as those say what was copied.
+    var logged: String {
+      switch self {
+      case .asking: "asking"
+      case .tooBig: "too big"
+      case .getting: "getting"
+      case .paused: "paused"
+      case .leftOffClipboard: "left off the clipboard"
+      case .clipboardAway: "clipboard away"
+      case .placed: "placed"
+      case .saved: "saved"
+      case .ended(.landed(let landing)): "landed, \(landing.outcome)"
+      case .ended(.refused(let refusal)): "refused, \(refusal)"
+      case .ended(.failed(let failure)): "failed, \(failure)"
+      case .ended(.cut): "cut"
+      case .ended(.unanswered): "unanswered"
+      case .ended(.dropped): "dropped"
+      case .ended(.notOpened): "not opened"
+      case .ended(.displayChanged): "display changed"
+      case .ended(.notKept): "not kept"
+      case .ended(.notControlled): "not controlled"
+      }
     }
   }
 
@@ -41,18 +74,23 @@ public struct FetchReport: Equatable, Sendable {
   public var purpose: FilePurpose
   /// Where it has got to.
   public var stage: Stage
+  /// While it waits for Bring, the number it waits under, which Bring from its card names, so it never brings an
+  /// offer that took its place since.
+  public var ask: Int?
 
   /// The report of an offer, at a stage.
   ///
   /// - Parameters:
   ///   - offered: The offer.
   ///   - stage: Where it has got to.
-  public init(_ offered: FilesOffered, stage: Stage) {
+  ///   - ask: While it waits for Bring, the number it waits under.
+  public init(_ offered: FilesOffered, stage: Stage, ask: Int? = nil) {
     name = offered.name
     items = offered.items
     bytes = offered.bytes
     purpose = offered.purpose
     self.stage = stage
+    self.ask = ask
   }
 
   /// The report of a drag out of the picture, at a stage: its items are those at the top, which the card names, and
@@ -74,7 +112,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isOver: Bool {
     switch stage {
     case .asking, .getting, .paused: false
-    case .tooBig, .leftOffClipboard, .placed, .ended: true
+    case .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: true
     }
   }
 
@@ -82,7 +120,7 @@ public struct FetchReport: Equatable, Sendable {
   public var isCancellable: Bool {
     switch stage {
     case .getting, .paused: true
-    case .asking, .tooBig, .leftOffClipboard, .placed, .ended: false
+    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: false
     }
   }
 }

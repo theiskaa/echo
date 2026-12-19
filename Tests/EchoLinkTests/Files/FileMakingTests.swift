@@ -8,11 +8,12 @@ import Testing
 struct FileMakingTests {
   // Paces far from the rule's edges: one where LZFSE is tried and LZMA, on text, is not, and one over what LZFSE
   // serves.
-  private static let lzfsePace = 10_000_000
-  private static let fastPace = 200_000_000
+  static let lzfsePace = 10_000_000
+  static let fastPace = 200_000_000
 
-  // Makes every step of a walk, the sender taking them as they come.
-  private static func steps(
+  // Makes every step of a walk, the sender taking them as they come. Packing is timed on a clock nobody moves, so a
+  // method is as fast as the rule could ask whatever else runs on this Mac, and only the pace decides what is tried.
+  static func steps(
     _ dropped: [String],
     from tree: FileTree,
     at rate: Int = Self.lzfsePace,
@@ -23,7 +24,7 @@ struct FileMakingTests {
     let ahead = FileAhead()
     async let made: FileMaking.Tally = {
       var maker = ahead.maker()
-      var making = FileMaking(walk, source: tree.source, rate: { rate })
+      var making = FileMaking(walk, source: tree.source, rate: { rate }, now: { .zero })
       return await making.make(into: &maker)
     }()
     var taker = ahead.taker()
@@ -36,7 +37,7 @@ struct FileMakingTests {
   }
 
   // What a packed step holds, unpacked.
-  private static func messages(in step: FileStep) throws -> [FileMessage] {
+  static func messages(in step: FileStep) throws -> [FileMessage] {
     guard case .packed(let block, let bytes, _) = step else {
       return []
     }
@@ -45,7 +46,7 @@ struct FileMakingTests {
   }
 
   // The steps as what goes: each entry, and each file's bytes as one run, packed or not.
-  private static func parts(of steps: [FileStep]) throws -> [FileStep.Part] {
+  static func parts(of steps: [FileStep]) throws -> [FileStep.Part] {
     var parts: [FileStep.Part] = []
     for step in steps {
       var these: [FileStep.Part] = []

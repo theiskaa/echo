@@ -1,6 +1,9 @@
+import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
+import Testing
 
 @testable import EchoHost
 
@@ -13,29 +16,49 @@ final class FakeScreen: Sendable {
   let blocked = Mutex<[UInt64]>([])
   let sideSent = Mutex(0)
   let keyFrames = Mutex<[UInt32]>([])
+  let caps = Mutex<[FrameCap]>([])
   let starts = Mutex(0)
+  /// The viewports the picture was started for, as the session hands them over.
+  let started = Mutex<[Viewport]>([])
+  /// The displays a start captures in place of the one asked, as capture picks another when it is gone, in turn.
+  let picks = Mutex<[UInt32: UInt32]>([:])
   /// How many times the picture was kept for a next session, and how many sessions took it over.
   let kept = Mutex(0)
   let handedOver = Mutex(0)
+  /// Each stop of a kept picture, told as it begins; held until `keptStops` opens, when given.
+  let keptStopping = Told<Void>()
+  private let keptStops: Release?
+  /// Each keeping of the picture, told as it begins; held until `keepings` opens, when given.
+  let keeping = Told<Void>()
+  private let keepings: Release?
   private let keeps: Bool
   /// How many listings of the displays fail, as a busy capture service may, before they work.
   let failedListings = Mutex(0)
   /// How many listings find no display, as while the display sleeps, before they find one.
   let emptyListings = Mutex(0)
-  private let output: AsyncStream<EncodedFrame>.Continuation
-  private let frames: AsyncStream<EncodedFrame>
+  private let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
   private let notify: AsyncStream<Notice>.Continuation
   private let notices: AsyncStream<Notice>
   private let ids = Mutex<UInt32>(0)
   private let changes: AsyncStream<Void>
   private let change: AsyncStream<Void>.Continuation
+  private let restarts: AsyncStream<Void>
+  private let restart: AsyncStream<Void>.Continuation
 
-  /// A screen, whose picture can be kept for the next session when `keeps`.
-  init(keeps: Bool = false) {
+  /// A screen, whose picture can be kept for the next session when `keeps`; keeping it waits for `keepings` to open,
+  /// and stopping a kept picture for `keptStops`, when given, as a slow stream's do.
+  init(keeps: Bool = false, keepings: Release? = nil, keptStops: Release? = nil) {
     self.keeps = keeps
-    (frames, output) = AsyncStream.makeStream()
+    self.keepings = keepings
+    self.keptStops = keptStops
     (notices, notify) = AsyncStream.makeStream()
     (changes, change) = AsyncStream.makeStream()
+    (restarts, restart) = AsyncStream.makeStream()
+  }
+
+  /// The picture, stopped by itself, may run again.
+  func mayRestart() {
+    restart.yield()
   }
 
   /// The displays changed, as a display is plugged in.
@@ -56,9 +79,16 @@ final class FakeScreen: Sendable {
           DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
         ])
       },
-      start: { viewport in
+      start: { viewport, _ in
         self.starts.withLock { $0 += 1 }
-        return StreamStarted(generation: 1, display: viewport.display, width: viewport.width, height: viewport.height)
+        self.started.withLock { $0.append(viewport) }
+        return StreamStarted(
+          generation: 1,
+          display: self.picks.withLock { $0[viewport.display] } ?? viewport.display,
+          width: viewport.width,
+          height: viewport.height,
+          region: viewport.region
+        )
       },
       acknowledged: { _, _ in self.acknowledged.withLock { $0 += 1 } },
       probed: { trip, _, _ in self.probes.withLock { $0.append(trip) } },
@@ -66,15 +96,18 @@ final class FakeScreen: Sendable {
       blocked: { at in self.blocked.withLock { $0.append(at) } },
       sideSent: { bytes, _ in self.sideSent.withLock { $0 += bytes } },
       keyFrame: { generation in self.keyFrames.withLock { $0.append(generation) } },
+      cap: { cap in self.caps.withLock { $0.append(cap) } },
       finish: {
         self.finished.withLock { $0 = true }
-        self.output.finish()
+        self.frames.finish()
         self.notify.finish()
         self.change.finish()
+        self.restart.finish()
       },
       frames: frames,
       notices: notices,
       displayChanges: changes,
+      restarts: restarts,
       keep: keeps ? keep : nil
     )
   }
@@ -90,9 +123,15 @@ final class FakeScreen: Sendable {
   // The same screen kept for the next session, counted.
   private var keep: @Sendable () async -> Kept {
     {
+      self.keeping.record(())
+      await self.keepings?.wait()
       self.kept.withLock { $0 += 1 }
       return Kept(
-        finish: { self.finished.withLock { $0 = true } },
+        finish: {
+          self.keptStopping.record(())
+          await self.keptStops?.wait()
+          self.finished.withLock { $0 = true }
+        },
         handOver: {
           self.handedOver.withLock { $0 += 1 }
           return self.capturing
@@ -106,7 +145,7 @@ final class FakeScreen: Sendable {
       id += 1
       return id
     }
-    output.yield(
+    frames.put(
       EncodedFrame(
         id: id,
         generation: 1,

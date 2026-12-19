@@ -1,0 +1,183 @@
+import CoreGraphics
+import EchoUI
+
+extension StageInput {
+  /// A key of the keys row: a finger landed on it, lifted, or its touch ended with no lift; or VoiceOver, Full Keyboard
+  /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
+  /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
+  /// swaps the shortcut keys into the middle or back, All Keys opens the list of every key, a command goes once with
+  /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard, and a system action's key asks the
+  /// Mac for it as the finger lands. ⌘ held still opens the panel of the Mac's commands, whose command under its
+  /// finger, or tapped, goes as its keys.
+  ///
+  /// - Parameters:
+  ///   - event: What happened.
+  ///   - time: When, on the stage's clock.
+  /// - Returns: Whether the panel's Paste was chosen, which pastes what was copied here, as the row's Paste does: the
+  ///   caller's to read and send.
+  @discardableResult
+  func row(_ event: KeyRowEvent, at time: Duration) -> Bool {
+    switch event {
+    case .press(.more), .activate(.more):
+      toggleShortcuts()
+    case .press(.allKeys), .activate(.allKeys):
+      keys.row { row, _ in
+        row.openAllKeys()
+        return []
+      }
+    case .closeAllKeys:
+      keys.row { row, _ in
+        row.closeAllKeys()
+        return []
+      }
+    case .press(.macCommand(let command)), .activate(.macCommand(let command)):
+      run(command)
+    case .lift(.macCommand), .cancel(.macCommand), .favorite:
+      // A command went whole as it was pressed, and the favorites are the window's own.
+      break
+    case .press(.keyboard), .activate(.keyboard):
+      toggleKeyboard()
+    case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
+      lineRowKeys.remove(key)
+    case .slide where lineRowKeys.contains(.arrows):
+      // The joystick's press went into the line, so none of its arrows goes to the Mac.
+      break
+    case .slide where lineEdits:
+      // Line began under the joystick: an arrow it held comes up, and none goes down while Line owns the edits.
+      toggles(keys.row { $0.slide(.zero, held: $1) })
+    case .press(let key), .activate(let key):
+      // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
+      // here: an activation is down and up together.
+      if lines(key) {
+        if case .press = event {
+          lineRowKeys.insert(key)
+        }
+        break
+      }
+      forgetTail()
+      // Switch Apps and Spotlight take the Mac's focus elsewhere, so a line waiting never goes there by itself.
+      if key == .switchApps || key == .spotlight {
+        typedMayMove()
+      }
+      if let action = KeyRowPresses.action(key) {
+        systemAction(action)
+      } else if let typed = keys.typedShortcut(key) {
+        // A shortcut of a character goes whole as it is pressed, as a command does.
+        typedMayMove()
+        keys.run(typed.character, with: typed.modifiers)
+      } else if case .press = event {
+        toggles(keys.row { $0.press(key, at: time, held: $1) })
+      } else {
+        toggles(keys.row { $0.activate(key, held: $1) })
+      }
+    case .lift(let key):
+      toggles(keys.row { $0.lift(key, at: time, held: $1) })
+    case .cancel(let key):
+      toggles(keys.row { $0.cancel(key, held: $1) })
+    case .slide(let translation):
+      toggles(keys.row { $0.slide(translation, held: $1) })
+    case .moved(let key, let point):
+      keys.row { row, _ in
+        row.moved(key, to: point)
+        return []
+      }
+    case .commandsLaidOut(let frames):
+      keys.row { row, _ in
+        row.panelLaidOut(frames)
+        return []
+      }
+    case .command(let command):
+      keys.row { row, _ in
+        row.choose(command)
+        return []
+      }
+    case .showCommands:
+      keys.row { row, _ in
+        row.showPanel()
+        return []
+      }
+    case .closeCommands:
+      keys.row { row, _ in
+        row.closePanel()
+        return []
+      }
+    case .landed(let key):
+      keys.row { row, _ in
+        row.landed(key, at: time)
+        return []
+      }
+    case .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged, .watchingPress, .takeControl:
+      // The window's own: nothing goes to the Mac.
+      break
+    }
+    // A command chosen on the panel, tapped or lifted on, goes; its Paste is the caller's.
+    let chosen = keys.takeCommand()
+    if let chosen, chosen != .paste {
+      run(chosen)
+    }
+    keys.armPanel(now: time)
+    return chosen == .paste
+  }
+
+  /// A finger on the pad slid while the keys row's Switch Apps is held: the Mac's switcher steps, an app for each
+  /// ``SwitcherSlide/step`` across, each step felt as a picker's.
+  ///
+  /// - Parameter across: How far it slid across since it was last told, in points: right is positive.
+  func slideSwitcher(by across: CGFloat) {
+    note(.touch)
+    let slid = keys.slideSwitcher(by: across)
+    toggles(slid.outcome)
+    for _ in 0..<slid.steps {
+      haptics.feel(.appStep)
+    }
+  }
+
+  /// The stroke on the pad that stepped the Mac's switcher ended: the next counts afresh.
+  func switcherStrokeEnded() {
+    keys.row { row, _ in
+      row.switcherStrokeEnded()
+      return []
+    }
+  }
+
+  /// More: the shortcut keys swap into the middle in place of the person's keys, or back.
+  func toggleShortcuts() {
+    keys.row { row, _ in
+      row.toggleShortcuts()
+      return []
+    }
+  }
+
+  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, its keys down in the line are
+  /// forgotten, and the person's keys stand in the middle when it comes back.
+  func rowHidden() {
+    lineRowKeys = []
+    keys.row { $0.hidden(held: $1) }
+  }
+
+  // The control shortcut, typed on the row, takes control or gives it back.
+  private func toggles(_ outcome: StageKeys.Outcome) {
+    if outcome == .toggle {
+      events.toggle()
+    }
+  }
+
+  // While Line owns the edits, an empty line too, the row's keys that type or edit write it, or do nothing, never
+  // reaching the Mac: Delete deletes in the line, Space types one, Return inserts it; Esc, Tab, the arrows and the
+  // other editing keys stay with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
+  private func lines(_ key: KeyRowKey) -> Bool {
+    guard lineEdits else {
+      return false
+    }
+    switch key {
+    case .delete: typeDelete()
+    case .space: type(" ")
+    case .returnKey: type("\n")
+    case .escape, .tab, .left, .right, .up, .down, .arrows, .forwardDelete, .home, .end, .pageUp, .pageDown,
+      .function, .shortcut:
+      break
+    default: return false
+    }
+    return true
+  }
+}

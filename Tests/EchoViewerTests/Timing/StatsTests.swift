@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Testing
@@ -62,6 +63,23 @@ struct StatsTests {
     #expect(summary.glass == .milliseconds(40))
     #expect(summary.glassSlowest == .milliseconds(900))
     #expect(summary.late == 2)
+  }
+
+  @Test(
+    "the median and 95th percentile take the value with that share of the frames below it",
+    arguments: RankSample.all
+  )
+  func upperRank(_ sample: RankSample) throws {
+    var stats = Stats()
+    let start: UInt64 = 10_000 * millisecond
+    for (index, value) in sample.values.enumerated() {
+      let at = start + UInt64(index) * 10 * millisecond
+      stats.add(try Self.timing(presentedAt: at, glass: UInt64(value) * millisecond))
+    }
+    let summary = stats.summary(at: start + UInt64(sample.values.count) * 10 * millisecond)
+    #expect(summary?.glass == sample.upper.map { .milliseconds($0.p50) })
+    #expect(summary?.glassSlowest == sample.upper.map { .milliseconds($0.p95) })
+    #expect(summary?.network == sample.upper.map { .milliseconds($0.p50) })
   }
 
   @Test("sharpening steps show an old picture finer, so they stay out of glass to glass")

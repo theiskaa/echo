@@ -1,0 +1,102 @@
+import EchoWire
+
+/// What the front end asked of a session, each set from the app without waiting and read by the session's tasks:
+/// what the shared Mac is still to be told of how this viewer wants its picture, against what the Mac holds, and what
+/// the window shows now. A cap or focus wanted leaves before the viewport given after it, so a capped session's
+/// picture starts capped, and the same one again isn't told twice. Each viewport given is numbered, one higher than the
+/// one before, so the Mac's start says which it answers; one asked for again keeps its number.
+struct SessionAsks {
+  private var viewport: Viewport?
+  // The number of the last viewport given in this session.
+  private var asked: UInt32 = 0
+  // The last viewport the shared Mac was told in this session.
+  private var told: Viewport?
+  private var cap: FrameCap?
+  private var focus: Bool?
+  // The cap the shared Mac holds in this session: 60 until it is told another.
+  private var capTold = FrameCap.sixty
+  // Whether the shared Mac was told focus is wanted in this session: none is until it is.
+  private var focusTold = false
+
+  /// Whether the stats show: they are published only then, though they are worked out and logged every second.
+  var showsStats = false
+  /// Whether the window can be seen: the picture is drawn only while it can.
+  private(set) var pictureVisible = true
+  /// Whether frames are still decoded: not once the viewer is leaving.
+  var decodes = true
+  /// How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
+  var screenQuiet: Duration?
+
+  /// The window's size changed: the newest stands, numbered one higher than the one before; the same viewport as the
+  /// last given, asked for again, as when its picture is slow to come, keeps that one's number, so its start, whenever
+  /// it comes, still answers it.
+  ///
+  /// - Parameter viewport: The display and the pixels the window now shows it in.
+  /// - Returns: Its number, which the Mac's start for it says.
+  @discardableResult
+  mutating func resize(_ viewport: Viewport) -> UInt32 {
+    var numbered = viewport
+    if let last = self.viewport ?? told {
+      numbered.ask = last.ask
+      if numbered == last {
+        self.viewport = last
+        return asked
+      }
+    }
+    asked &+= 1
+    numbered.ask = asked
+    self.viewport = numbered
+    return asked
+  }
+
+  /// The picture is asked for again: the last viewport told goes again, unless a newer one waits.
+  mutating func askAgain() {
+    viewport = viewport ?? told
+  }
+
+  /// At most this many new pictures a second are wanted from now on: the newest stands.
+  ///
+  /// - Parameter cap: The most new pictures a second.
+  mutating func cap(_ cap: FrameCap) {
+    self.cap = cap
+  }
+
+  /// Where the Mac's focus is is wanted, or no longer: the newest stands.
+  ///
+  /// - Parameter wanted: Whether it is.
+  mutating func wantFocus(_ wanted: Bool) {
+    focus = wanted
+  }
+
+  /// The window can now be seen, or no longer.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  /// - Returns: Whether that changed.
+  mutating func picture(visible: Bool) -> Bool {
+    defer { pictureVisible = visible }
+    return visible != pictureVisible
+  }
+
+  /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, then whether focus is
+  /// wanted, each when it isn't what the Mac holds, then the viewport, if a new one waits. The Mac holds it from now.
+  /// While a drop's place is held, a viewport of another display than the Mac was told waits, the newest standing.
+  ///
+  /// - Parameter holdingDisplay: Whether a drop's offer at a place waits for its answer; not unless said.
+  /// - Returns: The message, nil when nothing new waits that may go.
+  mutating func next(holdingDisplay: Bool = false) -> ControlMessage? {
+    if let cap, cap != capTold {
+      capTold = cap
+      return .frameCap(cap)
+    }
+    if let focus, focus != focusTold {
+      focusTold = focus
+      return .focusWanted(FocusWanted(focus))
+    }
+    if let viewport, !holdingDisplay || told.map({ $0.display == viewport.display }) ?? true {
+      self.viewport = nil
+      told = viewport
+      return .viewport(viewport)
+    }
+    return nil
+  }
+}

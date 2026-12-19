@@ -2,10 +2,11 @@ import Foundation
 import Security
 
 extension Identity {
-  private static let tag = Data("dev.theiskaa.echo.identity".utf8)
+  static let tag = Data("dev.theiskaa.echo.identity".utf8)
 
-  /// This Mac's identity, from the key kept in the Keychain, made there the first time: in the data protection
-  /// keychain when Echo is signed with its access group, else in the login keychain.
+  /// This device's identity, from the key kept in the Keychain, made there the first time: on a Mac, in the data
+  /// protection keychain when Echo is signed with its access group, else in the login keychain; on iOS, in the Secure
+  /// Enclave.
   ///
   /// The key never leaves the Keychain and only Echo, signed as it is, can use it. The first time the data protection
   /// keychain is there, a key in the login keychain isn't copied into it, since that would export the private key: a
@@ -24,27 +25,39 @@ extension Identity {
     let stored = try storedKey(in: place)
     // A key in the login keychain that can't be read now doesn't stop the launch or count as moved: it is only ever
     // deleted, never used.
-    let left = place == .dataProtection ? try? storedKey(in: .login) : nil
+    #if os(macOS)
+      let left = place == .dataProtection ? try? storedKey(in: .login) : nil
+    #endif
     guard let key = stored ?? newKey(in: place),
       let identity = Identity(privateKey: key, name: name, counter: .keychain(in: place))
     else {
       throw .identityUnavailable
     }
     // Asked only when the key moved, and before it is deleted: Macs were paired with the old key if it saved a list.
-    let moved = stored == nil && left != nil && savedList(in: .login)
-    // Every launch in the data protection keychain clears what the login keychain still holds, so an old key, list
-    // or serial a failed delete left behind never stays under Echo's name.
-    if place == .dataProtection {
-      forgetLogin()
-    }
-    return (identity, moved)
+    #if os(macOS)
+      let moved = stored == nil && left != nil && savedList(in: .login)
+      // Every launch in the data protection keychain clears what the login keychain still holds, so an old key, list
+      // or serial a failed delete left behind never stays under Echo's name.
+      if place == .dataProtection {
+        forgetLogin()
+      }
+      return (identity, moved)
+    #else
+      // iOS has one keychain: there is no login keychain to move from or clear.
+      return (identity, false)
+    #endif
   }
 
-  // Whether a list of paired Macs was saved in `place`; a serial that can't be read counts, so the person hears why
-  // Macs paired before no longer connect.
-  private static func savedList(in place: KeychainPlace) -> Bool {
-    let counter = SealCounter.keychain(in: place)
-    return counter.read() != 0
+  /// The seal over this device's key as kept now, for reading what the key signed and nothing else: no key is made
+  /// when none is kept, and the seal can neither sign nor raise the list's serial (``Seal/readOnly``).
+  ///
+  /// - Parameter place: The keychain the key is kept in.
+  /// - Returns: The seal; nil when no key is kept, or the Keychain can't say now, as before the first unlock.
+  static func keptSeal(in place: KeychainPlace) -> Seal? {
+    guard let key = try? storedKey(in: place) else {
+      return nil
+    }
+    return Seal(privateKey: key, counter: .keychain(in: place))?.readOnly
   }
 
   private static func storedKey(in place: KeychainPlace) throws(LinkError) -> SecKey? {
@@ -71,13 +84,22 @@ extension Identity {
     }
   }
 
+  // What a new key may do: on iOS, where it is made in the Secure Enclave, it must be allowed to sign.
+  private static var usage: SecAccessControlCreateFlags {
+    #if os(iOS)
+      .privateKeyUsage
+    #else
+      []
+    #endif
+  }
+
   private static func newKey(in place: KeychainPlace) -> SecKey? {
     var keyAttributes: [CFString: Any] = [
       kSecAttrIsPermanent: true,
       kSecAttrApplicationTag: tag,
     ]
     if place == .dataProtection {
-      keyAttributes[kSecAttrAccessControl] = SecAccessControlCreateWithFlags(nil, KeychainPlace.accessible, [], nil)
+      keyAttributes[kSecAttrAccessControl] = SecAccessControlCreateWithFlags(nil, KeychainPlace.accessible, usage, nil)
     }
     var attributes: [CFString: Any] = [
       kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
@@ -86,6 +108,10 @@ extension Identity {
       kSecPrivateKeyAttrs: keyAttributes,
     ]
     attributes.merge(place.query) { _, new in new }
+    #if os(iOS)
+      // Made in the Secure Enclave, so the key can only ever sign on this device and can't be copied off it.
+      attributes[kSecAttrTokenID] = kSecAttrTokenIDSecureEnclave
+    #endif
     var error: Unmanaged<CFError>?
     // Unsafe: Security writes the error through a pointer to `error`, which lives for the call.
     let key = unsafe SecKeyCreateRandomKey(attributes as CFDictionary, &error)
@@ -96,23 +122,5 @@ extension Identity {
       Log.trust.error("This Mac's key couldn't be made: \(reason, privacy: .public)")
     }
     return key
-  }
-
-  // The login keychain's key, list and serial, once the data protection keychain holds new ones: left there, another
-  // program could still use the old key's name.
-  private static func forgetLogin() {
-    // Named as the login keychain's, so it can never reach the new key of the same tag in the data protection one.
-    let key: [CFString: Any] = [
-      kSecClass: kSecClassKey,
-      kSecAttrApplicationTag: tag,
-      kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-      kSecUseDataProtectionKeychain: false,
-    ]
-    let status = SecItemDelete(key as CFDictionary)
-    if status != errSecSuccess, status != errSecItemNotFound {
-      Log.trust.error("The login keychain's old key wasn't deleted: \(status, privacy: .public)")
-    }
-    SealCounter.forget(in: .login)
-    ListKeeping.forget(in: .login)
   }
 }

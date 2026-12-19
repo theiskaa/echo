@@ -2,7 +2,8 @@ import CoreMedia
 import EchoLink
 import VideoToolbox
 
-/// The hardware HEVC encoder in low-latency mode, 4:4:4, no reordering, at a QP chosen per frame.
+/// The hardware HEVC encoder in low-latency mode, 4:4:4, no reordering, at a QP chosen per frame. A class, as its
+/// session is VideoToolbox's and ends with it.
 final class FrameEncoder {
   private let session: VTCompressionSession
   private var count: Int64 = 0
@@ -42,11 +43,11 @@ final class FrameEncoder {
       // Key frames only when asked: one costs as much as twenty typing frames.
       kVTCompressionPropertyKey_MaxKeyFrameInterval: Int32.max,
     ]
-    for (key, value) in properties {
+    for (property, value) in properties {
       // Without any of these the stream silently loses 4:4:4, adds delay or sends key frames unasked.
-      let status = VTSessionSetProperty(session, key: key, value: value as CFTypeRef)
+      let status = VTSessionSetProperty(session, key: property, value: value as CFTypeRef)
       guard status == noErr else {
-        Log.picture.error("The encoder refused \(key as String, privacy: .public): \(status, privacy: .public)")
+        Log.picture.error("The encoder refused \(property as String, privacy: .public): \(status, privacy: .public)")
         VTCompressionSessionInvalidate(session)
         return nil
       }

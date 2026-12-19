@@ -58,7 +58,7 @@ public struct FilesOffered: WireMessage {
 
   private static func isAllowed(id: UInt32, purpose: FilePurpose, items: UInt32) -> Bool {
     switch purpose {
-    case .dropped, .dragged: false
+    case .dropped, .dragged, .kept: false
     case .pastedFiles: id > 0 && items > 0 && items <= FileOffer.mostItems
     case .pastedPicture: id > 0 && items == 1
     }

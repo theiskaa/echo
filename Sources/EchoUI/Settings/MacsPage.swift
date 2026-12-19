@@ -10,21 +10,11 @@ struct MacsPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      MacList(list: state.allowed, forget: state.forget) { forgetting = $0 }
+      MacList(list: state.allowed, forget: state.forget, hear: { send(.letHear($0, $1)) }) { forgetting = $0 }
       MacList(list: state.opened, forget: state.forget) { forgetting = $0 }
       MacList(list: state.others, forget: state.forget) { forgetting = $0 }
     }
-    .confirmationDialog(
-      forgetting?.forgetQuestion ?? "",
-      isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
-      presenting: forgetting
-    ) { mac in
-      if let event = mac.forgetEvent {
-        Button(state.forget, role: .destructive) { send(event) }
-      }
-    } message: { mac in
-      Text(mac.forgetDetail)
-    }
+    .forgetQuestion($forgetting, forget: state.forget, send: send)
     .animation(Motion.strong(Motion.crossFade), value: state)
   }
 }
@@ -34,14 +24,14 @@ struct MacsPage: View {
     MacsPage(state: PreviewStates.settingsMacs) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Colors.settingsPane)
   }
 
   #Preview("Each list empty, dark") {
     MacsPage(state: PreviewStates.settingsNoMacs) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Colors.settingsPane)
       .preferredColorScheme(.dark)
   }
 #endif

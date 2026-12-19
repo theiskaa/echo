@@ -62,7 +62,6 @@ struct PackChoice: Sendable, Equatable {
 
   /// A method's speed now: its guess until it was measured.
   ///
-  /// - Parameter method: The method.
   /// - Returns: Bytes in, a second.
   func speed(of method: FileMethod) -> Double {
     measure(method).speed

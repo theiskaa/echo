@@ -1,0 +1,38 @@
+/// One of Echo's own actions, as the command palette lists it: never a key or a command for the Mac, which the keys row
+/// and the ⌘ panel send.
+public enum PaletteAction: Hashable, Sendable {
+  /// Sends files picked in the system's Files picker to where the Mac's pointer is.
+  case sendFiles
+  /// Sends photos picked in the system's Photos picker to where the Mac's pointer is.
+  case sendPhotos
+  /// Brings what was copied on the Mac.
+  case bringCopied
+  /// Takes control, or gives it back.
+  case toggleControl
+  /// Shows another of the Mac's displays, by its id, so a list that changed never takes it for another.
+  case showDisplay(UInt32)
+  /// Fits the picture to the room.
+  case fit
+  /// Shows the picture one pixel per pixel.
+  case actualSize
+  /// Hears the Mac's sound, or mutes it.
+  case toggleSound
+  /// Shows the stats over the picture, or hides them.
+  case toggleStats
+  /// Shows the keys row, or hides it.
+  case toggleKeys
+  /// Brings Echo's keyboard up, or puts it away.
+  case toggleKeyboard
+  /// Opens Customize Keys.
+  case customizeKeys
+  /// Switches how fingers point on the Mac: Trackpad or Touch.
+  case switchPointing
+  /// Opens Help › Gestures.
+  case gestures
+  /// Opens Settings.
+  case settings
+  /// Shows the list of Macs, to open another.
+  case openAnotherMac
+  /// Leaves the visit.
+  case disconnect
+}

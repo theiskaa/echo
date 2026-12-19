@@ -4,16 +4,17 @@ public struct FoundMac: Equatable, Sendable {
   public var name: String
   /// The address to dial.
   public var address: String
-  /// Whether it is online: as the tailnet says, or always for one found on the local network.
-  public var online: Bool
+  /// Whether it is online: as the tailnet says, or always for one found on the local network; nil when nothing says,
+  /// as for one only kept from a list another Mac handed over, which may be long gone.
+  public var online: Bool?
 
   /// Creates a found Mac.
   ///
   /// - Parameters:
   ///   - name: The name it was found by.
   ///   - address: The address to dial.
-  ///   - online: Whether it is online.
-  public init(name: String, address: String, online: Bool) {
+  ///   - online: Whether it is online, if known.
+  public init(name: String, address: String, online: Bool?) {
     self.name = name
     self.address = address
     self.online = online

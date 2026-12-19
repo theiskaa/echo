@@ -11,6 +11,14 @@ struct OfferGateTests {
     #expect(!OfferGate.offers(mayControl: true, locked: true))
   }
 
+  @Test("an offer goes only while input never stopped since it was made and a copy is offered now")
+  func goes() {
+    #expect(OfferGate.goes(since: 2, stops: 2, mayControl: true, locked: false))
+    #expect(!OfferGate.goes(since: 2, stops: 3, mayControl: true, locked: false))
+    #expect(!OfferGate.goes(since: 2, stops: 2, mayControl: false, locked: false))
+    #expect(!OfferGate.goes(since: 2, stops: 2, mayControl: true, locked: true))
+  }
+
   @Test("a fetch of a number not standing, while locked, or from a Mac that may no longer control, is refused so")
   func refusal() throws {
     let fetch = try #require(FileFetch(id: 3))

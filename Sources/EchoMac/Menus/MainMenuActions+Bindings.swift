@@ -1,0 +1,49 @@
+import EchoFront
+
+extension MainMenuActions {
+  /// The main menu's items bound to the app: a visit's commands go through the main window's controller, as the menu
+  /// gives them, the picture's own through its pane, and the sidebar's item to Settings or the main window, whichever
+  /// is key, and Settings' own items to Settings.
+  ///
+  /// - Parameters:
+  ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
+  ///   - settings: Settings, whose sidebar the item shows or hides while Settings is key.
+  ///   - mainIsKey: Whether the main window is the key window.
+  ///   - checkUpdates: Checks for a newer Echo.
+  ///   - showWindow: Brings the main window forward.
+  init(
+    main: MainController,
+    settings: SettingsController,
+    mainIsKey: @escaping () -> Bool,
+    checkUpdates: @escaping () -> Void,
+    showWindow: @escaping () -> Void
+  ) {
+    let echo = main.echo
+    let pane = main.pane
+    self.init(
+      settings: { settings.show() },
+      checkUpdates: checkUpdates,
+      viewer: { echo.viewer?.visit.menu },
+      controlShortcut: { main.preferences.controlShortcut },
+      send: { main.handle($0, from: .menu) },
+      sound: { echo.viewer?.visit.toggleSound() },
+      zoom: { pane.step(in: $0) },
+      sidebarShown: { settings.sidebarShown ?? (mainIsKey() ? main.sidebarShown : nil) },
+      toggleSidebar: {
+        if settings.sidebarShown != nil {
+          settings.toggleSidebar()
+        } else {
+          main.toggleSidebar()
+        }
+      },
+      settingsMenu: { settings.menu },
+      settingsSend: { settings.send($0) },
+      showWindow: showWindow,
+      macName: { echo.viewer?.visit.macMenuName },
+      macAvailability: { echo.viewer?.visit.macAvailability(reaches: pane.isControlling, holding: pane.holdsKeys) },
+      run: { pane.run($0) },
+      spotlight: { pane.spotlight() },
+      leaveTitle: { echo.viewer?.visit.leaveTitle }
+    )
+  }
+}

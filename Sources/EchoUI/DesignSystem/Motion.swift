@@ -26,40 +26,43 @@ public enum Motion {
   public static let glyphSettle = 0.2
   /// A change of state on the card: a message giving way to the picture.
   public static let crossFade = 0.15
+  /// The pad's corner fading to nearly nothing once first used: slow, so it is seen to go.
+  static let placeFade = 0.6
   /// One breath of the glyph while connecting, in seconds.
   public static let breath = 1.2
   /// The glyph's dimmest while breathing.
   public static let breatheLow = 0.35
   /// The glyph and the viewer's connecting mark, held still with Reduce Motion on.
   public static let breatheStill = 0.6
+  /// The glyph while sharing is on but this Mac isn't shared: dim and still, as an item that can't do its work.
+  public static let glyphNotShared = 0.35
   /// A segmented choice's highlight gliding to the chosen segment, as Watch to Control or Fit to 100%: a spring with a
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
-  /// The control ring going out; it comes in at once, with the control it shows.
-  static let ringOut = strong(0.12)
+  /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
+  static let knobFollow = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.86)
+  /// The knob going back to the middle as the finger lifts: a spring with a little give, as a real stick's.
+  static let knobReturn = Animation.spring(duration: 0.3, bounce: 0.3)
+  /// The control ring going out; it comes in at once with the control it shows on a Mac, and on a spring on iOS
+  /// (``modeChange``).
+  static let ringOut = strong(ringOutDuration)
+  /// How long the control ring takes to go out.
+  static let ringOutDuration = 0.12
   /// The control note coming in.
   static let noteIn = strong(0.15)
-  /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.
-  public static let passingNote = Duration.seconds(6)
   /// How long the banner holds after a session starts or changes, before it fades: long enough to read and reach Stop;
   /// the glyph goes on showing the session, and the panel has Stop.
   public static let bannerHold = Duration.seconds(5)
   /// How long the control note holds.
   public static let noteHold = Duration.milliseconds(2400)
   /// The control note going out.
-  static let noteOut = strong(0.3)
-  /// How long connecting waits before it shows, so a quick connect never flashes it.
-  public static let connectingDelay = Duration.milliseconds(300)
-  /// How long files coming from the other Mac go before their card shows, so a small copy never flashes a ring.
-  public static let fetchDelay = Duration.milliseconds(500)
-  /// How long connecting goes on before the viewer says it is still connecting and what to check.
-  public static let stillConnecting = Duration.seconds(10)
-  /// How long a picture stays paused, dimmed with Reconnecting in the header, before the chip says so over it too:
-  /// the picture pauses after a second of silence, so the chip comes three seconds into a stall, which a standby
-  /// link taking over usually beats.
-  public static let reconnectingChip = Duration.seconds(2)
-  /// How long a reconnect goes on before the viewer says what to check and how long it keeps trying.
-  public static let stillReconnecting = Duration.seconds(15)
+  static let noteOut = strong(noteFade)
+  // How long the control note takes to fade, in seconds.
+  private static let noteFade = 0.3
+  /// How long a line waits to take the control note's place, as the note fades.
+  public static let noteGap = Duration.seconds(noteFade)
+  /// How long the scan sheet says a read wasn't an Echo code, before it says how to scan again.
+  public static let scanNote = Duration.seconds(2)
   /// How long the prompt holds after its request ran out, saying so, before it fades.
   public static let promptRanOut = Duration.seconds(2)
   /// One crossing of Echo's mark while connecting, in seconds: the disc and the ring trading places.

@@ -4,6 +4,8 @@ import EchoLink
 public enum ViewerEnding: Equatable, Sendable {
   /// It didn't answer; `afterDrop` when it had let this one in, then two minutes of tries after a drop ran out.
   case cantReach(afterDrop: Bool)
+  /// It didn't answer, and Tailscale is off on this device, so only a Mac on this network could have.
+  case tailscaleOff
   /// The person there said no, or didn't answer in time.
   case notApproved
   /// The other Mac still knows this one, but this one lost its pairing: asking again can't help, removing it there
@@ -19,16 +21,30 @@ public enum ViewerEnding: Equatable, Sendable {
   case cantDraw
   /// The person here said the codes differ, so nothing was shared.
   case codesDiffer
+  /// The code scanned off the Mac is good no more: another device used it first, or it ran out. Asking again with it
+  /// can't help; a new code can.
+  case inviteSpent(used: Bool)
+  /// The code scanned is for another Mac than the one paired where it says its Mac is, so nothing was dialled. Only
+  /// forgetting the paired Mac, which is the person's to do, lets a code pair there.
+  case otherMacPaired
 
   /// The ending for an error.
   ///
   /// - Parameter error: Why the link ended.
   public init(_ error: LinkError) {
     switch error {
-    case .declined, .refused:
+    case .tailscaleOff:
+      self = .tailscaleOff
+    // A Mac that ends a try before its welcome said no to nothing, as one closing for an update: that is a link that
+    // went, as any drop. Only a no the person there gave is one.
+    case .declined:
       self = .notApproved
     case .forgotten:
       self = .lostPairing
+    case .inviteSpent(_, let used):
+      self = .inviteSpent(used: used)
+    case .otherMacPaired:
+      self = .otherMacPaired
     case .otherKey:
       self = .otherKey
     case .otherVersion(let newer):

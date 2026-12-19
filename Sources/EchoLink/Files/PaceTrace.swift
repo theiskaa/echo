@@ -6,7 +6,23 @@ struct PaceTrace {
   private var last: UInt64?
   private var wire: UInt64 = 0
   private var cuts: Int
-  private var seconds: [String] = []
+  private var seconds: [Second] = []
+
+  // One second as noted, written out only for the line, so noting does no more than copy numbers.
+  private struct Second {
+    let rate: Int
+    let went: UInt64
+    let queue: UInt64?
+    let target: UInt64
+    let base: UInt64?
+    let cuts: Int
+
+    var text: String {
+      let queue = queue.map { "\($0 / 1_000_000)" } ?? "-"
+      let base = base.map { "\($0 / 1_000_000)" } ?? "-"
+      return "\(rate / 1000)/\(went) q\(queue)/\(target / 1_000_000)+\(base) c\(cuts)"
+    }
+  }
 
   /// Starts a trace as a transfer starts.
   ///
@@ -31,10 +47,15 @@ struct PaceTrace {
       return
     }
     let went = (wire - min(self.wire, wire)) * Self.second / (at - last) / 1000
-    let queue = pace.queue.map { "\($0 / 1_000_000)" } ?? "-"
-    let base = pace.base.map { "\($0 / 1_000_000)" } ?? "-"
     seconds.append(
-      "\(pace.bytesPerSecond / 1000)/\(went) q\(queue)/\(pace.target / 1_000_000)+\(base) c\(pace.cuts - cuts)"
+      Second(
+        rate: pace.bytesPerSecond,
+        went: went,
+        queue: pace.queue,
+        target: pace.target,
+        base: pace.base,
+        cuts: pace.cuts - cuts
+      )
     )
     self.last = at
     self.wire = wire
@@ -43,6 +64,7 @@ struct PaceTrace {
 
   /// Each second as rate/sent KB/s, queue/target+base ms and cuts.
   var line: String {
-    seconds.joined(separator: " ")
+    seconds.map(\.text)
+      .joined(separator: " ")
   }
 }

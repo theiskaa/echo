@@ -1,4 +1,8 @@
-/// The size of the picture sent: the display's pixels, made smaller only to fit what the viewer shows, never larger.
+import CoreGraphics
+import EchoWire
+
+/// The size of the picture sent: the pixels of the display, or of the part the viewer shows, made smaller only to fit
+/// what the viewer shows, never larger.
 struct StreamSize: Equatable {
   // A window locked to the display's shape is off it by a pixel or two from rounding; within this, the stream takes
   // the window's own pixels, so one stream pixel is one screen pixel.
@@ -7,12 +11,16 @@ struct StreamSize: Equatable {
   let width: Int
   let height: Int
 
-  /// Fits a display into the viewer's picture, keeping its shape, with even sides as the encoder needs.
+  /// Fits a display, or a part of it, into the viewer's picture, keeping its shape, with even sides as the encoder
+  /// needs.
   ///
   /// - Parameters:
-  ///   - display: The display's size in pixels.
+  ///   - whole: The display's size in pixels.
+  ///   - region: The part the viewer shows; none is all of it.
   ///   - viewport: The viewer's picture in pixels; zero sides mean unknown.
-  init(display: (width: Int, height: Int), viewport: (width: Int, height: Int)) {
+  init(display whole: (width: Int, height: Int), region: Region? = nil, viewport: (width: Int, height: Int)) {
+    let part = region?.rect(in: CGSize(width: whole.width, height: whole.height))
+    let display = part.map { (width: Int($0.width.rounded()), height: Int($0.height.rounded())) } ?? whole
     guard viewport.width > 0, viewport.height > 0, display.width > 0, display.height > 0,
       viewport.width < display.width || viewport.height < display.height
     else {

@@ -1,0 +1,53 @@
+import EchoModel
+
+/// What the command palette is drawn from: the device it is on, the open visit, the window's own items, the keys, the
+/// actions run lately, what was typed and the row the person chose.
+package struct PaletteFacts: Equatable {
+  /// The device it is on. A Mac lists no Files, as it drags files and copies by itself, no Gestures, a touch screen's,
+  /// and no way to another Mac, which its sidebar lists.
+  package var here: Here
+  /// The open visit; nil at home, or once it ended.
+  package var visit: PaletteVisit?
+  /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
+  /// point; nil with no visit.
+  package var items: WindowItemsState?
+  /// The control shortcut, Take Control's key.
+  package var shortcut: ControlShortcut
+  /// Whether Echo's own items show their keys: not while the keys go to the Mac.
+  package var showsKeys: Bool
+  /// The actions run lately from the palette on this device, latest first.
+  package var recents: [PaletteAction] = []
+  /// What the person typed.
+  package var query = ""
+  /// The row the person chose with the arrows, if it still shows and runs.
+  package var chosen: PaletteAction?
+  /// Whether the search field takes the keys as it opens.
+  package var typing = false
+  /// Whether a hardware keyboard is attached, which the keyboard's hints are for.
+  package var hardwareKeyboard = false
+
+  /// Creates the facts.
+  package init(
+    here: Here,
+    visit: PaletteVisit?,
+    items: WindowItemsState?,
+    shortcut: ControlShortcut,
+    showsKeys: Bool,
+    recents: [PaletteAction] = [],
+    query: String = "",
+    chosen: PaletteAction? = nil,
+    typing: Bool = false,
+    hardwareKeyboard: Bool = false
+  ) {
+    self.here = here
+    self.visit = visit
+    self.items = items
+    self.shortcut = shortcut
+    self.showsKeys = showsKeys
+    self.recents = recents
+    self.query = query
+    self.chosen = chosen
+    self.typing = typing
+    self.hardwareKeyboard = hardwareKeyboard
+  }
+}

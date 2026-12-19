@@ -31,8 +31,14 @@ public struct TransferReport: Equatable, Sendable {
   public var missed: Int
   /// Why the files go: dropped, or pasted.
   public var purpose: FilePurpose
-  /// For a paste, how its ⌘V waits for it; nil for a drop.
-  public var hold: PasteHold?
+  /// For a paste, the number of the ⌘V it was sent for; nil for a drop.
+  public var paste: Int?
+  /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo; it went so only when its
+  /// purpose says it was kept.
+  public var keepAsked = false
+  /// Where it comes among the reports of a visit's transfers, which only grows as they are made, so one made before
+  /// a report shown already, though told after it, is known to be stale; 0 for one made outside them.
+  public internal(set) var order = 0
 
   /// Creates a report.
   public init(
@@ -42,8 +48,7 @@ public struct TransferReport: Equatable, Sendable {
     waiting: Int = 0,
     linksLeftOut: Int = 0,
     missed: Int = 0,
-    purpose: FilePurpose = .dropped,
-    hold: PasteHold? = nil
+    purpose: FilePurpose = .dropped
   ) {
     self.name = name
     self.count = count
@@ -52,14 +57,23 @@ public struct TransferReport: Equatable, Sendable {
     self.linksLeftOut = linksLeftOut
     self.missed = missed
     self.purpose = purpose
-    self.hold = hold
   }
 
-  /// Whether cancelling still changes anything: once every byte is handed over, the other Mac is placing them.
+  /// Whether it says something past the report shown last: not when it was made before that one, though told after it.
+  /// One made outside the transfers always does.
+  ///
+  /// - Parameter shown: The ``order`` of the report shown last; 0 before any.
+  /// - Returns: Whether it does.
+  public func follows(_ shown: Int) -> Bool {
+    order == 0 || order > shown
+  }
+
+  /// Whether cancelling still changes anything: once every byte is handed over, the other Mac is placing them. Files
+  /// that are all empty have no byte to hand over, and stay cancellable while they are offered and sent.
   public var isCancellable: Bool {
     switch stage {
     case .reading: true
-    case .sending(let sent, let total), .paused(let sent, let total): sent < total
+    case .sending(let sent, let total), .paused(let sent, let total): sent < total || total == 0
     case .ended: false
     }
   }

@@ -16,4 +16,34 @@ struct RaceTests {
     #expect(first == 1)
     #expect(stops.withLock { $0 } == 2)
   }
+
+  // An outcome that says nothing but whether it is still held.
+  private final class Outcome: Sendable {}
+
+  @Test("an outcome is kept for a waiter still to come, and once handed over the race, still held, holds it no more")
+  func handedOver() async {
+    weak var early: Outcome?
+    weak var waited: Outcome?
+    let race = Race<Outcome>()
+    let late = Race<Outcome>()
+    do {
+      let made = Outcome()
+      early = made
+      late.settle(made)
+    }
+    #expect(early != nil)
+    do {
+      let first = await withCheckedContinuation { waiting in
+        race.wait(waiting)
+        race.settle(Outcome())
+      }
+      waited = first
+      let kept = await withCheckedContinuation { late.wait($0) }
+      #expect(kept === early)
+    }
+    #expect(waited == nil)
+    #expect(early == nil)
+    #expect(race.settle(Outcome()) == false)
+    #expect(late.settle(Outcome()) == false)
+  }
 }

@@ -22,6 +22,10 @@ jobs:
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    # An explicit bash runs each step with pipefail, so a build piped into tee fails its step when the build fails.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,10 +40,109 @@ jobs:
           swift --version
       - name: format
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift format lint --strict -rs Sources Tests Package.swift
+        run: swift format lint --strict -rs Sources Tests Package.swift Apps
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: swift test
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift build -c release -Xswiftc -warnings-as-errors
+        # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
+        run: |
+          swift build -c release --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/release.log"
+          ! grep -q ': warning:' "$RUNNER_TEMP/release.log"
+      - name: iOS build
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
+            --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/ios.log"
+          ! grep -q ': warning:' "$RUNNER_TEMP/ios.log"
+      - name: iPad app
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
+            -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
+      - name: iOS release contents
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        # The shell's app built in Release, as TestFlight's is, holds none of the samples a debug build launches to
+        # show a state, and holds the stage it shows, so the read is known to see its symbols: its executable and every
+        # library and framework in it.
+        run: |
+          xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
+          app=.build/xcode-release/Build/Products/Release-iphoneos/Echo.app
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          find "$app" -name '*.dylib' -o -path '*/Frameworks/*.framework' -type d > "$RUNNER_TEMP/libraries"
+          { echo "$app/$executable"; cat "$RUNNER_TEMP/libraries"; } | while IFS= read -r binary; do
+            case $binary in *.framework) binary=$binary/$(basename "$binary" .framework) ;; esac
+            nm "$binary"
+          done > "$RUNNER_TEMP/symbols"
+          for name in MobileGallery SampleRoot SampleLaunch; do
+            if grep -q "$name" "$RUNNER_TEMP/symbols"; then
+              echo "::error::The iOS release build ships $name, a debug build's sample."
+              exit 1
+            fi
+          done
+          grep -q StageController "$RUNNER_TEMP/symbols" ||
+            { echo "::error::The iOS release build is without StageController, so its symbols weren't read."; exit 1; }
+      - name: simulator tests
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        # Mobile's, the UI's and the model's tests again, where what is fenced for iOS runs: in a simulator of the
+        # step's own, named for the run and deleted after by its id, here and in the cleanup step below, which runs
+        # when a time limit stops this one first. A simulator an earlier attempt of this same run left is deleted
+        # first; no other one is touched, as another job or a gate on the same Mac may own it. One at a time: side by
+        # side on a simulator still starting, some outlast a session's limits on the real clock. The step fails
+        # unless each of the three bundles, and any other the scheme lists, ran tests that passed; one whose every test
+        # was skipped ran none.
+        timeout-minutes: 10
+        run: |
+          xcrun simctl list devices | RUN="Echo CI $GITHUB_RUN_ID-" perl -ne '
+            print "$1\n" if /^\s+\Q$ENV{RUN}\E\d+ \(([0-9A-F-]{36})\)/' |
+            while read -r stale; do xcrun simctl delete "$stale"; done
+          sim=$(xcrun simctl create "Echo CI $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            com.apple.CoreSimulator.SimDeviceType.iPad-A16)
+          echo "$sim" > "$RUNNER_TEMP/simulator"
+          trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
+          xcrun simctl bootstatus "$sim" -b
+          xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
+            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+            -resultBundlePath "$RUNNER_TEMP/simulator.xcresult"
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/simulator.xcresult" > "$RUNNER_TEMP/tests.json"
+          scheme=.swiftpm/xcode/xcshareddata/xcschemes/EchoMobileTests.xcscheme
+          listed=$(sed -n 's/.*BlueprintName = "\([A-Za-z]*\)".*/\1/p' "$scheme")
+          if [ -z "$listed" ]; then
+            echo "::error::The bundles the scheme runs can't be read from $scheme."
+            exit 1
+          fi
+          for bundle in $(printf '%s\n' EchoMobileTests EchoUITests EchoModelTests $listed | awk '!seen[$0]++'); do
+            count=$(BUNDLE=$bundle perl -MJSON::PP -0777 -ne '
+              sub passed {
+                my ($n) = @_;
+                my $c = (($n->{nodeType} // "") eq "Test Case" && ($n->{result} // "") eq "Passed") ? 1 : 0;
+                $c += passed($_) for @{$n->{children} // []};
+                $c;
+              }
+              sub find {
+                my ($n) = @_;
+                return passed($n) if ($n->{nodeType} // "") eq "Unit test bundle" && $n->{name} eq $ENV{BUNDLE};
+                my $c = 0;
+                $c += find($_) for @{$n->{children} // []};
+                $c;
+              }
+              my $c = 0;
+              $c += find($_) for @{decode_json($_)->{testNodes}};
+              print $c;
+            ' "$RUNNER_TEMP/tests.json")
+            if [ "$count" -gt 0 ]; then
+              echo "The simulator passed $count tests of $bundle."
+            else
+              echo "::error::The simulator passed no test of $bundle; the scheme EchoMobileTests must run it."
+              exit 1
+            fi
+          done
+      - name: simulator cleanup
+        if: ${{ always() }}
+        run: |
+          [ -f "$RUNNER_TEMP/simulator" ] || exit 0
+          sim=$(cat "$RUNNER_TEMP/simulator")
+          xcrun simctl delete "$sim" 2> /dev/null || echo "The simulator $sim was deleted already."

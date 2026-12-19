@@ -22,7 +22,6 @@ public struct SideCredit: Sendable, Equatable {
   /// nothing for the rest, which are few and small and must always go, as a failure must. What a block holds was never
   /// on the wire, and is never counted.
   ///
-  /// - Parameter message: The message.
   /// - Returns: Its cost.
   public static func cost(of message: FileMessage) -> Int {
     switch message {
@@ -59,7 +58,6 @@ public struct SideCredit: Sendable, Equatable {
 
   /// The sender was given credit back.
   ///
-  /// - Parameter credit: The credit.
   /// - Returns: Whether it was for bytes that were sent; a sender fails a transfer whose receiver gave back more.
   public mutating func given(_ credit: FileCredit) -> Bool {
     guard Int(credit.bytes) <= unread else {

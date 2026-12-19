@@ -1,0 +1,61 @@
+import Foundation
+
+/// What the updater does to the network and this Mac, each step a decision of the controller's: check the feed, stage
+/// a release, install a staged copy, and settle an install whose new copy wouldn't let go. The tests hand in their own.
+struct UpdateSteps {
+  /// Reads the feed and checks its signature, returning the release it announces.
+  let check: (UpdateSource) async throws(UpdateFailure) -> UpdateRelease
+  /// Downloads, verifies and stages a release from a source, showing each phase as it begins.
+  let prepare:
+    (UpdateRelease, UpdateSource, _ show: @escaping (UpdatePhase) -> Void) async throws(UpdateFailure) ->
+      StagedUpdate
+  /// Swaps a staged copy in and opens it: the staged copy, the release the feed signed, where it came from, and what
+  /// holds this Mac's sharing and says it as the install commits (``SessionGate/handOver``).
+  let install: (StagedUpdate, UpdateRelease, UpdateSource, () -> HandoffSharing) async throws(UpdateFailure) -> Void
+  /// Returns once the copies running from the installed app, as an install opened them, have gone, or once cancelled.
+  let othersGone: () async -> Void
+  /// Finishes or undoes an install left pending, as the next launch would, returning whether the previous version was
+  /// put back.
+  let recover: () async throws(UpdateFailure) -> Bool
+
+  /// The steps for the copy `configuration` describes.
+  ///
+  /// - Parameters:
+  ///   - configuration: Where it is installed, its build, and who signs its updates.
+  ///   - transport: How the feed and image are fetched.
+  /// - Returns: The steps.
+  static func live(_ configuration: Configuration, transport: UpdateTransport) -> Self {
+    let installed = configuration.app
+    let build = configuration.build
+    let signer = configuration.updateSource?.signer
+    return Self(
+      check: { source throws(UpdateFailure) in try await source.check(through: transport) },
+      prepare: { release, source, show throws(UpdateFailure) in
+        try await UpdatePreparation.prepare(
+          release,
+          from: source,
+          through: transport,
+          installed: installed,
+          build: build,
+          show: show
+        )
+      },
+      install: { staged, release, source, handOver throws(UpdateFailure) in
+        try await UpdateHandoff.install(
+          staged,
+          checks: .live(release: release, source: source),
+          sharing: handOver,
+          launch: HandoffLaunch.launching(signer: source.signer)
+        )
+      },
+      othersGone: { await OtherCopies.ended(OtherCopies.running(from: installed)) },
+      recover: { () throws(UpdateFailure) in
+        // Only a build that names its signature installs, so there is always one here.
+        guard let signer else { throw .restore }
+        return try await UpdateRecovery.recover(at: installed, keep: Preferences.keepSharing) {
+          await signer.isSigned($0)
+        }
+      }
+    )
+  }
+}

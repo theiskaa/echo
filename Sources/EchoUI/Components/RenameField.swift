@@ -27,7 +27,9 @@ struct RenameField: View {
           .font(Typography.name)
           .focused($focused)
           .onSubmit(save)
-          .onExitCommand(perform: cancel)
+          #if os(macOS)
+            .onExitCommand(perform: cancel)
+          #endif
       }
       .padding(EditorLayout.renameInset)
       .background(FieldGround())

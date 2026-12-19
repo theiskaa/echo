@@ -1,3 +1,5 @@
+import EchoWire
+
 /// Another Mac this one is paired with.
 public struct PairedMac: Equatable, Sendable, Codable {
   /// Its name, as people call it.
@@ -11,6 +13,14 @@ public struct PairedMac: Equatable, Sendable, Codable {
   public var mayConnectHere: Bool
   /// Whether, connected here, it may control this Mac as well as watch it.
   public var mayControl: Bool
+  /// Whether, connected here, it may hear what this Mac plays, as the person here answered; nil until they did, which
+  /// counts as no.
+  public var mayHear: Bool?
+  /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`.
+  public var routes: [TailnetRoute] = []
+  /// What kind of device it said it is as it last connected here; nil for one that never did, or was saved before
+  /// devices said.
+  public var device: ViewerKind?
 
   /// Creates a paired Mac.
   ///
@@ -20,17 +30,28 @@ public struct PairedMac: Equatable, Sendable, Codable {
   ///   - key: Its key's hash.
   ///   - mayConnectHere: Whether the person here allowed it to connect.
   ///   - mayControl: Whether it may control this Mac too.
-  public init(name: String, address: String?, key: KeyHash, mayConnectHere: Bool, mayControl: Bool = true) {
+  ///   - device: What kind of device it said it is, if it connected here.
+  public init(
+    name: String,
+    address: String?,
+    key: KeyHash,
+    mayConnectHere: Bool,
+    mayControl: Bool = true,
+    device: ViewerKind? = nil
+  ) {
     self.name = name
     self.address = address
     self.key = key
     self.mayConnectHere = mayConnectHere
     self.mayControl = mayControl
+    self.device = device
   }
 
-  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then.
+  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, one saved
+  /// before sound leaves the person here to answer, one saved before routes, or with routes that can't be read,
+  /// holds none, which the Mac's next session says again, and one saved before devices said their kind, or of a kind
+  /// a later version added, holds none, which its next hello here says.
   ///
-  /// - Parameter decoder: The decoder.
   /// - Throws: When the saved Mac isn't readable.
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,5 +60,8 @@ public struct PairedMac: Equatable, Sendable, Codable {
     key = try values.decode(KeyHash.self, forKey: .key)
     mayConnectHere = try values.decode(Bool.self, forKey: .mayConnectHere)
     mayControl = try values.decodeIfPresent(Bool.self, forKey: .mayControl) ?? true
+    mayHear = try values.decodeIfPresent(Bool.self, forKey: .mayHear)
+    routes = (try? values.decodeIfPresent([TailnetRoute].self, forKey: .routes)) ?? []
+    device = try? values.decodeIfPresent(ViewerKind.self, forKey: .device)
   }
 }

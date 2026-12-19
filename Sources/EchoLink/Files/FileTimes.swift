@@ -3,9 +3,11 @@
 /// On the sender: waiting for credit, waiting for the pace, inside a send, waiting for the maker's blocks, and how
 /// long credit took to come back for the last byte it covered, which is exact only while credit holds the sender back:
 /// credit is read only while it waits for it. On the receiver: waiting for the next message, writing, unpacking
-/// blocks, and how many credits went back.
+/// blocks, and how many credits went back. Every time is read on the transfer's own clock.
 struct FileTimes {
-  private let began = ContinuousClock.now
+  // The time on the transfer's clock, read whenever asked, and what it read as the transfer began.
+  private let now: @Sendable () -> Duration
+  private let began: Duration
   /// Waiting: for credit on the sender, for the next message on the receiver.
   var waiting = Duration.zero
   /// Waiting for the pace, on the sender.
@@ -20,9 +22,17 @@ struct FileTimes {
   var credits = 0
   private var loops: [Duration] = []
   // What was sent, as a running total of credit cost, and when each piece left, until credit covers it.
-  private var out: [(total: Int, at: ContinuousClock.Instant)] = []
+  private var out: [(total: Int, at: Duration)] = []
   private var sent = 0
   private var credited = 0
+
+  /// Times a transfer from now.
+  ///
+  /// - Parameter now: The time on the transfer's clock, read whenever asked.
+  init(now: @escaping @Sendable () -> Duration) {
+    self.now = now
+    began = now()
+  }
 
   /// A message of this cost was handed to the link.
   ///
@@ -32,7 +42,7 @@ struct FileTimes {
       return
     }
     sent += cost
-    out.append((sent, .now))
+    out.append((sent, now()))
   }
 
   /// Credit came back: the time since the last byte it covers left is one loop.
@@ -40,22 +50,22 @@ struct FileTimes {
   /// - Parameter bytes: The credit.
   mutating func given(_ bytes: Int) {
     credited += bytes
-    var last: ContinuousClock.Instant?
-    while let first = out.first, first.total <= credited {
-      last = first.at
-      out.removeFirst()
+    // Every piece it covers is taken off at once, as taking them one at a time moved what was left each time.
+    let covered = out.prefix { $0.total <= credited }.count
+    guard covered > 0 else {
+      return
     }
-    if let last {
-      loops.append(.now - last)
-    }
+    let last = out[covered - 1].at
+    out.removeFirst(covered)
+    loops.append(now() - last)
   }
 
   /// The sender's line: what it waited on, and how long credit took to come back.
   var sending: String {
     let sorted = loops.sorted()
-    let middle = sorted.isEmpty ? Duration.zero : sorted[sorted.count / 2]
-    let high = sorted.isEmpty ? Duration.zero : sorted[sorted.count * 95 / 100]
-    return "in \(Self.ms(.now - began)) ms: credit \(Self.ms(waiting)) ms, pace \(Self.ms(pacing)) ms, "
+    let middle = UpperRank.value(in: sorted, percent: 50) ?? .zero
+    let high = UpperRank.value(in: sorted, percent: 95) ?? .zero
+    return "in \(Self.ms(now() - began)) ms: credit \(Self.ms(waiting)) ms, pace \(Self.ms(pacing)) ms, "
       + "send \(Self.ms(handing)) ms, blocks \(Self.ms(making)) ms; "
       + "credit back p50 \(Self.ms(middle)) ms, p95 \(Self.ms(high)) ms, "
       + "\(loops.count) loops"
@@ -63,7 +73,7 @@ struct FileTimes {
 
   /// The receiver's line: what it waited on, how long it wrote, and how much of that was unpacking.
   var receiving: String {
-    "in \(Self.ms(.now - began)) ms: waiting \(Self.ms(waiting)) ms, writing \(Self.ms(handing)) ms, "
+    "in \(Self.ms(now() - began)) ms: waiting \(Self.ms(waiting)) ms, writing \(Self.ms(handing)) ms, "
       + "unpacking \(Self.ms(unpacking)) ms, \(credits) credits"
   }
 

@@ -1,3 +1,5 @@
+import EchoWire
+
 /// A Mac as the list of Macs shows it.
 public struct ListedMac: Equatable, Sendable {
   /// What tells its row apart: the address it is opened at, or, for a paired Mac that isn't there, an identity of its
@@ -17,6 +19,8 @@ public struct ListedMac: Equatable, Sendable {
   /// The key it was paired with; nil for a Mac found but never paired. Unlike its address, it stays the same wherever
   /// the Mac is found.
   public var pairedKey: KeyHash?
+  /// What a paired Mac said it is as it last came in here; nil for one found but never paired, or that hasn't said.
+  public var device: ViewerKind?
 
   /// Creates a listed Mac.
   ///
@@ -28,6 +32,7 @@ public struct ListedMac: Equatable, Sendable {
   ///   - sharing: Whether it answered as sharing, if asked.
   ///   - otherKey: Whether a paired Mac answered at its address with another key.
   ///   - pairedKey: The key it was paired with, if it was.
+  ///   - device: What it said it is, if it was paired and said.
   public init(
     id: String,
     name: String,
@@ -35,7 +40,8 @@ public struct ListedMac: Equatable, Sendable {
     online: Bool?,
     sharing: Bool?,
     otherKey: Bool,
-    pairedKey: KeyHash? = nil
+    pairedKey: KeyHash? = nil,
+    device: ViewerKind? = nil
   ) {
     self.id = id
     self.name = name
@@ -44,5 +50,6 @@ public struct ListedMac: Equatable, Sendable {
     self.sharing = sharing
     self.otherKey = otherKey
     self.pairedKey = pairedKey
+    self.device = device
   }
 }

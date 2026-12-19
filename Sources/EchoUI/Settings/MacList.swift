@@ -1,32 +1,59 @@
 import SwiftUI
 
-/// One of Macs' lists as a group on the card: each Mac with its icon, its name, a line, and Forget where it can be
-/// forgotten; what the list says when it has none; and what it means, under it.
-struct MacList: View {
+/// One of Macs' lists as a group, in the Mac's Settings' look unless told another: a row for each Mac, as the view
+/// given draws it; what the list says when it has none; the rows given for its foot, if any, as iOS ends a list with
+/// the row that adds to it; and what it means, under it. In the Mac's Settings a row is the Mac with Forget
+/// (``RememberedMacRow``); on iOS it opens the Mac's page, and Add a Mac… is the foot.
+struct MacList<Row: View, Foot: View>: View {
   let list: MacListState
-  /// "Forget".
-  let forget: String
-  /// Receives the Mac Forget was clicked for, which asks before it is forgotten.
-  let ask: (RememberedMac) -> Void
+  /// The look its group is drawn in.
+  var look = FormLook.card
+  /// A Mac's row.
+  @ViewBuilder let row: (RememberedMac) -> Row
+  /// The rows after the Macs, in the same group.
+  @ViewBuilder let foot: () -> Foot
 
   var body: some View {
-    FormGroup(title: list.title, footnote: list.footnote, look: .card) {
+    FormGroup(title: list.title, footnote: list.footnote, look: look) {
       if list.macs.isEmpty {
-        Text(list.empty)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, minHeight: FormLook.card.rowHeight, alignment: .leading)
-          .padding(.horizontal, FormLook.card.rowInset.leading)
+        NoteRow(text: list.empty)
       }
       ForEach(list.macs) { mac in
-        FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
-          if mac.forgetEvent != nil {
-            Button(forget) { ask(mac) }
-              .buttonStyle(.capsule(.quiet, .small))
-          }
-        }
+        row(mac)
       }
+      foot()
+    }
+  }
+}
+
+extension MacList where Foot == EmptyView {
+  /// A list that ends with its Macs.
+  ///
+  /// - Parameters:
+  ///   - list: The list.
+  ///   - look: The look its group is drawn in.
+  ///   - row: A Mac's row.
+  init(list: MacListState, look: FormLook = .card, @ViewBuilder row: @escaping (RememberedMac) -> Row) {
+    self.init(list: list, look: look, row: row) { EmptyView() }
+  }
+}
+
+extension MacList where Row == RememberedMacRow, Foot == EmptyView {
+  /// A list whose rows have Forget where a Mac can be forgotten, and Sound where it may be let hear this Mac.
+  ///
+  /// - Parameters:
+  ///   - list: The list.
+  ///   - forget: "Forget".
+  ///   - hear: Receives a Mac's row and whether it may hear this Mac, as Sound is switched.
+  ///   - ask: Receives the Mac Forget was clicked for, which asks before it is forgotten.
+  init(
+    list: MacListState,
+    forget: String,
+    hear: @escaping (String, Bool) -> Void = { _, _ in },
+    ask: @escaping (RememberedMac) -> Void
+  ) {
+    self.init(list: list) { mac in
+      RememberedMacRow(mac: mac, forget: forget, ask: ask, hear: hear)
     }
   }
 }
@@ -39,6 +66,6 @@ struct MacList: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Colors.settingsPane)
   }
 #endif

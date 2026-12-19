@@ -25,15 +25,4 @@ public enum Notice: UInt8, WireMessage {
   case filesUnreadable = 10
 
   static let kind: UInt8 = 11
-
-  init(from reader: inout ByteReader) throws(WireError) {
-    guard let notice = Notice(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = notice
-  }
-
-  func write(to writer: inout ByteWriter) {
-    writer.u8(rawValue)
-  }
 }

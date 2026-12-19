@@ -26,9 +26,28 @@ extension ControlMessage: LaneMessage {
     case Notice.kind: .notice(try Framing.decode(Notice.self, from: body))
     case ClockProbe.kind: .clockProbe(try Framing.decode(ClockProbe.self, from: body))
     case ClockReply.kind: .clockReply(try Framing.decode(ClockReply.self, from: body))
+    case Beat.kind: .beat(try Framing.decode(Beat.self, from: body))
     case ClipboardText.kind: .clipboard(try Framing.decode(ClipboardText.self, from: body))
     case FilesOffered.kind: .filesOffered(try Framing.decode(FilesOffered.self, from: body))
     case DragOffered.kind: .dragOffered(try Framing.decode(DragOffered.self, from: body))
+    case Routes.kind: .routes(try Framing.decode(Routes.self, from: body))
+    case FrameCap.kind: .frameCap(try Framing.decode(FrameCap.self, from: body))
+    case PointerShape.kind: .pointerShape(try Framing.decode(PointerShape.self, from: body))
+    case Focus.kind: .focus(try Framing.decode(Focus.self, from: body))
+    case ActionOff.kind: .actionOff(try Framing.decode(ActionOff.self, from: body))
+    case FocusWanted.kind: .focusWanted(try Framing.decode(FocusWanted.self, from: body))
+    case PairInvite.kind: .pairInvite(try Framing.decode(PairInvite.self, from: body))
+    case InviteSpent.kind: .inviteSpent(try Framing.decode(InviteSpent.self, from: body))
+    case TailnetWanted.kind: .tailnetWanted(try Framing.decode(TailnetWanted.self, from: body))
+    case TailnetMacs.kind: .tailnetMacs(try Framing.decode(TailnetMacs.self, from: body))
+    case KeyRepeatPace.kind: .keyRepeatPace(try Framing.decode(KeyRepeatPace.self, from: body))
+    case KeyRepeatWanted.kind: .keyRepeatWanted(try Framing.decode(KeyRepeatWanted.self, from: body))
+    case SoundWanted.kind: .soundWanted(try Framing.decode(SoundWanted.self, from: body))
+    case SoundState.kind: .sound(try Framing.decode(SoundState.self, from: body))
+    case SoundReady.kind: .soundReady(try Framing.decode(SoundReady.self, from: body))
+    case KeepsSentFiles.kind: .keepsSentFiles(try Framing.decode(KeepsSentFiles.self, from: body))
+    case KeepsSentFilesWanted.kind: .keepsSentFilesWanted(try Framing.decode(KeepsSentFilesWanted.self, from: body))
+    case NothingCopied.kind: .nothingCopied(try Framing.decode(NothingCopied.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -49,17 +68,40 @@ extension ControlMessage: LaneMessage {
     case .notice(let message): Framing.encode(message)
     case .clockProbe(let message): Framing.encode(message)
     case .clockReply(let message): Framing.encode(message)
+    case .beat(let message): Framing.encode(message)
     case .clipboard(let message): Framing.encode(message)
     case .filesOffered(let message): Framing.encode(message)
     case .dragOffered(let message): Framing.encode(message)
+    case .routes(let message): Framing.encode(message)
+    case .frameCap(let message): Framing.encode(message)
+    case .pointerShape(let message): Framing.encode(message)
+    case .focus(let message): Framing.encode(message)
+    case .actionOff(let message): Framing.encode(message)
+    case .focusWanted(let message): Framing.encode(message)
+    case .pairInvite(let message): Framing.encode(message)
+    case .inviteSpent(let message): Framing.encode(message)
+    case .tailnetWanted(let message): Framing.encode(message)
+    case .tailnetMacs(let message): Framing.encode(message)
+    case .keyRepeatPace(let message): Framing.encode(message)
+    case .keyRepeatWanted(let message): Framing.encode(message)
+    case .soundWanted(let message): Framing.encode(message)
+    case .sound(let message): Framing.encode(message)
+    case .soundReady(let message): Framing.encode(message)
+    case .keepsSentFiles(let message): Framing.encode(message)
+    case .keepsSentFilesWanted(let message): Framing.encode(message)
+    case .nothingCopied(let message): Framing.encode(message)
     }
   }
 
   /// Which Mac may send it.
   public var sender: Sender {
     switch self {
-    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest: .viewer
-    case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered:
+    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat, .focusWanted, .pairInvite,
+      .tailnetWanted, .keyRepeatWanted, .soundWanted, .soundReady, .keepsSentFilesWanted:
+      .viewer
+    case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
+      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound,
+      .keepsSentFiles, .nothingCopied:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

@@ -1,10 +1,13 @@
+import EchoLink
+
 /// What a session does while its link is silent, counted from the last clock reply. A connection that met a few
 /// seconds of loss on a busy radio carries a round trip estimate of hundreds of milliseconds and a probe timeout of
 /// seconds, doubling with each probe unanswered, and nothing resets that but a new connection: of nine such stalls, a
 /// fresh dial on the same path connected at once in all nine (25–850 ms). So from ``standbyAfter`` a standby link is
 /// dialled to the same Mac, one at a time and at most one a second, and one that connects while the link is still
-/// silent takes over; one that connects after the link answered again is let go. Past ``givenUpAfter`` the link is
-/// given up and the visit connects again as after any drop.
+/// silent takes over; one that connects after the link answered again is let go. None is dialled while a paste's bytes
+/// from here are on their way, which a handover would cut for good. Past ``givenUpAfter`` the link is given up and the
+/// visit connects again as after any drop.
 struct StallRule {
   /// What to do at a check.
   enum Step: Equatable {
@@ -28,8 +31,8 @@ struct StallRule {
   static let pausedAfter = Duration.seconds(1)
   // By now three or four standbys have failed, one a second at most, one at a time and each given a second: the path
   // itself is down. The link is given up, rather than waiting out QUIC's own 30 seconds, and the visit tries every two
-  // seconds.
-  static let givenUpAfter = Duration.seconds(5)
+  // seconds. The shared Mac counts on it to know when a viewer stops coming back (``ComeBack``).
+  static let givenUpAfter = ComeBack.silence
 
   private var dialling = false
   private var lastDial: Duration?
@@ -39,13 +42,16 @@ struct StallRule {
   /// - Parameters:
   ///   - silentFor: The time since the last reply.
   ///   - now: Now, on the session's clock.
+  ///   - sending: Whether a paste's bytes from here are on their way; false unless said.
   /// - Returns: What to do.
-  mutating func check(silentFor: Duration, at now: Duration) -> Step {
+  mutating func check(silentFor: Duration, at now: Duration, sending: Bool = false) -> Step {
     if silentFor > Self.givenUpAfter {
       return .giveUp
     }
     let rested = lastDial.map { now - $0 >= Self.standbyLimit } ?? true
-    guard silentFor >= Self.standbyAfter, !dialling, rested else {
+    // A paste's bytes queue ahead of the probes on a slow link, so the silence may be only theirs; a standby taking
+    // over would cut the paste for good, so none is dialled while they go, and only giving up ends a link truly gone.
+    guard silentFor >= Self.standbyAfter, !sending, !dialling, rested else {
       return .wait
     }
     dialling = true

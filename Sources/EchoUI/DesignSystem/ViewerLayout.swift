@@ -2,11 +2,24 @@ import SwiftUI
 
 /// The sizes of a visit's picture and what is drawn on it and in its place.
 public enum ViewerLayout {
-  /// A header control's capsule, as the visit's toolbar had it: 10 inside the title band above and below it.
-  static let control: CGFloat = 32
+  /// A header control's capsule: on the Mac 10 inside the title band above and below it; on iOS's bar the least it
+  /// takes, growing with its words.
+  static let control: CGFloat = Platform.pick(mac: 32, mobile: 36)
+  /// Whether the header's controls stand on glass, as they float on the Mac's card, or on the neutral fill, as on
+  /// iOS's bar, whose ground is the page's own.
+  static let controlsOnGlass = Platform.pick(mac: true, mobile: false)
+  /// Whether the header's controls end with a full-screen button: on the Mac, where the window's own is Echo's; on
+  /// iOS the system's controls take a window into full screen and out, and no app is told which it is in.
+  static let windowHasFullScreen = Platform.pick(mac: true, mobile: false)
+  /// How far past a header control's segment or button it takes a touch: on iOS, as far as makes its capsule a
+  /// finger's 44.
+  static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)
   /// The inset of a header button's words inside its capsule, such as Disconnect's.
   static let capsulePadding: CGFloat = 14
-  static let ring: CGFloat = 2
+  /// The control ring's width.
+  public static let ring: CGFloat = 2
+  /// How far outside the picture the control ring's edge starts as control begins on iOS, closing in onto it.
+  public static let ringReach: CGFloat = 8
   /// The picture's edge while files dragged over it would go there: twice the control ring, so it reads over it.
   static let dropEdge: CGFloat = 4
   /// How strongly the picture is tinted while files dragged over it would go there.
@@ -15,12 +28,49 @@ public enum ViewerLayout {
   public static let draggedIcon: CGFloat = 32
   /// A note's distance from the bottom while the corner card sits there.
   static let noteOverCard: CGFloat = 64
+  /// How a bar shows Watch and Control: two segments among the controls where the window is more than one column
+  /// wide; one column wide, where the controls fold into a menu, one round button beside it on a bar as wide as every
+  /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,
+  /// "Controlling" stays whole beside the button there.
+  ///
+  /// - Parameters:
+  ///   - width: The bar's width.
+  ///   - oneColumn: Whether the window is one column wide.
+  /// - Returns: How.
+  static func modeSwitch(width: CGFloat, oneColumn: Bool) -> ModeSwitch {
+    guard oneColumn else {
+      return .segments
+    }
+    return width >= leastModesBar ? .button : .menu
+  }
+
+  /// The width under which a bar more than one column wide has the middle width (``MobileBarLayout/middle``): an
+  /// upright iPad, a window beside another app, or one beside the list of Macs.
+  static let middleBar: CGFloat = 900
+  /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
+  static let leastModesBar: CGFloat = 375
+  /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44 each, side by
+  /// side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
+  static let barButton: CGFloat = 44
+  /// The gap between the buttons of that group.
+  static let barButtonGap: CGFloat = .zero
   static let statsWidth: CGFloat = 196
-  static let statsTop: CGFloat = 36
+  /// How far down the stats card stands from the picture's top: clear under the speaker in the same corner, and on iOS
+  /// under the zoom map and the zoom hint's reach too (``ZoomHintLook/foot``), which stand below the speaker, so none
+  /// covers another.
+  public static let statsTop: CGFloat = Platform.pick(
+    mac: soundFoot + Spacing.xs,
+    mobile: soundFoot + ZoomHintLook.foot + Spacing.s
+  )
+  /// How much lower the stats card stands on a Mac while the zoom map shows below the speaker, clear under it.
+  public static let statsUnderMap = ZoomHintLook.foot
   static let statsTrailing: CGFloat = 12
-  static let messageWidth: CGFloat = 380
+  static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64
+  /// The figure's room in a visit's note on iOS: the connecting mark's with its rings, in whose middle the Mac stands
+  /// once connecting gives way to a message, so the one takes the other's place.
+  static let noteFigure = MainLayout.rings
   /// The badge on the Mac's corner, and its symbol.
   static let messageBadge: CGFloat = 26
   static let messageBadgeIcon: CGFloat = 15
@@ -29,23 +79,50 @@ public enum ViewerLayout {
   /// Where the badge sits: 6 pt past the Mac's right edge, 4 pt up from its bottom.
   static let badgeOffset = CGSize(width: 6, height: -4)
   /// The gaps down a viewer state: the Mac to the title, the title to its line, the line to what follows it.
-  static let deviceGap: CGFloat = 14
+  static let deviceGap: CGFloat = Platform.pick(mac: 14, mobile: 18)
   static let bodyGap: CGFloat = 6
-  static let actionsGap: CGFloat = 20
-  static let actionGap = Spacing.s
+  static let actionsGap: CGFloat = Platform.pick(mac: 20, mobile: 22)
+  static let actionGap = Platform.pick(mac: Spacing.s, mobile: 10)
   static let helpGap = Spacing.l
-  static let waitingGap: CGFloat = 18
-  static let codeGap = Spacing.l
+  static let waitingGap: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  static let codeGap = Platform.pick(mac: Spacing.l, mobile: 22)
   /// Around the code and its label.
-  static let codeBoxPadding = EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22)
+  static let codeBoxPadding = Platform.pick(
+    mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
+    mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
+  )
+  /// Whether the code stays on one line, shrinking where its room is narrow: on iOS, whose room can be as narrow as a
+  /// phone's. The Mac's window is never too narrow for it.
+  static let codeShrinks = Platform.pick(mac: false, mobile: true)
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
-  static let icon: CGFloat = 14
+  static let icon: CGFloat = Platform.pick(mac: 14, mobile: 17)
   static let chipGap: CGFloat = 10
+  /// How far Reconnecting's chip and the line under it keep from the picture's sides, and how the line's lines line
+  /// up: clear of them and centred under the chip on iOS, where a narrow room may wrap them. On the Mac the line is one
+  /// line, centred under the chip as it stands, with the picture's whole width for its room.
+  static let pausedInset = Platform.pick(mac: 0, mobile: Spacing.xl)
+  static let pausedLineAlignment = Platform.pick(mac: TextAlignment.leading, mobile: .center)
+  /// The largest text size Reconnecting's chip and line take where the picture has no room for the person's: on iOS,
+  /// one at which the whole line fits under the chip on a phone's picture. The Mac's text has one size.
+  static let pausedLargestText = Platform.pick(mac: DynamicTypeSize.accessibility5, mobile: .accessibility1)
   static let pausedText = 0.85
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
+  /// The speaker at the picture's top right: as large as the other round buttons over the picture, Show Map's.
+  public static let soundButton = ZoomHintLook.button
+  /// How far its press reaches each way, however small it draws: a touch's least target on iOS, the button on the Mac.
+  static let soundReach = Platform.pick(mac: soundButton, mobile: ZoomHintLook.reach)
+  /// Its inset from the picture's top and trailing edges.
+  public static let soundInset = Spacing.s
+  /// How far down the speaker reaches from the picture's top.
+  public static let soundFoot = soundInset + soundButton
+  /// The largest text size the speaker's symbol takes, as the bar's take no larger: past it the symbol outgrows its
+  /// round chip, which keeps its size. A long press shows it large instead.
+  static let soundLargestText = DynamicTypeSize.xxxLarge
+  /// The speaker's symbol while the other Mac's sound can't be had.
+  static let soundDimmed = 0.5
 }

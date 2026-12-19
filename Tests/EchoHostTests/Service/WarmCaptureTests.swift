@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import Foundation
@@ -7,8 +6,8 @@ import Testing
 @testable import EchoHost
 
 struct WarmCaptureTests {
-  private let viewer = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let other = KeyHash(bytes: Data(SHA256.hash(data: Data("other".utf8))))
+  private let viewer = KeyHash.sample("viewer")
+  private let other = KeyHash.sample("other")
 
   @Test("a kept picture goes once to its viewer's next session, and is given back to stop for anyone else")
   func taken() async {

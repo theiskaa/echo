@@ -5,13 +5,34 @@ struct ListCopies: Sendable {
   let file: ListFile?
   let seal: Seal
 
-  /// The newest serial saved and the list Echo goes by. The serial is read before either copy, as a save records it
-  /// after both, so no copy is taken for older than it is.
+  /// The newest serial saved and what Echo goes by, chosen as ``ListChoice`` chooses: only while `repairing`, as only a
+  /// copy of Echo holding the lock may write, a list newer than the serial raises it to its own, and a list a copy is
+  /// behind on is saved again in both.
   ///
-  /// - Parameter recording: Whether a list newer than the serial raises it to its own, as only a copy of Echo holding
-  ///   the lock may write.
-  /// - Returns: The serial, nil when it can't be read now, and the choice.
-  func choose(recording: Bool) -> (latest: UInt64?, choice: ListChoice) {
+  /// - Parameters:
+  ///   - repairing: Whether this read may write.
+  ///   - found: Told the list chosen before a copy behind is saved again, so what goes by it, asked without waiting,
+  ///     goes by it while the save runs too.
+  /// - Returns: The serial, nil when it can't be read now, and what Echo goes by: a list at the serial it was saved
+  ///   again under, else at the one it was read under.
+  func read(
+    repairing: Bool,
+    found: (PairedMacs) -> Void = { _ in }
+  ) -> (latest: UInt64?, start: ListChoice.Start) {
+    let (latest, choice) = choose(recording: repairing)
+    guard case .list(let macs, let read) = choice.start else {
+      return (latest, choice.start)
+    }
+    found(macs)
+    guard repairing, choice.behind else {
+      return (latest, choice.start)
+    }
+    return (latest, .list(macs, serial: repair(macs, readAt: read) ?? read))
+  }
+
+  // The newest serial saved and the list Echo goes by. The serial is read before either copy, as a save records it
+  // after both, so no copy is taken for older than it is.
+  private func choose(recording: Bool) -> (latest: UInt64?, choice: ListChoice) {
     guard let latest = seal.latest else {
       return (nil, .unanswered)
     }
@@ -44,7 +65,7 @@ struct ListCopies: Sendable {
   ///   - macs: The list.
   ///   - read: Its serial.
   /// - Returns: The serial it was saved under; nil when it wasn't.
-  func repair(_ macs: PairedMacs, readAt read: UInt64) -> UInt64? {
+  private func repair(_ macs: PairedMacs, readAt read: UInt64) -> UInt64? {
     guard seal.latest == read else {
       return nil
     }

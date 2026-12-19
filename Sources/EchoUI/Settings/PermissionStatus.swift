@@ -12,11 +12,11 @@ struct PermissionStatus: View {
     Group {
       switch row.status {
       case .on(let on):
-        OnStatus(text: on)
+        OnStatus(text: on, ticked: look.ticksOn)
           .transition(MarkEntrance.landing(still: reduceMotion))
       case .allow(let allow):
         Button(allow) { send(.allow(row.id)) }
-          .buttonStyle(allowStyle)
+          .formButton(look.allow)
           .transition(.opacity)
       case .reopening(let reopening):
         HStack(spacing: Spacing.s) {
@@ -30,9 +30,9 @@ struct PermissionStatus: View {
       case .reopen(let reopen, let allow):
         HStack(spacing: Spacing.s) {
           Button(allow) { send(.allow(row.id)) }
-            .buttonStyle(allowStyle)
+            .formButton(look.allow)
           Button(reopen) { send(.reopen) }
-            .buttonStyle(reopenStyle)
+            .formButton(look.reopen)
         }
         .transition(.opacity)
       }
@@ -40,18 +40,10 @@ struct PermissionStatus: View {
     // The status changes as macOS reports it, in one soft step.
     .animation(Motion.strong(Motion.crossFade), value: row.status)
   }
-
-  private var allowStyle: CapsuleButtonStyle {
-    .capsule(look.allow, .small)
-  }
-
-  private var reopenStyle: CapsuleButtonStyle {
-    .capsule(look.reopen, .small)
-  }
 }
 
 #if DEBUG
-  #Preview("Each status, on the window and on the card") {
+  #Preview("Each status, on the window and in the Mac's Settings") {
     HStack(spacing: Spacing.xxl) {
       ForEach([FormLook.window, .card], id: \.self) { look in
         VStack(alignment: .trailing, spacing: Spacing.m) {

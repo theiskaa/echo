@@ -7,7 +7,10 @@ import Security
 /// guards using the key but not deleting it or adding another under its name.
 enum KeychainPlace: Equatable, Sendable {
   case dataProtection
-  case login
+  // iOS reads every query as the data protection keychain, so a login place there would reach the real items.
+  #if os(macOS)
+    case login
+  #endif
 
   /// The data protection keychain when this app is signed with a keychain access group, else the login keychain.
   static let available = probe()
@@ -16,7 +19,9 @@ enum KeychainPlace: Equatable, Sendable {
   var query: [CFString: Any] {
     switch self {
     case .dataProtection: [kSecUseDataProtectionKeychain: true]
-    case .login: [kSecUseDataProtectionKeychain: false]
+    #if os(macOS)
+      case .login: [kSecUseDataProtectionKeychain: false]
+    #endif
     }
   }
 
@@ -29,11 +34,16 @@ enum KeychainPlace: Equatable, Sendable {
   // Read from Echo's own signature: an app without the access group can't add to the data protection keychain, but a
   // query there finds nothing rather than saying so, so asking the keychain can't tell.
   private static func probe() -> KeychainPlace {
-    guard let task = SecTaskCreateFromSelf(nil),
-      SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) != nil
-    else {
-      return .login
-    }
-    return .dataProtection
+    #if os(macOS)
+      guard let task = SecTaskCreateFromSelf(nil),
+        SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) != nil
+      else {
+        return .login
+      }
+      return .dataProtection
+    #else
+      // Every iOS app is provisioned, and the iOS keychain is the data protection one.
+      return .dataProtection
+    #endif
   }
 }

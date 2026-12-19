@@ -1,7 +1,7 @@
 import AppKit
 
 /// Tells when this Mac's displays change: one is plugged in or out, or its resolution changes.
-final class DisplayWatch: Sendable {
+struct DisplayWatch: Sendable {
   /// One element per change.
   let changes: AsyncStream<Void>
   private let watching: Task<Void, Never>

@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 public enum PromiseType {
   /// The type's identifier.
   ///
-  /// - Parameter item: The item.
   /// - Returns: A type that conforms to data or to a directory.
   public static func identifier(for item: DragItem) -> String {
     guard item.kind == .file else {

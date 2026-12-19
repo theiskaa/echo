@@ -293,9 +293,53 @@ public struct SidePace: Sendable {
   }
 
   private mutating func adjust(at: UInt64) {
+    guard let step = close(at: at) else {
+      return
+    }
+    if let dipping {
+      guard at >= dipping.until else {
+        return
+      }
+      bytesPerSecond = dipping.rate
+      self.dipping = nil
+      sendingSince = at
+      return
+    }
+    // Between transfers the rate stays where the last one left it.
+    guard step.carried > 0, let queue else {
+      sendingSince = nil
+      pastSince = nil
+      beforeQueue = nil
+      return
+    }
+    let since = sendingSince ?? at
+    sendingSince = since
+    // A step nothing left in is waiting for credit, which the next step that sends cuts from, or is past the
+    // transfer's end: cutting on the queue a transfer left behind took the rate to a fifth or less after 8 of 16
+    // transfers on the modelled Wi-Fi, and the next transfer started there.
+    guard step.sent > 0 else {
+      return
+    }
+    let target = target
+    pastSince = queue > target ? pastSince ?? at : nil
+    beforeQueue = queue > target ? beforeQueue ?? bytesPerSecond : nil
+    let stuck = pastSince.map { at >= $0 + Self.stuck && at >= since + Self.earliestDip } ?? false
+    if at >= since + Self.dipEvery && queue <= target || stuck {
+      dip(at: at, queue: queue, carried: step.carried)
+      return
+    }
+    // What was carried counts only once the stream has sent for a whole span since it began or a dip ended: the
+    // span before holds the time it sat idle or at the floor, and a cut from it went to the floor.
+    let carried = at >= since + Self.carriedSpan ? step.carried : nil
+    steer(queue: queue, target: target, kept: step.kept, carried: carried)
+  }
+
+  // Closes a step once one has passed: the bytes that left in it, whether they kept to the pace, and the rate carried
+  // over the last span, with the round trip read as the base when nothing has left for a while. Nil within a step.
+  private mutating func close(at: UInt64) -> (sent: Int, kept: Bool, carried: Double)? {
     let last = lastStep ?? at
     guard lastStep == nil || at >= last + Self.step else {
-      return
+      return nil
     }
     let elapsed = Double(at - last) / 1_000_000_000
     let sent = sentSinceStep
@@ -315,51 +359,28 @@ public struct SidePace: Sendable {
       readings.append(recent)
       readings = Array(readings.suffix(Self.idleReadings))
     }
-    if let dipping {
-      guard at >= dipping.until else {
-        return
-      }
-      bytesPerSecond = dipping.rate
-      self.dipping = nil
-      sendingSince = at
-      return
-    }
-    // Between transfers the rate stays where the last one left it.
-    guard carried > 0, let queue else {
-      sendingSince = nil
-      pastSince = nil
-      beforeQueue = nil
-      return
-    }
-    let since = sendingSince ?? at
-    sendingSince = since
-    // A step nothing left in is waiting for credit, which the next step that sends cuts from, or is past the
-    // transfer's end: cutting on the queue a transfer left behind took the rate to a fifth or less after 8 of 16
-    // transfers on the modelled Wi-Fi, and the next transfer started there.
-    guard sent > 0 else {
-      return
-    }
-    let target = target
-    pastSince = queue > target ? pastSince ?? at : nil
-    beforeQueue = queue > target ? beforeQueue ?? bytesPerSecond : nil
-    let stuck = pastSince.map { at >= $0 + Self.stuck && at >= since + Self.earliestDip } ?? false
-    if at >= since + Self.dipEvery && queue <= target || stuck {
-      let draining = UInt64(Double(unread) / carried * 1_000_000_000)
-      let drain = min(max(queue, draining, Self.dip - Self.settled), Self.longestDrain)
-      dipping = (at + drain + Self.settled, bytesPerSecond)
-      reading = (at, at + drain, at + drain + Self.settled, nil, nil, beforeQueue ?? bytesPerSecond)
-      pastSince = nil
-      bytesPerSecond = Self.rates.lowerBound
-      return
-    }
+    return (sent, kept, carried)
+  }
+
+  // Drops to the floor until the queue has drained and the probes after it have come back, to read the base.
+  private mutating func dip(at: UInt64, queue: UInt64, carried: Double) {
+    let draining = UInt64(Double(unread) / carried * 1_000_000_000)
+    let drain = min(max(queue, draining, Self.dip - Self.settled), Self.longestDrain)
+    dipping = (at + drain + Self.settled, bytesPerSecond)
+    reading = (at, at + drain, at + drain + Self.settled, nil, nil, beforeQueue ?? bytesPerSecond)
+    pastSince = nil
+    bytesPerSecond = Self.rates.lowerBound
+  }
+
+  // Cuts the rate when the queue is past its target, from what was carried when that is given and the pace wasn't
+  // kept to, and raises it when the queue is under and the pace was kept to.
+  private mutating func steer(queue: UInt64, target: UInt64, kept: Bool, carried: Double?) {
     let off = (Double(target) - Double(queue)) / Double(target)
     if off < 0 {
       quick = false
       cuts += 1
-      // What was carried counts only once the stream has sent for a whole span since it began or a dip ended: the
-      // span before holds the time it sat idle or at the floor, and a cut from it went to the floor.
-      let whole = at >= since + Self.carriedSpan
-      let from = kept || !whole ? Double(bytesPerSecond) : min(Double(bytesPerSecond), carried)
+      let rate = Double(bytesPerSecond)
+      let from = kept ? rate : min(rate, carried ?? rate)
       bytesPerSecond = Self.bounded(from * max(Self.deepest, 1 + Self.cutGain * off))
     } else if kept {
       quick = quick && queue < target / 2

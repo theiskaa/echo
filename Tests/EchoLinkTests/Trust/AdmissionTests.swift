@@ -1,4 +1,4 @@
-import CryptoKit
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -8,8 +8,8 @@ import Testing
 @testable import EchoLink
 
 struct AdmissionTests {
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  private let viewerKey = KeyHash.sample("viewer")
+  private let hostKey = KeyHash.sample("host")
 
   @Test("paired Macs get in without pairing, each learning the other's name")
   func paired() async throws {
@@ -25,11 +25,12 @@ struct AdmissionTests {
       viewer,
       calling: "work",
       as: "Home",
+      device: .mac,
       knowsMac: true,
       pause: ManualClock.never
     ) { _ in true }
     #expect(hostName == "work")
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
   }
 
   @Test("a Mac that says it is paired with a viewer that doesn't know it isn't trusted without a code")
@@ -43,7 +44,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.forgotten("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -62,7 +70,7 @@ struct AdmissionTests {
         asked.withLock { $0 = request }
         return true
       },
-      remember: { name in saved.withLock { $0 = name } }
+      remember: { viewer in saved.withLock { $0 = viewer.name } }
     )
     async let viewerName = Admission.admit(
       host,
@@ -71,14 +79,49 @@ struct AdmissionTests {
       approval: approval,
       pause: ManualClock.never
     )
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: false,
+      pause: ManualClock.never
+    ) {
       code in
       shown.withLock { $0 = code }
       return true
     }
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(asked.withLock { $0?.code } == shown.withLock { $0 })
     #expect(saved.withLock { $0 } == "Home")
+  }
+
+  @Test(
+    "a viewer let in, paired before or just now, is welcomed again, paired, as the first message after its handshake",
+    .timeLimit(.minutes(1)),
+    arguments: [true, false]
+  )
+  func welcomedAgain(paired: Bool) async throws {
+    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let viewerName = Admission.admit(
+      host,
+      as: "work",
+      paired: paired,
+      approval: .allowing,
+      pause: ManualClock.never
+    )
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: paired,
+      pause: ManualClock.never
+    ) {
+      _ in true
+    }
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
+    #expect(try await viewer.control.receive() == .welcome(Welcome(name: "work", paired: true)))
   }
 
   @Test("until two Macs are paired, neither reads a control message longer than 512 bytes")
@@ -92,10 +135,17 @@ struct AdmissionTests {
       approval: .allowing,
       pause: ManualClock.never
     )
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+    _ = try await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: false,
+      pause: ManualClock.never
+    ) {
       _ in true
     }
-    #expect(try await viewerName == "Home")
+    #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(!reads.all.isEmpty)
     #expect(reads.all.allSatisfy { $0 <= Admission.unpairedLongest })
   }
@@ -111,7 +161,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -130,7 +187,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in false
       }
     }
@@ -150,7 +214,14 @@ struct AdmissionTests {
       pause: ManualClock.never
     )
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -171,7 +242,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in true
       }
     }
@@ -186,7 +264,7 @@ struct AdmissionTests {
         try await Admission.admit(host, as: "work", paired: false, approval: .allowing, pause: ManualClock.never)
       }
     }()
-    try await viewer.control.send(.hello(Hello(name: "Home")))
+    try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
     _ = try await viewer.control.receive()
     try await viewer.control.send(.pairCommit(PairCommit(commitment: PairingCode.commitment(to: .random()))))
     _ = try await viewer.control.receive()
@@ -204,7 +282,14 @@ struct AdmissionTests {
       }
     }()
     await #expect(throws: LinkError.closed) {
-      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
         _ in
         close()
         return true
@@ -213,9 +298,192 @@ struct AdmissionTests {
     await hostSide
   }
 
+  @Test("once the Mac there said yes, the code's question ends with the link rather than waiting on the person here")
+  func yesThereThenLinkEnds() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let withdrawn = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: ManualClock.never
+      ) {
+        _ in
+        let answer = await Self.untilCancelled()
+        withdrawn.withLock { $0 = true }
+        return answer
+      }
+    }
+    try await host.pairByHand()
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    close()
+    let outcome = await entered
+    #expect(throws: LinkError.closed) { try outcome.get() }
+    #expect(withdrawn.withLock { $0 })
+  }
+
+  @Test(
+    "once the Mac there said yes, the person here has the code's own window to answer, and no more",
+    .timeLimit(.minutes(1))
+  )
+  func yesThereThenNoAnswerHere() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let clock = ManualClock()
+    let done = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      defer { done.withLock { $0 = true } }
+      return try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: false,
+        pause: { try await clock.sleep(for: $0) }
+      ) { _ in await Self.untilCancelled() }
+    }
+    try await host.pairByHand()
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually {
+      clock.advance(by: Admission.decisionWindow + Admission.answerLimit)
+      return done.withLock { $0 }
+    }
+    let outcome = await entered
+    #expect(throws: LinkError.declined("Studio")) { try outcome.get() }
+  }
+
+  @Test(
+    "a hello that never leaves ends the try to a paired Mac as out of reach once the answer's limit passes",
+    .timeLimit(.minutes(1))
+  )
+  func helloNeverLeaves() async {
+    let other = Link.memoryPair(viewer: viewerKey, host: hostKey).viewer
+    let stuck = LaneStream<ControlMessage>(
+      send: { _ in await Self.untilCancelledSend() },
+      receive: { _ async throws(LinkError) in throw .closed }
+    )
+    let viewer = Link(
+      local: viewerKey,
+      peer: hostKey,
+      control: stuck,
+      input: other.input,
+      video: other.video,
+      ending: Ending(),
+      kept: EndedConnections.kept
+    )
+    let clock = ManualClock()
+    let done = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      defer { done.withLock { $0 = true } }
+      return try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        device: .mac,
+        knowsMac: true,
+        pause: { try await clock.sleep(for: $0) }
+      ) { _ in true }
+    }
+    await eventually {
+      clock.advance(by: Admission.answerLimit)
+      return done.withLock { $0 }
+    }
+    let outcome = await entered
+    #expect(throws: LinkError.unreachable("work")) { try outcome.get() }
+  }
+
+  @Test("a paired Mac that ends the link before its welcome is out of reach; one not paired here was turned away")
+  func endsBeforeWelcome() async throws {
+    for (knowsMac, error) in [(true, LinkError.unreachable("work")), (false, .refused("work"))] {
+      let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      async let entered = Result { () async throws(LinkError) -> String in
+        try await Admission.enter(
+          viewer,
+          calling: "work",
+          as: "Home",
+          device: .mac,
+          knowsMac: knowsMac,
+          pause: ManualClock.never
+        ) { _ in true }
+      }
+      try #require(await host.saysHello())
+      close()
+      let outcome = await entered
+      #expect(throws: error) { try outcome.get() }
+    }
+  }
+
+  @Test(
+    "a value that never leaves ends the shared Mac's exchange once the answer's limit passes",
+    .timeLimit(.minutes(1))
+  )
+  func valueNeverLeaves() async throws {
+    let other = Link.memoryPair(viewer: viewerKey, host: hostKey).host
+    let hello = ControlMessage.hello(Hello(name: "Home", device: .mac))
+      .encoded()
+    let commit = ControlMessage.pairCommit(PairCommit(commitment: PairingCode.commitment(to: .random())))
+      .encoded()
+    let value = ControlMessage.pairValue(PairValue(value: .random()))
+      .encoded()
+    let read = Mutex([hello, commit])
+    let control = LaneStream<ControlMessage>(
+      send: { message async throws(LinkError) in
+        guard message[4] != value[4] else {
+          await Self.untilCancelledSend()
+          return
+        }
+      },
+      receive: { _ async throws(LinkError) in
+        guard let next = read.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else {
+          throw .closed
+        }
+        return (next[4], next.dropFirst(Framing.headerSize))
+      }
+    )
+    let host = Link(
+      local: hostKey,
+      peer: viewerKey,
+      control: control,
+      input: other.input,
+      video: other.video,
+      ending: Ending(),
+      kept: EndedConnections.kept
+    )
+    let clock = ManualClock()
+    let ended = Mutex(false)
+    let approval = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
+    async let admitted = Result { () async throws(LinkError) -> Hello in
+      defer { ended.withLock { $0 = true } }
+      return try await Admission.admit(
+        host,
+        as: "work",
+        paired: false,
+        approval: approval,
+        pause: { try await clock.sleep(for: $0) }
+      )
+    }
+    await eventually { clock.sleeping > 0 && read.withLock { $0.isEmpty } }
+    #expect(!ended.withLock { $0 })
+    await eventually {
+      clock.advance(by: Admission.answerLimit)
+      return ended.withLock { $0 }
+    }
+    let outcome = await admitted
+    #expect(throws: LinkError.closed) { try outcome.get() }
+  }
+
+  // A send that never leaves: it returns only as its caller gives up on it.
+  private static func untilCancelledSend() async {
+    let (never, _) = AsyncStream<Void>.makeStream()
+    for await _ in never {}
+  }
+
   @Test("a viewer of another version is welcomed with this version, so it can say which Mac to update")
   func otherVersion() async {
-    var bytes = ControlMessage.hello(Hello(name: "Home"))
+    var bytes = ControlMessage.hello(Hello(name: "Home", device: .mac))
       .encoded()
     bytes[Framing.headerSize + 4] = UInt8(WireVersion.current + 1)
     let hello = bytes
@@ -234,7 +502,8 @@ struct AdmissionTests {
       control: control,
       input: other.input,
       video: other.video,
-      ending: Ending()
+      ending: Ending(),
+      kept: EndedConnections.kept
     )
     await #expect(throws: LinkError.otherVersion(newer: true)) {
       try await Admission.admit(host, as: "work", paired: true, approval: .allowing, pause: ManualClock.never)
@@ -252,7 +521,7 @@ struct AdmissionTests {
   func quietTurnedAway() async {
     let (_, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let clock = ManualClock()
-    async let admitted = Result { () async throws(LinkError) -> String in
+    async let admitted = Result { () async throws(LinkError) -> Hello in
       try await Admission.admit(
         host,
         as: "work",
@@ -293,7 +562,14 @@ struct AdmissionTests {
       approval: approval,
       pause: ManualClock.never
     )
-    _ = try? await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: paired, pause: ManualClock.never) {
+    _ = try? await Admission.enter(
+      viewer,
+      calling: "work",
+      as: "Home",
+      device: .mac,
+      knowsMac: paired,
+      pause: ManualClock.never
+    ) {
       _ in true
     }
     _ = await hostSide
@@ -302,8 +578,8 @@ struct AdmissionTests {
 
   @Test("a Mac that gives no name, or only spaces, is called A Mac, as nothing would show")
   func unnamed() {
-    #expect(Admission.named("") == Admission.unnamed)
-    #expect(Admission.named("   ") == Admission.unnamed)
+    #expect(Admission.named("") == "A Mac")
+    #expect(Admission.named("   ") == "A Mac")
     #expect(Admission.named("work") == "work")
   }
 }
