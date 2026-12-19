@@ -96,13 +96,14 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "an iPhone's Actions before the arrows leaves the middle whole keys, none under a cell, down to an SE's 359 points",
+    "an iPhone's Actions alone on the left leaves the middle whole keys, none under a cell, down to an SE's 359 points",
     arguments: [(359, 4), (386, 5)]
   )
   func iPhoneActions(width: Int, whole: Int) {
     let phone = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPhone)
     let row = KeyRowFit.layout(width: CGFloat(width), key: KeyRowLayout.key, cards: phone)
-    #expect(row.right == [.palette, .arrows, .keyboard])
+    #expect(row.left == [.palette])
+    #expect(row.right == [.arrows, .keyboard])
     #expect(row.scrolls)
     #expect(row.whole == whole)
     #expect(row.cell >= KeyRowLayout.cell)

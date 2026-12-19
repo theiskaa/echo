@@ -759,17 +759,15 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "an iPhone's Actions key, before the arrows, opens the palette, its field taking keys, holding input, not the row",
+    "an iPhone's Actions key, alone on the left, opens the palette, its field taking keys, holding input, not the row",
     .enabled(if: Frame.pictureDecodes)
   )
   func actionsKeyOpensPalette() async throws {
     let (controller, close) = try await controlling(kind: .iPhone)
     defer { close() }
     let input = try #require(controller.stage?.pane.input)
-    let right = try #require(controller.state.keys?.right)
-    let arrows = try #require(right.firstIndex(of: .arrows))
-    #expect(arrows > right.startIndex)
-    #expect(right[arrows - 1] == .palette)
+    #expect(controller.state.keys?.left == [.palette])
+    #expect(controller.state.keys?.right.contains(.palette) == false)
     #expect(controller.state.keys?.cap(for: .palette)?.name == "Actions")
     controller.send(.keys(.press(.palette)))
     #expect(controller.state.palette == nil)

@@ -34,9 +34,9 @@ struct TypingRowLayoutTests {
     let side = KeyRowSide(row.right)
     // The middle card takes room for its longer page, the person's keys or the shortcut keys, and More at its end.
     let middle = max(row.middle.count, row.shortcuts.count) + side.fixed.count
-    let cards = [row.left.count, middle, side.tools.count]
-      .filter { $0 > .zero }
-      .map { KeyRowFit.card($0, cell: layout.cell) }
+    let cards = [(row.left.count, layout.leftCell), (middle, layout.cell), (side.tools.count, layout.toolCell)]
+      .filter { $0.0 > .zero }
+      .map { KeyRowFit.card($0.0, cell: $0.1) }
     let span = cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
     // Both centred in the row's width, so equal widths are equal edges.
     #expect(across == (layout.scrolls ? width : span))

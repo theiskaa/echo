@@ -41,6 +41,11 @@ public enum Motion {
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
   /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
   static let knobFollow = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.86)
+  /// The arrows' dial coming up as a finger lands on the arrows: grown out of the key on a short spring with a little
+  /// give, so it never snaps into place. It goes at once as the finger lifts.
+  static let dialIn = Animation.spring(duration: 0.22, bounce: 0.18)
+  /// How large the dial starts as it grows out of the key, of its size.
+  static let dialFrom = 0.6
   /// The knob going back to the middle as the finger lifts: a spring with a little give, as a real stick's.
   static let knobReturn = Animation.spring(duration: 0.3, bounce: 0.3)
   /// The control ring going out; it comes in at once with the control it shows on a Mac, and on a spring on iOS

@@ -2,10 +2,10 @@ import SwiftUI
 
 /// How the keys row stands at a width, the width deciding, never the device: three cards a gap apart, the left key's,
 /// the keys' with More fixed at its end, and the tools', the arrows and the on-screen keyboard's key (``KeyRowSide``),
-/// every key one cell wide, and a tool standing alone a circle as wide as the row is tall; together and centred where
-/// they fit, else across the whole width with the middle scrolling, never squeezed. The middle takes room for the
-/// longer of its two pages, the person's keys and the shortcut keys More swaps in, so a swap moves nothing round it.
-/// Pure.
+/// every key one cell wide, and a key standing alone on either side a circle as wide as the row is tall; together and
+/// centred where they fit, else across the whole width with the middle scrolling, never squeezed. The middle takes room
+/// for the longer of its two pages, the person's keys and the shortcut keys More swaps in, so a swap moves nothing
+/// round it. Pure.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
@@ -33,6 +33,9 @@ enum KeyRowFit {
     var whole = 0
     /// How much of the next key shows, cut at the middle's edge, of its width.
     var cut: CGFloat = 0
+    /// How much wider a tool's cell is than a key's (``KeyRowLayout/toolExtra``): none for a lone tool, a circle, at
+    /// the largest keys, or where the extra would make a row that fits whole scroll.
+    var toolExtra: CGFloat = 0
 
     /// The layout as the row tells it: every key showing, or the middle scrolling in three cards or two.
     var mode: KeyRowMode {
@@ -111,17 +114,34 @@ enum KeyRowFit {
       guard !scrolls else {
         return width
       }
-      let cards = [(left.count, cell), (middleCells, cell), (right.count, toolCell)]
+      let cards = [(left.count, leftCell), (middleCells, cell), (right.count, toolCell)]
         .filter { $0.0 > .zero }
         .map { KeyRowFit.card($0.0, cell: $0.1) }
       let gaps = CGFloat(max(cards.count - 1, .zero)) * KeyRowLayout.cardGap
       return cards.reduce(gaps, +)
     }
 
-    /// A tool's cell across: a cell, as every key's, or, for a tool standing alone, as wide as a key is tall, so its
-    /// card is a circle as tall as the row.
+    /// A left key's cell across: a cell, as every key's, or, for a key standing alone there, as Actions does on an
+    /// iPhone, as wide as a key is tall, so its card is a circle as tall as the row.
+    var leftCell: CGFloat {
+      leftLone ? key : cell
+    }
+
+    /// A tool's cell across: a little wider than a key's (``KeyRowLayout/toolExtra``), or, for a tool standing alone,
+    /// as wide as a key is tall, so its card is a circle as tall as the row.
     var toolCell: CGFloat {
-      lone ? key : cell
+      lone ? key : cell + toolExtra
+    }
+
+    // What the tools' card takes across beyond the cells it shares the room in: a lone tool's whole circle, or each
+    // tool's extra width.
+    fileprivate var toolsBeyond: CGFloat {
+      lone ? key : CGFloat(right.count) * toolExtra
+    }
+
+    // Whether the left card holds one key alone, a circle that takes no share of the room.
+    fileprivate var leftLone: Bool {
+      left.count == 1
     }
 
     // Whether the tools' card holds one tool alone, a circle that takes no share of the room.
@@ -131,7 +151,7 @@ enum KeyRowFit {
 
     // How many cells the row takes across, the middle at its longer page, those that share the room left over.
     fileprivate var cells: Int {
-      left.count + middleCells + (lone ? .zero : right.count)
+      (leftLone ? .zero : left.count) + middleCells + (lone ? .zero : right.count)
     }
   }
 
@@ -204,6 +224,15 @@ enum KeyRowFit {
     var row = Layout(left: left, middle: middle, right: side.tools, key: key(scaled), cell: cell(scaled))
     row.shortcuts = shortcuts
     row.fixed = side.fixed
+    if row.key < KeyRowLayout.keyMost, row.right.count > 1 {
+      row.toolExtra = row.key * KeyRowLayout.toolExtra / KeyRowLayout.key
+    }
+    // The tools grow only where every key still shows: where they would make the row scroll, they keep a key's cell.
+    var snug = row
+    snug.toolExtra = .zero
+    if row.span(in: .infinity) > width, snug.span(in: .infinity) <= width {
+      row = snug
+    }
     let needed = row.span(in: .infinity)
     if needed <= width {
       return spread(row, spare: width - needed)
@@ -260,8 +289,8 @@ enum KeyRowFit {
       .filter { !$0.isEmpty }
     let framing =
       sides.map { card($0.count, cell: .zero) + KeyRowLayout.cardGap }
-      .reduce(KeyRowLayout.padding * 2 + (row.lone ? row.key : .zero), +)
-    let still = [row.left.count, row.lone ? .zero : row.right.count]
+      .reduce(KeyRowLayout.padding * 2 + row.toolsBeyond + (row.leftLone ? row.key : .zero), +)
+    let still = [row.leftLone ? .zero : row.left.count, row.lone ? .zero : row.right.count]
       .reduce(row.fixed.count, +)
     let shown = max(width - framing - CGFloat(still) * row.cell, .zero) / row.cell
     row.scrolls = true

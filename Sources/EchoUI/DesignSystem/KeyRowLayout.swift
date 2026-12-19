@@ -10,6 +10,9 @@ public enum KeyRowLayout {
   /// iPhone narrower than that. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
   /// own, round its ``highlight``.
   static let cell: CGFloat = 36
+  /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
+  /// row's most pressed, so their card stands a little apart from the keys beside it.
+  static let toolExtra: CGFloat = 4
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
   /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's.
   static let highlight: CGFloat = 30
@@ -38,15 +41,15 @@ public enum KeyRowLayout {
   static let lockBarGap: CGFloat = 2
   /// A face's size on a key at the default text size, symbol or word, as its text style grows it: one size and one
   /// weight for every key but the arrows.
-  static let glyphSize: CGFloat = 17
+  static let glyphSize: CGFloat = 22
   /// The box every symbol stands centred in, so their optical middles line up whatever their shapes.
-  static let glyphBox: CGFloat = 22
+  static let glyphBox: CGFloat = 28
   /// The arrows' face, a step over the other keys' as its text style grows it: a ring with small arrowheads inside
   /// is mostly empty, so at their size it reads smaller than the keyboard beside it; at this it is as wide as the
   /// keyboard and still in its box.
-  static let arrowsSize: CGFloat = 20
+  static let arrowsSize: CGFloat = 28
   /// A word's size on a key at the default text size, on the symbols' middle line.
-  static let wordSize: CGFloat = 15
+  static let wordSize: CGFloat = 19
   /// The dot on More while the shortcut keys stand in the middle and a modifier of the person's keys out of sight is
   /// held or locked.
   static let moreDot: CGFloat = 6

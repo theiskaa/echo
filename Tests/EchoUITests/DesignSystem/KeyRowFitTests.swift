@@ -64,12 +64,26 @@ struct KeyRowFitTests {
     #expect(abs(sum(layout(needed)) - needed) < 0.001)
   }
 
+  @Test("where the tools' extra width alone would make the row scroll, they keep a key's cell and every key shows")
+  func toolsKeepAKeysCell() {
+    let roomy = layout(1000, keyboard: true)
+    #expect(roomy.toolExtra > .zero)
+    let needed = sum(roomy)
+    let snug = needed - CGFloat(roomy.right.count) * roomy.toolExtra
+    for width in stride(from: snug, to: needed, by: 1) {
+      let row = layout(width, keyboard: true)
+      #expect(!row.scrolls)
+      #expect(row.toolCell == row.cell)
+    }
+  }
+
   @Test(
     "at every narrower width the middle scrolls, never squeezed, the next key mostly in view, the cards one gap apart"
   )
   func neverSqueezed() {
     for keyboard in [false, true] {
-      let needed = sum(layout(1000, keyboard: keyboard))
+      let roomy = layout(1000, keyboard: keyboard)
+      let needed = sum(roomy) - CGFloat(roomy.right.count) * roomy.toolExtra
       for width in stride(from: CGFloat(280), to: needed, by: 1) {
         let row = layout(width, keyboard: keyboard)
         #expect(row.scrolls)
@@ -80,13 +94,13 @@ struct KeyRowFitTests {
     }
   }
 
-  @Test("More stands at the keys' card's end, and the arrows and the Keyboard key share the right card")
+  @Test("More stands at the keys' card's end, and the arrows and the Keyboard key share the right card, a little wider")
   func rightSidePlaced() {
     for width: CGFloat in [377, 1000] {
       let row = layout(width, keyboard: true)
       #expect(row.fixed == [.more])
       #expect(row.right == [.arrows, .keyboard])
-      #expect(row.toolCell == row.cell)
+      #expect(row.toolCell == row.cell + row.toolExtra)
       #expect(row.middleCells == row.slots + 1)
     }
   }

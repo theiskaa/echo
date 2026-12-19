@@ -29,8 +29,17 @@ struct KeyRowPopupLayer: ViewModifier {
       let above = room.frame(in: KeyRowLayout.room).minY + key.minY
       let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
       pinned(alignment: place.alignment, at: place.point) {
-        ArrowDial(lit: lit, knob: knob, side: place.side)
+        ArrowDial(lit: lit, knob: knob, side: place.side, from: Self.nearest(place.alignment))
       }
+    }
+  }
+
+  // The point of a popup standing with its `alignment` at the key that is nearest the key.
+  private static func nearest(_ alignment: Alignment) -> UnitPoint {
+    switch alignment {
+    case .bottomLeading: .bottomLeading
+    case .bottomTrailing: .bottomTrailing
+    default: .bottom
     }
   }
 

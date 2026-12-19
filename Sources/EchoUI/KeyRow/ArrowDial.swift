@@ -10,11 +10,23 @@ struct ArrowDial: View {
   var knob: CGSize?
   /// Its width and height.
   let side: CGFloat
+  /// The point of the dial nearest the key, which it grows out of as it comes up.
+  var from: UnitPoint = .bottom
+  // Whether it has come up: it grows in as it appears, and only fades in with Reduce Motion on.
+  @State private var shown = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     ArrowJoystick(lit: lit, look: .dial, knob: knob)
       .frame(width: side, height: side)
-      .glassCard(radius: side / 2)
+      .glassCardApart(radius: side / 2)
+      .scaleEffect(shown || reduceMotion ? 1 : Motion.dialFrom, anchor: from)
+      .opacity(shown ? 1 : 0)
+      .onAppear {
+        withAnimation(Motion.dialIn) {
+          shown = true
+        }
+      }
   }
 }
 

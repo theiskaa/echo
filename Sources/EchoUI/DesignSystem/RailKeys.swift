@@ -4,9 +4,8 @@
 /// lines above it scroll, More and, beside it, Actions on the person's page where the row holds it and All Keys while
 /// the shortcut keys show, so a swap never moves More and All Keys never scrolls away; and under it the tools' card,
 /// the keyboard's key on the screen's edge side and the arrows toward the picture, a circle where one stands alone, as
-/// the row places them (``KeyRowSide``). The tools' card's two cells hold the keyboard's key and the arrows, so no cell
-/// is free before the arrows for Actions, which the row stands there: on the rail it takes the free cell beside More,
-/// over the arrows where the rail stands on the left, and costs the keys no line. Pure.
+/// the row places them (``KeyRowSide``). Actions, which the row stands alone on its left, takes the free cell beside
+/// More on the rail, over the arrows where the rail stands on the left, and costs the keys no line. Pure.
 enum RailKeys {
   /// The rail's cards.
   struct Cards: Equatable {
@@ -37,7 +36,8 @@ enum RailKeys {
   ) -> Cards {
     let side = KeyRowSide(right)
     let more = !side.fixed.isEmpty
-    let pinsActions = more && side.tools.contains(.palette)
+    let pinsActions = more && (left.first == .palette || side.tools.contains(.palette))
+    let left = pinsActions ? left.filter { $0 != .palette } : left
     let tools = pinsActions ? side.tools.filter { $0 != .palette } : side.tools
     let pinsAllKeys = more && shortcuts.last == .allKeys
     let favorites = pinsAllKeys ? Array(shortcuts.dropLast()) : shortcuts

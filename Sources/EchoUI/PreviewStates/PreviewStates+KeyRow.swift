@@ -197,15 +197,15 @@
       ]
       return KeyRowState(
         caps: first + functions + more + favorites,
-        left: [],
+        left: actions,
         middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
-        right: [.more] + actions + [.arrows, .keyboard],
+        right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),
         swapped: swapped
       )
     }
 
-    // Actions before the arrows, on the device whose row holds it.
+    // Actions alone on the left, on the device whose row holds it.
     private static var actions: [KeyRowKey] {
       SampleDevice.current.actionsKey ? [.palette] : []
     }
