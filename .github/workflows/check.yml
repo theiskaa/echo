@@ -51,16 +51,17 @@ jobs:
           while kill -0 "$tp" 2> /dev/null; do
             sleep 10
             for p in $(pgrep -f swiftpm-testing-helper || true); do
-              age=$(ps -o etimes= -p "$p" | tr -d ' ')
               case " $seen " in *" $p "*) continue ;; esac
-              [ "${age:-0}" -ge 40 ] || continue
+              [ -f "$RUNNER_TEMP/first-$p" ] || echo "$SECONDS" > "$RUNNER_TEMP/first-$p"
+              age=$((SECONDS - $(cat "$RUNNER_TEMP/first-$p")))
+              [ "$age" -ge 40 ] || continue
               seen="$seen $p"
               echo "== slow bundle $p: $(ps -o command= -p "$p" | grep -oE '[A-Za-z]+Tests' | head -1), $age s"
               sample "$p" 3 -file "$RUNNER_TEMP/s-$p.txt" > /dev/null 2>&1 || echo "sample failed"
               grep -E "Thread_|Echo[A-Za-z]+|\.swift:[0-9]+|semaphore|mutex|_wait|Metal|MTL|VTDecompression|CA::|nextDrawable|IOSurface|SecItem|nw_" "$RUNNER_TEMP/s-$p.txt" | cut -c1-220 | head -300 || true
             done
           done
-          wait "$tp"; code=$?
+          code=0; wait "$tp" || code=$?
           grep -E "Test run with|Time limit" "$RUNNER_TEMP/t.log" | cut -c1-220
           exit $code
       - name: release build
