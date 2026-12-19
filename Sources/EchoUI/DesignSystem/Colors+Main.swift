@@ -1,0 +1,72 @@
+import SwiftUI
+
+extension Colors {
+  /// The window's own ground, which the sidebar stands on.
+  static let groundRecessed = adaptive(light: PlatformColor(hex: 0xF2F2F4), dark: PlatformColor(hex: 0x18181A))
+  /// The card.
+  static let card = adaptive(light: .white, dark: PlatformColor(hex: 0x1F1F22))
+  /// A page's ground: the card on the Mac, and on iOS the window's own ground, which a page stands on with no card.
+  static let page = Platform.pick(mac: card, mobile: groundRecessed)
+  #if os(iOS)
+    /// The ground of a page of lists on iOS, the home, a Mac's page, Add a Mac and Settings: the system's grouped
+    /// background. A visit keeps ``page``.
+    static let listGround = Color(uiColor: .systemGroupedBackground)
+    /// A group of rows or a card on ``listGround``: the system's second grouped level.
+    static let listCard = Color(uiColor: .secondarySystemGroupedBackground)
+  #else
+    /// The ground of a page of lists: on the Mac, a page's own.
+    static let listGround = page
+    /// A group of rows or a card on ``listGround``: on the Mac, the card.
+    static let listCard = card
+  #endif
+  /// Under a pairing code in a message: a soft fill on the Mac's card, and on iOS the card's own face, a tile on the
+  /// page's ground.
+  static let codeBox = Platform.pick(mac: fillSoft, mobile: card)
+  /// The card's edge.
+  static let cardStroke = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.07))
+  /// The card while another Mac's picture is on it, in either appearance.
+  static let cardOnStage = Color(hex: 0x18191D)
+  /// The card's edge while a picture is on it.
+  static let cardStrokeOnStage = Color.white.opacity(0.07)
+  /// The header's words on the dark card, as words on the picture.
+  static let inkOnStage = overlayText
+  /// The header's state on the dark card.
+  static let inkSecondaryOnStage = inkOnStage.opacity(0.55)
+  /// A sidebar row's selection.
+  static let selection = adaptive(light: .white, dark: .white.withAlphaComponent(0.12))
+  /// The selection's fine rim.
+  static let selectionStroke = adaptive(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.06))
+  /// The selection's shadow, in light only.
+  static let selectionShadow = adaptive(light: .black.withAlphaComponent(0.1), dark: .clear)
+  /// A sidebar row under the pointer.
+  static let rowHover = adaptive(light: .black.withAlphaComponent(0.035), dark: .white.withAlphaComponent(0.035))
+  /// A sidebar row or a round button while pressed.
+  static let controlPressed = adaptive(light: .black.withAlphaComponent(0.11), dark: .white.withAlphaComponent(0.16))
+  /// A round glyph button under the pointer.
+  static let glyphHover = adaptive(light: .black.withAlphaComponent(0.05), dark: .white.withAlphaComponent(0.08))
+  /// A round button while pressed, on the dark card.
+  static let controlPressedOnStage = Color.white.opacity(0.16)
+  /// A round glyph button under the pointer, on the dark card.
+  static let glyphHoverOnStage = Color.white.opacity(0.1)
+  /// The sidebar toggle's ring.
+  static let toggleStroke = adaptive(light: .black.withAlphaComponent(0.1), dark: .white.withAlphaComponent(0.12))
+  /// The sidebar toggle's ring on the dark card.
+  static let toggleStrokeOnStage = Color.white.opacity(0.16)
+  /// A glyph's ink: the toggle's and the gear's.
+  static let glyph = adaptive(light: PlatformColor(hex: 0x5A5A5F), dark: PlatformColor(hex: 0xAEAEB2))
+  /// The toggle's ink on the dark card.
+  static let glyphOnStage = Color.white.opacity(0.82)
+  /// The shadow of the sidebar shown over the card.
+  static let raisedShadow = adaptive(light: .black.withAlphaComponent(0.16), dark: .black.withAlphaComponent(0.5))
+  /// The shadow under a picture that is a card on the page's ground, in either appearance.
+  static let cardShadow = Color.black.opacity(0.13)
+  /// Over the card's stage while the switch prompt asks.
+  static let scrim = Color.black.opacity(0.3)
+  /// The note under the button on a Mac's page: quiet on the Mac, and on iOS as strong as the line under the name, so
+  /// where the button is off, the note that says how to turn it on reads on the page's grey ground.
+  static let pageNote = Platform.pick(mac: HierarchicalShapeStyle.tertiary, mobile: .secondary)
+  /// A device drawn large on a Mac's page.
+  static let device = Color(hex: 0x8E8E93)
+  /// The dashed ring round "Pair…"'s glyph.
+  static let pairRing = Color(platform: .tertiaryLabelColor)
+}

@@ -1,0 +1,59 @@
+#if os(iOS)
+  import CoreHaptics
+  import EchoViewer
+  import GameController
+  import Network
+  import UIKit
+
+  extension MobileSeams {
+    /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
+    /// the device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics,
+    /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, the hardware keyboards
+    /// GameController sees come and go, the device's camera, the version and build the app read, the path's
+    /// interfaces as Network first gives them, where a tunnel shows as one of type `other`, and the device's speaker.
+    ///
+    /// - Parameters:
+    ///   - speakers: The audio session the app's speakers share, made once for the app's life.
+    ///   - time: The time iOS gives the app in the background, which the system holds and the clipboard reads, made
+    ///     once for the app's life.
+    ///   - battery: The device's battery monitoring, which the signals hold, made once for the app's life.
+    ///   - version: The app's version and build, as its configuration read them.
+    /// - Returns: The seams.
+    static func live(
+      speakers: SpeakerSession,
+      time: BackgroundTime,
+      battery: BatteryWatch,
+      version: (number: String, build: String)
+    ) -> MobileSeams {
+      MobileSeams(
+        system: .live(time: time),
+        pasteboard: .live(time: time),
+        arrivals: .live,
+        copies: LaunchFolder.swept(),
+        clock: ContinuousClock(),
+        uptime: { .seconds(ProcessInfo.processInfo.systemUptime) },
+        now: { .now },
+        dial: ViewerSession.dialDirectly,
+        signals: .live(battery: battery),
+        playsHaptics: CHHapticEngine.capabilitiesForHardware().supportsHaptics,
+        haptics: .live,
+        openSettings: {
+          if let page = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(page)
+          }
+        },
+        hardwareKeyboard: { GCKeyboard.coalesced != nil },
+        hardwareKeyboardChanges: { KeyboardWatch.changes(in: .default) { GCKeyboard.coalesced != nil } },
+        camera: .live,
+        version: version,
+        tunnel: {
+          for await path in NWPathMonitor() {
+            return path.availableInterfaces.contains { $0.type == .other }
+          }
+          return false
+        },
+        soundOutput: .live(sharing: speakers)
+      )
+    }
+  }
+#endif

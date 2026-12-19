@@ -13,13 +13,15 @@ extension SealCounter {
     return SealCounter(read: { serial(item.read()) }, write: { item.write($0.bigEndianBytes) })
   }
 
-  /// Deletes the counter, once a new key in another keychain has taken over.
-  ///
-  /// - Parameter place: The keychain it is in.
-  static func forget(in place: KeychainPlace) {
-    KeychainItem(service: service, in: place)
-      .delete()
-  }
+  #if os(macOS)
+    /// Deletes the counter, once a new key in another keychain has taken over.
+    ///
+    /// - Parameter place: The keychain it is in.
+    static func forget(in place: KeychainPlace) {
+      KeychainItem(service: service, in: place)
+        .delete()
+    }
+  #endif
 
   /// The serial a read gives: zero only when there is no item yet; nil, unknown, for any failure or for bytes that
   /// aren't a serial, so a failure can't reset it.

@@ -1,0 +1,219 @@
+import EchoLink
+import EchoViewer
+import EchoWire
+
+/// A visit's files and input: made fresh for it, and let go a moment after it, so a late copy still lands.
+extension Visit {
+  // A visit's files, what it brings here and its input, made fresh for it, so a visit opened again or paired again
+  // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
+  // files it was made with, so a late send from one left behind never reaches the next.
+  func beginFilesAndInput() {
+    guard let serial = state.opened?.serial else {
+      return
+    }
+    // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
+    let owner = InputOwner()
+    let mac = state.macs(front.facts()).name
+    let bringing = Bringing(folder: front.arriving(mac), alone: front.bringAlone) { [weak self] files, since, claim in
+      await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
+    }
+    let files = VisitFiles(
+      takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
+      take: { [weak self] in self?.takeForFiles() },
+      controlled: { [weak self] in self?.controlHolds() ?? { false } },
+      place: { [weak self] in self?.state.place },
+      aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
+      bringing: bringing,
+      clock: clock,
+      input: { transfers, fetches in makeInput(pasting: transfers, lettingGo: fetches) },
+      changed: { [weak self] in self?.redraw() }
+    )
+    files.covered = covered
+    files.isKey = isKey
+    self.files = files
+    input = files.input
+    owner.input = files.input
+    announcing = CardAnnouncing()
+  }
+
+  // The visit's input, which sends only while it is the newest made.
+  private func makeInput(pasting transfers: Transfers, lettingGo fetches: Fetches) -> VisitInput {
+    let made = state.beginInput()
+    return VisitInput(
+      clipboard: front.clipboard(),
+      pasting: { [weak self] in VisitFiles.paste($0, on: transfers, kept: self?.keepsSent ?? false) },
+      dropPastes: { transfers.dropPastes() },
+      missed: { [weak self] miss in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        let macs = self.state.macs(self.front.facts())
+        self.say(ViewerWords.pasteMissed(miss, here: macs.here, mac: macs.name))
+      },
+      sendRepeat: { [weak self] key in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        self.session?.sendRepeat(key)
+      },
+      endMoves: { [weak self] in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        self.session?.movesEnded()
+      },
+      lettingGo: { [weak self] asked, count in
+        // The clipboard's count as each let go goes, which tells a copy made here after it, or between two.
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        fetches.letGo(since: count, asked: asked)
+      },
+      aim: { [weak self] message in self?.aim(message) },
+      send: { [weak self] message in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        self.session?.send(message)
+      }
+    )
+  }
+
+  // Whether files sent from a picker or pasted go to be kept in the Mac's Downloads, as the person chose now.
+  private var keepsSent: Bool {
+    front.facts().sentFiles.keeps
+  }
+
+  /// How files picked now go (``SendRule``): saved, placed, placed once control is taken, or not at all; nil with no
+  /// visit under way.
+  package var sendRoute: SendRule? {
+    paletteStanding.map { standing in
+      SendRule.route(standing, sent: front.facts().sentFiles)
+    }
+  }
+
+  /// Takes control to place files picked or dropped while watching, as ``takeControl(for:)`` does.
+  ///
+  /// - Returns: Whether control still holds as they go: the same visit, controlled without a break since now; nil
+  ///   where control couldn't be taken.
+  package func takeForFiles() -> (@MainActor @Sendable () -> Bool)? {
+    guard takeControl(for: .files), state.opened != nil else {
+      return nil
+    }
+    return controlHolds()
+  }
+
+  // Whether control holds as files placed now go: the same visit, controlled without a break since now. A reconnect
+  // breaks nothing: the control the person had comes back with its picture.
+  private func controlHolds() -> @MainActor @Sendable () -> Bool {
+    guard let serial = state.opened?.serial else {
+      return { false }
+    }
+    let switches = state.switches
+    return { [weak self] in
+      guard let state = self?.state else {
+        return false
+      }
+      return state.opened?.serial == serial && state.switches == switches && state.chosen == .controlling
+    }
+  }
+
+  // Whether files let go on the picture while watching take control first: on an iPad or iPhone, where touches stay
+  // there while watching, and only while the person could take control by hand now. A Mac drops nothing so.
+  private var takesForFiles: Bool {
+    TakeReason.takes(on: front.facts().here) && paletteStanding == .watching
+  }
+
+  // A move, a click or a scroll is aimed at the place of the picture shown, which the Mac posts only while its input
+  // goes there; one that lands goes only while it lands on a picture of the display asked for. What lets go, a button
+  // going up or a scroll or its coasting ending, goes always, so nothing stays held there.
+  private func aim(_ message: InputMessage) -> InputMessage? {
+    guard message.place != nil else {
+      return message
+    }
+    guard message.releases || state.placesInput else {
+      return nil
+    }
+    return message.placed(state.watched?.stream?.place ?? 0)
+  }
+
+  /// Where a place on the picture lands now (``DisplayPlace``): the display drawn and how many times another was
+  /// chosen; nil while input that lands at a place doesn't go.
+  package var place: DisplayPlace? {
+    state.place
+  }
+
+  /// The person asked for what the other Mac copied: a let go goes now, and what it offers after comes without Bring,
+  /// files and a picture alike, but for a picture larger than one is held. Only while controlling, as a visit only
+  /// watched never takes what was copied there; a palette's bring takes control first (``bringCopied(heardSince:)``).
+  package func bringCopied() {
+    guard state.mode == .controlling else {
+      return
+    }
+    input?.bring()
+  }
+
+  // The ended visit's files give way to fresh ones as it is opened again, its brought files kept until its last fetch
+  // is done, as when a visit is left.
+  func renewFilesAndInput() {
+    files?.end()
+    drain(files, sessions: nil, left: nil)
+    beginFilesAndInput()
+  }
+
+  // Lets the files of a visit left go once a copy that came by itself as it was left has come, then its sessions, then
+  // what it brought, so a late copy still lands. Returns what does it, done once all is let go.
+  @discardableResult
+  func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
+    let (fetches, folder) = (files?.fetches, files?.folder)
+    let held = fetches.map(ObjectIdentifier.init)
+    fetches?.leave()
+    if let held, let fetches {
+      lettingGo[held] = fetches
+    }
+    let leftInput = files?.input
+    drainingVisits += 1
+    // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
+    // doesn't wait for it.
+    return Task { [weak self, clock, clearing] in
+      try? await clock.sleep(for: LastCopyRule.copy)
+      await withTaskGroup(of: Void.self) { group in
+        group.addTask { await fetches?.settled() }
+        group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
+        await group.next()
+        group.cancelAll()
+      }
+      sessions?.cancel()
+      await sessions?.value
+      await clearing.clear(folder)
+      if let held {
+        self?.lettingGo[held] = nil
+      }
+      // Its last copy has had its time: the input it was written through is let go, with what it holds, unless a
+      // visit since took it up.
+      if let self, let leftInput, self.input === leftInput, self.files == nil {
+        self.input = nil
+      }
+      self?.drainingVisits -= 1
+      self?.state.drained(left: left)
+    }
+  }
+
+  // What came from the other Mac goes on this device's clipboard only through the input of the visit it came in, from
+  // that visit, or the one just left until the person takes control in the next, and only when nothing was copied here
+  // since the clipboard read `since`, the clipboard can be written, and the fetch still claims its place. Decided at
+  // once, at the moment of writing.
+  private func place(
+    _ files: ClipboardFiles,
+    since: Int,
+    from serial: Int,
+    through input: VisitInput?,
+    claim: () -> Bool
+  ) -> ClipboardPlacing {
+    guard state.writesCopy(from: serial), let input else {
+      return .withdrawn
+    }
+    return input.write(files, since: since, claim: claim)
+  }
+}

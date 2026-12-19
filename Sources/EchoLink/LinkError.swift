@@ -10,8 +10,14 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case pairedMacsUnsaved
   /// This Mac can't listen for other Macs.
   case cantListen
+  /// This Mac stopped sharing, as below macOS 27 it keeps what every connection leaves and so many connections came
+  /// that it would keep too much more.
+  case overfull
   /// The other Mac didn't answer in time.
   case unreachable(String)
+  /// The other Mac didn't answer at its tailnet address, and the path there showed no tunnel: Tailscale is off on this
+  /// device.
+  case tailscaleOff(String)
   /// The Mac at that address answered with another key than the one it was paired with: a clean install there, or
   /// another Mac.
   case otherKey(String)
@@ -21,6 +27,11 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case forgotten(String)
   /// The person at the other Mac didn't allow pairing, or didn't answer in time.
   case declined(String)
+  /// The code scanned off the other Mac is good no more: another device used it first, or it ran out.
+  case inviteSpent(String, used: Bool)
+  /// The code scanned is for another Mac than the one paired where it says its Mac is. Nothing was dialled: a code
+  /// never takes a paired Mac's place, which only the person forgetting that Mac frees.
+  case otherMacPaired(String)
   /// The other Mac has another version of Echo: a newer one than this Mac's, or an older one.
   case otherVersion(newer: Bool)
   /// The connection ended.
@@ -58,9 +69,16 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
         localized: "Echo couldn't listen for other Macs. Quit any other copy of Echo, then turn sharing on again.",
         comment: "Sharing can't start"
       )
+    case .overfull:
+      String(
+        localized:
+          "Echo has kept too much from earlier connections to take new ones. Quit Echo and open it again to share.",
+        comment: "Sharing stopped after a flood of connections"
+      )
     case .notOpened:
       String(localized: "The other Mac didn't answer in time. Try again.", comment: "A transfer couldn't start")
-    case .unreachable, .otherKey, .refused, .forgotten, .declined, .otherVersion, .closed, .garbled:
+    case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .inviteSpent, .otherMacPaired,
+      .otherVersion, .closed, .garbled:
       String(localized: "The connection ended.", comment: "A connection ended")
     }
   }

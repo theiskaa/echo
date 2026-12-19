@@ -6,44 +6,34 @@ import SwiftUI
 struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
   /// Whether it is the one chosen.
   var isSelected = false
+  /// How it is drawn when it is.
+  var selection = RowSelection.raised
   /// The shape the highlight takes.
   var outline: Outline
 
   func makeBody(configuration: Configuration) -> some View {
-    PillRowBody(configuration: configuration, isSelected: isSelected, outline: outline)
-  }
-}
-
-extension PillRowStyle where Outline == Capsule {
-  /// A sidebar row's, on a capsule.
-  ///
-  /// - Parameter isSelected: Whether the row is the one chosen.
-  init(isSelected: Bool = false) {
-    self.init(isSelected: isSelected, outline: Capsule())
+    PillRowBody(configuration: configuration, isSelected: isSelected, selection: selection, outline: outline)
   }
 }
 
 #if DEBUG
   #Preview("At rest, selected, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: MainLayout.rowGap) {
-          ForEach([false, true], id: \.self) { selected in
-            Button {
-            } label: {
-              Text(verbatim: selected ? "Selected" : "Under the pointer or pressed")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, MainLayout.rowInset)
-                .frame(height: MainLayout.rowHeight)
-            }
-            .buttonStyle(PillRowStyle(isSelected: selected))
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        ForEach([false, true], id: \.self) { selected in
+          Button {
+          } label: {
+            Text(verbatim: selected ? "Selected" : "Under the pointer or pressed")
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, MainLayout.rowInset)
+              .frame(height: MainLayout.rowHeight)
           }
+          .buttonStyle(PillRowStyle(isSelected: selected, outline: Capsule()))
         }
-        .padding(MainLayout.sidebarInset)
-        .frame(width: MainLayout.sidebarWidth)
-        .background(Palette.groundRecessed)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(MainLayout.sidebarInset)
+      .frame(width: MainLayout.sidebarWidth)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

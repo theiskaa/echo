@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -9,7 +10,13 @@ import Testing
 // A transfer cut short, then taken up on a new stream: the receiver says where it stands, the sender proves the bytes
 // held are its file's, and what lands is the file whole.
 struct FileResumeTests {
-  private static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  private static let pace = FileSending.Pace(
+    piece: { FileData.longest },
+    sent: { _ in 0 },
+    wait: { _ in },
+    now: { .zero },
+    quiet: ManualClock.never
+  )
   // The receiver here always ends its direction, so the wait for it never has to run out.
   private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
   private static let size = 1_000_000
@@ -173,6 +180,24 @@ struct FileResumeTests {
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
     let (_, received) = try await Self.cut(walk, from: source, into: target.store(at: "/in"), after: 100_000)
     let partial = try Self.partial(received)
+    source.put(.file(.noise(Self.size + 1), runs: false), at: "/d/a")
+    let resumed = try await Self.resume(walk, from: source, partial)
+    #expect(resumed.sent == .failed(.couldntRead))
+    #expect(resumed.received == .failed(.couldntRead))
+    #expect(target.events.last == "discard /in")
+  }
+
+  @Test("a file whose size changed before any of its bytes came fails the resume as unreadable, and nothing is kept")
+  func changedSizeBeforeBytes() async throws {
+    let source = FileTree(["/d": .folder, "/d/a": .file(.noise(Self.size), runs: false)])
+    let target = FileTree()
+    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
+    let (first, cut, _) = SideStream<FileMessage>.memoryPair()
+    try await first.send(.entry(walk.items[0].entry))
+    try await first.finish()
+    let received = await FileReceiving.receive(try Self.offer(walk), on: cut, into: target.store(at: "/in"))
+    let partial = try Self.partial(received)
+    #expect(partial.held == (0, 0))
     source.put(.file(.noise(Self.size + 1), runs: false), at: "/d/a")
     let resumed = try await Self.resume(walk, from: source, partial)
     #expect(resumed.sent == .failed(.couldntRead))

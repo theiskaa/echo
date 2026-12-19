@@ -25,11 +25,17 @@ public struct PictureRenderer: @unchecked Sendable {
   private let textures: CVMetalTextureCache
   private let nearest: MTLSamplerState
   private let smooth: MTLSamplerState
+  /// Told of each picture once it has reached the layer, with the frame it is, on no particular thread: for a front end
+  /// that keeps the picture last drawn. Nil, as on a Mac, for none. Given at init; settable still, for a front end that
+  /// sets it once the renderer is made.
+  public var drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)?
 
   /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
   ///
-  /// - Parameter layer: The layer, with its device and BGRA pixel format set.
-  public init?(layer: CAMetalLayer) {
+  /// - Parameters:
+  ///   - layer: The layer, with its device and BGRA pixel format set.
+  ///   - drew: Told of each picture once it is sent to the screen, as ``drew`` is; nil for none.
+  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)? = nil) {
     guard let device = layer.device, let queue = device.makeCommandQueue(),
       let nearest = Self.sampler(device, .nearest), let smooth = Self.sampler(device, .linear)
     else {
@@ -62,20 +68,25 @@ public struct PictureRenderer: @unchecked Sendable {
     self.textures = textures
     self.nearest = nearest
     self.smooth = smooth
+    self.drew = drew
   }
 
   /// Draws a picture and calls `presented` with the host time it reached the screen. Only the last step, sending it to
-  /// the screen, goes through `gate`, so whatever shuts the gate never waits on a drawable the layer holds back.
+  /// the screen, goes through `gate`, so whatever shuts the gate never waits on a drawable the layer holds back; the
+  /// gate is told the size of the drawable it was drawn into, which a layer resized meanwhile may not have now.
   ///
   /// - Parameters:
   ///   - picture: A decoded 4:4:4 picture.
-  ///   - gate: Runs the step that sends the picture to the screen, or doesn't, and says whether it did.
+  ///   - gate: Runs the step that sends the picture, drawn at a size in pixels, to the screen, or doesn't, and says
+  ///     whether it did.
+  ///   - landed: Told of the picture once it has reached the layer, before `presented`; nil for nothing.
   ///   - presented: Called once it is on screen, on no particular thread.
   /// - Returns: Whether it was drawn; when not, `presented` is never called.
   public func draw(
     _ picture: CVPixelBuffer,
-    through gate: (_ present: () -> Void) -> Bool,
-    presented: @escaping @Sendable (UInt64) -> Void
+    through gate: (_ drawable: PictureSize, _ present: () -> Void) -> Bool,
+    landed: (@Sendable (CVPixelBuffer) -> Void)? = nil,
+    presented: @escaping @Sendable (UInt64, Bool) -> Void
   ) -> Bool {
     guard let luma = texture(picture, plane: 0, format: .r8Unorm),
       let chroma = texture(picture, plane: 1, format: .rg8Unorm),
@@ -86,10 +97,39 @@ public struct PictureRenderer: @unchecked Sendable {
     else {
       return false
     }
-    let target = drawable.texture
-    let exact =
-      abs(target.width - lumaTexture.width) <= Self.slack && abs(target.height - lumaTexture.height) <= Self.slack
-    let area = Self.area(of: (lumaTexture.width, lumaTexture.height), in: (target.width, target.height), exact: exact)
+    guard encode(lumaTexture, chromaTexture, into: drawable.texture, on: commands) else {
+      return false
+    }
+    let inUse = InUse(picture: picture, planes: [luma, chroma])
+    // A picture handed to the layer has landed whether or not the screen showed it: a layer kept clear until a new
+    // part's picture lands is never composited, so its drawables report no time, and waiting for one would keep it
+    // clear for good.
+    whenShown(inUse, commands: commands, drawable: drawable) { time, drawn in
+      if drawn {
+        landed?(inUse.picture)
+      }
+      presented(time, drawn)
+    }
+    let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
+    let drawn = gate(size) {
+      commands.present(drawable)
+      commands.commit()
+    }
+    // The cache's housekeeping, which CoreVideo asks for periodically: textures of pools gone, as after a resize or a
+    // display switch, are let go rather than kept.
+    CVMetalTextureCacheFlush(textures, 0)
+    return drawn
+  }
+
+  // One pass that draws the picture's two planes into the drawable's texture; false when no encoder could be made.
+  private func encode(
+    _ luma: MTLTexture,
+    _ chroma: MTLTexture,
+    into target: MTLTexture,
+    on commands: MTLCommandBuffer
+  ) -> Bool {
+    let exact = abs(target.width - luma.width) <= Self.slack && abs(target.height - luma.height) <= Self.slack
+    let area = Self.area(of: (luma.width, luma.height), in: (target.width, target.height), exact: exact)
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = target
     pass.colorAttachments[0].loadAction = area.fills ? .dontCare : .clear
@@ -102,27 +142,36 @@ public struct PictureRenderer: @unchecked Sendable {
       MTLViewport(originX: area.x, originY: area.y, width: area.width, height: area.height, znear: 0, zfar: 1)
     )
     encoder.setRenderPipelineState(pipeline)
-    encoder.setFragmentTexture(lumaTexture, index: 0)
-    encoder.setFragmentTexture(chromaTexture, index: 1)
+    encoder.setFragmentTexture(luma, index: 0)
+    encoder.setFragmentTexture(chroma, index: 1)
     encoder.setFragmentSamplerState(exact ? nearest : smooth, index: 0)
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
-    let inUse = InUse(picture: picture, planes: [luma, chroma])
-    commands.addCompletedHandler { _ in
+    return true
+  }
+
+  // Keeps the picture alive until the GPU is done with it, and calls `presented` once with when it reached the screen,
+  // or, where the screen never says, with when it counted as landed (``PictureLanding``), and whether the GPU drew it.
+  private func whenShown(
+    _ inUse: InUse,
+    commands: MTLCommandBuffer,
+    drawable: CAMetalDrawable,
+    presented: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
+  ) {
+    // One landing for a device and the simulator alike. The simulator's drawables can't say they reached the screen,
+    // so there a picture lands a while after the GPU finished it, as on a device whose screen never says.
+    let landing = PictureLanding(presented)
+    #if !targetEnvironment(simulator)
+      // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
+      drawable.addPresentedHandler { drawable in
+        let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
+        landing.land(at: UInt64(time * 1_000_000_000))
+      }
+    #endif
+    commands.addCompletedHandler { commands in
       withExtendedLifetime(inUse) {}
+      landing.finished(drew: commands.status != .error) { UInt64(CACurrentMediaTime() * 1_000_000_000) }
     }
-    drawable.addPresentedHandler { drawable in
-      let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
-      presented(UInt64(time * 1_000_000_000))
-    }
-    let drawn = gate {
-      commands.present(drawable)
-      commands.commit()
-    }
-    // The cache's housekeeping, which CoreVideo asks for periodically: textures of pools gone, as after a resize or a
-    // display switch, are let go rather than kept.
-    CVMetalTextureCacheFlush(textures, 0)
-    return drawn
   }
 
   /// Where the picture goes in the drawable: centred at its own size when it is the drawable's within a pixel or two,

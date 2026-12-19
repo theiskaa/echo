@@ -1,0 +1,167 @@
+#if DEBUG
+  extension PreviewStates {
+    /// The typing row: dictation waiting, an input method composing inside it, text kept through a pause, text with a
+    /// line break that can't go until it is removed, Live, and Line empty, with a line and with a long one.
+    static var typingStrips: [TypingStripState] {
+      [
+        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts, stripLive,
+        stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
+      ]
+    }
+
+    /// Live typing with the keyboard up and nothing waiting: only the choice of Live or Line shows.
+    static var stripLive: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.modes = modes(line: false, canSwitch: true)
+      return strip
+    }
+
+    /// A line written in Line, ready to insert, with or without Return, the caret at its end.
+    static var stripLine: TypingStripState {
+      line("Run the tests again")
+    }
+
+    /// A line of three lines on a phone, the field grown upward.
+    static var stripLineLong: TypingStripState {
+      line("Run the tests again and tell me what failed in checkout")
+    }
+
+    /// A line longer than the field's most lines on a phone, scrolled to its end; three lines in an iPad's column.
+    static var stripLineLonger: TypingStripState {
+      line(
+        "Run the tests again and tell me what failed in checkout, then fix the discount rounding, "
+          + "run them once more and push it when they pass"
+      )
+    }
+
+    private static func line(_ words: String) -> TypingStripState {
+      var strip = strip(words, composing: "", note: nil, canSend: true)
+      strip.modes = modes(line: true, canSwitch: false)
+      strip.placeholder = "Line for Studio"
+      strip.caret = words.count
+      return strip
+    }
+
+    /// Line on with nothing written yet.
+    static var stripLineEmpty: TypingStripState {
+      var strip = stripLine
+      strip.waiting = ""
+      strip.canSend = false
+      strip.modes = modes(line: true, canSwitch: true)
+      strip.caret = .zero
+      return strip
+    }
+
+    private static func modes(line: Bool, canSwitch: Bool) -> TypingStripModes {
+      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line, canSwitch: canSwitch)
+    }
+
+    /// Dictation waiting.
+    static var stripWaiting: TypingStripState {
+      strip("Run the tests again and tell me what failed", composing: "", note: nil, canSend: true)
+    }
+
+    /// An input method composing a word in the middle of a line, the caret at the composition's end.
+    static var stripComposing: TypingStripState {
+      var strip = strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
+      strip.modes = modes(line: true, canSwitch: false)
+      strip.caret = "今日はてんき".count
+      return strip
+    }
+
+    /// Text kept through a pause.
+    static var stripPaused: TypingStripState {
+      strip("git push", composing: "", note: "The picture is paused. What you type waits here.", canSend: false)
+    }
+
+    /// Text with a line break inside, shown by its symbol, which can't go until it is removed.
+    static var stripLineBreak: TypingStripState {
+      strip(
+        "rm -rf build↵make test",
+        composing: "",
+        note: "Remove the line break ↵ to send. It would press Return partway.",
+        canSend: false
+      )
+    }
+
+    /// Text whose place on the Mac may have changed since it was typed: it goes only by Insert Here.
+    static var stripMoved: TypingStripState {
+      var strip = strip(
+        "deploy now",
+        composing: "",
+        note: "Where this goes on Studio may have changed. Check before you send it.",
+        canSend: true
+      )
+      strip.send = "Insert Here"
+      strip.sendAndReturn = "Insert Here and Return"
+      return strip
+    }
+
+    /// Text hidden while Studio's field is a password field, where nothing sends.
+    static var stripHidden: TypingStripState {
+      strip(
+        "",
+        composing: "",
+        note: "Your typing is hidden while Studio asks for a password, and won't go there.",
+        canSend: false
+      )
+    }
+
+    /// Two sends that may not have reached Studio, kept apart from what is typed after them.
+    static var stripAttempts: TypingStripState {
+      var strip = strip("git status", composing: "", note: nil, canSend: true)
+      strip.attempts = [
+        TypingStripAttempt(
+          text: "git commit -m \"fix the build\"",
+          detail: "May not have reached Studio. Return was asked for too."
+        ),
+        TypingStripAttempt(text: "and push it", detail: "May not have reached Studio."),
+      ]
+      strip.edit = "Edit"
+      return strip
+    }
+
+    /// Studio's picture while controlling, with the typing row over the keys row, whose keys that act on the Mac go
+    /// quiet in Line.
+    static func mobileKeysStrip(_ strip: TypingStripState, row: KeyRowState = keyRow) -> MobileMainState {
+      var row = PreviewStates.keyRowTyping(row)
+      if strip.line {
+        let actsOnTheMac = row.left + row.middle
+        row.caps = row.caps.map { cap in
+          var cap = cap
+          cap.quiet = actsOnTheMac.contains(cap.key)
+          return cap
+        }
+      }
+      var state = mobileKeys(row)
+      state.strip = strip
+      return state
+    }
+
+    /// Studio's picture while controlling, with the typing row and no keys row under it, as with a hardware keyboard.
+    static func mobileStripAlone(_ strip: TypingStripState) -> MobileMainState {
+      var state = mobileKeysStrip(strip)
+      state.keys = nil
+      return state
+    }
+
+    private static func strip(
+      _ waiting: String,
+      composing: String,
+      after: String = "",
+      note: String?,
+      canSend: Bool
+    ) -> TypingStripState {
+      TypingStripState(
+        waiting: waiting,
+        composing: composing,
+        after: after,
+        note: note,
+        send: "Insert",
+        sendAndReturn: "Insert and Return",
+        canSend: canSend,
+        discard: "Discard"
+      )
+    }
+  }
+#endif

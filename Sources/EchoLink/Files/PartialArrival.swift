@@ -47,11 +47,16 @@ public struct PartialArrival: Sendable {
 
   // Where it stands, as the sender is told, with the SHA-256 of the bytes written of the file it was in, read back.
   // When they can't be, it holds none of that file from now, so the sender can only send it again from its start.
-  mutating func readBack() -> FileHeld {
+  // Cancelled, it says nothing and holds all it held.
+  mutating func readBack() -> FileHeld? {
     let (item, offset) = intake.held
     let file = offset > 0 ? intake.open.flatMap { store.read($0.path) } : nil
     defer { file?.close() }
-    guard let digest = file.flatMap({ FilePrefix.digest(of: $0, count: offset) }) else {
+    let digest = file.flatMap { FilePrefix.digest(of: $0, count: offset) }
+    guard !Task.isCancelled else {
+      return nil
+    }
+    guard let digest else {
       _ = resume(from: 0)
       return FileHeld(item: item, offset: 0, digest: FilePrefix.empty)
     }

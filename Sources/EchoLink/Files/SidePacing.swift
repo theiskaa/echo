@@ -2,16 +2,18 @@ import Foundation
 import Synchronization
 
 /// The side pace one Mac keeps between its transfers, set by its own clock probes, and the log lines of each transfer
-/// sent at it: how fast it went, and the pace a second at a time. A class, as its `Mutex` can't be copied.
+/// sent at it: how fast it went, and the pace a second at a time. A class, as its `Mutex` can't be copied, and not an
+/// actor, as a clock reply sets the pace and each piece of a transfer asks it without a wait.
 public final class SidePacing: Sendable {
   private struct State {
     var pace = SidePace()
     var run: Run?
   }
 
-  // The transfer under way: when it began, the pace's cuts before it, the bytes it put on the wire, and its trace.
+  // The transfer under way: when it began on its own clock, the pace's cuts before it, the bytes it put on the wire,
+  // and its trace, which goes by the probes' host time.
   private struct Run {
-    let began: ContinuousClock.Instant
+    let began: Duration
     let cuts: Int
     var wire: UInt64 = 0
     var trace: PaceTrace
@@ -21,6 +23,12 @@ public final class SidePacing: Sendable {
 
   /// A pace at its first rate, nothing sent yet.
   public init() {}
+
+  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:elapsed:quiet:)`` until
+  /// ``ended(_:handed:of:over:)``.
+  public var isSending: Bool {
+    state.withLock { $0.run != nil }
+  }
 
   /// A clock probe came back, which sets the pace.
   ///
@@ -42,13 +50,18 @@ public final class SidePacing: Sendable {
   /// - Parameters:
   ///   - pause: Waits between pieces; the clock's sleep outside tests.
   ///   - cancelled: Whether the person cancelled the transfer, which ends a wait.
+  ///   - elapsed: Time on the clock `pause` sleeps on, read whenever asked: the transfer is timed from now on it.
+  ///   - quiet: Waits out how long the receiver may say nothing, apart from the waits at the pace.
   /// - Returns: The pace the transfer is sent at.
   public func begin(
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    cancelled: @escaping @Sendable () -> Bool
+    cancelled: @escaping @Sendable () -> Bool,
+    elapsed: @escaping @Sendable () -> Duration,
+    quiet: @escaping @Sendable (Duration) async throws -> Void
   ) -> FileSending.Pace {
+    let began = elapsed()
     state.withLock { state in
-      state.run = Run(began: .now, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
+      state.run = Run(began: began, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
     }
     return FileSending.Pace(
       piece: { self.state.withLock { $0.pace.piece } },
@@ -70,7 +83,9 @@ public final class SidePacing: Sendable {
       },
       unread: { self.state.withLock { $0.pace.unread } },
       cancelled: cancelled,
-      rate: { self.state.withLock { $0.pace.bytesPerSecond } }
+      rate: { self.state.withLock { $0.pace.bytesPerSecond } },
+      now: { elapsed() - began },
+      quiet: quiet
     )
   }
 
@@ -83,8 +98,9 @@ public final class SidePacing: Sendable {
   ///   - end: How it ended.
   ///   - handed: The bytes of files it handed to the link.
   ///   - total: The bytes of files offered.
-  ///   - over: When its sending was over, before the other Mac was given time to end its side.
-  public func ended(_ end: FileEnd, handed: UInt64, of total: UInt64, over: ContinuousClock.Instant) {
+  ///   - over: When its sending was over, before the other Mac was given time to end its side, as the `elapsed` the
+  ///     transfer began with read it.
+  public func ended(_ end: FileEnd, handed: UInt64, of total: UInt64, over: Duration) {
     let (run, rate, cuts) = state.withLock { state in
       defer { state.run = nil }
       return (state.run, state.pace.bytesPerSecond, state.pace.cuts)
@@ -100,7 +116,8 @@ public final class SidePacing: Sendable {
       case .landed: "sent"
       case .failed(.cancelled): "cancelled"
       case .cut: "cut"
-      case .refused, .failed, .dropped, .notOpened: "failed"
+      case .unanswered: "unanswered"
+      case .refused, .failed, .dropped, .notOpened, .displayChanged, .notKept, .notControlled: "failed"
       }
     Log.files.notice(
       """

@@ -5,23 +5,20 @@ import SwiftUI
 struct FieldGround: View {
   var body: some View {
     RoundedRectangle(cornerRadius: Radius.field)
-      .fill(Palette.segment)
-      .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+      .fill(Colors.segment)
+      .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
   }
 }
 
 #if DEBUG
   #Preview("Light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        Text(PreviewStates.editorNamed.name)
-          .font(Typography.name)
-          .padding(EditorLayout.renameInset)
-          .background(FieldGround())
-          .padding(Spacing.l)
-          .background(Palette.groundRecessed)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark {
+      Text(PreviewStates.editorNamed.name)
+        .font(Typography.name)
+        .padding(EditorLayout.renameInset)
+        .background(FieldGround())
+        .padding(Spacing.l)
+        .background(Colors.groundRecessed)
     }
   }
 #endif

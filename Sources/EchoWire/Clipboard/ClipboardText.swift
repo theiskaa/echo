@@ -1,7 +1,7 @@
 import Foundation
 
 /// Text copied on one Mac, for the other's clipboard: from the shared Mac on the control lane, from the viewer on the
-/// input lane, where it goes before the ⌘V it is pasted with. The same kind on both lanes.
+/// input lane, as control begins; text pasted goes with its ⌘V instead (``PastedText``). The same kind on both lanes.
 public struct ClipboardText: WireMessage {
   static let kind: UInt8 = 32
   /// The most text sent, in bytes of UTF-8.
@@ -11,8 +11,6 @@ public struct ClipboardText: WireMessage {
   public let text: String
 
   /// Text to send; nil when it is longer than ``longest``.
-  ///
-  /// - Parameter text: The text.
   public init?(_ text: String) {
     guard text.utf8.count <= Self.longest else {
       return nil

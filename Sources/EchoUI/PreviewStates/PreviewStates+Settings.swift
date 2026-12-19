@@ -5,29 +5,31 @@
     static let settingsSidebar = SettingsSidebarState(
       mode: .shown,
       toggle: sidebarToggle,
-      thisMac: ThisMacSummary(name: "issBook", symbol: "laptopcomputer", status: "Sharing", isSharing: true),
+      search: SettingsSearchState(
+        query: "",
+        prompt: "Search",
+        clear: "Clear",
+        empty: "No Results",
+        firstMatch: nil
+      ),
       sections: [
-        SettingsSectionRow(section: .sharing, title: "Sharing"),
-        SettingsSectionRow(section: .macs, title: "Macs"),
-        SettingsSectionRow(section: .picture, title: "Picture"),
-        SettingsSectionRow(section: .keyboard, title: "Keyboard"),
-        SettingsSectionRow(section: .about, title: "About"),
+        [
+          SettingsSectionRow(section: .sharing, title: "Sharing"),
+          SettingsSectionRow(section: .macs, title: "Macs"),
+        ],
+        [
+          SettingsSectionRow(section: .picture, title: "Picture"),
+          SettingsSectionRow(section: .keyboard, title: "Keyboard"),
+        ],
+        [SettingsSectionRow(section: .about, title: "About")],
       ],
       selected: .sharing,
       label: "Settings sections",
       version: "Echo 0.1.0"
     )
 
-    /// This Mac not shared.
-    static var settingsSidebarNotShared: SettingsSidebarState {
-      var sidebar = settingsSidebar
-      sidebar.thisMac.status = "Not shared"
-      sidebar.thisMac.isSharing = false
-      return sidebar
-    }
-
     static let settingsSharing = SharingPageState(
-      name: "issBook",
+      name: "Workshop",
       symbol: "laptopcomputer",
       nameDetail: "Your other Macs see this name and icon.",
       edit: "Edit…",
@@ -37,7 +39,8 @@
         title: "Share this Mac",
         detail: "Your approved Macs can see and use it.",
         isOn: true,
-        symbol: "rectangle.on.rectangle"
+        symbol: "rectangle.on.rectangle",
+        tint: .green
       ),
       shareProblem: nil,
       newMacs: NewMacsRowState(
@@ -46,7 +49,8 @@
         symbol: "checkmark.shield",
         watchAndControl: "Watch and control",
         onlyWatch: "Only watch",
-        control: true
+        control: true,
+        tint: .blue
       ),
       openAtLogin: SwitchRowState(
         title: "Open at login",
@@ -88,13 +92,14 @@
         title: "Allowed to open this Mac",
         macs: [
           RememberedMac(
-            id: "allowed isswork",
-            name: "isswork",
+            id: "allowed office",
+            name: "Office",
             detail: "Can control",
             symbol: "laptopcomputer",
-            forgetQuestion: "Forget isswork?",
+            forgetQuestion: "Forget Office?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("isswork")
+            forgetEvent: .forget("Office"),
+            sound: RememberedMac.Sound(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
           ),
           RememberedMac(
             id: "allowed studio",
@@ -103,24 +108,28 @@
             symbol: "macstudio",
             forgetQuestion: "Forget Studio?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("studio")
+            forgetEvent: .forget("studio"),
+            sound: RememberedMac.Sound(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio")
           ),
         ],
         empty: "None yet. A Mac you allow from the prompt is listed here.",
-        footnote: "These Macs open this one without asking. Forget one and it has to ask again."
+        footnote: """
+          These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
+          everything this Mac plays: other apps, alerts and calls too.
+          """
       ),
       opened: MacListState(
         title: "Opened from this Mac",
         macs: [
           RememberedMac(
-            id: "opened isswork",
-            name: "isswork",
-            detail: "isswork.tail1234.ts.net",
+            id: "opened office",
+            name: "Office",
+            detail: "office.tail1234.ts.net",
             symbol: "laptopcomputer",
-            forgetQuestion: "Forget isswork?",
+            forgetQuestion: "Forget Office?",
             forgetDetail:
               "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
-            forgetEvent: .forgetOpened("isswork")
+            forgetEvent: .forgetOpened("Office")
           )
         ],
         empty: "None yet. A Mac you open from the menu bar is listed here once paired.",
@@ -152,7 +161,17 @@
         detail: "Delay, frames, size and data over the picture.",
         isOn: false,
         symbol: "waveform.path.ecg"
-      )
+      ),
+      saveEnergy: SwitchRowState(
+        title: "Save Energy",
+        detail: "Fewer frames in Low Power Mode or Low Data Mode.",
+        isOn: true,
+        symbol: SettingsRowSymbols.saveEnergy
+      ),
+      saveEnergyNote: """
+        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
+        Mode its sound takes less data. If this Mac gets warm, Echo slows the picture even with Save Energy off.
+        """
     )
 
     static let settingsKeyboard = KeyboardPageState(
@@ -172,7 +191,13 @@
         isOn: true,
         symbol: "keyboard"
       ),
-      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on."
+      footnote: "Sending system shortcuts needs Accessibility on this Mac. It is on.",
+      zoomToType: SwitchRowState(
+        title: "Zoom to Type",
+        detail: "Where the other Mac's text is too small to read, typing zooms in on where you type.",
+        isOn: false,
+        symbol: SettingsRowSymbols.zoomToType
+      )
     )
 
     /// Recording another control shortcut, after one macOS keeps was typed.
@@ -198,10 +223,13 @@
     static let settingsAbout = AboutPageState(
       name: "Echo",
       version: "Version 0.1.0 (77)",
-      note: "Your screen goes straight from Mac to Mac.\nEcho has no account and no servers.",
+      note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
       checksForUpdates: SwitchRowState(
         title: "Check for updates automatically",
-        detail: "Once a day, when the window opens.",
+        detail: """
+          Once a day, when the window opens. One you downloaded installs by itself while this Mac is shared and not \
+          in use.
+          """,
         isOn: true,
         symbol: "arrow.triangle.2.circlepath"
       )
@@ -218,42 +246,69 @@
       let pages = [
         SettingsPage(
           section: .sharing,
-          title: "Sharing",
           lead: "Who can see and use this Mac, and what Echo needs from macOS.",
           content: .sharing(sharing)
         ),
         SettingsPage(
           section: .macs,
-          title: "Macs",
           lead: "The Macs that open this one, and the ones it opens.",
           content: .macs(macs)
         ),
         SettingsPage(
           section: .picture,
-          title: "Picture",
           lead: "How the other Mac’s screen is shown here.",
           content: .picture(settingsPicture)
         ),
         SettingsPage(
           section: .keyboard,
-          title: "Keyboard",
           lead: "Your shortcut for control, and which keys go across.",
           content: .keyboard(keyboard)
         ),
-        SettingsPage(section: .about, title: "About", lead: nil, content: .about(settingsAbout)),
+        SettingsPage(section: .about, lead: nil, content: .about(settingsAbout)),
       ]
       var shown = sidebar
       shown.selected = section
       return SettingsState(
         sidebar: shown,
-        title: "Settings",
-        sectionTitle: pages.first { $0.section == section }?.title ?? "",
+        steps: SettingsStepState(
+          previous: "Previous Section",
+          next: "Next Section",
+          hasPrevious: section != .sharing,
+          hasNext: section != .about
+        ),
+        sectionTitle: shown.sections
+          .joined()
+          .first { $0.section == section }?
+          .title ?? "",
         pages: pages,
         windowButtons: MainLayout.windowButtons
       )
     }
 
     static let settingsHome = settings(.sharing)
+
+    /// "sh" searched: Sharing by its name, and the rows on Picture and Keyboard whose names hold it.
+    static var settingsSearched: SettingsState {
+      var state = settings(.sharing)
+      state.sidebar.search.query = "sh"
+      state.sidebar.search.firstMatch = .sharing
+      state.sidebar.sections = [
+        [SettingsSectionRow(section: .sharing, title: "Sharing", found: ["Share this Mac"])],
+        [
+          SettingsSectionRow(section: .picture, title: "Picture", found: ["Show stats"]),
+          SettingsSectionRow(section: .keyboard, title: "Keyboard", found: ["Send system shortcuts"]),
+        ],
+      ]
+      return state
+    }
+
+    /// Something searched that nothing holds.
+    static var settingsNothingFound: SettingsState {
+      var state = settings(.sharing)
+      state.sidebar.search.query = "zebra"
+      state.sidebar.sections = []
+      return state
+    }
 
     /// Keyboard with the sidebar folded away.
     static var settingsFolded: SettingsState {
@@ -267,7 +322,7 @@
       PreviewSample(name: "Sharing", state: settingsHome),
       PreviewSample(
         name: "Sharing, off",
-        state: settings(.sharing, sharing: settingsWarnings, sidebar: settingsSidebarNotShared)
+        state: settings(.sharing, sharing: settingsWarnings)
       ),
       PreviewSample(name: "Sharing, permissions off", state: settings(.sharing, sharing: settingsTurnedDown)),
       PreviewSample(name: "Macs", state: settings(.macs)),
@@ -278,6 +333,8 @@
       PreviewSample(name: "Keyboard, another shortcut", state: settings(.keyboard, keyboard: settingsOwnShortcut)),
       PreviewSample(name: "About", state: settings(.about)),
       PreviewSample(name: "Folded", state: settingsFolded),
+      PreviewSample(name: "Searched", state: settingsSearched),
+      PreviewSample(name: "Nothing found", state: settingsNothingFound),
     ]
   }
 #endif

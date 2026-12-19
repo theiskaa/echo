@@ -28,9 +28,40 @@ struct InputState: Equatable {
         buttons.remove(click.button)
       }
       return false
-    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard:
+    // A system action's shortcut goes down and up as one unit with its own modifiers, so nothing of it is held.
+    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction:
       return false
     }
+  }
+
+  /// What of `buttons` a pointer move carries: only those whose press was posted here.
+  ///
+  /// - Parameter buttons: The buttons the viewer says it holds.
+  /// - Returns: Those held here too.
+  func posted(_ buttons: PointerButtons) -> PointerButtons {
+    var held: PointerButtons = []
+    if self.buttons.contains(Click.primary) {
+      held.insert(.left)
+    }
+    if self.buttons.contains(Click.secondary) {
+      held.insert(.right)
+    }
+    if self.buttons.contains(where: { $0 >= Click.middle }) {
+      held.insert(.other)
+    }
+    return buttons.intersection(held)
+  }
+
+  /// The button besides the primary and the secondary that a drag goes as: the lowest of those held, the same each
+  /// move; the middle when none is.
+  var otherButton: UInt8 {
+    buttons.filter { $0 >= Click.middle }
+      .min() ?? Click.middle
+  }
+
+  /// Every button held came up.
+  mutating func buttonsUp() {
+    buttons = []
   }
 
   /// The keys and buttons still down, to let go of: keys first, so no modifier stays down behind a button.

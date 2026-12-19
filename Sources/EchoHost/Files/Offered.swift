@@ -10,6 +10,14 @@ struct Offered: Sendable {
     case offered(Offered)
     case unreadable
     case none
+
+    /// Whether it is files that can't be offered.
+    var isUnreadable: Bool {
+      if case .unreadable = self {
+        return true
+      }
+      return false
+    }
   }
 
   /// Copied files, a copied picture, or files dragged out of the picture.
@@ -39,7 +47,7 @@ struct Offered: Sendable {
         .appending(path: HeldPicture.name, directoryHint: .notDirectory)
       let source = FileSource.bytes(png, at: url)
       return .offered(Offered(purpose: .pastedPicture, walk: FileWalk([url], source: source), source: source))
-    case .text, .notAllowed:
+    case .text, .notAllowed, .unusable:
       return .none
     }
   }

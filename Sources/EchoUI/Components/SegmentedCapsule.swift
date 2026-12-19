@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Two or three choices in one capsule, such as Watch · Control or Fit · 100%: the chosen one raised, or filled with
-/// the accent where choosing it matters, as Control does. One highlight glides to the chosen segment on a spring,
-/// taking on its colour as it goes; with Reduce Motion it moves at once. Read by VoiceOver as a segmented control.
+/// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
+/// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the chosen
+/// segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once, or fades there where
+/// asked. VoiceOver reads it as a
+/// group named for the choice, holding one button per segment with the chosen one selected, each where it is drawn.
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
 /// choice changed in its own animation: so it travels however the choice arrives, from a click, a shortcut or the
-/// menu, and whether or not the window around it animates.
+/// menu, and whether or not the window around it animates. Given no glide of its own, it follows the choice itself, in
+/// whatever transaction changes it.
 struct SegmentedCapsule<Value: Hashable>: View {
   struct Item {
     let value: Value
@@ -20,24 +23,37 @@ struct SegmentedCapsule<Value: Hashable>: View {
   /// What VoiceOver calls the choice, such as "Watch or control".
   let label: String
   let items: [Item]
-  let selected: Value
+  /// The chosen segment; nil for none, as a zoom between Fit and 100% is neither.
+  let selected: Value?
   /// Whether segments with a symbol show it alone, as the header does when the window is narrow.
   var iconsOnly = false
   /// Bumped to make the accent segment's symbol bounce, as when Control is refused.
   var pulse = 0
+  /// How the highlight glides to the chosen segment; nil to move in the transaction that changes the choice.
+  var glide: Animation? = Motion.segmentSlide
+  /// Whether the highlight fades to the chosen segment with Reduce Motion, rather than moving there at once.
+  var fades = false
+  /// The segments' words.
+  var font = Typography.callout
+  /// Whether it stands on its own glass, as over the Mac's picture, wherever header controls stand.
+  var onGlass = false
   let choose: (Value) -> Void
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
   // first change glides as later ones do.
-  @State private var shown: Value
+  @State private var shown: Value?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(
     label: String,
     items: [Item],
-    selected: Value,
+    selected: Value?,
     iconsOnly: Bool = false,
     pulse: Int = 0,
+    glide: Animation? = Motion.segmentSlide,
+    fades: Bool = false,
+    font: Font = Typography.callout,
+    onGlass: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
     self.label = label
@@ -45,11 +61,35 @@ struct SegmentedCapsule<Value: Hashable>: View {
     self.selected = selected
     self.iconsOnly = iconsOnly
     self.pulse = pulse
+    self.glide = glide
+    self.fades = fades
+    self.font = font
+    self.onGlass = onGlass
     self.choose = choose
     _shown = State(initialValue: selected)
   }
 
   var body: some View {
+    faced
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(label)
+  }
+
+  // The segments on a header control's face, or on glass of their own.
+  @ViewBuilder private var faced: some View {
+    let inset =
+      segments
+      .padding(Spacing.xxs)
+    if onGlass {
+      inset
+        .glassEffect(.regular.interactive(), in: .capsule)
+    } else {
+      inset
+        .controlFace(in: .capsule)
+    }
+  }
+
+  private var segments: some View {
     HStack(spacing: 0) {
       ForEach(items, id: \.value) { item in
         segment(item)
@@ -58,46 +98,56 @@ struct SegmentedCapsule<Value: Hashable>: View {
     }
     .backgroundPreferenceValue(SegmentBounds<Value>.self) { bounds in
       GeometryReader { proxy in
-        if let anchor = bounds[shown] {
+        if let current, let anchor = bounds[current] {
           let place = proxy[anchor]
           highlight
             .frame(width: place.width, height: place.height)
             .offset(x: place.minX, y: place.minY)
+            // Fading, each choice's highlight is its own, so one fades out as the next fades in.
+            .id(fadesNow ? current : nil)
+            .transition(.opacity)
+            .transaction(value: current) { change in
+              if fadesNow, glide == nil {
+                change.animation = Motion.reduced
+              }
+            }
         }
       }
     }
     .onChange(of: selected) { _, next in
-      withAnimation(reduceMotion ? nil : Motion.segmentSlide) {
+      guard let glide else {
+        return
+      }
+      withAnimation(reduceMotion ? (fades ? Motion.reduced : nil) : glide) {
         shown = next
       }
     }
-    .padding(Spacing.xxs)
-    .glassEffect(.regular.interactive(), in: .capsule)
-    .accessibilityRepresentation {
-      Picker(label, selection: Binding(get: { selected }, set: { choose($0) })) {
-        ForEach(items, id: \.value) { item in
-          Text(item.title)
-            .tag(item.value)
-        }
-      }
-      .pickerStyle(.segmented)
-    }
+  }
+
+  // The choice the highlight stands on: its own copy while it glides on its own, else the selection itself.
+  private var current: Value? {
+    glide == nil ? selected : shown
+  }
+
+  // Whether the highlight fades to the choice now, rather than gliding.
+  private var fadesNow: Bool {
+    fades && reduceMotion
   }
 
   private var highlight: some View {
-    let chosen = items.first { $0.value == shown }
+    let chosen = items.first { $0.value == current }
     let accent = chosen?.accent ?? false
     return Capsule()
-      .fill(accent ? Color.accentColor : Palette.segment)
+      .fill(accent ? Color.accentColor : Colors.segment)
       .shadow(
-        color: Palette.shadow.opacity(accent ? 0 : ControlLayout.segmentShadow),
+        color: Colors.shadow.opacity(accent ? 0 : ControlLayout.segmentShadow),
         radius: ControlLayout.buttonShadowRadius,
         y: ControlLayout.shadowDrop
       )
   }
 
   private func segment(_ item: Item) -> some View {
-    let chosen = item.value == shown
+    let chosen = item.value == current
     return Button {
       choose(item.value)
     } label: {
@@ -107,18 +157,22 @@ struct SegmentedCapsule<Value: Hashable>: View {
             .symbolEffect(.bounce, value: item.accent ? pulse : 0)
         }
         if !iconsOnly || item.symbol == nil {
+          // Whole, never cut short where the room it is given is rounded to whole points below its own.
           Text(item.title)
+            .fixedSize()
         }
       }
-      .font(Typography.callout)
+      .font(font)
       .lineLimit(1)
-      .foregroundStyle(chosen ? (item.accent ? Palette.onAccent : .primary) : .secondary)
+      .foregroundStyle(chosen ? (item.accent ? Colors.onAccent : .primary) : .secondary)
       .padding(.horizontal, Spacing.m)
-      .frame(height: ControlLayout.segment)
-      .contentShape(Capsule())
+      .controlHeight(ControlLayout.segment)
+      .contentShape(ControlTouch.capsule)
     }
     .buttonStyle(.plain)
     .help(item.help ?? item.title)
+    .accessibilityLabel(item.title)
+    .accessibilityAddTraits(item.value == selected ? .isSelected : [])
   }
 }
 

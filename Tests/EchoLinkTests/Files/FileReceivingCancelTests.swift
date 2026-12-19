@@ -1,3 +1,4 @@
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -81,9 +82,7 @@ struct FileReceivingCancelTests {
     cancel()
     await eventually { told.last == .failed(.cancelled) }
     // Long enough for a receiver that doesn't wait to have cut its read short.
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     if endingTold {
       end.yield()
     }

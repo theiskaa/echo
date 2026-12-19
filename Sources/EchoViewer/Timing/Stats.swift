@@ -1,3 +1,5 @@
+import EchoLink
+
 /// The frames shown lately, and what they add up to: rates over the last second, times over the last five.
 struct Stats {
   private static let second: UInt64 = 1_000_000_000
@@ -40,8 +42,8 @@ struct Stats {
       .sorted()
     return StatsSummary(
       framesPerSecond: lastSecond.count,
-      glass: Self.percentile(glass, 50),
-      glassSlowest: Self.percentile(glass, 95),
+      glass: UpperRank.value(in: glass, percent: 50),
+      glassSlowest: UpperRank.value(in: glass, percent: 95),
       late: glass.filter { $0 > Self.late }
         .count,
       encode: Self.median(pictures.map(\.encode)),
@@ -54,13 +56,6 @@ struct Stats {
   }
 
   private static func median(_ values: [Duration]) -> Duration? {
-    percentile(values.sorted(), 50)
-  }
-
-  private static func percentile(_ sorted: [Duration], _ percent: Int) -> Duration? {
-    guard !sorted.isEmpty else {
-      return nil
-    }
-    return sorted[min(sorted.count - 1, sorted.count * percent / 100)]
+    UpperRank.value(in: values.sorted(), percent: 50)
   }
 }

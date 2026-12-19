@@ -1,0 +1,236 @@
+import CoreGraphics
+import EchoFront
+import EchoUI
+import EchoWire
+
+/// Typing into the other Mac on the main window's pane, with the rules iOS types by: zoomed past Fit the view keeps the
+/// caret in sight while the person types (``CaretFollow``), and stops as they move the view themselves or scroll the
+/// other Mac until the next key they type; with Zoom to Type on, a key typed while controlling at Fit zooms to show the
+/// text the caret is in as large as the other Mac's 13-point text shows at 100%, where that is a fifth or more past
+/// Fit, and never past the most (``TypingZoom``), about the caret, or the place clicked where the other Mac names no
+/// caret (``ClickAim``), else the pointer. Giving control back, turning Zoom to Type off, another display or the
+/// picture going comes back to Fit, unless the person moved the view meanwhile or chose 100% themselves; choosing Fit
+/// ends it there, and no key zooms again until control is taken again. A caret of a display other than the one shown,
+/// as while another is on its way, is never followed. Pure.
+nonisolated struct PaneTyping {
+  /// What the pane is to do.
+  enum Step: Equatable {
+    /// Show this zoom, where 100% is 1, standing about the place, as shares of the display.
+    case zoom(to: PictureZoom, about: CGPoint)
+    /// Show Fit again.
+    case fit
+    /// Move what shows the least that keeps this box in sight, as shares of the display.
+    case keep(CGRect)
+  }
+
+  /// How the pane shows the picture now, as cheap to read as each key typed needs it.
+  struct Room: Equatable {
+    /// Whether the person's input goes to the other Mac now: while they chose to control it, with the window key, the
+    /// picture uncovered and this Mac at its screen.
+    var controlling = false
+    /// Fit, or past it.
+    var scale = ViewerScale.fit
+    /// Whether Zoom to Type is on.
+    var zoomsToType = false
+    /// The display's size in the other Mac's points; nil before one shows.
+    var points: CGSize?
+  }
+
+  // The middle of the display, which a zoom to type stands about where nothing else says where.
+  private static let centre = CGPoint(x: 0.5, y: 0.5)
+
+  /// The caret, as shares of the display, as the other Mac last told it; nil where the app won't say, or once the
+  /// person pressed elsewhere since.
+  private(set) var caret: CGRect?
+  private var follow = CaretFollow()
+  private var aim = ClickAim()
+  private var zoom = TypingZoom()
+  // Whether the person chose Fit themselves since control was taken: no key zooms to type again until it is taken
+  // again.
+  private var dismissed = false
+  // The turn of the focus last heard, which a new one says was newly placed.
+  private var turn: UInt8?
+  // The caret forgotten as the person pressed elsewhere, and its turn: the same told again is a report from before the
+  // press, and is let be.
+  private var forgotten: (caret: CGRect, turn: UInt8?)?
+
+  /// Whether a zoom to type holds, which the pane comes back from.
+  var zoomHolds: Bool {
+    zoom.before != nil
+  }
+
+  /// Whether the pane wants the other Mac's focus: while the person's input goes there zoomed past Fit, or with Zoom to
+  /// Type on.
+  ///
+  /// - Parameter room: How the pane shows the picture.
+  /// - Returns: Whether it does.
+  static func wantsFocus(_ room: Room) -> Bool {
+    room.controlling && (room.scale == .actual || room.zoomsToType)
+  }
+
+  /// The other Mac's focus came, of the display shown: its caret is followed while the person types, and focus newly
+  /// placed forgets the place clicked once typed at.
+  ///
+  /// - Parameters:
+  ///   - focus: The focus.
+  ///   - now: When, on the pane's clock.
+  ///   - room: How the pane shows the picture.
+  /// - Returns: What to do.
+  mutating func heard(_ focus: Focus, at now: Duration, in room: Room) -> Step? {
+    if turn.map({ $0 != focus.turn }) ?? false {
+      aim.focusMoved()
+    }
+    turn = focus.turn
+    let told = focus.placedCaret.map { PictureParts.share($0) }
+    if let forgotten, forgotten.caret == told, forgotten.turn == focus.turn {
+      return nil
+    }
+    forgotten = nil
+    caret = told
+    if caret != nil {
+      aim.forget()
+    }
+    return look(at: now, in: room)
+  }
+
+  /// The person typed a key on the other Mac: the caret is followed again, from where it is known now, a key at Fit
+  /// zooms to type where the text would show a fifth or more larger, and where the other Mac names no caret, the place
+  /// clicked just before is kept in sight. While another display is on its way, what it shows isn't known yet, so
+  /// nothing moves.
+  ///
+  /// - Parameters:
+  ///   - now: When, on the pane's clock.
+  ///   - room: How the pane shows the picture.
+  ///   - fenced: Whether another display is on its way.
+  ///   - fit: Measures Fit, in the pane's zoom where 100% is 1, which follows this Mac's screen and the other's; nil
+  ///     before a display shows.
+  ///   - pointer: Reads where this Mac's pointer is over the picture, as shares of the display; nil elsewhere.
+  /// - Returns: What to do.
+  mutating func typed(
+    at now: Duration,
+    in room: Room,
+    fenced: Bool = false,
+    fit: () -> CGFloat?,
+    pointer: () -> CGPoint?
+  ) -> Step? {
+    follow.typed(at: now)
+    aim.typed(at: now)
+    guard room.controlling, !fenced else {
+      return nil
+    }
+    if room.zoomsToType, room.scale == .fit, !dismissed, !zoomHolds, let fit = fit() {
+      var next = TypingZoom()
+      let height = TypingZoom.caretHeight(caret, on: room.points)
+      if let target = next.keyboardCame(over: .fit, middle: nil, fit: fit, caret: height) {
+        zoom = next
+        // The pointer is read only where nothing nearer says where the zoom stands.
+        let pointed = caret == nil && aim.place == nil ? pointer() : nil
+        let about = TypingZoom.anchor(caret: caret, click: aim.place, pointer: pointed ?? Self.centre)
+        return .zoom(to: target, about: about)
+      }
+    }
+    return look(at: now, in: room)
+  }
+
+  /// The person pressed the primary button on the picture, as it went to the other Mac: the caret told before is of
+  /// where focus was, and is forgotten.
+  ///
+  /// - Parameters:
+  ///   - place: Where, as shares of the display.
+  ///   - now: When, on the pane's clock.
+  mutating func clicked(_ place: CGPoint, at now: Duration) {
+    aim.clicked(place, at: now)
+    if let caret {
+      forgotten = (caret, turn)
+    }
+    caret = nil
+  }
+
+  /// The person moved what shows themselves: the caret isn't followed until they type, and a zoom to type no longer
+  /// comes back to Fit.
+  mutating func handMoved() {
+    follow.handMoved()
+    zoom.personMoved()
+  }
+
+  /// The person scrolled the other Mac: the caret isn't followed until they type, so the view stays as they look about
+  /// there; what shows here didn't move, so a zoom to type still comes back to Fit.
+  mutating func scrolledThere() {
+    follow.handMoved()
+  }
+
+  /// The person chose Fit or 100%: Fit ends a zoom to type there and none comes again until control is taken again;
+  /// 100% keeps it as theirs.
+  ///
+  /// - Parameters:
+  ///   - scale: What they chose.
+  ///   - fit: Fit, in the pane's zoom where 100% is 1; nil before a display shows.
+  mutating func chose(_ scale: ViewerScale, fit: CGFloat?) {
+    if scale == .fit {
+      dismissed = true
+    }
+    guard let fit else {
+      return
+    }
+    zoom.personMoved(atFit: scale == .fit || fit >= 1)
+  }
+
+  /// Control was taken: a key at Fit may zoom to type again, whatever the person chose before.
+  mutating func controlTaken() {
+    dismissed = false
+  }
+
+  /// Control was given back: a zoom to type comes back to Fit, unless the person moved the view meanwhile, and nothing
+  /// of the typing before is kept, so taking control again starts afresh.
+  ///
+  /// - Returns: What to do.
+  mutating func controlEnded() -> Step? {
+    let back = zoom.keyboardWent(byPerson: true)
+    self = PaneTyping()
+    return back == nil ? nil : .fit
+  }
+
+  /// Zoom to Type was turned off: a zoom to type that holds comes back to Fit, unless the person moved the view
+  /// meanwhile.
+  ///
+  /// - Returns: What to do.
+  mutating func zoomToTypeOff() -> Step? {
+    zoom.keyboardWent(byPerson: true) == nil ? nil : .fit
+  }
+
+  /// Another display shows, or the picture goes: a zoom to type comes back to Fit, unless the person moved the view
+  /// meanwhile or chose 100%, and the caret, the place clicked and the focus's turn are of the display before.
+  ///
+  /// - Returns: Fit, where it comes back to it.
+  mutating func displayChanged() -> ViewerScale? {
+    caret = nil
+    forgotten = nil
+    turn = nil
+    aim.forget()
+    return zoom.keyboardWent(byPerson: true) == nil ? nil : .fit
+  }
+
+  /// The other Mac's focus is no longer asked for: the caret it told is forgotten, as a newer one won't come.
+  mutating func focusStopped() {
+    caret = nil
+    forgotten = nil
+    turn = nil
+  }
+
+  /// What to keep in sight now: the caret the other Mac told, else the box about the place clicked once typing started
+  /// soon after it, while the person's input goes to the other Mac zoomed past Fit and they type without their hand
+  /// pausing it.
+  ///
+  /// - Parameters:
+  ///   - now: When, on the pane's clock.
+  ///   - room: How the pane shows the picture.
+  /// - Returns: What to do.
+  func look(at now: Duration, in room: Room) -> Step? {
+    guard room.controlling, room.scale == .actual, follow.follows(at: now, keyboardUp: false),
+      let box = caret ?? aim.box(on: room.points)
+    else {
+      return nil
+    }
+    return .keep(box)
+  }
+}

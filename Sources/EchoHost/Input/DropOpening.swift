@@ -8,7 +8,8 @@ import Synchronization
 /// into its windows.
 ///
 /// Drags and the release follow the press to the window it went to, the panel, and then carry the drag: no other Echo
-/// window takes them without a press of its own, which is refused.
+/// window takes them without a press of its own, which is refused. A class, as its `Mutex` can't be copied and the
+/// drop and the guard share it.
 public final class DropOpening: Sendable {
   struct State: Equatable {
     /// The panel, in global points from the top left.

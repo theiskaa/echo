@@ -10,18 +10,18 @@ import Testing
 // thrown away.
 struct FileReceivingTests {
   // A file of log lines, which packs many times smaller, its entry first.
-  private static let bytes = Data.logLines(200_000)
+  static let bytes = Data.logLines(200_000)
 
-  private static func path(_ parts: String...) throws -> WirePath {
+  static func path(_ parts: String...) throws -> WirePath {
     try #require(WirePath(parts))
   }
 
-  private static func entry(_ size: Int, at path: WirePath) throws -> FileMessage {
+  static func entry(_ size: Int, at path: WirePath) throws -> FileMessage {
     .entry(try #require(FileEntry(path: path, changed: 0, item: .file(size: UInt64(size), runs: false))))
   }
 
   // The file's entry and data, in pieces of the largest size.
-  private static func file(_ bytes: Data = Self.bytes) throws -> [FileMessage] {
+  static func file(_ bytes: Data = Self.bytes) throws -> [FileMessage] {
     var messages = [try entry(bytes.count, at: try path("a"))]
     for start in stride(from: bytes.startIndex, to: bytes.endIndex, by: FileData.longest) {
       let end = min(start + FileData.longest, bytes.endIndex)
@@ -31,19 +31,19 @@ struct FileReceivingTests {
   }
 
   // Packed bytes as slices of the largest size.
-  private static func slices(_ packed: Data) throws -> [FileMessage] {
+  static func slices(_ packed: Data) throws -> [FileMessage] {
     try stride(from: packed.startIndex, to: packed.endIndex, by: FileData.longest)
       .map { start in
         .packed(try #require(FilePacked(packed[start..<min(start + FileData.longest, packed.endIndex)])))
       }
   }
 
-  private static func header(_ method: FileMethod, unpacked: Int, packed: Int) throws -> FileMessage {
+  static func header(_ method: FileMethod, unpacked: Int, packed: Int) throws -> FileMessage {
     .block(try #require(FileBlock(method: method, unpacked: unpacked, packed: packed)))
   }
 
   // Bytes packed, and the header that says what they unpack to, which may lie.
-  private static func block(
+  static func block(
     _ bytes: Data,
     with method: FileMethod = .lzfse,
     unpacked: Int? = nil
@@ -53,7 +53,7 @@ struct FileReceivingTests {
   }
 
   // These messages packed as one block: its header, then its slices.
-  private static func packed(_ messages: [FileMessage], with method: FileMethod = .lzfse) throws -> [FileMessage] {
+  static func packed(_ messages: [FileMessage], with method: FileMethod = .lzfse) throws -> [FileMessage] {
     let (header, packed) = try block(FileBlock.bytes(of: messages), with: method)
     return [header] + (try slices(packed))
   }

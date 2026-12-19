@@ -14,6 +14,16 @@ struct CapsuleButtonStyle: ButtonStyle {
     /// A faint wash of the accent with the accent's words in semibold: the one thing to do on glass, such as Bring,
     /// or the answer Return gives.
     case quietDefault
+    /// The neutral fill with faint words: a button that is off, where it is not drawn as its own kind faded
+    /// (``whenOff``).
+    case off
+
+    /// A button on a page's ground that isn't the one thing to do, beside it or alone: the control face on the Mac's
+    /// card, and on iOS's grey ground a quiet wash.
+    static let secondary = Platform.pick(mac: Kind.plain, mobile: .quiet)
+    /// What a button that is off is drawn as: on the Mac its own kind, faded; on iOS ``off`` at full strength, whose
+    /// words read at 3:1 on its fill.
+    static let whenOff: Kind? = Platform.pick(mac: nil, mobile: .off)
   }
 
   enum Size {
@@ -34,14 +44,23 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     var padding: CGFloat {
       switch self {
-      case .small: Spacing.m
+      case .small: ControlLayout.smallButtonPadding
       case .large: ControlLayout.largeButtonPadding
       case .page: ControlLayout.pageButtonPadding
       }
     }
 
     var minWidth: CGFloat? {
-      self == .page ? ControlLayout.pageButtonMinWidth : nil
+      switch self {
+      case .small: nil
+      case .large: ControlLayout.largeButtonMinWidth
+      case .page: ControlLayout.pageButtonMinWidth
+      }
+    }
+
+    /// How far past its edge it takes a touch: a small one, where a finger needs more than its height.
+    var touchRoom: CGFloat {
+      self == .small ? ControlLayout.touchRoom : 0
     }
 
     func font(strong: Bool) -> Font {
@@ -64,6 +83,8 @@ struct CapsuleButtonStyle: ButtonStyle {
   var kind = Kind.plain
   var size = Size.small
   var outline = Outline.pill(fills: false)
+  /// How wide a capsule is, whatever its words and its size's least; nil for as its outline says.
+  var width: CGFloat?
 
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.colorScheme) private var colorScheme
@@ -71,54 +92,70 @@ struct CapsuleButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(size.font(strong: kind == .quietDefault))
-      .lineLimit(1)
+      // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
+      .lineLimit(ControlLayout.growsWithText ? nil : 1)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
-      .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: size.height)
+      .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
-        Capsule()
+        shape
           .fill(fill(pressed: configuration.isPressed))
           // A pressed primary darkens its fill only, as a native prominent button does; its label stays white.
-          .brightness(configuration.isPressed && kind == .primary ? ControlLayout.pressedDarken : 0)
+          .brightness(configuration.isPressed && drawn == .primary ? ControlLayout.pressedDarken : 0)
           .overlay {
-            if kind == .plain {
-              Capsule()
-                .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
+            if drawn == .plain {
+              shape
+                .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
               if configuration.isPressed {
-                Capsule()
-                  .fill(Palette.fillPressed)
+                shape
+                  .fill(Colors.fillPressed)
               }
             }
           }
           .shadow(
-            color: Palette.shadow.opacity(kind == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
+            color: Colors.shadow.opacity(drawn == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
             radius: ControlLayout.buttonShadowRadius,
             y: ControlLayout.shadowDrop
           )
       }
-      .opacity(isEnabled ? 1 : ControlLayout.disabled)
+      .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
-      .contentShape(Capsule())
+      .contentShape(touchShape)
       // The keyboard's focus ring follows the capsule, not the frame around it.
-      .contentShape(.focusEffect, Capsule())
+      #if os(macOS)
+        .contentShape(.focusEffect, shape)
+      #endif
+  }
+
+  // A capsule, or a circle, at one line. Where its words wrap it keeps the corners of one line, so they stay clear of
+  // its round ends rather than it rounding into a ball.
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: size.height / 2)
+  }
+
+  // The kind it is drawn as: its own, or while it is off, the kind for that where there is one.
+  private var drawn: Kind {
+    isEnabled ? kind : Kind.whenOff ?? kind
   }
 
   // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held.
   private func fill(pressed: Bool) -> Color {
-    switch kind {
-    case .plain: Palette.segment
+    switch drawn {
+    case .plain: Colors.segment
     case .primary: Color.accentColor
-    case .quiet: pressed ? Palette.fillPressed : Palette.fill
-    case .quietDefault: pressed ? Palette.accentHeld : Palette.accentSoft
+    case .quiet: pressed ? Colors.fillPressed : Colors.fill
+    case .quietDefault: pressed ? Colors.accentHeld : Colors.accentSoft
+    case .off: Colors.fill
     }
   }
 
   private var ink: Color {
-    switch kind {
+    switch drawn {
     case .plain, .quiet: Color.primary
-    case .primary: Palette.onAccent
-    case .quietDefault: Palette.acting
+    case .primary: Colors.onAccent
+    case .quietDefault: Colors.acting
+    case .off: Color.secondary
     }
   }
 
@@ -142,6 +179,20 @@ struct CapsuleButtonStyle: ButtonStyle {
     case .circle: size.height
     }
   }
+
+  // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
+  private var maxHeight: CGFloat? {
+    switch outline {
+    case .pill: ControlLayout.growsWithText ? nil : size.height
+    case .circle: size.height
+    }
+  }
+
+  // What takes a click or a touch: the capsule, and the room past its edge where it has any.
+  private var touchShape: some Shape {
+    shape
+      .inset(by: -size.touchRoom)
+  }
 }
 
 extension ButtonStyle where Self == CapsuleButtonStyle {
@@ -150,11 +201,15 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
     CapsuleButtonStyle()
   }
 
-  /// A capsule of a given kind and size.
-  static func capsule(_ kind: CapsuleButtonStyle.Kind, _ size: CapsuleButtonStyle.Size, fills: Bool = false)
-    -> CapsuleButtonStyle
-  {
-    CapsuleButtonStyle(kind: kind, size: size, outline: .pill(fills: fills))
+  /// A capsule of a given kind and size, as wide as its words, as wide as it is offered where it fills, or `width`
+  /// wide where one is given.
+  static func capsule(
+    _ kind: CapsuleButtonStyle.Kind,
+    _ size: CapsuleButtonStyle.Size,
+    fills: Bool = false,
+    width: CGFloat? = nil
+  ) -> CapsuleButtonStyle {
+    CapsuleButtonStyle(kind: kind, size: size, outline: .pill(fills: fills), width: width)
   }
 
   /// A circle of a given kind and size, for a symbol alone.
@@ -175,7 +230,7 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
           .buttonStyle(.capsule(.primary, .page))
       }
       .padding(Spacing.l)
-      .background(Palette.card)
+      .background(Colors.card)
       HStack(spacing: Spacing.s) {
         Button(PreviewStates.bringWord) {}
           .buttonStyle(.capsule(.quietDefault, .small))

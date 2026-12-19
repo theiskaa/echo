@@ -14,8 +14,7 @@ struct RoundTrip {
   private static let spread: UInt64 = 500_000_000
 
   // The last few seconds of round trips, for how much the path's own delay swings.
-  private static let historyCount = 20
-  private var history: [UInt64] = []
+  private var history = ProbeHistory(.roundTrip)
   private var least: (ns: UInt64, at: UInt64)?
   // The least since `least` was last set, which takes its place when it expires: of many probes, not only the last
   // four, so jitter doesn't raise it.
@@ -23,13 +22,10 @@ struct RoundTrip {
   private var recent: [(ns: UInt64, at: UInt64)] = []
 
   /// How much the path's round trip swings by itself, as Wi-Fi does: the fifth of the way down from the top of the
-  /// last few seconds of probes, over their least. A delay within this is the path, not a queue.
+  /// last few seconds of probes, over their least. A delay within this is the path, not a queue. Worked out as each
+  /// probe comes, as every frame's log notes read it.
   var jitter: UInt64 {
-    guard history.count >= Self.historyCount / 4, let least = history.min() else {
-      return 0
-    }
-    let sorted = history.sorted()
-    return sorted[(sorted.count - 1) * 4 / 5] - least
+    history.swing
   }
 
   /// The round trip with no queue, once one has been measured.
@@ -42,7 +38,7 @@ struct RoundTrip {
   /// acknowledgements take this long, not the least. Not `base` and the swing: `base` follows four slow probes in a
   /// row, which a radio's holds make, and the swing would count them twice.
   var usual: UInt64? {
-    guard history.count >= Self.historyCount / 4, let least = history.min() else {
+    guard history.isReady, let least = history.samples.min() else {
       return base
     }
     return least + jitter
@@ -54,10 +50,7 @@ struct RoundTrip {
   ///   - ns: Its round trip, without the time the other Mac held it.
   ///   - at: When it came back, in host time.
   mutating func heard(_ ns: UInt64, at: UInt64) {
-    history.append(ns)
-    if history.count > Self.historyCount {
-      history.removeFirst()
-    }
+    history.add(ns)
     recent.append((ns, at))
     if recent.count > Self.recentCount {
       recent.removeFirst()

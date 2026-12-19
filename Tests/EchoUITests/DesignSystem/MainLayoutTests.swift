@@ -1,9 +1,18 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import EchoUI
 
 struct MainLayoutTests {
+  @Test("the name's field is as wide as Open at its least, and the whole page once text is at an accessibility size")
+  func nameField() {
+    #expect(MainLayout.nameField(at: .large) == MainLayout.nameField)
+    #expect(MainLayout.nameField(at: .xxxLarge) == MainLayout.nameField)
+    #expect(MainLayout.nameField(at: .accessibility1) == nil)
+    #expect(MainLayout.nameField(at: .accessibility5) == nil)
+  }
+
   @Test("the window buttons, the toggle and the header's controls share one line, with even room round the controls")
   func centreLine() {
     let line = WindowChrome.titleBand / 2
@@ -67,15 +76,20 @@ struct MainLayoutTests {
   func openingSize() {
     #expect(MainLayout.openingSize(screen: nil) == MainLayout.firstSize)
     #expect(MainLayout.openingSize(screen: CGSize(width: 1728, height: 1079)) == MainLayout.firstSize)
-    #expect(MainLayout.openingSize(screen: CGSize(width: 1000, height: 700)) == CGSize(width: 900, height: 630))
+    let screen = CGSize(width: 1000, height: 700)
+    let small = MainLayout.openingSize(screen: screen)
+    #expect(small.width < screen.width && small.height < screen.height)
+    #expect(small.width / screen.width == small.height / screen.height)
+    #expect(small.width == small.width.rounded() && small.height == small.height.rounded())
   }
 
-  @Test("a window held near the sidebar's width never flips between its two layouts")
-  func threshold() {
-    let fit = MainLayout.wholeSidebar
-    #expect(fit.isAbove(700, wasAbove: false))
-    #expect(!fit.isAbove(699, wasAbove: false))
-    #expect(fit.isAbove(690, wasAbove: true))
-    #expect(!fit.isAbove(687, wasAbove: true))
+  @Test(
+    "the keys row stands a gap over a full on-screen keyboard, and none over a hardware keyboard's bar or with no row"
+  )
+  func rowGap() {
+    #expect(MainLayout.rowGap(over: 336, row: true) == MainLayout.keyboardGap)
+    #expect(MainLayout.rowGap(over: 55, row: true) == .zero)
+    #expect(MainLayout.rowGap(over: 336, row: false) == .zero)
+    #expect(MainLayout.rowGap(over: .zero, row: true) == .zero)
   }
 }

@@ -50,17 +50,20 @@ struct Screen {
     Displays(firstOf: displays.map { describe($0) })
   }
 
-  /// The display with this ID, or the main one.
+  /// The display with this ID, or the main one, listed first, where none has it, as one unplugged since the viewer
+  /// heard of it: the picture goes on, of the main display, and never stops for a display that has gone.
   ///
-  /// - Parameter id: A display's ID from the viewer.
-  /// - Returns: The display.
-  func display(_ id: UInt32) -> SCDisplay? {
-    displays.first { $0.displayID == id } ?? displays.first
+  /// - Parameters:
+  ///   - id: A display's ID from the viewer.
+  ///   - displays: The displays, main first.
+  ///   - number: A display's ID.
+  /// - Returns: The display; nil only when none is listed, as while the display sleeps.
+  static func pick<Display>(_ id: UInt32, from displays: [Display], number: (Display) -> UInt32) -> Display? {
+    displays.first { number($0) == id } ?? displays.first
   }
 
   /// A display's size in pixels.
   ///
-  /// - Parameter display: The display.
   /// - Returns: Its width and height.
   static func pixels(of display: SCDisplay) -> (width: Int, height: Int) {
     guard let mode = CGDisplayCopyDisplayMode(display.displayID) else {

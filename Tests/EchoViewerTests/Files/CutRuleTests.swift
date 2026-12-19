@@ -9,9 +9,16 @@ struct CutRuleTests {
     _ end: FileEnd,
     resumable: Bool = true,
     resuming: Bool = false,
-    sessionEnding: Bool = false
+    sessionEnding: Bool = false,
+    mayHaveLanded: Bool = false
   ) -> CutRule.Next {
-    CutRule.next(after: end, resumable: resumable, resuming: resuming, sessionEnding: sessionEnding)
+    CutRule.next(
+      after: end,
+      resumable: resumable,
+      resuming: resuming,
+      sessionEnding: sessionEnding,
+      mayHaveLanded: mayHaveLanded
+    )
   }
 
   @Test("a drop the link cut waits for the next session, to be taken up there")
@@ -36,11 +43,35 @@ struct CutRuleTests {
     #expect(Self.next(.notOpened, resuming: true) == .end(.notOpened))
   }
 
-  @Test("a drop the other Mac no longer holds, or whose resume met no answer, goes again from the start")
+  @Test("a drop the other Mac says it no longer holds goes again from the start")
   func notHeld() {
     #expect(Self.next(.refused(.gone), resuming: true) == .sendAgain)
-    #expect(Self.next(.dropped, resuming: true) == .sendAgain)
     #expect(Self.next(.refused(.gone), resuming: true, sessionEnding: true) == .keep(resuming: false))
+  }
+
+  @Test("a drop that may have landed is never sent from the start when the other Mac no longer holds it")
+  func mayHaveLandedNotSentAgain() {
+    for sessionEnding in [false, true] {
+      let next = Self.next(.refused(.gone), resuming: true, sessionEnding: sessionEnding, mayHaveLanded: true)
+      #expect(next == .end(.unanswered))
+    }
+  }
+
+  @Test("a drop that may have landed whose taking up couldn't open ends unconfirmed, never as not sent")
+  func mayHaveLandedNotOpened() {
+    #expect(Self.next(.notOpened, resuming: true, mayHaveLanded: true) == .end(.unanswered))
+  }
+
+  @Test("a drop that may have landed may no longer once taking it up was cut short, as the other Mac held it unplaced")
+  func heldUnplaced() {
+    #expect(!CutRule.mayHaveLanded(after: .cut, resuming: true, before: true))
+    #expect(CutRule.mayHaveLanded(after: .dropped, resuming: true, before: true))
+    #expect(CutRule.mayHaveLanded(after: .unanswered, resuming: true, before: false))
+  }
+
+  @Test("a drop whose resume met no answer is kept to be taken up again, never sent again while it may still be placed")
+  func resumeUnanswered() {
+    #expect(Self.next(.dropped, resuming: true) == .keep(resuming: true))
   }
 
   @Test("a drop the session ended before the other Mac took it waits, and goes from the start then")
@@ -54,6 +85,18 @@ struct CutRuleTests {
   func pasteNeverKept() {
     #expect(Self.next(.cut, resumable: false, sessionEnding: true) == .end(.dropped))
     #expect(Self.next(.dropped, resumable: false, sessionEnding: true) == .end(.dropped))
+  }
+
+  @Test("a resume the other Mac never answered once it had all of it ends unconfirmed on a session that stands")
+  func resumeUnansweredEnds() {
+    #expect(Self.next(.unanswered, resuming: true) == .end(.unanswered))
+  }
+
+  @Test("a drop the other Mac never answered once it had all of it is taken up as one cut, and a paste ends so")
+  func unanswered() {
+    #expect(Self.next(.unanswered) == .resumeNow)
+    #expect(Self.next(.unanswered, sessionEnding: true) == .keep(resuming: true))
+    #expect(Self.next(.unanswered, resumable: false) == .end(.unanswered))
   }
 
   @Test("a drop that landed, failed or was refused for any other reason is over")

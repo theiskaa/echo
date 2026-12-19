@@ -4,6 +4,10 @@
 /// that comes sooner waits, a newer one takes its place, and the newest goes when the last lands or the refresh
 /// passes, whichever is first. A present that lands after a newer one went only lets the next go a little sooner.
 ///
+/// Only one decoded picture ever waits here, and a newer one simply takes its place. That is not the frames waiting
+/// to be decoded before it: each of those is made from the one before, so they wait in order until a key frame takes
+/// the place of them all (``FrameBacklog``).
+///
 /// The refresh is learned from when presents land: the shortest gap between two landings, within two refreshes at
 /// 60 Hz, is one refresh of this display. It starts at 120 Hz, so a fast display is never held to 60, and a 60 Hz one
 /// is found within a few frames.

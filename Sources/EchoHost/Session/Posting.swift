@@ -5,29 +5,91 @@ import Foundation
 
 /// This Mac's input as a session uses it: a seam, live through `CGEvent` and faked in tests.
 struct Posting: Sendable {
-  /// Posts one message from the viewer, after those before it; never waits.
-  var post: @Sendable (InputMessage) -> Void
-  /// The picture now shows this display, which positions are fractions of.
-  var show: @Sendable (_ display: UInt32) -> Void
+  /// Puts what the viewer pasted on the clipboard and pastes it, as ``paste`` says.
+  typealias Paste =
+    @Sendable (
+      _ pasted: @escaping @Sendable () -> ClipboardFiles?,
+      _ goes: @escaping @Sendable () -> Bool
+    ) async -> FileFailure?
+
+  /// Posts one message from the viewer, after those before it; never waits. Returns whether the screen was locked, and
+  /// how many times it had locked, as posting knew them as the message was queued: a lock or an unlock right after it
+  /// never shows as the one it was posted under.
+  let post: @Sendable (InputMessage) -> (locked: Bool, locks: Int)
+  /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
+  /// place lands nowhere.
+  let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void
   /// Whether Echo may control this Mac.
-  var mayControl: @Sendable () -> Bool
+  let mayControl: @Sendable () -> Bool
   /// Where a point the viewer sent is on this Mac's screen, on the display shown; nil when none is.
-  var point: @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?
+  let point: @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?
   /// Drops files at a point ``point`` gave, as a person's drag would, in turn with the input, which waits for it, and
   /// only while it is on the display shown: whether the place there took them.
-  var drop: @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool
-  /// What was copied on this Mac since the last look, read only where macOS doesn't ask: text, and files or a picture
-  /// only when they are taken now; otherwise such a copy waits for a look that takes it.
-  var copied: @Sendable (_ files: Bool) async -> ClipboardCopy?
+  let drop: @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool
+  /// What was copied on this Mac since the last look, read only where macOS doesn't ask: text, files or a picture.
+  let copied: @Sendable () async -> ClipboardCopy?
   /// The files or picture handed out last go again at the next look, as they never reached the viewer; unless a newer
   /// copy was looked at since.
-  var again: @Sendable () async -> Void
-  /// Puts what the viewer pasted on this Mac's clipboard, for the ⌘V that follows: whether it went on.
-  var copy: @Sendable (ClipboardFiles) async -> Bool
+  let again: @Sendable () async -> Void
+  /// The clipboard's change count, which macOS never asks about: a copy made since one was looked at changes it.
+  var copyCount: @Sendable () async -> Int = { 0 }
+  /// Takes what is on the clipboard now as looked at, so nothing copied before, as the session before pasted, goes.
+  var skipCopies: @Sendable () async -> Void = {}
+  /// Puts what the viewer pasted on this Mac's clipboard and posts ⌘V, as one step in turn with the input, only if it
+  /// still goes then and as it is written: nil once pasted; ``FileFailure/cancelled`` when it no longer went, before
+  /// `pasted` made it; ``FileFailure/couldntWrite`` when `pasted` made nothing, as its files couldn't be kept, or the
+  /// clipboard didn't take it.
+  let paste: Paste
   /// What a drag on this Mac carries.
-  var drags: DragLook
-  /// Whether the screen is locked: now, then on every change.
-  var locks: AsyncStream<Bool>
-  /// Lets go of everything, stops watching, and ends `locks`.
+  let drags: DragLook
+  /// Whether the screen is locked: now, then on every change, each notice numbered in order.
+  let locks: AsyncStream<LockNotice>
+  /// The pointer's shape now, in whichever app shows it; nil where none is read.
+  let pointerShape: (@Sendable () async -> PointerShape)?
+  /// How a held key repeats on this Mac now, as its Keyboard settings say; nil where none is read, and the viewer
+  /// repeats at macOS's own pace.
+  var keyRepeat: (@Sendable () async -> KeyRepeatPace)? = nil
+  /// Follows the focus in the app in front on this display, or stops; each change is told in `focuses`. Asking, the
+  /// viewer wants the focus, rather than only the part of the display it shows, so a Chromium app in front is asked
+  /// for its accessibility tree.
+  let follow: @Sendable (_ display: UInt32?, _ asking: Bool) async -> Void
+  /// Looks at the focus followed, a moment after the viewer's input that may have moved it, only if it still goes just
+  /// before the look.
+  let look: @Sendable (FocusLook, _ goes: @escaping @Sendable () -> Bool) async -> Void
+  /// Waits until everything posted before now went, as a drop ahead may hold it, so a look at what it moved comes
+  /// after it; at once unless said.
+  var settled: @Sendable () async -> Void = {}
+  /// The focus while followed, the newest only, so one that waits is replaced.
+  let focuses: AsyncStream<Focus>
+  /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
+  /// or the shortcuts couldn't be read.
+  let refusals: AsyncStream<SystemAction>
+  /// The viewer's primary press posted here and still held, with the drag pasteboard's count as it went down and
+  /// whether a move of its own dragged it; nil when none is: one refused, let go of, or released by Echo itself, as the
+  /// display shown changed, the screen locked or the viewer let go, from the moment that is queued; and nil for good
+  /// once someone at this Mac pressed the button too.
+  var pressed: @Sendable () -> HeldPress? = { nil }
+  /// Each time the viewer carried its pointer out of the picture, in turn with the input before it: the press posted
+  /// and still held then, nil when none is, so a press still waiting its turn is never taken for one refused.
+  var exits = AsyncStream<HeldPress?> { $0.finish() }
+  /// Whether the screen is locked, and how many times it has locked, as posting knows it at once.
+  var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
+  /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
+  var lockNotice: @Sendable () -> LockNotice = { .none }
+  /// Drops everything still waiting to be posted, keys, clicks, text and drops alike, at once, as the session ends,
+  /// before it waits for anything.
+  var cut: @Sendable () -> Void = {}
+
+  /// Lets go of every key and button held and ends the posting's queue, as the session ends, before anything else is
+  /// waited for. The service adds to it, so it hears once all is let go.
+  var release: @Sendable () async -> Void
+  /// Once nothing of the session can call in any more: lets go of anything still held, stops watching the lock, the
+  /// layout and the focus, and ends `locks`, so no watcher a late call set up outlives the session.
   var finish: @Sendable () async -> Void
+
+  /// Lets go of everything and stops watching at once, for a session that never ran, where nothing can call in late.
+  func close() async {
+    await release()
+    await finish()
+  }
 }

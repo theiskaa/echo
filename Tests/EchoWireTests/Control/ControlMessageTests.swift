@@ -15,6 +15,12 @@ struct ControlMessageTests {
     arguments: [
       (UInt8(6), Data([2])),
       (UInt8(11), Data([0])),
+      (UInt8(15), Data([0])),
+      (UInt8(15), Data([17])),
+      (UInt8(21), Data([45])),
+      (UInt8(23), Data([0])),
+      (UInt8(23), Data([9])),
+      (UInt8(24), Data([2])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
@@ -118,5 +124,101 @@ struct ControlMessageTests {
       try InputMessage.decode(kind: 32, body: body)
     }
     #expect(ClipboardText(String(repeating: "a", count: ClipboardText.longest + 1)) == nil)
+  }
+
+  @Test("a region of all zero is the whole display")
+  func wholeDisplay() throws {
+    let body = Data([1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0] + Array(repeating: 0, count: 8) + [5, 0, 0, 0])
+    #expect(
+      try ControlMessage.decode(kind: 8, body: body) == .viewport(Viewport(display: 1, width: 2, height: 2, ask: 5))
+    )
+  }
+
+  @Test("a region with a zero width or height, or past the display's far edge, can't be made or read")
+  func badRegion() {
+    #expect(Region(x: 0, y: 0, width: .max, height: .max) != nil)
+    #expect(Region(x: 1, y: 0, width: 0, height: 1) == nil)
+    #expect(Region(x: 0, y: 1, width: 1, height: 0) == nil)
+    #expect(Region(x: 1, y: 0, width: .max, height: 1) == nil)
+    #expect(Region(x: 0, y: 1, width: 1, height: .max) == nil)
+    // x 1, y 0, width 0, height 1; then x 1, width 65,535.
+    for region: [UInt8] in [[1, 0, 0, 0, 0, 0, 1, 0], [1, 0, 0, 0, 0xFF, 0xFF, 1, 0]] {
+      #expect(throws: WireError.unknownValue) {
+        try ControlMessage.decode(kind: 22, body: Data(region + Array(repeating: 0, count: 8)))
+      }
+    }
+  }
+
+  @Test("a route is a host name or an address in Tailscale's own ranges, made or read")
+  func routes() throws {
+    let refused: [(TailnetRoute.Kind, [UInt8])] = [
+      (.name, []), (.name, Array(".studio".utf8)), (.name, Array("studio.".utf8)), (.name, Array("stu dio".utf8)),
+      (.name, Array("é".utf8)), (.name, Array(repeating: UInt8(ascii: "a"), count: 254)),
+      (.ipv4, [192, 168, 1, 2]), (.ipv4, [100, 128, 0, 1]), (.ipv4, [100, 64, 0]),
+      (.ipv6, [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE1] + Array(repeating: 0, count: 10)),
+    ]
+    for (kind, bytes) in refused {
+      #expect(TailnetRoute(kind, bytes: bytes) == nil)
+    }
+    #expect(TailnetRoute(.name, bytes: Array(repeating: UInt8(ascii: "a"), count: 253)) != nil)
+    #expect(TailnetRoute(.ipv4, bytes: [100, 127, 255, 255]) != nil)
+    // The same, read: a name ending in a dot, an address outside the range, then a kind that isn't one.
+    for route: [UInt8] in [[1, 2, UInt8(ascii: "a"), UInt8(ascii: ".")], [2, 10, 0, 0, 1], [4]] {
+      #expect(throws: WireError.unknownValue) {
+        try ControlMessage.decode(kind: 20, body: Data([1] + route))
+      }
+    }
+  }
+
+  @Test("more routes than 8 are cut to the first 8, and more than 8 are refused when read")
+  func tooManyRoutes() throws {
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
+    #expect(Routes(firstOf: Array(repeating: route, count: 9)).list.count == Routes.most)
+    #expect(throws: WireError.unknownValue) {
+      try ControlMessage.decode(kind: 20, body: Data([9]))
+    }
+  }
+
+  @Test("a beat under 50 or over 60,000 can't be made or read")
+  func beatOutOfRange() {
+    #expect(Beat(every: Beat.fastest) != nil)
+    #expect(Beat(every: Beat.slowest) != nil)
+    #expect(Beat(every: Beat.fastest - 1) == nil)
+    #expect(Beat(every: Beat.slowest + 1) == nil)
+    // The same, read: 49, then 60,001.
+    for every: [UInt8] in [[49, 0], [0x61, 0xEA]] {
+      #expect(throws: WireError.unknownValue) {
+        try ControlMessage.decode(kind: 14, body: Data(every))
+      }
+    }
+  }
+
+  @Test("beat is the viewer's alone")
+  func beatSender() throws {
+    let beat = try #require(Beat(every: 200))
+    #expect(ControlMessage.beat(beat).sender == .viewer)
+  }
+
+  @Test("a focus with a field past secret, or that ends after its two regions, is refused")
+  func focusField() {
+    let regions = [UInt8](repeating: 0, count: 16)
+    #expect(throws: WireError.unknownValue) {
+      try ControlMessage.decode(kind: 22, body: Data(regions + [4, 0]))
+    }
+    #expect(throws: WireError.truncated) {
+      try ControlMessage.decode(kind: 22, body: Data(regions))
+    }
+  }
+
+  @Test(
+    "only the viewer caps frames or wants focus; only the shared Mac sends routes, a pointer shape, focus, action off"
+  )
+  func newSenders() {
+    #expect(ControlMessage.frameCap(.fifteen).sender == .viewer)
+    #expect(ControlMessage.focusWanted(FocusWanted(true)).sender == .viewer)
+    #expect(ControlMessage.routes(Routes(firstOf: [])).sender == .sharedMac)
+    #expect(ControlMessage.pointerShape(.arrow).sender == .sharedMac)
+    #expect(ControlMessage.focus(Focus(window: nil, caret: nil)).sender == .sharedMac)
+    #expect(ControlMessage.actionOff(ActionOff(.apps)).sender == .sharedMac)
   }
 }

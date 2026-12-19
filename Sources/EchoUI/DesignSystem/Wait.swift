@@ -1,0 +1,35 @@
+import SwiftUI
+
+/// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
+/// how long a key of the keys row is held before it counts as a hold.
+struct Wait: Sendable {
+  /// How long it lasts.
+  let length: Duration
+  /// The clock it is timed on.
+  let clock: any Clock<Duration>
+
+  /// Creates the wait.
+  ///
+  /// - Parameters:
+  ///   - length: How long it lasts.
+  ///   - clock: The clock it is timed on: the wall clock unless another is given.
+  init(_ length: Duration, on clock: any Clock<Duration> = ContinuousClock()) {
+    self.length = length
+    self.clock = clock
+  }
+
+  /// The hold of a key in a middle that scrolls: how long a finger stays on it before the key counts as held.
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func keyHold(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(KeyRowLayout.hold, on: clock)
+  }
+
+  /// Waits its length out.
+  ///
+  /// - Returns: Whether it lasted; false when its task was cancelled first, as when the finger lets go.
+  func lasts() async -> Bool {
+    (try? await clock.sleep(for: length)) != nil
+  }
+}

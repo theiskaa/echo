@@ -1,0 +1,34 @@
+import CoreGraphics
+import Testing
+
+@testable import EchoUI
+
+struct StatsPlacementTests {
+  @Test("the stats card stands at its top wherever it fits whole there with its inset free below")
+  func standsAsEver() {
+    let fits = ViewerLayout.statsTop + 218 + ViewerLayout.statsTrailing
+    #expect(StatsPlacement.stand(ideal: 218, in: 600) == (ViewerLayout.statsTop, 218))
+    #expect(StatsPlacement.stand(ideal: 218, in: fits) == (ViewerLayout.statsTop, 218))
+  }
+
+  @Test("the card stands clear under the speaker, and on iOS under the zoom map pushed below it too")
+  func clearOfTheSpeaker() {
+    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot)
+    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot + Platform.pick(mac: .zero, mobile: ZoomHintLook.foot))
+  }
+
+  @Test("in a short picture the card keeps its top and closes up its rows, never jumping")
+  func closesUp() {
+    let inset = ViewerLayout.statsTrailing
+    let short = StatsPlacement.stand(ideal: 218, in: 260)
+    #expect(short.top == ViewerLayout.statsTop)
+    #expect(short.height == 260 - ViewerLayout.statsTop - inset)
+    var last = StatsPlacement.stand(ideal: 218, in: 400)
+    for height in stride(from: CGFloat(399.5), through: 100, by: -0.5) {
+      let stand = StatsPlacement.stand(ideal: 218, in: height)
+      #expect(stand.top == ViewerLayout.statsTop)
+      #expect(abs(stand.height - last.height) <= 0.5)
+      last = stand
+    }
+  }
+}

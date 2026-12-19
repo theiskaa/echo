@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The app icon as an icon file draws it: the tile on macOS's icon grid, with its margin and shadow.
+/// The app icon as an icon file draws it: the tile on macOS's icon grid, with its margin and shadow. Public for the
+/// tool that renders the icon files; the app shows ``AppIconArt``.
 public struct AppIconTile: View {
   let side: CGFloat
 
@@ -15,7 +16,7 @@ public struct AppIconTile: View {
   public var body: some View {
     AppIconArt(side: side * AppIconLayout.tileShare)
       .shadow(
-        color: .black.opacity(AppIconLayout.shadowOpacity),
+        color: Colors.shadow.opacity(AppIconLayout.shadowOpacity),
         radius: side * AppIconLayout.shadowRadiusShare,
         y: side * AppIconLayout.shadowDropShare
       )

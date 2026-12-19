@@ -1,5 +1,6 @@
 import AppKit
 import CoreMedia
+import EchoWire
 import ScreenCaptureKit
 
 /// ScreenCaptureKit's stream of one display in sRGB, without Echo's windows showing another Mac, and with the pointer
@@ -8,9 +9,13 @@ import ScreenCaptureKit
 final class ScreenStream: NSObject, SCStreamOutput {
   // Sixty a second: what a desktop's changes need, and more than the link carries anyway, as frames are paced to it;
   // faster, on a 120 Hz display, would only spend power.
-  private static let fastest = CMTime(value: 1, timescale: 60)
+  private static let perSecond: Int32 = 60
+  private static let fastest = CMTime(value: 1, timescale: perSecond)
+  /// The time between two captures at their fastest, in nanoseconds of host time.
+  static let interval = 1_000_000_000 / UInt64(perSecond)
   // The picture keeps only the newest capture, so one buffer is ever held here; the rest are ScreenCaptureKit's to
-  // fill while that one is converted.
+  // fill while that one is converted. Not measured: whether fewer ever leave a capture waiting, which needs Screen
+  // Recording to time.
   private static let depth = 3
 
   private let stream: SCStream
@@ -18,33 +23,48 @@ final class ScreenStream: NSObject, SCStreamOutput {
   private let deliver: (CVPixelBuffer, UInt64, ChangedArea) -> Void
   private var reportedNoRects = false
   private let showingPointer: Bool
+  // The display, whose size in points the part captured is measured in, read as each part is asked for: its mode may
+  // change while the stream runs.
+  private let display: CGDirectDisplayID
+  // Its size in points as the stream was made, for a display no longer there to read.
+  private let pointsAtStart: CGSize
+  // What the stream captures now and how, which a picture taken afresh is taken with: changed as the stream takes a
+  // new filter or part, and read by a picture taken meanwhile. A change whose caller gave up on it may still be taken
+  // after a newer one, so each holds the newest asked for of those taken.
+  private let taking = NSLock()
+  private var filter: LatestAsked<SCContentFilter>
+  private var configuration: LatestAsked<SCStreamConfiguration>
 
   /// Creates a stream, not yet started.
   ///
   /// - Parameters:
+  ///   - plan: The windows left out of the picture, whether the pointer is drawn in it, its size in pixels, and the
+  ///     part of the display captured.
   ///   - display: The display.
-  ///   - hidden: Windows left out of the picture.
-  ///   - showingPointer: Whether the pointer is drawn in the picture.
-  ///   - size: The picture's size in pixels.
   ///   - queue: The capture queue, where pictures arrive.
   ///   - deliver: Receives each new picture.
   ///   - stopped: Called when macOS stops the stream, on no particular thread.
   init?(
-    display: SCDisplay,
-    hiding hidden: [SCWindow],
-    showingPointer: Bool,
-    size: StreamSize,
+    _ plan: Streaming.Plan,
+    of display: SCDisplay,
     queue: DispatchQueue,
     deliver: @escaping (CVPixelBuffer, UInt64, ChangedArea) -> Void,
     stopped: @escaping @Sendable (HostError) -> Void
   ) {
-    let configuration = Self.configuration(size: size, showingPointer: showingPointer)
+    let (hidden, showingPointer) = (plan.hiding.screen.hidden, plan.showingPointer)
+    let points = CGSize(width: display.width, height: display.height)
+    let part = plan.region?.rect(in: points)
+    let configuration = Self.configuration(size: plan.size, part: part, showingPointer: showingPointer)
     let filter = SCContentFilter(display: display, excludingWindows: hidden)
     let stops = StreamStops(stopped)
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
     self.stream = stream
     self.stops = stops
+    self.filter = LatestAsked(filter)
+    self.configuration = LatestAsked(configuration)
     self.showingPointer = showingPointer
+    self.display = display.displayID
+    pointsAtStart = points
     self.deliver = deliver
     super.init()
     do {
@@ -66,15 +86,21 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
-  /// Captures at another size from now on, without stopping: what is left out stays left out. Pictures already on
-  /// their way still come at the old size.
+  /// Captures at another size, or another part of the display, from now on, without stopping: what is left out stays
+  /// left out. Pictures already on their way still come as before.
   ///
-  /// - Parameter size: The new size.
+  /// - Parameters:
+  ///   - size: The new size.
+  ///   - region: The part of the display captured; none is all of it.
   /// - Returns: Whether the stream took it.
-  func resize(to size: StreamSize) async -> Bool {
-    let configuration = Self.configuration(size: size, showingPointer: showingPointer)
+  func resize(to size: StreamSize, region: Region?) async -> Bool {
+    let bounds = CGDisplayBounds(display).size
+    let points = bounds.width > 0 && bounds.height > 0 ? bounds : pointsAtStart
+    let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
+    let ask = taking.withLock { self.configuration.ask() }
     do {
       try await stream.updateConfiguration(configuration)
+      taking.withLock { self.configuration.answered(configuration, asked: ask) }
       return true
     } catch {
       Log.picture.error("The stream couldn't change size, so it starts again: \(error, privacy: .public)")
@@ -82,10 +108,13 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
-  private static func configuration(size: StreamSize, showingPointer: Bool) -> SCStreamConfiguration {
+  private static func configuration(size: StreamSize, part: CGRect?, showingPointer: Bool) -> SCStreamConfiguration {
     let configuration = SCStreamConfiguration()
     configuration.width = size.width
     configuration.height = size.height
+    if let part {
+      configuration.sourceRect = part
+    }
     configuration.pixelFormat = kCVPixelFormatType_32BGRA
     // Unsafe: an imported Core Graphics constant, never written.
     unsafe configuration.colorSpaceName = CGColorSpace.sRGB
@@ -103,8 +132,11 @@ final class ScreenStream: NSObject, SCStreamOutput {
   ///   - display: The display captured.
   /// - Returns: Whether the stream took the new filter.
   func hide(_ hidden: [SCWindow], on display: SCDisplay) async -> Bool {
+    let filter = SCContentFilter(display: display, excludingWindows: hidden)
+    let ask = taking.withLock { self.filter.ask() }
     do {
-      try await stream.updateContentFilter(SCContentFilter(display: display, excludingWindows: hidden))
+      try await stream.updateContentFilter(filter)
+      taking.withLock { self.filter.answered(filter, asked: ask) }
       return true
     } catch {
       Log.picture.error("The stream didn't take what it leaves out: \(error, privacy: .public)")
@@ -112,9 +144,28 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
+  /// A picture of what the stream captures now, taken afresh with its filter and configuration, so it leaves out what
+  /// the stream leaves out and is of its part and size.
+  ///
+  /// - Returns: The picture; nil when none could be taken.
+  func snapshot() async -> CVPixelBuffer? {
+    let (filter, configuration) = taking.withLock { (self.filter.value, self.configuration.value) }
+    do {
+      return try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
+        .imageBuffer
+    } catch {
+      Log.picture.error("A picture couldn't be taken afresh: \(error, privacy: .public)")
+      return nil
+    }
+  }
+
   /// Stops capturing.
   func stop() async {
-    try? await stream.stopCapture()
+    do {
+      try await stream.stopCapture()
+    } catch {
+      Log.picture.error("The stream didn't stop: \(error, privacy: .public)")
+    }
   }
 
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
