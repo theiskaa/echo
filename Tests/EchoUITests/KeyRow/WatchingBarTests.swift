@@ -21,7 +21,8 @@ struct WatchingBarTests {
     #expect(!layout.scrolls)
     let cell = KeyRowLayout.cell
     let together =
-      KeyRowFit.card(1, cell: KeyRowLayout.key) + KeyRowFit.card(6 + 1, cell: cell) + KeyRowFit.card(2, cell: cell)
+      KeyRowFit.card(1, cell: KeyRowLayout.key) + KeyRowFit.card(6 + 1, cell: cell)
+      + KeyRowFit.card(2, cell: cell + KeyRowLayout.toolExtra)
       + KeyRowLayout.cardGap * 2
     #expect(layout.span(in: pad) == together)
   }

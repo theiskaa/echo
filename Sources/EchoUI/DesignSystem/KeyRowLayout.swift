@@ -10,6 +10,9 @@ public enum KeyRowLayout {
   /// iPhone narrower than that. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
   /// own, round its ``highlight``.
   static let cell: CGFloat = 36
+  /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
+  /// row's most pressed, so their card stands a little apart from the keys beside it.
+  static let toolExtra: CGFloat = 4
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
   /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's.
   static let highlight: CGFloat = 30

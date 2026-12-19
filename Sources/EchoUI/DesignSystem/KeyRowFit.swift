@@ -33,6 +33,9 @@ enum KeyRowFit {
     var whole = 0
     /// How much of the next key shows, cut at the middle's edge, of its width.
     var cut: CGFloat = 0
+    /// How much wider a tool's cell is than a key's (``KeyRowLayout/toolExtra``): none for a lone tool, a circle, at
+    /// the largest keys, or where the extra would make a row that fits whole scroll.
+    var toolExtra: CGFloat = 0
 
     /// The layout as the row tells it: every key showing, or the middle scrolling in three cards or two.
     var mode: KeyRowMode {
@@ -124,10 +127,16 @@ enum KeyRowFit {
       leftLone ? key : cell
     }
 
-    /// A tool's cell across: a cell, as every key's, or, for a tool standing alone, as wide as a key is tall, so its
-    /// card is a circle as tall as the row.
+    /// A tool's cell across: a little wider than a key's (``KeyRowLayout/toolExtra``), or, for a tool standing alone,
+    /// as wide as a key is tall, so its card is a circle as tall as the row.
     var toolCell: CGFloat {
-      lone ? key : cell
+      lone ? key : cell + toolExtra
+    }
+
+    // What the tools' card takes across beyond the cells it shares the room in: a lone tool's whole circle, or each
+    // tool's extra width.
+    fileprivate var toolsBeyond: CGFloat {
+      lone ? key : CGFloat(right.count) * toolExtra
     }
 
     // Whether the left card holds one key alone, a circle that takes no share of the room.
@@ -215,6 +224,15 @@ enum KeyRowFit {
     var row = Layout(left: left, middle: middle, right: side.tools, key: key(scaled), cell: cell(scaled))
     row.shortcuts = shortcuts
     row.fixed = side.fixed
+    if row.key < KeyRowLayout.keyMost, row.right.count > 1 {
+      row.toolExtra = row.key * KeyRowLayout.toolExtra / KeyRowLayout.key
+    }
+    // The tools grow only where every key still shows: where they would make the row scroll, they keep a key's cell.
+    var snug = row
+    snug.toolExtra = .zero
+    if row.span(in: .infinity) > width, snug.span(in: .infinity) <= width {
+      row = snug
+    }
     let needed = row.span(in: .infinity)
     if needed <= width {
       return spread(row, spare: width - needed)
@@ -271,7 +289,7 @@ enum KeyRowFit {
       .filter { !$0.isEmpty }
     let framing =
       sides.map { card($0.count, cell: .zero) + KeyRowLayout.cardGap }
-      .reduce(KeyRowLayout.padding * 2 + (row.lone ? row.key : .zero) + (row.leftLone ? row.key : .zero), +)
+      .reduce(KeyRowLayout.padding * 2 + row.toolsBeyond + (row.leftLone ? row.key : .zero), +)
     let still = [row.leftLone ? .zero : row.left.count, row.lone ? .zero : row.right.count]
       .reduce(row.fixed.count, +)
     let shown = max(width - framing - CGFloat(still) * row.cell, .zero) / row.cell
