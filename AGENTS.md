@@ -38,14 +38,14 @@ Four things decide every change, in this order when they conflict:
 - `EchoUI` holds the design system, the components and the views, which draw EchoModel's states and send its events.
   It imports SwiftUI alone, besides EchoModel, which it re-exports. Only the front ends and the icon tool use it;
   `EchoFront` never does, and decides through EchoModel's values.
-- Each front end is its own level-4 target over the same levels below it: `EchoApp`, the Mac app with its window and
-  menu bar item, an executable; `EchoMobile`, the iPad and iPhone app, a library that the Xcode project in `Mobile/`
-  runs from a shell holding only `@main`, the one read of which device it runs on, its plist, its privacy manifest and
-  its icon; a terminal viewer joins as `EchoTerminal`. Everything a front end shares lives below level 4: the wire, the
-  link, trust and identity in `EchoLink`; the session, decoding and pacing in `EchoViewer`; the presenters, the words,
-  the look and the visit's values in `EchoFront`. What a front end owns stays in it: its input, its picture's view, its
-  windows and its platform's calls. A front end draws through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input
-  messages, so nothing below level 4 knows which one it serves.
+- Each front end is its own level-4 target over the same levels below it: `EchoMac`, the Mac app with its window and
+  menu bar item, an executable whose plist and icon are in `Apps/Mac/`; `EchoMobile`, the iPad and iPhone app, a library
+  that the Xcode project in `Apps/Mobile/` runs from a shell holding only `@main`, the one read of which device it runs
+  on, its plist, its privacy manifest and its icon; a terminal viewer joins as `EchoTerminal`. Everything a front end
+  shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session, decoding and pacing in
+  `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a front end owns stays
+  in it: its input, its picture's view, its windows and its platform's calls. A front end draws through `EchoViewer`'s
+  `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one it serves.
 - `EchoWire` is pure: no IO, no framework but Foundation. A change to a message's bytes raises the
   version, writes its fixtures into `Tests/EchoWireTests/Fixtures/` (by `internal/fixtures/wire/make-v3.py` or
   its successor, from `internal/docs/wire.md` alone), and updates `internal/docs/wire.md`, in the same change. What
@@ -174,9 +174,9 @@ swift build -c release -Xswiftc -warnings-as-errors
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
 swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
   -Xswiftc -warnings-as-errors
-xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
+xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
   -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
-xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
+xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
 ! nm .build/xcode-release/Build/Products/Release-iphoneos/Echo.app/Echo \
   | grep -E 'MobileGallery|SampleRoot|SampleLaunch'
@@ -184,7 +184,7 @@ sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPa
 xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
   -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 xcrun simctl delete "$sim"
-swift format lint --strict -rs Sources Tests Package.swift Mobile
+swift format lint --strict -rs Sources Tests Package.swift Apps
 ```
 
 Unit checks are not proof. A change a person can see or feel is run between two Macs before it is called done, and a

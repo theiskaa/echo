@@ -40,7 +40,7 @@ jobs:
           swift --version
       - name: format
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift format lint --strict -rs Sources Tests Package.swift Mobile
+        run: swift format lint --strict -rs Sources Tests Package.swift Apps
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: swift test
@@ -60,7 +60,7 @@ jobs:
       - name: iPad app
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
-          xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
+          xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
       - name: iOS release contents
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
@@ -68,7 +68,7 @@ jobs:
         # show a state, and holds the stage it shows, so the read is known to see its symbols: its executable and every
         # library and framework in it.
         run: |
-          xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
+          xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
           app=.build/xcode-release/Build/Products/Release-iphoneos/Echo.app
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")

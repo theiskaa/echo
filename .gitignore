@@ -11,5 +11,5 @@
 .DS_Store
 /internal
 xcuserdata/
-Mobile/Echo.xcodeproj/project.xcworkspace/
+Apps/Mobile/Echo.xcodeproj/project.xcworkspace/
 *.profraw
