@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The sidebar's content, straight on the window's ground under the window buttons: This Mac, the other Macs and "Add
-/// a Mac…", scrolling when they don't fit, and the gear at its foot. Always laid out at its whole width, so hiding it
+/// The sidebar's content, straight on the window's ground under the window buttons: This Mac, the other Macs and
+/// "Pair…", scrolling when they don't fit, and the gear at its foot. Always laid out at its whole width, so hiding it
 /// cuts it off rather than laying it out again.
 struct Sidebar: View {
   let state: SidebarState
@@ -35,7 +35,7 @@ struct Sidebar: View {
               send: sendMain
             )
           }
-          AddMacRow(title: state.add, isSelected: state.selected == .add) {
+          PairRow(title: state.pair, isSelected: state.selected == .add) {
             sendMain(.select(.add))
           }
         }

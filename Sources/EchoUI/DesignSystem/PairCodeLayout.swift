@@ -9,11 +9,20 @@ public enum PairCodeLayout {
   static let quietZone = 4
   static let tileRadius: CGFloat = 14
   /// The sheet's width.
-  public static let width: CGFloat = 380
+  public static let width: CGFloat = 340
   /// The tile's side, the same with any code and with none, so the sheet holds its height: room for the code of every
   /// size a QR code up to version 13 has, each with at least its quiet zone around it.
   static let tile: CGFloat = 320
-  static let buttonGap: CGFloat = 18
+  /// The side the tile shows at on the sheet: the whole tile, its code and its quiet zone drawn smaller together.
+  static let shown: CGFloat = 220
+  /// How much smaller the tile draws on the sheet than it is laid out.
+  static let shownScale = shown / tile
+  static let shownRadius = tileRadius * shownScale
+  /// The iPhone and iPad above the code, and the iPhone above the question.
+  static let deviceGlyph: CGFloat = 34
+  static let askingGlyph: CGFloat = 64
+  /// The width the ways to pair without a camera wrap to.
+  static let helpWidth: CGFloat = 240
 
   /// How large each module draws: a whole number of points, so every edge falls on a pixel, and large enough for the
   /// code to be ``side`` across.

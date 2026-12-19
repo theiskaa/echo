@@ -35,6 +35,7 @@ struct PairCodeLayoutTests {
       line: "",
       note: nil,
       action: nil,
+      cantScanTitle: "",
       cantScan: "",
       done: "",
       request: nil

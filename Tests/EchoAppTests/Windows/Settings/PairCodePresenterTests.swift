@@ -47,6 +47,7 @@ struct PairCodePresenterTests {
   @Test("a scan's request turns the sheet into Allow with the device's name and the time left, and no code")
   func allow() {
     let asking = state(showing(), request: scan)
+    #expect(asking?.request?.symbol == MacIcon.iPhone.symbol)
     #expect(asking?.request?.title == PairCodeWords.allow("Maya’s iPhone"))
     #expect(asking?.request?.message == PairCodeWords.scanned("Maya’s iPhone", device: .iPhone))
     #expect(asking?.request?.countdown == ApprovalWords.countdown("0:52"))
@@ -61,6 +62,7 @@ struct PairCodePresenterTests {
   func scannedKind() {
     let iPad = PairingRequest(scanned: "Studio", device: .iPad)
     #expect(state(showing(), request: iPad)?.request?.message == PairCodeWords.scanned("Studio", device: .iPad))
+    #expect(state(showing(), request: iPad)?.request?.symbol == MacIcon.iPad.symbol)
     #expect(
       PairCodeWords.scanned("Studio", device: .iPad)
         == "Studio scanned the code on this Mac. Allow it only if your iPad says Click Allow."

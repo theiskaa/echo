@@ -26,7 +26,7 @@ struct SidebarStateTests {
       selected: nil,
       isLooking: false,
       lookingTitle: "",
-      add: "Add a Mac…",
+      pair: "Pair…",
       settings: "Settings",
       editor: MacEditorState(
         target: .thisMac,

@@ -100,8 +100,8 @@ struct Card<Picture: View>: View {
         }
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .empty(let page):
-      EmptyPage(page: page, send: send)
+    case .pair(let page):
+      PairPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting(let message):
       ConnectingPage(message: message) { sendMain(.viewer($0)) }

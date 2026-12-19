@@ -19,10 +19,10 @@ public enum MainLayout {
   static let sectionGap: CGFloat = 14
   /// Round the gear at the sidebar's foot.
   static let footInset = EdgeInsets(top: 10, leading: 14, bottom: Spacing.m, trailing: 14)
-  /// The plus in "Add a Mac…"'s dashed ring, and the ring's line.
-  static let addPlus: CGFloat = Platform.pick(mac: 12, mobile: 14)
-  static let addRing: CGFloat = Platform.pick(mac: 1.2, mobile: 1.5)
-  static let addDash: [CGFloat] = [3, 2]
+  /// The glyph in "Pair…"'s dashed ring, and the ring's line.
+  static let pairGlyph: CGFloat = Platform.pick(mac: 12, mobile: 14)
+  static let pairRing: CGFloat = Platform.pick(mac: 1.2, mobile: 1.5)
+  static let pairDash: [CGFloat] = [3, 2]
   /// The sidebar toggle and the gear: a symbol alone in a circle.
   static let toggleSide: CGFloat = 28
   static let glyph: CGFloat = 15
@@ -54,6 +54,10 @@ public enum MainLayout {
   public static let typingCaret = CGSize(width: 2, height: 20)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
+  /// The pair page's width: the card and the list of Macs under it.
+  static let pairPageWidth: CGFloat = 460
+  /// The height of the line under the pair card while no Mac is nearby, the same in each of its states.
+  static let noteSlot: CGFloat = 28
   static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)
   static let pageGap = Spacing.m
   /// A Mac drawn on its page, and the badge on its corner. On iOS the Mac stands on a tile, as on the home's rows and
@@ -72,8 +76,6 @@ public enum MainLayout {
   /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
   /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.
   static let dimmed = Platform.pick(mac: 0.5, mobile: 1)
-  /// The empty page's mark.
-  static let pageMark: CGFloat = 64
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.

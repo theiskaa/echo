@@ -13,6 +13,10 @@ final class PairCodeController {
   static let lookEvery = Duration.milliseconds(20)
   /// How many times the sheet's window is looked for.
   static let looks = 100
+  /// How many waits the picture this Mac shares is given to leave the sheet's window out. A running picture always
+  /// ends by leaving it out or by stopping, but its listings and its filter can take longer than one wait, and a start
+  /// alone is given ten seconds. Not measured: five waits of three seconds cover that start and its looks after it.
+  static let leftOutWaits = 5
   /// The countdown shows whole seconds.
   static let tick = Duration.seconds(1)
   /// How long the sheet's window stays out of the picture when macOS never says the sheet ended.
@@ -195,7 +199,11 @@ final class PairCodeController {
       }
       self.session?.window = number
       self.hidden.hide(number)
-      guard await self.hidden.whenLeftOut(number), !Task.isCancelled else {
+      var leftOut = false
+      for _ in 0..<Self.leftOutWaits where !leftOut && !Task.isCancelled {
+        leftOut = await self.hidden.whenLeftOut(number)
+      }
+      guard leftOut, !Task.isCancelled else {
         self.fail(.inPicture)
         return
       }

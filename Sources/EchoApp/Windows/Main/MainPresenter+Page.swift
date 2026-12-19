@@ -3,8 +3,8 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The card for the row chosen: the Mac's page with its name and state in the header; the page for adding a Mac;
-  /// or, with no Mac listed, what to do on the other Mac. A Mac opened from here offers Forget… last on its page.
+  /// The card for the row chosen: the Mac's page with its name and state in the header; or the pair page, for "Pair…"
+  /// and with no Mac listed. A Mac opened from here offers Forget… last on its page.
   ///
   /// - Parameters:
   ///   - selected: The row chosen.
@@ -18,14 +18,7 @@ extension MainPresenter {
       let mac = facts.macs.first(where: { $0.id == id }),
       let row = panel.macs.first(where: { $0.id == id })
     else {
-      let title = selected == .add ? MacWords.addMacTitle : panel.isLooking ? panel.lookingTitle : panel.emptyTitle
-      let empty = EmptyPageState(
-        title: title,
-        detail: MainWords.noMacsDetail,
-        openSetup: panel.openSetup,
-        lookAgain: facts.canLook && !facts.looking ? MacWords.lookAgain : nil
-      )
-      return (HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0), .empty(empty))
+      return (HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0), .pair(pair(facts)))
     }
     let header = HeaderState(
       name: row.name,

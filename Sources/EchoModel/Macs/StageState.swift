@@ -2,8 +2,8 @@
 public enum StageState: Equatable, Sendable {
   /// The page of the Mac chosen in the sidebar.
   case mac(MacPageState)
-  /// The page for no Macs yet, or for "Add a Mac…".
-  case empty(EmptyPageState)
+  /// The page for "Pair…", or for no Macs yet.
+  case pair(PairPageState)
   /// Connecting, with its words and Cancel.
   case connecting(ViewerMessage)
   /// A visit without a picture: a code to check, a wait, or how it ended.

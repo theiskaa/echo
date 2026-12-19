@@ -7,6 +7,8 @@ struct QRCodeView: View {
   let modules: QRModules
   /// What VoiceOver calls it, never its contents.
   let label: String
+  /// How wide it draws: the laid-out tile scaled down whole, so its modules keep their quiet zone.
+  var side: CGFloat = PairCodeLayout.tile
 
   var body: some View {
     let figure = QRCodeFigure(modules)
@@ -23,6 +25,8 @@ struct QRCodeView: View {
         .position(x: figure.mark.midX, y: figure.mark.midY)
     }
     .background(Colors.codeLight, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
+    .scaleEffect(side / PairCodeLayout.tile)
+    .frame(width: side, height: side)
     .accessibilityElement()
     .accessibilityLabel(label)
     .accessibilityAddTraits(.isImage)

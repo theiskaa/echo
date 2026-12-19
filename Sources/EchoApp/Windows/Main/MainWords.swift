@@ -15,12 +15,30 @@ enum MainWords {
     localized: "Can't be controlled yet",
     comment: "Main window: this Mac is shared, but Accessibility is off for Echo; a click opens Settings"
   )
-  static let noMacsDetail = String(
-    localized: """
-      On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). It shows up here when both are on \
-      Tailscale or the same network.
-      """,
-    comment: "Main window: what to do on the other Mac, on the page with no Macs and the page for adding one"
+  static let noMacsLine = String(
+    localized: "To pair another Mac, turn on \(SettingLabelWords.shareThisMac) on it.",
+    comment: "Main window, pair page: under the card while no Mac that isn't paired was found"
+  )
+  static let noKeyLine = String(
+    localized: "Echo can't look for Macs without this Mac's key.",
+    comment: "Main window, pair page: under the card while this Mac has no key to look with"
+  )
+  static let pair = String(
+    localized: "Pair…",
+    comment: "Main window: the sidebar's last row, which opens the pair page"
+  )
+  static let pairLine = String(
+    localized: "Show a code on this Mac, then scan it with Echo on your iPhone or iPad.",
+    comment: "Main window, pair page: under the title, before the code shows"
+  )
+  static let nearbyMacs = String(
+    localized: "Nearby Macs",
+    comment: "Main window, pair page: heading over the Macs found"
+  )
+  static let pairMac = String(localized: "Pair", comment: "Main window, pair page: pairs with the Mac in that row")
+  static let lookingForMacs = String(
+    localized: "Looking for Macs…",
+    comment: "Main window, pair page: while a look for the Macs under way"
   )
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")
