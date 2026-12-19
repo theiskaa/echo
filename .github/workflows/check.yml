@@ -43,7 +43,26 @@ jobs:
         run: swift format lint --strict -rs Sources Tests Package.swift Apps
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift test
+        run: |
+          swift build --build-tests -q
+          swift test --skip-build > "$RUNNER_TEMP/t.log" 2>&1 &
+          tp=$!
+          seen=""
+          while kill -0 "$tp" 2> /dev/null; do
+            sleep 10
+            for p in $(pgrep -f swiftpm-testing-helper || true); do
+              age=$(ps -o etimes= -p "$p" | tr -d ' ')
+              case " $seen " in *" $p "*) continue ;; esac
+              [ "${age:-0}" -ge 40 ] || continue
+              seen="$seen $p"
+              echo "== slow bundle $p: $(ps -o command= -p "$p" | grep -oE '[A-Za-z]+Tests' | head -1), $age s"
+              sample "$p" 3 -file "$RUNNER_TEMP/s-$p.txt" > /dev/null 2>&1 || echo "sample failed"
+              grep -E "Thread_|Echo[A-Za-z]+|\.swift:[0-9]+|semaphore|mutex|_wait|Metal|MTL|VTDecompression|CA::|nextDrawable|IOSurface|SecItem|nw_" "$RUNNER_TEMP/s-$p.txt" | cut -c1-220 | head -300 || true
+            done
+          done
+          wait "$tp"; code=$?
+          grep -E "Test run with|Time limit" "$RUNNER_TEMP/t.log" | cut -c1-220
+          exit $code
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
