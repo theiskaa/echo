@@ -240,23 +240,67 @@ struct MainPresenterTests {
     #expect(page.note == "Opening it asks Office to allow this Mac. Click Allow on Office when you're there.")
   }
 
-  @Test("with no Macs the card says what to do on the other Mac, and Look Again waits while a look runs")
-  func noMacs() {
-    let whileLooking = state(looking: true)
-    if case .empty(let looking) = whileLooking.stage {
-      #expect(looking.lookAgain == nil)
-    } else {
-      Issue.record("no empty page while looking")
+  private func pairPage(_ shown: MainState) -> PairPageState? {
+    guard case .pair(let page) = shown.stage else {
+      return nil
     }
+    return page
+  }
+
+  @Test("with no Macs the card is the pair page, and Look Again waits while a look runs")
+  func noMacs() throws {
+    let whileLooking = try #require(pairPage(state(looking: true)))
+    #expect(whileLooking.nearby.note?.title == MainWords.lookingForMacs)
+    #expect(whileLooking.nearby.note?.lookAgain == nil)
     let empty = state()
-    guard case .empty(let page) = empty.stage else {
-      Issue.record("no empty page")
-      return
-    }
-    #expect(page.title == MenuWords.noMacsTitle)
-    #expect(page.detail == MainWords.noMacsDetail)
-    #expect(page.lookAgain == MacWords.lookAgain)
+    let page = try #require(pairPage(empty))
+    #expect(page.nearby.macs.isEmpty)
+    #expect(page.nearby.note?.title == MainWords.noMacsNearby)
+    #expect(page.nearby.note?.detail == MainWords.noMacsDetail)
+    #expect(page.nearby.note?.lookAgain == MacWords.lookAgain)
     #expect(empty.sidebar.selected == nil)
+  }
+
+  @Test("with no key to look with the pair page offers no Look Again")
+  func noKey() throws {
+    var facts = facts()
+    facts.canLook = false
+    let page = MainPresenter.pair(facts)
+    #expect(page.nearby.note?.lookAgain == nil)
+    #expect(page.nearby.note?.openSetup == facts.panel.openSetup)
+  }
+
+  @Test("Pair… chosen lists only the Macs found that this one isn't paired with, each opened by its row")
+  func nearbyMacs() throws {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.chosen = .add
+    let macs = [listed("Office"), listed("Studio"), listed("Mac mini", sharing: false)]
+    let shown = state(macs: macs, unpaired: ["Studio", "Mac mini"], session: session)
+    #expect(shown.sidebar.selected == .add)
+    let page = try #require(pairPage(shown))
+    #expect(page.nearby.macs.map(\.id) == ["Studio", "Mac mini"])
+    #expect(page.nearby.macs.map(\.canPair) == [true, false])
+    #expect(page.nearby.note == nil)
+    #expect(page.nearby.pair == MainWords.pairMac)
+  }
+
+  @Test("with every Mac found already paired, the pair page says none is nearby")
+  func allPaired() throws {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.chosen = .add
+    let page = try #require(pairPage(state(macs: [listed("Office")], session: session)))
+    #expect(page.nearby.macs.isEmpty)
+    #expect(page.nearby.note?.title == MainWords.noMacsNearby)
+  }
+
+  @Test("the card brings up the code while this Mac is shared, and offers Turn On while it isn't")
+  func pairCard() throws {
+    let shared = try #require(pairPage(state()))
+    #expect(shared.card.action == PairCardAction(title: PairCodeWords.showCode, kind: .showCode))
+    #expect(shared.card.line == MainWords.pairLine)
+    let off = try #require(pairPage(state(sharing: false)))
+    #expect(off.card.action == PairCardAction(title: PairCodeWords.turnOn, kind: .turnOn))
+    #expect(off.card.line == PairCodeWords.sharingOff)
   }
 
   @Test("someone using this Mac shows under it with Stop")

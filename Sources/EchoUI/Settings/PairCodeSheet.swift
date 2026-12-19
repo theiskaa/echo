@@ -31,21 +31,7 @@ struct PairCodeSheet: View {
   }
 
   @ViewBuilder private var showing: some View {
-    HStack(alignment: .bottom, spacing: Spacing.s) {
-      Image(systemName: "iphone")
-      Image(systemName: "ipad")
-    }
-    .font(.system(size: PairCodeLayout.deviceGlyph, weight: .light))
-    .foregroundStyle(.secondary)
-    .accessibilityHidden(true)
-    .padding(.top, Spacing.xs)
-    Text(state.title)
-      .font(Typography.stateTitle)
-    Text(state.line)
-      .font(Typography.small)
-      .foregroundStyle(.secondary)
-      .lineSpacing(Typography.captionLeading)
-      .fixedSize(horizontal: false, vertical: true)
+    PairCodeCard(title: state.title, line: state.line)
     if let note = state.note {
       Label(note, systemImage: "exclamationmark.triangle.fill")
         .font(Typography.caption)

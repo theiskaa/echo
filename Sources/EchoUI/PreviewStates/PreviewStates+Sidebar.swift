@@ -96,7 +96,7 @@
       selected: .mac("Office"),
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
-      add: "Add a Mac…",
+      pair: "Pair…",
       settings: "Settings",
       editor: nil,
       rename: "Rename",

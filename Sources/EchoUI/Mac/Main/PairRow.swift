@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Add a Mac…", the last of the sidebar's Macs: a plus in a dashed ring where a Mac's tile stands.
-struct AddMacRow: View {
+/// "Pair…", the last of the sidebar's rows: a link in a dashed ring where a Mac's tile stands.
+struct PairRow: View {
   let title: String
   let isSelected: Bool
   let choose: () -> Void
@@ -9,14 +9,14 @@ struct AddMacRow: View {
   var body: some View {
     SidebarRow(isSelected: isSelected, choose: choose) {
       HStack(spacing: MainLayout.iconGap) {
-        Image(systemName: "plus")
-          .font(.system(size: MainLayout.addPlus, weight: .semibold))
+        Image(systemName: "link")
+          .font(.system(size: MainLayout.pairGlyph, weight: .semibold))
           .frame(width: ControlLayout.tile, height: ControlLayout.tile)
           .overlay {
             Circle()
               .strokeBorder(
-                Colors.addRing,
-                style: StrokeStyle(lineWidth: MainLayout.addRing, dash: MainLayout.addDash)
+                Colors.pairRing,
+                style: StrokeStyle(lineWidth: MainLayout.pairRing, dash: MainLayout.pairDash)
               )
           }
           .accessibilityHidden(true)
@@ -31,8 +31,8 @@ struct AddMacRow: View {
 #if DEBUG
   #Preview("At rest and selected") {
     VStack(spacing: MainLayout.rowGap) {
-      AddMacRow(title: "Add a Mac…", isSelected: false) {}
-      AddMacRow(title: "Add a Mac…", isSelected: true) {}
+      PairRow(title: "Pair…", isSelected: false) {}
+      PairRow(title: "Pair…", isSelected: true) {}
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
@@ -41,8 +41,8 @@ struct AddMacRow: View {
 
   #Preview("At rest and selected, dark") {
     VStack(spacing: MainLayout.rowGap) {
-      AddMacRow(title: "Add a Mac…", isSelected: false) {}
-      AddMacRow(title: "Add a Mac…", isSelected: true) {}
+      PairRow(title: "Pair…", isSelected: false) {}
+      PairRow(title: "Pair…", isSelected: true) {}
     }
     .padding(MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)

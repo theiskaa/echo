@@ -141,29 +141,6 @@
       notPairedPage,
     ]
 
-    static let noMacsPage = EmptyPageState(
-      title: "No other Macs yet",
-      detail:
-        "On your other Mac, open Echo and turn on Share this Mac. It shows up here when both are on Tailscale or the "
-        + "same network.",
-      openSetup: "Open Setup",
-      lookAgain: "Look Again"
-    )
-
-    static var addPage: EmptyPageState {
-      var page = noMacsPage
-      page.title = "Add a Mac"
-      return page
-    }
-
-    static var noKeyPage: EmptyPageState {
-      var page = noMacsPage
-      page.lookAgain = nil
-      return page
-    }
-
-    static let emptyPages = [noMacsPage, addPage, noKeyPage]
-
     /// Connecting, in the card, with Cancel under it.
     static let connecting = ViewerMessage(
       isBusy: true,

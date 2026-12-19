@@ -52,7 +52,16 @@
       state.sidebar = sidebarNoMacs
       // As the presenter gives it: the card's own words say what to do.
       state.header = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
-      state.stage = .empty(noMacsPage)
+      state.stage = .pair(pairPageNone)
+      return state
+    }
+
+    /// "Pair…" chosen, with two Macs nearby.
+    static var mainPair: MainState {
+      var state = mainHome
+      state.sidebar.selected = .add
+      state.header = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
+      state.stage = .pair(pairPage)
       return state
     }
 
@@ -184,6 +193,7 @@
     static let mains = [
       PreviewSample(name: "A Mac's page", state: mainHome),
       PreviewSample(name: "Offline", state: mainOffline),
+      PreviewSample(name: "Pair", state: mainPair),
       PreviewSample(name: "No Macs yet", state: mainNoMacs),
       PreviewSample(name: "Sidebar hidden", state: mainHidden),
       PreviewSample(name: "Connecting", state: mainConnecting),

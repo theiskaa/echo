@@ -67,6 +67,6 @@ extension Colors {
   static let pageNote = Platform.pick(mac: HierarchicalShapeStyle.tertiary, mobile: .secondary)
   /// A device drawn large on a Mac's page.
   static let device = Color(hex: 0x8E8E93)
-  /// The dashed ring round "Add a Mac…"'s plus.
-  static let addRing = Color(platform: .tertiaryLabelColor)
+  /// The dashed ring round "Pair…"'s glyph.
+  static let pairRing = Color(platform: .tertiaryLabelColor)
 }

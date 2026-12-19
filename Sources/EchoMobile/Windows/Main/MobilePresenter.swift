@@ -325,7 +325,7 @@ enum MobilePresenter {
       .message(message)
     case .picture:
       .picture
-    case .mac, .empty:
+    case .mac, .pair:
       nil
     }
   }

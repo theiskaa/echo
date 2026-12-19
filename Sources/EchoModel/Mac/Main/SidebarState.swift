@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// What the sidebar draws and how it stands: this Mac, the other Macs, "Add a Mac…" and the gear.
+/// What the sidebar draws and how it stands: this Mac, the other Macs, "Pair…" and the gear.
 public struct SidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
@@ -22,8 +22,8 @@ public struct SidebarState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
-  /// "Add a Mac…".
-  public var add: String
+  /// "Pair…".
+  public var pair: String
   /// "Settings".
   public var settings: String
   /// A Mac's name and icon while they are being changed, if one is.
@@ -48,7 +48,7 @@ public struct SidebarState: Equatable, Sendable {
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
-    add: String,
+    pair: String,
     settings: String,
     editor: MacEditorState?,
     rename: String,
@@ -65,7 +65,7 @@ public struct SidebarState: Equatable, Sendable {
     self.selected = selected
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
-    self.add = add
+    self.pair = pair
     self.settings = settings
     self.editor = editor
     self.rename = rename
