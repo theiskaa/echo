@@ -224,7 +224,7 @@ struct KeyRowCapPresenterTests {
   func quietKeysWhileWatching() {
     let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, watching: "Take control to use", here: .iPhone)
     #expect(row.isEnabled)
-    #expect(row.right.contains(.palette))
+    #expect(row.left == [.palette])
     for cap in row.caps {
       #expect(cap.quiet == (cap.key != .palette))
       #expect((cap.hint == "Take control to use") == (cap.key != .palette))
@@ -260,23 +260,27 @@ struct KeyRowCapPresenterTests {
     #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
   }
 
-  @Test("on an iPhone Actions stands right before the arrows in the tools' card, named Actions, the palette's symbol")
-  func iPhoneActionsAfterArrows() throws {
+  @Test("on an iPhone Actions stands alone on the left, named Actions, the palette's symbol, the tools' card as it was")
+  func iPhoneActionsOnTheLeft() throws {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
-    #expect(state.right == [.more, .palette, .arrows, .keyboard])
+    #expect(state.left == [.palette])
+    #expect(state.right == [.more, .arrows, .keyboard])
     #expect(try cap(.palette, in: state).face == .symbol(KeyRowSymbols.palette))
     #expect(try cap(.palette, in: state).name == "Actions")
     let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true, here: .iPhone)
-    #expect(hardware.right == [.more, .palette, .arrows])
+    #expect(hardware.left == [.palette])
+    #expect(hardware.right == [.more, .arrows])
   }
 
-  @Test("an iPad's row holds no Actions key, and an iPhone's leads its tools with it where the arrows are hidden")
+  @Test("an iPad's row holds no Actions key, and an iPhone's stands it before the keys the person pinned on the left")
   func actionsOnlyOnIPhone() {
     let iPad = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPad)
+    #expect(iPad.left.isEmpty)
     #expect(iPad.right == [.more, .arrows, .keyboard])
-    let hidden = KeyRowArrangement(left: [], middle: [.tab], more: [], arrows: false)
-    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: hidden), hardwareKeyboard: false, here: .iPhone)
-    #expect(cards.right == [.more, .palette, .keyboard])
+    let pinned = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
+    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: pinned), hardwareKeyboard: false, here: .iPhone)
+    #expect(cards.left == [.palette, .escape])
+    #expect(cards.right == [.more, .keyboard])
   }
 
   @Test("only an iPhone's row holds Actions, as only it has no menu bar and no room in its bar for the palette")
@@ -291,6 +295,7 @@ struct KeyRowCapPresenterTests {
       KeyRowArrangement(left: [], middle: [.tab], more: [.palette], arrows: true),
     ] {
       let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false, here: .iPhone)
+      #expect(cards.left.isEmpty)
       #expect(cards.right == [.more, .arrows, .keyboard])
     }
   }

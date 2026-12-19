@@ -15,13 +15,13 @@ struct WatchingBarTests {
   private let phone: CGFloat = 386
   private let pad: CGFloat = 804
 
-  @Test("the bar stands as wide as the row's cards stand together, centred, where they fit")
+  @Test("the bar stands as wide as the row's cards stand together, centred, where they fit, a lone left key a circle")
   func spanWhereCardsFit() {
     let layout = KeyRowFit.layout(width: pad, key: KeyRowLayout.key, cards: cards)
     #expect(!layout.scrolls)
     let cell = KeyRowLayout.cell
     let together =
-      KeyRowFit.card(1, cell: cell) + KeyRowFit.card(6 + 1, cell: cell) + KeyRowFit.card(2, cell: cell)
+      KeyRowFit.card(1, cell: KeyRowLayout.key) + KeyRowFit.card(6 + 1, cell: cell) + KeyRowFit.card(2, cell: cell)
       + KeyRowLayout.cardGap * 2
     #expect(layout.span(in: pad) == together)
   }

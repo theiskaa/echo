@@ -72,12 +72,12 @@ struct RailKeysTests {
     #expect(RailKeys.cards(left: left, middle: middle, right: right, side: .trailing).tools == [.arrows, .keyboard])
   }
 
-  @Test("an iPhone's Actions stands beside More, All Keys there on the favorites, the tools' card as it was")
+  @Test("an iPhone's Actions, first on the row's left, stands beside More, All Keys there on the favorites")
   func actionsBesideMore() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .allKeys]
-    let phone: [KeyRowKey] = [.more, .palette, .arrows, .keyboard]
     for side in [StageStand.Side.leading, .trailing] {
-      let cards = RailKeys.cards(left: left, middle: middle, shortcuts: shortcuts, right: phone, side: side)
+      let phone = [KeyRowKey.palette] + left
+      let cards = RailKeys.cards(left: phone, middle: middle, shortcuts: shortcuts, right: right, side: side)
       let plain = RailKeys.cards(left: left, middle: middle, shortcuts: shortcuts, right: right, side: side)
       #expect(cards.pinned == [RailCell(mine: .more, shortcut: .more), RailCell(mine: .palette, shortcut: .allKeys)])
       #expect(cards.tools == plain.tools)

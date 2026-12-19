@@ -1,20 +1,20 @@
 import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
-/// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, the keys' with More
-/// fixed at its end, and the tools', on an iPhone Actions, the arrows and the on-screen keyboard's key, a circle as
-/// tall as the row where one stands alone, all on one centre line. Every key takes one cell, its face in one box, with
-/// room round its circle. Where every card fits they stand together, centred, the keys from their card's start; where
-/// they don't, the side cards stand at the ends and the middle's keys between them scroll under a fade before More,
-/// never squeezed (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and back, the middle
-/// taking room for the longer of the two so nothing round it moves; All Keys at their end opens the list of every key
-/// (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's
-/// commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own
-/// room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other
-/// keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading as input stops
-/// going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the line, and as the
-/// person watches every key but Actions, are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one
-/// at their width.
+/// it, as the person arranged them (``KeyRowFit``), in three cards a gap apart: the left key's, on an iPhone Actions,
+/// the keys' with More fixed at its end, and the tools', the arrows and the on-screen keyboard's key, each side card a
+/// circle as tall as the row where one key stands alone, all on one centre line. Every key takes one cell, its face in
+/// one box, with room round its circle. Where every card fits they stand together, centred, the keys from their card's
+/// start; where they don't, the side cards stand at the ends and the middle's keys between them scroll under a fade
+/// before More, never squeezed (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and
+/// back, the middle taking room for the longer of the two so nothing round it moves; All Keys at their end opens the
+/// list of every key (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The
+/// panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told
+/// in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows'
+/// joystick its other keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading
+/// as input stops going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the
+/// line, and as the person watches every key but Actions, are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's
+/// row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -121,7 +121,7 @@ struct KeyRow<Strip: View>: View {
   private func cards(_ layout: KeyRowFit.Layout) -> some View {
     HStack(spacing: KeyRowLayout.cardGap) {
       if !layout.left.isEmpty {
-        card(layout.left, cell: layout.cell, id: .left)
+        card(layout.left, cell: layout.leftCell, id: .left)
       }
       if layout.scrolls {
         // Its cells share the room the side cards leave, so the cards take the width exactly.
@@ -234,7 +234,7 @@ extension KeyRow where Strip == EmptyView {
     .background(PreviewStates.wallpaper)
   }
 
-  #Preview("An iPhone's row, Actions before the arrows, at an iPhone 18 Pro's width and an iPhone SE's") {
+  #Preview("An iPhone's row, Actions on the left, at an iPhone 18 Pro's width and an iPhone SE's") {
     VStack(spacing: Spacing.l) {
       ForEach([386, 359], id: \.self) { width in
         KeyRow(state: SampleDevice.iPhone.samples { PreviewStates.keyRow }) { _ in }
