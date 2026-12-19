@@ -44,38 +44,52 @@ jobs:
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
+          set +e
           swift build --build-tests -q
           probe() {
             swift test --skip-build --filter "$1" > "$RUNNER_TEMP/t.log" 2>&1 &
+            tp=$!
             sleep "$2"
-            for p in $(pgrep -f swiftpm-testing-helper) $(pgrep -f xctest); do sample "$p" 3 -mayDie -file "$RUNNER_TEMP/s-$p.txt" > /dev/null 2>&1; done
-            grep -hE "Thread_|^ +[0-9]+ .*(Echo|swift_task|dispatch|Metal|CA|VT|semaphore|mutex|lock|wait)" "$RUNNER_TEMP"/s-*.txt | head -300
-            grep -E "Test run with|Time limit" "$RUNNER_TEMP/t.log" | head
-            pkill -f swiftpm-testing-helper; pkill -f "swift-test"; rm -f "$RUNNER_TEMP"/s-*.txt
+            echo "== processes for $1"
+            ps -axo pid,etime,command | grep -E "xctest|swiftpm|swift-test" | grep -v grep
+            for p in $(pgrep -f "xctest|swiftpm-testing-helper"); do
+              sample "$p" 3 -file "$RUNNER_TEMP/s-$p.txt" > /dev/null 2>&1 || echo "sample $p failed: $?"
+            done
+            for f in "$RUNNER_TEMP"/s-*.txt; do
+              [ -f "$f" ] || continue
+              echo "== $f"
+              grep -E "Thread_|Echo[A-Za-z]+|swift_task|dispatch_|semaphore|mutex|_wait|Metal|VTDecompression|CA::|nextDrawable|Keychain|SecItem|nw_|Network" "$f" | head -200
+            done
+            echo "== log for $1"
+            grep -E "Test run with|Time limit|recorded an issue" "$RUNNER_TEMP/t.log" | head -30
+            kill "$tp" 2> /dev/null
+            pkill -f "xctest|swiftpm-testing-helper"
+            rm -f "$RUNNER_TEMP"/s-*.txt
+            sleep 2
           }
-          probe 'StagePictureShowsTests|MobileControllerTests' 75
-          probe 'EchoLinkTests' 120
+          probe 'StagePictureShowsTests|MobileControllerTests' 40
+          probe 'EchoLinkTests' 90
           exit 1
       - name: release build
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: false
         # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
         run: |
           swift build -c release --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/release.log"
           ! grep -q ': warning:' "$RUNNER_TEMP/release.log"
       - name: iOS build
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: false
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
           swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
             --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/ios.log"
           ! grep -q ': warning:' "$RUNNER_TEMP/ios.log"
       - name: iPad app
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: false
         run: |
           xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
       - name: iOS release contents
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: false
         # The shell's app built in Release, as TestFlight's is, holds none of the samples a debug build launches to
         # show a state, and holds the stage it shows, so the read is known to see its symbols: its executable and every
         # library and framework in it.
@@ -98,7 +112,7 @@ jobs:
           grep -q StageController "$RUNNER_TEMP/symbols" ||
             { echo "::error::The iOS release build is without StageController, so its symbols weren't read."; exit 1; }
       - name: simulator tests
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: false
         # Mobile's, the UI's and the model's tests again, where what is fenced for iOS runs: in a simulator of the
         # step's own, named for the run and deleted after by its id, here and in the cleanup step below, which runs
         # when a time limit stops this one first. A simulator an earlier attempt of this same run left is deleted
