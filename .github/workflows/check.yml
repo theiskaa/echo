@@ -19,7 +19,7 @@ jobs:
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     # Xcode 27.2 (27B52) is the maintainers' toolchain, Swift 6.4.2; macos-26 stops at Xcode 26.6.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     # An explicit bash runs each step with pipefail, so a build piped into tee fails its step when the build fails.
@@ -43,7 +43,19 @@ jobs:
         run: swift format lint --strict -rs Sources Tests Package.swift Apps
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift test
+        run: |
+          swift build --build-tests -q
+          probe() {
+            swift test --skip-build --filter "$1" > "$RUNNER_TEMP/t.log" 2>&1 &
+            sleep "$2"
+            for p in $(pgrep -f swiftpm-testing-helper) $(pgrep -f xctest); do sample "$p" 3 -mayDie -file "$RUNNER_TEMP/s-$p.txt" > /dev/null 2>&1; done
+            grep -hE "Thread_|^ +[0-9]+ .*(Echo|swift_task|dispatch|Metal|CA|VT|semaphore|mutex|lock|wait)" "$RUNNER_TEMP"/s-*.txt | head -300
+            grep -E "Test run with|Time limit" "$RUNNER_TEMP/t.log" | head
+            pkill -f swiftpm-testing-helper; pkill -f "swift-test"; rm -f "$RUNNER_TEMP"/s-*.txt
+          }
+          probe 'StagePictureShowsTests|MobileControllerTests' 75
+          probe 'EchoLinkTests' 120
+          exit 1
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
