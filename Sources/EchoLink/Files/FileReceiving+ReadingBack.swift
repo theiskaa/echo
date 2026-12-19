@@ -21,7 +21,8 @@ extension FileReceiving {
     another: (@Sendable () async -> Void)?
   ) async -> ReadBack? {
     await withTaskGroup(of: ReadBack?.self) { group in
-      group.addTask {
+      // Read back apart from the tasks that stop it, so they come in however long the read takes.
+      group.addTask(executorPreference: LongReads.shared) {
         var partial = partial
         return partial.readBack()
           .map { .held($0, partial) }
