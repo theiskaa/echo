@@ -17,7 +17,8 @@ struct ArrowJoystickFace: View {
   let lit: KeyRowKey?
   let send: (KeyRowEvent) -> Void
   // Where the finger is from where it landed, while one is on the key.
-  @GestureState private var slide: CGSize?
+  @State private var slide: CGSize?
+  @Environment(\.keyRowPressFeed) private var presses
   #if DEBUG
     @Environment(\.arrowsHeld) private var shownHeld
   #endif
@@ -37,7 +38,7 @@ struct ArrowJoystickFace: View {
       .animation(Motion.strong(held ? Motion.lightIn : Motion.lightOut), value: held)
       // The whole cell takes the finger, its corners too; the highlight alone is round.
       .contentShape(Rectangle())
-      .gesture(sliding)
+      .modifier(KeyRowPressing(feed: presses, tell: touched))
       .onChange(of: slide == nil) { _, lifted in
         if lifted {
           send(.cancel(cap.key))
@@ -77,16 +78,21 @@ struct ArrowJoystickFace: View {
   }
 
   // The touch lands, then each move says how far it is from where it landed.
-  private var sliding: some Gesture {
-    DragGesture(minimumDistance: .zero)
-      .updating($slide) { value, slide, _ in
-        if slide == nil {
-          send(.press(cap.key))
-        }
-        slide = value.translation
-        send(.slide(value.translation))
-      }
-      .onEnded { _ in send(.lift(cap.key)) }
+  private func touched(_ change: KeyRowPressChange) {
+    switch change {
+    case .landed:
+      slide = .zero
+      send(.press(cap.key))
+      send(.slide(.zero))
+    case .moved(_, let translation):
+      slide = translation
+      send(.slide(translation))
+    case .lifted:
+      send(.lift(cap.key))
+      slide = nil
+    case .taken:
+      slide = nil
+    }
   }
 }
 

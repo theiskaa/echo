@@ -24,7 +24,7 @@ struct KeyRowKeyFace: View {
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
   var hold = Wait.keyHold()
   let send: (KeyRowEvent) -> Void
-  @GestureState private var pressed = false
+  @State private var pressed = false
   // Whether a finger is on it, as its button says, in a middle that scrolls.
   @State private var waitPressed = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
@@ -32,6 +32,7 @@ struct KeyRowKeyFace: View {
   @Environment(\.keyInk) private var keyInk
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keyRowSlideFeed) private var device
+  @Environment(\.keyRowPressFeed) private var presses
 
   var body: some View {
     pressable
@@ -92,7 +93,7 @@ struct KeyRowKeyFace: View {
       .modifier(KeyRowSlides(feed: slideFeed) { change in waiting.slide(cap.key, change) })
     } else {
       filled
-        .gesture(press)
+        .modifier(KeyRowPressing(feed: presses, tell: touched))
         .onChange(of: pressed) { _, pressed in
           if !pressed {
             send(.cancel(cap.key))
@@ -160,20 +161,24 @@ struct KeyRowKeyFace: View {
   }
 
   // Down as the finger lands, once; up as it lifts. On ⌘, where the finger is, in the row's room, as it moves.
-  private var press: some Gesture {
-    DragGesture(minimumDistance: .zero, coordinateSpace: KeyRowLayout.rowSpace)
-      .updating($pressed) { _, pressed, _ in
-        if !pressed {
-          pressed = true
-          send(.press(cap.key))
-        }
+  private func touched(_ change: KeyRowPressChange) {
+    switch change {
+    case .landed(let point):
+      pressed = true
+      send(.press(cap.key))
+      if cap.commands != nil {
+        send(.moved(cap.key, point))
       }
-      .onChanged { drag in
-        if cap.commands != nil {
-          send(.moved(cap.key, drag.location))
-        }
+    case .moved(let point, _):
+      if cap.commands != nil {
+        send(.moved(cap.key, point))
       }
-      .onEnded { _ in send(.lift(cap.key)) }
+    case .lifted:
+      send(.lift(cap.key))
+      pressed = false
+    case .taken:
+      pressed = false
+    }
   }
 }
 
