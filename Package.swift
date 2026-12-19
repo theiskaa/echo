@@ -17,7 +17,7 @@ let package = Package(
   name: "Echo",
   platforms: [.macOS(.v26), .iOS(.v26)],
   products: [
-    .executable(name: "Echo", targets: ["EchoApp"]),
+    .executable(name: "Echo", targets: ["EchoMac"]),
     .library(name: "EchoUI", targets: ["EchoUI"]),
     .library(name: "EchoMobile", targets: ["EchoMobile"]),
   ],
@@ -34,7 +34,7 @@ let package = Package(
       swiftSettings: nonisolated
     ),
     .executableTarget(
-      name: "EchoApp",
+      name: "EchoMac",
       dependencies: ["EchoWire", "EchoUI", "EchoLink", "EchoHost", "EchoViewer", "EchoFront"],
       swiftSettings: mainActor
     ),
@@ -97,9 +97,9 @@ let package = Package(
       swiftSettings: tests
     ),
     .testTarget(
-      name: "EchoAppTests",
+      name: "EchoMacTests",
       dependencies: [
-        "EchoApp", "EchoFront", "EchoLink", "EchoHost", "EchoViewer", "EchoWire", "EchoUI",
+        "EchoMac", "EchoFront", "EchoLink", "EchoHost", "EchoViewer", "EchoWire", "EchoUI",
         "EchoTestClock", "EchoTestSupport", "EchoFrontTestSupport",
       ],
       swiftSettings: tests
