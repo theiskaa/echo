@@ -53,11 +53,20 @@ extension MainPresenter {
   }
 
   private static func note(_ facts: MainFacts) -> NearbyNoteState {
-    NearbyNoteState(
-      title: facts.looking ? MainWords.lookingForMacs : MainWords.noMacsNearby,
-      detail: MainWords.noMacsDetail,
-      openSetup: facts.panel.openSetup,
-      lookAgain: facts.canLook && !facts.looking ? MacWords.lookAgain : nil
+    if facts.looking {
+      return NearbyNoteState(line: MainWords.lookingForMacs, isLooking: true, action: nil)
+    }
+    if facts.canLook {
+      return NearbyNoteState(
+        line: MainWords.noMacsLine,
+        isLooking: false,
+        action: NearbyNoteAction(title: MacWords.lookAgain, kind: .lookAgain)
+      )
+    }
+    return NearbyNoteState(
+      line: MainWords.noKeyLine,
+      isLooking: false,
+      action: NearbyNoteAction(title: facts.panel.openSetup, kind: .openSetup)
     )
   }
 }

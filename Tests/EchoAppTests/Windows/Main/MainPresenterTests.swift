@@ -250,24 +250,24 @@ struct MainPresenterTests {
   @Test("with no Macs the card is the pair page, and Look Again waits while a look runs")
   func noMacs() throws {
     let whileLooking = try #require(pairPage(state(looking: true)))
-    #expect(whileLooking.nearby.note?.title == MainWords.lookingForMacs)
-    #expect(whileLooking.nearby.note?.lookAgain == nil)
+    #expect(whileLooking.nearby.note?.line == MainWords.lookingForMacs)
+    #expect(whileLooking.nearby.note?.isLooking == true)
+    #expect(whileLooking.nearby.note?.action == nil)
     let empty = state()
     let page = try #require(pairPage(empty))
     #expect(page.nearby.macs.isEmpty)
-    #expect(page.nearby.note?.title == MainWords.noMacsNearby)
-    #expect(page.nearby.note?.detail == MainWords.noMacsDetail)
-    #expect(page.nearby.note?.lookAgain == MacWords.lookAgain)
+    #expect(page.nearby.note?.line == MainWords.noMacsLine)
+    #expect(page.nearby.note?.action == NearbyNoteAction(title: MacWords.lookAgain, kind: .lookAgain))
     #expect(empty.sidebar.selected == nil)
   }
 
-  @Test("with no key to look with the pair page offers no Look Again")
+  @Test("with no key to look with the pair page says so and offers Open Setup, not Look Again")
   func noKey() throws {
     var facts = facts()
     facts.canLook = false
     let page = MainPresenter.pair(facts)
-    #expect(page.nearby.note?.lookAgain == nil)
-    #expect(page.nearby.note?.openSetup == facts.panel.openSetup)
+    #expect(page.nearby.note?.line == MainWords.noKeyLine)
+    #expect(page.nearby.note?.action == NearbyNoteAction(title: facts.panel.openSetup, kind: .openSetup))
   }
 
   @Test("Pair… chosen lists only the Macs found that this one isn't paired with, each opened by its row")
@@ -290,7 +290,7 @@ struct MainPresenterTests {
     session.chosen = .add
     let page = try #require(pairPage(state(macs: [listed("Office")], session: session)))
     #expect(page.nearby.macs.isEmpty)
-    #expect(page.nearby.note?.title == MainWords.noMacsNearby)
+    #expect(page.nearby.note?.line == MainWords.noMacsLine)
   }
 
   @Test("the card brings up the code while this Mac is shared, and offers Turn On while it isn't")

@@ -1,43 +1,42 @@
 import SwiftUI
 
-/// What the pair page says while no Mac is nearby: what to do on the other Mac, with Open Setup and Look Again.
+/// What the pair page says under its card while no Mac is nearby: one quiet line, with a small spinner while a look is
+/// under way and at most one link at its end. Its slot keeps one height, so the card stays where it is.
 struct NearbyNote: View {
   let note: NearbyNoteState
   let send: (MainWindowEvent) -> Void
 
   var body: some View {
-    VStack(spacing: Spacing.s) {
-      Text(note.title)
-        .font(Typography.headline)
-        .accessibilityAddTraits(.isHeader)
-      Text(note.detail)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .lineSpacing(Typography.captionLeading)
-        .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: ViewerLayout.actionGap) {
-        Button(note.openSetup) { send(.panel(.openSetup)) }
-        if let lookAgain = note.lookAgain {
-          Button(lookAgain) { send(.main(.lookAgain)) }
-        }
+    HStack(spacing: Spacing.xs) {
+      if note.isLooking {
+        ProgressView()
+          .controlSize(.small)
+          .padding(.trailing, Spacing.xs)
       }
-      .buttonStyle(.capsule(.secondary, .small))
-      .padding(.top, Spacing.s)
+      Text(note.line)
+        .foregroundStyle(.secondary)
+      if let action = note.action {
+        Button(action.title) { send(action.event) }
+          .buttonStyle(.plain)
+          .foregroundStyle(Color.accentColor)
+      }
     }
+    .font(Typography.small)
     .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
+    .frame(maxWidth: .infinity, minHeight: MainLayout.noteSlot)
+    .accessibilityElement(children: .contain)
   }
 }
 
 #if DEBUG
-  #Preview("None found, searching, and no key") {
+  #Preview("None found, looking and no key") {
     VStack(spacing: Spacing.xxl) {
-      ForEach(PreviewStates.nearbyNotes, id: \.title) { note in
+      ForEach(PreviewStates.nearbyNotes, id: \.line) { note in
         NearbyNote(note: note) { _ in }
       }
     }
     .padding(Spacing.xxl)
-    .frame(width: MainLayout.pageWidth)
+    .frame(width: MainLayout.pairPageWidth)
     .background(Colors.card)
   }
 #endif

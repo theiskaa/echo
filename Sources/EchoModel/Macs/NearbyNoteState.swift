@@ -1,19 +1,17 @@
-/// What the pair page says while no Mac is nearby: a title, what to do on the other Mac, and the buttons that lead on.
+/// The one quiet line under the pair page's card while no Mac is nearby: that a look is under way, what to do on the
+/// other Mac, or why Echo can't look, with at most one link.
 public struct NearbyNoteState: Equatable, Sendable {
-  /// "No Macs nearby", "Looking for Macs…".
-  public var title: String
-  /// What to do on the other Mac.
-  public var detail: String
-  /// "Open Setup".
-  public var openSetup: String
-  /// "Look Again"; nil while a look is under way, or when a look can't help, as when this Mac's key couldn't be read.
-  public var lookAgain: String?
+  /// What the line says.
+  public var line: String
+  /// Whether a look is under way, which a small spinner shows before the line.
+  public var isLooking: Bool
+  /// The link at the line's end; nil while a look is under way.
+  public var action: NearbyNoteAction?
 
   /// Creates the note.
-  public init(title: String, detail: String, openSetup: String, lookAgain: String?) {
-    self.title = title
-    self.detail = detail
-    self.openSetup = openSetup
-    self.lookAgain = lookAgain
+  public init(line: String, isLooking: Bool, action: NearbyNoteAction?) {
+    self.line = line
+    self.isLooking = isLooking
+    self.action = action
   }
 }

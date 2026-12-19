@@ -15,12 +15,13 @@ enum MainWords {
     localized: "Can't be controlled yet",
     comment: "Main window: this Mac is shared, but Accessibility is off for Echo; a click opens Settings"
   )
-  static let noMacsDetail = String(
-    localized: """
-      On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). It shows up here when both are on \
-      Tailscale or the same network.
-      """,
-    comment: "Main window: what to do on the other Mac, on the pair page while no Mac is nearby"
+  static let noMacsLine = String(
+    localized: "To pair another Mac, turn on \(SettingLabelWords.shareThisMac) on it.",
+    comment: "Main window, pair page: under the card while no Mac that isn't paired was found"
+  )
+  static let noKeyLine = String(
+    localized: "Echo needs setup before it can look for Macs.",
+    comment: "Main window, pair page: under the card while this Mac has no key to look with"
   )
   static let pair = String(
     localized: "Pair…",
@@ -35,10 +36,6 @@ enum MainWords {
     comment: "Main window, pair page: heading over the Macs found"
   )
   static let pairMac = String(localized: "Pair", comment: "Main window, pair page: pairs with the Mac in that row")
-  static let noMacsNearby = String(
-    localized: "No Macs nearby",
-    comment: "Main window, pair page: no Mac that isn't paired was found"
-  )
   static let lookingForMacs = String(
     localized: "Looking for Macs…",
     comment: "Main window, pair page: while a look for the Macs under way"

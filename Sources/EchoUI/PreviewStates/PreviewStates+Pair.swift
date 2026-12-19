@@ -41,28 +41,20 @@
     )
 
     private static let nearbyNoneNote = NearbyNoteState(
-      title: "No Macs nearby",
-      detail:
-        "On your other Mac, open Echo and turn on Share this Mac. It shows up here when both are on Tailscale or the "
-        + "same network.",
-      openSetup: "Open Setup",
-      lookAgain: "Look Again"
+      line: "To pair another Mac, turn on Share this Mac on it.",
+      isLooking: false,
+      action: NearbyNoteAction(title: "Look Again", kind: .lookAgain)
     )
 
-    /// A look under way, so Look Again waits.
-    static var nearbySearching: NearbyNoteState {
-      var note = nearbyNoneNote
-      note.title = "Looking for Macs…"
-      note.lookAgain = nil
-      return note
-    }
+    /// A look under way, so there is no link.
+    static let nearbySearching = NearbyNoteState(line: "Looking for Macs…", isLooking: true, action: nil)
 
-    /// No key to look with, which a look can't help.
-    static var nearbyNoKey: NearbyNoteState {
-      var note = nearbyNoneNote
-      note.lookAgain = nil
-      return note
-    }
+    /// No key to look with, which only Setup helps.
+    static let nearbyNoKey = NearbyNoteState(
+      line: "Echo needs setup before it can look for Macs.",
+      isLooking: false,
+      action: NearbyNoteAction(title: "Open Setup", kind: .openSetup)
+    )
 
     static let nearbyNotes = [nearbyNoneNote, nearbySearching, nearbyNoKey]
 
