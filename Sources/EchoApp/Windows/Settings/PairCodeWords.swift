@@ -14,11 +14,15 @@ enum PairCodeWords {
   )
   static let showCode = String(localized: "Show Code", comment: "Settings, Sharing: opens the pairing sheet")
   static let scan = String(
-    localized: "Open Echo on your iPhone or iPad, tap Scan, and point it at this code.",
+    localized: "Scan this code with Echo on your iPhone or iPad.",
     comment: "Pairing sheet: under the code"
   )
+  static let cantScanTitle = String(
+    localized: "Can't scan?",
+    comment: "Pairing sheet: the link that opens the ways to pair without a camera"
+  )
   static let cantScan = String(
-    localized: "Can't scan? Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
+    localized: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
     comment: "Pairing sheet: the ways to pair without a camera"
   )
   static let done = String(localized: "Done", comment: "Pairing sheet: closes it")

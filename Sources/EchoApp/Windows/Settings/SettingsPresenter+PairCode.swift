@@ -39,6 +39,7 @@ extension SettingsPresenter {
       line: PairCodeWords.scan,
       note: nil,
       action: nil,
+      cantScanTitle: PairCodeWords.cantScanTitle,
       cantScan: PairCodeWords.cantScan,
       done: PairCodeWords.done,
       request: nil

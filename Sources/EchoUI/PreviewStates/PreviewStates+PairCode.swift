@@ -65,10 +65,11 @@
         title: "Pair iPhone or iPad",
         tile: pairCodeModules.map(PairCodeState.Tile.code) ?? .empty,
         codeLabel: "Code to scan with Echo on your iPhone or iPad",
-        line: "Open Echo on your iPhone or iPad, tap Scan, and point it at this code.",
+        line: "Scan this code with Echo on your iPhone or iPad.",
         note: nil,
         action: nil,
-        cantScan: "Can't scan? Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
+        cantScanTitle: "Can't scan?",
+        cantScan: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
         done: "Done",
         request: nil
       )

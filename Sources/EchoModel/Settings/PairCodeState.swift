@@ -23,6 +23,8 @@ public struct PairCodeState: Equatable, Sendable {
   public var note: String?
   /// The one step that brings a code back, such as "Show Code Again"; nil while a code shows.
   public var action: RowAction?
+  /// The link that opens the ways to pair without a camera: "Can't scan?".
+  public var cantScanTitle: String
   /// The ways to pair without a camera.
   public var cantScan: String
   /// "Done".
@@ -44,6 +46,7 @@ public struct PairCodeState: Equatable, Sendable {
     line: String,
     note: String?,
     action: RowAction?,
+    cantScanTitle: String,
     cantScan: String,
     done: String,
     request: PairAllowState?
@@ -54,6 +57,7 @@ public struct PairCodeState: Equatable, Sendable {
     self.line = line
     self.note = note
     self.action = action
+    self.cantScanTitle = cantScanTitle
     self.cantScan = cantScan
     self.done = done
     self.request = request

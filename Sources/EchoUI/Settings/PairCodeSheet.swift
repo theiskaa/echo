@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// The sheet over Settings that pairs an iPhone or iPad: the code to scan on its white tile, what to do with it, and
-/// the ways without a camera; then, once a device scanned the code, whether to allow that device. Done is the default
-/// button while the code shows. While it asks, neither button is, so a Return meant for something else allows
-/// nothing, and Esc doesn't allow.
+/// The sheet over Settings that pairs an iPhone or iPad: an iPhone and an iPad above the title, what to do with the
+/// code, the code on its white tile, and the ways without a camera; then, once a device scanned the code, whether to
+/// allow that device. Done is the default button while the code shows. While it asks, neither button is, so a Return
+/// meant for something else allows nothing, and Esc doesn't allow.
 struct PairCodeSheet: View {
   let state: PairCodeState
   let send: (SettingsEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var showsWays = false
 
   var body: some View {
-    VStack(spacing: Spacing.l) {
+    VStack(spacing: Spacing.m) {
       if let request = state.request {
         asking(request)
       } else {
@@ -30,11 +31,19 @@ struct PairCodeSheet: View {
   }
 
   @ViewBuilder private var showing: some View {
+    HStack(alignment: .bottom, spacing: Spacing.s) {
+      Image(systemName: "iphone")
+      Image(systemName: "ipad")
+    }
+    .font(.system(size: PairCodeLayout.deviceGlyph, weight: .light))
+    .foregroundStyle(.secondary)
+    .accessibilityHidden(true)
+    .padding(.top, Spacing.xs)
     Text(state.title)
-      .font(Typography.headline)
-    tile
+      .font(Typography.stateTitle)
     Text(state.line)
       .font(Typography.small)
+      .foregroundStyle(.secondary)
       .lineSpacing(Typography.captionLeading)
       .fixedSize(horizontal: false, vertical: true)
     if let note = state.note {
@@ -44,19 +53,32 @@ struct PairCodeSheet: View {
         .symbolRenderingMode(.multicolor)
         .fixedSize(horizontal: false, vertical: true)
     }
+    tile
+      .overlay {
+        RoundedRectangle(cornerRadius: PairCodeLayout.shownRadius)
+          .strokeBorder(Colors.groupStroke)
+      }
+      .padding(.vertical, Spacing.xs)
     if let action = state.action {
       Button(action.title) { send(action.event) }
         .buttonStyle(.capsule(.quiet, .small))
     }
-    Text(state.cantScan)
-      .font(Typography.caption)
-      .lineSpacing(Typography.captionLeading)
-      .foregroundStyle(.secondary)
-      .fixedSize(horizontal: false, vertical: true)
+    Button(state.cantScanTitle) { showsWays = true }
+      .buttonStyle(.plain)
+      .font(Typography.small)
+      .foregroundStyle(Colors.acting)
+      .popover(isPresented: $showsWays) {
+        Text(state.cantScan)
+          .font(Typography.small)
+          .lineSpacing(Typography.captionLeading)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(width: PairCodeLayout.helpWidth)
+          .padding(Spacing.l)
+      }
     Button(state.done) { send(.closePairCode) }
       .buttonStyle(.capsule(.primary, .large, fills: true))
       .keyboardShortcut(.defaultAction)
-      .padding(.top, Spacing.xs)
+      .padding(.top, Spacing.s)
       .background {
         EscapeKey(title: state.done) { send(.closePairCode) }
       }
@@ -67,44 +89,48 @@ struct PairCodeSheet: View {
     case .preparing:
       ProgressView()
         .controlSize(.small)
-        .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
-        .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
+        .frame(width: PairCodeLayout.shown, height: PairCodeLayout.shown)
+        .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.shownRadius))
     case .code(let modules):
-      QRCodeView(modules: modules, label: state.codeLabel)
+      QRCodeView(modules: modules, label: state.codeLabel, side: PairCodeLayout.shown)
         .id(modules)
         .transition(.opacity)
     case .empty:
-      RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius)
+      RoundedRectangle(cornerRadius: PairCodeLayout.shownRadius)
         .fill(Colors.fillSoft)
-        .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
+        .frame(width: PairCodeLayout.shown, height: PairCodeLayout.shown)
         .accessibilityHidden(true)
     }
   }
 
   @ViewBuilder
   private func asking(_ request: PairAllowState) -> some View {
-    AppIconArt(side: ApprovalLayout.icon)
+    Image(systemName: "iphone")
+      .font(.system(size: PairCodeLayout.askingGlyph, weight: .light))
+      .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
+      .padding(.top, Spacing.s)
     Text(request.title)
-      .font(Typography.headline)
+      .font(Typography.stateTitle)
     Text(request.message)
       .font(Typography.small)
-      .lineSpacing(Typography.captionLeading)
       .foregroundStyle(.secondary)
+      .lineSpacing(Typography.captionLeading)
       .fixedSize(horizontal: false, vertical: true)
-    HStack(spacing: Spacing.s) {
-      Button(request.deny) { send(.denyScan) }
-        .buttonStyle(.capsule(.plain, .large, fills: true))
-        .keyboardShortcut(.cancelAction)
-      Button(request.allow) { send(.allowScan) }
-        .buttonStyle(.capsule(.plain, .large, fills: true))
-    }
-    .padding(.top, PairCodeLayout.buttonGap)
     Text(request.countdown)
       .font(Typography.caption)
       .foregroundStyle(request.urgent ? AnyShapeStyle(Colors.waiting) : AnyShapeStyle(.tertiary))
       .monospacedDigit()
       .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
       .animation(Motion.numberChange, value: request.countdown)
+    VStack(spacing: Spacing.s) {
+      Button(request.allow) { send(.allowScan) }
+        .buttonStyle(.capsule(.plain, .large, fills: true))
+      Button(request.deny) { send(.denyScan) }
+        .buttonStyle(.capsule(.plain, .large, fills: true))
+        .keyboardShortcut(.cancelAction)
+    }
+    .padding(.top, Spacing.s)
   }
 }
 
