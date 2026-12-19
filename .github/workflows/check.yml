@@ -41,6 +41,20 @@ jobs:
       - name: format
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: swift format lint --strict -rs Sources Tests Package.swift Apps
+      - name: metal limits
+        run: |
+          cat > "$RUNNER_TEMP/q.swift" <<'SWIFT'
+          import Metal
+          let device = MTLCreateSystemDefaultDevice()!
+          print("device:", device.name)
+          var queues: [MTLCommandQueue] = []
+          while queues.count < 3000, let queue = device.makeCommandQueue() { queues.append(queue) }
+          print("command queues before nil:", queues.count)
+          queues.removeAll()
+          print("one more after freeing them:", device.makeCommandQueue() != nil)
+          SWIFT
+          xcrun swiftc -O "$RUNNER_TEMP/q.swift" -o "$RUNNER_TEMP/q" && "$RUNNER_TEMP/q"
+          exit 1
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
