@@ -202,6 +202,17 @@ struct TransferQueueTests {
     #expect(queue.next()?.drop.files == [URL(filePath: "/d/b.txt")])
   }
 
+  @Test("word that the display is known, come once its session stopped serving, lets no drop go on the next one")
+  func lateDisplayWordLetsNothingGo() {
+    var queue = TransferQueue(awaitsDisplay: true)
+    _ = queue.serve(wake: {})
+    _ = queue.stopServing()
+    _ = queue.knowsPlaces()
+    _ = queue.serve(wake: {})
+    _ = queue.add(Self.drop("a.txt"))
+    #expect(queue.next() == nil)
+  }
+
   @Test("a drop kept to go afresh, never taken by the other Mac, waits for the next session's display as a new one")
   func keptFreshWaitsForItsDisplay() {
     var queue = TransferQueue(awaitsDisplay: true)

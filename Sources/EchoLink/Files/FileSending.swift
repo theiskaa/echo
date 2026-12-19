@@ -193,6 +193,7 @@ public enum FileSending {
   ///   - lingering: Waits as long as the receiver is given to end its direction once the transfer is over.
   ///   - progress: Told the bytes of files handed to the link so far, those the receiver holds included.
   ///   - unreadable: Told the name of what was dropped that holds a file that couldn't be read, as the transfer fails.
+  ///   - answered: Told once the receiver's first answer came, or the person's cancel, or none came in time.
   /// - Returns: How it ended.
   public static func send(
     _ walk: FileWalk,
@@ -203,7 +204,8 @@ public enum FileSending {
     cancelling: (@escaping @Sendable () -> Void) -> Void,
     lingering: @escaping @Sendable () async -> Void,
     progress: @escaping @Sendable (_ handed: UInt64) -> Void,
-    unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
+    unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in },
+    answered: @Sendable () -> Void = {}
   ) async -> FileEnd {
     let parts = Parts(
       walk: walk,
@@ -229,6 +231,7 @@ public enum FileSending {
       }
     }
     let heard = await answer(on: stream, cancel: cancel, within: opening.limit, quiet: pace.quiet)
+    answered()
     switch opening.answered(heard, in: walk) {
     case .goes(let start):
       return await run(from: start, with: parts, cancel: cancel)

@@ -79,9 +79,11 @@ struct SessionAsks {
 
   /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, then whether focus is
   /// wanted, each when it isn't what the Mac holds, then the viewport, if a new one waits. The Mac holds it from now.
+  /// While a drop's place is held, a viewport of another display than the Mac was told waits, the newest standing.
   ///
-  /// - Returns: The message, nil when nothing new waits.
-  mutating func next() -> ControlMessage? {
+  /// - Parameter holdingDisplay: Whether a drop's offer at a place waits for its answer; not unless said.
+  /// - Returns: The message, nil when nothing new waits that may go.
+  mutating func next(holdingDisplay: Bool = false) -> ControlMessage? {
     if let cap, cap != capTold {
       capTold = cap
       return .frameCap(cap)
@@ -90,7 +92,7 @@ struct SessionAsks {
       focusTold = focus
       return .focusWanted(FocusWanted(focus))
     }
-    if let viewport {
+    if let viewport, !holdingDisplay || told.map({ $0.display == viewport.display }) ?? true {
       self.viewport = nil
       told = viewport
       return .viewport(viewport)

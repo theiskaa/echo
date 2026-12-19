@@ -89,6 +89,37 @@ extension FetchesTests {
     await reports.until { reports.last??.stage == .placed(placement) }
   }
 
+  @Test("a cancel once a drag's items came whole, before they are handed over, places nothing and its promises fail")
+  func dragCancelledBeforeDelivery() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fake = FakeBringing()
+    let reports = Told<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    fake.settling.withLock { $0 = { fetches.cancel() } }
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let session = fetches.begin()
+    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
+    async let _: Void = fetches.serve(viewer, as: session)
+    defer { close() }
+    let item = try #require(DragItem(.folder, named: "d"))
+    let drag = try #require(DragOffered(id: 2, items: [item]))
+    let failed = Told<Bool>()
+    let delivery = DragDelivery(
+      deliver: { _ in
+        Issue.record("a cancelled drag was placed")
+        return nil
+      },
+      failed: { failed.record(true) }
+    )
+    fetches.fetch(drag: drag, from: session, delivery: delivery)
+    let end = try await Self.send(drag: drag, [URL(filePath: "/d")], on: try #require(await streams.next()))
+    #expect(end == .failed(.cancelled))
+    await failed.until { failed.all == [true] }
+    await reports.until { Self.ended(reports) != nil }
+    #expect(Self.ended(reports) == .failed(.cancelled))
+  }
+
   @Test("a drag whose items at the top aren't the ones offered is a bad entry, and its promises fail")
   func dragNotAsOffered() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

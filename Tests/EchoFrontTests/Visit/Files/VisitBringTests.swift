@@ -93,4 +93,33 @@ struct VisitBringTests {
     await stream.end()
     visit.disconnect()
   }
+
+  @Test(
+    "a bring the Mac couldn't read what was copied for leaves nothing asked, so files copied there after it wait for Bring",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [Notice.clipboardNotAllowed, .filesUnreadable]
+  )
+  func bringUnreadAsksNothingMore(_ notice: Notice) async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    front.arrives = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    visit.bringCopied()
+    while true {
+      if case .letGo = try await mac.input.receive() {
+        break
+      }
+    }
+    try await mac.control.send(.notice(notice))
+    try await mac.control.send(.filesOffered(try Self.big()))
+    await untilObserved { visit.shown != nil && visit.files?.shown.fetch?.stage == .asking }
+    #expect(visit.files?.shown.fetch?.stage == .asking)
+    visit.disconnect()
+  }
 }

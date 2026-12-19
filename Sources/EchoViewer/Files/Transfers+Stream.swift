@@ -56,7 +56,9 @@ extension Transfers {
   // stream go. A drop offered from the start lands where the other Mac shows as it reads the offer, so it is offered
   // only while `placed` says that is still the place it was let go at, and `holds` that what it was sent for still
   // holds, asked before the stream opens and again once it has, just before the offer; taken up, it keeps the place
-  // the other Mac took then. One cancelled while its stream opened sends nothing on it.
+  // the other Mac took then. One cancelled while its stream opened sends nothing on it. A drop offered at a place holds
+  // a viewport of another display back from just before its last ask until its offer is answered, as the other Mac
+  // places it on whichever display it shows as the offer comes, and the viewport goes on another lane.
   func send(
     _ job: TransferJob.Cut,
     resuming: Bool,
@@ -76,6 +78,9 @@ extension Transfers {
     } catch {
       return .dropped
     }
+    let atPlace = placed != nil
+    holdDisplay(atPlace)
+    defer { holdDisplay(false) }
     if let withdrawn = await Self.withdrawn(placed: placed, holds: holds) {
       await stream.end()
       return withdrawn
@@ -147,8 +152,15 @@ extension Transfers {
       cancelling: cancelling,
       lingering: lingering,
       progress: progress,
-      unreadable: unreadable
+      unreadable: unreadable,
+      answered: { [weak self] in self?.holdDisplay(false) }
     )
+  }
+
+  // A drop's offer at a place waits for its answer from now, or no longer: once none does, the session may send a
+  // viewport of another display it held back.
+  private nonisolated func holdDisplay(_ held: Bool) {
+    queue.withLock { $0.holdDisplay(held) }?()
   }
 
   // Tells the other Mac a drop it holds was cancelled while it waited for the connection, so it throws it away now,

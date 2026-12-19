@@ -357,4 +357,13 @@ struct FetchQueueTests {
     _ = queue.finished(.paused(taken: 0, of: 400), resumed: false, sessionEnding: true)
     #expect(queue.next() == nil)
   }
+
+  @Test("text copied on the Mac after files that wait for Bring takes their place, and their card goes")
+  func textTakesThePlaceOfAnAsk() throws {
+    var (queue, session) = Self.serving()
+    let big = queue.offer(try Self.copy(bytes: BringRule.most + 1), from: session, writes: true, at: .seconds(1))
+    #expect(big.choice == .ask && queue.asks)
+    let cardShown = queue.textCopied()
+    #expect(cardShown && !queue.asks)
+  }
 }

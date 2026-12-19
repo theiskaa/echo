@@ -194,15 +194,24 @@ public actor Transfers {
     queue.withLock { $0.knowsPlaces() }?()
   }
 
+  /// Whether a drop's offer at a place waits for the other Mac's answer, which places it on whichever display it shows
+  /// as the offer comes: no viewport of another display goes meanwhile.
+  nonisolated var holdsDisplay: Bool {
+    queue.withLock { $0.holdsDisplay }
+  }
+
   /// Sends what is dropped on the link of one session, until it is cancelled or its link ends: first the word that a
   /// drop the last link cut was cancelled, if one was, which waits up to the other Mac's lingering; then a drop the
   /// last link cut, taken up where it stopped. Then pastes still waiting fail, as one landing late could overwrite a
   /// newer copy on the other Mac; drops wait for the next session.
   ///
-  /// - Parameter link: The session's link.
-  func serve(_ link: Link) async {
+  /// - Parameters:
+  ///   - link: The session's link.
+  ///   - answered: Told once a drop's offer at a place no longer waits for its answer, so a viewport of another
+  ///     display held back meanwhile may go.
+  func serve(_ link: Link, answered: @escaping @Sendable () -> Void = {}) async {
     let (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    if let cancelled = queue.withLock({ $0.serve(wake: { wake.yield() }) }) {
+    if let cancelled = queue.withLock({ $0.serve(wake: { wake.yield() }, answered: answered) }) {
       await tell(cancelled, on: link)
     }
     var waking = wakes.makeAsyncIterator()

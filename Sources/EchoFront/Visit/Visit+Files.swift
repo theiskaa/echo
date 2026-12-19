@@ -21,6 +21,7 @@ extension Visit {
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
       takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
       take: { [weak self] in self?.takeForFiles() },
+      controlled: { [weak self] in self?.controlHolds() ?? { false } },
       place: { [weak self] in self?.state.place },
       aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
       bringing: bringing,
@@ -97,15 +98,24 @@ extension Visit {
   /// - Returns: Whether control still holds as they go: the same visit, controlled without a break since now; nil
   ///   where control couldn't be taken.
   package func takeForFiles() -> (@MainActor @Sendable () -> Bool)? {
-    guard takeControl(for: .files), let serial = state.opened?.serial else {
+    guard takeControl(for: .files), state.opened != nil else {
       return nil
+    }
+    return controlHolds()
+  }
+
+  // Whether control holds as files placed now go: the same visit, controlled without a break since now. A reconnect
+  // breaks nothing: the control the person had comes back with its picture.
+  private func controlHolds() -> @MainActor @Sendable () -> Bool {
+    guard let serial = state.opened?.serial else {
+      return { false }
     }
     let switches = state.switches
     return { [weak self] in
       guard let state = self?.state else {
         return false
       }
-      return state.opened?.serial == serial && state.switches == switches && state.mode == .controlling
+      return state.opened?.serial == serial && state.switches == switches && state.chosen == .controlling
     }
   }
 

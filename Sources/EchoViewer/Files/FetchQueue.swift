@@ -189,13 +189,13 @@ struct FetchQueue {
   }
 
   /// Text copied on the other Mac came: it answers what the person asked for at a let go, so a copy made there after
-  /// it comes, or asks, as one made with no ask does; and on a device that takes copies as they are made, the offer
-  /// waiting for Bring is no longer what was copied there, and goes.
+  /// it comes, or asks, as one made with no ask does; and the offer waiting for Bring is no longer what was copied
+  /// there, as the other Mac withdrew it, and goes.
   ///
   /// - Returns: Whether its card showed, and goes too.
   mutating func textCopied() -> Bool {
     answering = answering.map { (at: $0.at, since: $0.since, asked: false) }
-    guard alone.asMade, asking != nil else {
+    guard asking != nil else {
       return false
     }
     let shown = !asksLater
