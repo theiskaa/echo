@@ -3,7 +3,6 @@ extension NearbyNoteAction {
   var event: MainWindowEvent {
     switch kind {
     case .lookAgain: .main(.lookAgain)
-    case .openSetup: .panel(.openSetup)
     }
   }
 }

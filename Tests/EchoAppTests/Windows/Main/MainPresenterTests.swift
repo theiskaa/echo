@@ -261,21 +261,23 @@ struct MainPresenterTests {
     #expect(empty.sidebar.selected == nil)
   }
 
-  @Test("with no key to look with the pair page says so and offers Open Setup, not Look Again")
+  @Test("with no key to look with the pair page says so, gives the key's recovery, and offers no Turn On or Look Again")
   func noKey() throws {
-    var facts = facts()
+    var facts = facts(sharing: false)
     facts.canLook = false
     let page = MainPresenter.pair(facts)
+    #expect(page.card.action == nil)
+    #expect(page.card.line == LinkError.identityUnavailable.description)
     #expect(page.nearby.note?.line == MainWords.noKeyLine)
-    #expect(page.nearby.note?.action == NearbyNoteAction(title: facts.panel.openSetup, kind: .openSetup))
+    #expect(page.nearby.note?.action == nil)
   }
 
   @Test("Pair… chosen lists only the Macs found that this one isn't paired with, each opened by its row")
   func nearbyMacs() throws {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .add
-    let macs = [listed("Office"), listed("Studio"), listed("Mac mini", sharing: false)]
-    let shown = state(macs: macs, unpaired: ["Studio", "Mac mini"], session: session)
+    let macs = [listed("Office"), listed("Studio"), listed("Mac mini")]
+    let shown = state(macs: macs, unpaired: ["Studio", "Mac mini"], opening: "Mac mini", session: session)
     #expect(shown.sidebar.selected == .add)
     let page = try #require(pairPage(shown))
     #expect(page.nearby.macs.map(\.id) == ["Studio", "Mac mini"])

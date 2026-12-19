@@ -91,7 +91,7 @@ struct PairCodeSheet: View {
 
   @ViewBuilder
   private func asking(_ request: PairAllowState) -> some View {
-    Image(systemName: "iphone")
+    Image(systemName: request.symbol)
       .font(.system(size: PairCodeLayout.askingGlyph, weight: .light))
       .foregroundStyle(.secondary)
       .accessibilityHidden(true)

@@ -17,26 +17,23 @@
       return card
     }
 
-    private static func nearby(_ name: String, symbol: String, detail: String, canPair: Bool) -> NearbyMacState {
+    private static func nearby(_ mac: PanelMac) -> NearbyMacState {
       NearbyMacState(
-        id: name,
-        name: name,
-        detail: detail,
-        symbol: symbol,
-        dot: canPair ? .live : nil,
-        isDimmed: !canPair,
-        canPair: canPair
+        id: mac.id,
+        name: mac.name,
+        detail: mac.detail,
+        symbol: mac.symbol,
+        dot: mac.dot,
+        isDimmed: mac.isDimmed,
+        canPair: mac.reach == .open
       )
     }
 
-    /// Two Macs found nearby, one that can be paired now and one that can't.
+    /// The Macs the sidebar lists, found nearby: the ones that can be paired now, and one that can't.
     static let nearbyMacs = NearbyMacsState(
       heading: "Nearby Macs",
       pair: "Pair",
-      macs: [
-        nearby("Studio", symbol: "macstudio", detail: "Sharing", canPair: true),
-        nearby("Mac mini", symbol: "macmini", detail: "Not sharing", canPair: false),
-      ],
+      macs: sidebarMacs.map(nearby),
       note: nil
     )
 
@@ -49,11 +46,11 @@
     /// A look under way, so there is no link.
     static let nearbySearching = NearbyNoteState(line: "Looking for Macs…", isLooking: true, action: nil)
 
-    /// No key to look with, which only Setup helps.
+    /// No key to look with.
     static let nearbyNoKey = NearbyNoteState(
-      line: "Echo needs setup before it can look for Macs.",
+      line: "Echo can't look for Macs without this Mac's key.",
       isLooking: false,
-      action: NearbyNoteAction(title: "Open Setup", kind: .openSetup)
+      action: nil
     )
 
     static let nearbyNotes = [nearbyNoneNote, nearbySearching, nearbyNoKey]
@@ -79,6 +76,9 @@
     /// The page with no key to look with.
     static var pairPageNoKey: PairPageState {
       var page = pairPageNone
+      page.card.line =
+        "Echo couldn't read or make this Mac's key in the Keychain. Restart this Mac and log in, then open Echo again."
+      page.card.action = nil
       page.nearby.note = nearbyNoKey
       return page
     }
@@ -86,6 +86,13 @@
     /// The page while this Mac isn't shared.
     static var pairPageSharingOff: PairPageState {
       var page = pairPage
+      page.card = pairCardSharingOff
+      return page
+    }
+
+    /// The page with no Mac nearby while this Mac isn't shared, as the sidebar of the empty window says.
+    static var pairPageNoneSharingOff: PairPageState {
+      var page = pairPageNone
       page.card = pairCardSharingOff
       return page
     }

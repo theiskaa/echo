@@ -76,8 +76,6 @@ public enum MainLayout {
   /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
   /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.
   static let dimmed = Platform.pick(mac: 0.5, mobile: 1)
-  /// The empty page's mark.
-  static let pageMark: CGFloat = 64
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.

@@ -20,7 +20,7 @@ enum MainWords {
     comment: "Main window, pair page: under the card while no Mac that isn't paired was found"
   )
   static let noKeyLine = String(
-    localized: "Echo needs setup before it can look for Macs.",
+    localized: "Echo can't look for Macs without this Mac's key.",
     comment: "Main window, pair page: under the card while this Mac has no key to look with"
   )
   static let pair = String(

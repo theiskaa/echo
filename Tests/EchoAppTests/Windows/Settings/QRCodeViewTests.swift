@@ -29,7 +29,7 @@ struct QRCodeViewTests {
   // The tile as the sheet shows it, on the window's ground around it.
   private static func draw(_ code: QRModules, scheme: ColorScheme, scale: CGFloat) throws -> CGImage {
     let renderer = ImageRenderer(
-      content: QRCodeView(modules: code, label: "")
+      content: QRCodeView(modules: code, label: "", side: PairCodeLayout.shown)
         .padding(Spacing.xl)
         .background(Colors.window)
         .environment(\.colorScheme, scheme)

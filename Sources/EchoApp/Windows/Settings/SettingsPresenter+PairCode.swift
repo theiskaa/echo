@@ -49,6 +49,7 @@ extension SettingsPresenter {
       let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
       let name = ApprovalPresenter.shown(scan.name)
       state.request = PairAllowState(
+        symbol: MacIcon.shown(scan.device, named: scan.name).symbol,
         title: PairCodeWords.allow(name),
         message: PairCodeWords.scanned(name, device: scan.device),
         countdown: countdown.text,

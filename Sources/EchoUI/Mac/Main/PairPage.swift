@@ -27,11 +27,11 @@ struct PairPage: View {
 }
 
 #if DEBUG
-  #Preview("Macs nearby, none nearby, and sharing off") {
+  #Preview("Every state of the page") {
     HStack(spacing: 0) {
-      PairPage(page: PreviewStates.pairPage) { _ in }
-      PairPage(page: PreviewStates.pairPageNone) { _ in }
-      PairPage(page: PreviewStates.pairPageSharingOff) { _ in }
+      ForEach(PreviewStates.pairPages, id: \.name) { sample in
+        PairPage(page: sample.state) { _ in }
+      }
     }
     .frame(height: 640)
     .background(Colors.card)

@@ -1,4 +1,5 @@
 import EchoFront
+import EchoLink
 import EchoUI
 
 extension MainPresenter {
@@ -12,7 +13,7 @@ extension MainPresenter {
       .filter { facts.pages.unpaired.contains($0.id) }
       .map(nearby)
     return PairPageState(
-      card: card(sharing: panel.isSharing, canShare: panel.canShare),
+      card: card(sharing: panel.isSharing, canShare: panel.canShare, hasKey: facts.canLook),
       nearby: NearbyMacsState(
         heading: MainWords.nearbyMacs,
         pair: MainWords.pairMac,
@@ -24,9 +25,9 @@ extension MainPresenter {
 
   // The code is shown on Settings' sheet, which leaves itself out of the picture this Mac shares: this window is the
   // one a visit shows another Mac in, so a code never draws here.
-  private static func card(sharing: Bool, canShare: Bool) -> PairCardState {
+  private static func card(sharing: Bool, canShare: Bool, hasKey: Bool) -> PairCardState {
     let action: PairCardAction? =
-      if !canShare {
+      if !canShare || !hasKey {
         nil
       } else if sharing {
         PairCardAction(title: PairCodeWords.showCode, kind: .showCode)
@@ -35,7 +36,8 @@ extension MainPresenter {
       }
     return PairCardState(
       title: SettingLabelWords.pairIPhoneOrIPad,
-      line: sharing ? MainWords.pairLine : PairCodeWords.sharingOff,
+      line: hasKey
+        ? (sharing ? MainWords.pairLine : PairCodeWords.sharingOff) : LinkError.identityUnavailable.description,
       action: action
     )
   }
@@ -66,7 +68,7 @@ extension MainPresenter {
     return NearbyNoteState(
       line: MainWords.noKeyLine,
       isLooking: false,
-      action: NearbyNoteAction(title: facts.panel.openSetup, kind: .openSetup)
+      action: nil
     )
   }
 }

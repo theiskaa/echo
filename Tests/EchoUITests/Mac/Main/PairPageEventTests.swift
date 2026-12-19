@@ -15,10 +15,10 @@ struct PairPageEventTests {
     #expect(PreviewStates.pairCardSharingOff.action?.event == .panel(.share(true)))
   }
 
-  @Test("the note's link looks again, or opens Setup while there is no key")
+  @Test("the note's link looks again, and there is none while there is no key")
   func noteLink() {
     #expect(PreviewStates.pairPageNone.nearby.note?.action?.event == .main(.lookAgain))
-    #expect(PreviewStates.nearbyNoKey.action?.event == .panel(.openSetup))
+    #expect(PreviewStates.nearbyNoKey.action == nil)
     #expect(PreviewStates.nearbySearching.action == nil)
   }
 }

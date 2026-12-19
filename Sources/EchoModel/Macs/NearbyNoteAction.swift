@@ -4,11 +4,9 @@ public struct NearbyNoteAction: Equatable, Sendable {
   public enum Kind: Equatable, Sendable {
     /// Looks for the Macs again.
     case lookAgain
-    /// Opens Setup, where this Mac's key is made.
-    case openSetup
   }
 
-  /// What the link says: "Look Again", or "Open Setup".
+  /// What the link says: "Look Again".
   public var title: String
   /// What it does.
   public var kind: Kind

@@ -52,7 +52,7 @@
       state.sidebar = sidebarNoMacs
       // As the presenter gives it: the card's own words say what to do.
       state.header = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
-      state.stage = .pair(pairPageNone)
+      state.stage = .pair(pairPageNoneSharingOff)
       return state
     }
 
