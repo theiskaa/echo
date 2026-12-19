@@ -33,8 +33,10 @@ struct PairCodeControllerTests {
     bench.startPicture()
     await bench.show()
     await bench.windowWaitedOn()
-    await bench.limits.asked(for: HiddenWindows.longestWait)
-    bench.limits.end(HiddenWindows.longestWait)
+    for _ in 0..<PairCodeController.leftOutWaits {
+      await bench.limits.asked(for: HiddenWindows.longestWait)
+      bench.limits.end(HiddenWindows.longestWait)
+    }
     let failed = await bench.drawn { $0?.trouble != nil }
     #expect(failed?.trouble == .inPicture)
     #expect(failed?.code == nil)
@@ -44,6 +46,23 @@ struct PairCodeControllerTests {
     #expect(bench.invites == 0)
     try bench.pictureLeavesOut([PairCodeBench.sheet])
     await bench.code()
+    #expect(bench.invites == 1)
+  }
+
+  @Test("a picture slower than one wait to leave the sheet out is waited for again, and the code shows once it has")
+  func slowPicture() async throws {
+    let bench = try PairCodeBench()
+    bench.startPicture()
+    await bench.show()
+    await bench.windowWaitedOn()
+    await bench.limits.asked(for: HiddenWindows.longestWait)
+    bench.limits.end(HiddenWindows.longestWait)
+    // Waited on again, rather than given up on.
+    await bench.limits.asked(for: HiddenWindows.longestWait)
+    #expect(bench.controller.session?.trouble == nil)
+    try bench.pictureLeavesOut([PairCodeBench.sheet])
+    let shown = await bench.code()
+    #expect(shown?.trouble == nil)
     #expect(bench.invites == 1)
   }
 
