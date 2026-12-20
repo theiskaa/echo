@@ -111,6 +111,11 @@ Four things decide every change, in this order when they conflict:
   flags a keyboard's arrow does, and one character typed while a modifier is held goes as the key that types it on the
   shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only.
   Everything held is let go when the window stops being key, the session ends, or the Mac locks.
+- A locked Mac takes nothing from a viewer but one message: the password, from a device the person there allowed to
+  unlock it, typed at that account's own lock screen with Return in one turn, through the HID event tap, the only one
+  the lock screen takes (measured on macOS 27.0.1). Each key it presses goes only while that lock screen is still in
+  front, read just before it, so none lands on a Mac unlocked meanwhile; what it pressed always comes up. Echo never
+  keeps the password.
 - A session can never click or type into Echo's own windows. Echo's window is left out of the picture while it shows
   another Mac, so no third Mac's screen goes on; the banner and the prompt are in it.
 
