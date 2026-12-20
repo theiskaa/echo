@@ -178,28 +178,18 @@ fn launch_mac(store: &PairedStore, mac: &TailscaleMac) -> Result<()> {
                         return run_foreground_connect(&mac.name, true);
                     }
                 }
-                crate::LockProbe::Unreachable => {
-                    println!(
-                        "\nEcho isn't reachable on {} yet (Mac may be at LoginWindow).",
+                crate::LockProbe::Incompatible(msg) => {
+                    anyhow::bail!(
+                        "Echo version mismatch on {} ({msg}). Update Echo on the Mac or echo-linux.",
                         mac.name
                     );
-                    if prompt_yes_no("Unlock/log in via Apple Screen Sharing? [Y/n]: ", true) {
-                        let (user, mut pass) = unlock::prompt_credentials(&mac.name, None)?;
-                        if keyring::is_available()
-                            && prompt_yes_no(
-                                &format!("Save login for {} in system keyring for next time? [Y/n]: ", mac.name),
-                                true,
-                            )
-                        {
-                            keyring::store(&mac.dns_name, &user, &pass)?;
-                            wipe_string(&mut pass);
-                            println!("✓ Saved in system keyring. Launching Echo...");
-                            spawn_detached_connect(&mac.name, true)?;
-                            return Ok(());
-                        }
-                        drop(pass);
-                        return run_foreground_connect(&mac.name, true);
-                    }
+                }
+                crate::LockProbe::Unreachable(msg) => {
+                    anyhow::bail!(
+                        "Could not reach Echo on {} ({msg}). Refusing to send unlock password blindly; run `echo-linux unlock {} --force` if the Mac is at the Login Screen.",
+                        mac.name,
+                        mac.name
+                    );
                 }
                 crate::LockProbe::Unlocked => {}
             }

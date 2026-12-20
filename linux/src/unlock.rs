@@ -333,42 +333,20 @@ async fn unlock_inner(
         tokio::time::sleep(Duration::from_millis(1800)).await;
     }
 
-    // 8. Type password + Return (retry once ONLY if Echo's live signal confirms it is still locked).
-    let max_attempts = if signal.is_some() { 2 } else { 1 };
-    let mut unlocked = false;
-
-    for attempt in 1..=max_attempts {
-        if let Some(sig) = &signal
-            && sig.is_unlocked()
-        {
-            unlocked = true;
-            break;
-        }
-
-        if attempt > 1 {
-            info!("Mac still locked after first attempt — nudging wake and retrying unlock...");
-            send_fb_update_request(&mut writer, true, 0, 0, 1, 1).await?;
-            send_rfb_pointer(&mut writer, width / 2, height / 2).await?;
-            send_rfb_key(&mut writer, KEYSYM_SHIFT_L, true).await?;
-            tokio::time::sleep(Duration::from_millis(30)).await;
-            send_rfb_key(&mut writer, KEYSYM_SHIFT_L, false).await?;
-            writer.flush().await?;
-            tokio::time::sleep(Duration::from_millis(900)).await;
-        }
-
-        type_password_and_return(&mut writer, password).await?;
-
-        if let Some(sig) = &signal {
-            if sig.wait_timeout(Duration::from_millis(3200)).await {
-                unlocked = true;
-                break;
-            }
+    // 8. Type password + Return ONCE (never auto-retry: a slow unlock could reveal the desktop
+    //    right as a second attempt starts and dump the password into the active window).
+    let unlocked = if let Some(sig) = &signal {
+        if sig.is_unlocked() {
+            true
         } else {
-            tokio::time::sleep(Duration::from_millis(2000)).await;
-            unlocked = true;
-            break;
+            type_password_and_return(&mut writer, password, Some(sig)).await?;
+            sig.wait_timeout(Duration::from_millis(6000)).await
         }
-    }
+    } else {
+        type_password_and_return(&mut writer, password, None).await?;
+        tokio::time::sleep(Duration::from_millis(2000)).await;
+        true
+    };
 
     let hold = finish_vnc(writer, drain_task, hold_open && unlocked).await;
     Ok((unlocked, hold))
@@ -407,8 +385,15 @@ async fn finish_vnc(
     })
 }
 
-async fn type_password_and_return(writer: &mut OwnedWriteHalf, password: &str) -> Result<()> {
+async fn type_password_and_return(
+    writer: &mut OwnedWriteHalf,
+    password: &str,
+    signal: Option<&UnlockSignal>,
+) -> Result<()> {
     for ch in password.chars() {
+        if signal.is_some_and(UnlockSignal::is_unlocked) {
+            return Ok(());
+        }
         let keysym = char_to_keysym(ch);
         let needs_shift = needs_shift_for_char(ch);
         if needs_shift {
@@ -425,6 +410,9 @@ async fn type_password_and_return(writer: &mut OwnedWriteHalf, password: &str) -
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 
+    if signal.is_some_and(UnlockSignal::is_unlocked) {
+        return Ok(());
+    }
     tokio::time::sleep(Duration::from_millis(60)).await;
     send_rfb_key(writer, KEYSYM_RETURN, true).await?;
     tokio::time::sleep(Duration::from_millis(30)).await;

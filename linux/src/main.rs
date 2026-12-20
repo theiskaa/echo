@@ -375,7 +375,12 @@ fn cmd_forget(target: &str) -> Result<()> {
 pub(crate) enum LockProbe {
     Unlocked,
     Locked(EchoLink),
-    Unreachable,
+    /// Echo responded on port 7678 with an incompatible wire version (e.g. Mac updated ahead of
+    /// echo-linux or vice versa). Never touch VNC/ARD in this state.
+    Incompatible(String),
+    /// Could not reach or complete admission with Echo on port 7678. Never blindly type a saved
+    /// password in this state because the Mac may be unlocked with Echo stopped/unshared.
+    Unreachable(String),
 }
 
 pub(crate) async fn probe_echo_lock_state(
@@ -384,17 +389,26 @@ pub(crate) async fn probe_echo_lock_state(
     pinned_key: crate::identity::KeyHash,
     viewer_name: &str,
 ) -> LockProbe {
-    let Ok(mut link) =
-        EchoLink::dial(dial_addr, identity, Some(pinned_key), Duration::from_secs(3)).await
-    else {
-        return LockProbe::Unreachable;
+    let mut link = match EchoLink::dial(dial_addr, identity, Some(pinned_key), Duration::from_secs(3))
+        .await
+    {
+        Ok(l) => l,
+        Err(e) => return LockProbe::Unreachable(format!("{e:#}")),
     };
-    let admit_res = link
+    if let Err(e) = link
         .admit(viewer_name, true, |_, _| async { false })
-        .await;
-    if admit_res.is_err() {
+        .await
+    {
         link.connection.close(0u32.into(), b"probe");
-        return LockProbe::Unreachable;
+        let is_version_mismatch = e
+            .chain()
+            .any(|cause| matches!(cause.downcast_ref::<wire::WireError>(), Some(wire::WireError::OtherVersion(_))));
+        let msg = format!("{e:#}");
+        return if is_version_mismatch {
+            LockProbe::Incompatible(msg)
+        } else {
+            LockProbe::Unreachable(msg)
+        };
     }
 
     // Echo's HostSession immediately sends Notice::Locked on connect if the Mac is locked;
@@ -414,6 +428,9 @@ pub(crate) async fn probe_echo_lock_state(
         {
             Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Locked))) => {
                 locked = true;
+                break;
+            }
+            Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Unlocked))) => {
                 break;
             }
             Ok(Ok(_)) => continue,
@@ -455,11 +472,16 @@ fn cmd_unlock(
         .build()
         .context("creating tokio runtime")?;
 
-    let mut need_unlock = true;
-    let mut wait_for_echo_startup = false;
+    let mut need_unlock = force;
+    let wait_for_echo_startup = force;
     let mut watch_link: Option<EchoLink> = None;
 
-    if !force && let Some(key) = pinned_key {
+    if !force {
+        let Some(key) = pinned_key else {
+            anyhow::bail!(
+                "{stable_addr} is not paired with Echo yet — pair first before auto-unlocking, or pass --force if you know it is at the macOS Login Screen."
+            );
+        };
         info!("Checking whether {stable_addr} is locked before touching VNC...");
         match rt.block_on(probe_echo_lock_state(&dial_addr, &identity, key, &viewer_name)) {
             LockProbe::Unlocked => {
@@ -469,12 +491,17 @@ fn cmd_unlock(
             LockProbe::Locked(link) => {
                 info!("{stable_addr} is locked — proceeding with Apple Screen Sharing (ARD) unlock.");
                 watch_link = Some(link);
+                need_unlock = true;
             }
-            LockProbe::Unreachable => {
-                info!(
-                    "Echo is not reachable on {stable_addr}:7678 (Mac may be at LoginWindow) — proceeding with Apple Screen Sharing (ARD) unlock."
+            LockProbe::Incompatible(msg) => {
+                anyhow::bail!(
+                    "{msg} — update Echo on {stable_addr} or echo-linux (refusing to send unlock password)"
                 );
-                wait_for_echo_startup = true;
+            }
+            LockProbe::Unreachable(msg) => {
+                anyhow::bail!(
+                    "Could not verify lock state on {stable_addr} ({msg}). Refusing to type unlock password blindly; pass --force only if you know the Mac is at the Login Screen."
+                );
             }
         }
     }

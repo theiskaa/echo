@@ -874,7 +874,6 @@ async fn connect_flow(
         .or_else(|| store.key_for_address(dial_addr));
 
     let mut unlock_hold: Option<UnlockHold> = None;
-    let mut retry_for_startup = false;
 
     if let Some(key) = pinned_key {
         send(LauncherEvent::Stage(format!("Checking {}...", mac.name)));
@@ -937,64 +936,27 @@ async fn connect_flow(
                 }
                 unlock_hold = hold;
             }
-            crate::LockProbe::Unreachable => {
-                let creds = match explicit_creds {
-                    Some((u, p, save)) => Some((u, p, save)),
-                    None => keyring::lookup(stable_addr).map(|(u, p)| (u, p, false)),
-                };
-                if let Some((username, password, save_after)) = creds {
-                    send(LauncherEvent::Stage(format!(
-                        "Waking & unlocking {}...",
-                        mac.name
-                    )));
-                    let save_copy = if save_after {
-                        Some((username.clone(), password.clone()))
-                    } else {
-                        None
-                    };
-                    let (unlocked, hold) =
-                        unlock::unlock_via_ard(dial_addr, &username, password, None, true).await?;
-                    if let Some((u, p)) = save_copy {
-                        if unlocked {
-                            let _ = keyring::store(stable_addr, &u, &p);
-                        }
-                        wipe_string(p);
-                    }
-                    unlock_hold = hold;
-                    retry_for_startup = true;
-                }
+            crate::LockProbe::Incompatible(msg) => {
+                anyhow::bail!(
+                    "Echo version mismatch on {} ({msg}). Update Echo on the Mac or echo-linux.",
+                    mac.name
+                );
+            }
+            crate::LockProbe::Unreachable(msg) => {
+                // Never blindly type a saved unlock password when Echo couldn't confirm the Mac
+                // is locked — the Mac may be unlocked with Echo stopped, unshared, or restarting.
+                anyhow::bail!(
+                    "Could not reach Echo on {} ({msg}). Make sure Echo is running and sharing there (or run `echo-linux unlock {} --force` if it is at the Login Screen).",
+                    mac.name,
+                    mac.name
+                );
             }
         }
     }
 
     send(LauncherEvent::Stage(format!("Opening {}...", mac.name)));
 
-    let mut link = if retry_for_startup {
-        let mut last_err = None;
-        let mut connected = None;
-        for attempt in 1..=15 {
-            match EchoLink::dial(dial_addr, &identity, pinned_key, Duration::from_secs(3)).await {
-                Ok(l) => {
-                    connected = Some(l);
-                    break;
-                }
-                Err(e) => {
-                    last_err = Some(e);
-                    send(LauncherEvent::Stage(format!(
-                        "Waiting for Echo on {} ({attempt}/15)...",
-                        mac.name
-                    )));
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                }
-            }
-        }
-        match connected {
-            Some(l) => l,
-            None => return Err(last_err.unwrap()),
-        }
-    } else {
-        EchoLink::dial(dial_addr, &identity, pinned_key, Duration::from_secs(6)).await?
-    };
+    let mut link = EchoLink::dial(dial_addr, &identity, pinned_key, Duration::from_secs(6)).await?;
 
     let knows_mac = store.contains_key(link.peer_key);
     let proxy_for_pair = proxy.clone();
