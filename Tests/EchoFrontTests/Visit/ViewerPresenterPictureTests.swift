@@ -88,14 +88,17 @@ struct ViewerPresenterPictureTests {
     #expect(state.message?.waiting == ViewerWords.waitingToUnlock("work"))
   }
 
-  @Test("a locked Mac this device may not unlock points to the switch there that would let it, unless it only watches")
+  @Test("a locked Mac that doesn't allow this device to unlock it says so and where to allow it, or that it watches")
   func lockedSaysWhere() {
     let state = ChromeFacts.chrome(.connected(.sample(.locked)))
-    #expect(state.message?.help == ViewerWords.onMac("work"))
+    #expect(state.message?.body == ViewerWords.notAllowedToUnlock("work", here: .mac))
+    #expect(state.message?.help == ViewerWords.allowOn("work", here: .mac))
     #expect(state.message?.helpPath == ViewerWords.unlockPath("home iMac"))
     var watching = Watching.sample(.watchOnly)
     watching.note(.locked)
-    #expect(ChromeFacts.chrome(.connected(watching)).message?.help == nil)
+    let watches = ChromeFacts.chrome(.connected(watching))
+    #expect(watches.message?.body == ViewerWords.watchOnlyLocked("work", here: .mac))
+    #expect(watches.message?.help == nil)
   }
 
   @Test("a locked Mac that lets this device unlock it asks for its password, and says so while it is tried and after")

@@ -485,12 +485,29 @@ package enum ViewerWords {
     String(localized: "\(name) is locked", comment: "Viewer: the other Mac is locked")
   }
 
-  static func lockedBody(_ name: String) -> String {
+  static func notAllowedToUnlock(_ name: String, here: Here) -> String {
     String(
       localized: """
-        Echo can't unlock \(name) from here. Once someone unlocks it at \(name), the picture comes back by itself.
+        \(name) doesn't allow \(here.named) to unlock it. Unlock it at \(name), and the picture comes back by itself.
         """,
-      comment: "Viewer: under the other Mac is locked"
+      comment: "Viewer: under the other Mac is locked, where it hasn't turned on Unlock for this device"
+    )
+  }
+
+  static func watchOnlyLocked(_ name: String, here: Here) -> String {
+    String(
+      localized: """
+        \(name) lets \(here.named) only watch, so it can't unlock it. Unlock it at \(name), and the picture comes \
+        back by itself.
+        """,
+      comment: "Viewer: under the other Mac is locked, where this device may only watch it, which can't unlock"
+    )
+  }
+
+  static func allowOn(_ name: String, here: Here) -> String {
+    String(
+      localized: "To allow \(here.named), on \(name):",
+      comment: "Viewer: help line's lead, before the path to the other Mac's switch that lets this device unlock it"
     )
   }
 

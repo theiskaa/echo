@@ -98,13 +98,16 @@ extension ViewerPresenter {
       return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
     }
     if watching.locked {
+      let controls = watching.control == .allowed
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: orange(ViewerFigure.locked),
         title: ViewerWords.locked(name),
-        body: ViewerWords.lockedBody(name),
-        help: watching.control == .allowed ? ViewerWords.onMac(name) : nil,
-        helpPath: watching.control == .allowed ? ViewerWords.unlockPath(facts.macs.thisDevice.inSentence) : nil,
+        body: controls
+          ? ViewerWords.notAllowedToUnlock(name, here: facts.here)
+          : ViewerWords.watchOnlyLocked(name, here: facts.here),
+        help: controls ? ViewerWords.allowOn(name, here: facts.here) : nil,
+        helpPath: controls ? ViewerWords.unlockPath(facts.macs.thisDevice.inSentence) : nil,
         waiting: ViewerWords.waitingToUnlock(name)
       )
       return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
