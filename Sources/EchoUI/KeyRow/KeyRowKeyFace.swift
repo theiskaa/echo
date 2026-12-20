@@ -93,12 +93,7 @@ struct KeyRowKeyFace: View {
       .modifier(KeyRowSlides(feed: slideFeed) { change in waiting.slide(cap.key, change) })
     } else {
       filled
-        .modifier(KeyRowPressing(feed: presses, tell: touched))
-        .onChange(of: pressed) { _, pressed in
-          if !pressed {
-            send(.cancel(cap.key))
-          }
-        }
+        .modifier(KeyRowPressing(feed: presses, cap: cap, tell: touched))
     }
   }
 
@@ -175,8 +170,10 @@ struct KeyRowKeyFace: View {
       }
     case .lifted:
       send(.lift(cap.key))
+      send(.cancel(cap.key))
       pressed = false
     case .taken:
+      send(.cancel(cap.key))
       pressed = false
     }
   }

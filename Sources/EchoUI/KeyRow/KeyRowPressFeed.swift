@@ -24,13 +24,13 @@ public final class KeyRowPressFeed {
     key(at: point) != nil
   }
 
-  /// A finger landed: the key under it is pressed.
+  /// A finger landed: the key under it is pressed, unless another finger already holds it.
   ///
   /// - Parameters:
   ///   - finger: The finger, the same through its lift.
   ///   - point: Where it landed, in the window.
   public func land(_ finger: AnyHashable, at point: CGPoint) {
-    guard let key = key(at: point) else {
+    guard let key = key(at: point), !fingers.values.contains(where: { $0.key == key }) else {
       return
     }
     fingers[finger] = (key, point)
@@ -79,12 +79,15 @@ public final class KeyRowPressFeed {
     keys[key] = (frame, tell)
   }
 
-  /// A key went: a finger on it is let go of.
-  ///
-  /// - Parameter key: The key.
+  /// A key went, or can't be touched now: its finger is taken, so it never stays down.
   func hide(_ key: UUID) {
-    keys[key] = nil
-    fingers = fingers.filter { $0.value.key != key }
+    guard let removed = keys.removeValue(forKey: key) else {
+      return
+    }
+    for (finger, press) in fingers where press.key == key {
+      fingers[finger] = nil
+      removed.tell(.taken)
+    }
   }
 
   // The key standing at a point.
