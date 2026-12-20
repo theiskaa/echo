@@ -18,7 +18,7 @@ sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols tailscal
 ./linux/install-omarchy.sh
 ```
 
-This builds `echo-linux` in release mode, installs `~/.local/bin/echo-linux`, extracts Echo's native 256×256 icon from `Resources/AppIcon.icns`, and installs `~/.local/share/applications/Echo.desktop` so **Echo** appears in your app launcher (`SUPER + SPACE`).
+This builds `echo-linux` in release mode, installs `~/.local/bin/echo-linux`, extracts Echo's native 256×256 icon from `Apps/Mac/AppIcon.icns`, and installs `~/.local/share/applications/Echo.desktop` so **Echo** appears in your app launcher (`SUPER + SPACE`).
 
 ## Native Launcher Window
 
@@ -113,7 +113,7 @@ echo-linux identity
 
 ## Architecture & Testing
 
-- **Wire compatibility:** `src/wire.rs` implements EchoWire v3 and unit-tests round-trip encoding/decoding directly against the golden binary fixtures in `../Tests/EchoWireTests/Fixtures/v3/`.
+- **Wire compatibility:** `src/wire.rs` implements EchoWire v5 and unit-tests round-trip encoding/decoding directly against the golden binary fixtures in `../Tests/EchoWireTests/Fixtures/v5/`.
 - **Low-latency decode & render:** `csrc/hevc_decode.c` configures FFmpeg `libavcodec` with `AV_CODEC_FLAG_LOW_DELAY` and `FF_THREAD_SLICE` (zero frame-queue buffering) and `src/render.rs` uploads Y/U/V planes directly to Vulkan via `wgpu` using Echo's exact BT.709 video-range matrix (`PictureShader.swift`).
 
 ```sh

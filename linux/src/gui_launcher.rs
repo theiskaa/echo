@@ -906,7 +906,7 @@ async fn connect_flow(
                 let sig_bg = sig.clone();
                 let watch_conn = watch_link.connection.clone();
                 let watcher = tokio::spawn(async move {
-                    while let Ok(msg) = crate::transport::recv_control(
+                    while let Ok(msg) = crate::transport::recv_control_known(
                         &mut watch_link.control_rx,
                         crate::wire::Lane::Control.max_body_len(),
                     )

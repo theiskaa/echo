@@ -3,11 +3,13 @@
 use crate::clipboard;
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files;
-use crate::transport::{EchoLink, recv_control, recv_video, send_control, send_input};
-use crate::wire::{ControlMessage, DisplayInfo, InputMessage, Lane, Notice, VideoFrame};
+use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
+use crate::wire::{
+    ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame,
+};
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, mpsc};
@@ -49,6 +51,7 @@ pub enum SessionCommand {
 pub enum UiEvent {
     PictureReady,
     StatusUpdate(StatusInfo),
+    PointerShape(PointerShape),
     ClipboardSynced(String),
     Disconnected(String),
 }
@@ -275,6 +278,8 @@ async fn run_session(
     // 5) Control reader task
     let displays_state = Arc::new(Mutex::new(Vec::<DisplayInfo>::new()));
     let active_display = Arc::new(Mutex::new(None::<u32>));
+    let active_place = Arc::new(AtomicU32::new(0));
+    let viewport_ask = Arc::new(AtomicU32::new(0));
     let win_size = Arc::new(Mutex::new(initial_size));
     let last_mac_clip = Arc::new(Mutex::new(None::<String>));
     let last_pushed_clip = Arc::new(Mutex::new(None::<String>));
@@ -285,11 +290,13 @@ async fn run_session(
     let ctrl_proxy = event_proxy.clone();
     let ctrl_displays = displays_state.clone();
     let ctrl_display = active_display.clone();
+    let ctrl_place = active_place.clone();
+    let ctrl_ask = viewport_ask.clone();
     let ctrl_winsize = win_size.clone();
     let ctrl_mac_clip = last_mac_clip.clone();
     let control_reader = tokio::spawn(async move {
         loop {
-            let msg = recv_control(&mut control_rx, Lane::Control.max_body_len()).await?;
+            let msg = recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await?;
             match msg {
                 ControlMessage::Displays(list) => {
                     if let Ok(mut ds) = ctrl_displays.lock() {
@@ -318,6 +325,7 @@ async fn run_session(
                             chosen,
                             &ctrl_display,
                             &ctrl_winsize,
+                            &ctrl_ask,
                             &ctrl_tx_for_reader,
                         );
                     }
@@ -327,14 +335,20 @@ async fn run_session(
                     display: display_id,
                     width,
                     height,
+                    place,
+                    ..
                 } => {
+                    ctrl_place.store(place, Ordering::Release);
                     info!(
-                        "Stream started: gen={generation} display={display_id} {width}x{height} (HEVC 4:4:4)"
+                        "Stream started: gen={generation} display={display_id} place={place} {width}x{height} (HEVC 4:4:4)"
                     );
                     if let Ok(mut s) = ctrl_status.lock() {
                         s.display_size = Some((width, height));
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
+                }
+                ControlMessage::PointerShape(shape) => {
+                    let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::PointerShape(shape)));
                 }
                 ControlMessage::ClockProbe { id, sent } => {
                     let received = ctrl_clock.now_ns();
@@ -465,6 +479,8 @@ async fn run_session(
     let cmd_ctrl = ctrl_tx_ch.clone();
     let cmd_displays = displays_state.clone();
     let cmd_display = active_display.clone();
+    let cmd_place = active_place.clone();
+    let cmd_ask = viewport_ask.clone();
     let cmd_winsize = win_size.clone();
     let cmd_status = status_state.clone();
     let cmd_proxy = event_proxy.clone();
@@ -475,22 +491,29 @@ async fn run_session(
         while let Some(cmd) = cmd_rx.recv().await {
             match cmd {
                 SessionCommand::Input(msg) => {
-                    if let InputMessage::Clipboard(ref text) = msg
-                        && let Ok(mut p) = cmd_pushed_clip.lock()
-                    {
-                        *p = Some(text.clone());
+                    match &msg {
+                        InputMessage::Clipboard(text) | InputMessage::Paste { text, .. } => {
+                            if let Ok(mut p) = cmd_pushed_clip.lock() {
+                                *p = Some(text.clone());
+                            }
+                        }
+                        _ => {}
                     }
-                    cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
+                    let place = cmd_place.load(Ordering::Acquire);
+                    cmd_outbox.push(msg.with_place(place).stamp(cmd_clock.now_ns()));
                 }
                 SessionCommand::Resize { width, height } => {
                     if let Ok(mut ws) = cmd_winsize.lock() {
                         *ws = (width, height);
                     }
                     if let Ok(Some(display)) = cmd_display.lock().map(|g| *g) {
+                        let ask = cmd_ask.fetch_add(1, Ordering::Relaxed) + 1;
                         let _ = cmd_ctrl.send(ControlMessage::Viewport {
                             display,
                             width,
                             height,
+                            region: None,
+                            ask,
                         });
                     }
                 }
@@ -517,7 +540,13 @@ async fn run_session(
                             s.display_name = Some(next.name.clone());
                             let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                         }
-                        set_display_and_send_viewport(next, &cmd_display, &cmd_winsize, &cmd_ctrl);
+                        set_display_and_send_viewport(
+                            next,
+                            &cmd_display,
+                            &cmd_winsize,
+                            &cmd_ask,
+                            &cmd_ctrl,
+                        );
                     }
                 }
                 SessionCommand::SyncClipboard => {
@@ -594,6 +623,7 @@ fn set_display_and_send_viewport(
     display: &DisplayInfo,
     active_display: &Mutex<Option<u32>>,
     win_size: &Mutex<(u32, u32)>,
+    viewport_ask: &AtomicU32,
     ctrl_tx: &mpsc::UnboundedSender<ControlMessage>,
 ) {
     if let Ok(mut d) = active_display.lock() {
@@ -603,10 +633,13 @@ fn set_display_and_send_viewport(
         .lock()
         .map(|g| *g)
         .unwrap_or((display.pixel_width, display.pixel_height));
+    let ask = viewport_ask.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = ctrl_tx.send(ControlMessage::Viewport {
         display: display.id,
         width: w,
         height: h,
+        region: None,
+        ask,
     });
 }
 

@@ -1,18 +1,23 @@
-//! EchoWire v3 binary codec — byte-for-byte compatible with Sources/EchoWire.
+//! EchoWire v5 binary codec — byte-for-byte compatible with Sources/EchoWire.
 #![allow(dead_code)]
 
 use std::fmt;
 
-pub const WIRE_VERSION: u16 = 3;
+pub const WIRE_VERSION: u16 = 5;
 pub const MAGIC: &[u8; 4] = b"ECHO";
 pub const HEADER_SIZE: usize = 5;
 pub const CLIPBOARD_MAX_BYTES: usize = 256 * 1024;
+pub const TYPED_TEXT_MAX_BYTES: usize = 4096;
 pub const VIDEO_MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const FILE_DATA_MAX_BYTES: usize = 64 * 1024;
+pub const FILE_BLOCK_MAX_UNPACKED: usize = 16 * (HEADER_SIZE + FILE_DATA_MAX_BYTES);
 pub const FILE_CREDIT_WINDOW: usize = 256 * 1024;
 pub const FILE_OFFER_MAX_ITEMS: u32 = 100_000;
 pub const DISPLAYS_MAX: usize = 16;
 pub const DRAG_MAX_ITEMS: usize = 64;
+pub const ROUTES_MAX: usize = 8;
+pub const TAILNET_MACS_MAX: usize = 24;
+pub const SOUND_COOKIE_MAX: usize = 256;
 pub const WIRE_PATH_MAX: usize = 32;
 pub const WIRE_TEXT_MAX: usize = 255;
 
@@ -26,7 +31,6 @@ pub enum Lane {
 }
 
 impl Lane {
-    #[allow(dead_code)]
     pub fn from_byte(b: u8) -> Result<Self, WireError> {
         match b {
             1 => Ok(Self::Control),
@@ -51,7 +55,6 @@ pub enum WireError {
     Truncated,
     Leftover(usize),
     UnknownKind(u8),
-    #[allow(dead_code)]
     UnknownLane(u8),
     TooLong(usize),
     NotText,
@@ -70,7 +73,9 @@ impl fmt::Display for WireError {
             Self::TooLong(n) => write!(f, "message too long ({n} bytes)"),
             Self::NotText => write!(f, "invalid UTF-8 or disallowed text characters"),
             Self::NotEcho => write!(f, "peer is not Echo"),
-            Self::OtherVersion(v) => write!(f, "incompatible Echo wire version {v} (expected {WIRE_VERSION})"),
+            Self::OtherVersion(v) => {
+                write!(f, "incompatible Echo wire version {v} (expected {WIRE_VERSION})")
+            }
             Self::UnknownValue => write!(f, "unknown or out-of-range field value"),
         }
     }
@@ -82,7 +87,7 @@ pub fn is_allowed_text_char(c: char) -> bool {
     if c.is_control() {
         return false;
     }
-    matches!(
+    !matches!(
         c,
         '\u{00AD}'
             | '\u{061C}'
@@ -92,7 +97,7 @@ pub fn is_allowed_text_char(c: char) -> bool {
             | '\u{2060}'..='\u{206F}'
             | '\u{FEFF}'
             | '\u{FFF9}'..='\u{FFFB}'
-    ) == false
+    )
 }
 
 pub fn fit_wire_text(s: &str) -> String {
@@ -164,6 +169,12 @@ impl<'a> Reader<'a> {
         Ok(slice)
     }
 
+    fn bytes32(&mut self) -> Result<[u8; 32], WireError> {
+        let mut out = [0u8; 32];
+        out.copy_from_slice(self.bytes(32)?);
+        Ok(out)
+    }
+
     fn text(&mut self) -> Result<String, WireError> {
         let len = self.u8()? as usize;
         let raw = self.bytes(len)?;
@@ -188,6 +199,63 @@ impl<'a> Reader<'a> {
             parts.push(p);
         }
         Ok(parts)
+    }
+
+    fn region(&mut self) -> Result<Option<Region>, WireError> {
+        let x = self.u16()?;
+        let y = self.u16()?;
+        let width = self.u16()?;
+        let height = self.u16()?;
+        if x == 0 && y == 0 && width == 0 && height == 0 {
+            return Ok(None);
+        }
+        if width == 0
+            || height == 0
+            || (x as u32) + (width as u32) > (u16::MAX as u32)
+            || (y as u32) + (height as u32) > (u16::MAX as u32)
+        {
+            return Err(WireError::UnknownValue);
+        }
+        Ok(Some(Region {
+            x,
+            y,
+            width,
+            height,
+        }))
+    }
+
+    fn tailnet_route(&mut self) -> Result<TailnetRoute, WireError> {
+        let kind = match self.u8()? {
+            1 => TailnetRouteKind::Name,
+            2 => TailnetRouteKind::Ipv4,
+            3 => TailnetRouteKind::Ipv6,
+            _ => return Err(WireError::UnknownValue),
+        };
+        let len = match kind {
+            TailnetRouteKind::Name => self.u8()? as usize,
+            TailnetRouteKind::Ipv4 => 4,
+            TailnetRouteKind::Ipv6 => 16,
+        };
+        let bytes = self.bytes(len)?.to_vec();
+        let ok = match kind {
+            TailnetRouteKind::Name => {
+                !bytes.is_empty()
+                    && bytes.len() <= 253
+                    && bytes[0] != b'.'
+                    && bytes[bytes.len() - 1] != b'.'
+                    && bytes
+                        .iter()
+                        .all(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'.')
+            }
+            TailnetRouteKind::Ipv4 => bytes.len() == 4 && bytes[0] == 100 && (bytes[1] & 0xC0) == 0x40,
+            TailnetRouteKind::Ipv6 => {
+                bytes.len() == 16 && bytes.starts_with(&[0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0])
+            }
+        };
+        if !ok {
+            return Err(WireError::UnknownValue);
+        }
+        Ok(TailnetRoute { kind, bytes })
     }
 
     fn rest(&mut self) -> &'a [u8] {
@@ -259,6 +327,31 @@ impl Writer {
         }
     }
 
+    fn region(&mut self, r: Option<Region>) {
+        match r {
+            Some(r) => {
+                self.u16(r.x);
+                self.u16(r.y);
+                self.u16(r.width);
+                self.u16(r.height);
+            }
+            None => {
+                self.u16(0);
+                self.u16(0);
+                self.u16(0);
+                self.u16(0);
+            }
+        }
+    }
+
+    fn tailnet_route(&mut self, route: &TailnetRoute) {
+        self.u8(route.kind as u8);
+        if route.kind == TailnetRouteKind::Name {
+            self.u8(route.bytes.len() as u8);
+        }
+        self.bytes(&route.bytes);
+    }
+
     fn finish(mut self) -> Vec<u8> {
         let body_len = (self.buf.len() - HEADER_SIZE) as u32;
         self.buf[0..4].copy_from_slice(&body_len.to_le_bytes());
@@ -295,6 +388,33 @@ fn write_version(w: &mut Writer) {
 // ============================================================================
 // Control Lane (Lane 1)
 // ============================================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ViewerKind {
+    Mac = 1,
+    IPhone = 2,
+    IPad = 3,
+}
+
+impl ViewerKind {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::Mac),
+            2 => Ok(Self::IPhone),
+            3 => Ok(Self::IPad),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Region {
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayInfo {
@@ -341,11 +461,185 @@ impl Notice {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+pub enum PointerShape {
+    Arrow = 1,
+    IBeam = 2,
+    PointingHand = 3,
+    OpenHand = 4,
+    ClosedHand = 5,
+    Crosshair = 6,
+    NotAllowed = 7,
+    ResizeLeftRight = 8,
+    ResizeUpDown = 9,
+    ResizeTopLeftBottomRight = 10,
+    ResizeTopRightBottomLeft = 11,
+    ZoomIn = 12,
+    ZoomOut = 13,
+    Copy = 14,
+    Link = 15,
+    ContextualMenu = 16,
+}
+
+impl PointerShape {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::Arrow),
+            2 => Ok(Self::IBeam),
+            3 => Ok(Self::PointingHand),
+            4 => Ok(Self::OpenHand),
+            5 => Ok(Self::ClosedHand),
+            6 => Ok(Self::Crosshair),
+            7 => Ok(Self::NotAllowed),
+            8 => Ok(Self::ResizeLeftRight),
+            9 => Ok(Self::ResizeUpDown),
+            10 => Ok(Self::ResizeTopLeftBottomRight),
+            11 => Ok(Self::ResizeTopRightBottomLeft),
+            12 => Ok(Self::ZoomIn),
+            13 => Ok(Self::ZoomOut),
+            14 => Ok(Self::Copy),
+            15 => Ok(Self::Link),
+            16 => Ok(Self::ContextualMenu),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SystemAction {
+    MissionControl = 1,
+    AppWindows = 2,
+    DesktopRight = 3,
+    DesktopLeft = 4,
+    ShowDesktop = 5,
+    Apps = 6,
+    NotificationCenter = 7,
+    LookUp = 8,
+}
+
+impl SystemAction {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::MissionControl),
+            2 => Ok(Self::AppWindows),
+            3 => Ok(Self::DesktopRight),
+            4 => Ok(Self::DesktopLeft),
+            5 => Ok(Self::ShowDesktop),
+            6 => Ok(Self::Apps),
+            7 => Ok(Self::NotificationCenter),
+            8 => Ok(Self::LookUp),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum FocusField {
+    Unknown = 0,
+    NotText = 1,
+    Text = 2,
+    Secret = 3,
+}
+
+impl FocusField {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            0 => Ok(Self::Unknown),
+            1 => Ok(Self::NotText),
+            2 => Ok(Self::Text),
+            3 => Ok(Self::Secret),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum InviteSpent {
+    Used = 1,
+    RanOut = 2,
+}
+
+impl InviteSpent {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::Used),
+            2 => Ok(Self::RanOut),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TailnetRouteKind {
+    Name = 1,
+    Ipv4 = 2,
+    Ipv6 = 3,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TailnetRoute {
+    pub kind: TailnetRouteKind,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TailnetMac {
+    pub name: String,
+    pub route: TailnetRoute,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SoundProfile {
+    Local = 1,
+    Tailnet = 2,
+    PoorPath = 3,
+    Cellular = 4,
+    LowData = 5,
+}
+
+impl SoundProfile {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::Local),
+            2 => Ok(Self::Tailnet),
+            3 => Ok(Self::PoorPath),
+            4 => Ok(Self::Cellular),
+            5 => Ok(Self::LowData),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoundSetup {
+    pub epoch: u32,
+    pub profile: SoundProfile,
+    pub cookie: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SoundAnswer {
+    Off,
+    Denied,
+    Unavailable,
+    Configured(SoundSetup),
+    Listening,
+    Stopped,
+    Asking,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
 pub enum FilePurpose {
     Dropped = 1,
     PastedFiles = 2,
     PastedPicture = 3,
     Dragged = 4,
+    Kept = 5,
 }
 
 impl FilePurpose {
@@ -355,6 +649,7 @@ impl FilePurpose {
             2 => Ok(Self::PastedFiles),
             3 => Ok(Self::PastedPicture),
             4 => Ok(Self::Dragged),
+            5 => Ok(Self::Kept),
             _ => Err(WireError::UnknownValue),
         }
     }
@@ -377,6 +672,7 @@ pub struct DragItem {
 pub enum ControlMessage {
     Hello {
         name: String,
+        device: ViewerKind,
     },
     Welcome {
         name: String,
@@ -399,12 +695,17 @@ pub enum ControlMessage {
         display: u32,
         width: u32,
         height: u32,
+        region: Option<Region>,
+        ask: u32,
     },
     StreamStarted {
         generation: u32,
         display: u32,
         width: u32,
         height: u32,
+        region: Option<Region>,
+        answers: u32,
+        place: u32,
     },
     KeyFrameRequest {
         generation: u32,
@@ -420,6 +721,10 @@ pub enum ControlMessage {
         received: u64,
         replied: u64,
     },
+    Beat {
+        every: u16,
+    },
+    PointerShape(PointerShape),
     Clipboard(String),
     FilesOffered {
         id: u32,
@@ -432,15 +737,54 @@ pub enum ControlMessage {
         id: u32,
         items: Vec<DragItem>,
     },
+    Routes(Vec<TailnetRoute>),
+    FrameCap(u8),
+    Focus {
+        window: Option<Region>,
+        caret: Option<Region>,
+        field: FocusField,
+        turn: u8,
+    },
+    ActionOff(SystemAction),
+    FocusWanted(bool),
+    PairInvite {
+        proof: [u8; 32],
+    },
+    InviteSpent(InviteSpent),
+    TailnetWanted,
+    TailnetMacs(Vec<TailnetMac>),
+    KeyRepeatPace {
+        delay_us: u32,
+        interval_us: u32,
+    },
+    KeyRepeatWanted,
+    SoundWanted {
+        request: u32,
+        profile: Option<SoundProfile>,
+    },
+    SoundState {
+        request: u32,
+        answer: SoundAnswer,
+    },
+    SoundReady {
+        request: u32,
+        epoch: u32,
+    },
+    KeepsSentFiles,
+    KeepsSentFilesWanted,
+    NothingCopied {
+        heard: u32,
+    },
 }
 
 impl ControlMessage {
     pub fn encode(&self) -> Vec<u8> {
         match self {
-            Self::Hello { name } => {
-                let mut w = Writer::new(1, 6 + 1 + name.len());
+            Self::Hello { name, device } => {
+                let mut w = Writer::new(1, 6 + 1 + name.len() + 1);
                 write_version(&mut w);
                 w.text(name);
+                w.u8(*device as u8);
                 w.finish()
             }
             Self::Welcome { name, paired } => {
@@ -487,11 +831,15 @@ impl ControlMessage {
                 display,
                 width,
                 height,
+                region,
+                ask,
             } => {
-                let mut w = Writer::new(8, 12);
+                let mut w = Writer::new(8, 24);
                 w.u32(*display);
                 w.u32(*width);
                 w.u32(*height);
+                w.region(*region);
+                w.u32(*ask);
                 w.finish()
             }
             Self::StreamStarted {
@@ -499,12 +847,18 @@ impl ControlMessage {
                 display,
                 width,
                 height,
+                region,
+                answers,
+                place,
             } => {
-                let mut w = Writer::new(9, 16);
+                let mut w = Writer::new(9, 32);
                 w.u32(*generation);
                 w.u32(*display);
                 w.u32(*width);
                 w.u32(*height);
+                w.region(*region);
+                w.u32(*answers);
+                w.u32(*place);
                 w.finish()
             }
             Self::KeyFrameRequest { generation } => {
@@ -536,6 +890,16 @@ impl ControlMessage {
                 w.u64(*replied);
                 w.finish()
             }
+            Self::Beat { every } => {
+                let mut w = Writer::new(14, 2);
+                w.u16(*every);
+                w.finish()
+            }
+            Self::PointerShape(shape) => {
+                let mut w = Writer::new(15, 1);
+                w.u8(*shape as u8);
+                w.finish()
+            }
             Self::Clipboard(text) => encode_clipboard(text),
             Self::FilesOffered {
                 id,
@@ -562,6 +926,111 @@ impl ControlMessage {
                 }
                 w.finish()
             }
+            Self::Routes(list) => {
+                let mut w = Writer::new(20, 1 + list.len() * 20);
+                w.u8(list.len().min(ROUTES_MAX) as u8);
+                for r in list.iter().take(ROUTES_MAX) {
+                    w.tailnet_route(r);
+                }
+                w.finish()
+            }
+            Self::FrameCap(cap) => {
+                let mut w = Writer::new(21, 1);
+                w.u8(*cap);
+                w.finish()
+            }
+            Self::Focus {
+                window,
+                caret,
+                field,
+                turn,
+            } => {
+                let mut w = Writer::new(22, 18);
+                w.region(*window);
+                w.region(*caret);
+                w.u8(*field as u8);
+                w.u8(*turn);
+                w.finish()
+            }
+            Self::ActionOff(action) => {
+                let mut w = Writer::new(23, 1);
+                w.u8(*action as u8);
+                w.finish()
+            }
+            Self::FocusWanted(wanted) => {
+                let mut w = Writer::new(24, 1);
+                w.flag(*wanted);
+                w.finish()
+            }
+            Self::PairInvite { proof } => {
+                let mut w = Writer::new(25, 32);
+                w.bytes(proof);
+                w.finish()
+            }
+            Self::InviteSpent(spent) => {
+                let mut w = Writer::new(26, 1);
+                w.u8(*spent as u8);
+                w.finish()
+            }
+            Self::TailnetWanted => Writer::new(27, 0).finish(),
+            Self::TailnetMacs(list) => {
+                let mut w = Writer::new(28, 1 + list.len() * 24);
+                w.u8(list.len().min(TAILNET_MACS_MAX) as u8);
+                for mac in list.iter().take(TAILNET_MACS_MAX) {
+                    w.text(&mac.name);
+                    w.tailnet_route(&mac.route);
+                }
+                w.finish()
+            }
+            Self::KeyRepeatPace {
+                delay_us,
+                interval_us,
+            } => {
+                let mut w = Writer::new(29, 8);
+                w.u32(*delay_us);
+                w.u32(*interval_us);
+                w.finish()
+            }
+            Self::KeyRepeatWanted => Writer::new(30, 0).finish(),
+            Self::SoundWanted { request, profile } => {
+                let mut w = Writer::new(31, 5);
+                w.u32(*request);
+                w.u8(profile.map(|p| p as u8).unwrap_or(0));
+                w.finish()
+            }
+            Self::SoundState { request, answer } => {
+                let mut w = Writer::new(33, 40);
+                w.u32(*request);
+                match answer {
+                    SoundAnswer::Off => w.u8(0),
+                    SoundAnswer::Denied => w.u8(1),
+                    SoundAnswer::Unavailable => w.u8(2),
+                    SoundAnswer::Configured(setup) => {
+                        w.u8(3);
+                        w.u32(setup.epoch);
+                        w.u8(setup.profile as u8);
+                        w.u16(setup.cookie.len() as u16);
+                        w.bytes(&setup.cookie);
+                    }
+                    SoundAnswer::Listening => w.u8(4),
+                    SoundAnswer::Stopped => w.u8(5),
+                    SoundAnswer::Asking => w.u8(6),
+                }
+                w.finish()
+            }
+            Self::SoundReady { request, epoch } => {
+                let mut w = Writer::new(34, 8);
+                w.u32(*request);
+                w.u32(*epoch);
+                w.finish()
+            }
+            Self::KeepsSentFiles => Writer::new(35, 0).finish(),
+            Self::KeepsSentFilesWanted => Writer::new(36, 0).finish(),
+            Self::NothingCopied { heard } => {
+                let mut w = Writer::new(37, 4);
+                w.u32(*heard);
+                w.finish()
+            }
         }
     }
 
@@ -570,7 +1039,9 @@ impl ControlMessage {
         let msg = match kind {
             1 => {
                 check_version(&mut r)?;
-                Self::Hello { name: r.text()? }
+                let name = r.text()?;
+                let device = ViewerKind::from_u8(r.u8()?)?;
+                Self::Hello { name, device }
             }
             2 => {
                 check_version(&mut r)?;
@@ -578,21 +1049,11 @@ impl ControlMessage {
                 let paired = r.flag()?;
                 Self::Welcome { name, paired }
             }
-            3 => {
-                let mut commitment = [0u8; 32];
-                commitment.copy_from_slice(r.bytes(32)?);
-                Self::PairCommit { commitment }
-            }
-            4 => {
-                let mut value = [0u8; 32];
-                value.copy_from_slice(r.bytes(32)?);
-                Self::PairValue { value }
-            }
-            5 => {
-                let mut value = [0u8; 32];
-                value.copy_from_slice(r.bytes(32)?);
-                Self::PairReveal { value }
-            }
+            3 => Self::PairCommit {
+                commitment: r.bytes32()?,
+            },
+            4 => Self::PairValue { value: r.bytes32()? },
+            5 => Self::PairReveal { value: r.bytes32()? },
             6 => Self::PairResult { allowed: r.flag()? },
             7 => {
                 let count = r.u8()? as usize;
@@ -616,12 +1077,17 @@ impl ControlMessage {
                 display: r.u32()?,
                 width: r.u32()?,
                 height: r.u32()?,
+                region: r.region()?,
+                ask: r.u32()?,
             },
             9 => Self::StreamStarted {
                 generation: r.u32()?,
                 display: r.u32()?,
                 width: r.u32()?,
                 height: r.u32()?,
+                region: r.region()?,
+                answers: r.u32()?,
+                place: r.u32()?,
             },
             10 => Self::KeyFrameRequest {
                 generation: r.u32()?,
@@ -637,7 +1103,14 @@ impl ControlMessage {
                 received: r.u64()?,
                 replied: r.u64()?,
             },
-            32 => Self::Clipboard(decode_clipboard(&mut r)?),
+            14 => {
+                let every = r.u16()?;
+                if !(50..=60_000).contains(&every) {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::Beat { every }
+            }
+            15 => Self::PointerShape(PointerShape::from_u8(r.u8()?)?),
             18 => {
                 let id = r.u32()?;
                 let purpose = FilePurpose::from_u8(r.u8()?)?;
@@ -647,7 +1120,7 @@ impl ControlMessage {
                 let ok = match purpose {
                     FilePurpose::PastedFiles => id > 0 && items > 0 && items <= FILE_OFFER_MAX_ITEMS,
                     FilePurpose::PastedPicture => id > 0 && items == 1,
-                    FilePurpose::Dropped | FilePurpose::Dragged => false,
+                    FilePurpose::Dropped | FilePurpose::Dragged | FilePurpose::Kept => false,
                 };
                 if !ok {
                     return Err(WireError::UnknownValue);
@@ -681,6 +1154,129 @@ impl ControlMessage {
                 }
                 Self::DragOffered { id, items }
             }
+            20 => {
+                let count = r.u8()? as usize;
+                if count > ROUTES_MAX {
+                    return Err(WireError::UnknownValue);
+                }
+                let mut list = Vec::with_capacity(count);
+                for _ in 0..count {
+                    list.push(r.tailnet_route()?);
+                }
+                Self::Routes(list)
+            }
+            21 => {
+                let cap = r.u8()?;
+                if !matches!(cap, 15 | 30 | 60) {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::FrameCap(cap)
+            }
+            22 => Self::Focus {
+                window: r.region()?,
+                caret: r.region()?,
+                field: FocusField::from_u8(r.u8()?)?,
+                turn: r.u8()?,
+            },
+            23 => Self::ActionOff(SystemAction::from_u8(r.u8()?)?),
+            24 => Self::FocusWanted(r.flag()?),
+            25 => Self::PairInvite {
+                proof: r.bytes32()?,
+            },
+            26 => Self::InviteSpent(InviteSpent::from_u8(r.u8()?)?),
+            27 => Self::TailnetWanted,
+            28 => {
+                let count = r.u8()? as usize;
+                if count > TAILNET_MACS_MAX {
+                    return Err(WireError::UnknownValue);
+                }
+                let mut list = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let name = r.text()?;
+                    let route = r.tailnet_route()?;
+                    if name.is_empty()
+                        || name.len() > 63
+                        || !name
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                        || route.kind == TailnetRouteKind::Name
+                    {
+                        return Err(WireError::UnknownValue);
+                    }
+                    list.push(TailnetMac { name, route });
+                }
+                Self::TailnetMacs(list)
+            }
+            29 => {
+                let delay_us = r.u32()?;
+                let interval_us = r.u32()?;
+                let ok = (delay_us == 0 && interval_us == 0)
+                    || ((1_000..=60_000_000).contains(&delay_us)
+                        && (1_000..=60_000_000).contains(&interval_us));
+                if !ok {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::KeyRepeatPace {
+                    delay_us,
+                    interval_us,
+                }
+            }
+            30 => Self::KeyRepeatWanted,
+            31 => {
+                let request = r.u32()?;
+                let byte = r.u8()?;
+                if request == 0 {
+                    return Err(WireError::UnknownValue);
+                }
+                let profile = if byte == 0 {
+                    None
+                } else {
+                    Some(SoundProfile::from_u8(byte)?)
+                };
+                Self::SoundWanted { request, profile }
+            }
+            32 => Self::Clipboard(decode_clipboard(&mut r)?),
+            33 => {
+                let request = r.u32()?;
+                if request == 0 {
+                    return Err(WireError::UnknownValue);
+                }
+                let answer = match r.u8()? {
+                    0 => SoundAnswer::Off,
+                    1 => SoundAnswer::Denied,
+                    2 => SoundAnswer::Unavailable,
+                    3 => {
+                        let epoch = r.u32()?;
+                        let profile = SoundProfile::from_u8(r.u8()?)?;
+                        let len = r.u16()? as usize;
+                        if epoch == 0 || len == 0 || len > SOUND_COOKIE_MAX {
+                            return Err(WireError::UnknownValue);
+                        }
+                        let cookie = r.bytes(len)?.to_vec();
+                        SoundAnswer::Configured(SoundSetup {
+                            epoch,
+                            profile,
+                            cookie,
+                        })
+                    }
+                    4 => SoundAnswer::Listening,
+                    5 => SoundAnswer::Stopped,
+                    6 => SoundAnswer::Asking,
+                    _ => return Err(WireError::UnknownValue),
+                };
+                Self::SoundState { request, answer }
+            }
+            34 => {
+                let request = r.u32()?;
+                let epoch = r.u32()?;
+                if request == 0 || epoch == 0 {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::SoundReady { request, epoch }
+            }
+            35 => Self::KeepsSentFiles,
+            36 => Self::KeepsSentFilesWanted,
+            37 => Self::NothingCopied { heard: r.u32()? },
             other => return Err(WireError::UnknownKind(other)),
         };
         r.finish()?;
@@ -790,6 +1386,7 @@ pub enum InputMessage {
         y: u16,
         buttons: u8,
         sent: u64,
+        place: u32,
     },
     Click {
         button: u8,
@@ -798,6 +1395,7 @@ pub enum InputMessage {
         x: u16,
         y: u16,
         sent: u64,
+        place: u32,
     },
     Scroll {
         dx: i32,
@@ -806,9 +1404,25 @@ pub enum InputMessage {
         phase: ScrollPhase,
         momentum: ScrollMomentum,
         sent: u64,
+        place: u32,
     },
     LetGo,
     DraggedOut,
+    TypedText {
+        text: String,
+        sent: u64,
+    },
+    SystemAction {
+        action: SystemAction,
+        sent: u64,
+    },
+    Paste {
+        text: String,
+        code: u16,
+        down: bool,
+        modifiers: u8,
+        sent: u64,
+    },
     Clipboard(String),
 }
 
@@ -826,11 +1440,18 @@ impl InputMessage {
                 modifiers,
                 sent: now,
             },
-            Self::Pointer { x, y, buttons, .. } => Self::Pointer {
+            Self::Pointer {
+                x,
+                y,
+                buttons,
+                place,
+                ..
+            } => Self::Pointer {
                 x,
                 y,
                 buttons,
                 sent: now,
+                place,
             },
             Self::Click {
                 button,
@@ -838,6 +1459,7 @@ impl InputMessage {
                 count,
                 x,
                 y,
+                place,
                 ..
             } => Self::Click {
                 button,
@@ -846,6 +1468,7 @@ impl InputMessage {
                 x,
                 y,
                 sent: now,
+                place,
             },
             Self::Scroll {
                 dx,
@@ -853,6 +1476,7 @@ impl InputMessage {
                 lines,
                 phase,
                 momentum,
+                place,
                 ..
             } => Self::Scroll {
                 dx,
@@ -861,6 +1485,71 @@ impl InputMessage {
                 phase,
                 momentum,
                 sent: now,
+                place,
+            },
+            Self::TypedText { text, .. } => Self::TypedText { text, sent: now },
+            Self::SystemAction { action, .. } => Self::SystemAction { action, sent: now },
+            Self::Paste {
+                text,
+                code,
+                down,
+                modifiers,
+                ..
+            } => Self::Paste {
+                text,
+                code,
+                down,
+                modifiers,
+                sent: now,
+            },
+            other => other,
+        }
+    }
+
+    pub fn with_place(self, place: u32) -> Self {
+        match self {
+            Self::Pointer {
+                x, y, buttons, sent, ..
+            } => Self::Pointer {
+                x,
+                y,
+                buttons,
+                sent,
+                place,
+            },
+            Self::Click {
+                button,
+                down,
+                count,
+                x,
+                y,
+                sent,
+                ..
+            } => Self::Click {
+                button,
+                down,
+                count,
+                x,
+                y,
+                sent,
+                place,
+            },
+            Self::Scroll {
+                dx,
+                dy,
+                lines,
+                phase,
+                momentum,
+                sent,
+                ..
+            } => Self::Scroll {
+                dx,
+                dy,
+                lines,
+                phase,
+                momentum,
+                sent,
+                place,
             },
             other => other,
         }
@@ -889,12 +1578,19 @@ impl InputMessage {
                 w.u64(*sent);
                 w.finish()
             }
-            Self::Pointer { x, y, buttons, sent } => {
-                let mut w = Writer::new(3, 13);
+            Self::Pointer {
+                x,
+                y,
+                buttons,
+                sent,
+                place,
+            } => {
+                let mut w = Writer::new(3, 17);
                 w.u16(*x);
                 w.u16(*y);
                 w.u8(*buttons);
                 w.u64(*sent);
+                w.u32(*place);
                 w.finish()
             }
             Self::Click {
@@ -904,14 +1600,16 @@ impl InputMessage {
                 x,
                 y,
                 sent,
+                place,
             } => {
-                let mut w = Writer::new(4, 15);
+                let mut w = Writer::new(4, 19);
                 w.u8(*button);
                 w.flag(*down);
                 w.u8(*count);
                 w.u16(*x);
                 w.u16(*y);
                 w.u64(*sent);
+                w.u32(*place);
                 w.finish()
             }
             Self::Scroll {
@@ -921,18 +1619,49 @@ impl InputMessage {
                 phase,
                 momentum,
                 sent,
+                place,
             } => {
-                let mut w = Writer::new(5, 19);
+                let mut w = Writer::new(5, 23);
                 w.i32(*dx);
                 w.i32(*dy);
                 w.flag(*lines);
                 w.u8(*phase as u8);
                 w.u8(*momentum as u8);
                 w.u64(*sent);
+                w.u32(*place);
                 w.finish()
             }
             Self::LetGo => Writer::new(6, 0).finish(),
             Self::DraggedOut => Writer::new(7, 0).finish(),
+            Self::TypedText { text, sent } => {
+                let mut w = Writer::new(8, 2 + text.len() + 8);
+                w.u16(text.len() as u16);
+                w.bytes(text.as_bytes());
+                w.u64(*sent);
+                w.finish()
+            }
+            Self::SystemAction { action, sent } => {
+                let mut w = Writer::new(9, 9);
+                w.u8(*action as u8);
+                w.u64(*sent);
+                w.finish()
+            }
+            Self::Paste {
+                text,
+                code,
+                down,
+                modifiers,
+                sent,
+            } => {
+                let mut w = Writer::new(10, 4 + text.len() + 12);
+                w.u32(text.len() as u32);
+                w.bytes(text.as_bytes());
+                w.u16(*code);
+                w.flag(*down);
+                w.u8(*modifiers);
+                w.u64(*sent);
+                w.finish()
+            }
             Self::Clipboard(text) => encode_clipboard(text),
         }
     }
@@ -970,10 +1699,17 @@ impl InputMessage {
                 let y = r.u16()?;
                 let buttons = r.u8()?;
                 let sent = r.u64()?;
+                let place = r.u32()?;
                 if buttons & !pointer_buttons::KNOWN != 0 {
                     return Err(WireError::UnknownValue);
                 }
-                Self::Pointer { x, y, buttons, sent }
+                Self::Pointer {
+                    x,
+                    y,
+                    buttons,
+                    sent,
+                    place,
+                }
             }
             4 => {
                 let button = r.u8()?;
@@ -982,6 +1718,7 @@ impl InputMessage {
                 let x = r.u16()?;
                 let y = r.u16()?;
                 let sent = r.u64()?;
+                let place = r.u32()?;
                 if button > 31 || count == 0 {
                     return Err(WireError::UnknownValue);
                 }
@@ -992,6 +1729,7 @@ impl InputMessage {
                     x,
                     y,
                     sent,
+                    place,
                 }
             }
             5 => {
@@ -1001,6 +1739,7 @@ impl InputMessage {
                 let phase = ScrollPhase::from_u8(r.u8()?)?;
                 let momentum = ScrollMomentum::from_u8(r.u8()?)?;
                 let sent = r.u64()?;
+                let place = r.u32()?;
                 Self::Scroll {
                     dx,
                     dy,
@@ -1008,10 +1747,55 @@ impl InputMessage {
                     phase,
                     momentum,
                     sent,
+                    place,
                 }
             }
             6 => Self::LetGo,
             7 => Self::DraggedOut,
+            8 => {
+                let len = r.u16()? as usize;
+                if len > TYPED_TEXT_MAX_BYTES {
+                    return Err(WireError::TooLong(len));
+                }
+                let raw = r.bytes(len)?;
+                let text = std::str::from_utf8(raw).map_err(|_| WireError::NotText)?;
+                if text.is_empty() {
+                    return Err(WireError::UnknownValue);
+                }
+                if !text
+                    .chars()
+                    .all(|c| (c as u32) >= 0x20 && !(0x7F..=0x9F).contains(&(c as u32)))
+                {
+                    return Err(WireError::NotText);
+                }
+                let sent = r.u64()?;
+                Self::TypedText {
+                    text: text.to_owned(),
+                    sent,
+                }
+            }
+            9 => {
+                let action = SystemAction::from_u8(r.u8()?)?;
+                let sent = r.u64()?;
+                Self::SystemAction { action, sent }
+            }
+            10 => {
+                let text = decode_clipboard(&mut r)?;
+                let code = r.u16()?;
+                let down = r.flag()?;
+                let mods = r.u8()?;
+                let sent = r.u64()?;
+                if mods & !modifiers::KNOWN != 0 || !down || (mods & modifiers::COMMAND == 0) {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::Paste {
+                    text,
+                    code,
+                    down,
+                    modifiers: mods,
+                    sent,
+                }
+            }
             32 => Self::Clipboard(decode_clipboard(&mut r)?),
             other => return Err(WireError::UnknownKind(other)),
         };
@@ -1178,6 +1962,23 @@ impl FileFailure {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum FileMethod {
+    Lzfse = 1,
+    Lzma = 2,
+}
+
+impl FileMethod {
+    fn from_u8(v: u8) -> Result<Self, WireError> {
+        match v {
+            1 => Ok(Self::Lzfse),
+            2 => Ok(Self::Lzma),
+            _ => Err(WireError::UnknownValue),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileItem {
     File { size: u64, runs: bool },
@@ -1214,6 +2015,28 @@ pub enum FileMessage {
     },
     Credit {
         bytes: u32,
+    },
+    Packed(Vec<u8>),
+    Block {
+        method: FileMethod,
+        unpacked: u32,
+        packed: u32,
+    },
+    Resume {
+        purpose: FilePurpose,
+        x: u16,
+        y: u16,
+        items: u32,
+        bytes: u64,
+        name: String,
+    },
+    Held {
+        item: u32,
+        offset: u64,
+        digest: [u8; 32],
+    },
+    From {
+        offset: u64,
     },
 }
 
@@ -1303,6 +2126,55 @@ impl FileMessage {
                 w.u32(*bytes);
                 w.finish()
             }
+            Self::Packed(data) => {
+                let mut w = Writer::new(11, data.len());
+                w.bytes(data);
+                w.finish()
+            }
+            Self::Block {
+                method,
+                unpacked,
+                packed,
+            } => {
+                let mut w = Writer::new(12, 9);
+                w.u8(*method as u8);
+                w.u32(*unpacked);
+                w.u32(*packed);
+                w.finish()
+            }
+            Self::Resume {
+                purpose,
+                x,
+                y,
+                items,
+                bytes,
+                name,
+            } => {
+                let mut w = Writer::new(13, 18 + name.len());
+                w.u8(*purpose as u8);
+                w.u16(*x);
+                w.u16(*y);
+                w.u32(*items);
+                w.u64(*bytes);
+                w.text(name);
+                w.finish()
+            }
+            Self::Held {
+                item,
+                offset,
+                digest,
+            } => {
+                let mut w = Writer::new(14, 44);
+                w.u32(*item);
+                w.u64(*offset);
+                w.bytes(digest);
+                w.finish()
+            }
+            Self::From { offset } => {
+                let mut w = Writer::new(15, 8);
+                w.u64(*offset);
+                w.finish()
+            }
         }
     }
 
@@ -1370,6 +2242,55 @@ impl FileMessage {
                 }
                 Self::Credit { bytes }
             }
+            11 => {
+                let data = r.rest().to_vec();
+                if data.is_empty() || data.len() > FILE_DATA_MAX_BYTES {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::Packed(data)
+            }
+            12 => {
+                let method = FileMethod::from_u8(r.u8()?)?;
+                let unpacked = r.u32()?;
+                let packed = r.u32()?;
+                if (unpacked as usize) < HEADER_SIZE + 1
+                    || (unpacked as usize) > FILE_BLOCK_MAX_UNPACKED
+                    || packed == 0
+                    || packed >= unpacked
+                {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::Block {
+                    method,
+                    unpacked,
+                    packed,
+                }
+            }
+            13 => {
+                let purpose = FilePurpose::from_u8(r.u8()?)?;
+                let x = r.u16()?;
+                let y = r.u16()?;
+                let items = r.u32()?;
+                let bytes = r.u64()?;
+                let name = r.text()?;
+                if purpose == FilePurpose::Dragged {
+                    return Err(WireError::UnknownValue);
+                }
+                Self::Resume {
+                    purpose,
+                    x,
+                    y,
+                    items,
+                    bytes,
+                    name,
+                }
+            }
+            14 => Self::Held {
+                item: r.u32()?,
+                offset: r.u64()?,
+                digest: r.bytes32()?,
+            },
+            15 => Self::From { offset: r.u64()? },
             other => return Err(WireError::UnknownKind(other)),
         };
         r.finish()?;
@@ -1382,115 +2303,94 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn fixture(name: &str) -> Vec<u8> {
+    fn fixture_in(version: &str, name: &str) -> Vec<u8> {
         let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        p.push("../Tests/EchoWireTests/Fixtures/v3");
+        p.push(format!("../Tests/EchoWireTests/Fixtures/{version}"));
         p.push(name);
         std::fs::read(&p).unwrap_or_else(|e| panic!("failed reading fixture {}: {e}", p.display()))
     }
 
     fn roundtrip_control(name: &str) -> ControlMessage {
-        let bytes = fixture(name);
+        let bytes = fixture_in("v5", name);
         let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
         let (len, kind) = decode_header(hdr, Lane::Control.max_body_len()).unwrap();
         assert_eq!(len, bytes.len() - 5, "length mismatch in {name}");
-        let msg = ControlMessage::decode(kind, &bytes[5..]).unwrap();
+        let msg = ControlMessage::decode(kind, &bytes[5..])
+            .unwrap_or_else(|e| panic!("failed decoding {name} (kind {kind}): {e}"));
         assert_eq!(msg.encode(), bytes, "re-encode mismatch in {name}");
         msg
     }
 
     fn roundtrip_input(name: &str) -> InputMessage {
-        let bytes = fixture(name);
+        let bytes = fixture_in("v5", name);
         let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
         let (len, kind) = decode_header(hdr, Lane::Input.max_body_len()).unwrap();
         assert_eq!(len, bytes.len() - 5, "length mismatch in {name}");
-        let msg = InputMessage::decode(kind, &bytes[5..]).unwrap();
+        let msg = InputMessage::decode(kind, &bytes[5..])
+            .unwrap_or_else(|e| panic!("failed decoding {name} (kind {kind}): {e}"));
         assert_eq!(msg.encode(), bytes, "re-encode mismatch in {name}");
         msg
     }
 
     fn roundtrip_file(name: &str) -> FileMessage {
-        let bytes = fixture(name);
+        let bytes = fixture_in("v5", name);
         let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
         let (len, kind) = decode_header(hdr, Lane::File.max_body_len()).unwrap();
         assert_eq!(len, bytes.len() - 5, "length mismatch in {name}");
-        let msg = FileMessage::decode(kind, &bytes[5..]).unwrap();
+        let msg = FileMessage::decode(kind, &bytes[5..])
+            .unwrap_or_else(|e| panic!("failed decoding {name} (kind {kind}): {e}"));
         assert_eq!(msg.encode(), bytes, "re-encode mismatch in {name}");
         msg
     }
 
     #[test]
-    fn control_v3_fixtures_roundtrip() {
-        for f in [
-            "control-hello.bin",
-            "control-welcome.bin",
-            "control-pair-commit.bin",
-            "control-pair-value.bin",
-            "control-pair-reveal.bin",
-            "control-pair-result.bin",
-            "control-displays.bin",
-            "control-viewport.bin",
-            "control-stream-started.bin",
-            "control-key-frame-request.bin",
-            "control-notice.bin",
-            "control-clock-probe.bin",
-            "control-clock-reply.bin",
-            "control-clipboard.bin",
-            "control-files-offered.bin",
-            "control-drag-offered.bin",
-        ] {
-            roundtrip_control(f);
+    fn older_versions_report_other_version() {
+        for (ver, expected) in [("v3", 3u16), ("v4", 4u16)] {
+            for name in ["control-hello.bin", "control-welcome.bin"] {
+                let bytes = fixture_in(ver, name);
+                let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
+                let (_, kind) = decode_header(hdr, Lane::Control.max_body_len()).unwrap();
+                assert_eq!(
+                    ControlMessage::decode(kind, &bytes[5..]),
+                    Err(WireError::OtherVersion(expected)),
+                    "{ver}/{name}"
+                );
+            }
         }
     }
 
     #[test]
-    fn input_v3_fixtures_roundtrip() {
-        for f in [
-            "input-frame-ack.bin",
-            "input-key.bin",
-            "input-pointer.bin",
-            "input-click.bin",
-            "input-scroll.bin",
-            "input-let-go.bin",
-            "input-dragged-out.bin",
-            "input-clipboard.bin",
-        ] {
-            roundtrip_input(f);
+    fn all_v5_lane_fixtures_roundtrip() {
+        let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        dir.push("../Tests/EchoWireTests/Fixtures/v5");
+        let mut count = 0usize;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            if !name.ends_with(".bin") || name.starts_with("datagram-") {
+                continue;
+            }
+            if name.starts_with("control-") {
+                roundtrip_control(&name);
+            } else if name.starts_with("input-") {
+                roundtrip_input(&name);
+            } else if name.starts_with("file-") {
+                roundtrip_file(&name);
+            } else if name == "video-frame.bin" {
+                let bytes = fixture_in("v5", &name);
+                let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
+                let (len, kind) = decode_header(hdr, Lane::Video.max_body_len()).unwrap();
+                assert_eq!(len, bytes.len() - 5);
+                let frame = VideoFrame::decode(kind, &bytes[5..]).unwrap();
+                assert_eq!(frame.id, 42);
+                assert_eq!(frame.generation, 7);
+                assert!(frame.is_key_frame());
+                assert_eq!(frame.parameter_sets.len(), 2);
+                assert_eq!(frame.encode(), bytes);
+            } else {
+                panic!("unhandled v5 fixture: {name}");
+            }
+            count += 1;
         }
-    }
-
-    #[test]
-    fn video_v3_fixture_roundtrip() {
-        let bytes = fixture("video-frame.bin");
-        let hdr: [u8; 5] = bytes[0..5].try_into().unwrap();
-        let (len, kind) = decode_header(hdr, Lane::Video.max_body_len()).unwrap();
-        assert_eq!(len, bytes.len() - 5);
-        let frame = VideoFrame::decode(kind, &bytes[5..]).unwrap();
-        assert_eq!(frame.id, 42);
-        assert_eq!(frame.generation, 7);
-        assert!(frame.is_key_frame());
-        assert_eq!(frame.parameter_sets.len(), 2);
-        assert_eq!(frame.encode(), bytes);
-    }
-
-    #[test]
-    fn file_v3_fixtures_roundtrip() {
-        for f in [
-            "file-offer.bin",
-            "file-offer-dragged.bin",
-            "file-accept.bin",
-            "file-refuse.bin",
-            "file-entry-file.bin",
-            "file-entry-folder.bin",
-            "file-entry-link.bin",
-            "file-data.bin",
-            "file-done.bin",
-            "file-landed.bin",
-            "file-failed.bin",
-            "file-fetch.bin",
-            "file-credit.bin",
-        ] {
-            roundtrip_file(f);
-        }
+        assert!(count >= 60, "expected >= 60 v5 fixtures, checked {count}");
     }
 }

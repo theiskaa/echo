@@ -18,9 +18,15 @@ echo "Installed binary -> $BIN_DIR/echo-linux"
 
 mkdir -p "$ICON_DIR" "$APP_DIR"
 
-# Extract 256x256 PNG (ic08) directly from Echo's Resources/AppIcon.icns
-if [[ -f "$REPO_ROOT/Resources/AppIcon.icns" ]]; then
-  python3 - "$REPO_ROOT/Resources/AppIcon.icns" "$ICON_OUT" <<'PY'
+# Extract 256x256 PNG (ic08) directly from Echo's AppIcon.icns
+ICNS_SRC=""
+if [[ -f "$REPO_ROOT/Apps/Mac/AppIcon.icns" ]]; then
+  ICNS_SRC="$REPO_ROOT/Apps/Mac/AppIcon.icns"
+elif [[ -f "$REPO_ROOT/Resources/AppIcon.icns" ]]; then
+  ICNS_SRC="$REPO_ROOT/Resources/AppIcon.icns"
+fi
+if [[ -n "$ICNS_SRC" ]]; then
+  python3 - "$ICNS_SRC" "$ICON_OUT" <<'PY'
 import struct, sys
 
 icns_path, out_path = sys.argv[1], sys.argv[2]

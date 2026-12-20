@@ -1,7 +1,10 @@
 //! QUIC transport (UDP 7678, ALPN "echo", mTLS P-256) and Echo admission/pairing handshake.
 
 use crate::identity::{Identity, KeyHash, pairing_code, pairing_commitment};
-use crate::wire::{ControlMessage, FileMessage, HEADER_SIZE, InputMessage, Lane, VideoFrame, decode_header};
+use crate::wire::{
+    ControlMessage, FileMessage, HEADER_SIZE, InputMessage, Lane, VideoFrame, ViewerKind,
+    WireError, decode_header,
+};
 use anyhow::{Context, Result, bail};
 use quinn::{ClientConfig, Connection, Endpoint, RecvStream, SendStream, TransportConfig, VarInt};
 use rand::RngCore;
@@ -204,6 +207,7 @@ impl EchoLink {
             &mut self.control_tx,
             &ControlMessage::Hello {
                 name: viewer_name.to_owned(),
+                device: ViewerKind::Mac,
             },
         )
         .await?;
@@ -331,6 +335,22 @@ pub async fn send_control(tx: &mut SendStream, msg: &ControlMessage) -> Result<(
 pub async fn recv_control(rx: &mut RecvStream, max_len: usize) -> Result<ControlMessage> {
     let (kind, body) = read_framed(rx, max_len).await?;
     ControlMessage::decode(kind, &body).context("decoding control message")
+}
+
+/// Reads the next known control message, silently skipping unknown future message kinds
+/// within the same wire version (matching `ViewerSession+Control.swift`'s `receiveKnown`).
+pub async fn recv_control_known(rx: &mut RecvStream, max_len: usize) -> Result<ControlMessage> {
+    loop {
+        let (kind, body) = read_framed(rx, max_len).await?;
+        match ControlMessage::decode(kind, &body) {
+            Ok(msg) => return Ok(msg),
+            Err(WireError::UnknownKind(k)) => {
+                tracing::debug!("Ignoring unknown future control message kind {k}");
+                continue;
+            }
+            Err(e) => return Err(e).context("decoding control message"),
+        }
+    }
 }
 
 pub async fn send_input(tx: &mut SendStream, msg: &InputMessage) -> Result<()> {

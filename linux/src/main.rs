@@ -27,7 +27,10 @@ use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
 use crate::unlock::UnlockHold;
-use crate::wire::{InputMessage, ScrollMomentum, ScrollPhase, modifiers, pointer_buttons};
+use crate::wire::{
+    CLIPBOARD_MAX_BYTES, InputMessage, PointerShape, ScrollMomentum, ScrollPhase, modifiers,
+    pointer_buttons,
+};
 
 pub(crate) enum AppEvent {
     Launcher(LauncherEvent),
@@ -292,6 +295,7 @@ fn cmd_launch_gui() -> Result<()> {
         show_detailed_stats: false,
         clip_flash: None,
         pointer_in_overlay: false,
+        remote_cursor: CursorIcon::Default,
     };
 
     event_loop.run_app(&mut app)?;
@@ -404,7 +408,7 @@ pub(crate) async fn probe_echo_lock_state(
         }
         match tokio::time::timeout(
             deadline - now,
-            transport::recv_control(&mut link.control_rx, wire::Lane::Control.max_body_len()),
+            transport::recv_control_known(&mut link.control_rx, wire::Lane::Control.max_body_len()),
         )
         .await
         {
@@ -503,7 +507,7 @@ fn cmd_unlock(
                 let sig_bg = sig.clone();
                 let conn = link.connection.clone();
                 let watcher = tokio::spawn(async move {
-                    while let Ok(msg) = transport::recv_control(
+                    while let Ok(msg) = transport::recv_control_known(
                         &mut link.control_rx,
                         wire::Lane::Control.max_body_len(),
                     )
@@ -706,6 +710,7 @@ fn cmd_connect(
         show_detailed_stats: false,
         clip_flash: None,
         pointer_in_overlay: false,
+        remote_cursor: CursorIcon::Default,
     };
 
     event_loop.run_app(&mut app)?;
@@ -745,6 +750,7 @@ struct ViewerApp {
     show_detailed_stats: bool,
     clip_flash: Option<(String, Instant)>,
     pointer_in_overlay: bool,
+    remote_cursor: CursorIcon,
 }
 
 impl ViewerApp {
@@ -905,7 +911,9 @@ impl ViewerApp {
 
     fn send_input(&mut self, msg: InputMessage) {
         match &msg {
-            InputMessage::Key { modifiers, .. } => self.remote_modifiers = *modifiers,
+            InputMessage::Key { modifiers, .. } | InputMessage::Paste { modifiers, .. } => {
+                self.remote_modifiers = *modifiers;
+            }
             InputMessage::LetGo => self.remote_modifiers = 0,
             _ => {}
         }
@@ -1172,6 +1180,14 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                             self.sync_overlay_and_draw();
                         }
                     }
+                    UiEvent::PointerShape(shape) => {
+                        self.remote_cursor = pointer_shape_to_cursor(shape);
+                        if !self.pointer_in_overlay
+                            && let Some(win) = &self.window
+                        {
+                            win.set_cursor(self.remote_cursor);
+                        }
+                    }
                     UiEvent::ClipboardSynced(msg) => {
                         info!("{msg}");
                         self.clip_flash = Some((
@@ -1310,10 +1326,14 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                             .hit_test_click(position.x, position.y, win_w, scale)
                             .flatten()
                             .is_some();
-                    win.set_cursor(if hit_btn {
-                        CursorIcon::Pointer
+                    win.set_cursor(if in_pill {
+                        if hit_btn {
+                            CursorIcon::Pointer
+                        } else {
+                            CursorIcon::Default
+                        }
                     } else {
-                        CursorIcon::Default
+                        self.remote_cursor
                     });
                 }
                 let mut panned = false;
@@ -1335,6 +1355,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         y,
                         buttons: self.buttons_mask,
                         sent: 0,
+                        place: 0,
                     });
                 }
             }
@@ -1419,6 +1440,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     x,
                     y,
                     sent: 0,
+                    place: 0,
                 });
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -1443,6 +1465,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     phase: ScrollPhase::None,
                     momentum: ScrollMomentum::None,
                     sent: 0,
+                    place: 0,
                 });
             }
             WindowEvent::KeyboardInput {
@@ -1499,20 +1522,27 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         }
                     }
 
-                    // Push local Linux Wayland clipboard to Mac right before ⌘V so paste is seamless!
+                    // Send local Linux Wayland clipboard + ⌘V atomically via EchoWire v5 Paste!
                     if down
                         && is_cmd_v(mac_code, echo_mods)
                         && let Some(text) = clipboard::read_text()
+                        && text.len() <= CLIPBOARD_MAX_BYTES
                     {
-                        self.send_input(InputMessage::Clipboard(text));
+                        self.send_input(InputMessage::Paste {
+                            text,
+                            code: mac_code,
+                            down: true,
+                            modifiers: echo_mods,
+                            sent: 0,
+                        });
+                    } else {
+                        self.send_input(InputMessage::Key {
+                            code: mac_code,
+                            down,
+                            modifiers: echo_mods,
+                            sent: 0,
+                        });
                     }
-
-                    self.send_input(InputMessage::Key {
-                        code: mac_code,
-                        down,
-                        modifiers: echo_mods,
-                        sent: 0,
-                    });
                 }
             }
             WindowEvent::DroppedFile(path) => {
@@ -1523,5 +1553,26 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             }
             _ => {}
         }
+    }
+}
+
+fn pointer_shape_to_cursor(shape: PointerShape) -> CursorIcon {
+    match shape {
+        PointerShape::Arrow => CursorIcon::Default,
+        PointerShape::IBeam => CursorIcon::Text,
+        PointerShape::PointingHand => CursorIcon::Pointer,
+        PointerShape::OpenHand => CursorIcon::Grab,
+        PointerShape::ClosedHand => CursorIcon::Grabbing,
+        PointerShape::Crosshair => CursorIcon::Crosshair,
+        PointerShape::NotAllowed => CursorIcon::NotAllowed,
+        PointerShape::ResizeLeftRight => CursorIcon::EwResize,
+        PointerShape::ResizeUpDown => CursorIcon::NsResize,
+        PointerShape::ResizeTopLeftBottomRight => CursorIcon::NwseResize,
+        PointerShape::ResizeTopRightBottomLeft => CursorIcon::NeswResize,
+        PointerShape::ZoomIn => CursorIcon::ZoomIn,
+        PointerShape::ZoomOut => CursorIcon::ZoomOut,
+        PointerShape::Copy => CursorIcon::Copy,
+        PointerShape::Link => CursorIcon::Alias,
+        PointerShape::ContextualMenu => CursorIcon::ContextMenu,
     }
 }
