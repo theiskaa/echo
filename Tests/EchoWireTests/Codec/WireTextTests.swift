@@ -6,17 +6,17 @@ import Testing
 struct WireTextTests {
   @Test("a name longer than the field is cut at a character boundary and still reads back")
   func longName() throws {
-    let hello = ControlMessage.hello(Hello(name: String(repeating: "é", count: 200)))
+    let hello = ControlMessage.hello(Hello(name: String(repeating: "é", count: 200), device: .mac))
     let bytes = hello.encoded()
     let decoded = try ControlMessage.decode(kind: Hello.kind, body: bytes.dropFirst(Framing.headerSize))
-    #expect(decoded == .hello(Hello(name: String(repeating: "é", count: 127))))
+    #expect(decoded == .hello(Hello(name: String(repeating: "é", count: 127), device: .mac)))
   }
 
   @Test("what a reader would refuse is dropped when written, so every name sent reads back")
   func cleaned() throws {
-    let hello = ControlMessage.hello(Hello(name: "Work\u{202E}\nMac"))
+    let hello = ControlMessage.hello(Hello(name: "Work\u{202E}\nMac", device: .mac))
     let bytes = hello.encoded()
     let decoded = try ControlMessage.decode(kind: Hello.kind, body: bytes.dropFirst(Framing.headerSize))
-    #expect(decoded == .hello(Hello(name: "WorkMac")))
+    #expect(decoded == .hello(Hello(name: "WorkMac", device: .mac)))
   }
 }

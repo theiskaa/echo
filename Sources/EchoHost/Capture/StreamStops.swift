@@ -2,7 +2,7 @@ import ScreenCaptureKit
 
 /// Hears that macOS stopped a stream: the person clicked Stop Sharing, took Screen Recording away, or the display went.
 /// A type of its own, as a stream takes its delegate when it is made and holds it weakly.
-final class StreamStops: NSObject, SCStreamDelegate {
+final class StreamStops: NSObject, SCStreamDelegate, Sendable {
   private let stopped: @Sendable (HostError) -> Void
 
   /// Creates the delegate.

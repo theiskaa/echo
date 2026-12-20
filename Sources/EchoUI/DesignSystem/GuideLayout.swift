@@ -22,4 +22,15 @@ public enum GuideLayout {
   static let ghostHand: CGFloat = 22
   /// How far the hand sits past the icon's corner.
   static let ghostHandOffset: CGFloat = 8
+  /// The card's gap from System Settings' window, as between two windows placed side by side.
+  public static let besideGap: CGFloat = 16
+  /// The card's gap from the screen's left edge when it can't sit beside System Settings.
+  public static let asideGap: CGFloat = 40
+  /// How far, in points, a place may be for the card to take it at once: a window dragged moves a few points a frame,
+  /// so the card keeps up; farther, as after System Settings zooms, it glides.
+  public static let jump: CGFloat = 24
+  /// How far, in points, System Settings must move before the card follows, so rounding never makes it shiver.
+  public static let slack: CGFloat = 1
+  /// The card's opacity while the person drags Echo, so it steps back from the list.
+  public static let dragging: CGFloat = 0.5
 }

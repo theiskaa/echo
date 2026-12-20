@@ -1,0 +1,86 @@
+import CoreGraphics
+import Testing
+
+@testable import EchoUI
+
+struct HomeLayoutTests {
+  @Test("the picture's place is smaller in a card narrower than a wide one, and one size from that width up")
+  func picture() {
+    let wide = HomeLayout.picture(in: HomeLayout.wideCard)
+    let narrow = HomeLayout.picture(in: HomeLayout.wideCard - 1)
+    #expect(narrow.width < wide.width)
+    #expect(narrow.height < wide.height)
+    #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
+  }
+
+  @Test("the lockup stands in to where the cards' content starts, in a centred column too, and never out of its place")
+  func lockupInset() {
+    #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116 + HomeLayout.cardInset)
+    #expect(HomeLayout.lockupInset(column: 16, place: 16) == HomeLayout.cardInset)
+    #expect(HomeLayout.lockupInset(column: 0, place: 16 + HomeLayout.cardInset) == 0)
+  }
+
+  @Test("add a Mac stands the list's inset in from the trailing side with nothing reserved near it")
+  func addTrailing() {
+    let room = CGSize(width: 400, height: 800)
+    let side = HomeLayout.addButton
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: []) == HomeLayout.inset)
+    // A camera over the top trailing corner is far from the foot.
+    let camera = CGRect(x: 340, y: 0, width: 60, height: 60)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [camera]) == HomeLayout.inset)
+  }
+
+  @Test("add a Mac steps toward the leading side until it keeps its gap from a fold that would cross or touch it")
+  func addClearsFold() {
+    let room = CGSize(width: 400, height: 800)
+    let side = HomeLayout.addButton
+    let fold = CGRect(x: 380, y: 0, width: 40, height: 800)
+    let trailing = HomeLayout.addTrailing(side: side, in: room, clear: [fold])
+    #expect(trailing == room.width - fold.minX + HomeLayout.reservedGap)
+    let button = CGRect(x: room.width - trailing - side, y: 0, width: side, height: room.height)
+    let reach = button.insetBy(dx: -HomeLayout.reservedGap + 1, dy: 0)
+    #expect(!reach.intersects(fold))
+    // A fold just past the gap's reach leaves it where it was.
+    let clear = HomeLayout.inset + side + HomeLayout.reservedGap * 2
+    let far = CGRect(x: room.width - clear - 41, y: 0, width: 40, height: 800)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [far]) == HomeLayout.inset)
+  }
+
+  @Test("add a Mac never leaves the list's leading inset, however much the display reserves")
+  func addStaysInRoom() {
+    let room = CGSize(width: 200, height: 800)
+    let side = HomeLayout.addButton
+    let wide = CGRect(x: 10, y: 0, width: 190, height: 800)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [wide]) == room.width - side - HomeLayout.inset)
+  }
+
+  @Test("the line between two rows starts under their words, as much further in as the tile grew with the text")
+  func lineInset() {
+    let grown = HomeLayout.lineInset(tileScale: 1.5) - HomeLayout.lineInset(tileScale: 1)
+    #expect(grown == HomeLayout.tile / 2)
+    #expect(HomeLayout.lineInset(tileScale: 1) > HomeLayout.tile)
+  }
+
+  @Test("the card and the Macs beside it stand at least a fold's width apart, and the usual gap with no fold")
+  func besideGap() {
+    #expect(HomeLayout.besideGap(clear: []) == HomeLayout.sectionGap)
+    let fold = CGRect(x: 480, y: 0, width: 44, height: 900)
+    #expect(HomeLayout.besideGap(clear: [fold]) == 44)
+    let thin = CGRect(x: 480, y: 0, width: 8, height: 900)
+    #expect(HomeLayout.besideGap(clear: [thin]) == HomeLayout.sectionGap)
+  }
+
+  @Test("the card stands beside the other Macs from 700 points, and its button fills a card under 500")
+  func cardBeside() {
+    #expect(!HomeLayout.cardBeside(in: HomeLayout.listColumn))
+    #expect(HomeLayout.cardBeside(in: 700))
+    #expect(HomeLayout.watchFills(in: 370))
+    #expect(!HomeLayout.watchFills(in: 500))
+  }
+
+  @Test("a row under a finger lights and lifts with rounded corners: the shared card's one column wide, its own beside")
+  func pressCorner() {
+    #expect(HomeLayout.pressCorner(oneColumn: true) == Radius.group)
+    #expect(HomeLayout.pressCorner(oneColumn: false) == HomeLayout.rowCorner)
+  }
+}

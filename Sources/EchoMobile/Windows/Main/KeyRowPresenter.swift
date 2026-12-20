@@ -1,0 +1,146 @@
+import EchoFront
+import EchoLink
+import EchoUI
+import EchoWire
+
+/// The keys row's tips and the strip of typed text over it; its keys as they show are ``KeyRowCapPresenter``'s. Pure.
+nonisolated enum KeyRowPresenter {
+  /// The tip about pasting without being asked.
+  static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
+  /// The tip when the row's Paste sent nothing: why, and, unless the person can allow the read in Settings, the button
+  /// that pastes what the Mac's own clipboard holds instead.
+  ///
+  /// - Parameters:
+  ///   - miss: Why nothing went.
+  ///   - here: This device.
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip.
+  static func pasteMissedTip(_ miss: PasteMiss, here: Here, mac: String) -> KeyRowTip {
+    let words = ViewerWords.pasteMissed(miss, here: here, mac: mac)
+    guard miss != .unreadable else {
+      return KeyRowTip(words: words, open: KeyRowWords.openSettings)
+    }
+    return KeyRowTip(words: words, open: KeyRowWords.pasteFrom(mac), action: .pasteMacCopy)
+  }
+
+  /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
+  static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
+
+  /// The tip when a key of the dimmed row is tapped while watching: keys go once control is taken, with Take Control,
+  /// which only the person's own tap of it takes, and which isn't there while the link is tried again.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac's name.
+  ///   - canTake: Whether control can be taken now.
+  /// - Returns: The tip.
+  static func watchingTip(mac: String, canTake: Bool) -> KeyRowTip {
+    KeyRowTip(
+      words: KeyRowWords.keysGoOnceTaken(mac),
+      open: canTake ? MenuBarWords.takeControl : nil,
+      action: .takeControl
+    )
+  }
+
+  /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
+  ///
+  /// - Parameters:
+  ///   - cut: What it would have done.
+  ///   - modifiers: The modifiers on.
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip.
+  static func cutOffTip(_ cut: CutOff, modifiers: Modifiers, mac: String) -> KeyRowTip {
+    let keys = KeyCharacters.symbols(modifiers.intersection(.chord))
+    return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
+  }
+
+  /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
+  /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
+  /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
+  /// reach, apart, to edit again or discard. Its two circles are
+  /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
+  /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
+  /// nothing sends. Live · Line leads it while the keyboard is up only with Line Typing on, or while Line still holds
+  /// a line written before it was turned off, which goes or is discarded first; otherwise typing is Live and the row
+  /// shows only for what waits or what it says.
+  ///
+  /// - Parameters:
+  ///   - typed: What the row shows of what is typed.
+  ///   - mac: The Mac's name.
+  ///   - sending: Whether input goes to the Mac now.
+  ///   - offersLine: Whether Line Typing is on, so Live · Line shows over the keyboard.
+  /// - Returns: The row; nil while it doesn't show.
+  static func strip(_ typed: TypingShown, mac: String, sending: Bool, offersLine: Bool) -> TypingStripState? {
+    let offers = typed.keyboardUp && (offersLine || typed.line)
+    guard typed.shows else {
+      return nil
+    }
+    let moved = typed.note == .moved
+    let send = moved ? KeyRowWords.insertHere : KeyRowWords.insert
+    let sendAndReturn = moved ? KeyRowWords.insertHereAndReturn : KeyRowWords.insertAndReturn
+    guard !typed.secret else {
+      return TypingStripState(
+        waiting: "",
+        composing: "",
+        note: KeyRowWords.typedHidden(mac),
+        send: send,
+        sendAndReturn: sendAndReturn,
+        canSend: false,
+        discard: KeyRowWords.discard
+      )
+    }
+    let note: String? =
+      switch (typed.note, typed.problem) {
+      case (.paused, _): KeyRowWords.typingPaused
+      case (_, let problem?): KeyRowWords.draftProblem(problem)
+      case (.moved, nil): KeyRowWords.typedMoved(mac)
+      case (nil, nil): nil
+      }
+    guard offers || typed.drafts || !typed.attempts.isEmpty || note != nil else {
+      return nil
+    }
+    let line = typed.line && typed.keyboardUp
+    let modes = TypingStripModes(
+      label: KeyRowWords.typingMode,
+      live: KeyRowWords.live,
+      line: KeyRowWords.line,
+      lineOn: typed.line,
+      canSwitch: !typed.drafts
+    )
+    let waiting = typed.beforeComposing + typed.composing + typed.afterComposing
+    return TypingStripState(
+      waiting: shown(typed.beforeComposing),
+      composing: typed.composing,
+      after: shown(typed.afterComposing),
+      note: note,
+      send: send,
+      sendAndReturn: sendAndReturn,
+      canSend: typed.sends && sending,
+      attempts: typed.attempts.map { attempt in
+        TypingStripAttempt(
+          text: shown(attempt.text),
+          detail: KeyRowWords.mayNotHaveReached(mac, returned: attempt.returned)
+        )
+      },
+      edit: KeyRowWords.edit,
+      discard: KeyRowWords.discard,
+      canEdit: typed.edits,
+      modes: offers ? modes : nil,
+      placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
+      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
+    )
+  }
+
+  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.
+  private static func shown(_ waiting: String) -> String {
+    String(
+      waiting.map { character -> Character in
+        switch CommittedText.key(character) {
+        case KeyCode.returnKey: "↵"
+        case KeyCode.tab: "⇥"
+        default: character
+        }
+      }
+    )
+  }
+
+}

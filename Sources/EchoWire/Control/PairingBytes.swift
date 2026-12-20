@@ -1,6 +1,6 @@
 import Foundation
 
-/// Exactly 32 bytes in pairing: a random value, or the SHA-256 that commits to one.
+/// Exactly 32 bytes in pairing: a random value, the SHA-256 that commits to one, or an invite's proof.
 public struct PairingBytes: Equatable, Sendable {
   static let size = 32
 
@@ -8,8 +8,6 @@ public struct PairingBytes: Equatable, Sendable {
   public let data: Data
 
   /// Wraps exactly 32 bytes, such as a SHA-256 digest.
-  ///
-  /// - Parameter bytes: The bytes.
   public init(_ bytes: InlineArray<32, UInt8>) {
     data = Data(bytes.indices.map { bytes[$0] })
   }

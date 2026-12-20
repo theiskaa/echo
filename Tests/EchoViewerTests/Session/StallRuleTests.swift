@@ -36,6 +36,17 @@ struct StallRuleTests {
     #expect(!answered)
   }
 
+  @Test("a silence while a paste's bytes are on their way dials no standby, and past five seconds the link is given up")
+  func sending() {
+    var rule = StallRule()
+    let noticed = rule.check(silentFor: .milliseconds(750), at: .seconds(10), sending: true)
+    let later = rule.check(silentFor: .seconds(3), at: .seconds(12), sending: true)
+    let past = rule.check(silentFor: .milliseconds(5_001), at: .seconds(15), sending: true)
+    #expect(noticed == .wait)
+    #expect(later == .wait)
+    #expect(past == .giveUp)
+  }
+
   @Test("a link silent for more than five seconds is given up")
   func givesUp() {
     var rule = StallRule()

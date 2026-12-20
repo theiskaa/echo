@@ -1,0 +1,42 @@
+/// The card of the Mac opened last, first on the home on iOS while no visit is open: what the home says of the Mac, as
+/// its row would, and one large button, Watch, that opens it; where it didn't answer, what to check on it and Try
+/// Again. It shows no picture: a still of a Mac's screen shows only while a visit to it is open.
+public struct LastMacState: Equatable, Sendable, Identifiable {
+  /// "Last opened", over the card; nil for a Mac never opened here.
+  public var heading: String?
+  /// Its row's id, which its events send.
+  public var id: String
+  /// Its icon, its name and where it stands, as its row would say them.
+  public var summary: HomeMacSummary
+  /// "Watch Studio", or "Try Again" where the card says what to check.
+  public var button: String
+  /// The SF Symbol before the button's words.
+  public var buttonSymbol: String
+  /// What the button does: opens the Mac, or shows the visit being opened.
+  public var action: HomeRowAction
+  /// Why the Mac may not have answered and what to check; nil while nothing went wrong.
+  public var trouble: HomeTroubleState?
+  /// "More", what VoiceOver calls the button that opens the card's menu.
+  public var more: String
+
+  /// Creates the card.
+  public init(
+    heading: String?,
+    id: String,
+    summary: HomeMacSummary,
+    button: String,
+    buttonSymbol: String,
+    action: HomeRowAction,
+    trouble: HomeTroubleState?,
+    more: String
+  ) {
+    self.heading = heading
+    self.id = id
+    self.summary = summary
+    self.button = button
+    self.buttonSymbol = buttonSymbol
+    self.action = action
+    self.trouble = trouble
+    self.more = more
+  }
+}

@@ -23,8 +23,28 @@ struct PointerMapTests {
     }
   }
 
+  @Test("the pointer goes onto the display shown only from another: to where the viewer left it there, or the middle")
+  func onto() {
+    let elsewhere = CGPoint(x: 100, y: 100)
+    let left = CGPoint(x: 2000, y: 300)
+    #expect(PointerMap.onto(display, from: CGPoint(x: 1800, y: 0), last: nil) == nil)
+    #expect(PointerMap.onto(display, from: elsewhere, last: left) == left)
+    #expect(PointerMap.onto(display, from: elsewhere, last: elsewhere) == CGPoint(x: 3008, y: 520))
+    #expect(PointerMap.onto(.zero, from: elsewhere, last: nil) == nil)
+  }
+
   @Test("a display that isn't there takes no input")
   func gone() {
     #expect(PointerMap.point(x: 0, y: 0, on: .zero) == nil)
+  }
+
+  @Test("a point on a display maps back to the position it came from, and one off it to none")
+  func position() throws {
+    let middle = try #require(PointerMap.point(x: 32768, y: 16384, on: display))
+    let back = try #require(PointerMap.position(of: middle, on: display))
+    #expect(back.x == 32768)
+    #expect(back.y == 16384)
+    #expect(PointerMap.position(of: CGPoint(x: 0, y: 0), on: display) == nil)
+    #expect(PointerMap.position(of: middle, on: .zero) == nil)
   }
 }

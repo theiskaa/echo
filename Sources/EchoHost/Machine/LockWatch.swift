@@ -1,17 +1,29 @@
+import AppKit
 import CoreGraphics
-import Foundation
 
 /// Tells whether this Mac's screen is locked: at once, and on every change, from the distributed notifications macOS
-/// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back.
-public final class LockWatch: NSObject, @unchecked Sendable {
-  // Unchecked: `changed` is set once, and the notification center calls in on its own thread.
+/// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back. Another
+/// account coming in front counts as locked too, from the moment this one's session gives way, or from the start when
+/// it already had, whether or not the screen locked first, until it is back in front.
+public final class LockWatch: NSObject, Sendable {
+  /// This account's session as read now: whether its screen is locked, and whether it is the one in front.
+  typealias Session = (locked: Bool, inFront: Bool)
+
+  // Set once; the notification center calls in on its own thread.
   private let changed: @Sendable (Bool) -> Void
+  private let read: @Sendable () -> Session
 
   /// Starts watching; `changed` is called with the current state first.
   ///
-  /// - Parameter changed: Called with true when the screen is locked, false when it isn't, on no particular thread.
-  init(_ changed: @escaping @Sendable (Bool) -> Void) {
+  /// - Parameters:
+  ///   - read: Reads this account's session now.
+  ///   - changed: Called with true when the screen is locked, false when it isn't, on no particular thread.
+  init(
+    reading read: @escaping @Sendable () -> Session = { LockWatch.now },
+    _ changed: @escaping @Sendable (Bool) -> Void
+  ) {
     self.changed = changed
+    self.read = read
     super.init()
     let center = DistributedNotificationCenter.default()
     for (name, selector) in [
@@ -25,32 +37,80 @@ public final class LockWatch: NSObject, @unchecked Sendable {
         suspensionBehavior: .deliverImmediately
       )
     }
-    changed(Self.isLocked)
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(
+      self,
+      selector: #selector(sessionLeft),
+      name: NSWorkspace.sessionDidResignActiveNotification,
+      object: nil
+    )
+    workspace.addObserver(
+      self,
+      selector: #selector(sessionBack),
+      name: NSWorkspace.sessionDidBecomeActiveNotification,
+      object: nil
+    )
+    let now = read()
+    changed(now.locked || !now.inFront)
   }
 
   /// Stops watching.
   func stop() {
     DistributedNotificationCenter.default()
       .removeObserver(self)
+    NSWorkspace.shared.notificationCenter
+      .removeObserver(self)
   }
 
-  @objc private func screenLocked() {
+  @objc func sessionLeft() {
     changed(true)
   }
 
-  @objc private func screenUnlocked() {
-    changed(false)
+  @objc func sessionBack() {
+    changed(read().locked)
+  }
+
+  @objc func screenLocked() {
+    changed(true)
+  }
+
+  // An unlock while another account is in front leaves this one locked: its session coming back says when it isn't.
+  @objc func screenUnlocked() {
+    changed(!read().inFront)
+  }
+
+  /// Whether this Mac's screen is locked: now, then on every change, for as long as it is read.
+  static var changes: AsyncStream<Bool> {
+    let (changes, report) = AsyncStream<Bool>.makeStream()
+    let watch = LockWatch { report.yield($0) }
+    report.onTermination = { _ in watch.stop() }
+    return changes
+  }
+
+  /// This account's session now: not in front when it can't be read, so what only an unlocked screen allows stays
+  /// closed then.
+  static var now: Session {
+    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+    return (
+      locked: session?["CGSSessionScreenIsLocked"] as? Bool ?? false,
+      inFront: session?[kCGSessionOnConsoleKey as String] as? Bool ?? false
+    )
   }
 
   /// Whether this Mac's screen is locked now.
   public static var isLocked: Bool {
-    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-    return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    now.locked
+  }
+
+  /// Whether this Mac's screen reads as unlocked with this account's session in front: false when the session can't be
+  /// read, so what only an unlocked screen allows stays closed then.
+  static var isUnlockedHere: Bool {
+    let session = now
+    return !session.locked && session.inFront
   }
 
   /// Whether this account's session is the one in front, rather than another account's after a switch of users.
   public static var isOnConsole: Bool {
-    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-    return session?[kCGSessionOnConsoleKey as String] as? Bool ?? false
+    now.inFront
   }
 }

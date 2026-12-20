@@ -1,3 +1,4 @@
+import Synchronization
 import Testing
 
 @testable import EchoHost
@@ -19,5 +20,30 @@ struct InputGateTests {
     gate.withdraw()
     gate.withdraw()
     #expect(gate.stops == 3)
+  }
+
+  @Test("input is posted, and the let go made as input is shut, under the gate's lock, so the two never overlap")
+  func postAndLetGoUnderTheLock() {
+    let gate = InputGate(true)
+    let held = Mutex<[Bool]>([])
+    #expect(
+      gate.admit {
+        held.withLock { $0.append(gate.isBusy) }
+        return true
+      } == 0
+    )
+    gate.set(false) {
+      held.withLock { $0.append(gate.isBusy) }
+    }
+    #expect(held.withLock { $0 } == [true, true])
+    #expect(!gate.isBusy)
+    #expect(gate.admit { true } == nil)
+  }
+}
+
+extension InputGate {
+  // Whether the gate's lock is held now, read from inside a post or a let go.
+  fileprivate var isBusy: Bool {
+    state.withLockIfAvailable { _ in false } ?? true
   }
 }

@@ -16,10 +16,10 @@ struct StateDot: View {
 #if DEBUG
   #Preview("Each colour") {
     HStack {
-      StateDot(color: Palette.live)
-      StateDot(color: Palette.acting)
-      StateDot(color: Palette.waiting)
-      StateDot(color: Palette.resting)
+      StateDot(color: Colors.live)
+      StateDot(color: Colors.acting)
+      StateDot(color: Colors.waiting)
+      StateDot(color: Colors.resting)
     }
     .padding()
   }

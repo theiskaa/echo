@@ -1,0 +1,153 @@
+import SwiftUI
+
+/// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
+public enum KeyRowLayout {
+  /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
+  static let key: CGFloat = 44
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too.
+  /// The standard row takes eleven cells, its middle holding room for the eight shortcut keys with More at its end,
+  /// then the arrows and the Keyboard key, so it fits whole from 410 pt across and its middle scrolls on an upright
+  /// iPhone narrower than that. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
+  /// own, round its ``highlight``.
+  static let cell: CGFloat = 36
+  /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
+  /// row's most pressed, so their card stands a little apart from the keys beside it.
+  static let toolExtra: CGFloat = 4
+  /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
+  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's.
+  static let highlight: CGFloat = 30
+  /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
+  /// holds More, Esc and the modifiers.
+  static let keyMost: CGFloat = 64
+  /// What a key's size grows with: the text style of its glyphs.
+  static let keyGrowth = Font.TextStyle.title3
+  /// The largest text size the row's words and glyphs take: past it a key has stopped growing, and they would not fit.
+  static let largestText = DynamicTypeSize.accessibility1
+  /// Inside the row's glass, around its cells.
+  static let padding: CGFloat = 2
+  /// How far in from a key's highlight its word sets, so no word is wider than the key's circle.
+  static let wordInset: CGFloat = 2
+  /// The least a key's word shrinks to, of its size, so no word is ever cut: the person's longest shortcut, four
+  /// modifiers and a key such as F12, needs a third of its size.
+  static let wordLeastScale: CGFloat = 0.3
+  /// How far a tile's fill on the panel of the Mac's commands stands in from its cell all round, so the panel's glass
+  /// shows round it; the cell the finger touches keeps its whole size.
+  static let fillInset: CGFloat = 4
+  /// A tile's corner on the panel of the Mac's commands.
+  static let tileCorner: CGFloat = 12
+  /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
+  static let lockBar = CGSize(width: 12, height: 2)
+  /// Between a locked modifier's glyph and its bar, which stand centred in the fill as one.
+  static let lockBarGap: CGFloat = 2
+  /// A face's size on a key at the default text size, symbol or word, as its text style grows it: one size and one
+  /// weight for every key but the arrows.
+  static let glyphSize: CGFloat = 22
+  /// The box every symbol stands centred in, so their optical middles line up whatever their shapes.
+  static let glyphBox: CGFloat = 28
+  /// The arrows' face, a step over the other keys' as its text style grows it: a ring with small arrowheads inside
+  /// is mostly empty, so at their size it reads smaller than the keyboard beside it; at this it is as wide as the
+  /// keyboard and still in its box.
+  static let arrowsSize: CGFloat = 28
+  /// A word's size on a key at the default text size, on the symbols' middle line.
+  static let wordSize: CGFloat = 19
+  /// The dot on More while the shortcut keys stand in the middle and a modifier of the person's keys out of sight is
+  /// held or locked.
+  static let moreDot: CGFloat = 6
+  /// How far in from More's top trailing corner the dot sits.
+  static let moreDotInset: CGFloat = 7
+  /// Between the row and what stands above it, and between a pressed key and its callout.
+  static let lift: CGFloat = 6
+  /// Around the words of a pressed key's callout.
+  static let calloutPadding = EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+  /// A callout's corner: a capsule's at a cell's height.
+  static let calloutCorner = key / 2
+  /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
+  /// end, it lines up with the key's outer side, so it stays on the screen.
+  static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
+  /// The panel of the Mac's commands' corners: a tile's, round its padding.
+  static let panelCorner = tileCorner + padding
+  /// The least a cell of the panel of the Mac's commands takes across, of a key's height: room for a name, as
+  /// "Close Window", so a phone's panel holds four across.
+  static let panelCellLeast: CGFloat = 2
+  /// The most a cell of the panel of the Mac's commands takes across, of a key's height, where the row is wide.
+  static let panelCellMost: CGFloat = 2.25
+  /// How big the panel of the Mac's commands is as it starts to open, and as it has closed, of its size.
+  static let panelScale: CGFloat = 0.92
+  /// The arrows' dial over their joystick while a finger holds it, of the key's size: 132 pt at the default text size,
+  /// wider than a thumb's tip, so its arrowheads are as large as a glyph on the row and the dot's lean shows past the
+  /// thumb's edge.
+  static let dialScale: CGFloat = 3
+  /// Between the joystick's key and the dial over it: a thumb's tip reaches about 12 pt above where it touches, half a
+  /// key past the key's top, so the dial stands clear of it, where a callout over a key tapped needs only ``lift``.
+  static let dialLift: CGFloat = 16
+  /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
+  /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
+  static let dialLeastScale: CGFloat = 2
+  /// How far a finger slides on the arrows' joystick for its knob to reach the rim, where a haptic marks the edge:
+  /// three times the slide that presses an arrow, so the knob shows the arrow going well before it stops.
+  public static let knobReach: CGFloat = 18
+  /// The least room left between the dial and the top of the row's room.
+  static let dialMargin = Spacing.s
+  /// The least room left between the panel of the Mac's commands and the top of the row's room.
+  static let panelMargin = Spacing.s
+  /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A
+  /// row in no such room keeps to the window.
+  public static var room: NamedCoordinateSpace {
+    .named("KeyRowLayout.room")
+  }
+  /// The row's other keys while a finger holds the joystick, of their ink: dim enough that the joystick and its dial
+  /// lead, light enough that the row still reads as there.
+  static let dimmedWhileHeld = 0.35
+  /// Each bar across the arrow that makes ⇞ and ⇟, of the up arrow symbol's frame: as wide as half its head, and as
+  /// thick as its shaft, 1.7 pt in a frame 22 pt tall at 20 pt.
+  static let pageBar = CGSize(width: 0.42, height: 0.077)
+  /// Where the two bars cross the up arrow's shaft, down its symbol's frame: below the arrowhead, which ends at 0.45.
+  static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
+  /// Between the row's three cards: the left key's, the keys', and the tools'.
+  static let cardGap: CGFloat = 6
+  /// How near the row's glass comes to another pane in its container before the two flow together: under the gap
+  /// between its cards, so at rest each card stands alone, while the watching bar's glass parting into the cards flows
+  /// as one.
+  static let glassReach: CGFloat = 4
+  /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
+  static let fade: CGFloat = 28
+  /// The least of a key a scrolling card shows cut at its edge, of a key's width: most of its symbol, fading to the
+  /// edge, so it reads as a key waiting there, never as a sliver, nor so much it reads as whole.
+  static let cutLeast: CGFloat = 0.6
+  /// The most of a key a scrolling card shows cut at its edge, of a key's width.
+  static let cutMost: CGFloat = 0.75
+  /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
+  /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
+  /// a hold too, and two taps on a modifier this close together lock it.
+  public static let hold = Duration.milliseconds(400)
+  /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
+  /// finger can be found.
+  public static var rowSpace: NamedCoordinateSpace {
+    .named("KeyRowLayout.rowSpace")
+  }
+  /// The most cells across a line of the panel of the Mac's commands: on a phone four, and on a wide row two lines of
+  /// six, so the panel stays a panel over the pad, never a strip.
+  static let panelColumnsMost = 6
+  /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
+  static let panelLine: CGFloat = 1.6
+  /// Around the panel's title and its Close, inside the panel.
+  static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
+  /// The list of every key across, as a popover from All Keys where the room is wide, at the standard text size.
+  static let allKeysWidth: CGFloat = 360
+  /// The list of every key down, as a popover, before it scrolls, at the standard text size.
+  static let allKeysHeight: CGFloat = 560
+  /// A key's face beside its name in Customize Keys.
+  static let mark: CGFloat = 36
+  /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.
+  static let tipWidth: CGFloat = 420
+  /// The paste tip's corners.
+  static let tipCorner: CGFloat = 16
+  /// Above and below the paste tip's words.
+  static let tipPadding: CGFloat = 8
+  /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and
+  /// buttons.
+  static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)
+  /// A key's face in Line, of its ink, where the key acts on the Mac and not on the line: quiet, as a key that is off
+  /// reads, so the row says the mode too.
+  static let quiet = ControlLayout.disabled
+}

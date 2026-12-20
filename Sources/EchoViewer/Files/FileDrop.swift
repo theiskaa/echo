@@ -18,8 +18,20 @@ public struct FileDrop: Sendable {
   public var missed: Int
   /// Called once its transfer is over, however it went: to remove copies made for it, as of promised files.
   public var finished: @Sendable () -> Void
-  // The paste whose ⌘V waits for it, by its number; nil for a drop.
-  var hold: Int?
+  /// For a paste, the number of the ⌘V it was sent for, which its card carries, so its end is told to that ⌘V.
+  public var paste: Int?
+  /// For a drop, whether the place it was let go at is still the one shown, asked just before it is offered: one that
+  /// is no longer never goes.
+  public var placed: @MainActor @Sendable () -> Bool = { true }
+  /// Whether what it was sent for still holds, as the visit and the control a picker was opened under, asked with
+  /// `placed`: one that no longer holds is never offered, and ends cancelled.
+  public var holds: @MainActor @Sendable () -> Bool = { true }
+  /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo, rather than placed where they
+  /// work: it goes so only to a Mac that keeps files sent so, and is placed as it would be otherwise.
+  public var kept = false
+  /// Whether it goes only to be kept, and is never placed: to a Mac that doesn't keep files sent so it doesn't go at
+  /// all, and ends ``EchoLink/FileEnd/notKept``. It goes at no place, so it never waits for the display shown.
+  public var placesNever = false
 
   /// Creates a drop.
   ///

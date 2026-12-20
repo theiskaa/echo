@@ -23,23 +23,20 @@ struct IconChoice: View {
 
   // Not `.secondary`, which turns vibrant on glass and takes the colour of what is behind.
   private var ink: Color {
-    isSelected ? .primary : Palette.device
+    isSelected ? .primary : Colors.device
   }
 }
 
 #if DEBUG
   #Preview("Chosen and not, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        HStack(spacing: EditorLayout.choiceGap) {
-          ForEach(PreviewStates.editorNamed.choices) { choice in
-            IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {}
-          }
+    LightAndDark {
+      HStack(spacing: EditorLayout.choiceGap) {
+        ForEach(PreviewStates.editorNamed.choices) { choice in
+          IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {}
         }
-        .padding(Spacing.l)
-        .background(Palette.groundRecessed)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(Spacing.l)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

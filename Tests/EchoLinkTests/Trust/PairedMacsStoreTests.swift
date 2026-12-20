@@ -1,4 +1,5 @@
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Security
 import Synchronization
@@ -28,6 +29,37 @@ struct PairedMacsStoreTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     #expect(store.loss == .missing)
     #expect(await store.macs.isEmpty)
+  }
+
+  @Test("a list lost at launch is unknown until the loss is let go, which knows the list as it is then")
+  func lostUnknown() async throws {
+    try await PairedMacsStore(keeping: .unsaved(), seal: seal)
+      .remember(work)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    #expect(await store.knownMacs == nil)
+    await store.acceptLoss()
+    #expect(await store.knownMacs == [])
+  }
+
+  @Test("the paired Macs are known only while the newest list can be read: none paired is known, none read isn't")
+  func known() async throws {
+    let readable = Mutex(true)
+    let serial = Mutex<UInt64>(0)
+    let counter = SealCounter(
+      read: { readable.withLock { $0 } ? serial.withLock { $0 } : nil },
+      write: { new in serial.withLock { $0 = new } }
+    )
+    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
+    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
+    let store = PairedMacsStore(keeping: .unsaved(), seal: try #require(Seal(privateKey: key, counter: counter)))
+    #expect(await store.knownMacs == [])
+    try await store.remember(work)
+    #expect(await store.knownMacs == [work])
+    readable.withLock { $0 = false }
+    #expect(await store.knownMacs == nil)
+    #expect(await store.macs.isEmpty)
+    readable.withLock { $0 = true }
+    #expect(await store.knownMacs == [work])
   }
 
   @Test("a lost list is said at each launch until a Mac is paired")
@@ -205,20 +237,42 @@ struct PairedMacsStoreTests {
     let lock = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: lock) }
     let keeping = ListKeeping.unsaved()
+    // Time stands still, so a change waits its turn however busy the Mac is, and is never refused for its wait.
+    let clock = StillClock()
     let copies = [
-      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock)),
-      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, clock: clock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, clock: clock)),
     ]
     let count = 40
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      for index in 0..<count {
-        group.addTask {
-          try await copies[index % copies.count].remember(Self.mac(index))
-        }
-      }
-      try await group.waitForAll()
-    }
+    try await Self.remember(count, through: copies)
     #expect(await PairedMacsStore(keeping: keeping, seal: seal).macs.count == count)
+  }
+
+  @Test(
+    "on a Mac so busy that every save is slow, a change waits its turn behind its own copy's and is never refused",
+    .timeLimit(.minutes(1))
+  )
+  func slowSaves() async throws {
+    let lock = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: lock) }
+    // Time passes only as a save is made: each as slow as a Keychain on a Mac under load, so the changes queued take
+    // far longer than a change may wait, though each waits for the other copy's one save at most.
+    let clock = StillClock()
+    let save = Duration.milliseconds(50)
+    let kept = ListKeeping.unsaved()
+    let keeping = ListKeeping(read: kept.read) { data throws(LinkError) in
+      clock.advance(by: save)
+      try kept.write(data)
+    }
+    let patience = Duration.seconds(1)
+    let copies = [
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, patience: patience, clock: clock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, patience: patience, clock: clock)),
+    ]
+    let count = 30
+    #expect(save * count > patience)
+    try await Self.remember(count, through: copies)
+    #expect(await PairedMacsStore(keeping: kept, seal: seal).macs.count == count)
   }
 
   @Test("a file copy that couldn't be written while the Keychain kept the list gets it at the next launch")
@@ -260,6 +314,29 @@ struct PairedMacsStoreTests {
       try await store.stopOpening(work.key)
     }
     #expect(await store.macs == [work])
+  }
+
+  @Test("the answer on sound is saved with the Mac, and read back at the next launch")
+  func soundSaved() async throws {
+    let kept = ListKeeping.unsaved()
+    let store = PairedMacsStore(keeping: kept, seal: seal)
+    try await store.remember(work)
+    #expect(await store.mac(with: work.key)?.mayHear == nil)
+    try await store.letHear(work.key, true)
+    let again = PairedMacsStore(keeping: kept, seal: seal)
+    #expect(await again.mac(with: work.key)?.mayHear == true)
+  }
+
+  @Test("a dial's routes are the expected Mac's, else those of the Mac paired last at the address")
+  func routes() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(work)
+    try await store.remember(home)
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
+    try await store.keepRoutes([route], for: work.key)
+    #expect(await store.routes(at: "work", key: nil) == [route])
+    #expect(await store.routes(at: "work", key: home.key) == [])
+    #expect(await store.routes(at: "studio", key: nil) == [])
   }
 
   @Test("a Mac forgotten in another running copy is neither let in nor written back by this one")
@@ -353,11 +430,14 @@ struct PairedMacsStoreTests {
     defer { try? holder.close() }
     #expect(flock(holder.fileDescriptor, LOCK_EX) == 0)
     let keeping = ListKeeping.unsaved()
-    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, patience: .milliseconds(50)))
+    let clock = SkippingClock()
+    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, clock: clock))
     await #expect(throws: LinkError.pairedMacsUnsaved) {
       try await store.remember(work)
     }
     #expect(keeping.read() == .absent)
+    // Refused only once it had waited as long as a change may.
+    #expect(clock.now.offset >= ListLock.patience)
   }
 
   @Test("the list is still read while another copy of Echo holds the lock")
@@ -371,7 +451,7 @@ struct PairedMacsStoreTests {
     let holder = try FileHandle(forUpdating: url)
     defer { try? holder.close() }
     #expect(flock(holder.fileDescriptor, LOCK_EX) == 0)
-    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, patience: .milliseconds(50)))
+    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, clock: SkippingClock()))
     #expect(await store.macs == [work])
   }
 
@@ -394,6 +474,18 @@ struct PairedMacsStoreTests {
     return try #require(Seal(privateKey: key, counter: counter))
   }
 
+  // Remembers `count` Macs at once, each through the next of `copies` in turn.
+  private static func remember(_ count: Int, through copies: [PairedMacsStore]) async throws {
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for index in 0..<count {
+        group.addTask {
+          try await copies[index % copies.count].remember(mac(index))
+        }
+      }
+      try await group.waitForAll()
+    }
+  }
+
   private static func mac(_ index: Int) -> PairedMac {
     PairedMac(
       name: "mac \(index)",
@@ -407,5 +499,28 @@ struct PairedMacsStoreTests {
   private func fileCopy(at url: URL, holding macs: PairedMacs, by signer: Seal? = nil) throws {
     let signer = signer ?? seal
     try macs.save(to: .unsaved(), copyingTo: ListFile(url), seal: signer, after: signer.latest ?? 0)
+  }
+
+  @Test("a Mac this one opened is put back by a link that got in only while it still opens it, and a new one always is")
+  func rememberOpenedBefore() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    let opened = PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false)
+    try await store.remember(opened)
+    try await store.stopOpening(work.key)
+    #expect(try await !store.remember(opened, openedBefore: true))
+    #expect(await store.mac(with: work.key) == nil)
+    #expect(try await store.remember(opened, openedBefore: false))
+    #expect(await store.mac(with: work.key)?.address == "work")
+    #expect(try await store.remember(opened, openedBefore: true))
+  }
+
+  @Test("the key paired at an address is found however the address is written")
+  func keyAtAddressWritten() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    var short = work
+    short.address = "fd7a:115c:a1e0::4"
+    try await store.remember(short)
+    #expect(await store.key(at: "fd7a:115c:a1e0:0:0:0:0:4") == work.key)
+    #expect(await store.key(at: "fd7a:115c:a1e0::5") == nil)
   }
 }

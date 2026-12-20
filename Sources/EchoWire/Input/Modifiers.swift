@@ -13,6 +13,9 @@ public struct Modifiers: OptionSet, Sendable, Hashable {
   /// The Fn key.
   public static let function = Modifiers(rawValue: 32)
 
+  /// The four a shortcut is made with: ⇧, ⌃, ⌥ and ⌘, never Fn, which no modifier key's own press shows.
+  public static let chord: Modifiers = [.shift, .control, .option, .command]
+
   static let known: Modifiers = [.shift, .control, .option, .command, .capsLock, .function]
 
   /// The bits.

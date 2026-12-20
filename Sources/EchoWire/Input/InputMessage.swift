@@ -14,6 +14,12 @@ public enum InputMessage: Sendable, Equatable {
   case letGo(LetGo)
   /// The pointer left the picture with the primary button held.
   case draggedOut(DraggedOut)
-  /// Text copied on the viewer, sent just before the ⌘V that pastes it.
+  /// Text copied on the viewer, for the shared Mac's clipboard, pasted with no key of its own.
   case clipboard(ClipboardText)
+  /// Text copied on the viewer and the ⌘V that pastes it, posted as one.
+  case paste(PastedText)
+  /// Text typed as text, not as keys.
+  case text(TypedText)
+  /// A system action for the shared Mac to carry out its own way.
+  case systemAction(SystemActionRequest)
 }

@@ -18,7 +18,6 @@ struct FileAhead: Sendable {
 
     /// Hands a step on, then waits until less than a block's worth waits untaken.
     ///
-    /// - Parameter step: The step.
     /// - Returns: False once the sender closed the way, or this task was cancelled: the maker stops.
     mutating func hand(_ step: FileStep) async -> Bool {
       guard case .enqueued = stepping.yield(step) else {

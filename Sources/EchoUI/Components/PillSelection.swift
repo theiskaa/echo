@@ -7,10 +7,10 @@ struct PillSelection<Outline: InsettableShape>: View {
 
   var body: some View {
     outline
-      .fill(Palette.selection)
+      .fill(Colors.selection)
       .overlay {
         outline
-          .strokeBorder(Palette.selectionStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Colors.selectionStroke, lineWidth: ControlLayout.hairline)
       }
       .elevation(.selection)
   }
@@ -25,14 +25,11 @@ extension PillSelection where Outline == Capsule {
 
 #if DEBUG
   #Preview("Light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        PillSelection()
-          .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
-          .padding(Spacing.l)
-          .background(Palette.groundRecessed)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark {
+      PillSelection()
+        .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
+        .padding(Spacing.l)
+        .background(Colors.groundRecessed)
     }
   }
 #endif

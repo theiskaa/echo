@@ -2,7 +2,26 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
-## [0.1.0] - 2026-12-08
+## Mac [0.2.0] - 2026-12-19
+
+**Update the Mac you connect to first, then this one.** Macs still on 0.1.0 can't connect to this version or to the iPhone and iPad app, because the way Echo talks between devices changed. Once both Macs are on 0.2.0, nothing else changes about pairing: your paired Macs stay paired.
+
+- **Use this Mac from your iPhone or iPad**: turn on sharing in Echo and the new Echo for iPhone and iPad can find this Mac, pair with a code and open it, at home or over Tailscale. **Pair…** in the sidebar shows a QR code the iPhone or iPad scans to pair, and lists the Macs nearby to pair with. Echo also sends this Mac's Tailscale address, so a Mac paired at home can be reached from anywhere.
+- **Sound from the shared Mac**: a speaker button at the top right of the picture turns on the other Mac's sound. It's off at every new connection, and while it's off nothing is captured or sent. Echo's own sounds stay out and the microphone is never used. Sound travels apart from the picture and your keys, so it can't slow them.
+- **Pinch and ⌘ + scroll to zoom**: zoom the picture with a pinch on the trackpad, or hold ⌘ and scroll. A paired Mac's page now shows its facts, such as its name, address and when you last connected.
+- **A palette of actions**: press ⌘K while viewing a Mac for its actions in one list, including **Send Files…**, **Send Photos…** and bringing over what you copied there. Actions that don't apply say why.
+- **Copy and paste of pictures and files**: copy a picture or files on one Mac and paste them on the other, in either direction. Echo sends them once you paste, and a copy you let go of before pasting is dropped. Files you send while watching land in **Downloads/Echo**, and a Mac that's only being watched can still receive them.
+- **Keys that behave**: a held ⌘ or ⌃ shortcut no longer repeats, held keys repeat at the pace the shared Mac uses, and every held key is let go when control goes off or the link drops, so nothing stays pressed on the other Mac.
+- **Zoom to Type in web apps**: zooming to the text you type now finds the text field in browsers and web-based apps, not only in native apps.
+- **A steadier connection**: after a short drop, Echo reconnects and brings the picture back instead of ending the visit, and a reconnect that can't succeed ends instead of spinning. Typing on a slow link shows letters sooner, and the screen sharpens once you pause.
+- **A new Settings window**: Settings now looks like a Mac settings window, with **⌘1**, **⌘2** and so on to jump between its pages and **⌘[** and **⌘]** to go back and forward. The menu bar panel and the main window open and move more smoothly.
+- **Says which Mac needs updating**: when two Macs run versions that can't talk to each other, Echo says which one to update.
+- **Fixes**: pairing messages now time out instead of leaving the code screen waiting; a display switch no longer lets taps and keys land on the old display; interrupted file transfers resume more reliably, and a file transfer stops when the shared Mac locks; copies a password manager marks as private still never cross.
+- **Install and updates**: as in 0.1.0. Run `curl --proto '=https' -fsSL https://echotail.net/install.sh | sh`, or download the disk image from [echotail.net](https://echotail.net). Echo 0.1.0 offers this update when you choose **Update**.
+
+[0.2.0]: https://github.com/theiskaa/echo/releases/tag/mac/0.2.0
+
+## Mac [0.1.0] - 2026-12-08
 
 The first release. Echo shows one of your Macs on another and lets you control it, straight between the two over Tailscale or your local network, with no account, cloud or server of its own. It's a small native app, 11 MB installed, for Macs with Apple silicon and macOS 26 or later on both sides.
 

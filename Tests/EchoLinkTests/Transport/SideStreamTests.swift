@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -6,8 +5,8 @@ import Foundation
 import Testing
 
 struct SideStreamTests {
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  private let viewerKey = KeyHash.sample("viewer")
+  private let hostKey = KeyHash.sample("host")
 
   private static func offer() throws -> FileMessage {
     .offer(try #require(FileOffer(purpose: .dropped, x: 10, y: 20, items: 1, bytes: 5, name: "notes.txt")))

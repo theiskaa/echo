@@ -1,0 +1,1095 @@
+import EchoFront
+import EchoLink
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct MobilePresenterTests {
+  let studio = ListedMac(
+    id: "Studio.local",
+    name: "Studio",
+    address: "Studio.local",
+    online: true,
+    sharing: true,
+    otherKey: false
+  )
+
+  private let studioKey = KeyHash(bytes: Data("Studio".utf8))
+  // Studio's row, chosen.
+  var chosen: Chosen {
+    .mac(choiceID: studio.choiceID)
+  }
+
+  let display = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 3456,
+    pixelHeight: 2234,
+    pointWidth: 1728,
+    pointHeight: 1117
+  )
+
+  private func state(
+    _ macs: [ListedMac],
+    paired: [PairedMac] = [],
+    chosen: Chosen? = nil,
+    looking: Bool = false,
+    localNetworkOff: Bool = false,
+    name: String? = nil,
+    pairedRead: Bool = true,
+    visit: VisitShown? = nil,
+    aside: Int? = nil,
+    shape: CGSize? = nil,
+    looks: MacLooks = MacLooks(),
+    editing: MacEdit? = nil,
+    columns: MobileColumnsChoice = MobileColumnsChoice(),
+    lines: StageLines = StageLines(),
+    keys: KeyRowState? = nil,
+    windowItems: WindowItemsState = WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
+    lift: CGFloat = 0,
+    last: LastInput? = nil,
+    savingOpen: Bool = false,
+    between: Bool = false,
+    scan: ScanFacts = ScanFacts(),
+    here: Here = .iPad,
+    facts: PageFacts? = nil,
+    trackpadRoom: Bool = false,
+    lesson: PadGesture? = nil,
+    padLocked: Bool = false,
+    shownHeight: CGFloat? = nil,
+    zoomedPad: ZoomedPad? = nil,
+    zoomMoves: Bool = false,
+    rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+    picks: [String: TouchMode] = [:]
+  ) -> MobileMainState {
+    MobilePresenter.state(
+      directory: DirectoryFacts(
+        macs: macs,
+        paired: paired,
+        pages: facts ?? pageFacts(macs, paired: paired, here: here),
+        looks: looks,
+        looking: looking,
+        localNetworkOff: localNetworkOff,
+        pairedRead: pairedRead
+      ),
+      selection: SelectionFacts(chosen: chosen, aside: aside, editing: editing, scan: scan, columns: columns),
+      visit: visit,
+      picture: PictureFacts(
+        shape: shape,
+        lines: lines,
+        lift: lift,
+        last: last,
+        between: between,
+        trackpadRoom: trackpadRoom,
+        lesson: lesson,
+        padLocked: padLocked,
+        shownHeight: shownHeight,
+        zoomedPad: zoomedPad,
+        zoomMoves: zoomMoves
+      ),
+      overlays: OverlayFacts(savingOpen: savingOpen, keys: keys, windowItems: windowItems),
+      preferences: PreferenceFacts(
+        name: name,
+        ownName: DeviceKind.iPad.defaultName,
+        rowCards: rowCards,
+        picks: picks
+      )
+    )
+  }
+
+  // The Mac's page `state` shows, if it shows one.
+  private func page(_ state: MobileMainState) -> MobileMacPageState? {
+    guard case .mac(let shown) = state.stage else {
+      return nil
+    }
+    return shown
+  }
+
+  // Studio, paired.
+  private var pairedStudio: (mac: ListedMac, known: PairedMac) {
+    var mac = studio
+    mac.pairedKey = studioKey
+    return (mac, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false))
+  }
+
+  // What the pages say beyond their rows: which Macs this device opens, as the directory reads them, and nothing more.
+  private func pageFacts(_ macs: [ListedMac], paired: [PairedMac], here: Here) -> PageFacts {
+    var facts = PageFacts(here: here, directory: MacDirectory(paired: paired), listed: macs, lastOpened: [:])
+    (facts.unpaired, facts.routes) = ([], [:])
+    return facts
+  }
+
+  // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
+  // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
+  func visit(
+    _ phase: VisitPhase,
+    serial: Int = 1,
+    onStage: Bool? = nil,
+    typed: Bool = false,
+    scanned: Bool = false,
+    reconnectingShown: Bool = false,
+    scale: ViewerScale = .fit,
+    keys: String = "",
+    saving: SavingShown? = nil,
+    mode: ViewerMode = .watching
+  ) -> VisitShown {
+    let (letIn, ended) =
+      switch phase {
+      case .connecting, .waiting: (false, false)
+      case .connected, .reconnecting: (true, false)
+      case .ended: (false, true)
+      }
+    let chrome = ViewerPresenter.chrome(
+      ChromeFacts(
+        macs: VisitMacs(
+          own: "Studio",
+          id: studio.choiceID,
+          thisDevice: MobileWords.iPad,
+          looks: MacLooks(),
+          here: .iPad
+        ),
+        phase: phase,
+        mode: mode,
+        scale: scale,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: reconnectingShown,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: keys,
+        keysCapped: keys,
+        saving: saving
+      )
+    )
+    return VisitShown(
+      address: "studio",
+      choiceID: studio.choiceID,
+      serial: serial,
+      chrome: chrome,
+      letIn: letIn,
+      ended: ended,
+      onStage: onStage ?? chrome.hasPicture,
+      pulse: 0,
+      typed: typed,
+      scanned: scanned
+    )
+  }
+
+  // What Studio shows once it let the visit in and its picture has drawn.
+  var watching: Watching {
+    var watching = Watching(name: "Studio")
+    watching.display = display
+    watching.pictureShown = true
+    return watching
+  }
+
+  // Studio's visit in `phase` with Studio chosen: its bar, and its page.
+  private func visiting(_ phase: VisitPhase) -> (bar: HeaderState?, stage: MobileStageState) {
+    let shown = state([studio], chosen: chosen, visit: visit(phase))
+    return (shown.bar, shown.stage)
+  }
+
+  @Test(
+    "a paired Mac's row has a menu with Rename…, Details and Forget, which asks as Settings does; a found Mac's has none"
+  )
+  func rowMenu() throws {
+    var paired = studio
+    paired.pairedKey = studioKey
+    var found = studio
+    (found.id, found.name, found.address) = ("Desk.local", "Desk", "Desk.local")
+    let known = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let menu = state([paired, found], paired: [known]).home.menu
+    #expect(menu.rename == "Rename…")
+    #expect(menu.details == "Details")
+    #expect(menu.forget == "Forget")
+    #expect(Array(menu.macs.keys) == ["Studio.local"])
+    let asked = try #require(menu.macs["Studio.local"])
+    #expect(asked == MobileSettingsPresenter.remembered(known, looks: MacLooks(), here: .iPad))
+    #expect(asked.forgetQuestion == "Forget Studio?")
+    #expect(asked.forgetEvent == .forgetOpened(ListedMac.choiceID(key: studioKey)))
+  }
+
+  @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
+  func rowEditor() throws {
+    var paired = studio
+    paired.pairedKey = studioKey
+    var edit = MacEdit(.other(id: paired.choiceID), place: .onRow, own: "Studio", look: MacLook())
+    edit.change(.name("Garage"))
+    let drawn = state([paired], looks: edit.shown(over: MacLooks()), editing: edit)
+    let editor = try #require(drawn.home.editor)
+    #expect(editor.shows(.mac("Studio.local"), at: .onRow))
+    #expect(editor.note == "Only this iPad uses this name.")
+    #expect(drawn.home.last?.summary.name == "Garage")
+    #expect(state([paired]).home.editor == nil)
+  }
+
+  @Test("with no key, the page that says Echo can't start is in front, as the home has nothing to list")
+  func noKeyShowsWhy() {
+    let shown = MobilePresenter.state(
+      directory: DirectoryFacts(
+        macs: [],
+        paired: [],
+        pages: PageFacts(here: .iPhone),
+        looks: MacLooks(),
+        hasKey: false,
+        pairedRead: false
+      ),
+      selection: SelectionFacts(),
+      visit: nil,
+      picture: PictureFacts(),
+      overlays: OverlayFacts(windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…")),
+      preferences: PreferenceFacts(ownName: DeviceKind.iPhone.defaultName)
+    )
+    #expect(shown.front == .page)
+    #expect(shown.stage == .message(ViewerMessage(title: "Echo can't start", body: MobileWords.keyUnreadable(.iPhone))))
+    #expect(shown.home.empty == nil)
+    #expect(shown.home.macs.isEmpty)
+  }
+
+  @Test("the home with no Mac says Scan Code while the camera can scan, and Add a Mac once it can't, both the sheet")
+  func emptyHomeScans() {
+    let cameras: [(CameraAccess?, String)] = [
+      (.notAsked, "Scan Code"), (.allowed, "Scan Code"), (.denied, "Add a Mac"), (.restricted, "Add a Mac"),
+      (.unavailable, "Add a Mac"), (nil, "Add a Mac"),
+    ]
+    for (camera, title) in cameras {
+      let add = state([], scan: ScanFacts(camera: camera)).home.add
+      #expect(add?.title == title)
+      #expect(add?.event == .scan(.open))
+    }
+  }
+
+  @Test("the home's title is Echo")
+  func homeTitle() {
+    #expect(state([studio]).home.title == "Echo")
+  }
+
+  @Test("a Mac's page on iOS has no pencil, and Rename at its foot, which opens the editor on the page")
+  func pageEditor() throws {
+    let (paired, known) = pairedStudio
+    var edit = MacEdit(.other(id: paired.choiceID), place: .onPage, own: "Studio", look: MacLook())
+    edit.change(.name("Garage"))
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let looks = edit.shown(over: MacLooks())
+    let shown = try #require(page(state([paired], paired: [known], chosen: chosen, looks: looks, editing: edit)))
+    #expect(shown.page.edit == nil)
+    #expect(shown.links?.rename == "Rename…")
+    #expect(shown.links?.forget == "Forget")
+    #expect(shown.links?.mac.forgetEvent == .forgetOpened(paired.choiceID))
+    #expect(shown.page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
+    #expect(shown.page.name == "Garage")
+  }
+
+  @Test("the page says its state with the row's dot, and has no badge")
+  func pageLine() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let reached = PageFacts(here: .iPad, routes: [paired.id: .tailnet])
+    let sharing = try #require(page(state([paired], paired: [known], chosen: chosen, facts: reached)))
+    #expect(sharing.page.line == "Sharing · over Tailscale")
+    #expect(sharing.page.dot == .live)
+    #expect(sharing.page.badge == nil)
+    var other = paired
+    other.otherKey = true
+    let caution = try #require(page(state([other], paired: [known], chosen: chosen)))
+    #expect(caution.page.line == "Not the Mac you paired")
+    #expect(caution.page.dot == .caution)
+    #expect(caution.page.badge == nil)
+  }
+
+  @Test("where facts conflict, the page's line takes its row's state and dot, how it is reached only while sharing")
+  func pageConflicts() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let reached = PageFacts(here: .iPad, routes: [paired.id: .tailnet])
+    var otherKeyOffline = paired
+    (otherKeyOffline.otherKey, otherKeyOffline.online, otherKeyOffline.sharing) = (true, false, nil)
+    var offlineNotSharing = paired
+    (offlineNotSharing.online, offlineNotSharing.sharing) = (false, false)
+    var notSharing = paired
+    notSharing.sharing = false
+    var unknown = paired
+    unknown.sharing = nil
+    let pages = try [paired, otherKeyOffline, offlineNotSharing, notSharing, unknown].map { mac in
+      try #require(page(state([mac], paired: [known], chosen: chosen, facts: reached))).page
+    }
+    #expect(
+      pages.map(\.line) == [
+        "Sharing · over Tailscale", "Not the Mac you paired", MacWords.offline, MacWords.notSharing, MacWords.looking,
+      ]
+    )
+    #expect(pages.map(\.dot) == [.live, .caution, nil, nil, nil])
+    #expect(pages.map(\.badge) == [nil, nil, nil, nil, nil])
+    #expect(
+      pages.map(\.open) == [
+        "Open Studio", MacWords.check, MacWords.offlineButton, MacWords.notSharingButton, "Open Studio",
+      ]
+    )
+    #expect(pages.map(\.canOpen) == [true, true, false, false, true])
+    #expect(pages.map(\.note) == [nil, nil, MacWords.wakeIt, MacWords.turnOnSharing("Studio"), nil])
+  }
+
+  @Test("the page's facts say when it was last opened, its address and how fingers point")
+  func pageFacts() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let picks = [paired.choiceID: TouchMode.trackpad]
+    let shown = try #require(page(state([paired], paired: [known], chosen: chosen, picks: picks)))
+    let facts = try #require(shown.facts)
+    #expect(facts.id == paired.choiceID)
+    #expect(facts.lastOpened == "Last opened")
+    #expect(facts.opened == "Not yet")
+    #expect(facts.address == "Address")
+    #expect(facts.reachedAt == "Studio.local")
+    #expect(facts.pointing == MobileSettingsPresenter.pointingMenu(picked: .trackpad))
+    #expect(shown.page.note == nil)
+  }
+
+  @Test("a Mac not paired has no facts, and its note says what Open asks")
+  func unpairedPage() throws {
+    let found = PageFacts(here: .iPad, unpaired: [studio.id])
+    let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
+    #expect(shown.facts == nil)
+    #expect(shown.links == nil)
+    #expect(shown.page.note == MacWords.asksToAllow("Studio", here: .iPad))
+  }
+
+  @Test("the page of a Mac that can't be reached keeps Open")
+  func cantReachKeepsOpen() throws {
+    var (away, known) = pairedStudio
+    (away.online, away.sharing) = (nil, false)
+    known.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let shown = try #require(page(state([away], paired: [known], chosen: .mac(choiceID: away.choiceID))))
+    #expect(shown.page.line == "Can't reach")
+    #expect(shown.page.dot == nil)
+    #expect(shown.page.canOpen)
+    #expect(shown.page.open == "Open Studio")
+  }
+
+  @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
+  func savingCard() {
+    let lowPower = SavingShown(reason: .lowPowerMode, cap: .thirty, sleepsSooner: false, saveEnergy: true)
+    let saves = visit(.connected(watching), saving: lowPower)
+    let shut = state([studio], chosen: chosen, visit: saves)
+    #expect(shut.bar?.saving?.symbol == "leaf.fill")
+    #expect(shut.savingCard == nil)
+    let open = state([studio], chosen: chosen, visit: saves, savingOpen: true)
+    #expect(open.savingCard?.title == "Low Power Mode is on")
+    #expect(open.savingCard == saves.chrome.savingCard)
+    // Once nothing is saved the mark goes, and its card with it.
+    let nothing = SavingShown(reason: nil, cap: .sixty, sleepsSooner: false, saveEnergy: false)
+    let lifted = state([studio], chosen: chosen, visit: visit(.connected(watching), saving: nothing), savingOpen: true)
+    #expect(lifted.bar?.saving == nil)
+    #expect(lifted.savingCard == nil)
+  }
+
+  @Test("with no Mac known nothing is chosen and the page is bare, as a Mac is added in its sheet")
+  func bareWithNoMac() {
+    let shown = state([], looking: true)
+    #expect(shown.selected == nil)
+    #expect(shown.stage == .ground)
+  }
+
+  @Test("the sheet for adding a Mac holds the page for adding one, whatever is chosen")
+  func sheetHoldsAddPage() throws {
+    let up = ScanFacts(camera: .allowed, isUp: true, showsCamera: true)
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    let sheet = try #require(state([studio], chosen: chosen, scan: up).scan)
+    guard case .add(let page) = state([studio], chosen: .add, scan: up).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(sheet.page == page)
+    #expect(sheet.camera)
+    #expect(state([studio], scan: ScanFacts(camera: .denied, isUp: true)).scan?.camera == false)
+  }
+
+  @Test("until the paired Macs are read, nothing is chosen and the page is bare")
+  func nothingUntilPairedRead() {
+    let shown = state([], chosen: .add, pairedRead: false)
+    #expect(shown.selected == nil)
+    #expect(shown.stage == .ground)
+  }
+
+  @Test("a Mac found on this network is listed with Pair")
+  func foundMacPairs() {
+    var shown = state([studio])
+    #expect(shown.home.nearby.map(\.id) == ["Studio.local"])
+    shown = state([studio], chosen: .add)
+    guard case .add(let page) = shown.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    let found = page.groups.flatMap(\.macs)
+    #expect(found.map(\.id) == ["Studio.local"])
+    #expect(page.groups.first?.macs.first?.canOpen == true)
+    #expect(page.pair == MobileWords.pair)
+  }
+
+  @Test("a refused Local Network says so with Open Settings")
+  func localNetworkRefused() {
+    guard case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
+      case .add(let open) = state([], chosen: .add).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(refused.localNetwork == MobileWords.localNetworkOff)
+    #expect(refused.openSettings == MobileWords.openSettings)
+    #expect(open.localNetwork == nil)
+  }
+
+  @Test("nothing found on this network shows no section: no heading, no looking, no note")
+  func noSectionWhenNothingFound() {
+    var known = studio
+    known.pairedKey = studioKey
+    let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
+    guard case .add(let found) = state([studio], chosen: .add).stage,
+      case .add(let looking) = state([], chosen: .add, looking: true).stage,
+      case .add(let none) = state([], chosen: .add).stage,
+      case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
+      case .add(let onlyPaired) = state([known], paired: paired, chosen: .add).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(found.groups == [AddMacGroupState(title: "On this network", macs: found.groups.first?.macs ?? [])])
+    let macs = found.groups.flatMap(\.macs)
+    #expect(macs.map(\.id) == ["Studio.local"])
+    for page in [looking, none, refused, onlyPaired] {
+      #expect(page.groups.isEmpty)
+    }
+  }
+
+  @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")
+  func groupedByWhere() {
+    let office = ListedMac(
+      id: "100.64.0.2",
+      name: "Office",
+      address: "100.64.0.2",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let both = PageFacts(here: .iPhone, routes: [studio.id: .network, office.id: .tailnet])
+    let tailnetOnly = PageFacts(here: .iPhone, routes: [office.id: .tailnet])
+    guard case .add(let found) = state([studio, office], chosen: .add, facts: both).stage,
+      case .add(let away) = state([office], chosen: .add, facts: tailnetOnly).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(found.groups.map(\.title) == ["On this network", "On Tailscale"])
+    #expect(found.groups.map { $0.macs.map(\.id) } == [["Studio.local"], ["100.64.0.2"]])
+    #expect(away.groups.map(\.title) == ["On Tailscale"])
+  }
+
+  @Test("until the first pairing one line says how this device shows on the Mac, with Change")
+  func seenAsUntilPaired() {
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    guard case .add(let add) = state([studio], chosen: .add).stage,
+      case .add(let named) = state([studio], chosen: .add, name: "Maya's iPad").stage,
+      case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(add.seenAs == SeenAsState(sentence: "Your Mac will see this iPad as iPad.", name: "iPad", change: "Change"))
+    let typed = "Maya's iPad".inSentence
+    #expect(named.seenAs?.sentence == "Your Mac will see this iPad as \(typed).")
+    #expect(named.seenAs?.name == typed)
+    #expect(addPaired.seenAs == nil)
+  }
+
+  @Test("the name field shows on a Mac's page until the first pairing")
+  func nameFieldUntilPaired() {
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    guard let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
+      let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad"))
+    else {
+      Issue.record("the pages didn't show")
+      return
+    }
+    #expect(
+      naming
+        == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya's iPad", placeholder: "iPad")
+    )
+    #expect(withPaired.naming == nil)
+  }
+
+  @Test("on an iPhone, the line about its name and a Mac's page name this iPhone")
+  func iPhoneNamesItself() {
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    let found = PageFacts(here: .iPhone, unpaired: [studio.id])
+    guard case .add(let add) = state([studio], chosen: .add, here: .iPhone).stage,
+      let shown = page(state([studio], chosen: chosen, name: "", here: .iPhone, facts: found))
+    else {
+      Issue.record("the pages didn't show")
+      return
+    }
+    #expect(add.seenAs?.sentence.hasPrefix("Your Mac will see this iPhone as ") == true)
+    #expect(shown.naming?.label == "Studio will see this iPhone as")
+    #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
+  }
+
+  @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")
+  func typedVisitOnAddPage() {
+    let visit = visit(.waiting(SampleCode.code, matched: false), typed: true)
+    let shown = state([studio], chosen: .add, visit: visit)
+    #expect(shown.selected == .add)
+    #expect(shown.bar != nil)
+  }
+
+  @Test("a visit a scan began shows on the page for adding a Mac, also once a look lists its Mac")
+  func scannedVisitOnAddPage() {
+    let visit = visit(.waiting(nil, matched: true), scanned: true)
+    let shown = state([studio], chosen: .add, visit: visit)
+    #expect(shown.selected == .add)
+    #expect(shown.bar != nil)
+    #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
+  }
+
+  @Test("the page says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
+  func scanFirst() {
+    for camera in [CameraAccess.notAsked, .allowed] {
+      guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: camera)).stage else {
+        Issue.record("the add page didn't show")
+        return
+      }
+      let scan = AddMacScanState(
+        line:
+          "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
+        scan: "Scan Code",
+        note: nil,
+        openSettings: nil
+      )
+      #expect(page.scan == scan)
+    }
+  }
+
+  @Test("with no scanner the page opens with the Macs nearby, and the field's example is a Tailscale name")
+  func noScan() {
+    guard case .add(let page) = state([studio], chosen: .add).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(page.scan == nil)
+    #expect(!page.groups.isEmpty)
+    #expect(page.tailscale == "Or type its Tailscale name")
+    #expect(page.typedPlaceholder == "studio.example.ts.net")
+    #expect(page.getEcho == "No Echo on your Mac yet? Get it at echotail.net.")
+  }
+
+  @Test("with the camera refused the page says so in place of the button, with Open Settings only where it helps")
+  func cameraOff() {
+    guard case .add(let denied) = state([], chosen: .add, scan: ScanFacts(camera: .denied)).stage,
+      case .add(let restricted) = state([], chosen: .add, scan: ScanFacts(camera: .restricted), here: .iPhone).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(denied.scan?.note == MobileWords.cameraDenied)
+    #expect(denied.scan?.openSettings == MobileWords.openSettings)
+    #expect(restricted.scan?.note == "The camera is off on this iPhone.")
+    #expect(restricted.scan?.openSettings == nil)
+  }
+
+  @Test("a camera that is allowed and still can't scan says why, with no button")
+  func cameraUnavailable() {
+    guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(page.scan?.note == "The camera can't scan right now.")
+    #expect(page.scan?.openSettings == nil)
+  }
+
+  @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac the page shows")
+  func lineWithoutCamera() {
+    let found = ListedMac(
+      id: "100.64.0.2",
+      name: "desk",
+      address: "100.64.0.2",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let facts = PageFacts(here: .iPhone, routes: [found.id: .tailnet])
+    for camera in [CameraAccess.denied, .restricted, .unavailable] {
+      let scan = ScanFacts(camera: camera)
+      guard case .add(let none) = state([], chosen: .add, localNetworkOff: true, scan: scan).stage,
+        case .add(let listed) = state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage
+      else {
+        Issue.record("the add page didn't show")
+        return
+      }
+      #expect(none.scan?.line == "Type your Mac's Tailscale name below.", "\(camera)")
+      #expect(listed.scan?.line == "Pair a Mac listed below, or type its Tailscale name.", "\(camera)")
+      #expect(listed.groups.isEmpty == false)
+    }
+  }
+
+  @Test("where the device can scan, a Mac with no route away ends with scanning its code")
+  func awayEndsWithScanning() throws {
+    var away = studio
+    (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let scans = ScanFacts(camera: .allowed)
+    let shown = page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))
+    let note = try #require(shown?.away)
+    #expect(note.text.hasSuffix("or add it by its Tailscale name or by scanning its code."))
+  }
+
+  @Test("after a read the sheet says the Mac was scanned and that it connects, then to click Allow there")
+  func scanWait() throws {
+    let waits = ScanFacts(camera: .allowed, isUp: true, waitsFor: "Studio")
+    let held = try #require(state([], scan: waits, here: .iPhone).scan?.wait)
+    #expect(held.scanned == "Scanned Studio")
+    #expect(held.title == "Connecting to Studio…")
+    #expect(held.detail == nil)
+    #expect(held.waiting == "Waiting for Studio")
+    #expect(held.cancel == "Cancel")
+    #expect(held.device == "iphone")
+    let connecting = visit(.connecting, scanned: true)
+    #expect(state([], visit: connecting, scan: waits, here: .iPhone).scan?.wait == held)
+    let asked = visit(.waiting(nil, matched: true), scanned: true)
+    let asks = try #require(state([], visit: asked, scan: waits, here: .iPhone).scan?.wait)
+    #expect(asks.title == "Click Allow on Studio")
+    #expect(asks.detail == "The sheet that showed the code now asks to allow this iPhone. No numbers to compare.")
+    #expect(state([], scan: ScanFacts(camera: .allowed, isUp: true)).scan?.wait == nil)
+  }
+
+  @Test("the scan sheet is up only while the rule says so, and says how to scan or what was wrong with the last read")
+  func scanSheet() {
+    #expect(state([], scan: ScanFacts(camera: .allowed)).scan == nil)
+    let aiming = state([], scan: ScanFacts(camera: .allowed, isUp: true), here: .iPhone).scan
+    #expect(aiming?.title == "Add a Mac")
+    #expect(aiming?.under == .aim(MobileWords.scanAim(.iPhone)))
+    let notEcho = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .notEcho)).scan
+    #expect(notEcho?.under == .note(MobileWords.notEchoCode))
+    let newer = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .newer)).scan
+    #expect(newer?.under == .note(MobileWords.newerCode))
+  }
+
+  @Test("a paired Mac with no route says how to get one")
+  func noRouteAway() throws {
+    var away = studio
+    (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
+    var paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: away.choiceID)
+    let shown = try #require(page(state([away], paired: [paired], chosen: chosen)))
+    let words = MobileWords.noRouteAway("Studio", scans: false)
+    #expect(shown.away == AwayNoteState(text: words, addByName: MobileWords.addByName))
+    #expect(shown.page.note == nil)
+    paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))
+    #expect(routed.away == nil)
+  }
+
+  @Test("a Mac that can be reached has no away note")
+  func reachedMacHasNoAwayNote() throws {
+    var known = studio
+    known.pairedKey = studioKey
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: known.choiceID)
+    let shown = try #require(page(state([known], paired: [paired], chosen: chosen)))
+    #expect(shown.away == nil)
+  }
+
+  @Test("while connecting, Cancel is in the bar and not on the page")
+  func connectingCancelsInTheBar() throws {
+    let cancel = try #require(visit(.connecting).chrome.message?.secondary)
+    let (bar, stage) = visiting(.connecting)
+    guard case .connecting(let message) = stage else {
+      Issue.record("connecting didn't show")
+      return
+    }
+    #expect(cancel.event == .leave)
+    #expect(bar?.leave == cancel.title)
+    #expect(message.secondary == nil)
+  }
+
+  @Test("connecting, how it ended and connecting again are one note on the page, each saying its own")
+  func connectingAndEndingAreOneNote() throws {
+    let connecting = try #require(visiting(.connecting).stage.note)
+    let ended = try #require(visiting(.ended(.cantReach(afterDrop: false))).stage.note)
+    #expect(connecting.isBusy)
+    #expect(!ended.isBusy)
+    #expect(ended.action?.event == .again)
+    #expect(ended.title != connecting.title)
+  }
+
+  @Test("once the Mac lets this device in, the bar says Disconnect")
+  func letInDisconnectsInTheBar() throws {
+    let letIn = VisitPhase.connected(Watching(name: "Studio"))
+    let disconnect = try #require(visit(letIn).chrome.trailing)
+    let (bar, stage) = visiting(letIn)
+    guard case .connecting(let message) = stage else {
+      Issue.record("connecting didn't show")
+      return
+    }
+    #expect(bar?.leave == disconnect)
+    #expect(message.secondary == nil)
+  }
+
+  @Test("an ended visit has no button in the bar")
+  func endedHasNoBarButton() throws {
+    let (bar, stage) = visiting(.ended(.stopped))
+    guard case .message(let message) = stage else {
+      Issue.record("the ending didn't show")
+      return
+    }
+    #expect(try #require(bar).leave == nil)
+    #expect(message.secondary != nil)
+  }
+
+  @Test("the picture takes the shown display's shape")
+  func pictureTakesDisplayShape() {
+    let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), shape: shape)
+    #expect(shown.stage == .picture)
+    #expect(shown.picture?.shape == shape)
+    let unknown = state([studio], chosen: chosen, visit: visit(.connected(Watching(name: "Studio"))))
+    #expect(unknown.picture != nil)
+    #expect(unknown.picture?.shape == nil)
+    #expect(state([studio], chosen: chosen).picture == nil)
+  }
+
+  @Test("the keys row shows only over the picture, which rises as the stage says")
+  func keysOverThePicture() {
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, lift: 24)
+    #expect(shown.keys == row)
+    #expect(shown.picture?.lift == 24)
+    let connecting = state([studio], chosen: chosen, visit: visit(.connecting), keys: row)
+    #expect(connecting.keys == nil)
+  }
+
+  @Test("the window's items stand in the bar's View menu only while there is a visit")
+  func windowItems() {
+    let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(visiting.windowItems?.keys == "Show Keys")
+    #expect(state([studio], chosen: chosen).windowItems == nil)
+  }
+
+  @Test("at 100% the picture has its whole room, and scrolls in it")
+  func actualSizeHasWholeRoom() {
+    let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let actual = state([studio], chosen: chosen, visit: visit(.connected(watching), scale: .actual), shape: shape)
+    #expect(actual.stage == .picture)
+    #expect(actual.picture != nil)
+    #expect(actual.picture?.shape == nil)
+  }
+
+  @Test("zoomed past Fit the card knows how tall the picture shows")
+  func zoomedPictureHeight() throws {
+    let zoomed = visit(.connected(watching), scale: .actual)
+    #expect(try #require(state([studio], chosen: chosen, visit: zoomed, shownHeight: 300).picture).shownHeight == 300)
+    let fit = visit(.connected(watching))
+    #expect(try #require(state([studio], chosen: chosen, visit: fit, shownHeight: 300).picture).shownHeight == nil)
+  }
+
+  @Test("zoomed past Fit the card knows how far while the trackpad stays under the picture, and at Fit it doesn't")
+  func zoomedPad() throws {
+    let pad = ZoomedPad(display: CGSize(width: 1512, height: 982), zoom: 2)
+    let zoomed = visit(.connected(watching), scale: .actual, mode: .controlling)
+    let past = try #require(state([studio], chosen: chosen, visit: zoomed, trackpadRoom: true, zoomedPad: pad).picture)
+    #expect(past.zoomedPad == pad)
+    let fit = visit(.connected(watching), mode: .controlling)
+    #expect(try #require(state([studio], chosen: chosen, visit: fit, zoomedPad: pad).picture).zoomedPad == nil)
+  }
+
+  @Test("while a zoom past Fit moves the picture from Fit, the card is told, and the watching bar stays as it is")
+  func zoomMovingFromFit() throws {
+    let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let fit = visit(.connected(watching))
+    let moving = try #require(state([studio], chosen: chosen, visit: fit, shape: shape, zoomMoves: true).picture)
+    #expect(moving.zoomMoves)
+    #expect(moving.shape == shape)
+    let resting = try #require(state([studio], chosen: chosen, visit: fit, shape: shape).picture)
+    #expect(resting.zoomMoves == false)
+    #expect(moving.watching != nil)
+    #expect(moving.watching == resting.watching)
+  }
+
+  @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
+  func pausedPictureDimmed() throws {
+    let paused = state([studio], chosen: chosen, visit: visit(.reconnecting(watching)))
+    #expect(paused.stage == .picture)
+    let overlay = try #require(paused.picture?.chrome)
+    #expect(overlay.dimmed)
+    #expect(overlay.reconnecting == nil)
+    let lasted = visit(.reconnecting(watching), reconnectingShown: true)
+    let lasting = try #require(state([studio], chosen: chosen, visit: lasted).picture?.chrome)
+    #expect(lasting.dimmed)
+    #expect(lasted.chrome.reconnecting != nil)
+    #expect(lasting.reconnecting == lasted.chrome.reconnecting)
+    let live = try #require(state([studio], chosen: chosen, visit: visit(.connected(watching))).picture?.chrome)
+    #expect(!live.dimmed)
+  }
+
+  @Test("the list of Macs is away while a picture shows and beside the page while none does")
+  func pictureHasTheWindow() {
+    #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)
+    #expect(state([studio], chosen: chosen, visit: visit(.reconnecting(watching))).columns == .page)
+    #expect(state([studio], chosen: chosen, visit: visit(.ended(.stopped))).columns == .both)
+    #expect(state([studio], chosen: chosen).columns == .both)
+  }
+
+  @Test("a message in the picture's place keeps the list away while the visit goes on")
+  func messageInPicturesPlaceKeepsListAway() {
+    var locked = watching
+    locked.locked = true
+    var stopped = watching
+    stopped.pictureProblem = .pictureFailed
+    for phase in [VisitPhase.connected(locked), .connected(stopped)] {
+      let shown = state([studio], chosen: chosen, visit: visit(phase, onStage: true))
+      #expect(shown.stage != .picture)
+      #expect(shown.columns == .page)
+      #expect(shown.isOnStage)
+    }
+  }
+
+  @Test("the list brought back over one visit's picture is away again for the next visit's picture")
+  func listBroughtBackGoesWithItsVisit() {
+    let broughtBack = MobileColumnsChoice(made: .both, onStage: 1)
+    let first = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 1), columns: broughtBack)
+    #expect(first.columns == .both)
+    let next = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 2), columns: broughtBack)
+    #expect(next.columns == .page)
+  }
+
+  @Test("Add a Mac chosen over a visit's picture shows the page for adding a Mac, with the list beside it")
+  func addOverVisitShowsAddPage() {
+    let picture = visit(.connected(watching))
+    let onStage = state([studio], chosen: chosen, visit: picture)
+    let shown = state([studio], chosen: .add, visit: picture, aside: picture.serial)
+    guard case .add = shown.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(shown.selected == .add)
+    #expect(shown.bar == nil)
+    #expect(shown.keys == nil)
+    #expect(!shown.isOnStage)
+    #expect(shown.columns == .both)
+    #expect(shown.picture != nil)
+    #expect(shown.home == onStage.home)
+  }
+
+  @Test("another Mac's page chosen over a visit's picture shows that page, the visit going on behind it")
+  func anotherPageOverVisit() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let picture = visit(.connected(watching))
+    let shown = state([studio, work], chosen: .mac(choiceID: work.choiceID), visit: picture, aside: picture.serial)
+    #expect(page(shown)?.page.name == "Work")
+    #expect(shown.selected == .mac(work.id))
+    #expect(!shown.isOnStage)
+    #expect(shown.picture != nil)
+  }
+
+  @Test("the visited Mac chosen again after stepping aside shows its picture with the window")
+  func visitedRowReturnsToVisit() {
+    let picture = visit(.connected(watching))
+    let shown = state([studio], chosen: chosen, visit: picture, aside: picture.serial)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
+    #expect(shown.columns == .page)
+    #expect(shown.selected == .mac(studio.id))
+  }
+
+  @Test("a typed visit stepped aside from shows the page for adding a Mac, not the visit")
+  func typedVisitSteppedAside() {
+    let picture = visit(.connected(watching), typed: true)
+    let shown = state([studio], chosen: .add, visit: picture, aside: picture.serial)
+    guard case .add = shown.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(shown.bar == nil)
+  }
+
+  @Test("a visit whose Mac has no row stays on the page for adding a Mac, as nothing else leads back to it")
+  func unlistedVisitKeepsAddPage() {
+    let picture = visit(.connected(watching), typed: true)
+    let shown = state([], chosen: .add, visit: picture, aside: picture.serial)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
+  }
+
+  @Test("stepping aside from an earlier visit leaves the next visit's picture the window")
+  func asideGoesWithItsVisit() {
+    let shown = state([studio], chosen: .add, visit: visit(.connected(watching), serial: 2), aside: 1)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
+  }
+
+  @Test("the picture's overlay keeps the visit's note about control, and the bar offers Control")
+  func overlayKeepsControlNote() throws {
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
+    #expect(shown.stage == .picture)
+    #expect(try #require(shown.picture).chrome.note == ViewerWords.watchOnly("Studio"))
+    let offered = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(offered.bar?.controls?.canControl == true)
+  }
+
+  @Test("a zoom past Fit shows neither Fit nor 100% chosen in the bar, and Fit again once it is back")
+  func zoomPastFitChoosesNeither() throws {
+    let zoomed = state([studio], chosen: chosen, visit: visit(.connected(watching)), between: true)
+    #expect(try #require(zoomed.bar?.controls).shownScale == nil)
+    let fit = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(try #require(fit.bar?.controls).shownScale == .fit)
+  }
+
+  @Test("the control note shows over the picture only while the stage says it does")
+  func controlNoteAsTheStageSays() throws {
+    let quiet = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(try #require(quiet.picture).showsControlNote == false)
+    let noted = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: StageLines(noteShown: true))
+    #expect(try #require(noted.picture).showsControlNote)
+  }
+
+  @Test("the watching card takes the control hint's place, and no line says how to take control once it began")
+  func cardTakesTheHintsPlace() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /")
+    let watched = try #require(state([studio], chosen: chosen, visit: visit).picture)
+    #expect(watched.watching != nil)
+    #expect(watched.hint == nil)
+    let touched = try #require(state([studio], chosen: chosen, visit: visit, last: .touch).picture)
+    #expect(touched.hint == nil)
+    let taken = self.visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let controlled = try #require(state([studio], chosen: chosen, visit: taken).picture)
+    #expect(controlled.watching == nil)
+    #expect(controlled.hint == nil)
+  }
+
+  @Test("once ⌘Tab went to this device, the line says the keys that switch the Mac's apps, and plays again")
+  func hintSaysTheSwitch() throws {
+    let lines = StageLines(switchLine: .appSwitcher, plays: 1)
+    let shown = state(
+      [studio],
+      chosen: chosen,
+      visit: visit(.connected(watching)),
+      lines: lines
+    )
+    let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
+    #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("after a touch the note says the taps go to the Mac, with no key")
+  func touchWords() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let lines = StageLines(noteShown: true)
+    let shown = state([studio], chosen: chosen, visit: visit, lines: lines, last: .touch)
+    let picture = try #require(shown.picture)
+    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
+    #expect(picture.chrome.controlNote == note)
+  }
+
+  @Test("before anything was used, as when Take Control on the card began control, the note speaks to a finger")
+  func firstControlWords() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let shown = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true))
+    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
+    #expect(try #require(shown.picture).chrome.controlNote == note)
+    let keyed = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true), last: .keyOrClick)
+    #expect(try #require(keyed.picture).chrome.controlNote != note)
+  }
+
+  @Test("the trackpad's lesson shows its step while the room is a trackpad, naming the Mac, and never off it")
+  func lessonShowsOnTheTrackpad() throws {
+    let visit = visit(.connected(watching), mode: .controlling)
+    let shown = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, lesson: .scroll)
+    let picture = try #require(shown.picture)
+    let lesson = try #require(picture.lesson)
+    #expect(lesson == TrackpadLessonPresenter.state(.scroll, mac: "Studio"))
+    #expect(lesson.note == MobileWords.lessonNote("Studio"))
+    let touch = state([studio], chosen: chosen, visit: visit, lesson: .scroll)
+    #expect(try #require(touch.picture).lesson == nil)
+  }
+
+  @Test("the pad says the lock holds its drag only while it does")
+  func padSaysTheLock() throws {
+    let visit = visit(.connected(watching), mode: .controlling)
+    let locked = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, padLocked: true)
+    let free = state([studio], chosen: chosen, visit: visit, trackpadRoom: true)
+    #expect(try #require(locked.picture).padNote == "Dragging · Tap to drop")
+    #expect(try #require(free.picture).padNote == nil)
+  }
+
+  @Test("the gesture tip shows in the control note's place, with no key")
+  func gestureTip() throws {
+    let lines = StageLines(gestureTip: true)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: lines)
+    let picture = try #require(shown.picture)
+    #expect(picture.showsControlNote)
+    #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil))
+  }
+
+  @Test("while watching a Mac that lets this device control it, Take Control stands where the keys row's cards will")
+  func watchingBar() throws {
+    let cards = KeyRowCards(left: [.escape], middle: [.command, .shift], right: [.more, .keyboard])
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"), rowCards: cards)
+    let bar = WatchingBarState(note: MobileWords.touchesStay, take: MenuBarWords.takeControl, cards: cards)
+    #expect(try #require(shown.picture).watching == bar)
+  }
+
+  @Test("the watching bar stands where the row will, with the person's keys and no Keyboard key with a keyboard")
+  func watchingBarCards() throws {
+    var choice = KeyRowChoice()
+    choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
+    let typed = KeyRowCapPresenter.cards(choice, hardwareKeyboard: true)
+    #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)
+    #expect(
+      KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed
+    )
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), rowCards: typed)
+    #expect(try #require(shown.picture).watching?.cards == typed)
+  }
+
+  @Test("the watching bar goes as control begins, and never shows for a Mac that lets this device only watch")
+  func noWatchingBar() throws {
+    let controlling = state([studio], chosen: chosen, visit: visit(.connected(watching), mode: .controlling))
+    #expect(try #require(controlling.picture).watching == nil)
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let watched = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
+    #expect(try #require(watched.picture).watching == nil)
+  }
+
+  @Test("Take Control shows the control shortcut once a hardware keyboard or pointer was used, and not after a touch")
+  func watchingBarKeys() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /")
+    let clicked = state([studio], chosen: chosen, visit: visit, last: .keyOrClick)
+    #expect(try #require(clicked.picture).watching?.keys == "⌘ /")
+    let touched = state([studio], chosen: chosen, visit: visit, last: .touch)
+    #expect(try #require(touched.picture).watching?.keys == nil)
+  }
+
+  @Test("no line plays at the picture's foot while the Mac lets this device only watch")
+  func noHintWhileWatchOnly() throws {
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
+    #expect(try #require(shown.picture).hint == nil)
+  }
+}

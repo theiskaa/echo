@@ -22,7 +22,6 @@ public struct LaneStream<Message: LaneMessage>: Sendable {
 
   /// Sends one message.
   ///
-  /// - Parameter message: The message.
   /// - Throws: ``LinkError/closed`` when the connection has ended.
   public func send(_ message: Message) async throws(LinkError) {
     try await sendBytes(message.encoded())
@@ -52,6 +51,35 @@ public struct LaneStream<Message: LaneMessage>: Sendable {
       throw .garbled
     }
     return (length, kind)
+  }
+}
+
+extension LaneStream where Message == ControlMessage {
+  /// Waits for the next message of a kind this build reads, for a session's reader once the handshake is over: a
+  /// message of a kind a later build added is read whole, no longer than the lane allows, and dropped, so it changes
+  /// nothing here and is never read as another. A kind this build reads is refused as by ``receive(longest:)`` when
+  /// its body isn't one. Only the control lane reads so; every other lane refuses a kind it doesn't read.
+  ///
+  /// - Parameter dropped: How many the reader dropped so far, counted on. Only the first and each count that is a
+  ///   power of two is logged, so a flood of them costs no more than reading them.
+  /// - Returns: The message.
+  /// - Throws: ``LinkError/closed`` when the connection ends, ``LinkError/garbled`` when the bytes aren't a message of
+  ///   this lane.
+  public func receiveKnown(dropped: inout Int) async throws(LinkError) -> ControlMessage {
+    while true {
+      let (kind, body) = try await receiveBody(ControlMessage.lane.longest)
+      do {
+        return try ControlMessage.decode(kind: kind, body: body)
+      } catch .unknownKind {
+        dropped += 1
+        if dropped & (dropped - 1) == 0 {
+          let count = dropped
+          Log.link.debug("Dropped \(count, privacy: .public) of a later Echo's kinds, last \(kind, privacy: .public)")
+        }
+      } catch {
+        throw .garbled
+      }
+    }
   }
 }
 

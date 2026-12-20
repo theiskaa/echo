@@ -34,16 +34,7 @@ extension FileSource {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
           return nil
         }
-        return FileRead(
-          read: { count in
-            do {
-              return try handle.read(upToCount: count) ?? Data()
-            } catch {
-              return nil
-            }
-          },
-          close: { try? handle.close() }
-        )
+        return FileRead(handle)
       }
     )
   }

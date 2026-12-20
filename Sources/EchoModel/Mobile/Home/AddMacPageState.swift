@@ -1,0 +1,71 @@
+import CoreGraphics
+import Foundation
+
+/// The page for adding a Mac on iOS, down one column: Echo's icon and the title, then, where the device can scan, what
+/// to do on the Mac and Scan Code; that Local Network is off for Echo, when a look found it so; until this device first
+/// pairs, what the Mac will see it as; the Macs found, each with Pair, in a group for each place they were found that
+/// shows only with one; the field for a Mac's Tailscale name; and at the foot where to get Echo for the Mac, with
+/// Share.
+public struct AddMacPageState: Equatable, Sendable {
+  /// "Add a Mac".
+  public var title: String
+  /// What to do on the Mac and Scan Code, under the title; nil where the device can't scan.
+  public var scan: AddMacScanState?
+  /// What the Mac will see this device as, with Change, until it first pairs; nil once it has.
+  public var seenAs: SeenAsState?
+  /// The Macs found that this device isn't paired with, on this network and then on Tailscale; none while none is.
+  public var groups: [AddMacGroupState]
+  /// "Pair", on each of them and at the end of the Tailscale field.
+  public var pair: String
+  /// That Local Network is off for Echo, so it can't find Macs on this network; nil hides it with Open Settings.
+  public var localNetwork: String?
+  /// "Open Settings", under ``localNetwork``.
+  public var openSettings: String
+  /// "Or type its Tailscale name", the title over the field.
+  public var tailscale: String
+  /// "studio.example.ts.net", shown in the field while nothing is typed.
+  public var typedPlaceholder: String
+  /// What is typed in it.
+  public var typed: String
+  /// Whether what is typed is a name or an address, so Pair shows at the field's end.
+  public var canPairTyped: Bool
+  /// "No Echo on your Mac yet? Get it at echotail.net.", at the page's foot.
+  public var getEcho: String
+  /// "Share", which shares ``link``.
+  public var share: String
+  /// Where Echo for the Mac is downloaded; nil shows no Share.
+  public var link: URL?
+
+  /// Creates the page.
+  public init(
+    title: String,
+    scan: AddMacScanState?,
+    seenAs: SeenAsState?,
+    groups: [AddMacGroupState],
+    pair: String,
+    localNetwork: String?,
+    openSettings: String,
+    tailscale: String,
+    typedPlaceholder: String,
+    typed: String,
+    canPairTyped: Bool,
+    getEcho: String,
+    share: String,
+    link: URL?
+  ) {
+    self.title = title
+    self.scan = scan
+    self.seenAs = seenAs
+    self.groups = groups
+    self.pair = pair
+    self.localNetwork = localNetwork
+    self.openSettings = openSettings
+    self.tailscale = tailscale
+    self.typedPlaceholder = typedPlaceholder
+    self.typed = typed
+    self.canPairTyped = canPairTyped
+    self.getEcho = getEcho
+    self.share = share
+    self.link = link
+  }
+}

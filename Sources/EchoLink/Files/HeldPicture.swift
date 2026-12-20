@@ -2,7 +2,8 @@ import Foundation
 import Synchronization
 
 /// A picture copied on the other Mac, received into memory: it goes on the clipboard and never touches the disk. It
-/// takes one file at the top and nothing else. A class, as its `Mutex` can't be copied.
+/// takes one file at the top and nothing else. A class, as its `Mutex` can't be copied, and not an actor, as a
+/// ``FileStore`` writes without a wait.
 public final class HeldPicture: Sendable {
   /// The most a picture may take, in bytes: it is held in memory, never written, until it is on the clipboard.
   public static let longest: UInt64 = 64 << 20
@@ -20,7 +21,8 @@ public final class HeldPicture: Sendable {
     state = Mutex((Data(capacity: Int(min(bytes, Self.longest))), false))
   }
 
-  /// Whether a picture's bytes are a PNG, as the clipboard is told they are; anything else isn't put there.
+  /// Whether a picture's bytes are a PNG, as the clipboard is told they are; another kind is made one first
+  /// (``png(from:)``).
   ///
   /// - Parameter bytes: The bytes that arrived.
   /// - Returns: Whether they start as a PNG does.

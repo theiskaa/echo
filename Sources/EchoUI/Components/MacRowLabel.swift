@@ -11,31 +11,17 @@ struct MacRowLabel<Name: View>: View {
   let dot: Color?
   /// Whether it is drawn faded, as an offline Mac is.
   let isDimmed: Bool
-  let name: Name
-
-  init(symbol: String, detail: String, dot: Color?, isDimmed: Bool, @ViewBuilder name: () -> Name) {
-    self.symbol = symbol
-    self.detail = detail
-    self.dot = dot
-    self.isDimmed = isDimmed
-    self.name = name()
-  }
+  @ViewBuilder let name: Name
 
   var body: some View {
     HStack(spacing: ControlLayout.macRowGap) {
-      Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Palette.resting : .primary)
+      Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Colors.resting : .primary)
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         name
-        HStack(spacing: ControlLayout.dotGap) {
-          if let dot {
-            StateDot(color: dot)
-              .transition(.scale.combined(with: .opacity))
-          }
-          Text(detail)
-            .font(Typography.caption)
-            .foregroundStyle(.secondary)
-            .contentTransition(.opacity)
-        }
+        StateLine(detail: detail, dot: dot, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
+          .font(Typography.caption)
+          .foregroundStyle(.secondary)
+          .contentTransition(.opacity)
       }
       .lineLimit(1)
     }
@@ -56,7 +42,7 @@ extension MacRowLabel where Name == Text {
 #if DEBUG
   #Preview("Sharing and offline") {
     VStack(alignment: .leading, spacing: Spacing.m) {
-      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Sharing", dot: Palette.live, isDimmed: false)
+      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Sharing", dot: Colors.live, isDimmed: false)
       MacRowLabel(symbol: "laptopcomputer", name: "Old MacBook Air", detail: "Offline", dot: nil, isDimmed: true)
     }
     .padding()

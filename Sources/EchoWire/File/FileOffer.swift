@@ -18,7 +18,7 @@ public struct FileOffer: WireMessage {
   public let name: String
 
   /// Creates an offer; nil when it names no items or more than ``mostItems``, a picture of more than one, or a point
-  /// for files that weren't dropped.
+  /// for files that weren't dropped, as files sent to be kept are not.
   ///
   /// - Parameters:
   ///   - purpose: Why the files are offered.

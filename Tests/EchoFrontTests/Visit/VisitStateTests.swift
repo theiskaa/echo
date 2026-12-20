@@ -1,0 +1,365 @@
+import EchoModel
+import EchoViewer
+import EchoWire
+import Testing
+
+@testable import EchoFront
+
+@MainActor
+struct VisitStateTests {
+  private let first = DisplayInfo(
+    id: 1,
+    name: "Built-in Retina Display",
+    pixelWidth: 3024,
+    pixelHeight: 1964,
+    pointWidth: 1512,
+    pointHeight: 982
+  )
+  private let second = DisplayInfo(
+    id: 2,
+    name: "Studio Display",
+    pixelWidth: 5120,
+    pixelHeight: 2880,
+    pointWidth: 2560,
+    pointHeight: 1440
+  )
+
+  @Test("Fit and Actual Size are enabled over a session's picture, not over one a reconnect paused, which stays")
+  func scalesOnlyWhenLive() {
+    var state = VisitState()
+    let picture = Watching.sample()
+    state.phase = .reconnecting(picture)
+    let paused = state.menu(ViewerPresenter.chrome(.sample(.reconnecting(picture))))
+    #expect(paused.connected)
+    #expect(!paused.scales)
+    state.phase = .connected(picture)
+    #expect(state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).scales)
+  }
+
+  @Test("the Mac's commands reach it while controlling a live picture, not one a reconnect paused")
+  func sendsOnlyWhenLive() {
+    var state = VisitState()
+    let picture = Watching.sample()
+    state.phase = .connected(picture)
+    var live = ChromeFacts.sample(.connected(picture))
+    live.mode = .controlling
+    #expect(state.menu(ViewerPresenter.chrome(live)).sends)
+    state.phase = .reconnecting(picture)
+    var paused = ChromeFacts.sample(.reconnecting(picture))
+    paused.mode = .controlling
+    #expect(!state.menu(ViewerPresenter.chrome(paused)).sends)
+    state.phase = .connected(picture)
+    #expect(!state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).sends)
+  }
+
+  @Test("the View menu's sound item says and asks what the speaker over the picture does, and is gone without one")
+  func soundItemFollowsTheSpeaker() {
+    var state = VisitState()
+    var picture = Watching.sample()
+    state.phase = .connected(picture)
+    let menu = { (watching: Watching) in
+      state.menu(ViewerPresenter.chrome(ChromeFacts.sample(.connected(watching), named: "Studio")))
+    }
+    let muted = menu(picture)
+    #expect(muted.soundTitle == "Hear Studio")
+    #expect(muted.soundHears == true)
+    picture.sound = .on
+    let playing = menu(picture)
+    #expect(playing.soundTitle == "Mute Studio")
+    #expect(playing.soundHears == false)
+    picture.sound = .asking
+    #expect(menu(picture).soundTitle == "Mute Studio")
+    picture.sound = .denied
+    #expect(menu(picture).soundTitle == "Hear Studio")
+    state.phase = .reconnecting(picture)
+    let paused = state.menu(ViewerPresenter.chrome(.sample(.reconnecting(picture))))
+    #expect(paused.soundTitle == nil)
+    #expect(paused.soundHears == nil)
+  }
+
+  private func watching(
+    _ display: DisplayInfo? = nil,
+    drawn: Bool = true,
+    control: ControlLeave = .allowed
+  ) -> Watching {
+    var watching = Watching(name: "work")
+    watching.displays = [first, second]
+    watching.display = display
+    watching.pictureShown = display != nil && drawn
+    watching.control = control
+    return watching
+  }
+
+  @Test("an action the Mac couldn't carry out is said the first time in a visit, each action once")
+  func refusedOnce() {
+    var state = VisitState()
+    let first = state.refused(.notificationCenter)
+    let again = state.refused(.notificationCenter)
+    let other = state.refused(.apps)
+    var next = VisitState()
+    let nextVisit = next.refused(.notificationCenter)
+    #expect([first, again, other, nextVisit] == [true, false, true, true])
+  }
+
+  @Test("each switch the person makes is counted, choosing what shows already counts none, and a visit's end none")
+  func switchesCounted() {
+    var state = VisitState()
+    state.choose(.watching)
+    #expect(state.switches == 0)
+    state.choose(.controlling)
+    state.choose(.watching)
+    #expect(state.switches == 2)
+    state.choose(.controlling)
+    state.end(.stopped)
+    #expect(state.switches == 3)
+  }
+
+  @Test("a session still reporting after its visit ended never brings the visit or its picture back")
+  func endedHearsNothing() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.end(.stopped)
+    #expect(state.heard(.connected(watching(first))) == nil)
+    #expect(state.heard(.connecting) == nil)
+    #expect(state.watched == nil)
+  }
+
+  @Test("control given back while the picture is paused stays given back when it returns")
+  func givenBackWhilePaused() {
+    var state = VisitState()
+    state.choose(.controlling)
+    #expect(state.tookControl)
+    state.paused = (Watching(name: "work"), state.mode)
+    state.mode = .watching
+    #expect(state.chosen == .controlling)
+    state.choose(.watching)
+    #expect(state.chosen == .watching)
+    #expect(state.paused?.mode == .watching)
+  }
+
+  @Test("a copy made there is written here only from this visit or the one just left, and only if control was taken")
+  func copiesOnlyAfterControl() {
+    var state = VisitState()
+    #expect(!state.writesCopy(current: true, justLeft: false))
+    #expect(!state.writesCopy(current: false, justLeft: false))
+    #expect(state.writesCopy(current: false, justLeft: true))
+    state.choose(.controlling)
+    state.choose(.watching)
+    #expect(state.writesCopy(current: true, justLeft: false))
+    #expect(!state.writesCopy(current: false, justLeft: false))
+  }
+
+  @Test("after a reconnect, the new session asks once for the display the person chose, as it starts on the first")
+  func chosenDisplayAskedOnce() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    #expect(state.choose(display: 2) == DisplayAsk(display: second, newSession: false, actualSize: false))
+    state.retry(from: watching(second))
+    state.startSession()
+    #expect(state.connected(watching(first)).ask == DisplayAsk(display: second, newSession: true, actualSize: false))
+    #expect(state.connected(watching(first)).ask == nil)
+  }
+
+  @Test("a display chosen as a reconnect dials is the new session's first ask, so the window numbers it afresh")
+  func chosenWhileReconnecting() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.retry(from: watching(first))
+    state.startSession()
+    #expect(state.choose(display: 2) == DisplayAsk(display: second, newSession: true, actualSize: false))
+    #expect(state.connected(watching(first)).ask == nil)
+    #expect(state.connected(watching(second)).ask?.newSession == false)
+  }
+
+  @Test("a display chosen from the paused picture's list is the one named, though the new session lists it otherwise")
+  func chosenFromPausedList() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.retry(from: watching(first))
+    state.startSession()
+    var reordered = watching()
+    reordered.displays = [second, first]
+    _ = state.connected(reordered)
+    #expect(state.choose(display: second.id)?.display == second)
+    var unlisted = watching()
+    unlisted.displays = []
+    _ = state.connected(unlisted)
+    #expect(state.choose(display: first.id)?.display == first)
+  }
+
+  @Test("a display chosen and then changed back is never asked for again as its late confirmation comes")
+  func olderChoiceConfirmedLate() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: 2)
+    _ = state.choose(display: 1)
+    #expect(state.connected(watching(second)).ask == nil)
+  }
+
+  @Test("a chosen display gone from the Mac gives way to the one the session shows")
+  func chosenDisplayGone() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: 2)
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    state.retry(from: watching(second))
+    state.startSession()
+    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: true, actualSize: false))
+  }
+
+  @Test("a chosen display gone after a reconnect no longer takes what was aimed at it, and the one shown instead does")
+  func aimedAtFallback() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: second.id)
+    _ = state.connected(watching(second))
+    let atSecond = DisplayPlace(display: second.id, switches: state.displaySwitches)
+    #expect(state.stillAimed(at: atSecond))
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    state.retry(from: watching(second))
+    state.startSession()
+    _ = state.connected(unplugged)
+    #expect(!state.stillAimed(at: atSecond))
+    #expect(state.stillAimed(at: DisplayPlace(display: first.id, switches: state.displaySwitches)))
+  }
+
+  @Test("a new session knows its display only once the Mac started its picture, and a drop waits till then")
+  func displayKnownOnlyOnceStarted() {
+    var state = VisitState()
+    var started = watching(first)
+    started.stream = StreamStarted(generation: 1, display: first.id, width: 64, height: 64)
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(started)
+    #expect(state.knowsShownDisplay)
+    state.retry(from: started)
+    #expect(!state.knowsShownDisplay)
+    state.startSession()
+    _ = state.connected(watching())
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(watching(first))
+    #expect(!state.knowsShownDisplay)
+    _ = state.connected(started)
+    #expect(state.knowsShownDisplay)
+  }
+
+  @Test("a display asked for that goes before it is shown gives way to the one the session goes on showing")
+  func askedDisplayGoneBeforeShown() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: 2)
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: false, actualSize: false))
+    #expect(state.connected(unplugged).ask == nil)
+  }
+
+  @Test("a new session asks for its size even when the window's is unchanged, and 100% is shown again")
+  func newSessionAsksForItsSize() {
+    var state = VisitState()
+    state.show(scale: .actual)
+    _ = state.connected(watching(first))
+    state.retry(from: watching(first))
+    state.startSession()
+    #expect(state.connected(watching()).ask == nil)
+    #expect(state.connected(watching(first)).ask == DisplayAsk(display: first, newSession: true, actualSize: true))
+  }
+
+  @Test("a reconnect that drops again before drawing keeps the picture paused before it, with the mode the person had")
+  func droppedAgainBeforeDrawing() {
+    var state = VisitState()
+    let shown = watching(first)
+    _ = state.connected(shown)
+    state.choose(.controlling)
+    state.retry(from: shown)
+    state.startSession()
+    _ = state.connected(watching(first, drawn: false))
+    state.retry(from: watching(first, drawn: false))
+    #expect(state.phase == .reconnecting(shown))
+    #expect(state.paused?.picture == shown)
+    #expect(state.mode == .watching)
+    #expect(state.chosen == .controlling)
+  }
+
+  @Test("control comes back once the new session draws its picture, and not to a Mac that no longer allows it")
+  func controlComesBackWithThePicture() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.choose(.controlling)
+    state.retry(from: watching(first))
+    _ = state.connected(watching(first, drawn: false))
+    #expect(state.mode == .watching)
+    _ = state.connected(watching(first))
+    #expect(state.mode == .controlling)
+    #expect(state.paused == nil)
+    state.retry(from: watching(first))
+    _ = state.connected(watching(first, control: .watchOnly))
+    #expect(state.mode == .watching)
+    #expect(state.paused == nil)
+  }
+
+  @Test("again starts the same visit afresh: connecting at once, nothing paused, nothing still, no copy written")
+  func again() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    state.choose(.controlling)
+    state.retry(from: watching(first))
+    state.waitLasted()
+    state.pairAgainFailed = "It couldn't be saved."
+    state.end(.cantReach(afterDrop: true))
+    state.again()
+    #expect(state.phase == .connecting)
+    #expect(state.connectingShown)
+    #expect(state.paused == nil)
+    #expect(state.mode == .watching)
+    #expect(!state.stillWaiting)
+    #expect(state.pairAgainFailed == nil)
+    #expect(!state.writesCopy(current: true, justLeft: false))
+  }
+
+  @Test("the picture keeps the card from its first frame through a reconnect, until the visit ends or starts again")
+  func onStage() {
+    var state = VisitState()
+    _ = state.connected(watching(first, drawn: false))
+    #expect(!state.onStage)
+    _ = state.connected(watching(first))
+    #expect(state.onStage)
+    state.retry(from: watching(first))
+    #expect(state.onStage)
+    state.end(.stopped)
+    #expect(!state.onStage)
+    _ = state.connected(watching(first))
+    state.again()
+    #expect(!state.onStage)
+  }
+
+  @Test("files copied there that couldn't be read are said once, as the clipboard note is")
+  func filesNote() {
+    var state = VisitState()
+    var unreadable = watching(first)
+    _ = state.connected(unreadable)
+    unreadable.note(.filesUnreadable)
+    #expect(state.connected(unreadable).notes.files)
+    #expect(!state.connected(unreadable).notes.files)
+  }
+
+  @Test("the menu bar says connecting over a paused picture only once the window says Reconnecting over it too")
+  func opening() {
+    var state = VisitState()
+    #expect(state.isOpening)
+    _ = state.connected(watching(first))
+    #expect(!state.isOpening)
+    var silent = watching(first)
+    silent.silent = true
+    _ = state.connected(silent)
+    #expect(!state.isOpening)
+    state.retry(from: silent)
+    _ = state.connected(watching(first, drawn: false))
+    #expect(!state.isOpening)
+    state.reconnectingLasted()
+    #expect(state.isOpening)
+    _ = state.connected(watching(first))
+    #expect(!state.isOpening)
+  }
+}

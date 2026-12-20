@@ -31,9 +31,9 @@ struct GlyphButtonStyle: ButtonStyle {
       }
       .buttonStyle(GlyphButtonStyle(onStage: true, ringed: true))
       .padding(Spacing.s)
-      .background(Palette.cardOnStage)
+      .background(Colors.cardOnStage)
     }
     .padding(Spacing.l)
-    .background(Palette.groundRecessed)
+    .background(Colors.groundRecessed)
   }
 #endif

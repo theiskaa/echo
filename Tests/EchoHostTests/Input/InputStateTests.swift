@@ -25,4 +25,23 @@ struct InputStateTests {
     #expect(again)
     #expect(state.modifiers == .shift)
   }
+
+  @Test("a system action changes no modifier held, so the click after it carries only the viewer's")
+  func systemAction() throws {
+    var state = InputState()
+    state.note(.key(try #require(Key(code: 56, down: true, modifiers: .shift))))
+    state.note(.systemAction(SystemActionRequest(.missionControl)))
+    #expect(state.modifiers == .shift)
+    #expect(state.held.keys == [56])
+  }
+
+  @Test("a drag of the other buttons goes as the lowest of them held, and the middle when none is")
+  func otherButton() throws {
+    var state = InputState()
+    #expect(state.otherButton == Click.middle)
+    state.note(.click(try #require(Click(button: 4, down: true, count: 1, x: 0, y: 0))))
+    state.note(.click(try #require(Click(button: 3, down: true, count: 1, x: 0, y: 0))))
+    state.note(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 0, y: 0))))
+    #expect(state.otherButton == 3)
+  }
 }

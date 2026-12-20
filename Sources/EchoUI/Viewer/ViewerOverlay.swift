@@ -2,14 +2,25 @@ import SwiftUI
 
 /// What is ever drawn on the picture, all solid: the control ring, the lit edge while files dragged over it would go
 /// there, the stats card, a paused picture's dimming and, once the pause has lasted, its chip, and at the bottom the
-/// control note and a note, above the corner card when there is one. It never takes a click; each part comes and
-/// goes with a short fade, and the ring and the control note with their own timing.
+/// control note and a note, above the corner card when there is one, and above what covers the picture's foot, as the
+/// the keys row on iOS. It never takes a click; each part comes and goes with a short fade, and the ring and the
+/// control note with their own timing: the ring comes in at once with control and goes out quicker.
 public struct ViewerOverlay: View {
   let state: ViewerChromeState
   /// Whether the control note shows now.
   let showsControlNote: Bool
   /// The picture's corner, which the ring follows.
   let corner: CGFloat
+  /// How much of the picture's foot something over it covers, which the notes stand above.
+  let footInset: CGFloat
+  /// How much of the picture's top something over it covers, which the stats stand below.
+  let headInset: CGFloat
+  /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
+  let drawsRing: Bool
+  /// How far above the picture's foot the corner card's top stands, where the card is measured.
+  let cardTop: CGFloat?
+  /// Told where the stats stand on the picture as they show and as they change; nobody unless said.
+  let statsPlaced: (CGRect?) -> Void
 
   /// Creates the overlay.
   ///
@@ -17,10 +28,51 @@ public struct ViewerOverlay: View {
   ///   - state: What the window shows.
   ///   - showsControlNote: Whether the control note shows now.
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
-  public init(state: ViewerChromeState, showsControlNote: Bool, corner: CGFloat) {
+  ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
+  ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
+  ///   - drawsRing: Whether it draws the control ring; it does unless said.
+  ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
+  ///     where it stands on a Mac.
+  ///   - statsPlaced: Told where the stats stand on the picture, and nil once they go; nobody unless said.
+  public init(
+    state: ViewerChromeState,
+    showsControlNote: Bool,
+    corner: CGFloat,
+    footInset: CGFloat = 0,
+    headInset: CGFloat = 0,
+    drawsRing: Bool = true,
+    cardTop: CGFloat? = nil,
+    statsPlaced: @escaping (CGRect?) -> Void = { _ in }
+  ) {
     self.state = state
     self.showsControlNote = showsControlNote
     self.corner = corner
+    self.footInset = footInset
+    self.headInset = headInset
+    self.drawsRing = drawsRing
+    self.cardTop = cardTop
+    self.statsPlaced = statsPlaced
+  }
+
+  // The ring coming in at once with control, never holding it back, as control starts at once; going out quicker.
+  private var ringChange: Animation? {
+    state.mode == .controlling ? nil : Motion.ringOut
+  }
+
+  // A note's chip: a capsule while its words take one line; where they run on, as on a phone's narrow picture, it
+  // rounds its corners instead, so the capsule's ends never cut them.
+  @ViewBuilder
+  private func chip<Content: View>(height: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    if ControlLayout.notesWrap {
+      ViewThatFits(in: .horizontal) {
+        OverlayChip(height: height, content: content)
+          .fixedSize(horizontal: true, vertical: false)
+        OverlayChip(height: height, corner: ControlLayout.wrappedNoteCorner, content: content)
+          .dynamicTypeSize(...ControlLayout.noteLargestText)
+      }
+    } else {
+      OverlayChip(height: height, content: content)
+    }
   }
 
   // The picture's edge, its corners rounded as the picture's, so nothing cuts the ring's corners away.
@@ -32,71 +84,23 @@ public struct ViewerOverlay: View {
   public var body: some View {
     ZStack {
       if state.dimmed {
-        Palette.pausedDim
+        Colors.pausedDim
           .transition(.opacity)
       }
       if let reconnecting = state.reconnecting {
-        VStack(spacing: ViewerLayout.chipGap) {
-          OverlayChip {
-            ProgressView()
-              .controlSize(.small)
-            Text(reconnecting)
-          }
-          if let detail = state.reconnectingDetail {
-            Text(detail)
-              .font(Typography.small)
-              .foregroundStyle(Palette.pausedText)
-              .contentTransition(.opacity)
-          }
+        // In the person's text size where the picture has room for it, and where it hasn't, as a phone's picture may
+        // not, no larger than the size that fits there.
+        ViewThatFits(in: .vertical) {
+          paused(reconnecting)
+          paused(reconnecting)
+            .dynamicTypeSize(...ViewerLayout.pausedLargestText)
         }
         .transition(.opacity)
       }
-      // Stroked on its edge at twice the width and clipped to the same shape, so only the inner half shows: the ring is
-      // the same width on every side, its corners following the picture's.
-      ring
-        .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
-        .clipShape(ring)
-        .opacity(state.mode == .controlling ? 1 : 0)
-        .animation(state.mode == .controlling ? nil : Motion.ringOut, value: state.mode)
-      ZStack {
-        Palette.dropTint
-        ring
-          .stroke(Color.accentColor, lineWidth: ViewerLayout.dropEdge * 2)
-          .clipShape(ring)
-      }
-      .opacity(state.dropping ? 1 : 0)
-      .animation(Motion.strong(Motion.crossFade), value: state.dropping)
-      VStack {
-        Spacer()
-        OverlayChip {
-          Text(state.controlNote.lead)
-          KeyCap(keys: state.controlNote.keys)
-          Text(state.controlNote.tail)
-        }
-        .opacity(showsControlNote ? 1 : 0)
-        .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-        .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
-        if let note = state.note {
-          OverlayChip(height: ControlLayout.noteChip) {
-            Text(note)
-              .font(Typography.small)
-          }
-          .padding(.bottom, state.noteRaised ? ViewerLayout.noteOverCard : Spacing.m)
-          .transition(.opacity)
-        }
-      }
-      if !state.statsLines.isEmpty {
-        VStack {
-          HStack {
-            Spacer()
-            StatsView(state: StatsState(lines: state.statsLines))
-              .padding(.trailing, ViewerLayout.statsTrailing)
-          }
-          .padding(.top, ViewerLayout.statsTop)
-          Spacer()
-        }
-        .transition(.opacity)
-      }
+      controlRing
+      dropEdge
+      notes
+      statsCard
     }
     .animation(Motion.strong(Motion.crossFade), value: state.dimmed)
     .animation(Motion.strong(Motion.crossFade), value: state.reconnecting)
@@ -105,8 +109,110 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.noteRaised)
     .animation(Motion.strong(Motion.crossFade), value: state.note)
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
+    .coordinateSpace(.named(ViewerOverlay.space))
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
+  }
+
+  // Stroked on its edge at twice the width and clipped to the same shape, so only the inner half shows: the ring is
+  // the same width on every side, its corners following the picture's.
+  private var controlRing: some View {
+    ring
+      .stroke(Colors.acting, lineWidth: ViewerLayout.ring * 2)
+      .clipShape(ring)
+      .opacity(state.showsRing(drawn: drawsRing) ? 1 : 0)
+      .animation(ringChange, value: state.mode)
+  }
+
+  // The tint and the edge a file dragged over the picture lights.
+  private var dropEdge: some View {
+    ZStack {
+      Colors.dropTint
+      ring
+        .stroke(Color.accentColor, lineWidth: ViewerLayout.dropEdge * 2)
+        .clipShape(ring)
+    }
+    .opacity(state.dropping ? 1 : 0)
+    .animation(Motion.strong(Motion.crossFade), value: state.dropping)
+  }
+
+  // The notes at the picture's foot: how to let go of control, and under it what the visit says for a moment.
+  private var notes: some View {
+    VStack {
+      Spacer()
+      chip(height: ControlLayout.chip) {
+        Text(state.controlNote.lead)
+        if let keys = state.controlNote.keys {
+          KeyCap(keys: keys)
+        }
+        if let tail = state.controlNote.tail {
+          Text(tail)
+        }
+      }
+      .opacity(showsControlNote ? 1 : 0)
+      .accessibilityHidden(!showsControlNote)
+      .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
+      .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
+      if let note = state.note {
+        chip(height: ControlLayout.noteChip) {
+          Text(note)
+            .font(Typography.small)
+        }
+        .padding(.bottom, state.noteRaised ? CornerCardLayout.overCard(top: cardTop) : Spacing.m)
+        .transition(.opacity)
+      }
+    }
+    .padding(.bottom, footInset)
+  }
+
+  // At the picture's top right, inside it however short it is, and in two columns where even its rows closed up
+  // don't fit in one, as over a wide Mac's picture on an upright phone.
+  @ViewBuilder private var statsCard: some View {
+    if !state.statsLines.isEmpty {
+      ViewThatFits(in: .vertical) {
+        StatsPlacement {
+          stats(columns: 1)
+        }
+        StatsPlacement {
+          stats(columns: 2)
+        }
+      }
+      .padding(.top, headInset)
+      .transition(.opacity)
+      .onDisappear { statsPlaced(nil) }
+    }
+  }
+
+  private func stats(columns: Int) -> some View {
+    StatsView(state: StatsState(lines: state.statsLines), columns: columns)
+      .onGeometryChange(for: CGRect.self) { proxy in
+        proxy.frame(in: .named(ViewerOverlay.space))
+      } action: { frame in
+        statsPlaced(frame)
+      }
+  }
+
+  // The overlay's own space, the picture's, in which the stats tell where they stand.
+  private nonisolated static let space = "ViewerOverlay"
+
+  // Reconnecting's chip, and the line under it once there is one.
+  private func paused(_ reconnecting: String) -> some View {
+    VStack(spacing: ViewerLayout.chipGap) {
+      OverlayChip {
+        ProgressView()
+          .controlSize(.small)
+        Text(reconnecting)
+      }
+      // Where a narrow room may wrap it, centred, so it reads under the chip.
+      if let detail = state.reconnectingDetail {
+        Text(detail)
+          .font(Typography.small)
+          .foregroundStyle(Colors.pausedText)
+          .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
+          .contentTransition(.opacity)
+      }
+    }
+    .padding(.horizontal, ViewerLayout.pausedInset)
   }
 }
 

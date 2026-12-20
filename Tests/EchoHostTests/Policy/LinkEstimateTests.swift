@@ -387,4 +387,307 @@ struct LinkEstimateTests {
     link.blocked(at: 900 * Self.millisecond)
     #expect(link.bytesPerSecond == before * 3 / 4)
   }
+
+  @Test("a queue after a quiet spell forgets what the link delivered before it, so the rate climbs back only to now's")
+  func forgetsOldPeak() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    Self.steady(&link, from: 0, until: 500 * ms)
+    #expect(link.delivered == 3_000_000)
+    // Five seconds of quiet, then frames late behind others: the route is slower now.
+    let quiet = 5_500 * ms
+    for step: UInt64 in 0..<8 {
+      link.add(Self.frame(1_000, delay: 8 * Self.path, ahead: 500), at: quiet + step * 100 * ms)
+    }
+    #expect(link.cuts > 1)
+    #expect(link.forgotten == 1)
+    // Each cut since the first lowered what it delivers at least with it.
+    let after = link.delivered
+    #expect(after.map { $0 < 2_025_000 } == true)
+    for step: UInt64 in 8..<40 {
+      link.add(Self.frame(1_000, delay: Self.path), at: quiet + step * 100 * ms)
+    }
+    #expect(link.carried == after)
+  }
+
+  @Test("a queue while the link is busy forgets nothing, as what it delivered is recent")
+  func busyForgetsNothing() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    Self.steady(&link, from: 0, until: 500 * ms)
+    for step: UInt64 in 0..<8 {
+      link.add(Self.frame(1_000, delay: 8 * Self.path, ahead: 500), at: 600 * ms + step * 100 * ms)
+    }
+    #expect(link.cuts > 0)
+    #expect(link.forgotten == 0)
+    #expect(link.delivered == 3_000_000)
+  }
+
+  @Test("a cut after a quiet spell keeps at least the cut rate, though the one span timed since crossed the stall")
+  func forgetsNotBelowTheCut() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    Self.steady(&link, from: 0, until: 500 * ms)
+    let quiet = 5_500 * ms
+    // Two frames leave 17 ms apart and arrive 200 ms apart: 40 KB over the stall, 200 KB/s.
+    link.add(Self.frame(1_000, delay: Self.path, trip: 2 * Self.path), at: quiet + 2 * Self.path)
+    link.add(Self.frame(40_000, delay: 193 * ms, trip: 203 * ms, ahead: 40_000), at: quiet + 220 * ms)
+    #expect(link.delivered == 3_000_000)
+    link.blocked(at: quiet + 221 * ms)
+    #expect(link.forgotten == 1)
+    #expect(link.delivered == 2_250_000)
+  }
+
+  // Frames of `bytes` leaving every `every` from `from` until `until` and arriving on the path's own delay.
+  private static func paced(
+    _ link: inout LinkEstimate,
+    _ bytes: Int,
+    every: UInt64,
+    from: UInt64,
+    until: UInt64
+  ) {
+    for sent in stride(from: from, to: until, by: Int(every)) {
+      link.add(frame(bytes, delay: path, trip: 2 * path), at: sent + 2 * path)
+    }
+  }
+
+  @Test(
+    "a slow link that pushed back is sent at what it delivers two seconds on, cut no lower, and from 200 KB/s up once faster"
+  )
+  func slowLinkFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    let start = 1_000 * ms
+    link.probed(oneWay: Self.path, at: 0)
+    // 60 KB, 600 ms beyond the path's least: 100 KB/s, the first the link is timed at; then it takes a frame only after
+    // a wait.
+    link.add(Self.frame(60_000, delay: Self.path + 600 * ms, trip: 2 * Self.path + 600 * ms), at: start)
+    #expect(link.delivered == 100_000)
+    link.blocked(at: start + 10 * ms)
+    // 12 KB every 100 ms: 120 KB/s.
+    Self.paced(&link, 12_000, every: 100 * ms, from: start + 100 * ms, until: start + 1_900 * ms)
+    #expect(link.delivered == 120_000)
+    #expect(link.bytesPerSecond == LinkEstimate.rates.lowerBound)
+    Self.paced(&link, 12_000, every: 100 * ms, from: start + 1_900 * ms, until: start + 2_500 * ms)
+    #expect(link.carried == 120_000)
+    #expect(link.bytesPerSecond < LinkEstimate.rates.lowerBound)
+    link.blocked(at: start + 2_500 * ms)
+    #expect(link.bytesPerSecond == 120_000)
+    // 40 KB every 100 ms: 400 KB/s, from 200 KB/s up, not from the cut rate.
+    Self.paced(&link, 40_000, every: 100 * ms, from: start + 2_600 * ms, until: start + 3_000 * ms)
+    #expect(link.delivered == 400_000)
+    #expect(link.bytesPerSecond > LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("a link sent at what it delivers goes no lower than 30 KB/s, and a large frame timed alone lifts it at once")
+  func slowestRate() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    let start = 1_000 * ms
+    link.probed(oneWay: Self.path, at: 0)
+    // 50 KB, 5 s beyond the path's least: 10 KB/s.
+    link.add(Self.frame(50_000, delay: Self.path + 5_000 * ms, trip: 2 * Self.path + 5_000 * ms), at: start)
+    link.blocked(at: start + 10 * ms)
+    let later = start + 2_100 * ms
+    link.add(Self.frame(50_000, delay: Self.path + 5_000 * ms, trip: 2 * Self.path + 5_000 * ms), at: later)
+    #expect(link.delivered == 10_000)
+    #expect(link.bytesPerSecond == LinkEstimate.slowest)
+    // A 100 KB frame, 250 ms beyond: 400 KB/s, which the link sent at what it delivers takes at once.
+    link.add(Self.frame(100_000, delay: Self.path + 250 * ms, trip: 2 * Self.path + 250 * ms), at: later + 2_300 * ms)
+    #expect(link.delivered == 400_000)
+    #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("a link that never pushed back is never sent under 200 KB/s, though what was sent shrank to little")
+  func noPushBackNoLowFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    var from = 1_000 * ms
+    for bytes in [10_000, 6_200, 3_800, 2_200, 1_200, 700] {
+      Self.paced(&link, bytes, every: 20 * ms, from: from, until: from + 5_000 * ms)
+      from += 5_000 * ms
+    }
+    #expect(link.cuts == 0)
+    #expect(link.bytesPerSecond >= LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("one slow sample and a quiet spell after it is no slow link: the floor holds without a second sample")
+  func oneSlowSampleNoLowFloor() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    let start = 1_000 * ms
+    link.probed(oneWay: Self.path, at: 0)
+    link.blocked(at: start - 10 * ms)
+    link.add(Self.frame(50_000, delay: Self.path + 1_000 * ms, trip: 2 * Self.path + 1_000 * ms), at: start)
+    #expect(link.delivered == 50_000)
+    for step: UInt64 in 0..<40 {
+      link.probed(oneWay: Self.path, at: start + step * 250 * ms)
+    }
+    // A caret every 200 ms, quickly there, sent too slowly to time.
+    Self.paced(&link, 1_000, every: 200 * ms, from: start + 10_000 * ms, until: start + 13_000 * ms)
+    #expect(link.bytesPerSecond == LinkEstimate.rates.lowerBound)
+  }
+
+  @Test("a large frame timed alone says what a slow link untimed so far carries, and never lowers what a fast one did")
+  func largeFrameTimedAlone() {
+    let ms = Self.millisecond
+    var slow = LinkEstimate()
+    slow.probed(oneWay: Self.path, at: 0)
+    // 100 KB, 2 s beyond the path's least: 50 KB/s, with nothing before it to time a span against.
+    slow.add(Self.frame(100_000, delay: Self.path + 2_000 * ms, trip: 2 * Self.path + 2_000 * ms), at: 2_100 * ms)
+    #expect(slow.delivered == 50_000)
+    // A second one, 400 ms beyond, 250 KB/s: not while the link isn't yet sent at what it delivers.
+    slow.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 5_000 * ms)
+    #expect(slow.delivered == 50_000)
+    var fast = LinkEstimate()
+    fast.probed(oneWay: Self.path, at: 0)
+    Self.steady(&fast, from: 200 * ms, until: 400 * ms)
+    // 100 KB, 20 ms beyond: 5 MB/s, which a frame alone never claims above what spans timed.
+    fast.add(Self.frame(100_000, delay: Self.path + 20 * ms, trip: 2 * Self.path + 20 * ms), at: 500 * ms)
+    #expect(fast.delivered == 3_000_000)
+    // 100 KB, 400 ms beyond: 250 KB/s, which lowers nothing.
+    fast.add(Self.frame(100_000, delay: Self.path + 400 * ms, trip: 2 * Self.path + 400 * ms), at: 900 * ms)
+    #expect(fast.delivered == 3_000_000)
+  }
+
+  @Test("a large frame is timed beyond the probes' least, though late frames had the path judged slower")
+  func largeFrameTimedBeyondProbes() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    // 50 KB a second on a path of 10 ms: each 50 KB frame arrives 1,010 ms after it left, alone.
+    for step: UInt64 in 1...3 {
+      link.add(Self.frame(50_000, delay: 1_010 * ms, trip: 1_020 * ms), at: step * 1_050 * ms)
+    }
+    #expect(link.delivered == 50_000)
+  }
+
+  // Whether frames held 60 ms after twelve on time leave room, once probes from `base` have swung by `by` over
+  // `count` probes and then `steady` more came on the path's own delay.
+  private static func roomAfter(probes count: UInt64, by: UInt64, steady: UInt64 = 0, base: UInt64 = path) -> Bool {
+    var link = LinkEstimate()
+    for index: UInt64 in 0..<count {
+      link.probed(oneWay: base &+ (index % 5 == 0 ? 0 : by), at: index * 250 * millisecond)
+    }
+    for index: UInt64 in count..<(count + steady) {
+      link.probed(oneWay: base, at: index * 250 * millisecond)
+    }
+    let start = (count + steady) * 250 * millisecond
+    for index: UInt64 in 0..<16 {
+      let sent = start + index * 16 * millisecond
+      let delay = index < 12 ? base : base &+ 60 * millisecond
+      link.add(frame(1_000, delay: delay, trip: 2 * path, ahead: 5_000), at: sent + 2 * path)
+    }
+    return link.hasRoom
+  }
+
+  @Test("the probes' swing is read once five have come, never from four")
+  func swingFromFive() {
+    #expect(!Self.roomAfter(probes: 4, by: 100 * Self.millisecond))
+    #expect(Self.roomAfter(probes: 5, by: 100 * Self.millisecond))
+  }
+
+  @Test("the probes' swing is read from the last twenty: older spikes fall out")
+  func swingRollsOver() {
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 12))
+    #expect(!Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 16))
+  }
+
+  @Test("the probes' swing is read from their differences, so it holds across delays that wrap around zero")
+  func swingAcrossWrap() {
+    let below = UInt64.max - 50 * Self.millisecond
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond, base: below))
+    #expect(!Self.roomAfter(probes: 20, by: 0, base: below))
+  }
+
+  @Test("rare probe spikes leave no swing; frequent ones, as Wi-Fi's, make one")
+  func swingSpikes() {
+    #expect(!Self.roomAfter(probes: 20, by: 100 * Self.millisecond, steady: 16))
+    #expect(Self.roomAfter(probes: 20, by: 100 * Self.millisecond))
+  }
+
+  @Test("a replayed run of probes, frames, holds and a stall paces the same at every step")
+  func replayed() {
+    var link = LinkEstimate()
+    // Each step's rate, room, probing and cuts, a run of equal steps as one entry with its count.
+    var trace: [(String, Int)] = []
+    func note() {
+      let step = "\(link.bytesPerSecond)/\(link.hasRoom ? 1 : 0)/\(link.isProbing ? 1 : 0)/\(link.cuts)"
+      if trace.last?.0 == step {
+        trace[trace.count - 1].1 += 1
+      } else {
+        trace.append((step, 1))
+      }
+    }
+    let base = UInt64.max - 30 * Self.millisecond
+    for step: UInt64 in 0..<60 {
+      let at = step * 40 * Self.millisecond
+      if step % 6 == 0 {
+        link.probed(oneWay: base &+ (step % 4 == 0 ? 0 : 40 * Self.millisecond), at: at)
+      }
+      if step == 30 {
+        link.blocked(at: at)
+      }
+      let held: UInt64 = step >= 20 && step < 28 ? 90 : step % 7 == 0 ? 25 : 0
+      let bytes = step % 15 == 0 ? 60_000 : 8_000 + Int(step) * 100
+      let delay = base &+ held * Self.millisecond
+      link.add(Self.frame(bytes, delay: delay, trip: 20 * Self.millisecond, ahead: 9_000), at: at)
+      note()
+    }
+    let runs = trace.map { "\($0.0)*\($0.1)" }
+    #expect(
+      runs == [
+        "800000/1/0/0*15", "824062/1/1/0*1", "827812/1/1/0*1", "831562/1/1/0*6", "554375/1/0/0*1", "498937/0/0/0*2",
+        "374202/0/0/1*2", "374202/1/0/1*1", "396765/1/0/1*3", "420689/1/0/1*3", "446055/1/0/1*3", "472950/1/0/1*3",
+        "501467/1/0/1*3", "531704/1/0/1*3", "563763/1/0/1*3", "597756/1/0/1*3", "613125/1/0/1*7",
+      ]
+    )
+  }
+
+  @Test("a replayed run with side bytes and a link that fell behind paces the same at every step")
+  func replayedBehind() {
+    var link = LinkEstimate()
+    link.probed(oneWay: Self.path, at: 0)
+    var trace: [(String, Int)] = []
+    func note() {
+      let step =
+        "\(link.bytesPerSecond)/\(link.delivered ?? 0)/\(link.carried)/\(link.hasRoom ? 1 : 0)/"
+        + "\(link.isProbing ? 1 : 0)/\(link.cuts)/\(link.forgotten)"
+      if trace.last?.0 == step {
+        trace[trace.count - 1].1 += 1
+      } else {
+        trace.append((step, 1))
+      }
+    }
+    // Frames every 10 ms, a file's bytes beside them every 50 ms; from step 40 they arrive ever later, the link
+    // carrying a third of what leaves.
+    for step: UInt64 in 0..<120 {
+      let sent = step * 10 * Self.millisecond
+      if step % 5 == 0 {
+        link.sideSent(16_000, at: sent)
+      }
+      let late = step < 40 ? 0 : (step - 40) * 20 * Self.millisecond
+      let delay = Self.path + late
+      link.add(Self.frame(20_000, delay: delay, trip: delay + Self.path, ahead: 40_000), at: sent + delay + Self.path)
+      note()
+    }
+    let runs = trace.map { "\($0.0)*\($0.1)" }
+    #expect(
+      runs == [
+        "800000/0/800000/1/0/0/0*15", "3480000/2320000/2320000/1/1/0/0*27", "2320000/2320000/2320000/1/0/0/0*2",
+        "2088000/2320000/2320000/0/0/0/0*3", "1440000/2320000/1440000/0/0/1/0*4", "1080000/2320000/1080000/0/0/2/0*4",
+        "800000/2320000/800000/0/0/3/0*4", "600000/2320000/600000/0/0/4/0*4", "450000/2320000/450000/0/0/5/0*4",
+        "337500/2320000/337500/0/0/6/0*4", "253125/2320000/253125/0/0/7/0*4", "200000/2320000/200000/0/0/8/0*4",
+        "200000/2320000/200000/0/0/9/0*4", "200000/2320000/200000/0/0/10/0*4", "200000/2320000/200000/0/0/11/0*4",
+        "200000/2320000/200000/0/0/12/0*4", "200000/2320000/200000/0/0/13/0*4", "200000/2320000/200000/0/0/14/0*4",
+        "200000/2320000/200000/0/0/15/0*4", "200000/2053333/200000/0/0/16/0*1", "200000/1680000/200000/0/0/16/0*1",
+        "200000/1413333/200000/0/0/16/0*1", "200000/1040000/200000/0/0/16/0*1", "200000/773333/200000/0/0/17/0*4",
+        "200000/773333/200000/0/0/18/0*4", "200000/773333/200000/0/0/19/0*1",
+      ]
+    )
+  }
 }

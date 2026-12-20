@@ -26,10 +26,48 @@ public enum ControlMessage: Sendable, Equatable {
   case clockProbe(ClockProbe)
   /// The answer to a clock reading.
   case clockReply(ClockReply)
+  /// How far apart the viewer's clock probes come from now on.
+  case beat(Beat)
   /// Text copied on the shared Mac, sent when the viewer lets go.
   case clipboard(ClipboardText)
   /// Files or a picture copied on the shared Mac, offered when the viewer lets go.
   case filesOffered(FilesOffered)
   /// The files a drag there carries, offered as the pointer left the picture with its press.
   case dragOffered(DragOffered)
+  /// The shared Mac's ways into the tailnet, once a session.
+  case routes(Routes)
+  /// The most new pictures a second the viewer asks for.
+  case frameCap(FrameCap)
+  /// The shape of the shared Mac's pointer, for a viewer that may control it.
+  case pointerShape(PointerShape)
+  /// Where the shared Mac's focus is, for a viewer that may control it.
+  case focus(Focus)
+  /// Whether the viewer wants to hear where the shared Mac's focus is.
+  case focusWanted(FocusWanted)
+  /// A system action the viewer asked for that the shared Mac couldn't carry out.
+  case actionOff(ActionOff)
+  /// The viewer's proof that it read the code the shared Mac shows.
+  case pairInvite(PairInvite)
+  /// The shared Mac's answer to a proof that matches no invite it holds good.
+  case inviteSpent(InviteSpent)
+  /// The viewer asks for the shared Mac's tailnet's Macs.
+  case tailnetWanted(TailnetWanted)
+  /// The shared Mac's tailnet's Macs, for a viewer that asked.
+  case tailnetMacs(TailnetMacs)
+  /// How the shared Mac repeats a held key, for a viewer that asked and may control it.
+  case keyRepeatPace(KeyRepeatPace)
+  /// The viewer asks how the shared Mac repeats a held key.
+  case keyRepeatWanted(KeyRepeatWanted)
+  /// The viewer asks to hear the shared Mac, or to stop.
+  case soundWanted(SoundWanted)
+  /// The shared Mac's answer to the newest ask to hear it, or the news that it stopped.
+  case sound(SoundState)
+  /// The viewer is ready for the sound a setup describes.
+  case soundReady(SoundReady)
+  /// The shared Mac keeps files sent to be kept, for a viewer that asked.
+  case keepsSentFiles(KeepsSentFiles)
+  /// The viewer asks whether the shared Mac keeps files sent to be kept.
+  case keepsSentFilesWanted(KeepsSentFilesWanted)
+  /// Nothing copied on the shared Mac went as the viewer let go.
+  case nothingCopied(NothingCopied)
 }

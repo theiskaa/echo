@@ -1,3 +1,5 @@
+import EchoWire
+
 /// The Macs one look knows of, and which of them are one Mac: the paired Macs, the Macs found on the tailnet and on
 /// the local network, and what each address answered when asked whether it is sharing. Once an address has answered,
 /// its key says which Mac it is, so another Mac of the same name is never taken for a paired one; until then its name
@@ -14,6 +16,8 @@ public struct MacDirectory: Equatable, Sendable {
   public var onNetwork: [FoundMac]
   // What each address asked answered: its key when it is sharing, nil when it isn't.
   private var answers: [String: KeyHash?] = [:]
+  // The addresses asked that answered, as a paired Mac's route, with another key than the one expected there.
+  private var otherKeys: Set<String> = []
 
   /// Creates a directory.
   ///
@@ -34,6 +38,16 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - key: The key it answered with when it is sharing; nil when it isn't.
   public mutating func answered(_ address: String, with key: KeyHash?) {
     answers[address] = .some(key)
+    otherKeys.remove(address)
+  }
+
+  /// Notes that an address answered with another key than the paired Mac's whose route it is: it isn't sharing as
+  /// that Mac, and its row says the key changed.
+  ///
+  /// - Parameter address: The address asked.
+  public mutating func answeredWithOtherKey(_ address: String) {
+    answers[address] = .some(nil)
+    otherKeys.insert(address)
   }
 
   /// Forgets what addresses not asked in the last look answered, so a Mac beyond those asked doesn't keep an old
@@ -42,11 +56,11 @@ public struct MacDirectory: Equatable, Sendable {
   /// - Parameter asked: The addresses asked in the last look.
   public mutating func forgetAnswers(besides asked: Set<String>) {
     answers = answers.filter { asked.contains($0.key) }
+    otherKeys.formIntersection(asked)
   }
 
   /// Whether the Mac at `address` answered as sharing.
   ///
-  /// - Parameter address: The address.
   /// - Returns: Whether it is sharing; nil until it has been asked.
   public func isSharing(_ address: String) -> Bool? {
     answers[address].map { $0 != nil }
@@ -54,17 +68,23 @@ public struct MacDirectory: Equatable, Sendable {
 
   /// The key the Mac at `address` answered with.
   ///
-  /// - Parameter address: The address.
   /// - Returns: The key; nil until it answered as sharing.
   public func key(at address: String) -> KeyHash? {
     answers[address] ?? nil
   }
 
+  /// Whether the Mac at `address` answered with another key than the one expected there.
+  ///
+  /// - Returns: Whether it did, in the last look.
+  public func answeredWithOtherKey(at address: String) -> Bool {
+    otherKeys.contains(address)
+  }
+
   /// The Macs found, each once. The same Mac on both lists, as "work.tail1234.ts.net" and "work.local", is
-  /// listed once, by the tailnet, which reaches it anywhere, unless the tailnet can't reach it now (offline there, or
-  /// not answering as sharing while its local address does): then by the local network, where it is. Two that share a
-  /// name but answered with different keys are two Macs; two addresses that answered with one key are one Mac, listed
-  /// by the first.
+  /// listed once, by the tailnet, which reaches it anywhere, unless the tailnet can't reach it now (offline there, not
+  /// known to be online there and not answering as sharing, or not answering as sharing while its local address does):
+  /// then by the local network, where it is. Two that share a name but answered with different keys are two Macs; two
+  /// addresses that answered with one key are one Mac, listed by the first.
   public var found: [FoundMac] {
     var shadowed: Set<String> = []
     let network = onNetwork.filter { mac in
@@ -72,7 +92,8 @@ public struct MacDirectory: Equatable, Sendable {
         if let one = key(at: known.address), let other = key(at: mac.address), one != other {
           continue
         }
-        let unreachable = !known.online || (isSharing(known.address) == false && isSharing(mac.address) == true)
+        let reaches = known.online == true || isSharing(known.address) == true
+        let unreachable = !reaches || (isSharing(known.address) == false && isSharing(mac.address) == true)
         guard unreachable else {
           return false
         }
@@ -90,39 +111,140 @@ public struct MacDirectory: Equatable, Sendable {
     }
   }
 
-  /// The addresses to ask whether they are sharing, each once: the paired Macs first, found or at the address each
-  /// was opened at, then the other Macs found online, at most ``othersAsked`` of them, so a large tailnet or a busy
-  /// network never holds a paired Mac back or sends this Mac's certificate to everything on it. Every address is
-  /// asked, also one that shares another's name, so two Macs of one name are told apart. The others are chosen
-  /// before those already asked are left out, so a look's second round never asks more of them.
+  /// The addresses to ask whether they are sharing, each once, besides those already asked: the paired Macs first,
+  /// found on this network by name or anywhere at one of their own routes, and always where each was opened and at its
+  /// route, then the other Macs found and not offline, at most `othersLeft` of them, so a large tailnet or a busy
+  /// network never holds a paired Mac back or sends this Mac's certificate to everything on it. A name on a tailnet's
+  /// list alone never makes a Mac a paired one, so a list can't spend asks that aren't counted. Of the others, those
+  /// known to be online come first, the tailnet's then the local network's, and those only kept from a list last, so a
+  /// list gone stale never crowds out a Mac heard now. Every address is asked, also one that shares another's name, so
+  /// two Macs of one name are told apart.
   ///
-  /// - Parameter asked: Addresses already asked in this look.
-  /// - Returns: Each address once.
-  public func toAsk(besides asked: Set<String> = []) -> [String] {
-    let everyFound = onTailnet + onNetwork
+  /// - Parameters:
+  ///   - asked: Addresses already asked.
+  ///   - othersLeft: How many more Macs that aren't paired may be asked.
+  ///   - tailnetHeard: Whether the tailnet's list may be asked; when not, its Macs are left out as if none were found.
+  ///   - networkHeard: Whether this network's browse may be asked; when not, its Macs, as a network left may have
+  ///     given them, are left out as if none were found.
+  /// - Returns: Each address once, in the order to ask them.
+  public func toAsk(
+    besides asked: Set<String> = [],
+    othersLeft: Int = othersAsked,
+    tailnetHeard: Bool = true,
+    networkHeard: Bool = true
+  ) -> [String] {
+    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
+    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
+    let othersFresh = others.filter(fresh)
+    return mine.filter(fresh) + othersFresh.prefix(max(othersLeft, 0))
+  }
+
+  /// The address to ask next: the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives.
+  ///
+  /// - Parameters:
+  ///   - asked: Addresses already asked.
+  ///   - othersLeft: How many more Macs that aren't paired may be asked.
+  ///   - tailnetHeard: Whether the tailnet's list may be asked.
+  ///   - networkHeard: Whether this network's browse may be asked.
+  /// - Returns: The address, or nil when nothing is left to ask.
+  public func nextAddress(
+    besides asked: Set<String> = [],
+    othersLeft: Int = othersAsked,
+    tailnetHeard: Bool = true,
+    networkHeard: Bool = true
+  ) -> String? {
+    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
+    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
+    let other = othersLeft > 0 ? others.first(where: fresh) : nil
+    return mine.first(where: fresh) ?? other
+  }
+
+  /// Asking `address`, and whether it spends an ask, as ``asksPaired(_:)`` says: told only once it is asked, so an
+  /// address waiting for a place to be asked from builds no list of the paired Macs' addresses more.
+  ///
+  /// - Parameter address: The address asked.
+  /// - Returns: The ask.
+  public func ask(_ address: String) -> MacAsk {
+    MacAsk(address: address, spends: !asksPaired(address))
+  }
+
+  // What a look may ask, each once, in order: the paired Macs' addresses, then the other Macs found and not offline,
+  // those known to be online before those only kept from a list.
+  private func candidates(tailnetHeard: Bool, networkHeard: Bool) -> (paired: [String], others: [String]) {
+    let network = networkHeard ? onNetwork : []
+    let everyFound = (tailnetHeard ? onTailnet : []) + network
+    let mine = pairedAsks(in: everyFound, network: network)
+    let present = everyFound.filter { $0.online != false && !Self.has(mine, $0.address) }
+    let others = present.filter { $0.online == true } + present.filter { $0.online == nil }
+    var asking = mine
+    for mac in others where !Self.has(asking, mac.address) {
+      asking.append(mac.address)
+    }
+    return (mine, Array(asking.dropFirst(mine.count)))
+  }
+
+  /// Whether asking `address` asks a paired Mac: one found on this network by its name, or at one of its routes, where
+  /// it was opened, or its route, as every list kept writes them, heard in the look under way or not. Those aren't
+  /// counted against the Macs that aren't paired. An address is told however it is written, so a route a list kept
+  /// writes short, as "fd7a:115c:a1e0::4", is the paired Mac's written whole too, as a look that hasn't heard that list
+  /// asks it.
+  ///
+  /// - Parameter address: An address to ask.
+  /// - Returns: Whether it is a paired Mac's.
+  func asksPaired(_ address: String) -> Bool {
+    let asks = pairedAsks(in: onTailnet + onNetwork, network: onNetwork)
+    return Self.has(asks, address)
+  }
+
+  // The paired Macs' addresses to ask, in order: each found on this network by its name or anywhere at one of its own
+  // routes, then where each was opened and its route.
+  private func pairedAsks(in everyFound: [FoundMac], network: [FoundMac]) -> [String] {
+    #if DEBUG
+      PairedAsksBuilt.counting?.add()
+    #endif
     var asking: [String] = []
     func add(_ address: String) {
-      guard !address.isEmpty, !asking.contains(address) else {
+      guard !address.isEmpty, !Self.has(asking, address) else {
         return
       }
       asking.append(address)
     }
-    let online = everyFound.filter(\.online)
-    let isPaired = { (mac: FoundMac) in paired.contains { Self.sameByName($0, mac) } }
-    for mac in online where isPaired(mac) {
-      add(mac.address)
-    }
-    for mac in paired where !everyFound.contains(where: { Self.sameByName(mac, $0) }) {
-      if let address = mac.address {
-        add(address)
+    let present = everyFound.filter { $0.online != false }
+    for found in present {
+      let isMine = paired.contains { mac in
+        let atRoute = mac.routes.contains { $0.matches(found.address) }
+        let nearby = Self.sameByName(mac, found) && network.contains { $0.address == found.address }
+        return atRoute || nearby
+      }
+      if isMine {
+        add(found.address)
       }
     }
-    for mac in online.filter({ !isPaired($0) })
-      .prefix(Self.othersAsked)
-    {
-      add(mac.address)
+    for mac in paired {
+      guard let address = mac.address else {
+        continue
+      }
+      add(address)
+      if let route = ReachOrder.route(mac.routes) {
+        add(route)
+      }
     }
-    return asking.filter { !asked.contains($0) }
+    return asking
+  }
+
+  // Whether `addresses` has `address`, however either is written.
+  private static func has(_ addresses: [String], _ address: String) -> Bool {
+    addresses.contains { TailnetRoute.isSame($0, address) }
+  }
+
+  /// The key to expect at `address`: the paired Mac's whose route it is, any of its routes however written, so a
+  /// stranger at a route gone stale is no answer and never sees this Mac's certificate; nil for any other address.
+  ///
+  /// - Parameter address: The address asked.
+  /// - Returns: The paired Mac's key, or nil.
+  public func expecting(at address: String) -> KeyHash? {
+    paired.first { mac in mac.routes.contains { $0.matches(address) } }?
+      .key
   }
 
   /// What opening `address` dials: the paired Mac's name and key when it is one, so the dial refuses any other key;
@@ -137,7 +259,8 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   /// The paired Mac that opening `address` means: the one whose key the address answered with, else the one stored
-  /// at it, as for a Mac whose key changed, so its dial explains; else the one found there by name.
+  /// at it, however it is written, as for a Mac whose key changed, so its dial explains; else the one found there by
+  /// name.
   ///
   /// - Parameter address: The address being opened.
   /// - Returns: The paired Mac, or nil for one never paired.
@@ -145,7 +268,7 @@ public struct MacDirectory: Equatable, Sendable {
     if let answered = key(at: address), let mac = paired.first(where: { $0.key == answered }) {
       return mac
     }
-    if let mac = paired.first(where: { $0.address == address }) {
+    if let mac = paired.first(where: { $0.address.map { TailnetRoute.isSame($0, address) } == true }) {
       return mac
     }
     let seen = found.first { $0.address == address }
@@ -174,8 +297,12 @@ public struct MacDirectory: Equatable, Sendable {
     return address == found.name || host(address) == host(found.address)
   }
 
-  // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work".
+  // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work". An address, as
+  // "100.64.0.1" or "fd7a:115c:a1e0::1", is whole, so no two addresses are taken for one Mac by their first part.
   static func host(_ address: String) -> String {
+    if TailnetRoute.bytes(of: address) != nil {
+      return address.lowercased()
+    }
     let labels = address.split(separator: ".")
     let label = labels.first.map(String.init) ?? address
     return label.lowercased()

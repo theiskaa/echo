@@ -2,6 +2,7 @@ import CoreVideo
 import VideoToolbox
 
 /// Turns captured BGRA into 4:4:4 YCbCr in one hardware pass: the encoder silently drops to 4:2:0 when handed BGRA.
+/// A class, as its session is VideoToolbox's and ends with it.
 final class PixelConverter {
   private let session: VTPixelTransferSession
   private let pool: CVPixelBufferPool

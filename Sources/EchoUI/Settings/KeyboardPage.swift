@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Keyboard: the control shortcut drawn as keys on a panel of its own, with Change Shortcut…, which records another,
-/// and the switch that sends system shortcuts across while controlling.
+/// the switch that sends system shortcuts across while controlling, and Zoom to Type in a group of its own, as iOS's
+/// Keyboard has it.
 struct KeyboardPage: View {
   let state: KeyboardPageState
   let send: (SettingsEvent) -> Void
@@ -12,6 +13,11 @@ struct KeyboardPage: View {
       FormGroup(title: state.title, footnote: state.footnote, look: .card) {
         SwitchRow(row: state.systemShortcuts) { send(.systemShortcuts($0)) }
       }
+      if let zoomToType = state.zoomToType {
+        FormGroup(look: .card) {
+          SwitchRow(row: zoomToType) { send(.zoomToType($0)) }
+        }
+      }
     }
   }
 }
@@ -21,7 +27,7 @@ struct KeyboardPage: View {
     KeyboardPage(state: PreviewStates.settingsKeyboard) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Colors.settingsPane)
   }
 
   #Preview("Recording after a refusal, and another shortcut, dark") {
@@ -31,7 +37,7 @@ struct KeyboardPage: View {
     }
     .padding(SettingsLayout.columnInset)
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Colors.settingsPane)
     .preferredColorScheme(.dark)
   }
 #endif

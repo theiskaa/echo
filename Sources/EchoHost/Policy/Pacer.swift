@@ -41,7 +41,7 @@ struct Pacer {
     let bytes: Int
     let sentAt: UInt64
     // Bytes already on their way when it left, which it waited behind on the wire.
-    let ahead: Int
+    var ahead: Int
   }
 
   private var out: [Out] = []
@@ -55,6 +55,21 @@ struct Pacer {
   private var stalledFrom: UInt64?
   private(set) var link = LinkEstimate()
   private var roundTrip = RoundTrip()
+  // The cuts and forgotten peaks of estimates since learned afresh, so their counts only grow.
+  private var earlier = (cuts: 0, forgotten: 0)
+
+  /// How many times the link was learned afresh, as the frames went over to a new link.
+  private(set) var resets = 0
+
+  /// How many times a queue or a full link has cut the rate, over every estimate.
+  var cuts: Int {
+    earlier.cuts + link.cuts
+  }
+
+  /// How many times a cut forgot what the link delivered long before, over every estimate.
+  var forgotten: Int {
+    earlier.forgotten + link.forgotten
+  }
 
   /// The path's round trip with no queue, once a probe has measured it.
   var roundTripBase: UInt64? {
@@ -71,7 +86,8 @@ struct Pacer {
   /// - Parameter now: Host time.
   /// - Returns: The bytes.
   func inFlight(at now: UInt64) -> Int {
-    out.filter { $0.sentAt + Self.overdue >= now }
+    out.lazy
+      .filter { $0.sentAt + Self.overdue >= now }
       .reduce(0) { $0 + $1.bytes }
   }
 
@@ -130,6 +146,8 @@ struct Pacer {
     out = []
     gone = []
     stalledFrom = nil
+    earlier = (earlier.cuts + link.cuts, earlier.forgotten + link.forgotten)
+    resets += 1
     link = LinkEstimate()
     roundTrip = RoundTrip()
   }
@@ -160,11 +178,22 @@ struct Pacer {
     out.append(Out(id: id, bytes: bytes, sentAt: at, ahead: inFlight(at: at) + behind))
   }
 
-  /// A frame that never left: it stops counting, and teaches the link nothing.
+  /// A frame that never left: it stops counting, also as gone overdue, and teaches the link nothing; the frames
+  /// counted as leaving behind it never waited for its bytes.
   ///
   /// - Parameter id: Its ID.
   mutating func dropped(_ id: UInt32) {
+    guard let never = out.first(where: { $0.id == id }) ?? gone.first(where: { $0.id == id }) else {
+      return
+    }
     out.removeAll { $0.id == id }
+    gone.removeAll { $0.id == id }
+    for index in out.indices where out[index].sentAt >= never.sentAt {
+      out[index].ahead = max(0, out[index].ahead - never.bytes)
+    }
+    for index in gone.indices where gone[index].sentAt >= never.sentAt {
+      gone[index].ahead = max(0, gone[index].ahead - never.bytes)
+    }
   }
 
   /// Side bytes left beside the frames, which the link estimate counts in what is delivered.

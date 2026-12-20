@@ -11,8 +11,8 @@ public struct ArrivalFolder: Sendable {
   /// A new folder for one transfer, and the store that writes in it; nil when it can't be made.
   public var arrival: @Sendable () -> (store: FileStore, folder: URL)?
   /// Moves items that arrived whole into a folder of their own in Echo's kept folder, for as long as ``KeptFolder``
-  /// keeps them: where each is now, moved or, when it couldn't be, where it arrived.
-  public var keep: @Sendable ([URL]) -> [URL]
+  /// keeps them: those moved, and those left where they arrived, which go with this folder and are never handed over.
+  public var keep: @Sendable ([URL]) -> KeptItems
   /// Shows in Finder those of the items still there.
   public var reveal: @Sendable ([URL]) async -> Void
   /// Throws away everything still arriving, and kept folders past their time.
@@ -29,7 +29,7 @@ public struct ArrivalFolder: Sendable {
   public init(
     room: @escaping @Sendable () -> Int64?,
     arrival: @escaping @Sendable () -> (store: FileStore, folder: URL)?,
-    keep: @escaping @Sendable ([URL]) -> [URL],
+    keep: @escaping @Sendable ([URL]) -> KeptItems,
     reveal: @escaping @Sendable ([URL]) async -> Void,
     clear: @escaping @Sendable () -> Void
   ) {
@@ -42,6 +42,12 @@ public struct ArrivalFolder: Sendable {
 
   /// Nowhere to arrive: no room can be read and no folder made, so every transfer is refused, and nothing is written.
   public static var refusing: ArrivalFolder {
-    ArrivalFolder(room: { nil }, arrival: { nil }, keep: { $0 }, reveal: { _ in }, clear: {})
+    ArrivalFolder(
+      room: { nil },
+      arrival: { nil },
+      keep: { KeptItems(moved: [], left: $0) },
+      reveal: { _ in },
+      clear: {}
+    )
   }
 }

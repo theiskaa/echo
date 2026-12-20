@@ -1,0 +1,12 @@
+import SwiftUI
+
+/// A page of one column of sections down the page's ground, as the page for adding a Mac and the settings sheet's
+/// pages are, and the bar at a sheet's top.
+enum SheetLayout {
+  /// The most the column takes across.
+  static let column: CGFloat = 600
+  /// Between the column's parts.
+  static let sectionGap: CGFloat = 28
+  /// Around a sheet's bar: nearer the sheet's top and sides than a column is, with more under it than over it.
+  static let sheetBarInset = EdgeInsets(top: Spacing.m, leading: 14, bottom: Spacing.l, trailing: 14)
+}

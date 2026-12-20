@@ -74,4 +74,24 @@ struct RoundTripTests {
     }
     return roundTrip.jitter
   }
+
+  @Test("four probes are too few to read a swing from and the usual is the base; the fifth gives both")
+  func fiveReady() {
+    var roundTrip = RoundTrip()
+    for (index, trip) in [UInt64(10), 50, 30, 40].enumerated() {
+      roundTrip.heard(trip * Self.millisecond, at: UInt64(index) * 250 * Self.millisecond)
+    }
+    #expect(roundTrip.jitter == 0)
+    #expect(roundTrip.usual == roundTrip.base)
+    roundTrip.heard(20 * Self.millisecond, at: 1_000 * Self.millisecond)
+    #expect(roundTrip.jitter == 30 * Self.millisecond)
+    #expect(roundTrip.usual == 40 * Self.millisecond)
+  }
+
+  @Test("only the last twenty probes count toward the swing: a spike falls out as the twenty-first comes")
+  func rollover() {
+    let trips = [UInt64(500), 500, 500, 500, 500] + Array(repeating: UInt64(10), count: 15)
+    #expect(Self.swing(trips) == 490 * Self.millisecond)
+    #expect(Self.swing(trips + [10]) == 0)
+  }
 }

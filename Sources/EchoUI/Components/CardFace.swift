@@ -14,16 +14,20 @@ struct CardFace: ViewModifier {
   func body(content: Content) -> some View {
     content
       .background {
-        shape
-          .fill(isOnStage ? Palette.cardOnStage : Palette.card)
-          .animation(reduceMotion ? Motion.reduced : Motion.cardGround, value: isOnStage)
+        ground
       }
       .overlay {
         shape
-          .strokeBorder(isOnStage ? Palette.cardStrokeOnStage : Palette.cardStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(isOnStage ? Colors.cardStrokeOnStage : Colors.cardStroke, lineWidth: ControlLayout.hairline)
           .opacity(edge)
           .allowsHitTesting(false)
       }
+  }
+
+  private var ground: some View {
+    shape
+      .fill(isOnStage ? Colors.cardOnStage : Colors.card)
+      .animation(reduceMotion ? Motion.reduced : Motion.cardGround, value: isOnStage)
   }
 
   private var shape: RoundedRectangle {
