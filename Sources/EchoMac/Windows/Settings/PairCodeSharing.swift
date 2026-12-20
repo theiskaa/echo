@@ -18,6 +18,8 @@ struct PairCodeSharing {
   var isFull: () -> Bool = { false }
   /// Whether Echo is closed for an update: no invite is good while it is, nor once it opens again.
   var isClosed: () -> Bool
+  /// Sets whether the device that waits for Allow may hear this Mac once allowed.
+  var letHear: (Bool) -> Void = { _ in }
   /// Sets whether the device that waits for Allow may unlock this Mac from its lock screen once allowed.
   var letUnlock: (Bool) -> Void = { _ in }
 
@@ -41,6 +43,7 @@ struct PairCodeSharing {
       endInvites: { echo.endInvites() },
       isFull: { echo.isFull },
       isClosed: { echo.isClosed },
+      letHear: { echo.send(.promptHear($0)) },
       letUnlock: { echo.send(.promptUnlock($0)) }
     )
   }

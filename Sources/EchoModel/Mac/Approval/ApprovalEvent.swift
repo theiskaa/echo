@@ -4,6 +4,8 @@ public enum ApprovalEvent: Equatable, Sendable {
   case letControl(Bool)
   /// Turns "Remember this Mac" on or off.
   case remember(Bool)
+  /// Turns "Let it hear this Mac" on or off.
+  case letHear(Bool)
   /// Turns "Let it unlock this Mac" on or off.
   case letUnlock(Bool)
   /// Allows the Mac asking.

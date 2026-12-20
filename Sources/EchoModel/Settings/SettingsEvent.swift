@@ -54,6 +54,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case closePairCode
   /// Allows the device that scanned the code.
   case allowScan
+  /// Whether the device that scanned the code may hear this Mac, once allowed.
+  case hearScan(Bool)
   /// Whether the device that scanned the code may unlock this Mac from its lock screen, once allowed.
   case unlockScan(Bool)
   /// Doesn't allow it.

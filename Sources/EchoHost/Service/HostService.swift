@@ -41,6 +41,8 @@ public actor HostService {
   struct Choice {
     let control: Bool
     let remember: Bool
+    // Whether it may hear this Mac, as the person here chose on the prompt.
+    let hear: Bool
     // Whether it may unlock this Mac from its lock screen, as the person here chose on the prompt.
     let unlock: Bool
     // How many times the Mac's leave was taken back as it was asked about, so a Remember chosen then never puts back

@@ -103,17 +103,13 @@ struct PairCodeSheet: View {
       .foregroundStyle(.secondary)
       .lineSpacing(Typography.captionLeading)
       .fixedSize(horizontal: false, vertical: true)
-    if let unlock = request.unlock {
-      ExplainedToggle(title: unlock, detail: request.unlockDetail, isOn: request.unlocks) { send(.unlockScan($0)) }
-        #if os(macOS)
-          .toggleStyle(.checkbox)
-        #endif
-        .font(Typography.small)
-        .padding(Spacing.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
-        .padding(.vertical, Spacing.xs)
+    FormGroup(footnote: request.choicesNote, look: .card) {
+      SwitchRow(row: request.hear) { send(.hearScan($0)) }
+      if let unlock = request.unlock {
+        SwitchRow(row: unlock) { send(.unlockScan($0)) }
+      }
     }
+    .padding(.vertical, Spacing.xs)
     Text(request.countdown)
       .font(Typography.caption)
       .foregroundStyle(request.urgent ? AnyShapeStyle(Colors.waiting) : AnyShapeStyle(.tertiary))

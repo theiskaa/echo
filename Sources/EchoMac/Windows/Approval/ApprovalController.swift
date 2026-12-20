@@ -172,6 +172,9 @@ final class ApprovalController {
     case .remember(let on):
       press.choiceChanged(by: origin)
       echo.send(.remember(on))
+    case .letHear(let on):
+      press.choiceChanged(by: origin)
+      echo.send(.promptHear(on))
     case .letUnlock(let on):
       press.choiceChanged(by: origin)
       echo.send(.promptUnlock(on))

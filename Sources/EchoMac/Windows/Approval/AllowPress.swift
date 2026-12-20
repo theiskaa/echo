@@ -112,7 +112,7 @@ final class AllowPress {
     // Unstructured: macOS's dialog, up until the owner answers; cancelled, which takes the dialog away, when the
     // request goes or another replaces it.
     confirming = Task { [weak self] in
-      let confirmed = await OwnerCheck.confirm(ApprovalPresenter.confirmation(request, unlocks: asked.unlocks))
+      let confirmed = await OwnerCheck.confirm(ApprovalPresenter.confirmation(request, choice: asked))
       guard let self, !Task.isCancelled else {
         return
       }

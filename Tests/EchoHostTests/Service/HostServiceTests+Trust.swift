@@ -205,6 +205,26 @@ extension HostServiceTests {
     #expect(await store.confirmed(watcherKey)?.mayUnlock == false)
   }
 
+  @Test(
+    "a device allowed to hear as it is paired is remembered so, and one left off stays unanswered, to be asked later",
+    .timeLimit(.minutes(1))
+  )
+  func hearChosenAtPairing() async throws {
+    let (service, store, _, states) = try make()
+    let quietKey = KeyHash.sample("quiet")
+    for (key, hear) in [(viewerKey, true), (quietKey, false)] {
+      let (viewer, host, close) = Link.memoryPair(viewer: key, host: hostKey)
+      async let served: Void = service.serve(host)
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      await service.decide(true, id: try await waitForRequest(states), control: true, remember: true, hear: hear)
+      #expect(await entered == "work")
+      close()
+      await served
+    }
+    #expect(await store.confirmed(viewerKey)?.mayHear == true)
+    #expect(await store.confirmed(quietKey)?.mayHear == nil)
+  }
+
   @Test("a device the person turned Unlock off for may not unlock this Mac until that is saved, whatever was saved")
   func unlockClosedUntilSaved() async throws {
     let (service, _, _, _) = try make()

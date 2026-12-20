@@ -36,10 +36,11 @@ struct PairCodePresenterTests {
     #expect(state(nil) == nil)
   }
 
-  @Test("the sheet offers Unlock to a device that scanned the code only while new devices may control this Mac")
+  @Test("the sheet offers Sound to a device that scanned the code, and Unlock only while it may control this Mac")
   func unlockOffered() {
     let controls = SettingsPresenter.pairCode(showing(), sharing: true, request: scan, left: .seconds(52))
-    #expect(controls?.request?.unlock == ApprovalWords.unlock)
+    #expect(controls?.request?.unlock?.title == ApprovalWords.unlock)
+    #expect(controls?.request?.hear.isEnabled == true)
     let watches = SettingsPresenter.pairCode(
       showing(),
       sharing: true,
@@ -49,6 +50,7 @@ struct PairCodePresenterTests {
     )
     #expect(watches?.request != nil)
     #expect(watches?.request?.unlock == nil)
+    #expect(watches?.request?.hear.isEnabled == true)
   }
 
   @Test("a code with no route into the tailnet says Tailscale is off on this Mac")

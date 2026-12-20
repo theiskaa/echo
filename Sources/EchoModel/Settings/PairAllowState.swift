@@ -11,12 +11,12 @@ public struct PairAllowState: Equatable, Sendable {
   public var countdown: String
   /// Whether the time is nearly up.
   public var urgent: Bool
+  /// "Let it hear this Mac".
+  public var hear: SwitchRowState
   /// "Let it unlock this Mac", offered only to a device that may control this Mac; nil for one that will only watch.
-  public var unlock: String?
-  /// What unlocking means: it types this Mac's password at its lock screen, and Echo never keeps it.
-  public var unlockDetail: String
-  /// Whether "Let it unlock this Mac" is on.
-  public var unlocks: Bool
+  public var unlock: SwitchRowState?
+  /// Under the choices: where to change them later.
+  public var choicesNote: String
   /// "Don't Allow".
   public var deny: String
   /// "Allow".
@@ -29,9 +29,9 @@ public struct PairAllowState: Equatable, Sendable {
     message: String,
     countdown: String,
     urgent: Bool,
-    unlock: String? = nil,
-    unlockDetail: String = "",
-    unlocks: Bool = false,
+    hear: SwitchRowState,
+    unlock: SwitchRowState? = nil,
+    choicesNote: String,
     deny: String,
     allow: String
   ) {
@@ -40,9 +40,9 @@ public struct PairAllowState: Equatable, Sendable {
     self.message = message
     self.countdown = countdown
     self.urgent = urgent
+    self.hear = hear
     self.unlock = unlock
-    self.unlockDetail = unlockDetail
-    self.unlocks = unlocks
+    self.choicesNote = choicesNote
     self.deny = deny
     self.allow = allow
   }

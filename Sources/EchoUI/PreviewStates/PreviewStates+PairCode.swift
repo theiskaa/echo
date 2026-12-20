@@ -118,9 +118,9 @@
           "Maya’s iPhone scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
         countdown: "Closes in 0:52 if you don't answer.",
         urgent: false,
-        unlock: "Let it unlock this Mac",
-        unlockDetail: "It can type this Mac's password at the lock screen. Echo never keeps it.",
-        unlocks: false,
+        hear: PreviewStates.hearChoice,
+        unlock: PreviewStates.unlockChoice,
+        choicesNote: "You can change these later in Settings › Macs.",
         deny: "Don't Allow",
         allow: "Allow"
       )

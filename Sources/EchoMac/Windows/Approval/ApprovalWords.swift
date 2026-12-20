@@ -7,10 +7,22 @@ enum ApprovalWords {
     localized: "Allow it only if you are expecting it.",
     comment: "Approval prompt: a Mac is asking to use this one"
   )
-  static let control = String(localized: "Let it control this Mac", comment: "Approval prompt: checkbox")
+  static let control = String(localized: "Let it control this Mac", comment: "Approval prompt: switch")
+  static let hear = String(
+    localized: "Let it hear this Mac",
+    comment: "Approval prompt and the pairing sheet: switch, off unless chosen, for a device remembered"
+  )
+  static let hearDetail = String(
+    localized: "It hears everything this Mac plays: other apps, alerts and calls too.",
+    comment: "Approval prompt and the pairing sheet: under Let it hear this Mac"
+  )
   static let unlock = String(
     localized: "Let it unlock this Mac",
-    comment: "Approval prompt: checkbox, off unless chosen, for a device remembered that may control this Mac"
+    comment: "Approval prompt: switch, off unless chosen, for a device remembered that may control this Mac"
+  )
+  static let unlockNeedsControl = String(
+    localized: "Let it control this Mac to let it unlock it too.",
+    comment: "Approval prompt: under the switches, while control is off, so Unlock can't be turned on"
   )
   static let unlockDetail = String(
     localized: "It can type this Mac's password at the lock screen. Echo never keeps it.",
@@ -30,11 +42,31 @@ enum ApprovalWords {
   static func remember(_ name: String, device: ViewerKind) -> String {
     switch device {
     case .iPad:
-      String(localized: "Remember this iPad", comment: "Approval prompt: checkbox, when an iPad asks")
+      String(localized: "Remember this iPad", comment: "Approval prompt: switch, when an iPad asks")
     case .iPhone:
-      String(localized: "Remember this iPhone", comment: "Approval prompt: checkbox, when an iPhone asks")
+      String(localized: "Remember this iPhone", comment: "Approval prompt: switch, when an iPhone asks")
     case .mac:
-      String(localized: "Remember \(name)", comment: "Approval prompt: checkbox, when a Mac asks; the name is its own")
+      String(localized: "Remember \(name)", comment: "Approval prompt: switch, when a Mac asks; the name is its own")
+    }
+  }
+
+  static func needsRemember(_ name: String, device: ViewerKind) -> String {
+    switch device {
+    case .iPad:
+      String(
+        localized: "Remember this iPad to let it hear or unlock this Mac.",
+        comment: "Approval prompt: under the switches, while Remember is off for an iPad"
+      )
+    case .iPhone:
+      String(
+        localized: "Remember this iPhone to let it hear or unlock this Mac.",
+        comment: "Approval prompt: under the switches, while Remember is off for an iPhone"
+      )
+    case .mac:
+      String(
+        localized: "Remember \(name) to let it hear or unlock this Mac.",
+        comment: "Approval prompt: under the switches, while Remember is off; the name is the Mac's own"
+      )
     }
   }
 
@@ -77,6 +109,22 @@ enum ApprovalWords {
       localized: "allow “\(name)” to use and unlock this Mac",
       comment:
         "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Unlock chosen, not all by a click"
+    )
+  }
+
+  static func confirmWithHearing(_ name: String) -> String {
+    String(
+      localized: "allow “\(name)” to use and hear this Mac",
+      comment:
+        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound chosen, not all by a click"
+    )
+  }
+
+  static func confirmWithAll(_ name: String) -> String {
+    String(
+      localized: "allow “\(name)” to use, hear and unlock this Mac",
+      comment:
+        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound and Unlock, not by a click"
     )
   }
 

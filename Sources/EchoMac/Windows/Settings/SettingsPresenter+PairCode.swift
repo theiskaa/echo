@@ -56,9 +56,9 @@ extension SettingsPresenter {
         message: PairCodeWords.scanned(name, device: scan.device),
         countdown: countdown.text,
         urgent: countdown.urgent,
-        unlock: choice.offersUnlock ? ApprovalWords.unlock : nil,
-        unlockDetail: ApprovalWords.unlockDetail,
-        unlocks: choice.unlock,
+        hear: ApprovalPresenter.hear(choice),
+        unlock: choice.offersUnlock ? ApprovalPresenter.unlock(choice) : nil,
+        choicesNote: PairCodeWords.changeLater,
         deny: ApprovalWords.deny,
         allow: ApprovalWords.allow
       )

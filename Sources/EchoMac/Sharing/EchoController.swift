@@ -213,13 +213,22 @@ final class EchoController {
       prompt.control = on
     case .remember(let on):
       prompt.remember = on
+    case .promptHear(let on):
+      prompt.hear = on
     case .promptUnlock(let on):
       prompt.unlock = on
     case .allow(let id):
       guard !isClosed else { return }
       let prompt = prompt
       tell {
-        await $0.decide(true, id: id, control: prompt.control, remember: prompt.remember, unlock: prompt.unlocks)
+        await $0.decide(
+          true,
+          id: id,
+          control: prompt.control,
+          remember: prompt.remember,
+          hear: prompt.hears,
+          unlock: prompt.unlocks
+        )
       }
     case .decline(let id):
       tell { await $0.decide(false, id: id, control: false, remember: false) }

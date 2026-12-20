@@ -219,6 +219,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
       pairCode?.close()
     case .allowScan:
       pairCode?.allow()
+    case .hearScan(let on):
+      pairCode?.letHear(on)
     case .unlockScan(let on):
       pairCode?.letUnlock(on)
     case .denyScan:
