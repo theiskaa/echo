@@ -9,6 +9,6 @@ enum KeyRowPressChange: Equatable {
   case moved(CGPoint, CGSize)
   /// It lifted.
   case lifted
-  /// The system took it, as for the swipe home.
+  /// The system took the finger, as for the swipe home, or the key stopped taking touches.
   case taken
 }

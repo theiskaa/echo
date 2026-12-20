@@ -50,13 +50,26 @@ struct KeyRowPressFeedTests {
     #expect(told.right == [.landed(CGPoint(x: 50, y: 10)), .lifted])
   }
 
-  @Test("a key that goes lets go of its finger, and is no longer taken")
-  func keyGoes() {
+  @Test("a second finger on a key already held is left out, so its lift never lets the key up early")
+  func secondFingerOnAHeldKey() {
     feed.land(1, at: CGPoint(x: 10, y: 10))
-    feed.hide(left)
-    feed.lift(1)
-    #expect(!feed.takes(CGPoint(x: 10, y: 10)))
+    feed.land(2, at: CGPoint(x: 20, y: 10))
+    feed.lift(2)
     #expect(told.left == [.landed(CGPoint(x: 10, y: 10))])
+    feed.lift(1)
+    #expect(told.left == [.landed(CGPoint(x: 10, y: 10)), .lifted])
+  }
+
+  @Test("a hidden key's press is taken, and stays taken if the key shows again before the finger lifts")
+  func keyGoes() {
+    let point = CGPoint(x: 10, y: 10)
+    feed.land(1, at: point)
+    feed.hide(left)
+    #expect(told.left == [.landed(point), .taken])
+    #expect(!feed.takes(point))
+    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44)) { [told] in told.left.append($0) }
+    feed.lift(1)
+    #expect(told.left == [.landed(point), .taken])
   }
 }
 
