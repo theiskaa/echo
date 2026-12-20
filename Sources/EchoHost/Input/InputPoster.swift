@@ -6,7 +6,9 @@ import EchoWire
 import Synchronization
 
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
-/// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
+/// the screen is locked but a password for this account's own lock screen, from a viewer the person here let unlock it
+/// (``unlocks(_:)``), typed there through the HID event tap. The session decides whether this viewer may control the
+/// Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
 /// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Text the
 /// viewer pasted goes on the clipboard with its ⌘V, and files or a picture it pasted go on the clipboard and are pasted
@@ -38,6 +40,11 @@ actor InputPoster {
   private let orders: AsyncStream<Order>.Continuation
   private let waiting = Mutex(WaitingRepeats())
   private let send: @Sendable (CGEvent) -> Void
+  private let sendAtLockScreen: @Sendable (CGEvent) -> Void
+  private let atLockScreen: @Sendable () -> Bool
+  // Whether this viewer may unlock this Mac now: set at once, ahead of anything queued, so a password still in the
+  // queue as it closes is never typed.
+  private let door = Mutex(false)
   private let elapsed: @Sendable () -> Duration
   private let bounds: @Sendable (UInt32) -> CGRect
   private let dragCount: @Sendable () async -> Int
@@ -80,6 +87,9 @@ actor InputPoster {
   ///   - button: Whether the primary button is down now: in the session, as everything posted there left it, and on
   ///     this Mac's own mouse.
   ///   - send: Posts one event: to the session event tap.
+  ///   - sendAtLockScreen: Posts one event of a password at the lock screen: to the HID event tap, as the lock screen
+  ///     takes nothing posted to the session's, measured on macOS 27.0.1.
+  ///   - atLockScreen: Whether this account's own lock screen is in front, read now.
   init?(
     clipboard: Clipboard,
     opening: SystemOpening,
@@ -91,7 +101,9 @@ actor InputPoster {
     dragCount: @escaping @Sendable () async -> Int = { 0 },
     exited: @escaping @Sendable (HeldPress?) -> Void = { _ in },
     button: @escaping @Sendable () -> (session: Bool, hardware: Bool) = { (true, false) },
-    send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
+    send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) },
+    sendAtLockScreen: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
+    atLockScreen: @escaping @Sendable () -> Bool = { ScreenLock.reading(LockWatch.now) == .locked }
   ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
     guard let source = CGEventSource(stateID: .privateState) else {
@@ -109,6 +121,8 @@ actor InputPoster {
     self.exited = exited
     self.button = button
     self.send = send
+    self.sendAtLockScreen = sendAtLockScreen
+    self.atLockScreen = atLockScreen
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
 
@@ -175,6 +189,12 @@ actor InputPoster {
       waiting.lock(locked)
       _ = orders.yield(.lock(locked))
     }
+  }
+
+  /// Whether the session lets this viewer unlock this Mac now: the person here allowed it, it may control this Mac, and
+  /// this account's own lock screen is in front. Takes effect at once, ahead of anything queued.
+  nonisolated func unlocks(_ open: Bool) {
+    door.withLock { $0 = open }
   }
 
   /// Whether the screen is locked, and how many times it has locked, as this poster was told: at once, ahead of
@@ -271,6 +291,12 @@ actor InputPoster {
       if press {
         presses += 1
         pressing.withLock { $0 = nil }
+      }
+      if case .unlock(let password) = message {
+        if let ticket {
+          typeAtLockScreen(password.typed.text, ticket: ticket)
+        }
+        return
       }
       guard !locked else {
         return
@@ -468,6 +494,60 @@ actor InputPoster {
     return true
   }
 
+  // Types a password at this account's own lock screen, then Return, in this one turn: each press only while the door
+  // stands, the session that sent it still takes input, and the lock screen is still in front as read just before it,
+  // so none of it reaches a Mac unlocked meanwhile, by the person here or by the characters before it, nor goes on
+  // once the viewer left. Each character's events are made only as it comes, so a password refused costs nothing.
+  // What a character pressed always comes up, and only that, so no ⇧ stays down. A try cut off takes back what it
+  // typed, while the lock screen is still in front, so the next is not typed after it.
+  private func typeAtLockScreen(_ password: String, ticket: WaitingRepeats.Ticket) {
+    let mayGo = { [self] in
+      let open = door.withLock { $0 }
+      let stale = waiting.withLock { $0.isStale(ticket) }
+      return open && !stale && atLockScreen()
+    }
+    var typed = 0
+    for character in password {
+      guard mayGo(), press(InputEvents.atLockScreen(character, table: table, source: source), while: mayGo) else {
+        takeBack(typed)
+        return
+      }
+      typed += 1
+    }
+    if !press(InputEvents.stroke(kVK_Return, source: source), while: mayGo) {
+      takeBack(typed)
+    }
+  }
+
+  // Presses each of a stroke's keys while `mayGo` holds just before it, then lets go of what it pressed, its releases
+  // being its presses' in reverse. Whether every key went; a stroke that couldn't be made went nowhere.
+  private func press(_ stroke: (presses: [CGEvent], releases: [CGEvent]), while mayGo: () -> Bool) -> Bool {
+    guard !stroke.presses.isEmpty else {
+      return false
+    }
+    for (index, press) in stroke.presses.enumerated() {
+      guard mayGo() else {
+        for release in stroke.releases.suffix(index) {
+          sendAtLockScreen(release)
+        }
+        return false
+      }
+      sendAtLockScreen(press)
+    }
+    stroke.releases.forEach(sendAtLockScreen)
+    return true
+  }
+
+  // Deletes the characters a try cut off had typed, one by one while the lock screen is still in front.
+  private func takeBack(_ typed: Int) {
+    let delete = InputEvents.stroke(kVK_Delete, source: source)
+    for _ in 0..<typed {
+      guard press(delete, while: atLockScreen) else {
+        return
+      }
+    }
+  }
+
   // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.
   private func pointerOntoShown() {
     let shown = bounds(display)
@@ -583,7 +663,7 @@ actor InputPoster {
     case .letGo:
       release()
       return
-    case .frameAck, .clipboard, .paste, .draggedOut, .systemAction:
+    case .frameAck, .clipboard, .paste, .draggedOut, .systemAction, .unlock:
       return
     }
     if let event {

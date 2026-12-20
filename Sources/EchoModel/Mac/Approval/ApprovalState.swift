@@ -17,6 +17,12 @@ public struct ApprovalState: Equatable, Sendable {
   public var remember: String
   /// Whether "Remember this Mac" is on.
   public var remembers: Bool
+  /// "Let it unlock this Mac", offered only while it would be remembered and may control this Mac; nil otherwise.
+  public var unlock: String?
+  /// What unlocking means: it types this Mac's password at its lock screen, and Echo never keeps it.
+  public var unlockDetail: String
+  /// Whether "Let it unlock this Mac" is on.
+  public var unlocks: Bool
   /// "Don't Allow".
   public var deny: String
   /// "Allow".
@@ -39,6 +45,9 @@ public struct ApprovalState: Equatable, Sendable {
     controls: Bool,
     remember: String,
     remembers: Bool,
+    unlock: String? = nil,
+    unlockDetail: String = "",
+    unlocks: Bool = false,
     deny: String,
     allow: String,
     countdown: String,
@@ -53,6 +62,9 @@ public struct ApprovalState: Equatable, Sendable {
     self.controls = controls
     self.remember = remember
     self.remembers = remembers
+    self.unlock = unlock
+    self.unlockDetail = unlockDetail
+    self.unlocks = unlocks
     self.deny = deny
     self.allow = allow
     self.countdown = countdown

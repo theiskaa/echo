@@ -102,6 +102,10 @@ final class EchoController {
   @ObservationIgnored private(set) var hearAnswers: [KeyHash: Int] = [:]
   // The answers on sound being saved, one after another in the order given.
   @ObservationIgnored var hearSaves: Task<Void, Never>?
+  @ObservationIgnored var unlockSaves: Task<Void, Never>?
+  /// How many times the person answered, or forgot, each paired device's leave to unlock this Mac, so an answer
+  /// waiting on macOS's confirmation goes nowhere once a later one came.
+  @ObservationIgnored private(set) var unlockAnswers: [KeyHash: Int] = [:]
 
   /// Creates the model, and starts sharing when the person left it on.
   ///
@@ -209,10 +213,14 @@ final class EchoController {
       prompt.control = on
     case .remember(let on):
       prompt.remember = on
+    case .promptUnlock(let on):
+      prompt.unlock = on
     case .allow(let id):
       guard !isClosed else { return }
       let prompt = prompt
-      tell { await $0.decide(true, id: id, control: prompt.control, remember: prompt.remember) }
+      tell {
+        await $0.decide(true, id: id, control: prompt.control, remember: prompt.remember, unlock: prompt.unlocks)
+      }
     case .decline(let id):
       tell { await $0.decide(false, id: id, control: false, remember: false) }
     case .endSession:
@@ -229,10 +237,15 @@ final class EchoController {
       failure = nil
       hearAnswers[key, default: 0] += 1
       letHear(key, allows)
+    case .letUnlock(let key, let allows):
+      failure = nil
+      unlockAnswers[key, default: 0] += 1
+      letUnlock(key, allows)
     case .forget(let id):
       failure = nil
       if let mac = macs.mac(row: id) {
         hearAnswers[mac.key, default: 0] += 1
+        unlockAnswers[mac.key, default: 0] += 1
       }
       forget(id)
     case .forgetOpened(let id):

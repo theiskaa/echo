@@ -45,7 +45,7 @@ struct HomeList<Live: View>: View {
       ScrollView {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           if beside(in: room.size) {
-            HStack(alignment: .top, spacing: HomeLayout.besideGap(clear: reserved(in: room, divisionsOnly: true))) {
+            HStack(alignment: .top, spacing: HomeLayout.besideGap(clear: room.reserved(divisionsOnly: true))) {
               card
                 .frame(maxWidth: .infinity)
               VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
@@ -104,7 +104,7 @@ struct HomeList<Live: View>: View {
             } action: { height in
               addHeight = height
             }
-            .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: reserved(in: room)))
+            .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: room.reserved()))
             .padding(.bottom, HomeLayout.addLift)
         }
       }
@@ -202,28 +202,6 @@ struct HomeList<Live: View>: View {
       } action: { leading in
         lockupLeading = leading
       }
-  }
-
-  // The places the display reserves in the list's room, each with its margins, as the fold of a device partly open
-  // or a camera over the screen: only those in force now, and only the folds where `divisionsOnly` says so.
-  private func reserved(in room: GeometryProxy, divisionsOnly: Bool = false) -> [CGRect] {
-    guard #available(iOS 27.1, macOS 27.1, *) else {
-      return []
-    }
-    let kinds: [ReservedRegion.Kind] = divisionsOnly ? [.division] : [.division, .occlusion]
-    return kinds.flatMap { kind in
-      room.reservedRegions(kind: kind)
-        .filter(\.isActive)
-        .map { region in
-          let margins = region.margins
-          return CGRect(
-            x: region.frame.minX - margins.leading,
-            y: region.frame.minY - margins.top,
-            width: region.frame.width + margins.leading + margins.trailing,
-            height: region.frame.height + margins.top + margins.bottom
-          )
-        }
-    }
   }
 
   // How tall the home with no Mac stands, so its way to the page for adding a Mac sits over the floating button.

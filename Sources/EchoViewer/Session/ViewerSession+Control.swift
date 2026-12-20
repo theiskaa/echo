@@ -107,6 +107,10 @@ extension ViewerSession {
       throw .closed
     case .notice(let notice):
       watching?.note(notice)
+    case .mayUnlock(let may):
+      watching?.mayUnlock = may.allowed
+    case .lid(let lid):
+      watching?.lidClosed = lid.closed
     case .streamStarted(let started):
       #if DEBUG
         measure.started(started, at: HostTime.now())

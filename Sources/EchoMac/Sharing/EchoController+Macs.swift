@@ -59,6 +59,40 @@ extension EchoController {
     }
   }
 
+  /// Keeps the person's choice of whether a paired device may unlock this Mac from its lock screen, telling its
+  /// session if it is connected.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  func letUnlock(_ key: KeyHash, _ allows: Bool) {
+    guard let thisMac else {
+      return
+    }
+    // Unstructured: a no closes the lock screen to that Mac now, not after the saves queued before it, which may be
+    // for another Mac and wait on storage; its save waits for it, so the service always hears the no first.
+    let closing = allows ? nil : service.map { service in Task { await service.closeUnlock(key) } }
+    let before = unlockSaves
+    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the choices
+    // made before it, so a later choice is always the one kept. The service is the one sharing as its turn comes, so
+    // one that took over meanwhile is the one told.
+    unlockSaves = Task {
+      await closing?.value
+      await before?.value
+      let service = service
+      do throws(LinkError) {
+        if let service {
+          try await service.letUnlock(key, allows)
+        } else {
+          try await thisMac.store.letUnlock(key, allows)
+        }
+      } catch {
+        linkFailed(error)
+      }
+      await refreshMacs()
+    }
+  }
+
   /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one is under way,
   /// is left first, so a reconnect never brings back the Mac just forgotten.
   ///
@@ -146,6 +180,9 @@ extension EchoController {
     let paired = known ?? []
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
+    }
+    if let visit = viewer?.visit {
+      search.reached(by: visit)
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.

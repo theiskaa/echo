@@ -186,6 +186,38 @@ extension HostServiceTests {
   }
 
   @Test(
+    "a device allowed to unlock as it is paired is remembered so, and one allowed only to watch is not",
+    .timeLimit(.minutes(1))
+  )
+  func unlockChosenAtPairing() async throws {
+    let (service, store, _, states) = try make()
+    let watcherKey = KeyHash.sample("watcher")
+    for (key, control) in [(viewerKey, true), (watcherKey, false)] {
+      let (viewer, host, close) = Link.memoryPair(viewer: key, host: hostKey)
+      async let served: Void = service.serve(host)
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      await service.decide(true, id: try await waitForRequest(states), control: control, remember: true, unlock: true)
+      #expect(await entered == "work")
+      close()
+      await served
+    }
+    #expect(await store.confirmed(viewerKey)?.mayUnlock == true)
+    #expect(await store.confirmed(watcherKey)?.mayUnlock == false)
+  }
+
+  @Test("a device the person turned Unlock off for may not unlock this Mac until that is saved, whatever was saved")
+  func unlockClosedUntilSaved() async throws {
+    let (service, _, _, _) = try make()
+    var saved = PairedMac(name: "iPhone", address: nil, key: viewerKey, mayConnectHere: true)
+    saved.mayUnlock = true
+    #expect(await service.mayUnlock(viewerKey, saved: saved))
+    await service.closeUnlock(viewerKey)
+    #expect(await !service.mayUnlock(viewerKey, saved: saved))
+    try await service.letUnlock(viewerKey, false)
+    #expect(await service.mayUnlock(viewerKey, saved: saved))
+  }
+
+  @Test(
     "Macs the list doesn't allow read the saved list only as one of them is asked about, one at a time",
     .timeLimit(.minutes(1))
   )

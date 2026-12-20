@@ -117,6 +117,18 @@ package final class MacSearch {
     directory.paired = macs
   }
 
+  /// The paired Mac a visit got into answers as sharing where its row shows it, whatever a look before said: one that
+  /// gave no answer as it dozed reads "Can't reach" no more once the visit ends, though its session ended before the
+  /// paired Macs were read. Its row stays where it was.
+  ///
+  /// - Parameter visit: The visit.
+  package func reached(by visit: Visit) {
+    guard let key = visit.state.gotInto else {
+      return
+    }
+    directory.reached(key)
+  }
+
   // One look. Whether a tunnel is up is asked first, and nothing else starts before it answers; without one, no
   // address in Tailscale's ranges is asked. The paired Macs are asked at once, where each was opened, while Tailscale
   // is asked for the tailnet's Macs and the local network is browsed; the Macs on each list are asked as it comes,
@@ -139,6 +151,7 @@ package final class MacSearch {
       Log.finding.notice("Tailnet: skipped, no tunnel")
       directory.onTailnet = []
     }
+    directory.lookBegins()
     let nearby = nearby
     let tailnet = tailnet
     var progress = LookProgress()

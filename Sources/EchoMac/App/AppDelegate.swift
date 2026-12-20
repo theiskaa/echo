@@ -156,7 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.handler = handler
     let settings = SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
     self.settings = settings
-    let setup = SetupController(handler: handler) { [weak self] in
+    let setup = SetupController(handler: handler) {
+      settings.showPairCode()
+    } finished: { [weak self] in
       self?.presentMain()
     }
     self.setup = setup

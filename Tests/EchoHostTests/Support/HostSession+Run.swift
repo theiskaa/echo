@@ -18,6 +18,7 @@ extension HostSession {
     posting: Posting,
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
+    unlockGrant: UnlockGrant = UnlockGrant(false),
     mayControl: Bool,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     ended: AsyncStream<Closing>,
@@ -52,7 +53,8 @@ extension HostSession {
         sent: sent,
         routes: nil,
         tailnetMacs: nil,
-        soundGrant: soundGrant
+        soundGrant: soundGrant,
+        unlockGrant: unlockGrant
       ),
       files: Files(
         landing: landing,

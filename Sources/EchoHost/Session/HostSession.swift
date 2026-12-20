@@ -55,6 +55,7 @@ struct HostSession: Sendable {
   /// - Throws: As ``run()`` does.
   func run(_ wires: Wires) async throws(LinkError) {
     ties.soundGrant.tell(wires.soundGuard)
+    followUnlockGrant(wires)
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: files.drops,
@@ -180,6 +181,7 @@ struct HostSession: Sendable {
     }
     group.addTask { try await forward(wires) }
     group.addTask { await locks(wires) }
+    group.addTask { await followLid(wires) }
     group.addTask { try await sayLocks(wires) }
   }
 
@@ -196,6 +198,7 @@ struct HostSession: Sendable {
           return
         }
         wires.gate.open()
+        changeDoor(wires) { $0.taking = true }
         wires.follow.yield(.gate)
       }
     }

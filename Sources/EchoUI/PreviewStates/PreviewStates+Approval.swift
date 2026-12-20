@@ -7,12 +7,23 @@
       code: "471 905",
       control: "Let it control this Mac",
       controls: true,
-      remember: "Remember this Mac",
+      remember: "Remember Maya's iMac",
       remembers: true,
+      unlock: "Let it unlock this Mac",
+      unlockDetail: "It can type this Mac's password at the lock screen. Echo never keeps it.",
+      unlocks: false,
       deny: "Don't Allow",
       allow: "Allow",
       countdown: "Closes in 0:52 if you don't answer."
     )
+
+    /// The prompt for a Mac that will only watch: no Unlock to offer.
+    static var approvalOnlyWatch: ApprovalState {
+      var state = approval
+      state.controls = false
+      state.unlock = nil
+      return state
+    }
 
     /// The prompt in its last ten seconds.
     static var approvalUrgent: ApprovalState {

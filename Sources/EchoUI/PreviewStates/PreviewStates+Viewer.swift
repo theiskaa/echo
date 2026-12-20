@@ -53,6 +53,44 @@
       ]
     }
 
+    static let unlockReady = UnlockEntry(
+      placeholder: "Password",
+      button: "Unlock",
+      footnote: "Echo types it on Studio once and never saves it."
+    )
+    static let unlockSending = UnlockEntry(
+      placeholder: "Unlocking Studio…",
+      button: "Unlock",
+      footnote: "Echo types it on Studio once and never saves it.",
+      isSending: true
+    )
+    static let unlockStill = UnlockEntry(
+      placeholder: "Password",
+      button: "Unlock",
+      footnote: "Echo types it on Studio once and never saves it.",
+      note: "Still locked. Check the password and try again."
+    )
+
+    static let lockedUnlock = ViewerMessage(
+      device: "macstudio",
+      badge: ViewerBadge(symbol: "lock.fill", tone: .waiting),
+      title: "Studio is locked",
+      body: "Type Studio's password to unlock it.",
+      unlock: unlockReady
+    )
+
+    static var lockedUnlockSending: ViewerMessage {
+      var message = lockedUnlock
+      message.unlock = unlockSending
+      return message
+    }
+
+    static var lockedUnlockStill: ViewerMessage {
+      var message = lockedUnlock
+      message.unlock = unlockStill
+      return message
+    }
+
     static let ended = ViewerMessage(
       device: "macstudio",
       badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
@@ -223,6 +261,8 @@
       badge: ViewerBadge(symbol: "lock.fill", tone: .waiting),
       title: "Studio is locked",
       body: "Echo can't unlock Studio from here. Once someone unlocks it at Studio, the picture comes back by itself.",
+      help: "On Studio:",
+      helpPath: "Echo Settings › Macs › MacBook Air › Unlock",
       waiting: "Waiting for Studio to unlock…"
     )
 

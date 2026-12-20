@@ -88,16 +88,16 @@ struct VisitTests {
     let opening: [RecordedFront.Call] = [.present, .renderer, .begin, .cover(false), .draw(connecting)]
     let shown =
       opening + [
-        .newSession, .display(builtIn.id), .draw(shows(builtIn)),
+        .changed, .newSession, .display(builtIn.id), .draw(shows(builtIn)),
         .scale(.actual), .draw(shows(builtIn, at: .actual)), .display(studioDisplay.id), .scale(.actual),
         .scale(.fit), .draw(shows(builtIn)),
         .display(studioDisplay.id), .draw(shows(studioDisplay)),
         .cover(true), .cover(false), .draw(shows(studioDisplay, stats: true)),
         .dragOut,
-        .draw(reconnecting), .newSession, .display(studioDisplay.id),
+        .draw(reconnecting), .changed, .newSession, .display(studioDisplay.id),
         .endDrag, .end, .changed,
       ]
-    #expect(front.calls == shown + opening + [.endDrag, .end, .changed])
+    #expect(front.calls == shown + opening + [.changed, .endDrag, .end, .changed])
   }
 
   @Test("another display asks the surface for 100% again only while the front end's own zoom isn't between the stops")
@@ -619,8 +619,8 @@ struct VisitTests {
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
     try await macAgain.letIn()
     try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
-    await eventually { front.calls.count == paused + 4 }
-    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .newSession, .display(builtIn.id)])
+    await eventually { front.calls.count == paused + 5 }
+    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .changed, .newSession, .display(builtIn.id)])
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
   }
 

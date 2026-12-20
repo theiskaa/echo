@@ -140,6 +140,64 @@ struct PairedMacsTests {
     #expect(macs.macs.first?.mayHear == nil)
   }
 
+  @Test("a Mac saved before unlocking may not unlock this one, whatever else it may do")
+  func unlockOffWhenMissing() throws {
+    var saved = PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true)
+    saved.mayUnlock = true
+    let encoder = JSONEncoder()
+    let encoded = try encoder.encode(saved)
+    var fields = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    fields["mayUnlock"] = nil
+    let older = try JSONSerialization.data(withJSONObject: fields)
+    let decoder = JSONDecoder()
+    let read = try decoder.decode(PairedMac.self, from: older)
+    #expect(read.mayControl)
+    #expect(!read.mayUnlock)
+  }
+
+  @Test("only a Mac that may control this one may unlock it, and Forget or a pairing again without control ends it")
+  func unlockFollowsControl() {
+    var macs = PairedMacs([
+      PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true),
+      PairedMac(name: "home", address: nil, key: KeyHash.sample("home"), mayConnectHere: true, mayControl: false),
+    ])
+    macs.letUnlock(work.key, true)
+    macs.letUnlock(KeyHash.sample("home"), true)
+    #expect(macs.mac(with: work.key)?.mayUnlock == true)
+    #expect(macs.mac(with: KeyHash.sample("home"))?.mayUnlock == false)
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true, mayControl: false))
+    #expect(macs.mac(with: work.key)?.mayUnlock == false)
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true))
+    macs.letUnlock(work.key, true)
+    macs.stopAllowing(work.key)
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true))
+    #expect(macs.mac(with: work.key)?.mayUnlock == false)
+  }
+
+  @Test("an approval here gives Unlock as just chosen, and a Mac that only connected there keeps what it had here")
+  func unlockAsApproved() {
+    var macs = PairedMacs([PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true)])
+    macs.letUnlock(work.key, true)
+    macs.remember(PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false))
+    #expect(macs.mac(with: work.key)?.mayUnlock == true)
+    macs.remember(PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true))
+    #expect(macs.mac(with: work.key)?.mayUnlock == false)
+  }
+
+  @Test("a device first remembered with unlock but only to watch may not unlock this Mac")
+  func newWatcherNeverUnlocks() {
+    var watcher = PairedMac(name: "home", address: nil, key: KeyHash.sample("home"), mayConnectHere: true)
+    watcher.mayControl = false
+    watcher.mayUnlock = true
+    var opened = PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false)
+    opened.mayUnlock = true
+    var macs = PairedMacs()
+    macs.remember(watcher)
+    macs.remember(opened)
+    #expect(macs.mac(with: KeyHash.sample("home"))?.mayUnlock == false)
+    #expect(macs.mac(with: work.key)?.mayUnlock == false)
+  }
+
   @Test("a Mac remembered again keeps the routes it said, and the routes it says next take their place")
   func routes() throws {
     let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))

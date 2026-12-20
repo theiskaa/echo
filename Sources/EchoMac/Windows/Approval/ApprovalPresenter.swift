@@ -34,6 +34,9 @@ enum ApprovalPresenter {
       controls: choice.control,
       remember: ApprovalWords.remember(Self.shown(request.name), device: request.device),
       remembers: choice.remember,
+      unlock: choice.offersUnlock ? ApprovalWords.unlock : nil,
+      unlockDetail: ApprovalWords.unlockDetail,
+      unlocks: choice.unlock,
       deny: ApprovalWords.deny,
       allow: ApprovalWords.allow,
       countdown: countdown.text,
@@ -68,12 +71,16 @@ enum ApprovalPresenter {
     return state
   }
 
-  /// What macOS's confirmation says Echo is trying to do.
+  /// What macOS's confirmation says Echo is trying to do, naming Unlock where it was chosen, so the owner confirms that
+  /// too.
   ///
-  /// - Parameter request: The Mac asking.
+  /// - Parameters:
+  ///   - request: The Mac asking.
+  ///   - unlocks: Whether it will be let unlock this Mac.
   /// - Returns: The end of the sentence "Echo is trying to …".
-  static func confirmation(_ request: PairingRequest) -> String {
-    ApprovalWords.confirm(Self.shown(request.name))
+  static func confirmation(_ request: PairingRequest, unlocks: Bool = false) -> String {
+    let name = Self.shown(request.name)
+    return unlocks ? ApprovalWords.confirmWithUnlock(name) : ApprovalWords.confirm(name)
   }
 
   /// A prompt with nothing in it, before the first request.

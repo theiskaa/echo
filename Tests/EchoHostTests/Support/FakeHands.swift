@@ -76,10 +76,14 @@ final class FakeHands: Sendable {
   private let refusals: AsyncStream<SystemAction>
   private let exited: AsyncStream<HeldPress?>.Continuation
   private let exits: AsyncStream<HeldPress?>
+  private let lidChanged: AsyncStream<Bool>.Continuation
+  private let lids: AsyncStream<Bool>
   /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
   let lockState = Mutex((locked: false, locks: 0))
   /// Runs once, just after the next message is posted, as a lock or an unlock that comes right behind it.
   let afterPost = Mutex<(@Sendable () -> Void)?>(nil)
+  /// Each time the session told posting whether the viewer's password reaches the lock screen, in turn.
+  let unlocking = Mutex<[Bool]>([])
   /// How many times letting go began.
   let finishing = Mutex(0)
   /// How many times the posting stopped watching for good, after its session.
@@ -108,6 +112,9 @@ final class FakeHands: Sendable {
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
+    (lids, lidChanged) = AsyncStream.makeStream()
+    // Open, as a Mac's lid watch tells at once.
+    lidChanged.yield(false)
   }
 
   /// How many pastes wait, held, for ``letPastes()``.
@@ -316,6 +323,8 @@ final class FakeHands: Sendable {
       exits: exits,
       lockState: { self.lockState.withLock { $0 } },
       lockNotice: { self.told.withLock { $0 } },
+      unlocks: { allowed in self.unlocking.withLock { $0.append(allowed) } },
+      lids: lids,
       cut: {
         let finishing = self.finishing.withLock { $0 }
         self.cuts.withLock { cuts in
@@ -427,13 +436,18 @@ final class FakeHands: Sendable {
     }
   }
 
-  func lock(_ locked: Bool) {
+  /// The lid closes with nothing keeping the Mac awake, or no longer is.
+  func lid(_ closed: Bool) {
+    lidChanged.yield(closed)
+  }
+
+  func lock(_ locked: Bool, atLockScreen: Bool = false) {
     lockState.withLock { state in
       state.locks += locked && !state.locked ? 1 : 0
       state.locked = locked
     }
     told.withLock { told in
-      told = LockNotice(locked: locked, number: told.number + 1)
+      told = LockNotice(locked: locked, number: told.number + 1, atLockScreen: locked && atLockScreen)
       report.yield(told)
     }
   }

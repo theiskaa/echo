@@ -69,7 +69,7 @@ public struct SetupView: View {
         EdgeInsets(top: SettingsLayout.heroTop, leading: Spacing.xxxl, bottom: Spacing.xxl, trailing: Spacing.xxxl)
       )
       VStack(alignment: .leading, spacing: Spacing.xl) {
-        FormGroup(title: state.thisMacTitle) {
+        FormGroup(title: state.thisMacTitle, footnote: state.thisMacFootnote) {
           FormRow(symbol: state.shareSymbol, title: state.share.title, detail: state.share.detail) {
             Toggle(state.share.title, isOn: Binding(get: { state.share.isOn }, set: { send(.share($0)) }))
               .toggleStyle(.switch)
@@ -95,6 +95,14 @@ public struct SetupView: View {
         FormGroup(title: state.newMacsTitle) {
           FormRow(symbol: state.approveSymbol, title: state.approveTitle, detail: state.approveDetail) {
             EmptyView()
+          }
+          MenuRow(row: state.newMacs.menu) { send(.newMacsControl(state.newMacs.control(at: $0))) }
+          FormRow(symbol: state.unlockSymbol, title: state.unlockTitle, detail: state.unlockDetail) {
+            EmptyView()
+          }
+          FormRow(symbol: state.pairCode.symbol, title: state.pairCode.title, detail: state.pairCode.detail) {
+            Button(state.pairCode.show) { send(.showPairCode) }
+              .buttonStyle(.capsule)
           }
         }
       }

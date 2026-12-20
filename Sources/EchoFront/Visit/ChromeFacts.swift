@@ -25,6 +25,8 @@ package struct ChromeFacts {
   package var stillWaiting: Bool
   /// A note shown for a few seconds, if any.
   package var passingNote: String?
+  /// Where typing the other Mac's password at its lock screen stands.
+  package var unlockTry = UnlockTry.ready
   /// Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
   package var pairAgainFailed: String?
   /// Whether the other Mac has a route into the tailnet stored, so a dial that found nobody was also tried there.

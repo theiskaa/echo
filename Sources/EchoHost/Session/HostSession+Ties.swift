@@ -32,5 +32,8 @@ extension HostSession {
     /// Whether the person here lets this viewer hear the Mac, which the service withdraws the moment the session must
     /// stop, before it waits on anything.
     let soundGrant: SoundGrant
+    /// Whether the person here lets this viewer unlock this Mac from its lock screen, which the service withdraws the
+    /// moment the session must stop.
+    var unlockGrant = UnlockGrant(false)
   }
 }

@@ -100,7 +100,7 @@ struct ViewerPresenterTests {
     #expect(ChromeFacts.chrome(.connected(.sample())).hasPicture)
   }
 
-  @Test("until a reconnect draws, its paused picture shows under Reconnecting, unless its own can't come or is locked")
+  @Test("until a reconnect draws, its paused picture shows, unless its own can't come, is locked or its lid is shut")
   func shownWhileReconnecting() {
     let paused = Watching.sample()
     let fresh = Watching.sample(drawn: false)
@@ -115,6 +115,9 @@ struct ViewerPresenterTests {
     var locked = fresh
     locked.locked = true
     #expect(ViewerPresenter.shown(.connected(locked), paused: paused) == .connected(locked))
+    var shut = fresh
+    shut.lidClosed = true
+    #expect(ViewerPresenter.shown(.connected(shut), paused: paused) == .connected(shut))
   }
 
   @Test("the display menu shows only for a Mac with more than one display, with the shown one picked")

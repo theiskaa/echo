@@ -25,6 +25,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private(set) var pairCode: PairCodeController?
   // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
   private let hear: HearPress
+  // What Unlock on a remembered device does: on only by the person's own press, or with the owner's confirmation.
+  private let unlock: UnlockPress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
@@ -37,6 +39,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
     self.handler = handler
     hear = HearPress(echo: handler.echo)
+    unlock = UnlockPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
     drawn = state
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
@@ -216,10 +219,14 @@ final class SettingsController: NSObject, NSWindowDelegate {
       pairCode?.close()
     case .allowScan:
       pairCode?.allow()
+    case .unlockScan(let on):
+      pairCode?.letUnlock(on)
     case .denyScan:
       pairCode?.deny()
     case .letHear(let row, let allows):
       letHear(row, allows: allows)
+    case .letUnlock(let row, let allows):
+      letUnlock(row, allows: allows)
     case .share, .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
       .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder,
       .openLoginItems:
@@ -238,6 +245,19 @@ final class SettingsController: NSObject, NSWindowDelegate {
     let name = echo.looks.look(of: mac)
       .shownName(own: mac.name)
     hear.answer(mac.key, name: name, allows: allows, from: origin)
+  }
+
+  // Unlock on a remembered device: the press is read first, while AppKit is still handling the click or key that ran
+  // the switch, if one did.
+  private func letUnlock(_ row: String, allows: Bool) {
+    let origin = PressOrigin.now(in: window)
+    let echo = handler.echo
+    guard let mac = echo.macs.mac(row: row) else {
+      return
+    }
+    let name = echo.looks.look(of: mac)
+      .shownName(own: mac.name)
+    unlock.answer(mac.key, name: name, allows: allows, from: origin)
   }
 
   // Where the window buttons end (``NSWindow/buttonsEnd``), which the toggle and the title band's words keep clear of.
@@ -278,6 +298,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
     hear.stop()
+    unlock.stop()
     apply(session.keepEdit())
     following?.stop()
     following = nil
@@ -320,6 +341,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       macOS: handler.configuration.macOS,
       pairCode: pairCode,
       request: echo.host.request,
+      choice: echo.prompt,
       left: left
     )
     return SettingsPresenter.state(session: session, facts: facts)

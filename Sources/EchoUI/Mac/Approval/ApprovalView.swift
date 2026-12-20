@@ -58,6 +58,9 @@ public struct ApprovalView: View {
     VStack(alignment: .leading, spacing: Spacing.s) {
       Toggle(state.control, isOn: Binding(get: { state.controls }, set: { send(.letControl($0)) }))
       Toggle(state.remember, isOn: Binding(get: { state.remembers }, set: { send(.remember($0)) }))
+      if let unlock = state.unlock {
+        ExplainedToggle(title: unlock, detail: state.unlockDetail, isOn: state.unlocks) { send(.letUnlock($0)) }
+      }
     }
     #if os(macOS)
       .toggleStyle(.checkbox)
@@ -99,6 +102,11 @@ public struct ApprovalView: View {
 
   #Preview("A Mac asking") {
     ApprovalView(state: PreviewStates.approval) { _ in }
+      .padding()
+  }
+
+  #Preview("Only to watch, so no Unlock") {
+    ApprovalView(state: PreviewStates.approvalOnlyWatch) { _ in }
       .padding()
   }
 

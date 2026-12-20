@@ -26,6 +26,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case forgetOpened(String)
   /// Whether a remembered Mac may hear this one, by its row's id.
   case letHear(String, Bool)
+  /// Whether a remembered Mac may unlock this one from its lock screen, by its row's id.
+  case letUnlock(String, Bool)
   /// A switch on the Picture page turned on or off.
   case picture(PictureEvent)
   /// Turns checking for updates by itself on or off.
@@ -52,6 +54,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case closePairCode
   /// Allows the device that scanned the code.
   case allowScan
+  /// Whether the device that scanned the code may unlock this Mac from its lock screen, once allowed.
+  case unlockScan(Bool)
   /// Doesn't allow it.
   case denyScan
   /// Opens the editor of this Mac's name and icon.

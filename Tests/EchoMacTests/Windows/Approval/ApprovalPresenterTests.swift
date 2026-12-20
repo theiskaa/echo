@@ -12,6 +12,20 @@ import Testing
 struct ApprovalPresenterTests {
   private let english = Locale(identifier: "en_US")
 
+  @Test("the prompt offers Unlock, off until chosen, only to a device remembered that may control this Mac")
+  func unlockOffered() {
+    let request = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
+    let offered = ApprovalPresenter.prompt(request, choice: PromptChoice(), left: .seconds(52))
+    #expect(offered.unlock == ApprovalWords.unlock)
+    #expect(!offered.unlocks)
+    let watching = PromptChoice(control: false, remember: true, unlock: true)
+    #expect(ApprovalPresenter.prompt(request, choice: watching, left: .seconds(52)).unlock == nil)
+    #expect(!watching.unlocks)
+    let once = PromptChoice(control: true, remember: false, unlock: true)
+    #expect(ApprovalPresenter.prompt(request, choice: once, left: .seconds(52)).unlock == nil)
+    #expect(!once.unlocks)
+  }
+
   @Test("the prompt shows who asks, the code, the choices and the time left as minutes and seconds")
   func prompt() {
     let request = PairingRequest(name: "work", code: SampleCode.code, device: .mac)

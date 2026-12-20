@@ -99,6 +99,8 @@ struct FixtureBytesTests {
     "v5/control-keeps-sent-files-wanted.bin": "bcf3015d73e616a8e56cd2627133bbe43fce731bbfc159b309e5dd211b08ad5b",
     "v5/control-key-repeat-pace.bin": "a1916df5db36e18139b10eeea01c64cbb9e54b504dff10a3897dca9e0278513f",
     "v5/control-key-repeat-wanted.bin": "ab01575c0604c63ee77d31534a5bcfa20ce66c9df47d6054b822bfd86934f8ec",
+    "v5/control-may-unlock.bin": "6a264ffafdd8461e0c04bce9313178ee6a7f8edbb677b9964a0743bf9e81de3a",
+    "v5/control-lid.bin": "e562810911f8a7d0f7c8c6d2a8b73485c6437ae20ba90701f031597014abecc9",
     "v5/control-nothing-copied.bin": "c67ecc8d0d30a2841237d47c598717ee639d1d95e9bc7b5bf18fbeed58a31179",
     "v5/control-notice.bin": "0db051ef48e7c11d2d4effaaebabef660e69e2347c896850de3d3f5b266c0d21",
     "v5/control-pair-commit.bin": "976b8d3599d0fde73c3c5e6f76672c1c7c5905f14577d3d3fd90825a0b3eba7e",
@@ -150,6 +152,7 @@ struct FixtureBytesTests {
     "v5/input-scroll.bin": "bc87d3452a88c3a337e4ddae0509288a4cb7f5b9debf08475f59bd8fe893c0e6",
     "v5/input-system-action.bin": "2a3273eac8318756c3c7917c696f0719c5995e91a918f27c0d015a56b823e8a6",
     "v5/input-text.bin": "c716a734eeede11afb0e7bde9c893532c28acd0e0c6de7ce63b20b75d2cd3666",
+    "v5/input-unlock.bin": "5cb5bc4bd3f329fc5748af41678214a3ee2e27dc6bad49317fc28d0d21d2268e",
     "v5/video-frame.bin": "63a953e9686e4c84cfada3eb4b1dd5440c3776ba94eaf353b707842cd192967b",
   ]
 

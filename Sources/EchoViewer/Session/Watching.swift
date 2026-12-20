@@ -20,6 +20,12 @@ public struct Watching: Equatable, Sendable {
   public var stream: StreamStarted?
   /// Whether its screen is locked.
   public var locked = false
+  /// Whether the person there allowed this device to unlock it from its lock screen, as it said while locked; never
+  /// once it unlocked.
+  public var mayUnlock = false
+  /// Whether its lid is closed with nothing keeping it awake, so its screen is off and it sleeps and locks within
+  /// seconds of any wake, as it said; until it says it no longer is.
+  public var lidClosed = false
   /// Whether it lets this viewer control it.
   public var control = ControlLeave.allowed
   /// Why it can't show its picture, until a picture starts: Screen Recording off, or a failure.
@@ -84,8 +90,10 @@ public struct Watching: Equatable, Sendable {
     switch notice {
     case .locked:
       locked = true
+      mayUnlock = false
     case .unlocked:
       locked = false
+      mayUnlock = false
     case .screenRecordingOff, .pictureFailed:
       pictureProblem = notice
       retrying = false

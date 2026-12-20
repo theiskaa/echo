@@ -105,6 +105,23 @@ struct SetupPresenterTests {
     #expect(state(tailnet: tailnet).tailscale.detail == SetupWords.found(["work"]))
   }
 
+  @Test("Setup's choice for new devices is the one the prompt starts with")
+  func newDevices() {
+    var watching = preferences
+    watching.newMacsControl = false
+    let facts = SetupFacts(
+      sharing: true,
+      onTailnet: [],
+      onNetwork: [],
+      tailscaleInstalled: true,
+      preferences: watching,
+      permissions: [:],
+      macOS: macOS
+    )
+    #expect(state().newMacs.control)
+    #expect(!SetupPresenter.state(facts).newMacs.control)
+  }
+
   @Test("sharing that couldn't start is a warning row with Try Again, and the switch keeps what sharing means")
   func shareProblem() {
     #expect(state().shareProblem == nil)

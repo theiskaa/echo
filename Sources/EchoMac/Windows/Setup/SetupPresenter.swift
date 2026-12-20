@@ -35,6 +35,7 @@ enum SetupPresenter {
       shareProblem: SettingsPresenter.shareProblem(facts.problem),
       shareSymbol: "rectangle.on.rectangle",
       permissions: rows,
+      thisMacFootnote: SetupWords.thisMacFootnote,
       findingTitle: SetupWords.finding,
       tailscale: tailscale(installed: facts.tailscaleInstalled, online: online),
       network: FinderRowState(
@@ -49,6 +50,18 @@ enum SetupPresenter {
       approveTitle: SetupWords.approve,
       approveSymbol: "checkmark.shield",
       approveDetail: SetupWords.approveDetail,
+      newMacs: NewMacsRowState(
+        title: SetupWords.newMacsCan,
+        detail: SetupWords.newMacsCanDetail,
+        symbol: "hand.point.up.left",
+        watchAndControl: SettingsWords.watchAndControl,
+        onlyWatch: SettingsWords.onlyWatch,
+        control: facts.preferences.newMacsControl
+      ),
+      unlockTitle: SetupWords.unlock,
+      unlockSymbol: "lock.open",
+      unlockDetail: SetupWords.unlockDetail,
+      pairCode: SettingsPresenter.pairCodeRow,
       status: left.isEmpty ? SetupWords.ready : SetupWords.left(left),
       later: left.isEmpty ? nil : SetupWords.later,
       done: SetupWords.done

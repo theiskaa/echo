@@ -96,6 +96,8 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-keeps-sent-files") { ControlMessage.keepsSentFiles(KeepsSentFiles()) },
     Sample("control-keeps-sent-files-wanted") { ControlMessage.keepsSentFilesWanted(KeepsSentFilesWanted()) },
     Sample("control-nothing-copied") { ControlMessage.nothingCopied(NothingCopied(heard: 3)) },
+    Sample("control-may-unlock") { ControlMessage.mayUnlock(MayUnlock(allowed: true)) },
+    Sample("control-lid") { ControlMessage.lid(Lid(closed: true)) },
     Sample("control-sound-wanted") {
       ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
     },
@@ -159,6 +161,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("input-text") {
       InputMessage.text(try #require(TypedText("héllo 👋")))
         .stamped(7_000_000_005)
+    },
+    Sample("input-unlock") {
+      InputMessage.unlock(try #require(UnlockText("hunter2 1")))
+        .stamped(7_000_000_007)
     },
     Sample("input-system-action") {
       InputMessage.systemAction(SystemActionRequest(.missionControl))

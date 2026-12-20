@@ -211,7 +211,9 @@ struct MobileControllerTailnetTests {
     released.open()
     await eventually { asked.all.filter { $0 == "Work.local" }.count > 1 }
     await settle()
-    #expect(asked.all.filter { $0.hasPrefix("100.64.0.") }.count == 4)
+    // The paired Mac's own route, 100.64.0.1, may be asked once its session hands it over, whichever look that is.
+    let fromOldList = asked.all.filter { $0.hasPrefix("100.64.0.") && $0 != "100.64.0.1" }
+    #expect(fromOldList.sorted() == ["100.64.0.2", "100.64.0.3", "100.64.0.4", "100.64.0.5"])
   }
 
   @Test("forgetting a Mac takes the Macs only its list had off the list at once, with no look to wait for")

@@ -1086,6 +1086,9 @@ final class MobileController {
     if let looks = search.read(paired: paired, looks: preferences.macLooks) {
       preferences.macLooks = looks
     }
+    if let visit {
+      search.reached(by: visit)
+    }
     keepTailnets(of: paired)
   }
 

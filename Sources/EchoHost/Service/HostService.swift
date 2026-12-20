@@ -22,6 +22,8 @@ public actor HostService {
     let end: AsyncStream<Closing>.Continuation
     // Whether the viewer may hear this Mac, withdrawn the moment its session is to end.
     let soundGrant: SoundGrant
+    // Whether the viewer may unlock this Mac from its lock screen, withdrawn as the sound's is.
+    let unlockGrant: UnlockGrant
     // Finishes once the session has ended and its picture is stopped or kept.
     let done: AsyncStream<Void>
   }
@@ -39,6 +41,8 @@ public actor HostService {
   struct Choice {
     let control: Bool
     let remember: Bool
+    // Whether it may unlock this Mac from its lock screen, as the person here chose on the prompt.
+    let unlock: Bool
     // How many times the Mac's leave was taken back as it was asked about, so a Remember chosen then never puts back
     // what a Forget since took away.
     let revocations: Int
@@ -129,6 +133,8 @@ public actor HostService {
   var letIn = 0
   // Macs the person here stopped, and when.
   var stopped: [KeyHash: Duration] = [:]
+  // How many choices that a Mac may not unlock this one are being saved, by its key: until they are, it may not.
+  var unlockClosing: [KeyHash: Int] = [:]
   // The picture a session left running, a moment, for its viewer's next session.
   var warm = WarmCapture()
   // How long a new session of the same viewer waits for the one it replaces to leave its picture: that takes a turn
@@ -359,6 +365,7 @@ public actor HostService {
       ending[current.number] = elapsed()
     }
     current.soundGrant.withdraw()
+    current.unlockGrant.withdraw()
     current.end.yield(closing)
     current.end.finish()
     // Handing over, the same viewer's next session follows at once: this Mac's banner doesn't flicker for it.
@@ -394,6 +401,7 @@ public actor HostService {
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
     if current?.key == key {
       current?.soundGrant.withdraw()
+      current?.unlockGrant.withdraw()
     }
     revocations.revoke(key)
     try await store.stopAllowing(key)

@@ -99,7 +99,13 @@
             forgetQuestion: "Forget Office?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
             forgetEvent: .forget("Office"),
-            sound: RememberedMac.Sound(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
+            sound: RememberedMac.Switch(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office"),
+            unlock: RememberedMac.Switch(
+              title: "Unlock",
+              label: "Let Office unlock this Mac",
+              isOn: false,
+              row: "Office"
+            )
           ),
           RememberedMac(
             id: "allowed studio",
@@ -109,7 +115,7 @@
             forgetQuestion: "Forget Studio?",
             forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
             forgetEvent: .forget("studio"),
-            sound: RememberedMac.Sound(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio")
+            sound: RememberedMac.Switch(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio")
           ),
         ],
         empty: "None yet. A Mac you allow from the prompt is listed here.",

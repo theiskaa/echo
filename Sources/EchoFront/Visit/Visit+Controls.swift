@@ -96,6 +96,8 @@ extension Visit {
       }
     case .wantSound(let wanted):
       session?.wantSound(wanted)
+    case .unlock(let password):
+      unlock(password)
     }
   }
 
@@ -299,7 +301,8 @@ extension Visit {
     redraw()
   }
 
-  private func retryPicture() {
+  // Asks for the picture again, as Try Again under a stopped one does, or as the Mac's lid opens or it unlocks.
+  func retryPicture() {
     let serial = state.opened?.serial
     // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
     // so a quick answer can't land before it, and only while the visit and the session asked are still the ones on

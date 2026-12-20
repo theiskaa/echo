@@ -63,7 +63,7 @@ struct SettingsHandler {
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
     case .choose, .toggleSidebar, .search, .previous, .next, .editThisMac, .editor, .showPairCode, .closePairCode,
-      .allowScan, .denyScan, .letHear:
+      .allowScan, .unlockScan, .denyScan, .letHear, .letUnlock:
       // Settings' own, which its window answers and never hands on: its section, the previous and next one, its search,
       // its sidebar, the draft of this Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose
       // press it reads.

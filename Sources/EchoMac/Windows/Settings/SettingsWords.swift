@@ -128,7 +128,8 @@ enum SettingsWords {
   static let rememberedFootnote = String(
     localized: """
       These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
-      everything this Mac plays: other apps, alerts and calls too.
+      everything this Mac plays: other apps, alerts and calls too. With Unlock on, a device can type this Mac's \
+      password at its lock screen; Echo never keeps the password.
       """,
     comment: "Settings: under the remembered Macs; Sound is the switch on each that lets it hear this Mac"
   )
@@ -136,6 +137,18 @@ enum SettingsWords {
     localized: "Sound",
     comment: "Settings: the switch on a remembered Mac that lets it hear what this Mac plays"
   )
+
+  static let unlock = String(
+    localized: "Unlock",
+    comment: "Settings: the switch on a remembered device that lets it unlock this Mac from its lock screen"
+  )
+
+  static func letUnlock(_ name: String) -> String {
+    String(
+      localized: "Let \(name) unlock this Mac",
+      comment: "Settings: what VoiceOver calls the Unlock switch on a remembered device"
+    )
+  }
 
   static func letHear(_ name: String) -> String {
     String(

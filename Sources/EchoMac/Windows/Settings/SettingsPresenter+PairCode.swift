@@ -19,6 +19,7 @@ extension SettingsPresenter {
   ///   - session: What the sheet keeps while it is up; nil when it isn't.
   ///   - sharing: Whether this Mac is shared.
   ///   - request: The Mac asking now, if any.
+  ///   - choice: The choices it is answered with, of which the sheet asks only Unlock, where it is offered.
   ///   - left: The time left to answer it.
   ///   - locale: How that time is written.
   /// - Returns: What the sheet draws, or nil when it isn't up.
@@ -26,6 +27,7 @@ extension SettingsPresenter {
     _ session: PairCodeSession?,
     sharing: Bool,
     request: PairingRequest?,
+    choice: PromptChoice = PromptChoice(),
     left: Duration,
     locale: Locale = .current
   ) -> PairCodeState? {
@@ -54,6 +56,9 @@ extension SettingsPresenter {
         message: PairCodeWords.scanned(name, device: scan.device),
         countdown: countdown.text,
         urgent: countdown.urgent,
+        unlock: choice.offersUnlock ? ApprovalWords.unlock : nil,
+        unlockDetail: ApprovalWords.unlockDetail,
+        unlocks: choice.unlock,
         deny: ApprovalWords.deny,
         allow: ApprovalWords.allow
       )

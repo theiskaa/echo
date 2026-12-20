@@ -28,7 +28,7 @@ enum VisitWait: Equatable {
       self = .reconnecting
     case .connected(let watching):
       let drawing = watching.display != nil && watching.pictureShown && !watching.retrying
-      let problem = watching.locked || watching.pictureProblem != nil || watching.cantDecode
+      let problem = watching.locked || watching.pictureProblem != nil || watching.cantDecode || watching.lidClosed
       guard !drawing, !problem else {
         return nil
       }

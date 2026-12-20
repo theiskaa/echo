@@ -66,16 +66,45 @@ extension ViewerPresenter {
     state.shownDisplay = shown
   }
 
-  // Why the session's picture doesn't come, if something stops it. Only a locked Mac, or one without Screen Recording,
-  // waits on someone there; any other stop can be tried again from here.
+  // Why the session's picture doesn't come, if something stops it. Only a locked Mac, a closed one, or one without
+  // Screen Recording waits on someone there; any other stop can be tried again from here. A closed lid says so over
+  // the lock and the stop it brings: a password typed then unlocks the Mac only until it sleeps again, seconds later.
   private static func noPicture(_ watching: Watching, _ facts: ChromeFacts) -> Said? {
     let name = facts.name
+    if watching.lidClosed, watching.locked || watching.pictureProblem != nil || !watching.pictureShown {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: orange(ViewerFigure.lidClosed),
+        title: ViewerWords.lidClosed(name),
+        body: ViewerWords.lidClosedBody(name),
+        waiting: ViewerWords.waitingFor(name)
+      )
+      return Said(status: ViewerWords.lidClosedState, dot: .waiting, message: message)
+    }
+    if watching.locked, watching.mayUnlock {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: orange(ViewerFigure.locked),
+        title: ViewerWords.locked(name),
+        body: ViewerWords.typePassword(name),
+        unlock: UnlockEntry(
+          placeholder: facts.unlockTry == .sending ? ViewerWords.unlocking(name) : ViewerWords.password,
+          button: ViewerWords.unlock,
+          footnote: ViewerWords.sentOnce(name),
+          note: unlockNote(facts.unlockTry),
+          isSending: facts.unlockTry == .sending || watching.silent
+        )
+      )
+      return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
+    }
     if watching.locked {
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: orange(ViewerFigure.locked),
         title: ViewerWords.locked(name),
         body: ViewerWords.lockedBody(name),
+        help: watching.control == .allowed ? ViewerWords.onMac(name) : nil,
+        helpPath: watching.control == .allowed ? ViewerWords.unlockPath(facts.macs.thisDevice.inSentence) : nil,
         waiting: ViewerWords.waitingToUnlock(name)
       )
       return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
@@ -140,6 +169,15 @@ extension ViewerPresenter {
       state.savingCard = savingCard(saving, name: facts.name, here: facts.here)
       // Why the picture is slower gives way to a note already there.
       state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: facts.name, here: facts.here) }
+    }
+  }
+
+  // Under the password field: why the last try left the Mac locked, or couldn't go.
+  private static func unlockNote(_ unlockTry: UnlockTry) -> String? {
+    switch unlockTry {
+    case .stillLocked: ViewerWords.stillLocked
+    case .cantSend: ViewerWords.cantType
+    case .ready, .sending: nil
     }
   }
 }
