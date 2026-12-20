@@ -91,14 +91,30 @@
       place()
     }
 
-    // Fingers lifted; with none left the watch is over, and is made ready for the next.
-    private func lift(_ touches: Set<UITouch>, at time: TimeInterval, cancelled: Bool) {
+    /// Fingers whose touch ended without the watch hearing it, as when the stage left the window with fingers down,
+    /// count as lifted now, cancelled, so the count never stands with fingers that no touch will lift. Asked as a
+    /// finger lands, before the watch takes it.
+    ///
+    /// - Returns: How many there were.
+    @discardableResult
+    func dropLifted() -> Int {
+      let gone = fingers.filter { $0.phase == .ended || $0.phase == .cancelled }
+      guard !gone.isEmpty else {
+        return 0
+      }
+      lift(gone, at: ProcessInfo.processInfo.systemUptime, cancelled: true, over: false)
+      return gone.count
+    }
+
+    // Fingers lifted; with none left the watch is over, and is made ready for the next, unless the lift is found as
+    // another finger lands, which the watch is to take.
+    private func lift(_ touches: Set<UITouch>, at time: TimeInterval, cancelled: Bool, over: Bool = true) {
       for touch in touches where fingers.remove(touch) != nil {
         ended(ObjectIdentifier(touch), FingerSample(point: touch.location(in: view), time: .seconds(time)), cancelled)
         lifted(.seconds(time))
       }
       place()
-      if fingers.isEmpty {
+      if over, fingers.isEmpty {
         state = .failed
       }
     }

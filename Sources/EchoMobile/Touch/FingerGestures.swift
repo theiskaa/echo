@@ -92,6 +92,11 @@ nonisolated struct FingerGestures {
     pan.sampled(middle: middle, spread: spread, at: time, scrolls: scrolls)
   }
 
+  /// Whether the two fingers down were read as a pinch, or as a scroll; nil until their samples decide.
+  var twoPinch: Bool? {
+    pan.pinches
+  }
+
   /// How fast two fingers went as they lifted, from their own last samples and the time a finger last lifted, which
   /// their scroll's coast starts from.
   ///

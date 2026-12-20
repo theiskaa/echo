@@ -17,7 +17,7 @@ struct TwoFingerPanTests {
   // Two fingers that travelled together far enough to scroll, and began to move.
   private func travelled() -> TwoFingerPan {
     var pan = landed()
-    pan.sampled(middle: CGPoint(x: 0, y: -12), spread: 100, at: .milliseconds(16))
+    pan.sampled(middle: CGPoint(x: 0, y: -12), spread: 100, at: .milliseconds(66))
     pan.began(rightEdge: false)
     return pan
   }
@@ -26,9 +26,9 @@ struct TwoFingerPanTests {
   func scrolls() {
     var pan = landed()
     pan.began(rightEdge: false)
-    pan.sampled(middle: CGPoint(x: 0, y: -4), spread: 100, at: .milliseconds(8))
+    pan.sampled(middle: CGPoint(x: 0, y: -4), spread: 100, at: .milliseconds(58))
     #expect(pan.moved(by: CGPoint(x: 0, y: -4), acts: true).isEmpty)
-    pan.sampled(middle: CGPoint(x: 0, y: -12), spread: 100, at: .milliseconds(16))
+    pan.sampled(middle: CGPoint(x: 0, y: -12), spread: 100, at: .milliseconds(66))
     #expect(pan.moved(by: CGPoint(x: 0, y: -8), acts: true) == [.scroll(CGPoint(x: 0, y: -6), .began)])
     #expect(pan.moved(by: along, acts: true) == [.scroll(CGPoint(x: 0, y: -23), .changed)])
     let lifted = pan.lifted(cancelled: false, acts: true)
@@ -82,7 +82,7 @@ struct TwoFingerPanTests {
     #expect(pan.lifted(cancelled: false, acts: true).isEmpty)
     pan.paired()
     pan.sampled(middle: .zero, spread: 100, at: .seconds(1))
-    pan.sampled(middle: along, spread: 100, at: .seconds(1) + .milliseconds(16))
+    pan.sampled(middle: along, spread: 100, at: .seconds(1) + .milliseconds(66))
     pan.began(rightEdge: false)
     #expect(pan.moved(by: along, acts: true) == [.scroll(CGPoint(x: 0, y: -10), .began)])
   }
@@ -110,27 +110,37 @@ struct TwoFingerPanTests {
   @Test("fingers that lean to a pinch keep leaning as they drift, until their samples tell a pinch or a scroll")
   func leanHolds() {
     var pan = landed()
-    pan.sampled(middle: .zero, spread: 108, at: .milliseconds(8))
+    pan.sampled(middle: .zero, spread: 108, at: .milliseconds(58))
     #expect(pan.leans)
-    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 108, at: .milliseconds(16))
+    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 108, at: .milliseconds(66))
     #expect(pan.pinches == nil)
     #expect(pan.leans)
-    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 120, at: .milliseconds(24))
+    pan.sampled(middle: CGPoint(x: 0, y: 9), spread: 120, at: .milliseconds(74))
     #expect(pan.pinches == true)
+  }
+
+  @Test("fingers spreading as they land tell no pinch until they settle, and a pinch counts from where they settled")
+  func settlesFirst() {
+    var pan = landed()
+    pan.sampled(middle: .zero, spread: 112, at: .milliseconds(20))
+    #expect(pan.pinches == nil)
+    pan.sampled(middle: .zero, spread: 112, at: .milliseconds(40))
+    pan.sampled(middle: CGPoint(x: 0, y: -12), spread: 115, at: .milliseconds(60))
+    #expect(pan.pinches == false)
   }
 
   @Test("two fingers swiping in from the right edge never pinch, however they spread")
   func edgeNeverPinches() {
     var pan = landed()
     pan.began(rightEdge: true)
-    pan.sampled(middle: .zero, spread: 150, at: .milliseconds(16))
+    pan.sampled(middle: .zero, spread: 150, at: .milliseconds(66))
     #expect(pan.pinches == false)
   }
 
   @Test("two fingers that spread first pinch, and scroll nothing however far they then move")
   func pinches() {
     var pan = landed()
-    pan.sampled(middle: .zero, spread: 150, at: .milliseconds(16))
+    pan.sampled(middle: .zero, spread: 150, at: .milliseconds(66))
     #expect(pan.pinches == true)
     pan.began(rightEdge: true)
     #expect(pan.moved(by: CGPoint(x: -80, y: 0), acts: true).isEmpty)
@@ -140,19 +150,19 @@ struct TwoFingerPanTests {
   @Test("two fingers that move together scroll, and neither a drift apart nor a later spread switches it")
   func travelFirst() {
     var pan = landed()
-    pan.sampled(middle: CGPoint(x: 6, y: -8), spread: 105, at: .milliseconds(16))
+    pan.sampled(middle: CGPoint(x: 6, y: -8), spread: 105, at: .milliseconds(66))
     #expect(pan.pinches == false)
-    pan.sampled(middle: CGPoint(x: 6, y: -8), spread: 160, at: .milliseconds(32))
+    pan.sampled(middle: CGPoint(x: 6, y: -8), spread: 160, at: .milliseconds(82))
     #expect(pan.pinches == false)
   }
 
   @Test("when one sample shows both, the one further past its mark decides")
   func race() {
     var spreads = landed()
-    spreads.sampled(middle: CGPoint(x: 0, y: 12), spread: 125, at: .milliseconds(16))
+    spreads.sampled(middle: CGPoint(x: 0, y: 12), spread: 125, at: .milliseconds(66))
     #expect(spreads.pinches == true)
     var travels = landed()
-    travels.sampled(middle: CGPoint(x: 0, y: 30), spread: 112, at: .milliseconds(16))
+    travels.sampled(middle: CGPoint(x: 0, y: 30), spread: 112, at: .milliseconds(66))
     #expect(travels.pinches == false)
   }
 
@@ -164,16 +174,16 @@ struct TwoFingerPanTests {
     pan.paired()
     #expect(pan.pinches == nil)
     pan.sampled(middle: .zero, spread: 100, at: .seconds(1))
-    pan.sampled(middle: .zero, spread: 85, at: .seconds(1) + .milliseconds(16))
+    pan.sampled(middle: .zero, spread: 85, at: .seconds(1) + .milliseconds(66))
     #expect(pan.pinches == true)
   }
 
   @Test("where two fingers scroll nothing, only their spread decides")
   func spreadAloneWhereNothingScrolls() {
     var pan = landed()
-    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 105, at: .milliseconds(16), scrolls: false)
+    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 105, at: .milliseconds(66), scrolls: false)
     #expect(pan.pinches == nil)
-    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 130, at: .milliseconds(32), scrolls: false)
+    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 130, at: .milliseconds(82), scrolls: false)
     #expect(pan.pinches == true)
   }
 

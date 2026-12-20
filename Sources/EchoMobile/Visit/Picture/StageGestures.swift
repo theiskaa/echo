@@ -258,6 +258,9 @@
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
       let watches = gestureRecognizer === watcher
       let at = Duration.seconds(touch.timestamp)
+      if landing != at {
+        settleLifted()
+      }
       if aside(touch) {
         let direct = touch.type == .direct
         if direct, hold.holdOff() {
@@ -322,6 +325,22 @@
         return fromRightEdge(pan)
       default:
         return true
+      }
+    }
+
+    // A finger landing counts the fingers whose lift the watch missed as lifted, and with none left down the hold ends.
+    // Without it one missed lift, as when the stage left the window under a finger, held every gesture but the watch
+    // off until Echo quit: in Trackpad mode only the pointer and a tap still worked.
+    private func settleLifted() {
+      guard let watcher else {
+        return
+      }
+      let missed = watcher.dropLifted()
+      if missed > 0 {
+        Log.stage.notice("Fingers whose lift went unseen counted as lifted: \(missed, privacy: .public)")
+      }
+      if watcher.isEmpty {
+        hold.lifted()
       }
     }
 

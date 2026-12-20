@@ -26,6 +26,10 @@ nonisolated struct PadMeasure {
     case regrip
     /// A tap let a drag's button up.
     case drop
+    /// Two fingers were read as a scroll of the Mac.
+    case scroll
+    /// Two fingers were read as a pinch of the picture.
+    case pinch
     /// It lifted with nothing sent.
     case nothing
   }
@@ -52,6 +56,8 @@ nonisolated struct PadMeasure {
   private var decisions: [(Decision, Duration)] = []
   private var travel: CGFloat = 0
   private var wobble: CGFloat = 0
+  // How far apart two fingers were as they began, which how much they must spread for a pinch is a share of.
+  private var apart: CGFloat?
   private var moves = Spread(.time)
   private var lastMove: Duration?
   // When the pointer's last move went to the Mac, of any stroke.
@@ -82,6 +88,7 @@ nonisolated struct PadMeasure {
     decisions = []
     travel = .zero
     wobble = .zero
+    apart = nil
     moves = Spread(.time)
     lastMove = nil
   }
@@ -118,6 +125,16 @@ nonisolated struct PadMeasure {
       return
     }
     wobble = max(wobble, distance)
+  }
+
+  /// Two fingers alone are down, this far apart as they begin; only the first distance of a stroke is kept.
+  ///
+  /// - Parameter distance: How far apart, in points on the glass.
+  mutating func paired(apart distance: CGFloat) {
+    guard landed != nil, apart == nil else {
+      return
+    }
+    apart = distance
   }
 
   /// The Mac's pointer took a shape: its line, which says how long after the last move sent it arrived.
@@ -178,6 +195,7 @@ nonisolated struct PadMeasure {
       "decided=\(said)",
       "travel=\(Int(travel.rounded()))",
       "wobble=\(Self.tenths(wobble))",
+      "apart=\(apart.map(Self.tenths) ?? "-")",
       "lifted=\(Self.milliseconds(time - landed))",
       "moves=\(moves.line)",
     ]
