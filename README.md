@@ -1,29 +1,70 @@
 # Echo
 
-![macOS 26+](https://img.shields.io/badge/macOS-26%2B-lightgrey) ![iOS and iPadOS 26+](https://img.shields.io/badge/iOS%20%26%20iPadOS-26%2B-lightgrey) ![Swift 6](https://img.shields.io/badge/swift-6-orange) ![HEVC 4:4:4](https://img.shields.io/badge/video-HEVC%204%3A4%3A4-blue) ![QUIC](https://img.shields.io/badge/transport-QUIC-blueviolet) ![MIT](https://img.shields.io/badge/license-MIT-green)
+See and control your Mac from another Mac, an iPhone or an iPad. Echo connects your devices
+directly over your local network or Tailscale. You don't need an Echo account, and your screen
+never passes through an Echo server.
 
-Echo shows one of your Macs on another Mac, an iPhone or an iPad and lets you control it, straight between the two over Tailscale or your local network, with no account, cloud or server of its own.
+[Download for Mac](https://echotail.net) · [User guide](docs/using-echo.md) · [Troubleshooting](SUPPORT.md) ·
+[What's new](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
 
-The shared Mac captures its screen only when something changes and encodes it in hardware as HEVC with full 4:4:4 colour, so small text stays as sharp as on the screen itself. It learns how fast the link is from every frame and sends only what the link can carry right now, so a slow link lowers the frame rate instead of building a lag, and a still screen sharpens until text is crisp. Picture, input and control travel as separate streams on one encrypted QUIC connection, so your keys never wait behind video.
-
-On an iPhone or iPad you point with your finger or with a trackpad under the picture, type with the on-screen keyboard or a Magic Keyboard, and reach ⌘, ⌥, ⌃, ⇧ and the arrows from a row of keys above it. On the iPhone the picture zooms to the text you type and follows it.
+Echo keeps small text readable with full Retina resolution and hardware-encoded HEVC 4:4:4 colour.
+On a slow connection, it sends fewer frames so you see the latest change sooner. When the screen
+stops changing, Echo sharpens the picture and stops sending video. Your clicks and keystrokes travel
+separately from the picture.
 
 ## Install
 
-The Mac you want to use needs Apple silicon and macOS 26 or later, and so does any Mac you use it from. On each Mac, run this in Terminal:
+| Device | Requirements | What you can do |
+| --- | --- | --- |
+| Mac | Apple silicon and macOS 26 or later | Share this Mac, open another Mac, or both |
+| iPhone | iOS 26 or later | Open and control a Mac |
+| iPad | iPadOS 26 or later | Open and control a Mac |
+
+On each Mac, [download the disk image](https://echotail.net) and drag Echo into Applications.
+You can also [read the installer](https://echotail.net/install.sh) and run it from Terminal.
 
 ```sh
 curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-It downloads Echo, checks the download's checksum, Apple's notarization and Echo's signature, and moves it into Applications, all without sudo. Or download the disk image from [echotail.net](https://echotail.net) and drag Echo to Applications.
+The installer checks the download's checksum, Apple's notarization and Echo's signature before moving
+the app into Applications. It runs without `sudo`.
 
-Echo walks you through its permissions the first time, then opens its window whenever you open it from Spotlight, Finder or the Dock. Its menu bar item stays there too, with the window closed. It updates itself: when a new version is out, Echo says so and installs it when you click Update.
+Public testing for iPhone and iPad is planned through TestFlight. If you already have the app,
+[follow the mobile pairing steps](docs/using-echo.md#from-an-iphone-or-ipad). You can point by
+touch or use a trackpad, and the iPhone can zoom in and follow the text as you type.
 
-Echo for iPhone and iPad, for iOS and iPadOS 26 or later, will be open for public testing on TestFlight very soon. Once you have it, open it and pick your Mac from the list, or tap Scan Code and scan the code in Echo's Settings on the Mac, and they're paired.
+## Open your first Mac
+
+1. On the Mac you want to use, open Echo and turn on **Share this Mac**. Follow the prompts for
+   screen recording and, if you want to click and type, permission to control the Mac.
+2. On the other Mac, choose **Pair…** in the sidebar and select the Mac you want to open.
+3. Compare the codes on both screens. If they match, choose **They Match** on the Mac you're using,
+   then review the permissions and click **Allow** on the Mac you're sharing.
+4. Press **⌘ Esc** to take control or give it back. Choose **Disconnect** to leave. Anyone at the
+   shared Mac can click **Stop** in the banner.
+
+The [user guide](docs/using-echo.md) covers sound, files, keyboard shortcuts and how to revoke access.
 
 ## Encryption and privacy
 
-Echo has no server of its own. Besides the devices you pair, Echo for Mac goes online only to check its update feed, a small file we sign, once a day when its window opens (turn this off in Settings, under About) and whenever you choose Check for Updates, and, when you click Update, to download the update and have macOS confirm that Apple notarized it. It installs an update only once its signature, notarization and version all check out. Echo for iPhone and iPad gets its updates from Apple, and uses the camera only to scan a pairing code. To find your Macs nearby, Echo also looks on your local network. The connection between your devices is QUIC, which always runs TLS 1.3, and each device proves itself in the handshake with its own P-256 key, made and kept in its Keychain and never leaving it. Over Tailscale the traffic also runs inside your tailnet's WireGuard tunnel.
+Each device keeps its own identity in its Keychain. Echo encrypts the connection between the devices
+and checks the identity you paired with. A device needs separate permission to hear sound or unlock
+the Mac. Both are off by default. Echo never stores the password or logs what you type or copy.
+Clipboard items marked as private by a password manager stay on the device.
 
-The pairing code comes from both keys and random values one side commits to before seeing the other's, so no one in between can make two connections match, and after pairing each side accepts only the other's key. Input is never posted into Echo's own windows, nor while the shared Mac is locked, unless you let that device unlock it, as you add it or later in Settings on the shared Mac: then only the password typed for it in Echo reaches your own lock screen, and Echo never keeps it. Copies a password manager marks as private never cross, and nothing you type or copy is logged.
+Echo for Mac checks a signed update feed when you open the window, at most once a day, unless you
+turn off automatic checks in **Settings → About**. You can also choose **Check for Updates…**.
+Click **Update** to download a new version. On iPhone and iPad, updates come through Apple.
+
+Read [how pairing and updates work](docs/architecture.md#pairing-and-updates) and the
+[privacy policy](https://echotail.net/privacy). Please [report security concerns privately](SECURITY.md).
+
+## Work on Echo
+
+Echo is a Swift 6 package built with Apple frameworks. Start with the [architecture guide](docs/architecture.md)
+to see how a picture gets from one screen to another, or the [development guide](docs/development.md)
+to run your first test. You can work on most of Echo with one Mac.
+
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Get help](SUPPORT.md) ·
+[MIT license](LICENSE)

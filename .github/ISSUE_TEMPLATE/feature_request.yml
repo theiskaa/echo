@@ -1,0 +1,27 @@
+name: Feature request
+description: Describe something you want to do with Echo.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing requests](https://github.com/theiskaa/echo/issues) first.
+        This form is public. Use sample data and [report security concerns privately](https://github.com/theiskaa/echo/blob/main/SECURITY.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a specific task, which devices you use and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Explain how you would know the change helped.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle this today?
+      description: Mention any workarounds and what you'd like to keep working.

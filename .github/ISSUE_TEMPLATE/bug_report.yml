@@ -1,0 +1,46 @@
+name: Bug report
+description: Tell us what went wrong on a Mac, iPhone or iPad.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report will be public.** For unexpected access or a privacy concern, [report it privately](https://github.com/theiskaa/echo/blob/main/SECURITY.md).
+        Leave out pairing codes, passwords, addresses, personal device names, clipboard contents and full logs.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What went wrong?
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the steps on each device, how often it happens and any message Echo showed.
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices and versions
+      description: Include the Echo and OS versions on each device, or the commit for a local build.
+      placeholder: |
+        Shared Mac — Mac model, macOS version, Echo version
+        Viewing device — device model, OS version, Echo version
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How were the devices connected?
+      options:
+        - Local network
+        - Tailscale
+        - Happens on both
+        - Unsure or unrelated to a connection
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else that might help?
+      description: For slowness, include the Delay and Round trip numbers from View → Show Stats. Redact screenshots before attaching them.

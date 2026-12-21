@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security or privacy concern privately
+    url: https://github.com/theiskaa/echo/blob/main/SECURITY.md
+    about: Contact the maintainer directly about unexpected access or sensitive data.
+  - name: Get help with Echo
+    url: https://github.com/theiskaa/echo/blob/main/SUPPORT.md
+    about: Check pairing, permissions, sound and updates before opening an issue.
+  - name: Report a conduct concern
+    url: https://github.com/theiskaa/echo/blob/main/CODE_OF_CONDUCT.md#report-a-concern
+    about: Find a private way to report behaviour in the community.
