@@ -13,22 +13,8 @@ import Testing
 struct PicturePaneTests {
   private let choices = PreferenceStore.inMemory()
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
-  private let wide = DisplayInfo(
-    id: 1,
-    name: "W",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
-  private let display = DisplayInfo(
-    id: 1,
-    name: "D",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let wide = DisplayInfo.retina(id: 1, name: "W", width: 1728, height: 1117)
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 1512, height: 982)
 
   // A pane in no window, at `scale` of this Mac's pixels for each point whichever screen is main.
   private func pane(scale: CGFloat = 1, _ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {

@@ -14,26 +14,21 @@ struct HostSessionControlTests {
 
   @Test("a clock probe is answered with its id and send time, and times from this Mac's clock")
   func clockReply() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void = SessionFixture.run(host, screen: screen)
-    try await viewer.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
-    var reply: ClockReply?
-    while reply == nil {
-      if case .clockReply(let answer) = try await viewer.control.receive() {
-        reply = answer
+    try await SessionFixture.visit(screen: screen) { viewer in
+      try await viewer.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
+      var reply: ClockReply?
+      while reply == nil {
+        if case .clockReply(let answer) = try await viewer.control.receive() {
+          reply = answer
+        }
       }
+      #expect(reply?.id == 7)
+      #expect(reply?.sent == 42)
     }
-    #expect(reply?.id == 7)
-    #expect(reply?.sent == 42)
-    close()
-    _ = await session
   }
 
-  @Test(
-    "a control message of a kind a later viewer added is dropped, and the session reads on",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a control message of a kind a later viewer added is dropped, and the session reads on")
   func laterKindDropped() async throws {
     let (viewer, host, close, _, toHost) = Link.rawPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
@@ -69,51 +64,41 @@ struct HostSessionControlTests {
     let screen = FakeScreen()
     try await viewer.control.send(.notice(.locked))
     await #expect(throws: LinkError.garbled) {
-      try await HostSession.run(
-        host,
-        capturing: screen.capturing,
-        posting: FakeHands().posting,
-        mayControl: true,
-        pause: ManualClock.never,
-        ended: AsyncStream { _ in },
-        told: { _ in }
-      )
+      try await HostSession.run(host, capturing: screen.capturing, posting: FakeHands().posting)
     }
     #expect(screen.finished.withLock { $0 })
   }
 
   @Test("this Mac probes the viewer every 50 ms, and every fifth round trip reaches the picture's pacing")
   func probes() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
     let clock = ManualClock()
-    async let session: Void = SessionFixture.run(host, screen: screen, on: clock)
-    var heard: [Int] = []
-    var sent: ClockProbe?
-    for _ in 0..<5 {
-      // The probes and the Accessibility check wait on the clock, the probes again once each has gone.
-      await eventually { clock.sleeping == 2 }
-      clock.advance(by: .milliseconds(50))
-      var probe: ClockProbe?
-      while probe == nil {
-        if case .clockProbe(let sent) = try await viewer.control.receive() {
-          probe = sent
+    try await SessionFixture.visit(screen: screen, on: clock) { viewer in
+      var heard: [Int] = []
+      var sent: ClockProbe?
+      for _ in 0..<5 {
+        // The probes and the Accessibility check wait on the clock, the probes again once each has gone.
+        await eventually { clock.sleeping == 2 }
+        clock.advance(by: .milliseconds(50))
+        var probe: ClockProbe?
+        while probe == nil {
+          if case .clockProbe(let sent) = try await viewer.control.receive() {
+            probe = sent
+          }
         }
+        let replied = try #require(probe)
+        try await viewer.control.send(
+          .clockReply(ClockReply(id: replied.id, sent: replied.sent, received: 7, replied: 7))
+        )
+        // The control lane is read in order, so a probe of the viewer's answered means the reply before it was read.
+        _ = try await SessionFixture.answered(probe: replied.id, on: viewer)
+        heard.append(screen.probes.withLock { $0.count })
+        sent = replied
       }
-      let replied = try #require(probe)
-      try await viewer.control.send(
-        .clockReply(ClockReply(id: replied.id, sent: replied.sent, received: 7, replied: 7))
-      )
-      // The control lane is read in order, so a probe of the viewer's answered means the reply before it was read.
-      _ = try await SessionFixture.answered(probe: replied.id, on: viewer)
-      heard.append(screen.probes.withLock { $0.count })
-      sent = replied
+      #expect(heard == [0, 0, 0, 0, 1])
+      let last = try #require(sent)
+      #expect(try #require(screen.probes.withLock { $0.first }) <= HostTime.now() - last.sent)
     }
-    #expect(heard == [0, 0, 0, 0, 1])
-    let last = try #require(sent)
-    #expect(try #require(screen.probes.withLock { $0.first }) <= HostTime.now() - last.sent)
-    close()
-    _ = await session
   }
 
   @Test("a resting Mac answers every probe of the viewer and sends none of its own, until a beat of 50 comes")
@@ -166,12 +151,8 @@ struct HostSessionControlTests {
       host,
       capturing: screen.capturing,
       posting: FakeHands(allowed: false).posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in }
-    ) { notice in
-      told.withLock { $0.append(notice) }
-    }
+      told: { notice in told.withLock { $0.append(notice) } }
+    )
     screen.stop(with: .screenRecordingOff)
     var sent: Set<Notice> = []
     while sent.count < 2 {

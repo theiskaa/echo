@@ -20,23 +20,18 @@ extension FetchesTests {
   // Fetches the three items into `fake`'s folder on the disk, then throws away the visit's folder, as a visit ending
   // does: how the other Mac heard it ended, and how it ended here.
   private func fetchThree(into fake: FakeBringing) async throws -> (told: FileEnd, here: FileEnd?) {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = fetches.serve(viewer, as: session)
-    defer { close() }
-    let offered = try SideStream<FileMessage>.offered(1, files: Self.items, from: Self.three.source)
-    fetches.letGo(since: 0)
-    fetches.offer(offered, from: session, writes: true)
-    let stream = try #require(await streams.next())
-    let told = try await stream.sendFiles(Self.items, from: Self.three.source, as: offered)
-    await reports.until { Self.ended(reports) != nil }
-    fake.folder.clear()
-    return (told, Self.ended(reports))
+    return try await serving(fetches) { session, nextStream in
+      let offered = try SideStream<FileMessage>.offered(1, files: Self.items, from: Self.three.source)
+      fetches.letGo(since: 0)
+      fetches.offer(offered, from: session, writes: true)
+      let stream = try #require(await nextStream())
+      let told = try await stream.sendFiles(Self.items, from: Self.three.source, as: offered)
+      await reports.until { Self.ended(reports) != nil }
+      fake.folder.clear()
+      return (told, Self.ended(reports))
+    }
   }
 
   // Every file offered to the clipboard.

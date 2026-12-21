@@ -9,8 +9,7 @@ extension ViewerSessionTests {
   @Test("a Mac forgotten while its welcome is on the way stays forgotten once it comes and the visit is torn down")
   func forgetDuringWelcome() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let moments = Told<String>()
     let session = try makeSession(
       store: store,

@@ -8,33 +8,22 @@ import Testing
 @testable import EchoFront
 
 /// Input that lands at a place, as a display of the Mac's is switched to.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
 @MainActor
 struct VisitDisplayInputTests {
   // The visits' waits, which pass only as a test moves it.
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
-  private let first = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let second = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let third = DisplayInfo(id: 3, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+  private let first = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
+  private let second = DisplayInfo.retina(id: 2, name: "", width: 32, height: 32)
+  private let third = DisplayInfo.retina(id: 3, name: "", width: 32, height: 32)
 
   @Test(
-    "a press made once another display is asked for waits for that display's picture, never landing on the one before",
-    .enabled(if: Frame.pictureDecodes)
+    "a press made once another display is asked for waits for that display's picture, never landing on the one before"
   )
   func pressWaitsForTheDisplayAsked() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.welcome()
-    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
-    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
-    try await mac.video.send(.picture())
-    await eventually { visit.state.placesInput }
+    let visit = try await shown(over: link, mac: mac)
     visit.send(.control)
     let input = try #require(visit.input)
     let press = try #require(Click(button: 1, down: true, count: 1, x: 10, y: 10))
@@ -54,17 +43,12 @@ struct VisitDisplayInputTests {
     #expect(try await Self.next(on: mac) == "click")
   }
 
-  @Test(
-    "a picture drawn before the start of its own generation lets a press land once that start comes",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture drawn before the start of its own generation lets a press land once that start comes")
   func drawnBeforeItsStart() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     try await mac.control.send(.displays(Displays(firstOf: [first, second])))
     try await mac.video.send(.picture())
@@ -74,22 +58,11 @@ struct VisitDisplayInputTests {
     await eventually { visit.state.placesInput }
   }
 
-  @Test(
-    "a display asked for again, A to B and back to A, waits for the picture of A's new start, never A's old one",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a display asked for again, A to B and back to A, waits for the picture of A's new start, never A's old one")
   func backToTheFirstWaitsForItsNewPicture() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.welcome()
-    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
-    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
-    try await mac.video.send(.picture())
-    await eventually { visit.state.placesInput }
+    let visit = try await shown(over: link, mac: mac)
     visit.send(.showDisplay(2))
     visit.send(.showDisplay(1))
     try await mac.control.send(.streamStarted(StreamStarted(generation: 3, display: 1, width: 64, height: 64)))
@@ -100,21 +73,12 @@ struct VisitDisplayInputTests {
   }
 
   @Test(
-    "another display asked for and the one showing asked for again before any start holds input until the next start",
-    .enabled(if: Frame.pictureDecodes)
+    "another display asked for and the one showing asked for again before any start holds input until the next start"
   )
   func backBeforeAnyStart() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.welcome()
-    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
-    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
-    try await mac.video.send(.picture())
-    await eventually { visit.state.placesInput }
+    let visit = try await shown(over: link, mac: mac)
     // Each display's viewport goes out, as the window lays it out.
     visit.send(.showDisplay(2))
     visit.resize(Viewport(display: 2, width: 64, height: 64))
@@ -129,21 +93,12 @@ struct VisitDisplayInputTests {
     await eventually { visit.state.placesInput }
   }
 
-  @Test(
-    "a display chosen as a reconnect dials is asked of the new session as a new one, and its picture places input",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a display chosen as a reconnect dials is asked of the new session as a new one, and its picture places input")
   func chosenWhileReconnecting() async throws {
-    let (link, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (again, macAgain, closeAgain) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeAgain()
-    }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link), .success(again)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let ((link, mac), (again, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [RecordedFront.studio], dials: [.success(link), .success(again)])
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     try await mac.control.send(.displays(Displays(firstOf: [first, second])))
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
@@ -170,11 +125,10 @@ struct VisitDisplayInputTests {
   }
 
   @Test(
-    "another display chosen and the one shown chosen again before either's viewport went out gives input back at once",
-    .enabled(if: Frame.pictureDecodes)
+    "another display chosen and the one shown chosen again before either's viewport went out gives input back at once"
   )
   func backBeforeAnythingWentOut() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let visit = try await shown(over: link, mac: mac)
     visit.send(.showDisplay(2))
@@ -183,12 +137,9 @@ struct VisitDisplayInputTests {
     #expect(visit.state.placesInput)
   }
 
-  @Test(
-    "a display chosen whose viewport never went out, then unplugged, gives input back on the display still shown",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a display chosen whose viewport never went out, then unplugged, gives input back on the display still shown")
   func unpluggedBeforeItWentOut() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let visit = try await shown(over: link, mac: mac)
     visit.send(.showDisplay(2))
@@ -203,17 +154,14 @@ struct VisitDisplayInputTests {
   // the start and picture of the first B arrive. A press on that picture would land on C.
   @Test(
     "B, C, then B again on a slow link places a press only once the start of the last B came, on the display it shows",
-    .enabled(if: Frame.pictureDecodes),
     arguments: [false, true]
   )
   func backAndForthOnASlowLink(placesGenerations: Bool) async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     front.placesGenerations = placesGenerations
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     try await mac.control.send(.displays(Displays(firstOf: [first, second, third])))
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
@@ -271,10 +219,8 @@ struct VisitDisplayInputTests {
 
   // A visit to Studio whose first display's picture drew, so input lands at a place.
   private func shown(over link: Link, mac: Link) async throws -> Visit {
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     try await mac.control.send(.displays(Displays(firstOf: [first, second])))
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))

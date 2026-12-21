@@ -19,23 +19,7 @@ extension VisitShown {
       case .connected, .reconnecting: (true, false)
       case .ended: (false, true)
       }
-    let chrome = ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "Studio", id: choiceID, thisDevice: "iPad", looks: MacLooks(), here: .iPad),
-        phase: phase,
-        mode: .watching,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "",
-        keysCapped: ""
-      )
-    )
+    let chrome = ViewerChromeState.studioChrome(phase, id: choiceID)
     return VisitShown(
       address: address,
       choiceID: choiceID,
@@ -55,14 +39,7 @@ extension Watching {
   /// What Studio shows once it let the visit in and its picture has drawn.
   static var studio: Watching {
     var watching = Watching(name: "Studio")
-    watching.display = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3456,
-      pixelHeight: 2234,
-      pointWidth: 1728,
-      pointHeight: 1117
-    )
+    watching.display = DisplayInfo.retina16
     watching.pictureShown = true
     return watching
   }

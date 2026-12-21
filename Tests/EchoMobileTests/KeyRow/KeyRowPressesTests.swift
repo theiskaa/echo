@@ -7,10 +7,6 @@ import Testing
 @testable import EchoMobile
 
 struct KeyRowPressesTests {
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   // A tap on a key of the row: its down at `time`, its up a tenth of a second later.
   private func tap(_ row: inout KeyRowPresses, _ key: KeyRowKey, at time: Duration = .zero, held: Modifiers = [])
     -> [Key]

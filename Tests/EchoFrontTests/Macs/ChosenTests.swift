@@ -7,15 +7,7 @@ import Testing
 struct ChosenTests {
   private func listed(_ name: String, at address: String? = nil, key: KeyHash? = nil) -> ListedMac {
     let address = address ?? name
-    return ListedMac(
-      id: address,
-      name: name,
-      address: address,
-      online: true,
-      sharing: true,
-      otherKey: false,
-      pairedKey: key
-    )
+    return ListedMac.sharing(name, at: address, key: key)
   }
 
   @Test("the first Mac is chosen until the person chooses another, and again once theirs is gone")

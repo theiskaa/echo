@@ -11,23 +11,9 @@ import Testing
 
 @MainActor
 struct StagePaneSwitchTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let builtIn = DisplayInfo.retina14
   // Another display of the built-in one's size.
-  private let twin = DisplayInfo(
-    id: 2,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let twin = DisplayInfo.screen(2, width: 1512, height: 982)
   private let room = PictureRoom(whole: CGSize(width: 386, height: 700))
 
   @Test("a switch to another display hides the picture of the one before until the new one's first picture draws")
@@ -242,14 +228,7 @@ struct StagePaneSwitchTests {
     pane.stills.stand(CGImage.pixel(), region: nil, over: pane.metalLayer)
     pane.stills.firstDrawn(in: pane.metalLayer)
     pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
-    let wider = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3456,
-      pixelHeight: 2234,
-      pointWidth: 1728,
-      pointHeight: 1117
-    )
+    let wider = DisplayInfo.retina16
     pane.show(display: wider)
     #expect(pane.stills.cover.live == .hidden)
     #expect(pane.metalLayer.opacity == 0)

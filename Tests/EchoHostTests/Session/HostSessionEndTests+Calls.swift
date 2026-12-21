@@ -16,6 +16,23 @@ extension HostSessionEndTests {
     let cleanups: Int
     let pictureFinished: Bool
     let retired: Int
+
+    static let kept = Calls(
+      finishing: 1,
+      cuts: 1,
+      cutBeforeFinishing: true,
+      cleanups: 1,
+      pictureFinished: false,
+      retired: 1
+    )
+    static let stopped = Calls(
+      finishing: 1,
+      cuts: 1,
+      cutBeforeFinishing: true,
+      cleanups: 1,
+      pictureFinished: true,
+      retired: 0
+    )
   }
 
   // A session running for a test, and what the test may look at while it runs.
@@ -43,10 +60,7 @@ extension HostSessionEndTests {
         host,
         capturing: screen.capturing,
         posting: hands.posting,
-        mayControl: true,
-        pause: ManualClock.never,
         ended: ended,
-        told: { _ in },
         retire: { _ in retired.withLock { $0 += 1 } }
       )
       returned.finish()
@@ -76,15 +90,7 @@ extension HostSessionEndTests {
       await Self.described(viewer)
       close()
     }
-    let expected = Calls(
-      finishing: 1,
-      cuts: 1,
-      cutBeforeFinishing: true,
-      cleanups: 1,
-      pictureFinished: false,
-      retired: 1
-    )
-    #expect(calls == expected)
+    #expect(calls == .kept)
   }
 
   @Test("a session cancelled cuts its input, lets go once, and leaves its picture for the viewer's return")
@@ -95,15 +101,7 @@ extension HostSessionEndTests {
       running.session.cancel()
     }
     close()
-    let expected = Calls(
-      finishing: 1,
-      cuts: 1,
-      cutBeforeFinishing: true,
-      cleanups: 1,
-      pictureFinished: false,
-      retired: 1
-    )
-    #expect(calls == expected)
+    #expect(calls == .kept)
   }
 
   @Test("a session ended from here cuts its input and lets go once, before its goodbye, and stops its picture")
@@ -116,15 +114,7 @@ extension HostSessionEndTests {
       #expect(running.hands.finishing.withLock { $0 } == 1)
       close()
     }
-    let expected = Calls(
-      finishing: 1,
-      cuts: 1,
-      cutBeforeFinishing: true,
-      cleanups: 1,
-      pictureFinished: true,
-      retired: 0
-    )
-    #expect(calls == expected)
+    #expect(calls == .stopped)
   }
 
   @Test("a session handed over cuts its input and lets go once, and keeps its picture for the next session")
@@ -136,15 +126,7 @@ extension HostSessionEndTests {
       _ = try? await SessionFixture.next(on: viewer) { if case .notice(.ended) = $0 { true } else { nil } }
       close()
     }
-    let expected = Calls(
-      finishing: 1,
-      cuts: 1,
-      cutBeforeFinishing: true,
-      cleanups: 1,
-      pictureFinished: false,
-      retired: 1
-    )
-    #expect(calls == expected)
+    #expect(calls == .kept)
   }
 
   @Test(
@@ -165,15 +147,7 @@ extension HostSessionEndTests {
       close()
       fault.release()
     }
-    let expected = Calls(
-      finishing: 1,
-      cuts: 1,
-      cutBeforeFinishing: true,
-      cleanups: 1,
-      pictureFinished: true,
-      retired: 0
-    )
-    #expect(calls == expected)
+    #expect(calls == .stopped)
   }
 
   @Test("a session ended from here as the viewer leaves too cuts its input once, lets go once and cleans up once")

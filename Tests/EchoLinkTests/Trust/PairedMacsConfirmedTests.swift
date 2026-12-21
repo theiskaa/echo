@@ -8,18 +8,8 @@ import Testing
 @testable import EchoLink
 
 struct PairedMacsConfirmedTests {
-  private let home = PairedMac(
-    name: "home",
-    address: "home",
-    key: KeyHash(bytes: Data(repeating: 2, count: 32)),
-    mayConnectHere: true
-  )
-  private let work = PairedMac(
-    name: "work",
-    address: "work",
-    key: KeyHash(bytes: Data(repeating: 1, count: 32)),
-    mayConnectHere: true
-  )
+  private let home = PairedMac.sample("home", keyByte: 2)
+  private let work = PairedMac.sample("work", keyByte: 1)
 
   @Test("a Mac taken back in another copy of Echo whose serial couldn't be recorded is not let in by this one")
   func serialUnrecordedElsewhere() async throws {

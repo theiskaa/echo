@@ -23,14 +23,7 @@ final class PicturePaneVisitTests {
   private let window = KeyWindow()
   private let studio = KeyHash.sample("Studio")
   // A 5K display: at Fit in the pane its 13-point text shows at about 5 points.
-  private let display = DisplayInfo(
-    id: 1,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  private let display = DisplayInfo.retina(id: 1, name: "Studio Display", width: 2560, height: 1440)
 
   // The main window's controller on a pane in a window that says it is key, whose keys are never caught from this
   // Mac, its visit reaching `link`.
@@ -122,7 +115,7 @@ final class PicturePaneVisitTests {
     let (controller, _) = try await controller(preferences, link: link)
     let visit = controller.visit
     let mac = AnsweringMac(host)
-    let second = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 1280, pointHeight: 720)
+    let second = DisplayInfo.retina(id: 2, name: "", width: 1280, height: 720)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studio)
     try await mac.letIn()
     try await host.control.send(.displays(Displays(firstOf: [display, second])))

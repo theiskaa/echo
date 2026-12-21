@@ -14,10 +14,6 @@ struct KeyRowCommandsTests {
     .redo: CGRect(x: 100, y: -100, width: 90, height: 70),
   ]
 
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   // ⌘ held from `time` and still, then the panel asked to open when it is due.
   private func opened(at time: Duration = .zero) -> (KeyRowPresses, [Key]) {
     var row = KeyRowPresses()

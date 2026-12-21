@@ -21,22 +21,8 @@ import Testing
 final class PicturePlacingTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   private let clock = ManualClock()
-  private let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  private let other = DisplayInfo(
-    id: 2,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  private let display = DisplayInfo.retina(id: 1, name: "Built-in Retina Display", width: 1512, height: 982)
+  private let other = DisplayInfo.retina(id: 2, name: "Studio Display", width: 2560, height: 1440)
   // Its wait for the window to be left out runs on a clock nobody moves, never the real one.
   private let hidden = HiddenWindows(pause: ManualClock.never)
   private let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
@@ -85,23 +71,6 @@ final class PicturePlacingTests {
     StreamStarted(generation: number, display: display.id, width: 1920, height: 1246, region: region)
   }
 
-  // A picture of `generation` drawn, as a sample stands one in.
-  private static func draw(_ pane: PicturePane, _ generation: UInt32) throws {
-    let context = try #require(
-      CGContext(
-        data: nil,
-        width: 8,
-        height: 8,
-        bitsPerComponent: 8,
-        bytesPerRow: .zero,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-      )
-    )
-    let image = try #require(context.makeImage())
-    pane.placing.drawn.drew(image, PictureTag(generation: generation, frame: 1, qp: 22))
-  }
-
   // Lets the first picture's wait run out once.
   private func waitOut() async {
     await clock.until(asleep: Motion.firstPictureWait)
@@ -132,7 +101,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(2)))
     #expect(pane.picture.placed?.region == nil)
     #expect(pane.placing.stills.hidesLayer)
-    try Self.draw(pane, 2)
+    try pane.drawSample(2)
     await eventually { !pane.placing.stills.hidesLayer }
     let region = try Self.part(1000)
     #expect(await pane.started(generation(3, region: region)))
@@ -165,7 +134,7 @@ final class PicturePlacingTests {
     defer { pane.end() }
     #expect(await pane.started(generation(2)))
     #expect(await pane.started(generation(3)))
-    try Self.draw(pane, 3)
+    try pane.drawSample(3)
     await eventually { !pane.placing.stills.hidesLayer }
     #expect(!pane.placing.drawn.awaitsFirst(of: 2))
     #expect(noPictures == 0)
@@ -225,10 +194,10 @@ final class PicturePlacingTests {
     let (pane, leaveOut) = pane()
     defer { pane.end() }
     #expect(await pane.started(generation(1)))
-    try Self.draw(pane, 1)
+    try pane.drawSample(1)
     await eventually { !pane.placing.stills.hidesLayer }
     #expect(await pane.started(generation(2, region: try Self.part(1000))))
-    try Self.draw(pane, 2)
+    try pane.drawSample(2)
     await eventually { !pane.placing.stills.hidesLayer }
     #expect(await pane.started(generation(3, region: try Self.part(30000))))
     #expect(pane.placing.stills.cover.whole != nil)
@@ -248,7 +217,7 @@ final class PicturePlacingTests {
     leaveOut()
     await eventually { pane.placing.isLeftOut }
     #expect(await pane.started(generation(1)))
-    try Self.draw(pane, 1)
+    try pane.drawSample(1)
     await eventually { pane.metalLayer.opacity == 1 }
     pane.show(display: other)
     #expect(pane.metalLayer.opacity == .zero)
@@ -257,7 +226,7 @@ final class PicturePlacingTests {
     let next = StreamStarted(generation: 2, display: other.id, width: 1920, height: 1080)
     #expect(await pane.started(next))
     #expect(pane.metalLayer.opacity == .zero)
-    try Self.draw(pane, 2)
+    try pane.drawSample(2)
     await eventually { pane.metalLayer.opacity == 1 }
   }
 
@@ -276,7 +245,7 @@ final class PicturePlacingTests {
   func endClears() async throws {
     let (pane, _) = pane()
     #expect(await pane.started(generation(1)))
-    try Self.draw(pane, 1)
+    try pane.drawSample(1)
     await eventually { !pane.placing.stills.hidesLayer }
     #expect(await pane.started(generation(2, region: try Self.part(1000))))
     #expect(pane.placing.stills.cover.whole != nil)
@@ -293,13 +262,13 @@ final class PicturePlacingTests {
     defer { pane.end() }
     leaveOut()
     #expect(await pane.started(generation(5)))
-    try Self.draw(pane, 5)
+    try pane.drawSample(5)
     // A reconnect: the session's gate stands, then its first ask comes.
     VisitSurface.pane(pane).sessionPictures?()
     pane.newSession()
     pane.show(display: other)
     #expect(await pane.started(StreamStarted(generation: 1, display: other.id, width: 1920, height: 1080)))
-    try Self.draw(pane, 1)
+    try pane.drawSample(1)
     #expect(pane.placing.drawn.last().generation == 1)
     await eventually { pane.metalLayer.opacity == 1 }
   }
@@ -320,7 +289,7 @@ final class PicturePlacingTests {
     defer { pane.end() }
     let left = try Self.part(1000)
     #expect(await pane.started(generation(1, region: left)))
-    try Self.draw(pane, 1)
+    try pane.drawSample(1)
     // A reconnect: the session's gate stands, then its first ask comes.
     VisitSurface.pane(pane).sessionPictures?()
     pane.newSession()

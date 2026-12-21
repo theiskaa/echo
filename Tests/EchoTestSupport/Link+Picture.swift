@@ -7,18 +7,16 @@ extension Link {
   /// ``EchoWire/Frame/pictureDecodes`` says that decodes, so a viewer that places each start before it draws draws it
   /// only once placed. Then it answers the viewer's probes until the link closes, so the visit never falls silent.
   public func showPicture() async throws {
+    try await letInWithPicture()
+    answer()
+  }
+
+  /// The Mac's side of a visit up to its picture: it lets the viewer in as Studio, tells its one display, starts its
+  /// picture and sends the sample picture. It answers nothing after, so a test reads what the viewer says itself.
+  package func letInWithPicture() async throws {
     try await welcome()
     try await startPicture()
     try await video.send(.picture())
-    // Unstructured: answers until the link closes, as the test ends.
-    Task {
-      while let message = try? await control.receive() {
-        if case .clockProbe(let probe) = message {
-          let now = HostTime.now()
-          try? await control.send(.clockReply(ClockReply(answering: probe, received: now, replied: now)))
-        }
-      }
-    }
   }
 
   /// Tells the viewer the Mac's one display, 64 pixels square, and starts its picture of all of it at that size, as

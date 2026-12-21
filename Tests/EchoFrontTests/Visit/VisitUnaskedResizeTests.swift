@@ -13,19 +13,16 @@ import Testing
 @MainActor
 struct VisitUnaskedResizeTests {
   private let clock = ManualClock()
-  private let studioKey = KeyHash.sample("Studio")
-  private let first = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let second = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+  private let first = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
+  private let second = DisplayInfo.retina(id: 2, name: "", width: 32, height: 32)
 
   @Test("a resize before the session asked for a display tells the Mac nothing; one after it does")
   func heldUntilAsked() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: studioKey)
+    let (link, host, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
+    let front = try await RecordedFront.paired(over: link)
     let mac = AnsweringMac(host)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     try await mac.letIn()
     await eventually { visit.session != nil }
     visit.resize(Viewport(display: 1, width: 64, height: 64))
@@ -41,13 +38,11 @@ struct VisitUnaskedResizeTests {
     "a resize of a display other than the one asked for, as the picture before lays out late, tells the Mac nothing"
   )
   func otherDisplayHeld() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: studioKey)
+    let (link, host, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
+    let front = try await RecordedFront.paired(over: link)
     let mac = AnsweringMac(host)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     try await mac.letIn()
     try await host.control.send(.displays(Displays(firstOf: [first, second])))
     await eventually { visit.state.watched?.displays.count == 2 }

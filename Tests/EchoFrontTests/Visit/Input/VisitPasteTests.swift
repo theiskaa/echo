@@ -14,20 +14,16 @@ import Testing
 @MainActor
 struct VisitPasteTests {
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
 
   @Test(
     "a ⌘V of a copy here that can't go pastes nothing there and says why over the picture",
     .enabled(if: Frame.pictureDecodes)
   )
   func pasteMissedSaysWhy() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.letInWithPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)

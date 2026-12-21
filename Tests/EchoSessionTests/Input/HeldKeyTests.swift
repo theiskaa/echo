@@ -25,36 +25,11 @@ struct HeldKeyTests {
     let heard = Recorder<KeyRepeatPace>()
     // What the shared Mac posted, with its finish, the let go of everything held there, as nil.
     let posted = Recorder<InputMessage?>()
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let (notices, notify) = AsyncStream<Notice>.makeStream()
-    let capturing = Capturing(
-      displays: { Displays(firstOf: []) },
-      start: { StreamStarted(generation: 1, display: $0.display, width: $0.width, height: $0.height) },
-      acknowledged: { _, _ in },
-      probed: { _, _, _ in },
-      dropped: { _ in },
-      blocked: { _ in },
-      sideSent: { _, _ in },
-      keyFrame: { _ in },
-      finish: {
-        frames.finish()
-        notify.finish()
-      },
-      frames: frames,
-      notices: notices,
-      displayChanges: AsyncStream { $0.finish() }
-    )
+    let capturing = Capturing.still
     let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let ends = Recorder<String>()
     var posting = Posting(
       post: { posted.record($0) },
-      show: { _ in },
-      mayControl: { true },
-      point: { _, _ in nil },
-      drop: { _, _ in false },
-      copied: { nil },
-      again: {},
-      drags: .still,
       locks: locks,
       finish: {
         posted.record(nil)
@@ -65,29 +40,10 @@ struct HeldKeyTests {
     posting.keyRepeat = { there.withLock { $0 } }
     // Cutting what waits to be posted is first as the session ends, before anything it waits for.
     posting.cut = { ends.record("cut") }
-    let session = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      keyRepeat: { heard.record($0) },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    let session = ViewerSession.sample(seal: seal, keyRepeat: { heard.record($0) })
     // Welcomed again once let in, as a shared Mac of this build is, so the viewer asks how keys repeat there.
     try await host.welcomeAgain(as: "work")
-    async let shared: Void? = try? HostSession.run(
-      host,
-      capturing: capturing,
-      posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let shared: Void? = try? HostSession.run(host, capturing: capturing, posting: posting)
     async let watching: Void? = try? session.run(viewer, name: "work")
     let clock = ManualClock()
     let repeater = KeyRepeater(clock: clock)

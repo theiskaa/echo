@@ -16,14 +16,10 @@ extension Data {
   ///   - seed: Picks them.
   /// - Returns: The bytes.
   public static func noise(_ count: Int, seed: UInt64 = 1) -> Data {
-    var state = seed
+    var random = SeededRandom(seed: seed)
     var bytes = Data(capacity: count)
     while bytes.count < count {
-      state &+= 0x9E37_79B9_7F4A_7C15
-      var mixed = state
-      mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-      mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-      mixed ^= mixed >> 31
+      let mixed = random.next()
       for shift in stride(from: 0, to: 64, by: 8) where bytes.count < count {
         bytes.append(UInt8(truncatingIfNeeded: mixed >> shift))
       }

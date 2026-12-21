@@ -131,17 +131,14 @@ extension HostServiceTests {
     }
     let (service, store, _, _) = try make(tailnet: tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    let heard = try await Self.heard(on: viewer, until: Self.isTailnetMacs)
-    #expect(heard.contains(.routes(Routes(firstOf: answer.routes))))
-    #expect(heard.contains(.tailnetMacs(TailnetMacs(firstOf: answer.macs))))
-    #expect(asked.withLock { $0 } == 2)
-    #expect(listed.withLock { $0 } == 0)
-    await service.endSession()
-    close()
-    await served
+    try await visiting(service) { viewer in
+      try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+      let heard = try await Self.heard(on: viewer, until: Self.isTailnetMacs)
+      #expect(heard.contains(.routes(Routes(firstOf: answer.routes))))
+      #expect(heard.contains(.tailnetMacs(TailnetMacs(firstOf: answer.macs))))
+      #expect(asked.withLock { $0 } == 2)
+      #expect(listed.withLock { $0 } == 0)
+      await service.endSession()
+    }
   }
 }

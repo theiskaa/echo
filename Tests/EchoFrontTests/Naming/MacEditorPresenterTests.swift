@@ -29,15 +29,7 @@ struct MacEditorPresenterTests {
 
   @Test("another Mac's editor stands at its row as the window lists it now, and is gone once the Mac isn't listed")
   func atItsRow() {
-    let mac = ListedMac(
-      id: "studio.local",
-      name: "Studio",
-      address: "studio.local",
-      online: true,
-      sharing: true,
-      otherKey: false,
-      pairedKey: KeyHash(bytes: Data("Studio".utf8))
-    )
+    let mac = ListedMac.sharing("Studio", at: "studio.local", key: KeyHash(bytes: Data("Studio".utf8)))
     let edit = MacEdit(.other(id: mac.choiceID), place: .onRow, own: "Studio", look: MacLook())
     let state = MacEditorPresenter.state(edit, in: [mac], here: .iPad)
     #expect(state?.shows(.mac("studio.local"), at: .onRow) == true)

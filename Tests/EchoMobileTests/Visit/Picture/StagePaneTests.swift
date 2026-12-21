@@ -11,38 +11,17 @@ import Testing
 
 @MainActor
 struct StagePaneTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
+  private let clock = ManualClock()
+  private let builtIn = DisplayInfo.retina16
   // The window the stage lays out in, wider than tall.
   private let window = CGSize(width: 1180, height: 820)
-  private let studio = DisplayInfo(
-    id: 2,
-    name: "",
-    pixelWidth: 1920,
-    pixelHeight: 1200,
-    pointWidth: 1920,
-    pointHeight: 1200
-  )
+  private let studio = DisplayInfo.screen(2, width: 1920, height: 1200, scale: 1)
   // A Mac screen taller than wide, leaving no room for the trackpad under its picture in an upright window.
-  private let tall = DisplayInfo(
-    id: 2,
-    name: "",
-    pixelWidth: 1800,
-    pixelHeight: 2880,
-    pointWidth: 900,
-    pointHeight: 1440
-  )
+  private let tall = DisplayInfo.screen(2, width: 900, height: 1440)
 
   @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
   func controlNoteOncePerVisit() async {
-    let clock = ManualClock()
-    let pane = quietPane(clock: clock)
+    let pane = quietPane()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.watching))
     #expect(!pane.lines.noteShown)
@@ -62,8 +41,7 @@ struct StagePaneTests {
 
   @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
   func switchLineLetGo() async {
-    let clock = ManualClock()
-    let pane = quietPane(clock: clock)
+    let pane = quietPane()
     pane.play(.appSwitcher)
     #expect(pane.lines == StageLines(switchLine: .appSwitcher, plays: 1))
     await eventually { clock.sleeping == 1 }
@@ -190,8 +168,8 @@ struct StagePaneTests {
   }
 
   // A pane whose visit has begun, and what it tells.
-  private func paneTelling(clock: ManualClock = ManualClock()) -> (StagePane, Recorder<Viewport>) {
-    let pane = quietPane(clock: clock)
+  private func paneTelling() -> (StagePane, Recorder<Viewport>) {
+    let pane = quietPane()
     let told = Recorder<Viewport>()
     var events = StageEvents.none
     events.resized = { told.record($0) }
@@ -203,7 +181,7 @@ struct StagePaneTests {
 
   @Test("with the keys row alone nothing lifts, wherever the person clicked")
   func noLiftWithTheRowAlone() {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 625), row: 48)
     pane.show(display: studio)
     pane.room(room)
@@ -214,7 +192,7 @@ struct StagePaneTests {
 
   @Test("the card rises so the place clicked shows above a keyboard, and settles as the keyboard goes")
   func lift() {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     let whole = CGSize(width: 1000, height: 625)
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole, keyboard: 52))
@@ -230,7 +208,7 @@ struct StagePaneTests {
 
   @Test("with a keyboard under the keys row the card keeps its fit above the row and rises clear of the row's top")
   func liftWithTheRowOnAKeyboard() {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 300)
     pane.show(display: studio)
     pane.room(room)
@@ -241,8 +219,7 @@ struct StagePaneTests {
 
   @Test("as the keys row comes, the size the stage ends at is told once, after the room has stayed as it is")
   func rowSettles() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let whole = CGSize(width: 1164, height: 736)
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole))
@@ -259,8 +236,7 @@ struct StagePaneTests {
 
   @Test("a keys row that comes where the picture only centres again, its size as it was, tells nothing")
   func rowWithRoomToSpare() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let whole = CGSize(width: 804, height: 1096)
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole))
@@ -276,8 +252,7 @@ struct StagePaneTests {
 
   @Test("a keys row that comes and goes again within the settle time tells nothing")
   func rowFlaps() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let whole = CGSize(width: 1164, height: 736)
     let half = Motion.roomSettle / 2
     pane.show(display: studio)
@@ -301,8 +276,7 @@ struct StagePaneTests {
 
   @Test("a turn tells one viewport once the stage has stayed at one size, and none while it turns")
   func turnSettles() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let upright = CGSize(width: 402, height: 874)
     let sideways = CGSize(width: 874, height: 402)
     pane.show(display: studio)
@@ -318,8 +292,7 @@ struct StagePaneTests {
 
   @Test("a turn back to the same size before the stage settles tells none")
   func turnBack() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let upright = CGSize(width: 402, height: 874)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1146, height: 716), window: upright)
@@ -332,27 +305,34 @@ struct StagePaneTests {
     #expect(told.all == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
-  @Test("a fold to the outer display tells one viewport once the fold and the stage have stayed, none while it moves")
-  func foldSettles() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+  private func unfolded() -> (StagePane, Recorder<Viewport>) {
+    let (pane, told) = paneTelling()
     pane.show(display: studio)
     pane.folded(.open)
     pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
-    pane.folded(.closed)
-    pane.folded(.closed)
-    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
+    return (pane, told)
+  }
+
+  private func settleFold(_ told: Recorder<Viewport>) async {
     await eventually { clock.sleeping == 1 }
     #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
     clock.advance(by: Motion.roomSettle)
     await eventually { told.all.count == 2 }
+  }
+
+  @Test("a fold to the outer display tells one viewport once the fold and the stage have stayed, none while it moves")
+  func foldSettles() async {
+    let (pane, told) = unfolded()
+    pane.folded(.closed)
+    pane.folded(.closed)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
+    await settleFold(told)
     #expect(told.all.last == Viewport(display: 2, width: 1146, height: 716))
   }
 
   @Test("a fold that comes back where it began, its size as it was, tells none")
   func hesitantFold() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     pane.show(display: studio)
     pane.folded(.open)
     pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 951, height: 669))
@@ -367,47 +347,32 @@ struct StagePaneTests {
 
   @Test("a stage laid out for the outer display before the hinge says closed tells one size, the one it ends at")
   func laidOutBeforeTheFold() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
-    pane.show(display: studio)
-    pane.folded(.open)
-    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
+    let (pane, told) = unfolded()
     pane.resize(CGSize(width: 1300, height: 812), window: CGSize(width: 466, height: 951))
     pane.folded(.closed)
     pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
-    await eventually { clock.sleeping == 1 }
-    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
-    clock.advance(by: Motion.roomSettle)
-    await eventually { told.all.count == 2 }
+    await settleFold(told)
     await settle(turns: 100)
     #expect(told.all.dropFirst() == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
   @Test("a stage laid out for the outer display long after the hinge said closed tells one size, the one it ends at")
   func laidOutLongAfterTheFold() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
-    pane.show(display: studio)
-    pane.folded(.open)
-    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
+    let (pane, told) = unfolded()
     pane.folded(.closed)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: FoldHold.still)
     await eventually { clock.sleeping == 0 }
     pane.resize(CGSize(width: 1300, height: 812), window: CGSize(width: 466, height: 951))
     pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
-    await eventually { clock.sleeping == 1 }
-    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
-    clock.advance(by: Motion.roomSettle)
-    await eventually { told.all.count == 2 }
+    await settleFold(told)
     await settle(turns: 100)
     #expect(told.all.dropFirst() == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
   @Test("a visit that ends while a fold holds leaves the next visit's size told once the hold ends")
   func visitEndsWhileAFoldHolds() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let window = CGSize(width: 669, height: 951)
     pane.show(display: studio)
     pane.folded(.open)
@@ -428,8 +393,7 @@ struct StagePaneTests {
 
   @Test("a hinge that is no longer read while its fold holds lets the size the stage ends at go once the hold ends")
   func hingeGoesWhileAFoldHolds() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     let window = CGSize(width: 951, height: 669)
     pane.show(display: studio)
     pane.folded(.open)
@@ -437,17 +401,13 @@ struct StagePaneTests {
     pane.folded(.half)
     pane.folded(nil)
     pane.resize(CGSize(width: 1700, height: 1062), window: window)
-    await eventually { clock.sleeping == 1 }
-    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
-    clock.advance(by: Motion.roomSettle)
-    await eventually { told.all.count == 2 }
+    await settleFold(told)
     #expect(told.all.last == Viewport(display: 2, width: 1700, height: 1062))
   }
 
   @Test("a window resized by hand past square tells its size as the resizing ends, not a turn later")
   func resizedPastSquare() async {
-    let clock = ManualClock()
-    let (pane, told) = paneTelling(clock: clock)
+    let (pane, told) = paneTelling()
     pane.show(display: studio)
     pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 700, height: 900))
     pane.resizing(true)
@@ -458,7 +418,7 @@ struct StagePaneTests {
 
   @Test("a resizing by hand whose end was never said holds nothing past the scene's return or the next visit")
   func resizingEndLost() {
-    let (pane, told) = paneTelling(clock: ManualClock())
+    let (pane, told) = paneTelling()
     pane.show(display: studio)
     pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 900, height: 700))
     pane.resizing(true)
@@ -558,7 +518,6 @@ struct StagePaneTests {
 
   @Test("the gesture tip waits for the control note to fade, shows for as long, and is told as shown only then")
   func gestureTip() async {
-    let clock = ManualClock()
     let pane = controllablePane(clock: clock)
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
@@ -579,7 +538,6 @@ struct StagePaneTests {
 
   @Test("a gesture tip cut short by watching before it shows is never told as shown")
   func gestureTipCutShort() async {
-    let clock = ManualClock()
     let pane = controllablePane(clock: clock)
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
@@ -594,7 +552,7 @@ struct StagePaneTests {
 
   @Test("at Fit the keys row covers none of the stage, whose foot is the picture's own; at 100% it covers its foot")
   func rowCoversNothingAtFit() {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     pane.show(display: studio)
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 600), row: 48))
     #expect(pane.covered.top == .zero)
@@ -605,7 +563,7 @@ struct StagePaneTests {
 
   @Test("at Fit only a keyboard that reaches the picture covers the stage's foot")
   func coveredStage() {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 100)
     pane.show(display: studio)
     pane.room(room)
@@ -619,7 +577,7 @@ struct StagePaneTests {
 
   @Test("at Fit a card risen past the room's top margin goes under the bar by as much as it rose past it")
   func coveredTop() throws {
-    let pane = quietPane(clock: ManualClock())
+    let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 700), keyboard: 300)
     pane.show(display: studio)
     pane.room(room)
@@ -629,7 +587,7 @@ struct StagePaneTests {
     #expect(pane.covered.top == pane.lift - frame.minY)
   }
 
-  private func quietPane(clock: ManualClock) -> StagePane {
+  private func quietPane() -> StagePane {
     StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
   }
 

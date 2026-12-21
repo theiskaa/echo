@@ -7,7 +7,16 @@ import Testing
 @testable import EchoViewer
 
 struct FetchQueueTests {
-  private static func copy(_ id: UInt32 = 1, bytes: UInt64 = 400) throws -> FilesOffered {
+  static func nextFetch(
+    _ queue: inout FetchQueue,
+    _ message: String,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) throws -> FetchWanted {
+    let wanted: FetchWanted? = if case .fetch(let value) = queue.next() { value } else { nil }
+    return try #require(wanted, Comment(rawValue: message), sourceLocation: sourceLocation)
+  }
+
+  static func copy(_ id: UInt32 = 1, bytes: UInt64 = 400) throws -> FilesOffered {
     try #require(FilesOffered(id: id, purpose: .pastedFiles, items: 1, bytes: bytes, name: "report.pdf"))
   }
 
@@ -74,10 +83,7 @@ struct FetchQueueTests {
     #expect(asked.choice == .ask && asked.wake == nil)
     queue.bring(since: 5)?()
     #expect(woken.all.count == 2)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("Bring fetched nothing")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "Bring fetched nothing")
     #expect(wanted.asked && wanted.since == 5 && wanted.id == 2)
     #expect(queue.bring(since: 6) == nil)
   }
@@ -99,10 +105,7 @@ struct FetchQueueTests {
   func neverBack() throws {
     var (queue, session) = Self.serving()
     _ = queue.offer(try Self.copy(bytes: 1_000), from: session, writes: true, at: .zero)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     #expect(queue.began(wanted, from: 500).stage == .getting(taken: 500, of: 1_000))
     #expect(queue.took(100, of: wanted) == nil)
     #expect(queue.took(505, of: wanted) == nil)
@@ -114,10 +117,7 @@ struct FetchQueueTests {
   func unknownShare() throws {
     var (queue, session) = Self.serving()
     _ = queue.drag(try Self.drag(), from: session, delivery: Self.nowhere)
-    guard case .fetch(let dragged) = queue.next() else {
-      Issue.record("no drag to fetch")
-      return
-    }
+    let dragged = try Self.nextFetch(&queue, "no drag to fetch")
     _ = queue.began(dragged, from: 0)
     let counted = dragged.begun(
       with: try #require(FileOffer(purpose: .dragged, items: 1, bytes: 200, name: "notes.txt"))
@@ -126,10 +126,7 @@ struct FetchQueueTests {
     _ = queue.finished(.ended(.dropped), resumed: false, sessionEnding: false)
     queue.letGo(at: .zero, since: 3)
     _ = queue.offer(try Self.copy(bytes: 0), from: session, writes: true, at: .zero)
-    guard case .fetch(let empty) = queue.next() else {
-      Issue.record("no copy to fetch")
-      return
-    }
+    let empty = try Self.nextFetch(&queue, "no copy to fetch")
     _ = queue.began(empty, from: 0)
     #expect(queue.took(0, of: empty) == nil)
   }
@@ -216,10 +213,7 @@ struct FetchQueueTests {
     var (queue, session) = Self.serving(alone: .picture)
     queue.letGo(at: .seconds(1), since: 3)
     #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: .seconds(2)).choice == .bring)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     #expect(wanted.since == 3)
   }
 
@@ -229,10 +223,7 @@ struct FetchQueueTests {
     let later = BringRule.within + .seconds(1)
     queue.letGo(at: later, since: 4)
     #expect(queue.offer(try Self.picture(1), from: session, writes: true, at: later).choice == .bring)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     #expect(wanted.since == 4)
   }
 
@@ -252,10 +243,7 @@ struct FetchQueueTests {
     #expect(!claimed)
     let finished = queue.finished(.ended(.failed(.cancelled)), resumed: false, sessionEnding: false)
     #expect(finished.superseded)
-    guard case .fetch(let next) = queue.next() else {
-      Issue.record("the newer picture isn't fetched")
-      return
-    }
+    let next = try Self.nextFetch(&queue, "the newer picture isn't fetched")
     #expect(next.id == 2 && next.since == 3)
     let newerClaims = queue.claim()
     #expect(newerClaims)
@@ -310,10 +298,7 @@ struct FetchQueueTests {
   func cancelledAsKept() throws {
     var (queue, session) = Self.serving()
     _ = queue.offer(try Self.copy(), from: session, writes: true, at: .zero)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))
     let tree = FileTree()
     let held = FetchHeld(
@@ -338,10 +323,7 @@ struct FetchQueueTests {
   func cutAfterClose() throws {
     var (queue, session) = Self.serving()
     _ = queue.offer(try Self.copy(), from: session, writes: true, at: .zero)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     let closed = queue.closed()
     #expect(closed == nil)
     let offer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 400, name: "report.pdf"))

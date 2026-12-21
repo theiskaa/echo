@@ -16,14 +16,7 @@
   @MainActor
   struct StageViewFrontTests {
     private let room = CGSize(width: 402, height: 700)
-    private let studio = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
-    )
+    private let studio = DisplayInfo.retina15
 
     @Test("the scene no longer looking frontmost lets go of the Mac once, and control goes on")
     func notFrontmost() throws {

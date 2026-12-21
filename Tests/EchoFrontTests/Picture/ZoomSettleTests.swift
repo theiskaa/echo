@@ -7,18 +7,39 @@ struct ZoomSettleTests {
   // What shows of the picture, in points.
   private let room = CGSize(width: 800, height: 600)
 
+  private func settle(
+    from: CGFloat,
+    to: CGFloat,
+    fromOffset: CGPoint = .zero,
+    toOffset: CGPoint = .zero,
+    speed: CGFloat = 0,
+    drift: CGPoint? = nil,
+    picture: CGSize? = nil,
+    response: CGFloat = 0.34,
+    snap: CGFloat? = nil
+  ) -> ZoomSettle {
+    ZoomSettle(
+      fromScale: from,
+      toScale: to,
+      fromOffset: fromOffset,
+      toOffset: toOffset,
+      speed: speed,
+      drift: drift,
+      room: room,
+      picture: picture,
+      response: response,
+      snap: snap
+    )
+  }
+
   @Test("a settle sent on while the picture shrinks never shows past its far edge, at the size it has then")
   func sentOnKeepsCovering() {
-    let motion = ZoomSettle(
-      fromScale: 1,
-      toScale: 0.5,
+    let motion = settle(
+      from: 1,
+      to: 0.5,
       fromOffset: CGPoint(x: 800, y: 0),
-      toOffset: .zero,
-      speed: 0,
       drift: .zero,
-      room: room,
-      picture: CGSize(width: 1600, height: 1200),
-      response: 0.34
+      picture: CGSize(width: 1600, height: 1200)
     )
     for frame in 0...120 {
       let step = motion.step(at: CGFloat(frame) / 120)
@@ -28,14 +49,12 @@ struct ZoomSettleTests {
 
   @Test("a settle between scales a hair apart moves the offset on its own spring, not at the speed of a homothety")
   func nearScalesStayCalm() {
-    let motion = ZoomSettle(
-      fromScale: 0.5005,
-      toScale: 0.5,
+    let motion = settle(
+      from: 0.5005,
+      to: 0.5,
       fromOffset: CGPoint(x: 0, y: -150),
       toOffset: CGPoint(x: 0, y: -250),
-      speed: 0.5,
-      room: room,
-      response: 0.34
+      speed: 0.5
     )
     #expect(abs(motion.drift(at: 0).y) < 2000)
     let first = motion.step(at: 1.0 / 120)
@@ -43,13 +62,12 @@ struct ZoomSettleTests {
   }
 
   private func spring(speed: CGFloat = 0) -> ZoomSettle {
-    ZoomSettle(
-      fromScale: 2,
-      toScale: 1,
+    settle(
+      from: 2,
+      to: 1,
       fromOffset: CGPoint(x: 100, y: 40),
       toOffset: CGPoint(x: 20, y: 0),
       speed: speed,
-      room: room,
       response: 0.4
     )
   }
@@ -103,25 +121,15 @@ struct ZoomSettleTests {
 
   @Test("a settle sent on to another rest keeps how fast what shows moves, its scale's speed and its offset's")
   func sentOnKeepsItsSpeed() {
-    let first = ZoomSettle(
-      fromScale: 1,
-      toScale: 1.5,
-      fromOffset: .zero,
-      toOffset: CGPoint(x: 300, y: 0),
-      speed: 0,
-      room: room,
-      response: 0.34
-    )
+    let first = settle(from: 1, to: 1.5, toOffset: CGPoint(x: 300, y: 0))
     let now = first.step(at: 0.1)
-    let onward = ZoomSettle(
-      fromScale: now.scale,
-      toScale: 1.5,
+    let onward = settle(
+      from: now.scale,
+      to: 1.5,
       fromOffset: now.offset,
       toOffset: CGPoint(x: 300, y: 200),
       speed: first.speed(at: 0.1),
-      drift: first.drift(at: 0.1),
-      room: room,
-      response: 0.34
+      drift: first.drift(at: 0.1)
     )
     let before = first.drift(at: 0.1)
     let after = onward.drift(at: 0)
@@ -131,24 +139,8 @@ struct ZoomSettleTests {
 
   @Test("a zoom in and the same zoom out are as far along at every moment, as halving and doubling are one way")
   func movesInLog() {
-    let zoomIn = ZoomSettle(
-      fromScale: 0.25,
-      toScale: 1,
-      fromOffset: .zero,
-      toOffset: .zero,
-      speed: 0,
-      room: room,
-      response: 0.34
-    )
-    let zoomOut = ZoomSettle(
-      fromScale: 1,
-      toScale: 0.25,
-      fromOffset: .zero,
-      toOffset: .zero,
-      speed: 0,
-      room: room,
-      response: 0.34
-    )
+    let zoomIn = settle(from: 0.25, to: 1)
+    let zoomOut = settle(from: 1, to: 0.25)
     for time in [0.02, 0.1, 0.2] as [CGFloat] {
       let grown = log(zoomIn.step(at: time).scale / 0.25)
       let shrunk = log(1 / zoomOut.step(at: time).scale)
@@ -161,14 +153,12 @@ struct ZoomSettleTests {
     // A point of the picture's view as laid out, and where it shows from the scroll view's top left at both ends.
     let point = CGPoint(x: 300, y: 200)
     let shows = CGPoint(x: 120, y: 90)
-    let motion = ZoomSettle(
-      fromScale: 0.5,
-      toScale: 2,
+    let motion = settle(
+      from: 0.5,
+      to: 2,
       fromOffset: CGPoint(x: point.x * 0.5 - shows.x, y: point.y * 0.5 - shows.y),
       toOffset: CGPoint(x: point.x * 2 - shows.x, y: point.y * 2 - shows.y),
-      speed: 1.5,
-      room: room,
-      response: 0.34
+      speed: 1.5
     )
     for step in 0...40 {
       let now = motion.step(at: CGFloat(step) / 100)
@@ -179,30 +169,13 @@ struct ZoomSettleTests {
 
   @Test("a settle with nothing left to move rests at once")
   func restsAtOnce() {
-    let still = ZoomSettle(
-      fromScale: 1,
-      toScale: 1,
-      fromOffset: .zero,
-      toOffset: .zero,
-      speed: 0,
-      room: room,
-      response: 0.34
-    )
+    let still = settle(from: 1, to: 1)
     #expect(still.step(at: 0).rests)
   }
 
   @Test("a settle rests once what shows is within a quarter point of its rest and slower than 4 points a second")
   func restsOnWhatShows() {
-    let motion = ZoomSettle(
-      fromScale: 1,
-      toScale: 1.08,
-      fromOffset: .zero,
-      toOffset: CGPoint(x: 20, y: 10),
-      speed: 0,
-      room: room,
-      response: 0.34,
-      snap: 0.26
-    )
+    let motion = settle(from: 1, to: 1.08, toOffset: CGPoint(x: 20, y: 10), snap: 0.26)
     var time: CGFloat = 0
     var step = motion.step(at: time)
     while !step.rests {
@@ -217,17 +190,8 @@ struct ZoomSettleTests {
   @Test("a snap onto a stop takes the short response, a long move the long one, and one between a response between")
   func responseGoesWithTheMove() {
     func response(to scale: CGFloat) -> CGFloat {
-      ZoomSettle(
-        fromScale: 1,
-        toScale: scale,
-        fromOffset: .zero,
-        toOffset: .zero,
-        speed: 0,
-        room: room,
-        response: 0.34,
-        snap: 0.26
-      )
-      .response
+      settle(from: 1, to: scale, snap: 0.26)
+        .response
     }
     #expect(response(to: 1.02) == 0.26)
     #expect(response(to: 3) == 0.34)
@@ -237,16 +201,13 @@ struct ZoomSettleTests {
   @Test("a settle turned back never pulls the picture off an edge of what shows that it covers")
   func keepsCovering() {
     let picture = CGSize(width: 1600, height: 1000)
-    let motion = ZoomSettle(
-      fromScale: 1,
-      toScale: 1,
+    let motion = settle(
+      from: 1,
+      to: 1,
       fromOffset: CGPoint(x: 0, y: 100),
       toOffset: CGPoint(x: 200, y: 100),
-      speed: 0,
       drift: CGPoint(x: -3000, y: 0),
-      room: room,
-      picture: picture,
-      response: 0.34
+      picture: picture
     )
     for step in 0...100 {
       #expect(motion.step(at: CGFloat(step) / 200).offset.x >= 0)
@@ -271,25 +232,9 @@ struct ZoomSettleTests {
   func startsAtItsSpeed() {
     let shrinking = spring(speed: -1)
     #expect(abs(shrinking.speed(at: 0) + 1) < 0.000_001)
-    let first = ZoomSettle(
-      fromScale: 1,
-      toScale: 2,
-      fromOffset: .zero,
-      toOffset: .zero,
-      speed: 0,
-      room: room,
-      response: 0.4
-    )
+    let first = settle(from: 1, to: 2, response: 0.4)
     let now = first.step(at: 0.1)
-    let sentOn = ZoomSettle(
-      fromScale: now.scale,
-      toScale: 4,
-      fromOffset: now.offset,
-      toOffset: .zero,
-      speed: first.speed(at: 0.1),
-      room: room,
-      response: 0.4
-    )
+    let sentOn = settle(from: now.scale, to: 4, fromOffset: now.offset, speed: first.speed(at: 0.1), response: 0.4)
     #expect(abs(sentOn.speed(at: 0) - first.speed(at: 0.1)) < 0.000_001)
   }
 

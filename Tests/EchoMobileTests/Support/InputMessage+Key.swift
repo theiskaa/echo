@@ -2,6 +2,10 @@ import EchoFront
 import EchoWire
 import Testing
 
+func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
+  try #require(Key(code: code, down: down, modifiers: modifiers))
+}
+
 extension InputMessage {
   /// A key down or up with `modifiers`, as the stage sends it.
   ///

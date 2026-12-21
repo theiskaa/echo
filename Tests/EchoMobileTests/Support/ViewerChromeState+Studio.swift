@@ -28,31 +28,40 @@ extension ViewerChromeState {
     waitShown: Bool = true,
     phase: (Watching) -> VisitPhase
   ) -> ViewerChromeState {
-    var watching = Watching(name: "Studio")
-    watching.display = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3456,
-      pixelHeight: 2234,
-      pointWidth: 1728,
-      pointHeight: 1117
-    )
+    var watching = Watching.studio
     watching.pictureShown = pictureShown
-    return ViewerPresenter.chrome(
+    return studioChrome(phase(watching), mode: mode, connecting: waitShown, keys: "⌘/", capped: "⌘ /")
+  }
+
+  static func studioChrome(
+    _ phase: VisitPhase,
+    id: String = "studio",
+    device: String = "iPad",
+    mode: ViewerMode = .watching,
+    scale: ViewerScale = .fit,
+    stats: Bool = false,
+    connecting: Bool = true,
+    reconnecting: Bool = false,
+    keys: String = "",
+    capped: String = "",
+    saving: SavingShown? = nil
+  ) -> ViewerChromeState {
+    ViewerPresenter.chrome(
       ChromeFacts(
-        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "iPad", looks: MacLooks(), here: .iPad),
-        phase: phase(watching),
+        macs: VisitMacs(own: "Studio", id: id, thisDevice: device, looks: MacLooks(), here: .iPad),
+        phase: phase,
         mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: waitShown,
-        reconnectingShown: false,
+        scale: scale,
+        showsStats: stats,
+        connectingShown: connecting,
+        reconnectingShown: reconnecting,
         stillWaiting: false,
         passingNote: nil,
         pairAgainFailed: nil,
         routed: false,
-        keys: "⌘/",
-        keysCapped: "⌘ /"
+        keys: keys,
+        keysCapped: capped,
+        saving: saving
       )
     )
   }

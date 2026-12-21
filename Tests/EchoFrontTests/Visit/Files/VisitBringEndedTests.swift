@@ -9,20 +9,15 @@ import Testing
 @testable import EchoFront
 
 /// What a Bring What … Copied still waiting for its answer leaves once its visit ended.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
 @MainActor
 struct VisitBringEndedTests {
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
 
-  @Test(
-    "a Bring What … Copied asked as the visit ended says nothing on the visit opened again, however long it waits",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Bring What … Copied asked as the visit ended says nothing on the visit opened again, however long it waits")
   func bringSaysNothingAfterTryAgain() async throws {
-    let (first, firstMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, secondMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, firstMac, closeFirst) = RecordedFront.studioPair()
+    let (second, secondMac, closeSecond) = RecordedFront.studioPair()
     defer { closeSecond() }
     let visit = try await bringAsked(on: firstMac, dials: [.success(first), .success(second)])
     try await firstMac.control.send(.notice(.ended))
@@ -38,12 +33,9 @@ struct VisitBringEndedTests {
     #expect(visit.shown?.chrome.note == nil)
   }
 
-  @Test(
-    "a Bring What … Copied whose wait ran out just as its visit ended says nothing after the end",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Bring What … Copied whose wait ran out just as its visit ended says nothing after the end")
   func bringOutOfTimeAsTheVisitEnds() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let visit = try await bringAsked(on: mac, dials: [.success(link)])
     let waits = visit.bringWaits
@@ -58,11 +50,9 @@ struct VisitBringEndedTests {
   // A visit to Studio, its picture live and controlled, the moment before Connecting would show passed, and a Bring
   // What … Copied asked, whose wait for an answer the Mac on `mac` never gives has begun.
   private func bringAsked(on mac: Link, dials: [Result<Link, LinkError>]) async throws -> Visit {
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: dials)
+    let front = try await RecordedFront.home(paired: [RecordedFront.studio], dials: dials)
     front.arrives = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     try await AnsweringMac(mac)
       .showPicture()
     await untilObserved { visit.shown?.chrome.hasPicture == true }

@@ -1,6 +1,5 @@
 import CoreGraphics
 import EchoLink
-import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -82,24 +81,17 @@ extension FetchesTests {
     named offered: String,
     sentAs sent: String? = nil
   ) async throws -> (end: FileEnd, fake: FakeBringing, reports: Told<FetchReport?>) {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let fake = FakeBringing(alone: .picture)
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    // Cancelled and waited for as this returns, however it returns, once the link is closed.
-    async let _: Void = fetches.serve(viewer, as: session)
-    defer { close() }
-    let file = try #require(
-      FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: UInt64(data.count), name: offered)
-    )
-    fetches.letGo(since: 4)
-    fetches.offer(file, from: session, writes: true)
-    let end = try await Self.send(data, named: sent ?? offered, as: file, on: try #require(await streams.next()))
-    await reports.until { reports.last??.isOver == true }
-    return (end, fake, reports)
+    let (fake, reports, fetches) = Self.receiving(alone: .picture)
+    return try await serving(fetches) { session, nextStream in
+      let file = try #require(
+        FilesOffered(id: 1, purpose: .pastedFiles, items: 1, bytes: UInt64(data.count), name: offered)
+      )
+      fetches.letGo(since: 4)
+      fetches.offer(file, from: session, writes: true)
+      let end = try await Self.send(data, named: sent ?? offered, as: file, on: try #require(await nextStream()))
+      await reports.until { reports.last??.isOver == true }
+      return (end, fake, reports)
+    }
   }
 
   @Test("one picture file copied there comes by itself onto a phone's clipboard as a PNG made afresh")

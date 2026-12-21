@@ -12,17 +12,18 @@ extension HostSession {
   /// before, files are read from the disk, the picture stops as the session ends, this Mac has no routes, and the
   /// waits at the side pace and for a drag return at once, the viewer is never too quiet, and no time passes on
   /// the clock each transfer is timed by, and the viewer is a Mac.
+  /// By default the viewer can control a fake screen. No wait expires and no end or notice is supplied.
   static func run(
     _ link: Link,
-    capturing: Capturing,
+    capturing: Capturing = FakeScreen().capturing,
     posting: Posting,
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
     unlockGrant: UnlockGrant = UnlockGrant(false),
-    mayControl: Bool,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    ended: AsyncStream<Closing>,
-    told: @escaping @Sendable (Notice) async -> Void,
+    mayControl: Bool = true,
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    ended: AsyncStream<Closing> = AsyncStream { _ in },
+    told: @escaping @Sendable (Notice) async -> Void = { _ in },
     landing: Landing = .refusing,
     arrived: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
     sent: @escaping @Sendable (String, Int) async -> Void = { _, _ in },

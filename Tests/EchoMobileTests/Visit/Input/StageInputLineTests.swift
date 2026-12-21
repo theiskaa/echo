@@ -18,16 +18,11 @@ struct StageInputLineTests {
 
   // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here, and what it sent after.
   private func writing(copied: String? = nil) -> (StageInput, () -> [InputMessage]) {
-    let pasteboard = Pasteboard(
-      changeCount: { 1 },
-      isPrivate: { false },
-      hasText: { copied != nil },
-      items: { copied == nil ? 0 : 1 },
-      text: { copied },
-      put: { _ in },
-      hasPicture: { false },
-      putPicture: { _ in false }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { 1 }
+    pasteboard.hasText = { copied != nil }
+    pasteboard.items = { copied == nil ? 0 : 1 }
+    pasteboard.text = { copied }
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
     input.show(.controlling)
     input.lineKept = { true }

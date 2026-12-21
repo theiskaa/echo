@@ -10,14 +10,7 @@ import Testing
 
 @MainActor
 struct StagePaneEndTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let builtIn = DisplayInfo.retina14
 
   @Test("a first picture told only after the visit ended fades nothing in")
   func firstPictureAfterEndFadesNothing() async throws {

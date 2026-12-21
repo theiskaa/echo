@@ -7,10 +7,7 @@ import Testing
 @testable import EchoLink
 
 extension HostServiceTests {
-  @Test(
-    "a Mac remembered as it is let in, then forgotten before its session starts, gets no session",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac remembered as it is let in, then forgotten before its session starts, gets no session")
   func forgottenBeforeSeat() async throws {
     let reached = Ending()
     let gate = Ending()
@@ -18,22 +15,19 @@ extension HostServiceTests {
       reached.finish()
       await gate.wait()
     })
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    await service.decide(true, id: try await waitForRequest(states), control: true, remember: true)
-    await reached.wait()
-    try await service.stopAllowing(viewerKey)
-    gate.finish()
-    _ = await entered
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      await service.decide(true, id: try await waitForRequest(states), control: true, remember: true)
+      await reached.wait()
+      try await service.stopAllowing(viewerKey)
+      gate.finish()
+      _ = await entered
+    }
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 
   @Test(
-    "a Mac another copy of Echo allowed since this one read the list is asked about with its code, then connects as paired",
-    .timeLimit(.minutes(1))
+    "a Mac another copy of Echo allowed since this one read the list is asked about with its code, then connects as paired"
   )
   func allowedElsewhere() async throws {
     let keeping = ListKeeping.unsaved()
@@ -59,28 +53,22 @@ extension HostServiceTests {
     await servedAgain
   }
 
-  @Test(
-    "a Remember chosen for a Mac forgotten here since it was asked about is never saved, and the Mac isn't let in",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Remember chosen for a Mac forgotten here since it was asked about is never saved, and the Mac isn't let in")
   func forgottenWhileAsked() async throws {
     let (service, store, _, states) = try make()
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    let id = try await waitForRequest(states)
-    try await service.stopAllowing(viewerKey)
-    await service.decide(true, id: id, control: true, remember: true)
-    #expect(await entered == nil)
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      let id = try await waitForRequest(states)
+      try await service.stopAllowing(viewerKey)
+      await service.decide(true, id: id, control: true, remember: true)
+      #expect(await entered == nil)
+    }
     #expect(await store.confirmed(viewerKey) == nil)
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 
   @Test(
-    "a Mac saved as it is let in, whose leave to control the list takes back before its session starts, only watches",
-    .timeLimit(.minutes(1))
+    "a Mac saved as it is let in, whose leave to control the list takes back before its session starts, only watches"
   )
   func savedControlTakenBeforeSeat() async throws {
     let gate = Ending()
@@ -105,10 +93,7 @@ extension HostServiceTests {
     await served
   }
 
-  @Test(
-    "a Mac allowed this once to control, whatever the list says of it meanwhile, controls",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac allowed this once to control, whatever the list says of it meanwhile, controls")
   func onceControls() async throws {
     let gate = Ending()
     let reached = Ending()
@@ -132,10 +117,7 @@ extension HostServiceTests {
     await served
   }
 
-  @Test(
-    "a Mac whose leave to control is taken back before its session starts only watches",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac whose leave to control is taken back before its session starts only watches")
   func controlTakenBeforeSeat() async throws {
     let gate = Ending()
     let reached = Ending()
@@ -160,8 +142,7 @@ extension HostServiceTests {
   }
 
   @Test(
-    "a Mac forgotten here while it is let in gets no session, though it is allowed again by the time it would start",
-    .timeLimit(.minutes(1))
+    "a Mac forgotten here while it is let in gets no session, though it is allowed again by the time it would start"
   )
   func forgottenAndBackBeforeSeat() async throws {
     let gate = Ending()
@@ -172,23 +153,18 @@ extension HostServiceTests {
     })
     let home = PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true)
     try await store.remember(home)
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer)
-    await reached.wait()
-    try await service.stopAllowing(viewerKey)
-    try await store.remember(home)
-    gate.finish()
-    _ = await entered
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer)
+      await reached.wait()
+      try await service.stopAllowing(viewerKey)
+      try await store.remember(home)
+      gate.finish()
+      _ = await entered
+    }
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 
-  @Test(
-    "a device allowed to unlock as it is paired is remembered so, and one allowed only to watch is not",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a device allowed to unlock as it is paired is remembered so, and one allowed only to watch is not")
   func unlockChosenAtPairing() async throws {
     let (service, store, _, states) = try make()
     let watcherKey = KeyHash.sample("watcher")
@@ -206,8 +182,7 @@ extension HostServiceTests {
   }
 
   @Test(
-    "a device allowed to hear as it is paired is remembered so, and one left off stays unanswered, to be asked later",
-    .timeLimit(.minutes(1))
+    "a device allowed to hear as it is paired is remembered so, and one left off stays unanswered, to be asked later"
   )
   func hearChosenAtPairing() async throws {
     let (service, store, _, states) = try make()
@@ -237,10 +212,7 @@ extension HostServiceTests {
     #expect(await service.mayUnlock(viewerKey, saved: saved))
   }
 
-  @Test(
-    "Macs the list doesn't allow read the saved list only as one of them is asked about, one at a time",
-    .timeLimit(.minutes(1))
-  )
+  @Test("Macs the list doesn't allow read the saved list only as one of them is asked about, one at a time")
   func strangersDontRead() async throws {
     let reads = Atomic(0)
     let seal = try Self.seal { reads.add(1, ordering: .relaxed) }

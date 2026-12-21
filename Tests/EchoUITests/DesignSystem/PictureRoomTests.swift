@@ -5,7 +5,7 @@ import Testing
 
 struct PictureRoomTests {
   // A Mac's screen at 16:9, at 16:10, a MacBook's, at 4:3, and one turned upright.
-  private static let displays = [
+  static let displays = [
     CGSize(width: 2560, height: 1440),
     CGSize(width: 2560, height: 1600),
     CGSize(width: 3024, height: 1964),
@@ -19,6 +19,7 @@ struct PictureRoomTests {
     CGSize(width: 418, height: 573),
     CGSize(width: 386, height: 716),
   ]
+  private let whole = CGSize(width: 1164, height: 736)
   private let row: CGFloat = 48
 
   @Test(
@@ -50,13 +51,12 @@ struct PictureRoomTests {
 
   @Test("the keys row alone covers nothing of the fitting room, so nothing lifts")
   func rowAloneCoversNothing() {
-    #expect(PictureRoom(whole: CGSize(width: 1164, height: 736), row: row).cover == nil)
-    #expect(PictureRoom(whole: CGSize(width: 1164, height: 736)).cover == nil)
+    #expect(PictureRoom(whole: whole, row: row).cover == nil)
+    #expect(PictureRoom(whole: whole).cover == nil)
   }
 
   @Test("a keyboard takes none of the room, and its top, or the row's on it, is what the lift reckons with")
   func keyboard() {
-    let whole = CGSize(width: 1164, height: 736)
     let alone = PictureRoom(whole: whole, keyboard: 300)
     #expect(alone.fitting == whole)
     #expect(alone.cover == 436)
@@ -67,7 +67,6 @@ struct PictureRoomTests {
 
   @Test("at 100% the picture scrolls clear of the row and the keyboard under it")
   func foot() {
-    let whole = CGSize(width: 1164, height: 736)
     #expect(PictureRoom(whole: whole).foot == .zero)
     #expect(PictureRoom(whole: whole, row: row).foot == 48)
     #expect(PictureRoom(whole: whole, row: row, keyboard: 300).foot == 348)
@@ -75,7 +74,6 @@ struct PictureRoomTests {
 
   @Test("the strip of typed text takes none of the picture's room, but the lift, the pad and 100% keep clear of it")
   func strip() {
-    let whole = CGSize(width: 1164, height: 736)
     let room = PictureRoom(whole: whole, row: row, keyboard: 300, strip: 60)
     #expect(room.fitting == PictureRoom(whole: whole, row: row).fitting)
     #expect(room.cover == 328)
@@ -158,21 +156,18 @@ struct PictureRoomTests {
 
   @Test("with a keyboard up and no keys row the strip stands a gap under the picture, which it moves nothing of")
   func loneStripOverAKeyboard() {
-    let whole = CGSize(width: 804, height: 1096)
     let keyboard: CGFloat = 400
-    let room = PictureRoom(whole: whole, keyboard: keyboard, strip: stripRoom)
-    let display = CGSize(width: 2560, height: 1600)
-    let frame = room.fitted(display: display)
-    let stripTop = whole.height - keyboard - room.rowRise(display: display) - stripRoom
-    #expect(!room.standsAtTop(display: display))
-    let alone = PictureRoom(whole: whole, keyboard: keyboard)
-    #expect(frame == alone.fitted(display: display))
+    let room = PictureRoom(whole: upright, keyboard: keyboard, strip: stripRoom)
+    let frame = room.fitted(display: wide)
+    let stripTop = upright.height - keyboard - room.rowRise(display: wide) - stripRoom
+    #expect(!room.standsAtTop(display: wide))
+    let alone = PictureRoom(whole: upright, keyboard: keyboard)
+    #expect(frame == alone.fitted(display: wide))
     #expect(stripTop - frame.maxY == PictureRoom.gap)
   }
 
   @Test("where the margin under the picture is short of the strip, the row stays at the foot and the picture stays put")
   func stripWithoutRoom() {
-    let whole = CGSize(width: 1164, height: 736)
     let display = CGSize(width: 2560, height: 1440)
     let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
     let alone = PictureRoom(whole: whole, row: row)

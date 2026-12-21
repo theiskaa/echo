@@ -39,10 +39,7 @@ extension StageFilesTests {
       .allSatisfy { !$0.contains("/") }
   }
 
-  @Test(
-    "two files and a folder copied on the Mac wait for Bring, then are saved whole in its folder, with Share…",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("two files and a folder copied on the Mac wait for Bring, then are saved whole in its folder, with Share…")
   func bringsTwoFilesAndAFolder() async throws {
     let (root, arrivals) = Self.folders()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -74,8 +71,7 @@ extension StageFilesTests {
   }
 
   @Test(
-    "files of which only some could be saved say how many of them are in Files, tell the Mac they couldn't all be, and share those",
-    .enabled(if: Frame.pictureDecodes)
+    "files of which only some could be saved say how many of them are in Files, tell the Mac they couldn't all be, and share those"
   )
   func someSaved() async throws {
     let root = FileManager.default.temporaryDirectory
@@ -112,10 +108,7 @@ extension StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "the share sheet covers the picture while it is up, so nothing goes to the Mac, even as Echo's own cover goes",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the share sheet covers the picture while it is up, so nothing goes to the Mac, even as Echo's own cover goes")
   func shareSheetCovers() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -132,10 +125,7 @@ extension StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "a second bring of the same files is saved beside the first under free names, never over them",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a second bring of the same files is saved beside the first under free names, never over them")
   func bringsAgainBeside() async throws {
     let (root, arrivals) = Self.folders()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -162,10 +152,7 @@ extension StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "files cancelled halfway leave nothing behind, neither saved nor still arriving",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files cancelled halfway leave nothing behind, neither saved nor still arriving")
   func cancelHalfwayLeavesNothing() async throws {
     let (root, arrivals) = Self.folders()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -201,10 +188,7 @@ extension StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "files that leave too little room here are refused before anything arrives, and the card says so",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files that leave too little room here are refused before anything arrives, and the card says so")
   func noRoomRefused() async throws {
     let opened = Recorder<Bool>()
     let full = MobileArrivals { _ in

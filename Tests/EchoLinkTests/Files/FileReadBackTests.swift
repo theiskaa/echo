@@ -8,6 +8,7 @@ import Testing
 
 // A taken up transfer reads back what it held before it says where it stands: that reading back gives way to the
 // sender's word and to another transfer waiting, however long it would take.
+@Suite(.timeLimit(.minutes(1)))
 struct FileReadBackTests {
   // What a first stream left of a file of nine bytes: four of them.
   private static func partial(_ purpose: FilePurpose = .dropped) async throws -> PartialArrival {
@@ -47,10 +48,7 @@ struct FileReadBackTests {
     return partial.moved(to: store)
   }
 
-  @Test(
-    "a resume the sender cancels as it reads back ends cancelled, saying nothing of where it stood",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a resume the sender cancels as it reads back ends cancelled, saying nothing of where it stood")
   func cancelledWhileReadingBack() async throws {
     let partial = Self.endless(try await Self.partial())
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
@@ -62,7 +60,7 @@ struct FileReadBackTests {
     #expect(try await viewer.next() == nil)
   }
 
-  @Test("a resume another transfer waits behind as it reads back stops, keeping all it held", .timeLimit(.minutes(1)))
+  @Test("a resume another transfer waits behind as it reads back stops, keeping all it held")
   func supersededWhileReadingBack() async throws {
     let partial = Self.endless(try await Self.partial())
     let (_, host, _) = SideStream<FileMessage>.memoryPair()
@@ -74,10 +72,7 @@ struct FileReadBackTests {
     #expect(kept.held == (0, 4))
   }
 
-  @Test(
-    "a resume the person cancels as it reads back stops at once, and tells the sender it was cancelled",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a resume the person cancels as it reads back stops at once, and tells the sender it was cancelled")
   func personCancelsWhileReadingBack() async throws {
     let partial = Self.endless(try await Self.partial())
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
@@ -87,10 +82,7 @@ struct FileReadBackTests {
     #expect(try await viewer.next() == .failed(.cancelled))
   }
 
-  @Test(
-    "a resume the sender refuses as it reads back, as one that no longer has it, stops at once and is refused",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a resume the sender refuses as it reads back, as one that no longer has it, stops at once and is refused")
   func refusedWhileReadingBack() async throws {
     let partial = Self.endless(try await Self.partial(.pastedFiles))
     let (shared, viewer, _) = SideStream<FileMessage>.memoryPair()

@@ -138,8 +138,6 @@ extension PicturePaneZoomTests {
 
   @Test("Actual Size from a zoom past a Fit above 100% comes to 100% in one press", arguments: [1, 2])
   func actualUnderFitInOnePress(scale: CGFloat) throws {
-    // A display of 800 by 450 of this Mac's points, so Fit is a little above 100%.
-    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
     let pane = pane(showing: small.scaled(by: scale), scale: scale)
     defer { pane.end() }
     let fit = try #require(pane.fitValue)
@@ -152,8 +150,6 @@ extension PicturePaneZoomTests {
 
   @Test("Actual Size where Fit is above 100% is told as 100%, and stays at 100% as the room grows")
   func actualUnderFitTold() throws {
-    // A display of 800 by 450 of this Mac's points, so Fit is a little above 100%.
-    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
     let pane = pane(showing: small)
     defer { pane.end() }
     let fit = try #require(pane.fitValue)
@@ -215,7 +211,7 @@ extension PicturePaneZoomTests {
     #expect(try #require(pane.zooms.laidOut) < laidOut / 1.2)
     #expect(pane.zooms.onward != nil)
     #expect(await pane.started(try wholeStarted(generation: 2)))
-    try draw(2, on: pane)
+    try pane.drawSample(2)
     await eventually { pane.zooms.onward == nil }
     #expect(pane.settleLink != nil)
     #expect(pane.aimedZoom == .fit)
@@ -234,7 +230,7 @@ extension PicturePaneZoomTests {
     pane.map.clicked()
     #expect(pane.settleLink == nil)
     #expect(pane.zooms.laidOut == edge)
-    try draw(2, on: pane)
+    try pane.drawSample(2)
     await eventually { pane.settleLink != nil }
   }
 
@@ -247,11 +243,11 @@ extension PicturePaneZoomTests {
     // A part asked before shows meanwhile.
     let other = StreamStarted(generation: 2, display: display.id, width: 900, height: 600, region: crop)
     #expect(await pane.started(other))
-    try draw(2, on: pane)
+    try pane.drawSample(2)
     await eventually { pane.placing.shown?.generation == 2 }
     #expect(pane.zooms.onward != nil)
     #expect(await pane.started(try wholeStarted(generation: 3)))
-    try draw(3, on: pane)
+    try pane.drawSample(3)
     await eventually { pane.zooms.onward == nil }
   }
 
@@ -267,7 +263,7 @@ extension PicturePaneZoomTests {
     #expect(MoveAsk.covers(shown, drawn: pane.placing.shownShare, whole: false))
     #expect(await pane.started(try wholeStarted(generation: 2)))
     #expect(pane.zooms.laidOut == edge)
-    try draw(2, on: pane)
+    try pane.drawSample(2)
     await eventually { pane.zooms.laidOut == nil }
     #expect(pane.zooms.zoom == .fit)
   }
@@ -339,7 +335,7 @@ extension PicturePaneZoomTests {
     #expect(await pane.started(try wholeStarted(generation: 2)))
     // As a second Zoom Out asks for all of it again at other pixels, before the first's picture draws.
     #expect(await pane.started(try wholeStarted(generation: 3)))
-    try draw(3, on: pane)
+    try pane.drawSample(3)
     await eventually { pane.zooms.onward == nil }
   }
 
@@ -362,7 +358,7 @@ extension PicturePaneZoomTests {
     defer { pane.end() }
     pane.map.clicked()
     #expect(await pane.started(try wholeStarted(generation: 2)))
-    try draw(2, on: pane, qp: 40)
+    try pane.drawSample(2, qp: 40)
     await eventually { !pane.placing.drawn.awaitsFirst(of: 2) }
     #expect(pane.placing.shown?.generation == 1)
     let asked = told.count
@@ -378,7 +374,7 @@ extension PicturePaneZoomTests {
     let crop = try #require(told.last?.region)
     let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
     #expect(await pane.started(first))
-    try draw(1, on: pane, width: width)
+    try pane.drawSample(1, width: width)
     await eventually { pane.placing.shown?.generation == 1 }
     return pane
   }
@@ -388,23 +384,6 @@ extension PicturePaneZoomTests {
     let whole = try #require(told.last)
     #expect(whole.region == nil)
     return StreamStarted(generation: generation, display: display.id, width: whole.width, height: whole.height)
-  }
-
-  // Draws a picture of `generation` in the pane.
-  func draw(_ generation: UInt32, on pane: PicturePane, width: Int = 8, qp: UInt8 = 22) throws {
-    let context = try #require(
-      CGContext(
-        data: nil,
-        width: width,
-        height: 8,
-        bitsPerComponent: 8,
-        bytesPerRow: .zero,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-      )
-    )
-    let image = try #require(context.makeImage())
-    pane.placing.drawn.drew(image, PictureTag(generation: generation, frame: 1, qp: qp))
   }
 
   @Test("a drag across the map asks for a part only where it leaves what is drawn, once, and where it rests")
@@ -501,19 +480,7 @@ extension PicturePaneZoomTests {
     // The pointer rests at the edge of what shows, so the picture glides.
     let shown = pane.picture.visibleRect
     let edge = pane.picture.convert(CGPoint(x: shown.maxX - 1, y: shown.midY), to: nil)
-    let move = try #require(
-      NSEvent.mouseEvent(
-        with: .mouseMoved,
-        location: edge,
-        modifierFlags: [],
-        timestamp: .zero,
-        windowNumber: window.windowNumber,
-        context: nil,
-        eventNumber: .zero,
-        clickCount: .zero,
-        pressure: .zero
-      )
-    )
+    let move = try mouse(.mouseMoved, at: edge, in: window)
     pane.picture.mouseMoved(with: move)
     #expect(pane.zooms.glides == display.id)
     // The other display shows, which stops the glide on the first.
@@ -563,8 +530,8 @@ extension PicturePaneZoomTests {
     defer { pane.end() }
     let window = NSWindow(contentRect: pane.frame, styleMask: .titled, backing: .buffered, defer: true)
     window.contentView = pane
-    let plus = try Self.command("+", shift: true, code: 24)
-    let minus = try Self.command("-", shift: false, code: 27)
+    let plus = try NSEvent.command("+", shift: true, code: 24)
+    let minus = try NSEvent.command("-", shift: false, code: 27)
     // The window offers a key with Command to its views before the main menu sees it.
     #expect(!window.performKeyEquivalent(with: plus))
     #expect(!window.performKeyEquivalent(with: minus))
@@ -573,24 +540,6 @@ extension PicturePaneZoomTests {
     #expect(!pane.picture.isTakingInput)
     #expect(window.performKeyEquivalent(with: plus))
     #expect(window.performKeyEquivalent(with: minus))
-  }
-
-  // A key typed with Command, and Shift where `shift` says.
-  private static func command(_ key: String, shift: Bool, code: UInt16) throws -> NSEvent {
-    try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: shift ? [.command, .shift] : [.command],
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: key,
-        charactersIgnoringModifiers: key,
-        isARepeat: false,
-        keyCode: code
-      )
-    )
   }
 
   @Test("a generation started while a zoom settles is drawn at its own pixels at once, not after the settle")
@@ -614,21 +563,23 @@ extension PicturePaneZoomTests {
     pane.stepSettle(at: 0.1, after: 0.09)
     #expect(pane.metalLayer.drawableSize == CGSize(width: Int(asked.width), height: Int(asked.height)))
   }
-}
 
-extension PicturePaneZoomTests {
+  private func pinch(_ pane: PicturePane, rate: CGFloat, steps: Int) {
+    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
+    for step in 1...steps {
+      clock.advance(by: .milliseconds(16))
+      pane.movePinch(exp(rate / 60) - 1, time: TimeInterval(step) / 60)
+    }
+  }
+
   @Test("a slow pinch from Fit asks the other Mac once, ahead of the fingers' lift, for the zoom it reaches")
   func slowPinchAsksAhead() throws {
     let pane = pane(showing: display.scaled(by: 2), scale: 2)
     defer { pane.end() }
     let asked = told.count
     let atFit = try #require(told.last)
-    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
     // A third again in about a second and a half, past which the picture asked at Fit shows clearly coarse.
-    for step in 1...100 {
-      clock.advance(by: .milliseconds(16))
-      pane.movePinch(exp(0.3 / 60) - 1, time: TimeInterval(step) / 60)
-    }
+    pinch(pane, rate: 0.3, steps: 100)
     #expect(told.count == asked + 1)
     // Near Fit the part with its margin is most of the display, so all of it comes, at the pixels of the zoom ahead.
     let ahead = try #require(told.last)
@@ -641,11 +592,7 @@ extension PicturePaneZoomTests {
     let pane = pane(showing: display.scaled(by: 2), scale: 2)
     defer { pane.end() }
     let asked = told.count
-    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
-    for step in 1...100 {
-      clock.advance(by: .milliseconds(16))
-      pane.movePinch(exp(0.3 / 60) - 1, time: TimeInterval(step) / 60)
-    }
+    pinch(pane, rate: 0.3, steps: 100)
     #expect(told.count == asked + 1)
     #expect(pane.zooms.pinchPause == nil)
     pane.endPinch(time: 2)
@@ -661,11 +608,7 @@ extension PicturePaneZoomTests {
     let pane = pane(showing: display.scaled(by: 2), scale: 2)
     defer { pane.end() }
     let asked = told.count
-    pane.beginPinch(at: CGPoint(x: 500, y: 300), time: 0)
-    for step in 1...20 {
-      clock.advance(by: .milliseconds(16))
-      pane.movePinch(exp(2.5 / 60) - 1, time: TimeInterval(step) / 60)
-    }
+    pinch(pane, rate: 2.5, steps: 20)
     #expect(told.count == asked)
     pane.endPinch(time: 1)
     #expect(told.count == asked + 1)

@@ -48,9 +48,7 @@ public final class AnsweringMac: Sendable {
   ///
   /// - Throws: When the link fails.
   public func showPicture() async throws {
-    try await link.welcome()
-    try await link.startPicture()
-    try await link.video.send(.picture())
+    try await link.letInWithPicture()
     answerUntilClosed()
   }
 

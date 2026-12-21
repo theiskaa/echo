@@ -20,6 +20,17 @@ extension FakeStreams {
     Picture(hiding: hidden, showingPointer: false, streaming: streaming)
   }
 
+  func started(
+    for viewport: Viewport,
+    hiding hidden: HiddenWindows = HiddenWindows(pause: ManualClock.never)
+  ) async throws -> (Picture, FrameQueue<EncodedFrame>.Iterator) {
+    let picture = picture(hiding: hidden)
+    let ends = picture.attach()
+    let frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    return (picture, frames)
+  }
+
   /// The frame a capture from `stream` brings, at a size, acknowledged as a viewer would.
   ///
   /// - Parameters:

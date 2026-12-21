@@ -6,51 +6,39 @@ import Testing
 @testable import EchoLink
 
 extension HostServiceTests {
-  @Test(
-    "once this Mac keeps too much the person hears it at once, while the session running goes on",
-    .timeLimit(.minutes(1))
-  )
+  @Test("once this Mac keeps too much the person hears it at once, while the session running goes on")
   func fullHeardAtOnce() async throws {
     let full = Ending()
     let (service, store, _, states) = try make(full: full)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let running = Task { try await service.run() }
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    full.finish()
-    await eventually { states.last?.problem == .overfull }
-    #expect(states.last?.isFull == true)
-    #expect(states.last?.viewer != nil)
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      full.finish()
+      await eventually { states.last?.problem == .overfull }
+      #expect(states.last?.isFull == true)
+      #expect(states.last?.viewer != nil)
+    }
     running.cancel()
     _ = await running.result
   }
 
-  @Test(
-    "a Mac asking as this Mac fills is told no at once, not once the person's minute is up",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac asking as this Mac fills is told no at once, not once the person's minute is up")
   func fullAnswersPrompt() async throws {
     let full = Ending()
     let (service, _, _, states) = try make(full: full)
     let running = Task { try await service.run() }
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    _ = try await waitForRequest(states)
-    full.finish()
-    #expect(await entered == nil)
-    #expect(states.last?.request == nil)
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      _ = try await waitForRequest(states)
+      full.finish()
+      #expect(await entered == nil)
+      #expect(states.last?.request == nil)
+    }
     running.cancel()
     _ = await running.result
   }
 
-  @Test("no session starts once this Mac keeps too much, and no Mac is asked about", .timeLimit(.minutes(1)))
+  @Test("no session starts once this Mac keeps too much, and no Mac is asked about")
   func noneInOnceFull() async throws {
     let full = Ending()
     let (service, store, _, states) = try make(full: full)
@@ -69,10 +57,7 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.viewer == nil && $0.request == nil })
   }
 
-  @Test(
-    "a Mac whose exchange began before this Mac filled is told no as it would be asked about, and no prompt shows",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac whose exchange began before this Mac filled is told no as it would be asked about, and no prompt shows")
   func noPromptOnceFull() async throws {
     let full = Ending()
     let (service, _, _, states) = try make(full: full)
@@ -82,29 +67,21 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.request == nil })
   }
 
-  @Test(
-    "a Mac allowed as this Mac fills is told no, whatever the person answered",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac allowed as this Mac fills is told no, whatever the person answered")
   func allowedAsItFills() async throws {
     let full = Ending()
     let (service, _, _, states) = try make(full: full)
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    let id = try await waitForRequest(states)
-    full.finish()
-    await service.decide(true, id: id, control: true, remember: false)
-    #expect(await entered == nil)
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      let id = try await waitForRequest(states)
+      full.finish()
+      await service.decide(true, id: id, control: true, remember: false)
+      #expect(await entered == nil)
+    }
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 
-  @Test(
-    "a Mac the person allowed and asked to remember is never saved once this Mac fills as it would be",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a Mac the person allowed and asked to remember is never saved once this Mac fills as it would be")
   func rememberedAsItFills() async throws {
     let full = Ending()
     let filling = Atomic(false)
@@ -120,15 +97,13 @@ extension HostServiceTests {
       write: kept.write
     )
     let (service, store, _, states) = try make(full: full, keeping: keeping)
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    let id = try await waitForRequest(states)
-    filling.store(true, ordering: .relaxed)
-    await service.decide(true, id: id, control: true, remember: true)
-    #expect(await entered == nil)
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      let id = try await waitForRequest(states)
+      filling.store(true, ordering: .relaxed)
+      await service.decide(true, id: id, control: true, remember: true)
+      #expect(await entered == nil)
+    }
     filling.store(false, ordering: .relaxed)
     #expect(await store.confirmed(viewerKey) == nil)
   }

@@ -39,17 +39,22 @@ extension StageInput {
   /// Input over a visit controlling Studio, whose messages are kept.
   ///
   /// - Parameters:
+  ///   - trackpad: Switch to Trackpad after control starts.
   ///   - clock: The clock keys repeat by, and a held Delete waits on.
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
   /// - Returns: The input and what it sent.
   static func controlling(
+    trackpad: Bool = false,
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
     playsHaptics: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics)
     input.show(.controlling)
+    if trackpad {
+      input.touchMode = .trackpad
+    }
     return (input, sent)
   }
 

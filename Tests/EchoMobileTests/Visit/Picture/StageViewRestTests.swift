@@ -268,17 +268,14 @@
           clock: ManualClock()
         )
         pane.room(PictureRoom(whole: room))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
-        pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.5, y: 0.5))
-        stage.update()
-        stage.layoutIfNeeded()
-        try body(stage, pane)
+        try window.withStage(pane, size: room) { stage in
+          stage.update()
+          stage.layoutIfNeeded()
+          pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.5, y: 0.5))
+          stage.update()
+          stage.layoutIfNeeded()
+          try body(stage, pane)
+        }
       }
     }
   }

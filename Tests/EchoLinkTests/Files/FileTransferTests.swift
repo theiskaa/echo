@@ -16,19 +16,6 @@ struct FileTransferTests {
     now: { .zero },
     quiet: ManualClock.never
   )
-  // The receiver here always ends its direction, so the wait for it never has to run out.
-  private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
-
-  private static func offer(_ walk: FileWalk) throws -> FileOffer {
-    try #require(
-      FileOffer(
-        purpose: .dropped,
-        items: UInt32(walk.items.count),
-        bytes: walk.bytes,
-        name: walk.roots.first ?? ""
-      )
-    )
-  }
 
   // Sends what was dropped from one tree into another, as the two Macs would, and says how each side ended.
   private static func transfer(
@@ -41,19 +28,10 @@ struct FileTransferTests {
     taken: @escaping @Sendable (UInt64) -> Void = { _ in }
   ) async throws -> (sent: FileEnd, received: FileArrival) {
     let walk = FileWalk(dropped.map { URL(filePath: $0) }, source: source.source)
-    let offer = try offer(walk)
+    let offer = try walk.dropOffer()
     before()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: progress
-    )
+    async let sent = walk.send(.offer(offer), on: viewer, from: source.source, pace: pace, progress: progress)
     guard case .offer(let offered) = try await host.next() else {
       Issue.record("no offer came")
       return (await sent, .failed(.badEntry))
@@ -195,7 +173,7 @@ struct FileTransferTests {
     let source = FileTree(["/d": .folder, "/d/a": .file(contents, runs: false)])
     let target = FileTree()
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let kinds = Recorder<String>()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair { kinds.record(Self.kind(of: $0)) }
     let (stalls, stall) = AsyncStream<Void>.makeStream()
@@ -219,16 +197,7 @@ struct FileTransferTests {
       now: { .zero },
       quiet: ManualClock.never
     )
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    async let sent = walk.send(.offer(offer), on: viewer, from: source.source, pace: pace)
     _ = try await host.next()
     try await host.send(.accept)
     async let received = FileReceiving.receive(offer, on: host, into: target.store(at: "/in"))
@@ -258,18 +227,9 @@ struct FileTransferTests {
   func goneAnswersOnlyAFetch() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("x".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    async let sent = walk.send(.offer(offer), on: viewer, from: source.source, pace: Self.pace)
     _ = try await host.next()
     try await host.send(.refuse(.gone))
     #expect(await sent == .failed(.badEntry))
@@ -282,7 +242,7 @@ struct FileTransferTests {
   func cancelledWaiting() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(.noise(300_000), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let (cancels, cancel) = AsyncStream<@Sendable () -> Void>.makeStream()
     let wide = FileSending.Pace(
@@ -292,15 +252,12 @@ struct FileTransferTests {
       now: { .zero },
       quiet: ManualClock.never
     )
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
+    async let sent = walk.send(
+      .offer(offer),
       on: viewer,
-      source: source.source,
+      from: source.source,
       pace: wide,
-      cancelling: { cancel.yield($0) },
-      lingering: Self.never,
-      progress: { _ in }
+      cancelling: { cancel.yield($0) }
     )
     _ = try await host.next()
     try await host.send(.accept)
@@ -328,7 +285,7 @@ struct FileTransferTests {
   func paceBoundsUnread() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(.noise(600_000), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     // The least a pace ever allows: a top-up and the largest piece.
     let limit = SideCredit.topUp + Framing.headerSize + FileData.longest
@@ -348,16 +305,7 @@ struct FileTransferTests {
       now: { .zero },
       quiet: ManualClock.never
     )
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    async let sent = walk.send(.offer(offer), on: viewer, from: source.source, pace: pace)
     _ = try await host.next()
     try await host.send(.accept)
     var written = 0
@@ -383,7 +331,7 @@ struct FileTransferTests {
   func neverEnded() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let (waits, waiting) = AsyncStream<Void>.makeStream()
     let (ends, end) = AsyncStream<Void>.makeStream()
@@ -416,13 +364,7 @@ struct FileTransferTests {
   }
 
   // Pieces of the largest size, with no wait.
-  private static let wide = FileSending.Pace(
-    piece: { FileData.longest },
-    sent: { _ in 0 },
-    wait: { _ in },
-    now: { .zero },
-    quiet: ManualClock.never
-  )
+  private static let wide = SideStream<FileMessage>.unpaced()
 
   // The pace, also counting the bytes it is told left: those on the wire.
   private static func counting(_ pace: FileSending.Pace, into wire: Recorder<Int>) -> FileSending.Pace {
@@ -648,7 +590,7 @@ struct FileTransferTests {
     )
     let target = FileTree()
     let walk = FileWalk([URL(filePath: "/d/a")], source: source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let cancelled = Mutex(false)
     // Nothing of the block goes once it comes: not even its header.
@@ -664,16 +606,7 @@ struct FileTransferTests {
       now: { .zero },
       quiet: ManualClock.never
     )
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    async let sent = walk.send(.offer(offer), on: viewer, from: source, pace: pace)
     _ = try await host.next()
     try await host.send(.accept)
     async let received = FileReceiving.receive(offer, on: host, into: target.store(at: "/in"))

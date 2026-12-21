@@ -6,10 +6,6 @@ import Testing
 @testable import EchoMobile
 
 struct KeyRowWaitingTests {
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   @Test("a key in a scrolling middle sends nothing as the finger lands, and goes down and up at the lift")
   func tapAtLift() throws {
     var row = KeyRowPresses()

@@ -328,8 +328,7 @@ struct TrackpadDragTests {
     let heard = HapticsHeard()
     // Heard only from after the switcher's press.
     var hearing = false
-    let (input, _) = StageInput.controlling(haptics: heard.player) { hearing }
-    input.touchMode = .trackpad
+    let (input, _) = StageInput.controlling(trackpad: true, haptics: heard.player) { hearing }
     input.row(.press(.switchApps), at: .zero)
     hearing = true
     land(input, at: .zero)
@@ -416,8 +415,7 @@ struct TrackpadDragTests {
 
   // Input controlling Studio in Trackpad mode, whose haptics play to `heard` where one is given.
   private func trackpad(heard: HapticsHeard? = nil) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = StageInput.controlling(haptics: heard?.player ?? .none) { heard != nil }
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true, haptics: heard?.player ?? .none) { heard != nil }
     return (input, sent)
   }
 
@@ -451,8 +449,7 @@ struct TrackpadDragTests {
 
   // The trackpad's lesson practised up to its drag, each step passed as the person would and seen first.
   private func lessonAtDrag(_ clock: ManualClock) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = StageInput.controlling(clock: clock)
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true, clock: clock)
     input.startLesson()
     clock.advance(by: TrackpadLesson.seen)
     let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)

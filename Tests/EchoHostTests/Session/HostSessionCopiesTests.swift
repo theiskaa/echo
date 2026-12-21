@@ -29,12 +29,9 @@ struct HostSessionCopiesTests {
     let clock = ManualClock()
     async let session: Void? = try? HostSession.run(
       host,
-      capturing: FakeScreen().capturing,
       posting: hands.posting,
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in },
       files: files.source,
       after: after,
       device: device

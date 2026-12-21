@@ -30,21 +30,19 @@ final class InputPosterPlaceTests {
     .enabled(if: hasDisplay)
   )
   func overtakenPress() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    // C, then B again, were shown before the press aimed at B's first place was taken off the queue.
-    poster.show(Self.other, place: 2)
-    poster.post(try Self.press(down: true, at: 1))
-    poster.post(Self.scroll(.began))
-    poster.post(try Self.move(to: 100, 100, holding: []))
-    poster.show(Self.display, place: 3)
-    poster.post(try Self.press(down: false, at: 1))
-    poster.post(try Self.move(to: 100, 100, holding: []))
-    poster.post(try Self.press(down: true, at: 3))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      // C, then B again, were shown before the press aimed at B's first place was taken off the queue.
+      poster.show(Self.other, place: 2)
+      poster.post(try Self.press(down: true, at: 1))
+      poster.post(Self.scroll(.began))
+      poster.post(try Self.move(to: 100, 100, holding: []))
+      poster.show(Self.display, place: 3)
+      poster.post(try Self.press(down: false, at: 1))
+      poster.post(try Self.move(to: 100, 100, holding: []))
+      poster.post(try Self.press(down: true, at: 3))
+      await settle(poster)
+    }
     // The press at B's place now, which the end lets go of.
     #expect(events.all == ["down", "up"])
   }
@@ -54,21 +52,19 @@ final class InputPosterPlaceTests {
     .enabled(if: hasDisplay)
   )
   func staleAtAKnownPoint() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    poster.show(Self.other, place: 2)
-    poster.show(Self.display, place: 3)
-    let known = try Self.move(to: 100, 100, holding: [])
-    poster.post(known.placed(3))
-    poster.post(try Self.press(down: true, at: 1))
-    poster.post(Self.scroll(.began))
-    poster.post(try Self.press(down: true, at: 3))
-    poster.post(try Self.press(down: false, at: 1))
-    await settle(poster)
-    #expect(events.all == ["move", "down", "up"])
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      poster.show(Self.other, place: 2)
+      poster.show(Self.display, place: 3)
+      let known = try Self.move(to: 100, 100, holding: [])
+      poster.post(known.placed(3))
+      poster.post(try Self.press(down: true, at: 1))
+      poster.post(Self.scroll(.began))
+      poster.post(try Self.press(down: true, at: 3))
+      poster.post(try Self.press(down: false, at: 1))
+      await settle(poster)
+      #expect(events.all == ["move", "down", "up"])
+    }
   }
 
   @Test(
@@ -76,30 +72,26 @@ final class InputPosterPlaceTests {
     .enabled(if: hasDisplay)
   )
   func samePlace() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    poster.show(Self.display, place: 1)
-    poster.post(try Self.move(to: 100, 100, holding: []))
-    poster.post(try Self.press(down: true, at: 1))
-    poster.post(try Self.press(down: false, at: 1))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      poster.show(Self.display, place: 1)
+      poster.post(try Self.move(to: 100, 100, holding: []))
+      poster.post(try Self.press(down: true, at: 1))
+      poster.post(try Self.press(down: false, at: 1))
+      await settle(poster)
+    }
     #expect(events.all == ["move", "down", "up"])
   }
 
   @Test("a move with a button held drags only once that button's press was posted here", .enabled(if: hasDisplay))
   func dragsOnlyAfterItsPress() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    poster.post(try Self.move(to: 100, 100, holding: [.left]))
-    poster.post(try Self.press(down: true, at: 1))
-    poster.post(try Self.move(to: 120, 120, holding: [.left]))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      poster.post(try Self.move(to: 100, 100, holding: [.left]))
+      poster.post(try Self.press(down: true, at: 1))
+      poster.post(try Self.move(to: 120, 120, holding: [.left]))
+      await settle(poster)
+    }
     #expect(events.all.prefix(3) == ["move", "down", "drag"])
   }
 
@@ -108,45 +100,41 @@ final class InputPosterPlaceTests {
     .enabled(if: hasDisplay)
   )
   func pressHeld() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    poster.post(try Self.press(down: true, at: 2))
-    await settle(poster)
-    #expect(poster.pressed == nil)
-    poster.post(try Self.press(down: true, at: 1))
-    await settle(poster)
-    #expect(poster.pressed?.number == 2)
-    // Another display: Echo lets go of the press itself.
-    poster.show(Self.other, place: 2)
-    await settle(poster)
-    #expect(poster.pressed == nil)
-    poster.show(Self.display, place: 3)
-    poster.post(try Self.press(down: true, at: 3))
-    await settle(poster)
-    #expect(poster.pressed?.number == 3)
-    poster.post(try Self.press(down: false, at: 3))
-    await settle(poster)
-    #expect(poster.pressed == nil)
-    poster.post(try Self.press(down: true, at: 3))
-    poster.post(.letGo(LetGo()))
-    await settle(poster)
-    #expect(poster.pressed == nil)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      poster.post(try Self.press(down: true, at: 2))
+      await settle(poster)
+      #expect(poster.pressed == nil)
+      poster.post(try Self.press(down: true, at: 1))
+      await settle(poster)
+      #expect(poster.pressed?.number == 2)
+      // Another display: Echo lets go of the press itself.
+      poster.show(Self.other, place: 2)
+      await settle(poster)
+      #expect(poster.pressed == nil)
+      poster.show(Self.display, place: 3)
+      poster.post(try Self.press(down: true, at: 3))
+      await settle(poster)
+      #expect(poster.pressed?.number == 3)
+      poster.post(try Self.press(down: false, at: 3))
+      await settle(poster)
+      #expect(poster.pressed == nil)
+      poster.post(try Self.press(down: true, at: 3))
+      poster.post(.letGo(LetGo()))
+      await settle(poster)
+      #expect(poster.pressed == nil)
+    }
   }
 
   @Test("a side button's drag goes as that button, as its press and release do", .enabled(if: hasDisplay))
   func sideButtonDrag() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display, place: 1)
-    poster.post(try Self.side(down: true))
-    poster.post(try Self.move(to: 120, 120, holding: [.other]))
-    poster.post(try Self.side(down: false))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display, place: 1)
+      poster.post(try Self.side(down: true))
+      poster.post(try Self.move(to: 120, 120, holding: [.other]))
+      poster.post(try Self.side(down: false))
+      await settle(poster)
+    }
     #expect(events.all == ["other down 3", "other drag 3", "other up 3"])
   }
 

@@ -9,9 +9,6 @@ import Testing
 
 @MainActor
 struct VisitInputTests {
-  static let onClipboard = FileEnd.landed(FileLanding(outcome: .onClipboard, name: "a.pdf"))
-  static let file = ClipboardCopy.files([URL(filePath: "/tmp/a.pdf")])
-
   @Test("a paste sends what was copied here with its ⌘V as one, and input that came meanwhile after it, in order")
   func paste() async throws {
     let recorder = Recorder<InputMessage>()
@@ -192,37 +189,17 @@ struct VisitInputTests {
     #expect(recorder.all == [.clipboard(text)])
   }
 
-  // An input on `clipboard` that records what it sends and the copies of files or a picture it pastes.
-  func input(
-    on clipboard: FakeClipboard,
-    _ recorder: Recorder<InputMessage>,
-    _ pasted: Recorder<ClipboardCopy>,
-    dropped: Recorder<Void> = Recorder()
-  ) -> VisitInput {
-    VisitInput(
-      clipboard: clipboard.seam,
-      pasting: { copy in pasted.record(copy.copy) },
-      dropPastes: { dropped.record(()) },
-      send: { recorder.record($0) }
-    )
-  }
-
   @Test("a paste of files goes as a transfer and sends no ⌘V, nor its up, while the input after it goes on at once")
   func pasteFiles() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    let pasting = try FilePaste()
+    pasting.clipboard.copy(FilePaste.file)
     let letter = try #require(Key(code: 0, down: true, modifiers: []))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    #expect(pasted.all == [Self.file])
-    input.input(.key(up))
-    input.input(.key(letter))
-    #expect(recorder.all == [.key(letter)])
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.pasted.all.count == 1 }
+    #expect(pasting.pasted.all == [FilePaste.file])
+    pasting.input.input(.key(pasting.up))
+    pasting.input.input(.key(letter))
+    #expect(pasting.sent.all == [.key(letter)])
   }
 
   @Test("a held key's repeat that comes while a ⌘V's copy is read is dropped, never sent after it in a burst")
@@ -252,198 +229,140 @@ struct VisitInputTests {
 
   @Test("a paste whose files didn't paste reads them again with the next ⌘V, unless they would only fail again")
   func pasteMissed() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    input.pasteEnded(1, .failed(.couldntWrite))
-    input.paste(paste)
-    await eventually { pasted.all.count == 2 }
-    input.pasteEnded(2, .refused(.tooManyItems))
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    #expect(recorder.all == [.key(paste)])
-    #expect(pasted.all.count == 2)
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.input.pasteEnded(1, .failed(.couldntWrite))
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.pasted.all.count == 2 }
+    pasting.input.pasteEnded(2, .refused(.tooManyItems))
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 1 }
+    #expect(pasting.sent.all == [.key(pasting.key)])
+    #expect(pasting.pasted.all.count == 2)
   }
 
   @Test("a let go drops the paste on its way, and the next ⌘V reads its copy again")
   func letGoCutsPaste() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let dropped = Recorder<Void>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted, dropped: dropped)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    input.input(.letGo(LetGo()))
-    #expect(recorder.all == [.letGo(LetGo())])
-    #expect(dropped.all.count == 1)
-    input.pasteEnded(1, .failed(.cancelled))
-    input.paste(paste)
-    await eventually { pasted.all.count == 2 }
-    #expect(pasted.all == [Self.file, Self.file])
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.input.input(.letGo(LetGo()))
+    #expect(pasting.sent.all == [.letGo(LetGo())])
+    #expect(pasting.dropped.all.count == 1)
+    pasting.input.pasteEnded(1, .failed(.cancelled))
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.pasted.all.count == 2 }
+    #expect(pasting.pasted.all == [FilePaste.file, FilePaste.file])
   }
 
   @Test("a let go before a paste is read cuts it short: the clipboard isn't read")
   func letGoBeforeRead() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    input.input(.letGo(LetGo()))
+    let pasting = try FilePaste()
+    pasting.clipboard.copy(FilePaste.file)
+    pasting.input.paste(pasting.key)
+    pasting.input.input(.letGo(LetGo()))
     await settle()
-    #expect(pasted.all.isEmpty)
-    #expect(recorder.all == [.letGo(LetGo())])
+    #expect(pasting.pasted.all.isEmpty)
+    #expect(pasting.sent.all == [.letGo(LetGo())])
   }
 
   @Test("a ⌘V with nothing new pressed while files are on their way goes at once, pasting what the other Mac holds")
   func unchangedWhileFilesGo() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    #expect(recorder.all == [.key(paste)])
-    #expect(pasted.all == [Self.file])
+    let pasting = try FilePaste()
+    pasting.clipboard.copy(FilePaste.file)
+    pasting.input.paste(pasting.key)
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 1 }
+    #expect(pasting.sent.all == [.key(pasting.key)])
+    #expect(pasting.pasted.all == [FilePaste.file])
   }
 
   @Test("control stopping after a paste sent since the last let go lets go, so the other Mac pastes none of it")
   func controlStoppedLetsGo() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let dropped = Recorder<Void>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted, dropped: dropped)
-    input.hold(true)
-    #expect(input.hold(false))
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    #expect(input.controlStopped())
-    #expect(dropped.all.count == 1)
-    #expect(recorder.all == [.letGo(LetGo()), .letGo(LetGo())])
-    #expect(!input.controlStopped())
-    #expect(recorder.all.count == 2)
+    let pasting = try FilePaste()
+    pasting.input.hold(true)
+    #expect(pasting.input.hold(false))
+    await pasting.pasteFile()
+    #expect(pasting.input.controlStopped())
+    #expect(pasting.dropped.all.count == 1)
+    #expect(pasting.sent.all == [.letGo(LetGo()), .letGo(LetGo())])
+    #expect(!pasting.input.controlStopped())
+    #expect(pasting.sent.all.count == 2)
   }
 
   @Test("control stopping while this device holds the Mac leaves the let go to its hold, and sends none of its own")
   func controlStoppedWhileHolding() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    input.hold(true)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    #expect(!input.controlStopped())
-    #expect(recorder.all.isEmpty)
-    #expect(input.hold(false))
-    #expect(recorder.all == [.letGo(LetGo())])
+    let pasting = try FilePaste()
+    pasting.input.hold(true)
+    await pasting.pasteFile()
+    #expect(!pasting.input.controlStopped())
+    #expect(pasting.sent.all.isEmpty)
+    #expect(pasting.input.hold(false))
+    #expect(pasting.sent.all == [.letGo(LetGo())])
   }
 
   @Test("a V whose paste sent nothing is no longer waited for once its pastes are dropped, so a later V up goes")
   func unsentForgottenOnDrop() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    clipboard.copy(Self.file)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    let up = try #require(Key(code: 9, down: false, modifiers: .command))
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    input.controlStopped()
-    input.input(.key(paste))
-    input.input(.key(up))
-    #expect(recorder.all == [.letGo(LetGo()), .key(paste), .key(up)])
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.input.controlStopped()
+    pasting.input.input(.key(pasting.key))
+    pasting.input.input(.key(pasting.up))
+    #expect(pasting.sent.all == [.letGo(LetGo()), .key(pasting.key), .key(pasting.up)])
   }
 
   @Test("files pasted after others go once those end, and stay read once they land, so an unchanged ⌘V sends no files")
   func laterFilesStayRead() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    clipboard.copy(Self.file)
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    clipboard.copy(.files([URL(filePath: "/tmp/b.pdf")]))
-    input.paste(paste)
-    input.pasteEnded(1, Self.onClipboard)
-    await eventually { pasted.all.count == 2 }
-    input.pasteEnded(2, Self.onClipboard)
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    #expect(recorder.all == [.key(paste)])
-    #expect(pasted.all.count == 2)
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.clipboard.copy(.files([URL(filePath: "/tmp/b.pdf")]))
+    pasting.input.paste(pasting.key)
+    pasting.input.pasteEnded(1, FilePaste.onClipboard)
+    await eventually { pasting.pasted.all.count == 2 }
+    pasting.input.pasteEnded(2, FilePaste.onClipboard)
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 1 }
+    #expect(pasting.sent.all == [.key(pasting.key)])
+    #expect(pasting.pasted.all.count == 2)
   }
 
   @Test("text pasted after a let go waits for the end of the files the let go dropped, then goes once")
   func textAfterLetGoWaitsForDroppedFiles() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    clipboard.copy(Self.file)
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    input.input(.letGo(LetGo()))
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.input.input(.letGo(LetGo()))
     let text = try #require(ClipboardText("newer"))
-    clipboard.copy(.text(text))
-    input.paste(paste)
+    pasting.clipboard.copy(.text(text))
+    pasting.input.paste(pasting.key)
     await settle()
-    #expect(recorder.all == [.letGo(LetGo())])
-    input.pasteEnded(1, .failed(.cancelled))
-    await eventually { recorder.all.count == 2 }
-    input.paste(paste)
-    await eventually { recorder.all.count == 3 }
-    #expect(recorder.all == [.letGo(LetGo()), .pasted(text, with: paste), .key(paste)])
+    #expect(pasting.sent.all == [.letGo(LetGo())])
+    pasting.input.pasteEnded(1, .failed(.cancelled))
+    await eventually { pasting.sent.all.count == 2 }
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 3 }
+    #expect(pasting.sent.all == [.letGo(LetGo()), .pasted(text, with: pasting.key), .key(pasting.key)])
   }
 
   @Test("files the other Mac never answered for aren't sent again by an unchanged ⌘V, and text pasted after waits")
   func unansweredFilesStayRead() async throws {
-    let recorder = Recorder<InputMessage>()
-    let pasted = Recorder<ClipboardCopy>()
-    let clipboard = FakeClipboard()
-    let input = input(on: clipboard, recorder, pasted)
-    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
-    clipboard.copy(Self.file)
-    input.paste(paste)
-    await eventually { pasted.all.count == 1 }
-    input.pasteEnded(1, .unanswered)
-    input.paste(paste)
-    await eventually { recorder.all.count == 1 }
-    #expect(recorder.all == [.key(paste)])
-    clipboard.copy(.files([URL(filePath: "/tmp/b.pdf")]))
-    input.paste(paste)
-    await eventually { pasted.all.count == 2 }
+    let pasting = try FilePaste()
+    await pasting.pasteFile()
+    pasting.input.pasteEnded(1, .unanswered)
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 1 }
+    #expect(pasting.sent.all == [.key(pasting.key)])
+    pasting.clipboard.copy(.files([URL(filePath: "/tmp/b.pdf")]))
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.pasted.all.count == 2 }
     let text = try #require(ClipboardText("newer"))
-    clipboard.copy(.text(text))
-    input.paste(paste)
+    pasting.clipboard.copy(.text(text))
+    pasting.input.paste(pasting.key)
     await settle()
-    #expect(recorder.all == [.key(paste)])
-    input.pasteEnded(3, .unanswered)
-    input.paste(paste)
-    await eventually { recorder.all.count == 4 }
-    let up = try #require(Key(code: 9, down: false, modifiers: .command))
-    #expect(recorder.all == [.key(paste), .pasted(text, with: paste), .key(up), .key(paste)])
+    #expect(pasting.sent.all == [.key(pasting.key)])
+    pasting.input.pasteEnded(3, .unanswered)
+    pasting.input.paste(pasting.key)
+    await eventually { pasting.sent.all.count == 4 }
+    #expect(
+      pasting.sent.all == [.key(pasting.key), .pasted(text, with: pasting.key), .key(pasting.up), .key(pasting.key)]
+    )
   }
 }
