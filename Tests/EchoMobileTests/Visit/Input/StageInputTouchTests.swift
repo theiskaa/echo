@@ -524,7 +524,8 @@ struct StageInputTouchTests {
     let held = input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.fence.displayShown()
     input.tap(Click.primary, at: landed, in: picture, time: .milliseconds(200))
-    let counts = clicks(sent).map(\.count)
+    let counts = clicks(sent)
+      .map(\.count)
     #expect(held == nil)
     #expect(counts == [1, 1])
   }

@@ -105,8 +105,8 @@
       // A session that never takes the file lane's streams, as a Mac waiting at the door has none that does.
       try await Self.withLinks(keeping: kept) { viewer, host in
         let before = kept.count
-        // Twice what it may open, all at once, each ended as it opens: those past what a connection starts with wait for
-        // a grant that never comes. The shared Mac keeps each it is given, so it counts them.
+        // Twice what it may open, all at once, each ended as it opens: those past what a connection starts with wait
+        // for a grant that never comes. The shared Mac keeps each it is given, so it counts them.
         await withTaskGroup(of: Void.self) { group in
           for _ in 0..<LinkParameters.streams * 2 {
             group.addTask {
@@ -538,7 +538,7 @@
 
     private static func withProbes(
       keeping kept: KeptParts = Self.keeping(),
-      clock: some Clock<Duration> = ContinuousClock(),
+      clock: (any Clock<Duration>)? = nil,
       _ test: (() -> NetworkConnection<QUIC>, () async -> Void) async throws -> Void
     ) async throws {
       let host = Identity.sample("host")
@@ -548,8 +548,14 @@
       // Unstructured: the listener runs beside the probes and is cancelled when the test ends.
       let listening = Task {
         defer { arrived.finish() }
-        try await listener(as: host, on: port, keeping: kept, clock: clock)
-          .run { link in arrived.yield(link.peer) }
+        // The listener's own clock, the system's, unless the test gives one.
+        let door =
+          if let clock {
+            listener(as: host, on: port, keeping: kept, clock: clock)
+          } else {
+            listener(as: host, on: port, keeping: kept)
+          }
+        try await door.run { link in arrived.yield(link.peer) }
       }
       defer { listening.cancel() }
       var sessions = peers.makeAsyncIterator()

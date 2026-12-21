@@ -627,7 +627,7 @@ struct PaneInputTests {
     _ picture: PictureView,
     _ preferences: Preferences,
     in window: KeyWindow,
-    clock: any Clock<Duration> = ContinuousClock(),
+    clock: any Clock<Duration> = ManualClock(),
     heldFlags: @escaping () -> NSEvent.ModifierFlags = { [] }
   ) -> PaneInput {
     PaneInput(
