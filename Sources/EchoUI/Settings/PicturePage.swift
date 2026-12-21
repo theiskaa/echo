@@ -27,9 +27,7 @@ struct PicturePage: View {
 #if DEBUG
   #Preview("Stats off") {
     PicturePage(state: PreviewStates.settingsPicture) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("Save Energy on a sheet's page, light and dark") {
@@ -37,9 +35,7 @@ struct PicturePage: View {
       VStack {
         PicturePage(state: PreviewStates.mobileSettings.picture, look: .sheet) { _ in }
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.page)
+      .sampleColumn(on: Colors.page)
     }
   }
 #endif

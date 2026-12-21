@@ -50,32 +50,24 @@ struct SharingPage: View {
 #if DEBUG
   #Preview("Shared, with every permission on") {
     SharingPage(state: PreviewStates.settingsSharing) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("With the row that pairs an iPhone or iPad, light and dark") {
     LightAndDark(alignment: .top) {
       SharingPage(state: PreviewStates.settingsSharingPairs) { _ in }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Colors.settingsPane)
+        .sampleColumn()
     }
   }
 
   #Preview("Permissions off, asked for, and reopening") {
     SharingPage(state: PreviewStates.settingsTurnedDown) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("Sharing couldn't start, Open at login needs Applications, dark") {
     SharingPage(state: PreviewStates.settingsWarnings) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
       .preferredColorScheme(.dark)
   }
 

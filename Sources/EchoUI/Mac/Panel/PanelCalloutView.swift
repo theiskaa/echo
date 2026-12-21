@@ -44,16 +44,14 @@ struct PanelCalloutView: View {
   #Preview("Sharing couldn't start") {
     if let callout = PreviewStates.panelCantListen.callout {
       PanelCalloutView(callout: callout) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
     }
   }
 
   #Preview("Pair your Macs again, dark") {
     if let callout = PreviewStates.panelPairAgain.callout {
       PanelCalloutView(callout: callout) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
         .preferredColorScheme(.dark)
     }
   }

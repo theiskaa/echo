@@ -193,7 +193,6 @@ struct KeyRowKeyFace: View {
         ) { _ in }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

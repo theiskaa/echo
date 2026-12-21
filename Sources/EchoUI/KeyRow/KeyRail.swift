@@ -287,8 +287,7 @@ struct KeyRail: View {
             .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
         }
       }
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

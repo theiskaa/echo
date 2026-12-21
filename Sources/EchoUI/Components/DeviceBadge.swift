@@ -76,19 +76,19 @@ struct DeviceBadge: View {
 }
 
 #if DEBUG
-  #Preview("Ended, waiting and ready") {
+  @MainActor private func badgeSamples(on ground: Color) -> some View {
     HStack(spacing: Spacing.xxxl) {
       DeviceBadge(
         device: "macstudio",
         badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
         figure: .message,
-        ground: Colors.card
+        ground: ground
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
         figure: .message,
-        ground: Colors.card
+        ground: ground
       )
       DeviceBadge(
         device: "laptopcomputer",
@@ -98,32 +98,15 @@ struct DeviceBadge: View {
       )
     }
     .padding(Spacing.xxxl)
-    .background(Colors.card)
+    .background(ground)
+  }
+
+  #Preview("Ended, waiting and ready") {
+    badgeSamples(on: Colors.card)
   }
 
   #Preview("Ended, waiting and ready, dark") {
-    HStack(spacing: Spacing.xxxl) {
-      DeviceBadge(
-        device: "macstudio",
-        badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
-        figure: .message,
-        ground: Colors.cardOnStage
-      )
-      DeviceBadge(
-        device: "laptopcomputer",
-        badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
-        figure: .message,
-        ground: Colors.cardOnStage
-      )
-      DeviceBadge(
-        device: "laptopcomputer",
-        badge: ViewerBadge(symbol: "checkmark", tone: .ready),
-        figure: .page,
-        ground: Colors.card
-      )
-    }
-    .padding(Spacing.xxxl)
-    .background(Colors.cardOnStage)
-    .preferredColorScheme(.dark)
+    badgeSamples(on: Colors.cardOnStage)
+      .preferredColorScheme(.dark)
   }
 #endif

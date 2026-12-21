@@ -185,8 +185,7 @@ struct UnlockField: View {
         UnlockField(entry: PreviewStates.unlockSending) { _ in }
         UnlockField(entry: PreviewStates.unlockStill) { _ in }
       }
-      .padding(Spacing.l)
-      .background(Colors.page)
+      .sampleOver(Colors.page)
     }
   }
 #endif

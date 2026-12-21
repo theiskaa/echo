@@ -229,8 +229,7 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
         Button(PreviewStates.openWord) {}
           .buttonStyle(.capsule(.primary, .page))
       }
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
       HStack(spacing: Spacing.s) {
         Button(PreviewStates.bringWord) {}
           .buttonStyle(.capsule(.quietDefault, .small))
@@ -246,8 +245,7 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
       }
       .padding(CornerCardLayout.padding)
       .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.cornerCard, style: .continuous))
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

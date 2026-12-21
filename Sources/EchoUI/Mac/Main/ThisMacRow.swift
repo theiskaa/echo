@@ -90,9 +90,7 @@ struct ThisMacRow: View {
       row(PreviewStates.thisMacCantStart)
       row(PreviewStates.thisMacShared, editor: PreviewStates.editorThisMacInPlace)
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
+    .sampleSidebar()
   }
 
   #Preview("Not shared, and watched only, dark") {
@@ -100,9 +98,7 @@ struct ThisMacRow: View {
       row(PreviewStates.thisMacNotShared)
       row(PreviewStates.thisMacCantControl)
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
+    .sampleSidebar()
     .preferredColorScheme(.dark)
   }
 #endif

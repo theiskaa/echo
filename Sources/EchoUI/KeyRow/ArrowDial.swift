@@ -38,8 +38,7 @@ struct ArrowDial: View {
           ArrowDial(lit: lit, side: KeyRowFit.key(KeyRowLayout.key) * KeyRowLayout.dialScale)
         }
       }
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

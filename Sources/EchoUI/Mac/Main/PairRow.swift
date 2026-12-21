@@ -29,24 +29,20 @@ struct PairRow: View {
 }
 
 #if DEBUG
-  #Preview("At rest and selected") {
+  @MainActor private func pairRows() -> some View {
     VStack(spacing: MainLayout.rowGap) {
       PairRow(title: "Pair…", isSelected: false) {}
       PairRow(title: "Pair…", isSelected: true) {}
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
+    .sampleSidebar()
+  }
+
+  #Preview("At rest and selected") {
+    pairRows()
   }
 
   #Preview("At rest and selected, dark") {
-    VStack(spacing: MainLayout.rowGap) {
-      PairRow(title: "Pair…", isSelected: false) {}
-      PairRow(title: "Pair…", isSelected: true) {}
-    }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
-    .preferredColorScheme(.dark)
+    pairRows()
+      .preferredColorScheme(.dark)
   }
 #endif

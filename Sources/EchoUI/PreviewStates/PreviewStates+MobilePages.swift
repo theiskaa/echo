@@ -1,5 +1,16 @@
 #if DEBUG
   extension PreviewStates {
+    static func officeEditor(at place: EditPlace) -> MacEditorState {
+      editor(
+        .mac("Office"),
+        place: place,
+        name: "Desk",
+        own: "Office",
+        icon: .macMini,
+        note: "Only this \(SampleDevice.current.name) uses this name."
+      )
+    }
+
     static var mobileHome: MobileMainState {
       MobileMainState(
         home: home(homeMacs),
@@ -84,33 +95,18 @@
     }
 
     static var mobileUnpaired: MobileMainState {
-      var state = mobileHome
-      var page = mobileMacPage(
-        sharingPage,
-        line: "Sharing · on this network",
-        dot: .live,
-        note: "Opening it asks Office to allow this \(SampleDevice.current.name).",
-        paired: false
-      )
-      page.naming = nameFieldTyped
-      state.stage = .mac(page)
-      return state
+      mobileUnpaired("Sharing · on this network")
     }
 
-    /// The page of a Mac never paired that was found on Tailscale, which says Allow is clicked there.
     static var mobileUnpairedOnTailscale: MobileMainState {
-      var state = mobileHome
-      let device = SampleDevice.current.name
-      var page = mobileMacPage(
-        sharingPage,
-        line: "Sharing · Tailscale",
-        dot: .live,
-        note: "Opening it asks Office to allow this \(device). Click Allow on Office when you're there.",
-        paired: false
-      )
+      mobileUnpaired("Sharing · Tailscale", extra: " Click Allow on Office when you're there.")
+    }
+
+    private static func mobileUnpaired(_ line: String, extra: String = "") -> MobileMainState {
+      let note = "Opening it asks Office to allow this \(SampleDevice.current.name)." + extra
+      var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
-      state.stage = .mac(page)
-      return state
+      return variant(mobileHome) { $0.stage = .mac(page) }
     }
 
     static let awayNote = AwayNoteState(
@@ -186,9 +182,7 @@
 
     /// The page of the Mac open here, as it stands for the visit's first moments: its button shows the visit.
     static var mobileOpenHerePage: MobileMacPageState {
-      var shown = mobileMacPage(sharingPage, line: "Open here", dot: .open)
-      shown.page.open = "Show Office"
-      return shown
+      variant(mobileMacPage(sharingPage, line: "Open here", dot: .open)) { $0.page.open = "Show Office" }
     }
 
     /// Office's page before a look says how it is reached.
@@ -219,9 +213,7 @@
 
     /// The page for adding a Mac once a look found only Macs already paired, which stay in the sidebar.
     static var mobileAddOnlyPaired: MobileMainState {
-      var state = mobileAdd(addMacOnlyPaired)
-      state.home = mobileHome.home
-      return state
+      variant(mobileAdd(addMacOnlyPaired)) { $0.home = mobileHome.home }
     }
 
     static var mobileCantStart: MobileMainState {
@@ -254,30 +246,14 @@
 
     /// Office's row with the editor of its name and icon open beside it, from the row's menu.
     static var mobileRowEditing: MobileMainState {
-      var state = mobileRenaming
-      state.home.editor = editor(
-        .mac("Office"),
-        place: .onRow,
-        name: "Desk",
-        own: "Office",
-        icon: .macMini,
-        note: "Only this \(SampleDevice.current.name) uses this name."
-      )
-      return state
+      variant(mobileRenaming) { $0.home.editor = officeEditor(at: .onRow) }
     }
 
     /// Office's page with the editor of its name and icon open, from Rename… at its foot.
     static var mobilePageEditing: MobileMainState {
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {
-        shown.page.editor = editor(
-          .mac("Office"),
-          place: .onPage,
-          name: "Desk",
-          own: "Office",
-          icon: .macMini,
-          note: "Only this \(SampleDevice.current.name) uses this name."
-        )
+        shown.page.editor = officeEditor(at: .onPage)
         state.stage = .mac(shown)
       }
       return state

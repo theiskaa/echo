@@ -49,8 +49,7 @@ struct PanelPersonRow: View {
   #Preview("Controlling, dark") {
     if let person = PreviewStates.panelInUse.person {
       PanelPersonRow(person: person) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
         .preferredColorScheme(.dark)
     }
   }
@@ -58,16 +57,14 @@ struct PanelPersonRow: View {
   #Preview("Watching only, with the fix") {
     if let person = PreviewStates.panelWatchingOnly.person {
       PanelPersonRow(person: person) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
     }
   }
 
   #Preview("Watching only, with the fix, dark") {
     if let person = PreviewStates.panelWatchingOnly.person {
       PanelPersonRow(person: person) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
         .preferredColorScheme(.dark)
     }
   }
@@ -75,16 +72,14 @@ struct PanelPersonRow: View {
   #Preview("Hearing this Mac, with Stop Sound") {
     if let person = PreviewStates.panelHearing.person {
       PanelPersonRow(person: person) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
     }
   }
 
   #Preview("Hearing this Mac, with Stop Sound, dark") {
     if let person = PreviewStates.panelHearing.person {
       PanelPersonRow(person: person) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
         .preferredColorScheme(.dark)
     }
   }

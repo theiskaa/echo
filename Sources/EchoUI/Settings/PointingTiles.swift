@@ -66,9 +66,7 @@ struct PointingTiles: View {
         PointingTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
           .padding(Spacing.l)
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.page)
+      .sampleColumn(on: Colors.page)
     }
   }
 #endif

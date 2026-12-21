@@ -3,14 +3,10 @@
 
   extension PreviewStates {
     /// The files card while files go to Studio from a phone or a tablet, two more waiting after them.
-    static let mobileSending = CornerCardState(
-      line: "Sending report.pdf to Studio…",
-      detail: "and 2 more after it",
-      progress: 0.4,
-      percent: "40%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
+    static let mobileSending = transferInProgress(
+      "Sending report.pdf to Studio…",
+      percent: 40,
+      detail: "and 2 more after it"
     )
 
     /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
@@ -30,14 +26,7 @@
     }
 
     /// The files card while three items copied on Studio come, Bring pressed.
-    static let mobileComing = CornerCardState(
-      line: "Getting 3 items from Studio…",
-      progress: 0.4,
-      percent: "40%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
-    )
+    static let mobileComing = transferInProgress("Getting 3 items from Studio…", percent: 40)
 
     /// The files card once three items copied on Studio are saved in its folder in Files, with Share….
     static let mobileSaved = CornerCardState(
@@ -56,13 +45,6 @@
       )
     }
 
-    /// The files card once files going to Studio stopped as the connection dropped.
-    static let mobileFailed = CornerCardState(
-      line: "The connection dropped. report.pdf wasn't sent.",
-      lineLimit: nil,
-      mark: .problem
-    )
-
     /// Studio's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
     /// coming, saved with Share…, ended, failed, and failed for no room. The control note shows over the card while
     /// files go, as it may as control begins.
@@ -71,7 +53,7 @@
         PreviewSample(name: "files-sending", state: mobileFiles(mobileSending, controlNote: true)),
         PreviewSample(name: "files-bring", state: mobileFiles(mobileBring)),
         PreviewSample(name: "files-copied", state: mobileFiles(mobileCopied)),
-        PreviewSample(name: "files-failed", state: mobileFiles(mobileFailed)),
+        PreviewSample(name: "files-failed", state: mobileFiles(transferFailed)),
         PreviewSample(name: "files-coming", state: mobileFiles(mobileComing)),
         PreviewSample(name: "files-saved", state: mobileFiles(mobileSaved)),
         PreviewSample(name: "files-no-room", state: mobileFiles(mobileNoRoom)),
@@ -88,13 +70,13 @@
       var stats = mobileFiles(mobileBring)
       stats.chrome.showsStats = true
       stats.chrome.statsLines = controlling.statsLines
-      let lifted = mobileFiles(mobileFailed, lift: 160)
+      let lifted = mobileFiles(transferFailed, lift: 160)
       return alone + [
         PreviewSample(name: "files-bring-stats", state: mobileFilesWindow(stats)),
         PreviewSample(name: "files-failed-lifted", state: mobileFilesWindow(lifted)),
         PreviewSample(name: "files-bring-pad", state: mobileFilesPad(mobileBring, leftHanded: false)),
         PreviewSample(name: "files-bring-pad-left", state: mobileFilesPad(mobileBring, leftHanded: true)),
-        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(mobileFailed, leftHanded: false)),
+        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferFailed, leftHanded: false)),
       ]
     }
 
@@ -124,7 +106,6 @@
       lift: CGFloat = 0
     ) -> MobilePictureState {
       var chrome = mobileControlled
-      chrome.status = "Controlling"
       chrome.transfer = card
       return MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: controlNote, lift: lift)
     }

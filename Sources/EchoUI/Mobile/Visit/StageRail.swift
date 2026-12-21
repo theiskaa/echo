@@ -202,8 +202,7 @@ struct StageRail: View {
           }
         }
       }
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

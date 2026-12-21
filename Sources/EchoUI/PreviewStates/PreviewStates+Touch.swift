@@ -63,9 +63,7 @@
 
     /// Studio's picture while controlling, with Help › Gestures over it.
     static var mobileWithGestures: MobileMainState {
-      var state = mobileKeys(keyRow)
-      state.gestures = gestures
-      return state
+      variant(mobileKeys(keyRow)) { $0.gestures = gestures }
     }
 
     /// Studio's picture as control first begins by touch: the note says the taps go there, with no key.

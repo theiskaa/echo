@@ -67,9 +67,7 @@ extension DeviceSummaryCard where Editor == EmptyModifier {
       FormGroup(look: .sheet) {
         DeviceSummaryCard(summary: PreviewStates.mobileSettings.device, inset: FormLook.sheet.rowInset)
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.listGround)
+      .sampleColumn(on: Colors.listGround)
     }
   }
 #endif

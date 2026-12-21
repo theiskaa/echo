@@ -87,8 +87,7 @@ struct ArrowJoystick: View {
         ArrowJoystick(lit: .right, knob: CGSize(width: 1, height: 0))
       }
       .frame(height: KeyRowFit.key(KeyRowLayout.key) * KeyRowLayout.dialScale)
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

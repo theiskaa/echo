@@ -151,8 +151,7 @@ struct MacEditor: View {
         MacEditor(editor: PreviewStates.editorOwnName) { _ in }
       }
       .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

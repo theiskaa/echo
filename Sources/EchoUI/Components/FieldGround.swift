@@ -17,8 +17,7 @@ struct FieldGround: View {
         .font(Typography.name)
         .padding(EditorLayout.renameInset)
         .background(FieldGround())
-        .padding(Spacing.l)
-        .background(Colors.groundRecessed)
+        .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

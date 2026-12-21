@@ -64,7 +64,6 @@ struct PillRowBody<Outline: InsettableShape>: View {
         .buttonStyle(PillRowStyle(isSelected: selected, outline: RoundedRectangle(cornerRadius: Radius.tile)))
       }
     }
-    .padding(Spacing.l)
-    .background(Colors.groundRecessed)
+    .sampleOver(Colors.groundRecessed)
   }
 #endif

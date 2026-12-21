@@ -42,8 +42,7 @@ struct MessageWords: View {
         }
       }
       .multilineTextAlignment(.center)
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

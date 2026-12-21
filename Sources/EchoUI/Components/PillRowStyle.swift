@@ -31,9 +31,7 @@ struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
           .buttonStyle(PillRowStyle(isSelected: selected, outline: Capsule()))
         }
       }
-      .padding(MainLayout.sidebarInset)
-      .frame(width: MainLayout.sidebarWidth)
-      .background(Colors.groundRecessed)
+      .sampleSidebar()
     }
   }
 #endif

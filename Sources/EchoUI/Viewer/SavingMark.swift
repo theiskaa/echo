@@ -31,8 +31,7 @@ struct SavingMark: View {
           SavingMark(state: sample.state) {}
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.page)
+      .sampleOver(Colors.page)
     }
   }
 #endif
