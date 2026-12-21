@@ -226,7 +226,7 @@ nonisolated struct PaneTyping {
   ///   - room: How the pane shows the picture.
   /// - Returns: What to do.
   func look(at now: Duration, in room: Room) -> Step? {
-    guard room.controlling, room.scale == .actual, follow.follows(at: now, keyboardUp: false),
+    guard room.controlling, room.scale == .actual, follow.follows(at: now),
       let box = caret ?? aim.box(on: room.points)
     else {
       return nil

@@ -484,7 +484,7 @@
       if roomMoved {
         roomMoved = false
         if !layout.fits {
-          pane.lookAgainAtCaret()
+          pane.roomChangedAtCaret()
         }
       }
     }

@@ -70,7 +70,11 @@
         return true
       }
       let now = scroller.contentOffset
-      scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
+      let target = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
+      if target != now {
+        pointerMovesView()
+      }
+      scroll(to: target, by: .hand)
       pushed = Self.way(push)
       map.pushes(pushed)
       pane.panMoved()
