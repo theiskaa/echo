@@ -2,6 +2,10 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Mac [Unreleased]
+
+- **A redesigned Settings window**: Settings now looks like Echo's main window, with its sections in the same sidebar and each page on the same card. **Settings › Macs** shows your Macs as cards, with **Sound** and **Unlock** as buttons that say whether they're on, and **Forget** in each card's menu.
+
 ## Mac [0.3.0] - 2026-12-21
 
 - **Unlock this Mac from your iPhone, iPad or another Mac**: when this Mac is locked, a paired device you allowed can type its password in Echo, and Echo types it at your own lock screen, then Return, and the picture comes back. Echo never keeps the password. It's off for every device until you turn on **Unlock** for it, in **Settings › Macs** or as you let it in, and only for a device that's remembered and may control this Mac. While this Mac is locked, copying, pasting, files and sound stay closed to every device.
