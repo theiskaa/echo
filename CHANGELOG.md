@@ -2,6 +2,15 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Mac [0.3.0] - 2026-12-21
+
+- **Unlock this Mac from your iPhone, iPad or another Mac**: when this Mac is locked, a paired device you allowed can type its password in Echo, and Echo types it at your own lock screen, then Return, and the picture comes back. Echo never keeps the password. It's off for every device until you turn on **Unlock** for it, in **Settings › Macs** or as you let it in, and only for a device that's remembered and may control this Mac. While this Mac is locked, copying, pasting, files and sound stay closed to every device.
+- **Sound and Unlock when you add a device**: the prompt that lets a Mac in and the sheet that pairs an iPhone or iPad ask whether it may hear this Mac and whether it may unlock it, both off unless you turn them on.
+- **A locked Mac says why**: when you can't unlock the Mac you're viewing, Echo says whether that Mac doesn't allow this device to, only lets it watch, or needs Accessibility turned on for Echo, and where to change it. A Mac whose lid is closed with nothing keeping it awake says so instead of showing a stale picture.
+- **Install and updates**: as before. Macs on 0.2.0 and 0.3.0 work together; unlocking needs 0.3.0 on the Mac you unlock. Echo 0.2.0 offers this update when you choose **Update**.
+
+[0.3.0]: https://github.com/theiskaa/echo/releases/tag/mac/0.3.0
+
 ## Mac [0.2.0] - 2026-12-19
 
 **Update the Mac you connect to first, then this one.** Macs still on 0.1.0 can't connect to this version or to the iPhone and iPad app, because the way Echo talks between devices changed. Once both Macs are on 0.2.0, nothing else changes about pairing: your paired Macs stay paired.
