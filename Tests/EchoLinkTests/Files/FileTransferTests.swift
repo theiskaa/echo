@@ -9,13 +9,7 @@ import Testing
 
 struct FileTransferTests {
   // Pieces of four bytes, with no wait: the rules, not the pace.
-  private static let pace = FileSending.Pace(
-    piece: { 4 },
-    sent: { _ in 0 },
-    wait: { _ in },
-    now: { .zero },
-    quiet: ManualClock.never
-  )
+  private static let pace = SideStream<FileMessage>.unpaced(piece: 4)
 
   // Sends what was dropped from one tree into another, as the two Macs would, and says how each side ended.
   private static func transfer(
@@ -245,18 +239,11 @@ struct FileTransferTests {
     let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let (cancels, cancel) = AsyncStream<@Sendable () -> Void>.makeStream()
-    let wide = FileSending.Pace(
-      piece: { FileData.longest },
-      sent: { _ in 0 },
-      wait: { _ in },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
     async let sent = walk.send(
       .offer(offer),
       on: viewer,
       from: source.source,
-      pace: wide,
+      pace: Self.wide,
       cancelling: { cancel.yield($0) }
     )
     _ = try await host.next()
@@ -469,13 +456,7 @@ struct FileTransferTests {
   )
   func pieceSizes(_ size: Int) async throws {
     let bytes = Data.logLines(size < 64 ? 40_000 : 300_000)
-    let pace = FileSending.Pace(
-      piece: { size },
-      sent: { _ in 0 },
-      wait: { _ in },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
+    let pace = SideStream<FileMessage>.unpaced(piece: size)
     let trip = try await Self.roundTrip(bytes, pace: pace)
     #expect(trip.sent == .landed(FileLanding(outcome: .saved, name: "a")))
     #expect(trip.arrived == .file(bytes, runs: false))
@@ -537,14 +518,8 @@ struct FileTransferTests {
       Data.noise(880_000)
       + Data.logLines(120_000)
       .prefix(120_000)
-    let pace = FileSending.Pace(
-      piece: { FileData.longest },
-      sent: { _ in 0 },
-      wait: { _ in },
-      rate: { 20_000_000 },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
+    var pace = Self.wide
+    pace.rate = { 20_000_000 }
     let trip = try await Self.roundTrip(bytes, pace: pace)
     #expect(trip.sent == .landed(FileLanding(outcome: .saved, name: "a")))
     #expect(trip.arrived == .file(bytes, runs: false))
@@ -629,13 +604,7 @@ struct FileTransferTests {
   func progressInBlock() async throws {
     let bytes = Data.logLines(300_000)
     let seen = Mutex<[UInt64]>([])
-    let pace = FileSending.Pace(
-      piece: { 1_000 },
-      sent: { _ in 0 },
-      wait: { _ in },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
+    let pace = SideStream<FileMessage>.unpaced(piece: 1_000)
     let source = FileTree(["/d": .folder, "/d/a": .file(bytes, runs: false)])
     let (sent, _) = try await Self.transfer(
       ["/d/a"],

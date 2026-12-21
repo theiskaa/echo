@@ -22,35 +22,31 @@ final class InputPosterLockScreenTests {
 
   @Test("a password goes to the lock screen as the keys that type it, ⇧ around a capital, then Return")
   func passwordAsKeysThenReturn() async throws {
-    let poster = try poster()
-    async let working: Void = poster.work()
-    poster.layout(LayoutTable(layout: LayoutMaps(plain: [0: "a"], shift: [0: "A"])))
-    poster.lock(true)
-    poster.unlocks(true)
-    poster.post(.unlock(try #require(UnlockText("aA"))))
-    await poster.settled()
-    #expect(events.all == ["0 down", "0 up", "56 down", "0 down shift", "0 up shift", "56 up", "36 down", "36 up"])
-    poster.finish()
-    await working
+    try await InputPoster.exercise(poster()) { poster in
+      poster.layout(LayoutTable(layout: LayoutMaps(plain: [0: "a"], shift: [0: "A"])))
+      poster.lock(true)
+      poster.unlocks(true)
+      poster.post(.unlock(try #require(UnlockText("aA"))))
+      await poster.settled()
+      #expect(events.all == ["0 down", "0 up", "56 down", "0 down shift", "0 up shift", "56 up", "36 down", "36 up"])
+    }
   }
 
   @Test("at the lock screen keys, text, clicks and what was copied never go, even from a viewer that may unlock it")
   func nothingButThePassword() async throws {
-    let poster = try poster()
-    async let working: Void = poster.work()
-    poster.lock(true)
-    poster.unlocks(true)
-    for down in [true, false] {
-      poster.post(.key(try #require(Key(code: 36, down: down, modifiers: []))))
+    try await InputPoster.exercise(poster()) { poster in
+      poster.lock(true)
+      poster.unlocks(true)
+      for down in [true, false] {
+        poster.post(.key(try #require(Key(code: 36, down: down, modifiers: []))))
+      }
+      poster.post(.text(try #require(TypedText("a"))))
+      poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
+      poster.post(.clipboard(try #require(ClipboardText("copied"))))
+      await poster.settled()
+      #expect(events.all.isEmpty)
+      #expect(pasteboard.string(forType: .string) == nil)
     }
-    poster.post(.text(try #require(TypedText("a"))))
-    poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
-    poster.post(.clipboard(try #require(ClipboardText("copied"))))
-    await poster.settled()
-    #expect(events.all.isEmpty)
-    #expect(pasteboard.string(forType: .string) == nil)
-    poster.finish()
-    await working
   }
 
   @Test("a password goes nowhere once the door closed, the lock screen went, or the session ended, even queued before")

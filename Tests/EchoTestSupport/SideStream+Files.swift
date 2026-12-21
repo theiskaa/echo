@@ -12,10 +12,10 @@ extension SideStream<FileMessage> {
     return try #require(fetch, "Expected a file request", sourceLocation: sourceLocation)
   }
 
-  /// The largest file pieces with no delay or quiet timeout.
-  package static func unpaced() -> FileSending.Pace {
+  /// File pieces of the requested size, with no delay or quiet timeout.
+  package static func unpaced(piece: Int = FileData.longest) -> FileSending.Pace {
     FileSending.Pace(
-      piece: { FileData.longest },
+      piece: { piece },
       sent: { _ in 0 },
       wait: { _ in },
       now: { .zero },
