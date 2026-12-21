@@ -315,6 +315,18 @@ nonisolated struct FingerGestures {
     controlling && pan.pinches != true
   }
 
+  /// Whether the picture's pinch follows the fingers at this step: while they move, as ``pinches(controlling:)`` says;
+  /// as they end, only where its zoom is kept, so one they leaned to but never told a pinch, lifted before their
+  /// samples could, is given back rather than kept.
+  ///
+  /// - Parameters:
+  ///   - controlling: Whether the person controls the Mac.
+  ///   - ends: Whether the pinch ended, was cancelled or failed.
+  /// - Returns: Whether it does.
+  func pinchFollows(controlling: Bool, ends: Bool) -> Bool {
+    ends ? !givesBackPinch(controlling: controlling) : pinches(controlling: controlling)
+  }
+
   /// Where the two fingers landed, their middle in the stage's points, and how far they have spread since, as a share
   /// of their first distance, which a pinch counts from; nil before their first sample.
   var pinchSince: (landed: CGPoint, spread: CGFloat)? {

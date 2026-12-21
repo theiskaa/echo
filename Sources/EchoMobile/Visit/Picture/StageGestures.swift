@@ -297,7 +297,13 @@
     }
 
     // The primary button's press takes only the primary button's, so a secondary or middle click is the tap's alone.
+    // Each touch event first lets go of fingers the watch holds that are no longer on the screen: iOS can leave a
+    // finger it stopped telling about in a phase still down, which held every gesture but the pointer and a tap off
+    // until the session was opened again.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+      if event.type == .touches, let down = event.allTouches {
+        settleLifted(down: down)
+      }
       guard gestureRecognizer === primaryPress else {
         return true
       }
@@ -331,15 +337,16 @@
     // A finger landing counts the fingers whose lift the watch missed as lifted, and with none left down the hold ends.
     // Without it one missed lift, as when the stage left the window under a finger, held every gesture but the watch
     // off until Echo quit: in Trackpad mode only the pointer and a tap still worked.
-    private func settleLifted() {
+    private func settleLifted(down: Set<UITouch>? = nil) {
       guard let watcher else {
         return
       }
-      let missed = watcher.dropLifted()
+      let missed = watcher.dropLifted(down: down)
       if missed > 0 {
-        Log.stage.notice("Fingers whose lift went unseen counted as lifted: \(missed, privacy: .public)")
+        let how = down == nil ? "marked lifted" : "gone from the screen"
+        Log.stage.notice("Fingers whose lift went unseen, \(how, privacy: .public): \(missed, privacy: .public)")
       }
-      if watcher.isEmpty {
+      if watcher.isEmpty, down == nil || missed > 0 {
         hold.lifted()
       }
     }

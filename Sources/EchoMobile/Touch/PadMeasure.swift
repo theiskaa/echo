@@ -56,7 +56,7 @@ nonisolated struct PadMeasure {
   private var decisions: [(Decision, Duration)] = []
   private var travel: CGFloat = 0
   private var wobble: CGFloat = 0
-  // How far apart two fingers were as they began, which how much they must spread for a pinch is a share of.
+  // How far apart two fingers were as they landed.
   private var apart: CGFloat?
   private var moves = Spread(.time)
   private var lastMove: Duration?

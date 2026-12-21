@@ -115,7 +115,7 @@ nonisolated struct TwoFingerPan {
     // pinch 21 ms after landing, its two fingers 71 points apart. Until the pair settles, as the count of fingers does
     // (``FingerCount/settle``), their spread tells no pinch, and counts from where it settled; their travel tells a
     // scroll at once, and the picture's zoom leans from their landing, so neither waits.
-    let settling = time - pairedAt < FingerCount.settle
+    let settling = time - pairedAt <= FingerCount.settle
     if settling {
       settledSpread = spread
     }

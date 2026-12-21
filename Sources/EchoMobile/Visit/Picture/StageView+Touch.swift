@@ -358,7 +358,7 @@
       let controlling = pane?.input.controlling == true
       let givesBack = fingers.gestures.givesBackPinch(controlling: controlling)
       let ends = [.ended, .cancelled, .failed].contains(pinch.state)
-      if fingers.gestures.pinches(controlling: controlling) || ends && !givesBack {
+      if fingers.gestures.pinchFollows(controlling: controlling, ends: ends) {
         zoom(pinch, about: pinch.location(in: self), since: fingers.gestures.pinchSince)
       } else if givesBack {
         giveBackZoom()

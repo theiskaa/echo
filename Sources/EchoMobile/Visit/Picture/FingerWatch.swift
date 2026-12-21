@@ -92,13 +92,17 @@
     }
 
     /// Fingers whose touch ended without the watch hearing it, as when the stage left the window with fingers down,
-    /// count as lifted now, cancelled, so the count never stands with fingers that no touch will lift. Asked as a
-    /// finger lands, before the watch takes it.
+    /// count as lifted now, cancelled, so the count never stands with fingers that no touch will lift: one marked
+    /// ended, or one no longer among the touches on the screen, whatever its phase says. Asked as a finger lands,
+    /// before the watch takes it, and as each touch event comes.
     ///
+    /// - Parameter down: The touches on the screen now, as an event has them; nil where none is at hand.
     /// - Returns: How many there were.
     @discardableResult
-    func dropLifted() -> Int {
-      let gone = fingers.filter { $0.phase == .ended || $0.phase == .cancelled }
+    func dropLifted(down: Set<UITouch>? = nil) -> Int {
+      let gone = fingers.filter { finger in
+        finger.phase == .ended || finger.phase == .cancelled || down.map { !$0.contains(finger) } == true
+      }
       guard !gone.isEmpty else {
         return 0
       }

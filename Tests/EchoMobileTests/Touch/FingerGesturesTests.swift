@@ -467,6 +467,21 @@ struct FingerGesturesTests {
     #expect(givesBack)
   }
 
+  @Test("while controlling, a zoom the fingers leaned to but never told a pinch is given back as they lift")
+  func undecidedLiftGivesBack() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
+    gestures.paired(middle: .zero, spread: 112, at: after(30), scrolls: true)
+    let follows = gestures.pinchFollows(controlling: true, ends: false)
+    #expect(follows)
+    let kept = gestures.pinchFollows(controlling: true, ends: true)
+    #expect(!kept)
+    let watching = gestures.pinchFollows(controlling: false, ends: true)
+    #expect(watching)
+  }
+
   @Test("a pinch told one keeps its zoom as a third finger joins, and a pinch while watching is never given back")
   func toldPinchKept() {
     var gestures = FingerGestures()
