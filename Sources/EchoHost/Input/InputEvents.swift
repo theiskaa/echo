@@ -133,13 +133,17 @@ enum InputEvents {
   /// - Parameters:
   ///   - code: The key's code.
   ///   - source: The event source.
-  /// - Returns: Its press and its release; none is posted.
+  /// - Returns: Its press and its release, or neither where either can't be made, so a press never goes without its
+  ///   release; none is posted.
   static func stroke(_ code: Int, source: CGEventSource) -> (presses: [CGEvent], releases: [CGEvent]) {
-    let events = [true, false].compactMap { down in
+    let make = { (down: Bool) in
       Key(code: UInt16(code), down: down, modifiers: [])
         .flatMap { key($0, repeating: false, source: source) }
     }
-    return (Array(events.prefix(1)), Array(events.dropFirst()))
+    guard let press = make(true), let release = make(false) else {
+      return ([], [])
+    }
+    return ([press], [release])
   }
 
   /// Text cut into pieces of at most ``textPiece`` UTF-16 units, only between characters: a character longer than

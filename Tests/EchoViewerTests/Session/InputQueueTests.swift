@@ -30,6 +30,15 @@ struct InputQueueTests {
     #expect(queue.read(as: 2, cancelled: false) == .closed)
   }
 
+  @Test("closing drops what waited, so a password queued behind a failed send is never read")
+  func closeDropsWaiting() throws {
+    var queue = InputQueue<Int>()
+    let password = try #require(UnlockText("generated-\(Int.random(in: 1...9_999))"))
+    #expect(queue.put(.unlock(password)) == nil)
+    _ = queue.close()
+    #expect(queue.read(as: 1, cancelled: false) == .closed)
+  }
+
   @Test("a reader whose task was cancelled is never kept waiting")
   func cancelled() {
     var queue = InputQueue<Int>()

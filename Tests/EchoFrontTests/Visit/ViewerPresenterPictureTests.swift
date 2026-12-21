@@ -101,6 +101,29 @@ struct ViewerPresenterPictureTests {
     #expect(watches.message?.help == nil)
   }
 
+  @Test("a locked Mac whose Echo lacks Accessibility says so, and one being reconnected to blames no choice")
+  func lockedWithoutAccessibilityOrWhileReconnecting() {
+    var lacks = Watching.sample(.accessibilityOff)
+    lacks.note(.locked)
+    lacks.mayUnlock = true
+    let state = ChromeFacts.chrome(.connected(lacks))
+    #expect(state.message?.unlock == nil)
+    #expect(state.message?.body == ViewerWords.unlockNeedsAccessibility("work", here: .mac))
+    #expect(state.message?.help == nil)
+    let reconnecting = ChromeFacts.chrome(.reconnecting(.sample(.locked)))
+    #expect(reconnecting.message?.body == ViewerWords.unlockItThere("work"))
+    #expect(reconnecting.message?.helpPath == nil)
+  }
+
+  @Test("a Mac that takes back control while locked takes back the password field with it")
+  func controlTakenBackHidesField() {
+    var watching = Watching.sample(.locked)
+    watching.mayUnlock = true
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock != nil)
+    watching.control = .watchOnly
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock == nil)
+  }
+
   @Test("a locked Mac that lets this device unlock it asks for its password, and says so while it is tried and after")
   func lockedUnlockable() {
     var watching = Watching.sample(.locked)

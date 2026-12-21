@@ -504,6 +504,23 @@ package enum ViewerWords {
     )
   }
 
+  static func unlockNeedsAccessibility(_ name: String, here: Here) -> String {
+    String(
+      localized: """
+        \(here.namedFirst) can unlock \(name) only once Accessibility is on for Echo there. Unlock it at \
+        \(name), and the picture comes back by itself.
+        """,
+      comment: "Viewer: under the other Mac is locked, where Echo there lacks Accessibility, which typing needs"
+    )
+  }
+
+  static func unlockItThere(_ name: String) -> String {
+    String(
+      localized: "Unlock it at \(name), and the picture comes back by itself.",
+      comment: "Viewer: under the other Mac is locked, while reconnecting, before it says if this device may unlock"
+    )
+  }
+
   static func allowOn(_ name: String, here: Here) -> String {
     String(
       localized: "To allow \(here.named), on \(name):",

@@ -74,6 +74,22 @@ final class InputPosterLockScreenTests {
     await working
   }
 
+  @Test("a password that came while the door was shut, or before it shut and opened again, is never typed")
+  func passwordOnlyUnderItsLeave() async throws {
+    let poster = try poster()
+    poster.lock(true)
+    poster.post(.unlock(try #require(UnlockText("a"))))
+    poster.unlocks(true)
+    poster.post(.unlock(try #require(UnlockText("b"))))
+    poster.unlocks(false)
+    poster.unlocks(true)
+    async let working: Void = poster.work()
+    await poster.settled()
+    #expect(events.all.isEmpty)
+    poster.finish()
+    await working
+  }
+
   @Test(
     "a password stops as the lock screen goes, so nothing after lands on the Mac unlocked, and what it pressed comes up"
   )

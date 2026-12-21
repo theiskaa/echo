@@ -23,6 +23,11 @@ public struct Watching: Equatable, Sendable {
   /// Whether the person there allowed this device to unlock it from its lock screen, as it said while locked; never
   /// once it unlocked.
   public var mayUnlock = false
+  /// Whether this device may type the password at its lock screen now: it is locked, the person there allowed it, and
+  /// it still lets this device control it, which typing the password needs.
+  public var unlockable: Bool {
+    locked && mayUnlock && control == .allowed
+  }
   /// Whether its lid is closed with nothing keeping it awake, so its screen is off and it sleeps and locks within
   /// seconds of any wake, as it said; until it says it no longer is.
   public var lidClosed = false

@@ -19,6 +19,7 @@ import Synchronization
 actor InputPoster {
   private enum Order {
     case post(InputMessage, ticket: WaitingRepeats.Ticket?)
+    case unlock(UnlockText, ticket: WaitingRepeats.Ticket?, opening: Int)
     case pace(KeyRepeatPace)
     case show(UInt32, place: UInt32)
     case layout(LayoutTable)
@@ -44,7 +45,9 @@ actor InputPoster {
   private let atLockScreen: @Sendable () -> Bool
   // Whether this viewer may unlock this Mac now: set at once, ahead of anything queued, so a password still in the
   // queue as it closes is never typed.
-  private let door = Mutex(false)
+  // Whether the session lets this viewer unlock this Mac now, and how many times it has been let since this poster
+  // began, so a password counts only under the leave it came under.
+  private let door = Mutex((open: false, openings: 0))
   private let elapsed: @Sendable () -> Duration
   private let bounds: @Sendable (UInt32) -> CGRect
   private let dragCount: @Sendable () async -> Int
@@ -161,9 +164,16 @@ actor InputPoster {
   /// - Returns: Whether the screen was locked, and how many times it had locked, as the message was queued.
   @discardableResult
   nonisolated func post(_ message: InputMessage) -> (locked: Bool, locks: Int) {
-    // Noted and queued as one, so the numbers follow the queue's order, and the lock read is the one it went under.
+    // Noted and queued as one, so the numbers follow the queue's order, and the lock read is the one it went under. A
+    // password that came while the door was shut is never kept, so no later leave types it.
     waiting.withLock { waiting in
-      _ = orders.yield(.post(message, ticket: waiting.queue(message)))
+      if case .unlock(let password) = message {
+        if let opening = door.withLock({ $0.open ? $0.openings : nil }) {
+          _ = orders.yield(.unlock(password, ticket: waiting.queue(message), opening: opening))
+        }
+      } else {
+        _ = orders.yield(.post(message, ticket: waiting.queue(message)))
+      }
       return (waiting.locked, waiting.locks)
     }
   }
@@ -183,7 +193,8 @@ actor InputPoster {
     orders.yield(.layout(table))
   }
 
-  /// The screen locked or unlocked; locking lets go of everything, and nothing is posted until it unlocks.
+  /// The screen locked or unlocked; locking lets go of everything, and nothing is posted until it unlocks but a
+  /// password typed at the lock screen, while ``unlocks(_:)`` lets it.
   nonisolated func lock(_ locked: Bool) {
     waiting.withLock { waiting in
       waiting.lock(locked)
@@ -194,7 +205,12 @@ actor InputPoster {
   /// Whether the session lets this viewer unlock this Mac now: the person here allowed it, it may control this Mac, and
   /// this account's own lock screen is in front. Takes effect at once, ahead of anything queued.
   nonisolated func unlocks(_ open: Bool) {
-    door.withLock { $0 = open }
+    door.withLock { door in
+      if open, !door.open {
+        door.openings += 1
+      }
+      door.open = open
+    }
   }
 
   /// Whether the screen is locked, and how many times it has locked, as this poster was told: at once, ahead of
@@ -285,18 +301,16 @@ actor InputPoster {
 
   private func run(_ order: Order) async {
     switch order {
+    case .unlock(let password, let ticket, let opening):
+      if let ticket {
+        typeAtLockScreen(password.typed.text, ticket: ticket, opening: opening)
+      }
     case .post(let message, let ticket):
       let press = Self.primaryDown(message)
       // A new press ends what the last one held could begin, even when it is refused: its button still comes up.
       if press {
         presses += 1
         pressing.withLock { $0 = nil }
-      }
-      if case .unlock(let password) = message {
-        if let ticket {
-          typeAtLockScreen(password.typed.text, ticket: ticket)
-        }
-        return
       }
       guard !locked else {
         return
@@ -500,9 +514,9 @@ actor InputPoster {
   // once the viewer left. Each character's events are made only as it comes, so a password refused costs nothing.
   // What a character pressed always comes up, and only that, so no ⇧ stays down. A try cut off takes back what it
   // typed, while the lock screen is still in front, so the next is not typed after it.
-  private func typeAtLockScreen(_ password: String, ticket: WaitingRepeats.Ticket) {
+  private func typeAtLockScreen(_ password: String, ticket: WaitingRepeats.Ticket, opening: Int) {
     let mayGo = { [self] in
-      let open = door.withLock { $0 }
+      let open = door.withLock { $0.open && $0.openings == opening }
       let stale = waiting.withLock { $0.isStale(ticket) }
       return open && !stale && atLockScreen()
     }

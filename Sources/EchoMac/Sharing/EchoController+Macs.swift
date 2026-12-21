@@ -175,13 +175,15 @@ extension EchoController {
     guard let thisMac else {
       return
     }
+    // Taken now, as a visit that ends during the read is gone after it; one begun during it is taken after.
+    let before = viewer?.visit
     let known = await thisMac.store.knownMacs
     macsKnown = known != nil
     let paired = known ?? []
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
-    if let visit = viewer?.visit {
+    if let visit = before ?? viewer?.visit {
       search.reached(by: visit)
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)

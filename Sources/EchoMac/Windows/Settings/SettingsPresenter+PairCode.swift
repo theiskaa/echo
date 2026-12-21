@@ -19,7 +19,7 @@ extension SettingsPresenter {
   ///   - session: What the sheet keeps while it is up; nil when it isn't.
   ///   - sharing: Whether this Mac is shared.
   ///   - request: The Mac asking now, if any.
-  ///   - choice: The choices it is answered with, of which the sheet asks only Unlock, where it is offered.
+  ///   - choice: The choices it is answered with, of which the sheet asks Sound, and Unlock where it is offered.
   ///   - left: The time left to answer it.
   ///   - locale: How that time is written.
   /// - Returns: What the sheet draws, or nil when it isn't up.

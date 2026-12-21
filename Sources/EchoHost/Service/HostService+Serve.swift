@@ -217,13 +217,13 @@ extension HostService {
     // haven't; one let in once never may.
     let number = guest.number
     let soundGrant = SoundGrant(
-      leave: (still ?? guest.known)?.mayHear,
+      leave: still?.mayHear,
       paired: guest.paired,
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
     // Only a paired viewer that may control this Mac may unlock it, as the person here allowed, while no off is saving.
-    let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still ?? guest.known), possible: guest.paired && control)
+    let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still), possible: guest.paired && control)
     var posting = posting
     let releasing = posting.release
     posting.release = {

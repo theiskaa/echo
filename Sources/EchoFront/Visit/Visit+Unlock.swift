@@ -10,7 +10,7 @@ extension Visit {
   ///
   /// - Parameter password: What the person typed.
   func unlock(_ password: String) {
-    guard let session, case .connected(let watching) = state.phase, watching.locked, watching.mayUnlock,
+    guard let session, case .connected(let watching) = state.phase, watching.unlockable,
       !watching.lidClosed, !watching.silent, state.unlockTry != .sending
     else {
       return
@@ -27,7 +27,9 @@ extension Visit {
     // Unstructured: the wait for the Mac to unlock, cancelled with the visit or by the next try; a try the lock's end
     // already closed is left as it is.
     unlockWait = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.unlockWaits)) != nil, let self, state.unlockTry == .sending else {
+      guard (try? await clock.sleep(for: Self.unlockWaits)) != nil, !Task.isCancelled, let self,
+        state.unlockTry == .sending
+      else {
         return
       }
       state.unlockTry = state.watched?.locked == true ? .stillLocked : .ready

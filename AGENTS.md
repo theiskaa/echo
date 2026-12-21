@@ -109,7 +109,8 @@ Four things decide every change, in this order when they conflict:
   and posting it.
 - Keys go with exactly the modifiers that were sent, but for two: an arrow's press also carries the fn and keypad
   flags a keyboard's arrow does, and one character typed while a modifier is held goes as the key that types it on the
-  shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only.
+  shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only, but for the
+  password at the lock screen below.
   Everything held is let go when the window stops being key, the session ends, or the Mac locks.
 - A locked Mac takes nothing from a viewer but one message: the password, from a device the person there allowed to
   unlock it, typed at that account's own lock screen with Return in one turn, through the HID event tap, the only one

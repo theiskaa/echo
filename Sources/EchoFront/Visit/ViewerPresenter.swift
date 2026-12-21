@@ -47,6 +47,7 @@ package enum ViewerPresenter {
       paused.mode = .watching
       paused.passingNote = nil
       paused.stillWaiting = false
+      paused.unlockUnknown = true
       picture(&state, watching, paused)
       pause(&state, facts)
     case .ended(let ending):

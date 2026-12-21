@@ -81,7 +81,7 @@ extension ViewerPresenter {
       )
       return Said(status: ViewerWords.lidClosedState, dot: .waiting, message: message)
     }
-    if watching.locked, watching.mayUnlock {
+    if watching.unlockable {
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: orange(ViewerFigure.locked),
@@ -98,19 +98,7 @@ extension ViewerPresenter {
       return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
     }
     if watching.locked {
-      let controls = watching.control == .allowed
-      let message = ViewerMessage(
-        device: facts.otherFigure,
-        badge: orange(ViewerFigure.locked),
-        title: ViewerWords.locked(name),
-        body: controls
-          ? ViewerWords.notAllowedToUnlock(name, here: facts.here)
-          : ViewerWords.watchOnlyLocked(name, here: facts.here),
-        help: controls ? ViewerWords.allowOn(name, here: facts.here) : nil,
-        helpPath: controls ? ViewerWords.unlockPath(facts.macs.thisDevice.inSentence) : nil,
-        waiting: ViewerWords.waitingToUnlock(name)
-      )
-      return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
+      return Said(status: ViewerWords.lockedState, dot: .waiting, message: lockedMessage(watching, facts))
     }
     if watching.pictureProblem == .screenRecordingOff {
       let message = ViewerMessage(
@@ -145,6 +133,33 @@ extension ViewerPresenter {
       return Said(status: ViewerWords.noPictureState, message: message)
     }
     return nil
+  }
+
+  // A locked Mac this device can't unlock: why, as far as it is known, and where to change it while that is the
+  // person's leave there. While reconnecting it isn't known yet, so nothing is blamed on the Mac's choice.
+  private static func lockedMessage(_ watching: Watching, _ facts: ChromeFacts) -> ViewerMessage {
+    let name = facts.name
+    var message = ViewerMessage(
+      device: facts.otherFigure,
+      badge: orange(ViewerFigure.locked),
+      title: ViewerWords.locked(name),
+      body: ViewerWords.unlockItThere(name),
+      waiting: ViewerWords.waitingToUnlock(name)
+    )
+    guard !facts.unlockUnknown else {
+      return message
+    }
+    switch watching.control {
+    case .allowed:
+      message.body = ViewerWords.notAllowedToUnlock(name, here: facts.here)
+      message.help = ViewerWords.allowOn(name, here: facts.here)
+      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice.inSentence)
+    case .needsAccessibility:
+      message.body = ViewerWords.unlockNeedsAccessibility(name, here: facts.here)
+    case .watchOnly:
+      message.body = ViewerWords.watchOnlyLocked(name, here: facts.here)
+    }
+    return message
   }
 
   // The picture shows: its stats, who controls it and why not, and what the device saves.

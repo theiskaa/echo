@@ -33,6 +33,7 @@ struct ApprovalPresenterTests {
   @Test("the prompt lets Sound on, off until chosen, only for a device remembered, and says what turns it on")
   func hearOffered() {
     let request = PairingRequest(name: "work", code: SampleCode.code, device: .iPhone)
+    #expect(!ApprovalPresenter.prompt(request, choice: PromptChoice(), left: .seconds(52)).hear.isOn)
     let offered = ApprovalPresenter.prompt(request, choice: PromptChoice(hear: true), left: .seconds(52))
     #expect(offered.hear.isEnabled)
     #expect(offered.hear.isOn)

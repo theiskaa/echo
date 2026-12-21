@@ -188,6 +188,8 @@ extension VisitState {
     requested = nil
     displaySwitch = nil
     freshSession = true
+    pictureOwed = false
+    pictureAskedOver = nil
   }
 
   /// The session's Mac's last start: none while the picture is still the session before's.
@@ -285,7 +287,7 @@ extension VisitState {
     phase = .connected(watching)
     // A try belongs to the lock screen it was made at: once that goes, leave to unlock it does, or the lid closes, it
     // is over.
-    if !watching.locked || !watching.mayUnlock || watching.lidClosed {
+    if !watching.unlockable || watching.lidClosed {
       unlockTry = .ready
     }
     if watching.pictureShown {
