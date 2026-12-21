@@ -26,7 +26,7 @@ use crate::overlay::{OverlayAction, OverlayView, TopOverlay};
 use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
-use crate::unlock::UnlockHold;
+use crate::unlock::{UnlockHold, UnlockSignal};
 use crate::wire::{
     CLIPBOARD_MAX_BYTES, InputMessage, PointerShape, ScrollMomentum, ScrollPhase, modifiers,
     pointer_buttons,
@@ -272,6 +272,10 @@ fn cmd_launch_gui() -> Result<()> {
         pending_link: None,
         unlock_hold: None,
         mac_name: String::new(),
+        dial_addr: String::new(),
+        stable_addr: String::new(),
+        unlock_in_progress: false,
+        live_unlock_signal: None,
         cmd_mode: CmdKeyMode::Super,
         grab_enabled: true,
         inhibitor: None,
@@ -714,6 +718,10 @@ fn cmd_connect(
         pending_link: Some(link),
         unlock_hold: None,
         mac_name,
+        dial_addr,
+        stable_addr,
+        unlock_in_progress: false,
+        live_unlock_signal: None,
         cmd_mode,
         grab_enabled: grab_shortcuts,
         inhibitor: None,
@@ -753,6 +761,10 @@ struct ViewerApp {
     pending_link: Option<EchoLink>,
     unlock_hold: Option<UnlockHold>,
     mac_name: String,
+    dial_addr: String,
+    stable_addr: String,
+    unlock_in_progress: bool,
+    live_unlock_signal: Option<UnlockSignal>,
     cmd_mode: CmdKeyMode,
     grab_enabled: bool,
     // Drop Wayland-bound resources (inhibitor, GPU surface) strictly before `window` and `EventLoop`.
@@ -829,6 +841,7 @@ impl ViewerApp {
         let grab_supported = self.inhibitor.is_some();
         let grab_active = self.inhibitor.as_ref().is_some_and(|i| i.is_active());
         let clip_msg = self.clip_flash.as_ref().map(|(s, _)| s.as_str());
+        let is_locked = self.last_status.as_ref().is_some_and(|s| s.is_locked);
         let view = OverlayView::from_state(
             &self.mac_name,
             self.last_status.as_ref(),
@@ -839,6 +852,8 @@ impl ViewerApp {
             self.cmd_mode,
             self.show_detailed_stats,
             clip_msg,
+            is_locked,
+            self.unlock_in_progress,
             scale,
         );
         if let Some(pill) = self.overlay.prepare_texture(&view)
@@ -871,6 +886,50 @@ impl ViewerApp {
         } else {
             event_loop.set_control_flow(ControlFlow::Wait);
         }
+    }
+
+    fn trigger_live_unlock(&mut self) {
+        if self.unlock_in_progress {
+            return;
+        }
+        if !self.last_status.as_ref().is_some_and(|s| s.is_locked) {
+            return;
+        }
+        let Some((username, password)) = keyring::lookup(&self.stable_addr) else {
+            self.clip_flash = Some((
+                "Save login in launcher".to_owned(),
+                Instant::now() + Duration::from_millis(2400),
+            ));
+            self.overlay.flash_toast(Duration::from_millis(2400));
+            self.sync_overlay_and_draw();
+            return;
+        };
+        let dial = self.dial_addr.clone();
+        let sig = UnlockSignal::default();
+        self.live_unlock_signal = Some(sig.clone());
+        self.unlock_in_progress = true;
+        self.sync_overlay_and_draw();
+
+        let proxy = self.proxy.clone();
+        self.rt_handle.spawn(async move {
+            let ev = match unlock::unlock_via_ard(&dial, &username, password, Some(sig), true).await {
+                Ok((unlocked, hold)) => UiEvent::UnlockFinished {
+                    unlocked,
+                    hold,
+                    error: if unlocked {
+                        None
+                    } else {
+                        Some("Still locked — try Unlock again".to_owned())
+                    },
+                },
+                Err(e) => UiEvent::UnlockFinished {
+                    unlocked: false,
+                    hold: None,
+                    error: Some(format!("Unlock failed: {e}")),
+                },
+            };
+            let _ = proxy.send_event(AppEvent::Ui(ev));
+        });
     }
 
     fn toggle_fullscreen(&mut self) {
@@ -1158,6 +1217,8 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     self.modifiers = ModifiersState::empty();
                     self.remote_modifiers = 0;
                     self.mac_name = conn.mac_name;
+                    self.dial_addr = conn.dial_addr;
+                    self.stable_addr = conn.stable_addr;
                     self.unlock_hold = conn.unlock_hold;
                     if let Some(win) = &self.window {
                         win.set_cursor(CursorIcon::Default);
@@ -1201,11 +1262,41 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         }
                     }
                     UiEvent::StatusUpdate(info) => {
+                        let locked = info.is_locked;
+                        if !locked
+                            && let Some(sig) = self.live_unlock_signal.take()
+                        {
+                            sig.mark_unlocked();
+                        }
+                        self.overlay.set_pinned(locked);
                         self.last_status = Some(info.clone());
                         self.update_title(&info);
-                        if self.overlay.opacity() > 0.01 {
+                        if locked || self.overlay.opacity() > 0.01 || self.overlay.is_animating() {
                             self.sync_overlay_and_draw();
                         }
+                    }
+                    UiEvent::UnlockFinished {
+                        unlocked,
+                        hold,
+                        error,
+                    } => {
+                        self.unlock_in_progress = false;
+                        self.live_unlock_signal = None;
+                        if let Some(h) = hold {
+                            self.unlock_hold = Some(h);
+                        }
+                        if let Some(err) = error {
+                            warn!("{err}");
+                            self.clip_flash = Some((
+                                if unlocked {
+                                    "Unlocked".to_owned()
+                                } else {
+                                    "Retry Unlock".to_owned()
+                                },
+                                Instant::now() + Duration::from_millis(2400),
+                            ));
+                        }
+                        self.sync_overlay_and_draw();
                     }
                     UiEvent::PointerShape(shape) => {
                         self.remote_cursor = pointer_shape_to_cursor(shape);
@@ -1400,6 +1491,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 {
                     if down && let Some(action) = hit {
                         match action {
+                            OverlayAction::Unlock => self.trigger_live_unlock(),
                             OverlayAction::ToggleGrab => self.toggle_grab(),
                             OverlayAction::ToggleFullscreen => self.toggle_fullscreen(),
                             OverlayAction::ToggleScaleMode => self.toggle_scale_mode(),

@@ -29,6 +29,7 @@ use tracing::{debug, info};
 const VNC_PORT: u16 = 5900;
 const RFB_CLIENT_VERSION: &[u8; 12] = b"RFB 003.008\n";
 const SEC_APPLE_ARD: u8 = 30;
+const KEYSYM_BACKSPACE: u32 = 0xFF08;
 const KEYSYM_SHIFT_L: u32 = 0xFFE1;
 const KEYSYM_RETURN: u32 = 0xFF0D;
 
@@ -314,8 +315,8 @@ async fn unlock_inner(
         let _ = tokio::time::timeout(Duration::from_secs(2), got_first_fb.notified()).await;
     }
 
-    // 7. Wake display gently with a pointer move + Shift tap (never inserts characters), then
-    //    wait past screensharingd's ~1.5-2s post-init / display-wake input grace window.
+    // 7. Wake display gently with two pointer+Shift nudges across ~2.8s so even a Mac waking
+    //    from deep display sleep has its Lock Screen password field fully focused before typing.
     send_rfb_pointer(&mut writer, width / 2, height / 2).await?;
     send_rfb_pointer(&mut writer, (width / 2).saturating_add(4), height / 2).await?;
     send_rfb_key(&mut writer, KEYSYM_SHIFT_L, true).await?;
@@ -325,16 +326,35 @@ async fn unlock_inner(
 
     info!("Waiting for display wake & Lock Screen input readiness...");
     if let Some(sig) = &signal {
-        if sig.wait_timeout(Duration::from_millis(1800)).await {
+        if sig.wait_timeout(Duration::from_millis(1400)).await {
             let hold = finish_vnc(writer, drain_task, hold_open).await;
             return Ok((true, hold));
         }
     } else {
-        tokio::time::sleep(Duration::from_millis(1800)).await;
+        tokio::time::sleep(Duration::from_millis(1400)).await;
     }
 
-    // 8. Type password + Return ONCE (never auto-retry: a slow unlock could reveal the desktop
-    //    right as a second attempt starts and dump the password into the active window).
+    // Second gentle wake nudge + incremental FB ping for Macs waking from dark display sleep.
+    send_fb_update_request(&mut writer, true, 0, 0, 1, 1).await?;
+    send_rfb_pointer(&mut writer, width / 2, height / 2).await?;
+    send_rfb_key(&mut writer, KEYSYM_SHIFT_L, true).await?;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    send_rfb_key(&mut writer, KEYSYM_SHIFT_L, false).await?;
+    writer.flush().await?;
+
+    if let Some(sig) = &signal {
+        if sig.wait_timeout(Duration::from_millis(1400)).await {
+            let hold = finish_vnc(writer, drain_task, hold_open).await;
+            return Ok((true, hold));
+        }
+    } else {
+        tokio::time::sleep(Duration::from_millis(1400)).await;
+    }
+
+    // 8. Clear any stale/partial dots in the Lock Screen password box (using BackSpace, which
+    //    never puts the display to sleep like Escape does), then type password + Return ONCE.
+    clear_password_field(&mut writer, signal.as_ref()).await?;
+
     let unlocked = if let Some(sig) = &signal {
         if sig.is_unlocked() {
             true
@@ -383,6 +403,26 @@ async fn finish_vnc(
         keepalive_task,
         drain_task,
     })
+}
+
+async fn clear_password_field(
+    writer: &mut OwnedWriteHalf,
+    signal: Option<&UnlockSignal>,
+) -> Result<()> {
+    // 24 quick BackSpaces delete either a selected previous attempt (1st tap) or any unselected
+    // partial characters without touching modifier keys or putting the screen back to sleep.
+    for _ in 0..24 {
+        if signal.is_some_and(UnlockSignal::is_unlocked) {
+            return Ok(());
+        }
+        send_rfb_key(writer, KEYSYM_BACKSPACE, true).await?;
+        tokio::time::sleep(Duration::from_millis(8)).await;
+        send_rfb_key(writer, KEYSYM_BACKSPACE, false).await?;
+        tokio::time::sleep(Duration::from_millis(8)).await;
+    }
+    writer.flush().await?;
+    tokio::time::sleep(Duration::from_millis(120)).await;
+    Ok(())
 }
 
 async fn type_password_and_return(

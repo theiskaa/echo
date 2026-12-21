@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverlayAction {
+    Unlock,
     ToggleGrab,
     ToggleFullscreen,
     ToggleScaleMode,
@@ -49,6 +50,8 @@ pub struct OverlayView {
     pub rtt_tenths_ms: Option<u32>,
     pub decode_tenths_ms: Option<u32>,
     pub notice: Option<String>,
+    pub show_unlock: bool,
+    pub unlocking: bool,
     pub scale_milli: u32,
 }
 
@@ -64,6 +67,8 @@ impl OverlayView {
         cmd_mode: CmdKeyMode,
         show_detailed_stats: bool,
         clip_flash: Option<&str>,
+        show_unlock: bool,
+        unlocking: bool,
         scale_factor: f64,
     ) -> Self {
         Self {
@@ -83,6 +88,8 @@ impl OverlayView {
             rtt_tenths_ms: status.and_then(|s| s.rtt_ms.map(|v| (v * 10.0).round() as u32)),
             decode_tenths_ms: status.and_then(|s| s.decode_ms.map(|v| (v * 10.0).round() as u32)),
             notice: status.and_then(|s| s.notice.clone()),
+            show_unlock,
+            unlocking,
             scale_milli: (scale_factor.clamp(1.0, 3.0) * 1000.0).round() as u32,
         }
     }
@@ -99,6 +106,7 @@ pub struct TopOverlay {
     opacity: f32,
     target_visible: bool,
     hovering_bar: bool,
+    pinned_visible: bool,
     toast_until: Option<Instant>,
     last_tick: Instant,
     hovered_action: Option<OverlayAction>,
@@ -116,6 +124,7 @@ impl TopOverlay {
             opacity: 0.0,
             target_visible: false,
             hovering_bar: false,
+            pinned_visible: false,
             // Brief welcome toast when the window first opens so the shortcut hint is immediately discoverable.
             toast_until: Some(Instant::now() + Duration::from_millis(2600)),
             last_tick: Instant::now(),
@@ -157,8 +166,17 @@ impl TopOverlay {
         self.toast_until
     }
 
+    /// Pins or unpins the top bar visible (e.g. while the Mac is locked so `Unlock` is one click away).
+    pub fn set_pinned(&mut self, pinned: bool) {
+        if self.pinned_visible != pinned {
+            self.pinned_visible = pinned;
+            self.last_tick = Instant::now();
+        }
+    }
+
     fn want_visible(&self) -> bool {
-        self.target_visible
+        self.pinned_visible
+            || self.target_visible
             || self.hovering_bar
             || self.toast_until.is_some_and(|t| Instant::now() < t)
     }
@@ -398,6 +416,19 @@ fn rasterize_pill(
         dot_color,
     });
     segments.push(Segment::Divider);
+
+    if view.show_unlock {
+        segments.push(Segment::Button {
+            action: OverlayAction::Unlock,
+            text: if view.unlocking {
+                "Unlocking...".to_owned()
+            } else {
+                "Unlock".to_owned()
+            },
+            chip: None,
+            tone: ButtonTone::AccentGreen,
+        });
+    }
 
     if view.grab_supported {
         let (text, tone) = if view.grab_active {

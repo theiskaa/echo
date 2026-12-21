@@ -4,6 +4,7 @@ use crate::clipboard;
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files;
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
+use crate::unlock::UnlockHold;
 use crate::wire::{
     ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame,
 };
@@ -53,6 +54,11 @@ pub enum UiEvent {
     StatusUpdate(StatusInfo),
     PointerShape(PointerShape),
     ClipboardSynced(String),
+    UnlockFinished {
+        unlocked: bool,
+        hold: Option<UnlockHold>,
+        error: Option<String>,
+    },
     Disconnected(String),
 }
 
@@ -67,6 +73,7 @@ pub struct StatusInfo {
     pub decode_ms: Option<f64>,
     pub fps: f32,
     pub notice: Option<String>,
+    pub is_locked: bool,
 }
 
 /// Latest-frame-wins slot shared between the decode thread and the wgpu UI renderer.
@@ -173,6 +180,7 @@ async fn run_session(
         decode_ms: None,
         fps: 0.0,
         notice: None,
+        is_locked: false,
     }));
 
     let EchoLink {
@@ -407,6 +415,11 @@ async fn run_session(
                     };
                     info!("Mac notice: {notice:?}");
                     if let Ok(mut s) = ctrl_status.lock() {
+                        match notice {
+                            Notice::Locked => s.is_locked = true,
+                            Notice::Unlocked => s.is_locked = false,
+                            _ => {}
+                        }
                         s.notice = text;
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }

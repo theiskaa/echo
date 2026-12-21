@@ -24,6 +24,8 @@ use winit::window::{CursorIcon, Window};
 pub struct ConnectedMac {
     pub link: EchoLink,
     pub mac_name: String,
+    pub dial_addr: String,
+    pub stable_addr: String,
     pub unlock_hold: Option<UnlockHold>,
 }
 
@@ -122,6 +124,8 @@ pub enum LauncherEvent {
     Connected {
         link: EchoLink,
         mac_name: String,
+        dial_addr: String,
+        stable_addr: String,
         unlock_hold: Option<UnlockHold>,
     },
     Failed {
@@ -210,10 +214,14 @@ impl LauncherController {
             LauncherEvent::Connected {
                 link,
                 mac_name,
+                dial_addr,
+                stable_addr,
                 unlock_hold,
             } => Some(ConnectedMac {
                 link,
                 mac_name,
+                dial_addr,
+                stable_addr,
                 unlock_hold,
             }),
             LauncherEvent::Failed { mac, error } => {
@@ -979,6 +987,8 @@ async fn connect_flow(
     send(LauncherEvent::Connected {
         link,
         mac_name,
+        dial_addr: dial_addr.to_owned(),
+        stable_addr: stable_addr.to_owned(),
         unlock_hold,
     });
     Ok(())
