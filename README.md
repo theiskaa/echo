@@ -1,11 +1,10 @@
 # Echo
 
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-lightgrey) ![iOS and iPadOS 26+](https://img.shields.io/badge/iOS%20%26%20iPadOS-26%2B-lightgrey) ![Swift 6](https://img.shields.io/badge/swift-6-orange) ![HEVC 4:4:4](https://img.shields.io/badge/video-HEVC%204%3A4%3A4-blue) ![QUIC](https://img.shields.io/badge/transport-QUIC-blueviolet) ![MIT](https://img.shields.io/badge/license-MIT-green)
+
 See and control your Mac from another Mac, an iPhone or an iPad. Echo connects your devices
 directly over your local network or Tailscale. You don't need an Echo account, and your screen
 never passes through an Echo server.
-
-[Download for Mac](https://echotail.net) · [User guide](docs/using-echo.md) · [Troubleshooting](SUPPORT.md) ·
-[What's new](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
 
 Echo keeps small text readable with full Retina resolution and hardware-encoded HEVC 4:4:4 colour.
 On a slow connection, it sends fewer frames so you see the latest change sooner. When the screen
@@ -60,7 +59,7 @@ Click **Update** to download a new version. On iPhone and iPad, updates come thr
 Read [how pairing and updates work](docs/architecture.md#pairing-and-updates) and the
 [privacy policy](https://echotail.net/privacy). Please [report security concerns privately](SECURITY.md).
 
-## Work on Echo
+## Contribution
 
 Echo is a Swift 6 package built with Apple frameworks. Start with the [architecture guide](docs/architecture.md)
 to see how a picture gets from one screen to another, or the [development guide](docs/development.md)
