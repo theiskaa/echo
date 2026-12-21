@@ -12,7 +12,7 @@ struct SettingsSidebar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       SettingsSearchField(state: state.search, send: send)
-        .padding(.bottom, SettingsLayout.searchGap)
+        .padding(.horizontal, MainLayout.sidebarInset)
       ScrollView(.vertical) {
         VStack(alignment: .leading, spacing: 0) {
           if state.search.isSearching && state.sections.isEmpty {
@@ -36,15 +36,19 @@ struct SettingsSidebar: View {
           .accessibilityElement(children: .contain)
           .accessibilityLabel(state.label)
         }
+        // Inside the scroll view, which would cut the chosen row's shadow off at its edges.
+        .padding(.horizontal, MainLayout.sidebarInset)
+        .padding(.top, SettingsLayout.searchGap)
       }
       .scrollBounceBehavior(.basedOnSize)
       Text(state.version)
         .font(Typography.sidebarVersion)
         .foregroundStyle(.tertiary)
         .padding(SettingsLayout.footInset)
+        .padding(.horizontal, MainLayout.sidebarInset)
     }
     .padding(.top, WindowChrome.titleBand)
-    .padding([.horizontal, .bottom], MainLayout.sidebarInset)
+    .padding(.bottom, MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
   }

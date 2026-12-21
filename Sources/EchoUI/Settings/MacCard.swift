@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One Mac's card in Settings: its icon, its name and what it may do or where it is, and a pill for each thing it is
-/// let do. Forget, which asks first, is in the card's menu beside pills, and a button on a card without any.
+/// let do. It grows to its neighbour's height, its pills at its foot. Forget, which asks first, is in the card's menu beside pills, and a button on a card without any.
 struct MacCard: View {
   let mac: RememberedMac
   /// "Forget".
@@ -20,19 +20,20 @@ struct MacCard: View {
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(mac.name)
             .font(Typography.headline)
-            .help(mac.name)
+            .lineLimit(SettingsLayout.cardNameLines)
           Text(mac.detail)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
+            .lineLimit(1)
             .truncationMode(.middle)
             .help(mac.detail)
         }
-        .lineLimit(1)
         Spacer(minLength: 0)
         if mac.forgetEvent != nil {
           forgetting
         }
       }
+      .frame(maxHeight: .infinity)
       if hasPills {
         HStack(spacing: Spacing.s) {
           if let sound = mac.sound {
@@ -74,6 +75,7 @@ struct MacCard: View {
     }
     .toggleStyle(PillToggleStyle())
     .accessibilityLabel(state.label)
+    .accessibilityInputLabels([state.shown, state.title, state.label])
   }
 
   private var hasPills: Bool {

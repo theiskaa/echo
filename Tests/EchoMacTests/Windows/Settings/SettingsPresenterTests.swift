@@ -399,13 +399,14 @@ struct SettingsPresenterTests {
     #expect(names.contains(SettingsWords.sound))
   }
 
-  @Test("a card's pills say whether Sound and Unlock are on, and a Mac that only watches has no Unlock")
+  @Test("a card's pills say whether Sound and Unlock are on, its menu names the Mac, and one that only watches has no Unlock")
   func pills() throws {
     let key = KeyHash(bytes: Data(repeating: 2, count: 32))
     var mac = PairedMac(name: "Home", address: nil, key: key, mayConnectHere: true, mayControl: true)
     let off = try #require(SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks()).allowed.macs.first)
     #expect(off.sound?.shown == SettingsWords.soundOff)
     #expect(off.unlock?.shown == SettingsWords.unlockOff)
+    #expect(off.menuLabel == SettingsWords.more("Home"))
     mac.mayHear = true
     mac.mayUnlock = true
     let on = try #require(SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks()).allowed.macs.first)

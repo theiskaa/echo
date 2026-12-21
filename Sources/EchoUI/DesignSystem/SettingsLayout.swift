@@ -61,6 +61,8 @@ public enum SettingsLayout {
   static let cardColumns = Array(repeating: GridItem(.flexible(), spacing: cardGap), count: 2)
   static let cardGap: CGFloat = 10
   static let cardInset: CGFloat = 12
+  /// The most lines a Mac's name takes on its card: two, so Macs named alike but for their last word are told apart.
+  static let cardNameLines = 2
   static let cardPillsGap: CGFloat = 12
   static let cardTile: CGFloat = 36
   static let cardSymbol: CGFloat = 18
