@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A section's page in its column: the line saying what it is for, quietly, in line with its rows' words, and its
-/// groups the same apart on every page, in the Mac's Settings' look (``FormLook/card``). The
-/// title band names the section; the page doesn't again.
+/// groups the same apart on every page, in the Mac's Settings' look (``FormLook/card``). The title band names the
+/// section; the page doesn't again.
 struct SettingsPageView: View {
   let page: SettingsPage
   let send: (SettingsEvent) -> Void

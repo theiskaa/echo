@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Settings' sidebar, on the window's ground as the main window's is: the search at its top, the sections as rows with
 /// their icons in their colours, in groups apart, the chosen one on a raised capsule, and the version quietly at the
-/// foot. While something is searched it lists only the sections that match, each with the names on its
-/// page that do under it, or says that nothing does; what it lists scrolls under the search, which stays. Always laid
-/// out at its whole width, so hiding it cuts it off rather than laying it out again.
+/// foot. While something is searched it lists only the sections that match, each with the names on its page that do
+/// under it, or says that nothing does; what it lists scrolls under the search, which stays. Always laid out at its
+/// whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
   let send: (SettingsEvent) -> Void
@@ -56,8 +56,7 @@ struct SettingsSidebar: View {
   private func section(_ row: SettingsSectionRow) -> some View {
     SidebarRow(
       isSelected: row.section == state.selected,
-      height: SettingsLayout.sectionRow,
-      inset: SettingsLayout.sectionInset
+      height: SettingsLayout.sectionRow
     ) {
       send(.choose(row.section))
     } content: {
@@ -73,8 +72,7 @@ struct SettingsSidebar: View {
   private func found(_ name: String, in section: SettingsSection) -> some View {
     SidebarRow(
       isSelected: false,
-      height: SettingsLayout.foundRow,
-      inset: SettingsLayout.sectionInset
+      height: SettingsLayout.foundRow
     ) {
       send(.choose(section))
     } content: {

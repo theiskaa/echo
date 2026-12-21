@@ -35,6 +35,6 @@ struct MacList<Row: View, Foot: View>: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Colors.groundRecessed)
+    .background(Colors.listGround)
   }
 #endif

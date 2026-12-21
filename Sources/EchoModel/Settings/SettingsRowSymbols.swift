@@ -31,9 +31,9 @@ public enum SettingsRowSymbols {
   public static let address = "network"
   /// How fingers point on a paired Mac, on its page.
   public static let pointing = "hand.point.up.left"
-  /// Sound, on a Mac allowed to open this one, on Macs.
+  /// Sound: its pill on a Mac's card in the Mac's Settings, and its switch where a Mac is let in.
   public static let sound = "speaker.wave.2"
-  /// Unlock, on a Mac allowed to open this one, on Macs.
+  /// Unlock: its pill on a Mac's card in the Mac's Settings, and its switch where a Mac is let in.
   public static let unlock = "lock.open"
   /// Files, on Macs: where files sent or pasted go on the Mac.
   public static let sentFiles = "arrow.down.doc"

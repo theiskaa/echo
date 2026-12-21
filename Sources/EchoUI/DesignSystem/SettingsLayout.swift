@@ -17,11 +17,10 @@ public enum SettingsLayout {
   static let searchInset: CGFloat = 10
   static let searchGlyph: CGFloat = 13
   static let searchGap: CGFloat = 14
-  /// A section's row in the sidebar: 36 high, its rows touching, a 24-point icon as far in as a row's words in the main
-  /// window's sidebar, and 10 between the icon and the name.
+  /// A section's row in the sidebar: 36 high, its rows touching, a 24-point icon, and 10 between the icon and the
+  /// name.
   static let sectionRow: CGFloat = 36
   static let sectionTile: CGFloat = 24
-  static let sectionInset = MainLayout.rowInset
   static let sectionGap: CGFloat = 10
   /// A name the search found on a section's page, under the section: its row's height, and its words indented to the
   /// section's name.
@@ -30,7 +29,7 @@ public enum SettingsLayout {
   /// Between the sidebar's groups of sections.
   static let groupGap: CGFloat = 16
   /// The version at the sidebar's foot, in line with the sections' tiles.
-  static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 4, trailing: sectionInset)
+  static let footInset = EdgeInsets(top: 0, leading: MainLayout.rowInset, bottom: 4, trailing: MainLayout.rowInset)
   /// Between the previous and next section's buttons and the section's name, in the title band.
   static let barGap: CGFloat = 12
   /// The page's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out
@@ -38,7 +37,7 @@ public enum SettingsLayout {
   static let restingPage = size.width - MainLayout.sidebarWidth - WindowChrome.cardInset
   /// The page's one column: its widest, and its inset, the same from every side. On the Mac it fills the card.
   static let column: CGFloat = 624
-  static let columnInset = EdgeInsets(top: Spacing.xl, leading: Spacing.xl, bottom: Spacing.xl, trailing: Spacing.xl)
+  static let columnInset = Spacing.xl
   /// Where the words of a page start inside its column: its first line, its groups' labels and its rows' tiles.
   static let wordsInset: CGFloat = 10
   /// Between the line saying what a section is for and the page's first part, a little less than between its parts,
@@ -61,11 +60,11 @@ public enum SettingsLayout {
   static let cardColumns = Array(repeating: GridItem(.flexible(), spacing: cardGap), count: 2)
   static let cardGap: CGFloat = 10
   static let cardInset: CGFloat = 12
-  /// The most lines a Mac's name takes on its card: two, so Macs named alike but for their last word are told apart.
-  static let cardNameLines = 2
   static let cardPillsGap: CGFloat = 12
   static let cardTile: CGFloat = 36
   static let cardSymbol: CGFloat = 18
+  /// The most lines a Mac's name takes on its card: two, so Macs named alike but for their last word are told apart.
+  static let cardNameLines = 2
   /// A group's label on the Mac's Settings: its gap to the group under it, which its footnote keeps too.
   static let labelGap = Spacing.s
   /// A panel of its own in the column, as the shortcut's: its corner, a group's on the Mac.

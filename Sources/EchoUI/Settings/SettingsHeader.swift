@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The title band over Settings' page, on the window buttons' line: the previous and next section's buttons in their
-/// capsule, then the section's name. It moves in to sit after the toggle as the
-/// sidebar folds away, as the main window's header does. The window can be dragged by it.
+/// capsule, then the section's name. It moves in to sit after the toggle as the sidebar folds away, as the main
+/// window's header does. The window can be dragged by it.
 struct SettingsHeader: View {
   /// The section's name.
   let section: String

@@ -64,7 +64,7 @@ enum ApprovalPresenter {
       title: ApprovalWords.hear,
       detail: ApprovalWords.hearDetail,
       isOn: choice.hears,
-      symbol: hearSymbol,
+      symbol: SettingsRowSymbols.sound,
       isEnabled: choice.offersHear
     )
   }
@@ -79,7 +79,7 @@ enum ApprovalPresenter {
       title: ApprovalWords.unlock,
       detail: ApprovalWords.unlockDetail,
       isOn: choice.unlocks,
-      symbol: unlockSymbol,
+      symbol: SettingsRowSymbols.unlock,
       isEnabled: choice.offersUnlock
     )
   }
@@ -94,8 +94,6 @@ enum ApprovalPresenter {
 
   private static let controlSymbol = "cursorarrow"
   private static let rememberSymbol = "bookmark"
-  private static let hearSymbol = "speaker.wave.2"
-  private static let unlockSymbol = "lock.open"
 
   /// The time left to answer a request, as the prompt and the sheet that pairs an iPhone or iPad both say it.
   ///

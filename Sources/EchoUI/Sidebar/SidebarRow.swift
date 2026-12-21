@@ -6,8 +6,6 @@ struct SidebarRow<Content: View>: View {
   let isSelected: Bool
   /// The row's height, or the least it takes where rows grow with their words.
   var height = MainLayout.rowHeight
-  /// Its content's inset inside the capsule.
-  var inset = MainLayout.rowInset
   let choose: () -> Void
   @ViewBuilder let content: Content
 
@@ -15,7 +13,7 @@ struct SidebarRow<Content: View>: View {
     Button(action: choose) {
       content
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, inset)
+        .padding(.horizontal, MainLayout.rowInset)
         .controlHeight(height)
     }
     .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline))
