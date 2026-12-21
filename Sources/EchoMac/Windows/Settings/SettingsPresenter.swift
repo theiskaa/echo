@@ -166,11 +166,14 @@ enum SettingsPresenter {
           detail: mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch,
           symbol: look.shownIcon(own: mac.name, device: mac.device)
             .symbol,
+          menuLabel: SettingsWords.more(shown),
           forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetDetail,
           forgetEvent: .forget(mac.rowID),
           sound: RememberedMac.Switch(
             title: SettingsWords.sound,
+            shown: mac.mayHear == true ? SettingsWords.soundOn : SettingsWords.soundOff,
+            symbol: SettingsRowSymbols.sound,
             label: SettingsWords.letHear(shown),
             isOn: mac.mayHear == true,
             row: mac.rowID
@@ -178,6 +181,8 @@ enum SettingsPresenter {
           unlock: mac.mayControl
             ? RememberedMac.Switch(
               title: SettingsWords.unlock,
+              shown: mac.mayUnlock ? SettingsWords.unlockOn : SettingsWords.unlockOff,
+              symbol: SettingsRowSymbols.unlock,
               label: SettingsWords.letUnlock(shown),
               isOn: mac.mayUnlock,
               row: mac.rowID

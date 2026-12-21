@@ -27,7 +27,7 @@ struct SharingPage: View {
         if let pair = state.pairCode {
           FormRow(symbol: pair.symbol, title: pair.title, detail: pair.detail) {
             Button(pair.show) { send(.showPairCode) }
-              .formButton(.quiet)
+              .buttonStyle(.capsule(.quiet, .small))
           }
         }
         SwitchRow(row: state.openAtLogin) { send(.openAtLogin($0)) }
@@ -75,6 +75,6 @@ struct SharingPage: View {
     SharingPage(state: PreviewStates.settingsEditingThisMac) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-      .background(Colors.settingsPane)
+      .background(Colors.card)
   }
 #endif

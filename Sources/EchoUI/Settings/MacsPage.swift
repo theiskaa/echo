@@ -10,14 +10,14 @@ struct MacsPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      MacList(
+      MacCards(
         list: state.allowed,
         forget: state.forget,
         hear: { send(.letHear($0, $1)) },
         unlock: { send(.letUnlock($0, $1)) }
       ) { forgetting = $0 }
-      MacList(list: state.opened, forget: state.forget) { forgetting = $0 }
-      MacList(list: state.others, forget: state.forget) { forgetting = $0 }
+      MacCards(list: state.opened, forget: state.forget) { forgetting = $0 }
+      MacCards(list: state.others, forget: state.forget) { forgetting = $0 }
     }
     .forgetQuestion($forgetting, forget: state.forget, send: send)
     .animation(Motion.strong(Motion.crossFade), value: state)

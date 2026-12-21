@@ -47,15 +47,36 @@ struct SettingsContentNamesTests {
           name: "Office",
           detail: "",
           symbol: "laptopcomputer",
-          sound: RememberedMac.Switch(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
+          sound: RememberedMac.Switch(
+            title: "Sound",
+            shown: "Sound on",
+            symbol: SettingsRowSymbols.sound,
+            label: "Let Office hear this Mac",
+            isOn: true,
+            row: "Office"
+          )
         ),
         RememberedMac(
           id: "allowed studio",
           name: "Studio",
           detail: "",
           symbol: "macstudio",
-          sound: RememberedMac.Switch(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio"),
-          unlock: RememberedMac.Switch(title: "Unlock", label: "Let Studio unlock this Mac", isOn: false, row: "studio")
+          sound: RememberedMac.Switch(
+            title: "Sound",
+            shown: "Sound off",
+            symbol: SettingsRowSymbols.sound,
+            label: "Let Studio hear this Mac",
+            isOn: false,
+            row: "studio"
+          ),
+          unlock: RememberedMac.Switch(
+            title: "Unlock",
+            shown: "Unlock off",
+            symbol: SettingsRowSymbols.unlock,
+            label: "Let Studio unlock this Mac",
+            isOn: false,
+            row: "studio"
+          )
         ),
       ],
       empty: "",

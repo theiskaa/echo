@@ -64,7 +64,7 @@ struct SettingsSearchField: View {
       }
       .padding(Spacing.m)
       .frame(width: MainLayout.sidebarWidth)
-      .background(Colors.settingsSidebar)
+      .background(Colors.groundRecessed)
     }
   }
 #endif

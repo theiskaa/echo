@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Settings' sidebar, floating over the pane at the window's side as System Settings' does: the search at its top, the
-/// sections as rows with their icons in their colours, in groups apart, the chosen one in the accent, and the version
-/// quietly at the foot. While something is searched it lists only the sections that match, each with the names on its
+/// Settings' sidebar, on the window's ground as the main window's is: the search at its top, the sections as rows with
+/// their icons in their colours, in groups apart, the chosen one on a raised capsule, and the version quietly at the
+/// foot. While something is searched it lists only the sections that match, each with the names on its
 /// page that do under it, or says that nothing does; what it lists scrolls under the search, which stays. Always laid
 /// out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
@@ -43,35 +43,17 @@ struct SettingsSidebar: View {
         .foregroundStyle(.tertiary)
         .padding(SettingsLayout.footInset)
     }
-    .padding(SettingsLayout.sidebarPadding)
-    .background {
-      panel
-    }
-    .padding(SettingsLayout.sidebarInset)
+    .padding(.top, WindowChrome.titleBand)
+    .padding([.horizontal, .bottom], MainLayout.sidebarInset)
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
-  }
-
-  // The panel it floats on, with its hairline edge and soft shadow.
-  private var panel: some View {
-    let shape = RoundedRectangle(cornerRadius: SettingsLayout.sidebarCorner, style: .continuous)
-    return
-      shape
-      .fill(Colors.settingsSidebar)
-      .overlay {
-        shape
-          .strokeBorder(Colors.settingsSidebarEdge, lineWidth: ControlLayout.hairline)
-      }
-      .elevation(.floating)
   }
 
   private func section(_ row: SettingsSectionRow) -> some View {
     SidebarRow(
       isSelected: row.section == state.selected,
       height: SettingsLayout.sectionRow,
-      inset: SettingsLayout.sectionInset,
-      corner: SettingsLayout.sectionCorner,
-      selection: .accent
+      inset: SettingsLayout.sectionInset
     ) {
       send(.choose(row.section))
     } content: {
@@ -88,9 +70,7 @@ struct SettingsSidebar: View {
     SidebarRow(
       isSelected: false,
       height: SettingsLayout.foundRow,
-      inset: SettingsLayout.sectionInset,
-      corner: SettingsLayout.sectionCorner,
-      selection: .accent
+      inset: SettingsLayout.sectionInset
     ) {
       send(.choose(section))
     } content: {
@@ -108,7 +88,7 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Colors.settingsPane)
+        .background(Colors.groundRecessed)
     }
   }
 
@@ -116,10 +96,10 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSearched.sidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Colors.settingsPane)
+        .background(Colors.groundRecessed)
       SettingsSidebar(state: PreviewStates.settingsNothingFound.sidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Colors.settingsPane)
+        .background(Colors.groundRecessed)
     }
   }
 #endif

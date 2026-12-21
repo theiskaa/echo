@@ -12,7 +12,7 @@ struct MobileMacsPage: View {
 
   var body: some View {
     SheetPage(title: title) {
-      MacList(list: state.list, look: .sheet) { mac in
+      MacList(list: state.list) { mac in
         PageLink(
           page: MobileSettingsPage.mac(mac.id),
           symbol: mac.symbol,

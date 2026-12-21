@@ -39,7 +39,7 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
       Spacer(minLength: 0)
       if let title = summary.edit {
         Button(title, action: edit)
-          .formButton(.quiet)
+          .buttonStyle(.capsule(.quiet, .small))
           .modifier(editor)
       }
     }

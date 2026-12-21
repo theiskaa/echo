@@ -45,7 +45,7 @@ struct SettingsStepButtons: View {
         SettingsStepButtons(state: PreviewStates.settingsHome.steps) { _ in }
         SettingsStepButtons(state: PreviewStates.settings(.picture).steps) { _ in }
       }
-      .sampleOver(Colors.settingsPane)
+      .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

@@ -16,7 +16,7 @@ struct PermissionStatus: View {
           .transition(MarkEntrance.landing(still: reduceMotion))
       case .allow(let allow):
         Button(allow) { send(.allow(row.id)) }
-          .formButton(look.allow)
+          .buttonStyle(.capsule(look.allow, .small))
           .transition(.opacity)
       case .reopening(let reopening):
         HStack(spacing: Spacing.s) {
@@ -30,9 +30,9 @@ struct PermissionStatus: View {
       case .reopen(let reopen, let allow):
         HStack(spacing: Spacing.s) {
           Button(allow) { send(.allow(row.id)) }
-            .formButton(look.allow)
+            .buttonStyle(.capsule(look.allow, .small))
           Button(reopen) { send(.reopen) }
-            .formButton(look.reopen)
+            .buttonStyle(.capsule(look.reopen, .small))
         }
         .transition(.opacity)
       }

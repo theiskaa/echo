@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The title band over Settings' page, on the window buttons' line: the previous and next section's buttons in their
-/// capsule, then the section's name, as System Settings' toolbar has them. It moves in to sit after the toggle as the
+/// capsule, then the section's name. It moves in to sit after the toggle as the
 /// sidebar folds away, as the main window's header does. The window can be dragged by it.
 struct SettingsHeader: View {
   /// The section's name.
@@ -44,7 +44,7 @@ struct SettingsHeader: View {
       SettingsHeader(
         section: settings.sectionTitle,
         steps: settings.steps,
-        leading: SettingsLayout.barInset,
+        leading: MainLayout.headerInset,
         hold: 0
       ) { _ in }
       SettingsHeader(
@@ -55,6 +55,6 @@ struct SettingsHeader: View {
       ) { _ in }
     }
     .frame(width: SettingsLayout.restingPage)
-    .background(Colors.settingsPane)
+    .background(Colors.groundRecessed)
   }
 #endif
