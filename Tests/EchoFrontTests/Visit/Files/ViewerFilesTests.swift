@@ -111,6 +111,17 @@ struct ViewerFilesTests {
     #expect(several.detail == ViewerWords.moreAfter(1))
   }
 
+  @Test("on iOS, where the bar names the Mac right above, a transfer going there names only what goes")
+  func sendingWithoutTheName() {
+    let one = TransferReport(name: "report.pdf", count: 1, stage: .sending(sent: 40, of: 100), waiting: 2)
+    for here in [Here.iPad, .iPhone] {
+      let shown = ViewerPresenter.transfer(one, to: "work", control: .allowed, here: here)
+      #expect(shown.line == "Sending report.pdf")
+      #expect(shown.detail == "2 more after it")
+      #expect(ViewerWords.sending("report.pdf", count: 3, to: "work", here: here) == "Sending 3 items")
+    }
+  }
+
   @Test("a transfer waiting for the connection says so, holds its bar where it stood, and may be cancelled")
   func waitingForConnection() {
     let waiting = TransferReport(name: "report.pdf", count: 1, stage: .paused(sent: 40, of: 100))

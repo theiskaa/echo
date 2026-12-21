@@ -10,6 +10,7 @@ public struct CornerCardCorner: View {
   let side: HorizontalEdge
   let atTop: Bool
   let fit: CornerCardFit?
+  let face: CornerCardFace
   let primary: () -> Void
   let cancel: () -> Void
   let measured: (CGFloat) -> Void
@@ -23,6 +24,7 @@ public struct CornerCardCorner: View {
   ///   - atTop: Whether it stands in a top corner rather than a bottom one; a bottom one unless said.
   ///   - fit: How the card fits the room given, where it fits the room at all: shown shorter where it is too tall so;
   ///     whole, as wide and as tall as its words need, unless said.
+  ///   - face: What the card is drawn on; glass unless said.
   ///   - primary: Called when the person clicks its action.
   ///   - cancel: Called when the person cancels or dismisses it.
   ///   - measured: Told the card's height as it shows and as it changes; nobody unless said.
@@ -31,6 +33,7 @@ public struct CornerCardCorner: View {
     side: HorizontalEdge = .trailing,
     atTop: Bool = false,
     fit: CornerCardFit? = nil,
+    face: CornerCardFace = .glass,
     primary: @escaping () -> Void,
     cancel: @escaping () -> Void,
     measured: @escaping (CGFloat) -> Void = { _ in }
@@ -39,6 +42,7 @@ public struct CornerCardCorner: View {
     self.side = side
     self.atTop = atTop
     self.fit = fit
+    self.face = face
     self.primary = primary
     self.cancel = cancel
     self.measured = measured
@@ -66,11 +70,11 @@ public struct CornerCardCorner: View {
   private func card(_ state: CornerCardState) -> some View {
     if let fit {
       ViewThatFits(in: .vertical) {
-        CornerCard(state: state, fit: fit, primary: primary, cancel: cancel)
-        CornerCard(state: state, fit: fit.shortened, primary: primary, cancel: cancel)
+        CornerCard(state: state, fit: fit, face: face, primary: primary, cancel: cancel)
+        CornerCard(state: state, fit: fit.shortened, face: face, primary: primary, cancel: cancel)
       }
     } else {
-      CornerCard(state: state, primary: primary, cancel: cancel)
+      CornerCard(state: state, face: face, primary: primary, cancel: cancel)
     }
   }
 

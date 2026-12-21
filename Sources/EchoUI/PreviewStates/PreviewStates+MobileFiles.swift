@@ -4,9 +4,9 @@
   extension PreviewStates {
     /// The files card while files go to Studio from a phone or a tablet, two more waiting after them.
     static let mobileSending = transferInProgress(
-      "Sending report.pdf to Studio…",
+      "Sending report.pdf",
       percent: 40,
-      detail: "and 2 more after it"
+      detail: "2 more after it"
     )
 
     /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
@@ -46,11 +46,10 @@
     }
 
     /// Studio's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
-    /// coming, saved with Share…, ended, failed, and failed for no room. The control note shows over the card while
-    /// files go, as it may as control begins.
+    /// coming, saved with Share…, ended, failed, and failed for no room.
     static var mobileFilesCards: [PreviewSample<MobilePictureState>] {
       [
-        PreviewSample(name: "files-sending", state: mobileFiles(mobileSending, controlNote: true)),
+        PreviewSample(name: "files-sending", state: mobileFiles(mobileSending)),
         PreviewSample(name: "files-bring", state: mobileFiles(mobileBring)),
         PreviewSample(name: "files-copied", state: mobileFiles(mobileCopied)),
         PreviewSample(name: "files-failed", state: mobileFiles(transferFailed)),
@@ -99,15 +98,18 @@
       return state
     }
 
-    // Studio's picture, controlled, with `card` at its foot.
-    private static func mobileFiles(
-      _ card: CornerCardState,
-      controlNote: Bool = false,
-      lift: CGFloat = 0
-    ) -> MobilePictureState {
+    /// Studio's picture, controlled with the trackpad under it, with files going to Studio.
+    static var mobileFilesOnPad: MobilePictureState {
+      var picture = mobileFiles(mobileSending)
+      picture.trackpadRoom = true
+      return picture
+    }
+
+    // Studio's picture, controlled, with `card` on it.
+    private static func mobileFiles(_ card: CornerCardState, lift: CGFloat = 0) -> MobilePictureState {
       var chrome = mobileControlled
       chrome.transfer = card
-      return MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: controlNote, lift: lift)
+      return MobilePictureState(shape: displayShape, chrome: chrome, lift: lift)
     }
   }
 #endif

@@ -20,7 +20,7 @@ struct KeyRowFitTests {
   func standardCards() {
     let shipped = cards(hardware: false)
     #expect(shipped.left.isEmpty)
-    #expect(shipped.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
+    #expect(shipped.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(shipped.right == [.more, .arrows, .keyboard])
     #expect(shipped.shortcuts.count == 8)
     #expect(shipped.shortcuts.last == .allKeys)

@@ -140,19 +140,20 @@ public struct ViewerOverlay: View {
   private var notes: some View {
     VStack {
       Spacer()
-      chip(height: ControlLayout.chip) {
-        Text(state.controlNote.lead)
-        if let keys = state.controlNote.keys {
-          KeyCap(keys: keys)
+      // It leaves as it was drawn, so its words never change while it fades.
+      if showsControlNote {
+        chip(height: ControlLayout.chip) {
+          Text(state.controlNote.lead)
+          if let keys = state.controlNote.keys {
+            KeyCap(keys: keys)
+          }
+          if let tail = state.controlNote.tail {
+            Text(tail)
+          }
         }
-        if let tail = state.controlNote.tail {
-          Text(tail)
-        }
+        .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
+        .transition(.opacity)
       }
-      .opacity(showsControlNote ? 1 : 0)
-      .accessibilityHidden(!showsControlNote)
-      .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-      .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
       if let note = state.note {
         chip(height: ControlLayout.noteChip) {
           Text(note)
@@ -162,6 +163,7 @@ public struct ViewerOverlay: View {
         .transition(.opacity)
       }
     }
+    .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
     .padding(.bottom, footInset)
   }
 

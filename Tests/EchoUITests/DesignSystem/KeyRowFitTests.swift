@@ -9,7 +9,7 @@ struct KeyRowFitTests {
   private let right: [KeyRowKey] = [.more, .arrows]
   private let functions = (1...12)
     .map(KeyRowKey.function)
-  private let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
+  private let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .command, .shift, .paste]
   private let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
   private let key = KeyRowLayout.key
 

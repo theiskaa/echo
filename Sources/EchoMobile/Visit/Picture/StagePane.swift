@@ -167,8 +167,7 @@ final class StagePane {
   @ObservationIgnored var display: UInt32?
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
   @ObservationIgnored var reshaping = false
-  // When the control note shows, and the wait before it fades.
-  @ObservationIgnored private var noteRule = ControlNoteRule()
+  // The wait before the control note fades.
   @ObservationIgnored var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored var lineTimer: Task<Void, Never>?
@@ -337,7 +336,6 @@ final class StagePane {
     chrome = nil
     input.end()
     hideNote()
-    noteRule.newVisit()
     lineTimer?.cancel()
     lines.switchLine = nil
     hideRowTip()
@@ -555,8 +553,7 @@ final class StagePane {
     }
   }
 
-  /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in
-  /// the visit, and goes as control stops.
+  /// The visit as its window draws it now, which routes its input. A note about control goes as control stops.
   ///
   /// - Parameter chrome: Its chrome.
   func draw(_ chrome: ViewerChromeState) {
@@ -566,9 +563,7 @@ final class StagePane {
     input.draw(chrome)
     settlePointing()
     restand()
-    if noteRule.drawn(chrome, hasScreen: false) {
-      showNote()
-    } else if !ControlNoteRule.shows(chrome) {
+    if !ControlNoteRule.shows(chrome) {
       tipWaits = false
       hideNote()
       hideGestureTip()

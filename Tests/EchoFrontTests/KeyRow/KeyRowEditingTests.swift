@@ -30,11 +30,11 @@ struct KeyRowEditingTests {
   @Test("keys dragged move within their part")
   func reorder() {
     let moved = KeyRowEditing.apply(.reorder(.middle, IndexSet(integer: 0), 3), to: standard)
-    #expect(moved.row.middle == [.tab, .control, .escape, .option, .shift, .command, .paste])
+    #expect(moved.row.middle == [.tab, .control, .escape, .option, .command, .shift, .paste])
     let first = KeyRowEditing.apply(.reorder(.middle, IndexSet([1, 3]), 0), to: standard)
-    #expect(first.row.middle == [.tab, .option, .escape, .control, .shift, .command, .paste])
+    #expect(first.row.middle == [.tab, .option, .escape, .control, .command, .shift, .paste])
     let last = KeyRowEditing.apply(.reorder(.middle, IndexSet([0, 2]), 7), to: standard)
-    #expect(last.row.middle == [.tab, .option, .shift, .command, .paste, .escape, .control])
+    #expect(last.row.middle == [.tab, .option, .command, .shift, .paste, .escape, .control])
   }
 
   @Test("a key steps up or down its part, and not past either end")

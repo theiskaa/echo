@@ -2,9 +2,10 @@ import EchoFront
 import EchoUI
 
 /// The visit's picture on iOS, from the visit and what the stage knows of it (``PictureFacts``): the shape it stands
-/// in, only at Fit; what the Mac's window draws over its own, with the control note while it shows, or the gesture tip,
-/// the lesson's note or why Echo took control in its place; the line at its foot; how far it rises clear of a keyboard;
-/// the trackpad's room, lesson and pad; the zoom past Fit; and the watching bar in the keys row's place. Pure.
+/// in, only at Fit; what the Mac's window draws over its own, with the gesture tip, the lesson's note or why Echo took
+/// control in the control note's place, and no note as control merely begins, which the ring and the bar say; the line
+/// at its foot; how far it rises clear of a keyboard; the trackpad's room, lesson and pad; the zoom past Fit; and the
+/// watching bar in the keys row's place. Pure.
 enum MobilePicturePresenter {
   /// The picture.
   ///
@@ -15,24 +16,17 @@ enum MobilePicturePresenter {
   /// - Returns: What the picture draws.
   static func state(_ visit: VisitShown, facts: PictureFacts, preferences: PreferenceFacts) -> MobilePictureState {
     let fit = visit.chrome.scale == .fit
-    // The note names keys only once a hardware keyboard or pointer was used: till then, as when Take Control on the
-    // card began control, it speaks to a finger.
     var chrome = visit.chrome
     let practising = facts.trackpadRoom && facts.lesson != nil
-    if facts.lines.gestureTip {
-      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
-    } else if let reason = visit.takenFor {
-      chrome.controlNote = ControlNote(lead: ViewerWords.tookControl(chrome.name, for: reason), keys: nil, tail: nil)
-    } else if practising {
-      chrome.controlNote = ControlNote(lead: MobileWords.lessonNote(chrome.name), keys: nil, tail: nil)
-    } else if facts.last != .keyOrClick {
-      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
+    let note = note(visit, facts: facts, practising: practising)
+    if let note {
+      chrome.controlNote = ControlNote(lead: note, keys: nil, tail: nil)
     }
     let watching = watchingBar(visit, settled: facts.settled, last: facts.last, preferences: preferences)
     var picture = MobilePictureState(
       shape: fit ? facts.shape : nil,
       chrome: chrome,
-      showsControlNote: facts.lines.noteShown || facts.lines.gestureTip,
+      showsControlNote: note != nil && (facts.lines.noteShown || facts.lines.gestureTip),
       hint: hint(visit, lines: facts.lines, card: watching != nil),
       lift: facts.lift,
       footCover: facts.footCover
@@ -46,6 +40,18 @@ enum MobilePicturePresenter {
     picture.zoomMoves = facts.zoomMoves
     picture.watching = watching
     return picture
+  }
+
+  // What the control note says: the gesture tip while it plays, why Echo took control where the person didn't ask for
+  // it, or that practice reaches the Mac; nil where control merely began.
+  private static func note(_ visit: VisitShown, facts: PictureFacts, practising: Bool) -> String? {
+    if facts.lines.gestureTip {
+      return MobileWords.gestureTip
+    }
+    if let reason = visit.takenFor {
+      return ViewerWords.tookControl(visit.chrome.name, for: reason)
+    }
+    return practising ? MobileWords.lessonNote(visit.chrome.name) : nil
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture

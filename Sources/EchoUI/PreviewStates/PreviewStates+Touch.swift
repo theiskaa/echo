@@ -66,19 +66,7 @@
       variant(mobileKeys(keyRow)) { $0.gestures = gestures }
     }
 
-    /// Studio's picture as control first begins by touch: the note says the taps go there, with no key.
-    static var mobileTouchNote: MobileMainState {
-      var state = mobileKeys(keyRow)
-      state.picture?.chrome.controlNote = ControlNote(
-        lead: "Your taps and typing go to Studio. Tap Watch to stop.",
-        keys: nil,
-        tail: nil
-      )
-      state.picture?.showsControlNote = true
-      return state
-    }
-
-    /// The tip about the Mac trackpad's gestures in the control note's place, once ever, just after the note.
+    /// The tip about the Mac trackpad's gestures in the control note's place, once ever.
     static var mobileGestureTip: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.controlNote = ControlNote(

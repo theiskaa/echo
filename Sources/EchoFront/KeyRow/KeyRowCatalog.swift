@@ -38,11 +38,12 @@ package enum KeyRowCatalog {
   ]
 
   /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
-  /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways; and the favorites More swaps in,
-  /// the commands people reach for most.
+  /// modifiers with ⌘, the one used most, before ⇧, so an upright phone shows it whole and cuts ⇧ to say the row
+  /// scrolls, and Paste, the same upright and sideways; and the favorites More swaps in, the commands people reach for
+  /// most.
   package static let standard = KeyRowArrangement(
     left: [],
-    middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+    middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
     more: [
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
       .spotlight, .macCommand(.screenshot),

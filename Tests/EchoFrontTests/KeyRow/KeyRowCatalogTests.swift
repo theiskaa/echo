@@ -37,9 +37,9 @@ struct KeyRowCatalogTests {
     #expect(row.arrows)
   }
 
-  @Test("the standard middle is esc and tab, the modifiers in Apple's order ⌃ ⌥ ⇧ ⌘, then Paste")
-  func appleOrder() {
-    #expect(KeyRowCatalog.standard.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
+  @Test("the standard middle is esc and tab, the modifiers with ⌘ before ⇧, then Paste")
+  func commandBeforeShift() {
+    #expect(KeyRowCatalog.standard.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
   }
 
   @Test("More, the arrows and the keyboard's key can't be placed")

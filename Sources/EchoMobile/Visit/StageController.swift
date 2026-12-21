@@ -247,22 +247,22 @@ final class StageController {
     // Take Control on the card before anything was used; it counts as shown only once it has shown.
     let gestureTip = follow { [weak pane] in
       pane?.input.controlling ?? false
-    } apply: { [weak pane, weak preferences] controlling in
+    } apply: { [weak self, weak pane, weak preferences] controlling in
       guard controlling, pane?.input.lastInput != .keyOrClick, preferences?.gestureTipShown == false else {
         return
       }
+      // The lesson's note comes first where both are due, and the tip waits for it.
+      self?.startLesson()
       pane?.showGestureTip {
         preferences?.gestureTipShown = true
       }
     }
     // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
     // asks for it; it is kept as done only once it ran to its end or was skipped.
-    let lesson = follow { [weak pane, weak preferences] in
-      (pane?.input.padIsLive ?? false) && preferences?.trackpadLessonDone == false
-    } apply: { [weak pane] wanted in
-      if wanted {
-        pane?.input.startLesson()
-      }
+    let lesson = follow { [weak self] in
+      self?.lessonWanted ?? false
+    } apply: { [weak self] _ in
+      self?.startLesson()
     }
     let lessonDone = follow { [weak pane] in
       pane?.input.lessonEnded ?? false
@@ -684,6 +684,20 @@ final class StageController {
     pane.showNote()
     AccessibilityNotification.Announcement(ViewerWords.tookControl(name, for: reason))
       .post()
+  }
+
+  // Whether the trackpad's lesson is still to be done, on a trackpad that takes fingers now.
+  private var lessonWanted: Bool {
+    pane.input.padIsLive && !preferences.trackpadLessonDone
+  }
+
+  // The trackpad's lesson begins, or goes on, where it is wanted, under the note that says it is only practice.
+  private func startLesson() {
+    guard lessonWanted else {
+      return
+    }
+    pane.input.startLesson()
+    pane.showNote()
   }
 
   // The tip that says the row's keys go once control is taken goes once that no longer holds, as control began by

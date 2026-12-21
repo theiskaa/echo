@@ -19,24 +19,20 @@ struct StagePaneTests {
   // A Mac screen taller than wide, leaving no room for the trackpad under its picture in an upright window.
   private let tall = DisplayInfo.screen(2, width: 900, height: 1440)
 
-  @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
-  func controlNoteOncePerVisit() async {
+  @Test("control beginning shows no note; one shown fades after its hold, and goes at once as control stops")
+  func controlNote() async {
     let pane = quietPane()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.draw(.studio(.watching))
-    #expect(!pane.lines.noteShown)
     pane.draw(.studio(.controlling))
+    #expect(!pane.lines.noteShown)
+    pane.showNote()
     #expect(pane.lines.noteShown)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
     await eventually { !pane.lines.noteShown }
+    pane.showNote()
     pane.draw(.studio(.watching))
-    pane.draw(.studio(.controlling))
     #expect(!pane.lines.noteShown)
-    pane.end()
-    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.draw(.studio(.controlling))
-    #expect(pane.lines.noteShown)
   }
 
   @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
@@ -522,6 +518,7 @@ struct StagePaneTests {
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
+    pane.showNote()
     pane.showGestureTip { shown.record(()) }
     #expect(pane.lines.noteShown)
     #expect(!pane.lines.gestureTip)
@@ -542,6 +539,7 @@ struct StagePaneTests {
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
+    pane.showNote()
     pane.showGestureTip { shown.record(()) }
     pane.draw(.studio(.watching))
     clock.advance(by: Motion.noteHold + Motion.noteGap)

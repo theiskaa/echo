@@ -63,6 +63,12 @@ struct MobileCommands: Commands {
           menu?.send(.switchPointing)
         }
       }
+      if let sound = viewer?.soundTitle, let hears = viewer?.soundHears {
+        Button(sound) {
+          menu?.send(.main(.viewer(.wantSound(hears))))
+        }
+        .disabled(menu?.state.settingsOn != true)
+      }
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))

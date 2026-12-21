@@ -16,6 +16,24 @@ struct CornerCardLayoutTests {
     #expect(CornerCardLayout.side(padOnPicture: true, leftHanded: true) == .trailing)
   }
 
+  @Test("the card stands on the pad only where the pad is tall enough for it at the text's size, without the lesson")
+  func onThePad() {
+    let tall = CGRect(x: 0, y: 260, width: 377, height: CornerCardLayout.leastPad)
+    let short = CGRect(x: 0, y: 260, width: 377, height: CornerCardLayout.leastPad - 1)
+    #expect(CornerCardLayout.onPad(tall, lesson: false, at: .large))
+    #expect(!CornerCardLayout.onPad(tall, lesson: true, at: .large))
+    #expect(!CornerCardLayout.onPad(short, lesson: false, at: .large))
+    #expect(!CornerCardLayout.onPad(nil, lesson: false, at: .large))
+    #expect(!CornerCardLayout.onPad(tall, lesson: false, at: .accessibility1))
+  }
+
+  @Test("the pad's note stands a gap under the files card while one is there, and at its own inset otherwise")
+  func padNoteUnderTheCard() {
+    let under = CornerCardLayout.padInset + 60 + CornerCardLayout.noteGap
+    #expect(CornerCardLayout.padNoteTop(card: 60) == under)
+    #expect(CornerCardLayout.padNoteTop(card: nil) == TouchLayout.padNoteInset)
+  }
+
   @Test("a note over the card stands a gap above its measured top, and where it stands on a Mac when it isn't measured")
   func noteOverTheCard() {
     #expect(CornerCardLayout.overCard(top: 80) == 80 + CornerCardLayout.noteGap)

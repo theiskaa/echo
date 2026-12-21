@@ -55,12 +55,12 @@ public enum ViewerLayout {
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
   static let statsWidth: CGFloat = 196
-  /// How far down the stats card stands from the picture's top: clear under the speaker in the same corner, and on iOS
-  /// under the zoom map and the zoom hint's reach too (``ZoomHintLook/foot``), which stand below the speaker, so none
-  /// covers another.
+  /// How far down the stats card stands from the picture's top: on a Mac clear under the speaker in the same corner,
+  /// and on iOS under the zoom map, the zoom hint's reach (``ZoomHintLook/foot``) and the files card, which stands
+  /// above the stats where they fill the picture's foot, so none covers another.
   public static let statsTop: CGFloat = Platform.pick(
     mac: soundFoot + Spacing.xs,
-    mobile: soundFoot + ZoomHintLook.foot + Spacing.s
+    mobile: CornerCardLayout.inset + CornerCardLayout.stacked + CornerCardLayout.noteGap
   )
   /// How much lower the stats card stands on a Mac while the zoom map shows below the speaker, clear under it.
   public static let statsUnderMap = ZoomHintLook.foot
@@ -136,17 +136,17 @@ public enum ViewerLayout {
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
-  /// The speaker at the picture's top right: as large as the other round buttons over the picture, Show Map's.
+  /// The speaker at the top right of the picture on a Mac: as large as the other round buttons over the picture, Show
+  /// Map's.
   public static let soundButton = ZoomHintLook.button
-  /// How far its press reaches each way, however small it draws: a touch's least target on iOS, the button on the Mac.
-  static let soundReach = Platform.pick(mac: soundButton, mobile: ZoomHintLook.reach)
   /// Its inset from the picture's top and trailing edges.
   public static let soundInset = Spacing.s
   /// How far down the speaker reaches from the picture's top.
   public static let soundFoot = soundInset + soundButton
-  /// The largest text size the speaker's symbol takes, as the bar's take no larger: past it the symbol outgrows its
-  /// round chip, which keeps its size. A long press shows it large instead.
-  static let soundLargestText = DynamicTypeSize.xxxLarge
+  /// The gap between a Mac's name and the mark of its sound, in the bar on iOS.
+  static let soundMarkGap = Spacing.xs
+  /// How far a tap reaches past the mark each way: with the symbol, a touch's least target.
+  static let soundMarkReach: CGFloat = 14
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
 

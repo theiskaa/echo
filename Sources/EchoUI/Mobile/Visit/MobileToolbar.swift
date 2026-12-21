@@ -55,7 +55,7 @@ struct MobileToolbar: ToolbarContent {
         if let items = windowItems, items.ownMenu {
           ToolbarItem(placement: .primaryAction) {
             ViewMenu(title: controls.controlsMenu) {
-              ViewMenuItems(state: items, send: send)
+              ViewMenuItems(state: items, sound: controls.sound, send: send)
             }
           }
         }
@@ -91,7 +91,7 @@ struct MobileToolbar: ToolbarContent {
       PaletteMenuItem(title: windowItems?.palette) { send(.openPalette) }
     } more: {
       if let items = windowItems {
-        ViewMenuItems(state: items, send: send)
+        ViewMenuItems(state: items, sound: controls.sound, send: send)
       }
     }
   }
@@ -129,9 +129,9 @@ struct MobileToolbar: ToolbarContent {
   private var title: some View {
     HStack(spacing: MainLayout.headerGap) {
       ViewThatFits(in: .horizontal) {
-        HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true)
+        words
           .fixedSize()
-        HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true)
+        words
       }
       .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
       if let saving = bar.saving {
@@ -139,6 +139,13 @@ struct MobileToolbar: ToolbarContent {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  // The Mac's name with its sound marked after it, and where the Mac stands.
+  private var words: some View {
+    HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true, sound: bar.controls?.sound) {
+      send(.main(.viewer(.wantSound($0))))
+    }
   }
 
   // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card

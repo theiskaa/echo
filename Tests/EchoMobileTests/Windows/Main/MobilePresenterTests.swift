@@ -911,12 +911,20 @@ struct MobilePresenterTests {
     #expect(try #require(fit.bar?.controls).shownScale == .fit)
   }
 
-  @Test("the control note shows over the picture only while the stage says it does")
-  func controlNoteAsTheStageSays() throws {
-    let quiet = state([studio], chosen: chosen, visit: visit(.connected(watching)))
-    #expect(try #require(quiet.picture).showsControlNote == false)
-    let noted = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: StageLines(noteShown: true))
-    #expect(try #require(noted.picture).showsControlNote)
+  @Test("control beginning puts no note over the picture, but the lesson's shows while the stage holds it")
+  func noNoteAsControlBegins() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let noted = StageLines(noteShown: true)
+    for last in [LastInput.touch, .keyOrClick] {
+      let begun = state([studio], chosen: chosen, visit: visit, lines: noted, last: last)
+      #expect(try #require(begun.picture).showsControlNote == false)
+    }
+    let practising = state([studio], chosen: chosen, visit: visit, lines: noted, trackpadRoom: true, lesson: .scroll)
+    let picture = try #require(practising.picture)
+    #expect(picture.showsControlNote)
+    #expect(picture.chrome.controlNote.lead == MobileWords.lessonNote("Studio"))
+    let read = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, lesson: .scroll)
+    #expect(try #require(read.picture).showsControlNote == false)
   }
 
   @Test("the watching card takes the control hint's place, and no line says how to take control once it began")
@@ -944,26 +952,6 @@ struct MobilePresenterTests {
     )
     let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
     #expect(try #require(shown.picture).hint == hint)
-  }
-
-  @Test("after a touch the note says the taps go to the Mac, with no key")
-  func touchWords() throws {
-    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
-    let lines = StageLines(noteShown: true)
-    let shown = state([studio], chosen: chosen, visit: visit, lines: lines, last: .touch)
-    let picture = try #require(shown.picture)
-    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
-    #expect(picture.chrome.controlNote == note)
-  }
-
-  @Test("before anything was used, as when Take Control on the card began control, the note speaks to a finger")
-  func firstControlWords() throws {
-    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
-    let shown = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true))
-    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
-    #expect(try #require(shown.picture).chrome.controlNote == note)
-    let keyed = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true), last: .keyOrClick)
-    #expect(try #require(keyed.picture).chrome.controlNote != note)
   }
 
   @Test("the trackpad's lesson shows its step while the room is a trackpad, naming the Mac, and never off it")

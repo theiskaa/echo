@@ -401,13 +401,6 @@ enum MobileWords {
     )
   }
 
-  static func tapsGo(_ name: String) -> String {
-    String(
-      localized: "Your taps and typing go to \(name) until you go back to watching.",
-      comment: "Picture: the note as control begins by touch, it names no button, as the bar shows Watch by width"
-    )
-  }
-
   static let gestureTip = String(
     localized: "Swipe three fingers on the screen to switch desktops, or up for Mission Control.",
     comment: "Picture: the tip shown once ever, the first time control begins by touch, just after the control note"

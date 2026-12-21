@@ -49,6 +49,8 @@ extension StagePane {
     rowTip = nil
   }
 
+  /// The control note shows for as long as it takes to read, with what the presenter has for it to say: why Echo took
+  /// control, or that the lesson is only practice.
   func showNote() {
     lines.noteShown = true
     noteTimer?.cancel()

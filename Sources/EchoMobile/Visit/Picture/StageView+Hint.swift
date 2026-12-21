@@ -57,7 +57,7 @@
       let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
       let mapWidth = ZoomMap.size(display, look: .tokens).width
       let byRail = pane.room?.rail == .leading
-      var corner = CGPoint(
+      let corner = CGPoint(
         x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
         y: shown.minY + ZoomHintLook.mapInset
       )
@@ -65,10 +65,6 @@
       let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
       let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
       let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
-      // The speaker stands in the card's top trailing corner: what would reach under it stands below it instead.
-      let speaker = ZoomMap.speakerRoom(in: scroller.frame, look: .tokens)
-      let reach = byRail && count > 0 ? max(corner.x, trailing) : corner.x
-      corner = ZoomMap.corner(corner, reach: reach, clearOf: speaker)
       if offersMap || offersBack {
         mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: trailing, y: corner.y))
       } else {

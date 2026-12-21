@@ -123,7 +123,6 @@ extension MobilePresenterTests {
     var picture = MobilePictureState(
       shape: shape,
       chrome: visit.chrome,
-      showsControlNote: true,
       hint: ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 2),
       lift: 24,
       footCover: 40
@@ -247,13 +246,7 @@ extension MobilePresenterTests {
     locked.locked = true
     let visit = visit(.connected(locked), onStage: true, mode: .controlling)
     let shown = whole(visit, chosen: chosen, lines: StageLines(noteShown: true), last: .keyOrClick)
-    var picture = MobilePictureState(
-      shape: shape,
-      chrome: visit.chrome,
-      showsControlNote: true,
-      lift: 24,
-      footCover: 40
-    )
+    var picture = MobilePictureState(shape: shape, chrome: visit.chrome, lift: 24, footCover: 40)
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
     #expect(shown.picture == picture)
     #expect(shown.stage != .picture)

@@ -29,6 +29,8 @@ enum Typography {
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
   /// Row details.
   static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
+  /// The mark of a Mac's sound after its name on iOS: no taller than the name's own line.
+  static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.
   static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
   /// The path in a help line, such as Echo Settings › Macs.

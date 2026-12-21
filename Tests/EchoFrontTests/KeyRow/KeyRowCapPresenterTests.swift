@@ -143,11 +143,11 @@ struct KeyRowCapPresenterTests {
     #expect(list.sections.first?.title == "Commands")
   }
 
-  @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⇧ ⌘ and Paste in the middle, Keyboard last")
+  @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⌘ ⇧ and Paste in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     #expect(state.left.isEmpty)
-    #expect(state.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
+    #expect(state.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(state.right == [.more, .arrows, .keyboard])
   }
 

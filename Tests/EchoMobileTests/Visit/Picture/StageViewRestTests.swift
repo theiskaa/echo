@@ -188,21 +188,15 @@
       }
     }
 
-    @Test("with Echo's keyboard up the map goes and Show Map stands below the speaker; once asked the map is back")
+    @Test("with Echo's keyboard up the map goes and Show Map stands in its corner; once asked the map is back")
     func showMapWhileTyping() throws {
       try zoomed(pointing: .touch) { stage, pane in
         pane.keyboardUp = true
         stage.refreshMap()
         #expect(!stage.map.shows)
-        let card = stage.scroller.frame
-        let speaker = CGPoint(
-          x: card.maxX - ViewerLayout.soundInset - ViewerLayout.soundButton / 2,
-          y: card.minY + ViewerLayout.soundInset + ViewerLayout.soundButton / 2
-        )
-        let below = card.minY + ViewerLayout.soundInset + ViewerLayout.soundButton + ZoomHintLook.mapInset
-        let corner = CGPoint(x: stage.uncovered.maxX - ZoomHintLook.mapInset - 1, y: below + ZoomHintLook.button / 2)
+        let top = stage.scroller.frame.minY + ZoomHintLook.mapInset
+        let corner = CGPoint(x: stage.uncovered.maxX - ZoomHintLook.mapInset - 1, y: top + ZoomHintLook.button / 2)
         #expect(stage.mapButtons.reaches(corner))
-        #expect(!stage.mapButtons.reaches(speaker))
         stage.mapButtons.showMap()
         #expect(pane.mapAsked)
         #expect(stage.map.shows)

@@ -77,19 +77,19 @@ extension ViewerPresenter {
     control: ControlLeave,
     here: Here = .mac
   ) -> CornerCardState {
-    let waiting = report.waiting > 0 ? ViewerWords.moreAfter(report.waiting) : nil
+    let waiting = report.waiting > 0 ? ViewerWords.moreAfter(report.waiting, here: here) : nil
     let cancel = report.isCancellable ? ViewerWords.cancelTransfer : nil
     switch report.stage {
     case .reading:
       return CornerCardState(
-        line: ViewerWords.sending(report.name, count: report.count, to: name),
+        line: ViewerWords.sending(report.name, count: report.count, to: name, here: here),
         detail: waiting,
         cancel: cancel,
         mark: .going
       )
     case .sending(let sent, let total):
       return going(
-        ViewerWords.sending(report.name, count: report.count, to: name),
+        ViewerWords.sending(report.name, count: report.count, to: name, here: here),
         sent,
         of: total,
         detail: waiting,

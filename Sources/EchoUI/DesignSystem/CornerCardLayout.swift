@@ -12,6 +12,12 @@ public enum CornerCardLayout {
   static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8)
   /// Its distance from the bottom and trailing edges of what it stands on.
   public static let inset = Spacing.m
+  /// The least height of a pad the card stands on: its two lines at the top, clear of Take Control in the middle.
+  static let leastPad: CGFloat = 260
+  /// How tall a card of two lines stands with its buttons under them, at the text's usual size.
+  static let stacked: CGFloat = 90
+  /// Its distance from the pad's top and sides, where it stands on the pad under the picture.
+  static let padInset = Spacing.s
   /// The gap between the card's top and a note that rises over it.
   static let noteGap = Spacing.s
   /// The least width a card keeps its buttons beside its words in, under which they go under them.
@@ -22,6 +28,40 @@ public enum CornerCardLayout {
   static let leastHeight: CGFloat = 44
   /// The largest text a card shortened to fit a small room shows, past which its words would leave no room again.
   static let shortLargestText = DynamicTypeSize.xxxLarge
+
+  /// How the card fits a room so wide with its text at a size: its buttons beside its words, or under them where the
+  /// room is too narrow for both or the text is at an accessibility size, so the words have the card's whole width.
+  ///
+  /// - Parameters:
+  ///   - width: The room's width.
+  ///   - size: The text's size.
+  /// - Returns: The fit.
+  static func fit(width: CGFloat, at size: DynamicTypeSize) -> CornerCardFit {
+    width < besideWidth || size.isAccessibilitySize ? .stacked : .whole
+  }
+
+  /// Whether the card stands on the pad under the picture rather than on the picture: where the pad is tall enough for
+  /// the card and what else it holds, the fingers or Take Control in its middle, and the trackpad's lesson isn't on it.
+  ///
+  /// - Parameters:
+  ///   - pad: The pad as it is drawn; nil while none is.
+  ///   - lesson: Whether the trackpad's lesson runs.
+  ///   - size: The text's size: at an accessibility size the card would reach what stands in the pad's middle.
+  /// - Returns: Whether it does.
+  static func onPad(_ pad: CGRect?, lesson: Bool, at size: DynamicTypeSize) -> Bool {
+    guard let pad, !lesson, !size.isAccessibilitySize else {
+      return false
+    }
+    return pad.height >= leastPad
+  }
+
+  /// How far in from the pad's top the pad's own note stands: under the files card while one is there.
+  ///
+  /// - Parameter card: The card's height as it was measured; nil while none is on the pad.
+  /// - Returns: The inset.
+  static func padNoteTop(card: CGFloat?) -> CGFloat {
+    card.map { padInset + $0 + noteGap } ?? TouchLayout.padNoteInset
+  }
 
   /// How far above the foot of the picture a note over the card stands: a gap over the card's top where the card is
   /// measured, else where the card stands on a Mac (``ViewerLayout/noteOverCard``).

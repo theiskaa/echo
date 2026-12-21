@@ -201,7 +201,7 @@
       return KeyRowState(
         caps: first + functions + more + favorites,
         left: actions,
-        middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+        middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
         right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),
         swapped: swapped

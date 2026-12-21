@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The trackpad under the picture, where the window's state stands it, or while a pinch moves past Fit where
-/// ``PadRoom`` stands it at the pinch's zoom, so it shrinks and grows back with the fingers at each refresh, not only
-/// as the zoom settles; a pinch that leaves it no room puts it away until the zoom settles.
-struct PadStand: View {
+/// What stands on the trackpad's place under the picture, the pad itself or a card on it: where the window's state
+/// stands the pad, or while a pinch moves past Fit where ``PadRoom`` stands it at the pinch's zoom, so it shrinks and
+/// grows back with the fingers at each refresh, not only as the zoom settles; a pinch that leaves it no room puts it
+/// away until the zoom settles.
+struct PadStand<Content: View>: View {
   /// The pad's frame in the picture's room, as the window's state stands it.
   let deck: CGRect
   /// The picture's room.
@@ -13,13 +14,13 @@ struct PadStand: View {
   let display: CGSize?
   /// The top of what stands on a keyboard at the room's foot; nil while no keyboard is up.
   let cover: CGFloat?
-  /// The pad's corner, while it shows.
-  let places: PadPlacesState?
+  /// What stands there, given the pad's room.
+  @ViewBuilder let content: Content
   @Environment(\.livePinch) private var pinch
 
   var body: some View {
     if let pad = shown {
-      TrackpadSurface(places: places)
+      content
         .frame(width: pad.width, height: pad.height)
         .offset(x: pad.minX, y: pad.minY)
     }
@@ -47,10 +48,12 @@ struct PadStand: View {
   #Preview("Where the window stands it, light and dark") {
     let deck = CGRect(x: .zero, y: .zero, width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
     LightAndDark {
-      PadStand(deck: deck, room: deck.size, display: nil, cover: nil, places: PadPlacesState())
-        .frame(width: deck.width, height: deck.height, alignment: .topLeading)
-        .padding()
-        .background(Colors.page)
+      PadStand(deck: deck, room: deck.size, display: nil, cover: nil) {
+        TrackpadSurface(places: PadPlacesState())
+      }
+      .frame(width: deck.width, height: deck.height, alignment: .topLeading)
+      .padding()
+      .background(Colors.page)
     }
   }
 #endif

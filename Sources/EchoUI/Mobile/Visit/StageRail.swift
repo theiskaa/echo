@@ -71,7 +71,8 @@ struct StageRail: View {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The Mac's name over where it stands, as a menu of the bar's controls and the window's items.
+  // The Mac's name, its sound marked after it, over where the Mac stands, as a menu of the bar's controls and the
+  // window's items, the sound among them.
   private var name: some View {
     Menu {
       PaletteMenuItem(title: items?.palette) { send(.openPalette) }
@@ -79,13 +80,19 @@ struct StageRail: View {
         ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
       }
       if let items {
-        ViewMenuItems(state: items, pointing: false, send: send)
+        ViewMenuItems(state: items, pointing: false, sound: bar.controls?.sound, send: send)
       }
     } label: {
       VStack(alignment: .leading, spacing: .zero) {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
           Text(bar.name)
             .font(Typography.headline)
+          if let sound = bar.controls?.sound {
+            Image(systemName: sound.symbol)
+              .font(Typography.soundMark)
+              .foregroundStyle(.secondary)
+              .accessibilityLabel(sound.value)
+          }
           Image(systemName: Self.menuSymbol)
             .font(Typography.small)
             .foregroundStyle(.secondary)

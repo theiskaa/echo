@@ -4,7 +4,7 @@ import Testing
 
 struct RailKeysTests {
   private let left: [KeyRowKey] = [.escape]
-  private let middle: [KeyRowKey] = [.tab, .control, .option, .shift, .command, .paste]
+  private let middle: [KeyRowKey] = [.tab, .control, .option, .command, .shift, .paste]
   private let right: [KeyRowKey] = [.more, .arrows, .keyboard]
 
   // The person's keys of each line.
@@ -20,7 +20,7 @@ struct RailKeysTests {
   @Test("every key of the row's left card and middle stands in the keys' card, two to a line, in order, More last")
   func keysCard() {
     let cards = RailKeys.cards(left: left, middle: middle, right: right, side: .leading)
-    #expect(mine(cards) == [[.escape, .tab], [.control, .option], [.shift, .command], [.paste]])
+    #expect(mine(cards) == [[.escape, .tab], [.control, .option], [.command, .shift], [.paste]])
     #expect(cards.pinned.map(\.mine) == [.more])
   }
 

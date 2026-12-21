@@ -2,30 +2,35 @@ import SwiftUI
 
 /// The card in a corner: on the picture while files go to the other Mac or come from it, what goes and how far, with
 /// Cancel, or what waits, with Bring, then for a moment how it ended; in the main window while Echo updates, what it
-/// is doing, with Update or Retry. Liquid Glass, as the header's controls are, so what is behind shows through. As
-/// wide as its words need in the width offered, which its host keeps to ``CornerCardLayout/width`` at most, its words
-/// wrapping beyond it. Its buttons stay put as its words change; ``CornerCardCorner`` animates the change.
+/// is doing, with Update or Retry. Over a picture it is Liquid Glass, as the header's controls are, so what is behind
+/// shows through, as wide as its words need in the width offered, which its host keeps to ``CornerCardLayout/width`` at
+/// most, its words wrapping beyond it; on the pad under a picture it is a solid card across the width offered
+/// (``CornerCardFace``). Its buttons stay put as its words change; ``CornerCardCorner`` animates the change.
 public struct CornerCard: View {
   let state: CornerCardState
   let primary: () -> Void
   let cancel: () -> Void
   let fit: CornerCardFit
+  let face: CornerCardFace
 
   /// Creates the card.
   ///
   /// - Parameters:
   ///   - state: What it shows.
   ///   - fit: How it fits the room it is given (``CornerCardFit``); whole unless said.
+  ///   - face: What it is drawn on; glass unless said.
   ///   - primary: Called when the person clicks its action.
   ///   - cancel: Called when the person cancels or dismisses it.
   public init(
     state: CornerCardState,
     fit: CornerCardFit = .whole,
+    face: CornerCardFace = .glass,
     primary: @escaping () -> Void,
     cancel: @escaping () -> Void
   ) {
     self.state = state
     self.fit = fit
+    self.face = face
     self.primary = primary
     self.cancel = cancel
   }
@@ -36,6 +41,7 @@ public struct CornerCard: View {
       if fit.stacked {
         VStack(alignment: .leading, spacing: Spacing.s) {
           changing
+            .frame(maxWidth: spread, alignment: .leading)
           HStack(spacing: Spacing.s) {
             Spacer(minLength: .zero)
             buttons
@@ -44,13 +50,22 @@ public struct CornerCard: View {
       } else {
         HStack(spacing: Spacing.s) {
           changing
+            .frame(maxWidth: spread, alignment: .leading)
           buttons
         }
       }
     }
     .padding(CornerCardLayout.padding)
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.cornerCard, style: .continuous))
+    .modifier(CornerCardGround(face: face))
     .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
+  }
+
+  // How far its words spread: across the width offered on the pad, only as far as they need over a picture.
+  private var spread: CGFloat? {
+    switch face {
+    case .glass: nil
+    case .solid: .infinity
+    }
   }
 
   // A new message replaces the words whole, fading over the last; progress within one changes in place.
@@ -99,6 +114,7 @@ public struct CornerCard: View {
         }
       }
       .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: spread, alignment: .leading)
       if let percent = state.percent {
         // Digits change in place, as a download's do: rolled, a percent that moves several times a second was always
         // mid-roll, and 99 to 100 read as the number going blank and coming back. Laid over the widest it gets, so
@@ -214,6 +230,19 @@ public struct CornerCard: View {
 
   #Preview("Copied from the other Mac") {
     transferCard(PreviewStates.copiedFrom)
+  }
+
+  #Preview("On the pad: going, waiting for Bring, and not sent; light and dark") {
+    LightAndDark(spacing: Spacing.l) {
+      VStack(spacing: Spacing.m) {
+        ForEach([PreviewStates.sendingOne, PreviewStates.offeredToBring, PreviewStates.transferFailed], id: \.line) {
+          CornerCard(state: $0, face: .solid, primary: {}, cancel: {})
+        }
+      }
+      .frame(width: PreviewStates.phoneWidth)
+      .padding()
+      .background(Colors.page)
+    }
   }
 
   #Preview("Not sent") {

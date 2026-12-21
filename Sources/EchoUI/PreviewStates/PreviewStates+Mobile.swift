@@ -112,7 +112,6 @@
         PreviewSample(name: "keys-never-keyboard", state: mobileNeverKeyboard),
         PreviewSample(name: "paste-missed-note", state: mobilePasteMissedNote),
         PreviewSample(name: "touch-hint", state: mobileTouchHint),
-        PreviewSample(name: "touch-note", state: mobileTouchNote),
         PreviewSample(name: "gesture-tip", state: mobileGestureTip),
         PreviewSample(name: "action-off", state: mobileActionOff),
         PreviewSample(name: "gestures", state: mobileWithGestures),

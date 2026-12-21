@@ -598,6 +598,7 @@ struct StageControllerTests {
     #expect(input.lesson == nil)
     input.touchMode = .trackpad
     await eventually { input.lesson != nil }
+    #expect(stage.pane.lines.noteShown)
     #expect(!preferences.trackpadLessonDone)
     input.skipLesson()
     await eventually { preferences.trackpadLessonDone }
