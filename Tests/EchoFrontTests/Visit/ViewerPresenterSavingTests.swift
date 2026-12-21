@@ -59,16 +59,7 @@ struct ViewerPresenterSavingTests {
     let labels = ViewerPresenter.stats(Watching.sample())
       .map(\.label)
     #expect(!labels.contains(ViewerWords.saving))
-    let visit = VisitShown(
-      address: "work",
-      choiceID: "work",
-      serial: 1,
-      chrome: shown,
-      letIn: true,
-      ended: false,
-      onStage: true,
-      pulse: 0
-    )
+    let visit = VisitShown.connected(at: "work", chrome: shown)
     #expect(visit.page?.0.saving == nil)
   }
 
@@ -98,16 +89,7 @@ struct ViewerPresenterSavingTests {
   @Test("the mark stands in the bar's header beside the state, and stays while the picture is paused")
   func markInTheHeader() {
     let shown = saved(saving(.lowPowerMode))
-    let visit = VisitShown(
-      address: "studio",
-      choiceID: "studio",
-      serial: 1,
-      chrome: shown,
-      letIn: true,
-      ended: false,
-      onStage: true,
-      pulse: 0
-    )
+    let visit = VisitShown.connected(at: "studio", chrome: shown)
     #expect(visit.page?.0.saving == shown.saving)
     var silent = Watching.sample()
     silent.silent = true

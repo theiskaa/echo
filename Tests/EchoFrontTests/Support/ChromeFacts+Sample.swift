@@ -55,4 +55,24 @@ extension ChromeFacts {
     change(&facts)
     return ViewerPresenter.chrome(facts)
   }
+
+  static func window(_ phase: VisitPhase, macs: VisitMacs, mode: ViewerMode) -> ViewerChromeState {
+    ViewerPresenter.chrome(
+      ChromeFacts(
+        macs: macs,
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
+    )
+  }
 }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestSupport
 import EchoWire
 import Testing
 
@@ -9,22 +10,8 @@ struct WindowFramesTests {
   private let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
   private let window = CGRect(x: 196, y: 140, width: 1120, height: 728)
   private let grown = CGRect(x: 238, y: 214, width: 1036, height: 580)
-  private let display = DisplayInfo(
-    id: 1,
-    name: "D",
-    pixelWidth: 2000,
-    pixelHeight: 1000,
-    pointWidth: 1000,
-    pointHeight: 500
-  )
-  private let wider = DisplayInfo(
-    id: 2,
-    name: "W",
-    pixelWidth: 4000,
-    pixelHeight: 1000,
-    pointWidth: 2000,
-    pointHeight: 500
-  )
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 1000, height: 500)
+  private let wider = DisplayInfo.retina(id: 2, name: "W", width: 2000, height: 500)
 
   @Test("growing keeps the frame from before the visit, and a frame taken meanwhile is where the window comes to rest")
   func grow() {

@@ -93,7 +93,11 @@ struct MobileShortcutRecorderTests {
   func idleAndReset() throws {
     let (recorder, preferences) = made()
     #expect(!recorder.began(.test(c, control | option, "c")))
-    preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    preferences.controlShortcut = ControlShortcut(
+      keyCode: KeyCode.c,
+      character: "c",
+      modifiers: [.control, .option]
+    )
     recorder.reset()
     #expect(preferences.controlShortcut == .standard)
   }

@@ -1,21 +1,22 @@
 #if DEBUG
   extension PreviewStates {
-    static let sendingOne = CornerCardState(
-      line: "Sending report.pdf to Studio…",
-      progress: 0.4,
-      percent: "40%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
-    )
-    static let sendingSeveral = CornerCardState(
-      line: "Sending 12 items to Studio…",
-      detail: "and 1 more after it",
-      progress: 0.72,
-      percent: "72%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
+    static func transferInProgress(_ line: String, percent: Int, detail: String? = nil) -> CornerCardState {
+      CornerCardState(
+        line: line,
+        detail: detail,
+        progress: Double(percent) / 100,
+        percent: "\(percent)%",
+        widestPercent: "100%",
+        cancel: "Cancel",
+        mark: .going
+      )
+    }
+
+    static let sendingOne = transferInProgress("Sending report.pdf to Studio…", percent: 40)
+    static let sendingSeveral = transferInProgress(
+      "Sending 12 items to Studio…",
+      percent: 72,
+      detail: "and 1 more after it"
     )
     static let gettingPromised = CornerCardState(line: "Getting IMG_0412.heic…", mark: .going)
     static let droppedThere = CornerCardState(line: "report.pdf was dropped on Studio.", mark: .done)
@@ -30,14 +31,7 @@
       mark: .problem
     )
     static let pastedThere = CornerCardState(line: "Pasted on Studio.", mark: .done)
-    static let pasteSending = CornerCardState(
-      line: "Sending Picture.png to Studio…",
-      progress: 0.55,
-      percent: "55%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
-    )
+    static let pasteSending = transferInProgress("Sending Picture.png to Studio…", percent: 55)
     static let offeredToBring = CornerCardState(
       line: "Bring movie.mov here?",
       detail: "1.2 GB on Studio",
@@ -45,14 +39,7 @@
       cancel: "Cancel",
       mark: .offered
     )
-    static let gettingCopy = CornerCardState(
-      line: "Getting report.pdf from Studio…",
-      progress: 0.4,
-      percent: "40%",
-      widestPercent: "100%",
-      cancel: "Cancel",
-      mark: .going
-    )
+    static let gettingCopy = transferInProgress("Getting report.pdf from Studio…", percent: 40)
     static let copiedFrom = CornerCardState(line: "Copied from Studio. Press ⌘V to paste.", mark: .done)
     static let transferFailed = CornerCardState(
       line: "The connection dropped. report.pdf wasn't sent.",
@@ -60,20 +47,16 @@
       mark: .problem
     )
 
-    static var dropping: ViewerChromeState {
-      var state = controlling
+    static let dropping = variant(controlling) { state in
       state.dropping = true
       state.note = "Drop to send to Studio"
       state.statsLines = []
-      return state
     }
 
-    static var dropWhileWatching: ViewerChromeState {
-      var state = controlling
+    static let dropWhileWatching = variant(controlling) { state in
       state.mode = .watching
       state.note = "Take control to drop files there."
       state.statsLines = []
-      return state
     }
   }
 #endif

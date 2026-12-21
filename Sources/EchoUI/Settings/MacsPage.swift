@@ -10,7 +10,12 @@ struct MacsPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      MacList(list: state.allowed, forget: state.forget, hear: { send(.letHear($0, $1)) }) { forgetting = $0 }
+      MacList(
+        list: state.allowed,
+        forget: state.forget,
+        hear: { send(.letHear($0, $1)) },
+        unlock: { send(.letUnlock($0, $1)) }
+      ) { forgetting = $0 }
       MacList(list: state.opened, forget: state.forget) { forgetting = $0 }
       MacList(list: state.others, forget: state.forget) { forgetting = $0 }
     }
@@ -22,16 +27,12 @@ struct MacsPage: View {
 #if DEBUG
   #Preview("Each list, with Macs") {
     MacsPage(state: PreviewStates.settingsMacs) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("Each list empty, dark") {
     MacsPage(state: PreviewStates.settingsNoMacs) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
       .preferredColorScheme(.dark)
   }
 #endif

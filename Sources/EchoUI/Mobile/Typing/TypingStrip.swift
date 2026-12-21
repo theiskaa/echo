@@ -139,7 +139,6 @@ struct TypingStrip: View {
         TypingStrip(state: strip) { _ in }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

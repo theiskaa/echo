@@ -12,13 +12,13 @@ import Testing
 
 @MainActor
 struct LiveStillTests {
+  private let clock = ManualClock()
   // The picture's place in a phone's card, at three pixels a point.
   private let tile = CGSize(width: 288, height: 180)
 
   @Test("a still is made at once as it is first wanted")
   func madeAtOnce() async throws {
-    let clock = ManualClock()
-    let (drawn, still) = try showing(clock)
+    let (drawn, still) = try showing()
     #expect(still.layer.contents == nil)
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents != nil }
@@ -28,8 +28,7 @@ struct LiveStillTests {
 
   @Test("no still is made while no new picture was drawn")
   func onlyOfNewPictures() async throws {
-    let clock = ManualClock()
-    let (drawn, still) = try showing(clock)
+    let (drawn, still) = try showing()
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents != nil }
     let first = still.layer.contents as AnyObject?
@@ -45,8 +44,7 @@ struct LiveStillTests {
 
   @Test("a picture that can't be made into a still leaves the last still in its tile, and a later one replaces it")
   func unmadeStillKeepsTheLast() async throws {
-    let clock = ManualClock()
-    let (drawn, still) = try showing(clock)
+    let (drawn, still) = try showing()
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents != nil }
     let first = still.layer.contents as AnyObject?
@@ -85,8 +83,7 @@ struct LiveStillTests {
 
   @Test("no still is made and nothing is timed while none is wanted, and the last one stays")
   func heldWhileNotWanted() async throws {
-    let clock = ManualClock()
-    let (drawn, still) = try showing(clock)
+    let (drawn, still) = try showing()
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents != nil }
     let first = still.layer.contents as AnyObject?
@@ -104,8 +101,7 @@ struct LiveStillTests {
 
   @Test("the still goes once there is no picture to show, as while a message stands in its place")
   func goneWithoutPicture() async throws {
-    let clock = ManualClock()
-    let (_, still) = try showing(clock)
+    let (_, still) = try showing()
     still.want(.fresh(every: HomeLive.beat))
     await eventually { still.layer.contents != nil }
     still.want(.gone)
@@ -115,7 +111,7 @@ struct LiveStillTests {
 
   @Test("the still goes as the visit ends")
   func goesWithVisit() async throws {
-    let pane = try await paneShowing(ManualClock())
+    let pane = try await paneShowing()
     pane.end()
     #expect(pane.still.layer.contents == nil)
     // No picture is kept to make one of, so none can land.
@@ -125,8 +121,7 @@ struct LiveStillTests {
 
   @Test("the still's layer is empty once the scene's hide step has run")
   func emptyOnceHidden() async throws {
-    let clock = ManualClock()
-    let pane = try await paneShowing(clock)
+    let pane = try await paneShowing()
     pane.hide(true)
     #expect(pane.still.layer.contents == nil)
     #expect(pane.metalLayer.isHidden)
@@ -141,8 +136,7 @@ struct LiveStillTests {
 
   @Test("back from the background while the visit reconnects the Mac's icon stays until the picture is live again")
   func noStillOfPausedPictureAfterHiding() async throws {
-    let clock = ManualClock()
-    let pane = try await paneShowing(clock)
+    let pane = try await paneShowing()
     pane.still.want(HomeLive(cardInSight: true, sceneActive: true, picture: .paused).still)
     #expect(pane.still.layer.contents != nil)
     pane.hide(true)
@@ -180,7 +174,7 @@ struct LiveStillTests {
 
   @Test("the still goes as another display shows")
   func goesWithDisplay() async throws {
-    let pane = try await paneShowing(ManualClock())
+    let pane = try await paneShowing()
     pane.show(display: Self.display(1))
     #expect(pane.still.layer.contents != nil)
     pane.show(display: Self.display(2))
@@ -190,9 +184,8 @@ struct LiveStillTests {
 
   @Test("a new size of the display shown makes a still again of the generation the Mac goes on with")
   func newSizeKeepsGeneration() async throws {
-    let clock = ManualClock()
-    let pane = try await paneShowing(clock)
-    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1260, pointWidth: 1008, pointHeight: 630)
+    let pane = try await paneShowing()
+    let scaled = DisplayInfo.screen(1, width: 1008, height: 630)
     pane.show(display: scaled)
     #expect(pane.still.layer.contents == nil)
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 2, qp: 22))
@@ -204,8 +197,7 @@ struct LiveStillTests {
 
   @Test("a picture of the display before, drawn late, makes no still, and the new display's first one does")
   func lateFrameOfDisplayBeforeSkipped() async throws {
-    let clock = ManualClock()
-    let pane = try await paneShowing(clock)
+    let pane = try await paneShowing()
     pane.show(display: Self.display(2))
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     // The still's beat, and the wait for the Mac to start the display.
@@ -225,8 +217,7 @@ struct LiveStillTests {
 
   @Test("a generation of the display before that starts after another is chosen makes no still")
   func generationOfDisplayBeforeSkipped() async throws {
-    let clock = ManualClock()
-    let pane = try await paneShowing(clock)
+    let pane = try await paneShowing()
     pane.show(display: Self.display(2))
     await pane.started(StreamStarted(generation: 2, display: 1, width: 2880, height: 1800))
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
@@ -238,7 +229,7 @@ struct LiveStillTests {
   }
 
   // A picture drawn, and a still of it with its tile laid out, which nothing has asked for yet.
-  private func showing(_ clock: ManualClock) throws -> (DrawnPicture, LiveStill) {
+  private func showing() throws -> (DrawnPicture, LiveStill) {
     let drawn = DrawnPicture()
     let still = LiveStill(of: drawn, clock: clock)
     still.shows(1)
@@ -248,7 +239,7 @@ struct LiveStillTests {
   }
 
   // A pane in a visit that shows the first display, a picture drawn, whose still is wanted and made.
-  private func paneShowing(_ clock: ManualClock) async throws -> StagePane {
+  private func paneShowing() async throws -> StagePane {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: Self.display(1))
@@ -276,7 +267,7 @@ struct LiveStillTests {
   }
 
   private static func display(_ id: UInt32) -> DisplayInfo {
-    DisplayInfo(id: id, name: "", pixelWidth: 2880, pixelHeight: 1800, pointWidth: 1440, pointHeight: 900)
+    DisplayInfo.screen(id, width: 1440, height: 900)
   }
 
   // A stand-in picture as a sample draws one, the size of a MacBook's display.

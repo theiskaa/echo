@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What stands under a viewer message's words: the code to compare, then a wait's spinner and words or the buttons that
-/// lead on, then the help line, each only where the message has it.
+/// What stands under a viewer message's words: the code to compare, then where a locked Mac's password is typed, a
+/// wait's spinner and words or the buttons that lead on, then the help line, each only where the message has it.
 struct MessageTail: View {
   let message: ViewerMessage
   let send: (ViewerEvent) -> Void
@@ -10,6 +10,10 @@ struct MessageTail: View {
     VStack(spacing: 0) {
       if let code = message.code {
         codeBox(code)
+      }
+      if let unlock = message.unlock {
+        UnlockField(entry: unlock, send: send)
+          .padding(.top, ViewerLayout.unlockTop)
       }
       waitOrActions
       if let help = message.help {
@@ -137,8 +141,7 @@ struct MessageTail: View {
             .frame(width: ViewerLayout.messageWidth)
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

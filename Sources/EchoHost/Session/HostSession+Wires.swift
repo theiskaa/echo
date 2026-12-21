@@ -64,9 +64,12 @@ extension HostSession {
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
-    /// The lock as the viewer is told it, in order, so telling never holds up what the lock stops.
-    let lockNotices: AsyncStream<Bool>
-    let noticeLock: AsyncStream<Bool>.Continuation
+    /// The lock as the viewer is told it, in order, and whether it may unlock this Mac among it, so telling never holds
+    /// up what the lock stops.
+    let lockNotices: AsyncStream<ControlMessage>
+    let noticeLock: AsyncStream<ControlMessage>.Continuation
+    /// Whether the viewer's password reaches this account's lock screen, which every change to it goes through.
+    let unlockDoor: Mutex<UnlockDoor>
     /// What the session knows of its sound, which stops it at once, ahead of its owner.
     let soundGuard = SoundGuard()
     /// The sound owner's answers, in order.
@@ -79,6 +82,7 @@ extension HostSession {
 
     init(gate: InputGate) {
       self.gate = gate
+      unlockDoor = Mutex(UnlockDoor(taking: gate.phase != .waiting))
       (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (copies, copy) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (holdings, holding) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))

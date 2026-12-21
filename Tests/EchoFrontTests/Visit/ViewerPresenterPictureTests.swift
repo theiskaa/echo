@@ -88,6 +88,90 @@ struct ViewerPresenterPictureTests {
     #expect(state.message?.waiting == ViewerWords.waitingToUnlock("work"))
   }
 
+  @Test("a locked Mac that doesn't allow this device to unlock it says so and where to allow it, or that it watches")
+  func lockedSaysWhere() {
+    let state = ChromeFacts.chrome(.connected(.sample(.locked)))
+    #expect(state.message?.body == ViewerWords.notAllowedToUnlock("work", here: .mac))
+    #expect(state.message?.help == ViewerWords.allowOn("work", here: .mac))
+    #expect(state.message?.helpPath == ViewerWords.unlockPath("home iMac"))
+    var watching = Watching.sample(.watchOnly)
+    watching.note(.locked)
+    let watches = ChromeFacts.chrome(.connected(watching))
+    #expect(watches.message?.body == ViewerWords.watchOnlyLocked("work", here: .mac))
+    #expect(watches.message?.help == nil)
+  }
+
+  @Test("a locked Mac whose Echo lacks Accessibility says so, and one being reconnected to blames no choice")
+  func lockedWithoutAccessibilityOrWhileReconnecting() {
+    var lacks = Watching.sample(.accessibilityOff)
+    lacks.note(.locked)
+    lacks.mayUnlock = true
+    let state = ChromeFacts.chrome(.connected(lacks))
+    #expect(state.message?.unlock == nil)
+    #expect(state.message?.body == ViewerWords.unlockNeedsAccessibility("work", here: .mac))
+    #expect(state.message?.help == nil)
+    let reconnecting = ChromeFacts.chrome(.reconnecting(.sample(.locked)))
+    #expect(reconnecting.message?.body == ViewerWords.unlockItThere("work"))
+    #expect(reconnecting.message?.helpPath == nil)
+  }
+
+  @Test("a Mac that takes back control while locked takes back the password field with it")
+  func controlTakenBackHidesField() {
+    var watching = Watching.sample(.locked)
+    watching.mayUnlock = true
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock != nil)
+    watching.control = .watchOnly
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock == nil)
+  }
+
+  @Test("a locked Mac that lets this device unlock it asks for its password, and says so while it is tried and after")
+  func lockedUnlockable() {
+    var watching = Watching.sample(.locked)
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock == nil)
+    watching.mayUnlock = true
+    let ready = ChromeFacts.chrome(.connected(watching))
+    let entry = UnlockEntry(
+      placeholder: ViewerWords.password,
+      button: ViewerWords.unlock,
+      footnote: ViewerWords.sentOnce("work")
+    )
+    #expect(ready.message?.unlock == entry)
+    #expect(ready.message?.waiting == nil)
+    let sending = ChromeFacts.chrome(.connected(watching)) { $0.unlockTry = .sending }
+    #expect(sending.message?.unlock?.isSending == true)
+    #expect(sending.message?.unlock?.placeholder == ViewerWords.unlocking("work"))
+    #expect(sending.message?.unlock?.button == ViewerWords.unlock)
+    #expect(sending.message?.unlock?.note == nil)
+    let still = ChromeFacts.chrome(.connected(watching)) { $0.unlockTry = .stillLocked }
+    #expect(still.message?.unlock?.note == ViewerWords.stillLocked)
+    #expect(still.message?.unlock?.button == ViewerWords.unlock)
+    let cant = ChromeFacts.chrome(.connected(watching)) { $0.unlockTry = .cantSend }
+    #expect(cant.message?.unlock?.note == ViewerWords.cantType)
+    var quiet = watching
+    quiet.silent = true
+    #expect(ChromeFacts.chrome(.connected(quiet)).message?.unlock?.isSending == true)
+    watching.note(.unlocked)
+    watching.note(.locked)
+    #expect(ChromeFacts.chrome(.connected(watching)).message?.unlock == nil)
+  }
+
+  @Test("a closed lid says so over the lock and the stopped picture, with no password box or Try Again")
+  func lidClosed() {
+    var locked = Watching.sample(.locked)
+    locked.mayUnlock = true
+    locked.lidClosed = true
+    var stopped = Watching.sample(.pictureFailed)
+    stopped.lidClosed = true
+    for watching in [locked, stopped] {
+      let state = ChromeFacts.chrome(.connected(watching))
+      #expect(state.status == ViewerWords.lidClosedState)
+      #expect(state.message?.title == ViewerWords.lidClosed("work"))
+      #expect(state.message?.badge == ViewerBadge(symbol: ViewerFigure.lidClosed, tone: .waiting))
+      #expect(state.message?.unlock == nil)
+      #expect(state.message?.action == nil)
+    }
+  }
+
   @Test("Screen Recording off there is a wait, in orange, with no button")
   func screenRecordingOff() {
     let state = ChromeFacts.chrome(.connected(.sample(.screenRecordingOff)))

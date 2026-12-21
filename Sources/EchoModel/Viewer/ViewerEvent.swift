@@ -38,4 +38,6 @@ public enum ViewerEvent: Equatable, Sendable {
   case shareFiles
   /// Plays the other Mac's sound here (true), or mutes it (false), as the speaker pressed offered.
   case wantSound(Bool)
+  /// Types this password at the other Mac's lock screen and presses Return, once; it is never kept.
+  case unlock(String)
 }

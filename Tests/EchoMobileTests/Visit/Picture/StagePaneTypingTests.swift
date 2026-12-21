@@ -10,14 +10,7 @@ import Testing
 
 @MainActor
 struct StagePaneTypingTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let builtIn = DisplayInfo.retina14
   // An upright phone's room.
   private let room = PictureRoom(whole: CGSize(width: 386, height: 700))
   private let caret = Region(x: 20000, y: 30000, width: 60, height: 1300)
@@ -211,7 +204,7 @@ struct StagePaneTypingTests {
     pane.input.release(Click.secondary, at: corner, in: picture)
     #expect(pane.input.lastClick == CGPoint(x: 0.5, y: 0.5))
     pane.mapAsked = true
-    let other = DisplayInfo(id: 2, name: "", pixelWidth: 100, pixelHeight: 100, pointWidth: 100, pointHeight: 100)
+    let other = DisplayInfo.screen(2, width: 100, height: 100, scale: 1)
     pane.show(display: other)
     #expect(pane.input.lastClick == nil)
     #expect(!pane.mapAsked)

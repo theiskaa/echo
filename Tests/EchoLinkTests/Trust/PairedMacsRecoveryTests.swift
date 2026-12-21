@@ -8,24 +8,9 @@ import Testing
 /// How the paired list comes back from damaged, missing and behind copies, at launch and as it is read again.
 struct PairedMacsRecoveryTests {
   private let seal = TestSeal.make()
-  private let work = PairedMac(
-    name: "work",
-    address: "work",
-    key: KeyHash(bytes: Data(repeating: 1, count: 32)),
-    mayConnectHere: true
-  )
-  private let home = PairedMac(
-    name: "home",
-    address: "home",
-    key: KeyHash(bytes: Data(repeating: 2, count: 32)),
-    mayConnectHere: true
-  )
-  private let studio = PairedMac(
-    name: "studio",
-    address: "studio",
-    key: KeyHash(bytes: Data(repeating: 3, count: 32)),
-    mayConnectHere: true
-  )
+  private let work = PairedMac.sample("work", keyByte: 1)
+  private let home = PairedMac.sample("home", keyByte: 2)
+  private let studio = PairedMac.sample("studio", keyByte: 3)
 
   // A Keychain place that holds what `kept` gives, and keeps a save by handing it to `save`.
   private static func keeping(

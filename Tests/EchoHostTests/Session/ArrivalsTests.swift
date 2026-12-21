@@ -10,27 +10,34 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct ArrivalsTests {
+  let hands = FakeHands()
+  let landing = FakeLanding()
   let keys = (
     viewer: KeyHash.sample("viewer"),
     host: KeyHash.sample("host")
   )
-  static let pace = FileSending.Pace(
-    piece: { FileData.longest },
-    sent: { _ in 0 },
-    wait: { _ in },
-    now: { .zero },
-    quiet: ManualClock.never
-  )
+  static let report = "/d/report.pdf"
+  static let pace = SideStream<FileMessage>.unpaced()
   // The receiver here always ends its direction, so the wait for it never has to run out.
   static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
+  // A stream opened before the session takes them is ended at once: opened once a probe is answered.
+  func ready(_ viewer: Link) async throws {
+    try await viewer.control.send(.clockProbe(ClockProbe(id: 1, sent: 42)))
+    while true {
+      if case .clockReply = try await viewer.control.receive() {
+        break
+      }
+    }
+  }
+
   // A session on the shared Mac's end, and what the viewer's drop, or paste, of `files` from `source` ended as.
   func drop(
-    _ files: [String],
-    from source: FileSource,
+    _ files: [String] = [ArrivalsTests.report],
+    from source: FileSource = ArrivalsTests.tree().source,
     as purpose: FilePurpose = .dropped,
-    hands: FakeHands = FakeHands(),
-    landing: FakeLanding,
+    hands: FakeHands? = nil,
+    landing: FakeLanding? = nil,
     mayControl: Bool = true,
     arrived: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
     before: @Sendable (Link) async throws -> Void = { _ in },
@@ -41,21 +48,12 @@ struct ArrivalsTests {
     async let session: Void? = try? HostSession.run(
       host,
       capturing: screen.capturing,
-      posting: hands.posting,
+      posting: (hands ?? self.hands).posting,
       mayControl: mayControl,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      landing: landing.landing,
+      landing: (landing ?? self.landing).landing,
       arrived: arrived
     )
-    // A stream opened before the session takes them is ended at once: opened once a probe is answered.
-    try await viewer.control.send(.clockProbe(ClockProbe(id: 1, sent: 42)))
-    while true {
-      if case .clockReply = try await viewer.control.receive() {
-        break
-      }
-    }
+    try await ready(viewer)
     try await before(viewer)
     let walk = FileWalk(files.map { URL(filePath: $0) }, source: source)
     let dropped = purpose == .dropped
@@ -110,43 +108,37 @@ struct ArrivalsTests {
   }
 
   static func tree() -> FileTree {
-    FileTree(["/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false)])
+    FileTree(["/d": .folder, report: .file(Data("%PDF".utf8), runs: false)])
   }
 
   @Test("a dropped file arrives whole, is dropped where it was let go, and the viewer hears so")
   func droppedThere() async throws {
-    let hands = FakeHands()
     hands.takesDrops.withLock { $0 = true }
-    let landing = FakeLanding()
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, hands: hands, landing: landing)
+    let end = try await drop()
     #expect(end == .landed(FileLanding(outcome: .dropped, name: "report.pdf")))
     #expect(landing.tree.node("/arriving/report.pdf") == .file(Data("%PDF".utf8), runs: false))
   }
 
   @Test("what a drop hands over is kept out of the session's folder first, so the app that took it can still read it")
   func handedOverKept() async throws {
-    let hands = FakeHands()
     hands.takesDrops.withLock { $0 = true }
-    let landing = FakeLanding()
-    _ = try await drop(["/d/report.pdf"], from: Self.tree().source, hands: hands, landing: landing)
+    _ = try await drop()
     #expect(landing.kept.withLock { $0 } == [[URL(filePath: "/arriving/report.pdf")]])
     #expect(hands.drops.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
   }
 
   @Test("a drop not taken is saved into the folder under the point, a Finder window's or the desktop's")
   func savedInFolder() async throws {
-    let landing = FakeLanding()
     let folder = URL(filePath: "/Users/x/Desktop")
     landing.under.withLock { $0 = DropSpot(window: 3, folder: folder) }
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, landing: landing)
+    let end = try await drop()
     #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
     #expect(landing.saved.withLock { $0.map(\.folder) } == [folder])
   }
 
   @Test("a drop not taken anywhere else is shown in Finder where it is kept, and never put in Downloads")
   func shown() async throws {
-    let landing = FakeLanding()
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, landing: landing)
+    let end = try await drop()
     #expect(end == .landed(FileLanding(outcome: .shown, name: "report.pdf")))
     #expect(landing.saved.withLock { $0.isEmpty })
     #expect(landing.revealed.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
@@ -154,8 +146,7 @@ struct ArrivalsTests {
 
   @Test("a Mac that may only watch is refused, and told so, and nothing arrives")
   func watchOnly() async throws {
-    let landing = FakeLanding()
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, landing: landing, mayControl: false)
+    let end = try await drop(mayControl: false)
     #expect(end == .refused(.notAllowed))
     #expect(landing.tree.paths.isEmpty)
     #expect(landing.kept.withLock { $0.isEmpty })
@@ -163,13 +154,7 @@ struct ArrivalsTests {
 
   @Test("an offer is refused while the screen is locked")
   func locked() async throws {
-    let hands = FakeHands()
-    let landing = FakeLanding()
     let end = try await drop(
-      ["/d/report.pdf"],
-      from: Self.tree().source,
-      hands: hands,
-      landing: landing,
       before: { viewer in
         hands.lock(true)
         // Answered once the session has heard the lock: a notice follows it.
@@ -181,7 +166,6 @@ struct ArrivalsTests {
 
   @Test("what arrived is reported for the banner, and what a session left goes as it ends")
   func reported() async throws {
-    let landing = FakeLanding()
     let heard = Recorder<String>()
     let tree = FileTree([
       "/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false), "/d/b.txt": .file(Data("b".utf8), runs: false),
@@ -189,7 +173,6 @@ struct ArrivalsTests {
     _ = try await drop(
       ["/d/a.txt", "/d/b.txt"],
       from: tree.source,
-      landing: landing,
       arrived: { name, count in heard.record("\(name) \(count)") }
     )
     #expect(heard.all == ["a.txt 2"])

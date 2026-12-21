@@ -9,18 +9,8 @@ import Testing
 
 struct PairedMacsStoreTests {
   private let seal = TestSeal.make()
-  private let work = PairedMac(
-    name: "work",
-    address: "work",
-    key: KeyHash(bytes: Data(repeating: 1, count: 32)),
-    mayConnectHere: true
-  )
-  private let home = PairedMac(
-    name: "home",
-    address: "home",
-    key: KeyHash(bytes: Data(repeating: 2, count: 32)),
-    mayConnectHere: true
-  )
+  private let work = PairedMac.sample("work", keyByte: 1)
+  private let home = PairedMac.sample("home", keyByte: 2)
 
   @Test("a list gone though one was saved starts with no Macs, and says it was lost")
   func missing() async throws {

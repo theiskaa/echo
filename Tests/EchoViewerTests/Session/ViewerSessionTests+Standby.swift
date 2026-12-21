@@ -19,10 +19,7 @@ extension ViewerSessionTests {
     async let run = Result { () async throws(LinkError) in
       try await session.run(viewer, name: "work") { _ async throws(LinkError) in standby }
     }
-    for _ in 0..<3 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 3)
     try await run.get()
     #expect(await session.inHand?.peer == standbyKey)
     close()
@@ -54,10 +51,7 @@ extension ViewerSessionTests {
     _ = try await stream.next()
     #expect(transfers.isSendingPaste)
     // Just past five seconds, a quarter second at a time; the session then ends by itself.
-    for _ in 0..<21 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 21)
     let ended = await run
     #expect(throws: LinkError.closed) { try ended.get() }
     #expect(dials.all.isEmpty)
@@ -77,10 +71,7 @@ extension ViewerSessionTests {
         return standby
       }
     }
-    for _ in 0..<3 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 3)
     var dialling = dials.makeAsyncIterator()
     let dialled = await dialling.next()
     try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
@@ -98,8 +89,7 @@ extension ViewerSessionTests {
   @Test("a session on a standby lets go of everything first, and input queued before it got in never goes")
   func standbyStartsWithLetGo() async throws {
     let (standby, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let session = try makeSession(store: store) { _ in }
     session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
     async let connect = session.connect(to: "work", called: "work", expecting: hostKey, over: standby) { _ in true }
@@ -138,8 +128,7 @@ extension ViewerSessionTests {
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
     let dials = Mutex(0)
     let clock = ManualClock()
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let session = try makeSession(
       clock: clock,
       store: store,
@@ -154,10 +143,7 @@ extension ViewerSessionTests {
     )
     async let connect = session.connect(to: "work", called: "work", expecting: hostKey) { _ in true }
     try await host.welcome(as: "work")
-    for _ in 0..<3 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 3)
     guard case .handedOver(let next, _) = await connect else {
       Issue.record("not handed over")
       return
@@ -172,8 +158,7 @@ extension ViewerSessionTests {
   @Test("a standby that took over leaves the Mac remembered where the standby was reached, never at the address asked")
   func standbyRemembered() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let session = try makeSession(store: store) { _ in }
     var standby = viewer
     standby.dialledAt = "work.local"
@@ -191,8 +176,7 @@ extension ViewerSessionTests {
   func standbyRouteFirst() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 5]))
     try await store.keepRoutes([route], for: hostKey)
     let dialled = Recorder<String>()
@@ -214,10 +198,7 @@ extension ViewerSessionTests {
     await clock.until(asleep: .milliseconds(250))
     clock.advance(by: .milliseconds(250))
     try await host.welcome(as: "work")
-    for _ in 0..<3 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 3)
     await eventually { dialled.all.count > 2 }
     #expect(dialled.all[2] == "100.64.0.5")
     close()
@@ -232,8 +213,7 @@ extension ViewerSessionTests {
     _ standby: Link,
     clock: ManualClock
   ) async throws -> (ViewerSession, AsyncStream<CheckedContinuation<Void, Never>>) {
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
     let dialled = Mutex(0)
     let session = try makeSession(
@@ -264,10 +244,7 @@ extension ViewerSessionTests {
     // Unstructured: the test cancels the visit itself, as its owner would.
     let connecting = Task { await session.connect(to: "work", called: "work", expecting: hostKey) { _ in true } }
     try await host.welcome(as: "work")
-    for _ in 0..<3 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 3)
     var dialling = dials.makeAsyncIterator()
     let dialled = await dialling.next()
     connecting.cancel()

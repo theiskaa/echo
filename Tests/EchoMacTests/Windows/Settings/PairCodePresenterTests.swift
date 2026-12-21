@@ -36,6 +36,23 @@ struct PairCodePresenterTests {
     #expect(state(nil) == nil)
   }
 
+  @Test("the sheet offers Sound to a device that scanned the code, and Unlock only while it may control this Mac")
+  func unlockOffered() {
+    let controls = SettingsPresenter.pairCode(showing(), sharing: true, request: scan, left: .seconds(52))
+    #expect(controls?.request?.unlock?.title == ApprovalWords.unlock)
+    #expect(controls?.request?.hear.isEnabled == true)
+    let watches = SettingsPresenter.pairCode(
+      showing(),
+      sharing: true,
+      request: scan,
+      choice: PromptChoice(control: false),
+      left: .seconds(52)
+    )
+    #expect(watches?.request != nil)
+    #expect(watches?.request?.unlock == nil)
+    #expect(watches?.request?.hear.isEnabled == true)
+  }
+
   @Test("a code with no route into the tailnet says Tailscale is off on this Mac")
   func noRoute() {
     var session = showing()
@@ -130,16 +147,7 @@ struct PairCodePresenterTests {
         sharing: true,
         name: "Home",
         macs: [],
-        preferences: PreferenceValues(
-          newMacsControl: true,
-          showStats: false,
-          saveEnergy: true,
-          systemShortcuts: true,
-          zoomsToType: false,
-          checksForUpdates: true,
-          controlShortcut: .standard,
-          asked: []
-        ),
+        preferences: PreferenceValues.standard,
         permissions: [:],
         openAtLogin: false,
         version: ("1.0", "1"),

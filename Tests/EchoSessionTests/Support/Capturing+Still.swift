@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestSupport
 import EchoWire
 
 @testable import EchoHost
@@ -11,17 +12,13 @@ extension Capturing {
   }
 
   /// The one display a still screen lists where its picture's being there counts, as beside sound.
-  static let shownDisplay = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
+  static let shownDisplay = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
 
   /// A still screen that lists these displays, sends what is put on `frames`, starts as `start` says, and tells
   /// `acknowledged` of each frame the viewer acknowledged.
+  ///
+  /// A screen as a test of two sessions gives it: one that hears no cap, never stops by itself, can't be kept, and
+  /// starts without asking whether the viewer still wants what it starts.
   ///
   /// - Parameters:
   ///   - listing: The displays.
@@ -40,20 +37,23 @@ extension Capturing {
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     return Capturing(
       displays: { Displays(firstOf: listing) },
-      start: start,
+      start: { viewport, _ async throws(HostError) in try await start(viewport) },
       acknowledged: acknowledged,
       probed: { _, _, _ in },
       dropped: { _ in },
       blocked: { _ in },
       sideSent: { _, _ in },
       keyFrame: { _ in },
+      cap: { _ in },
       finish: {
         frames.finish()
         notify.finish()
       },
       frames: frames,
       notices: notices,
-      displayChanges: AsyncStream { $0.finish() }
+      displayChanges: AsyncStream { $0.finish() },
+      restarts: AsyncStream { $0.finish() },
+      keep: nil
     )
   }
 }

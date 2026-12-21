@@ -9,6 +9,8 @@ struct KeyRowFitTests {
   private let right: [KeyRowKey] = [.more, .arrows]
   private let functions = (1...12)
     .map(KeyRowKey.function)
+  private let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
+  private let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
   private let key = KeyRowLayout.key
 
   private var cell: CGFloat {
@@ -40,7 +42,7 @@ struct KeyRowFitTests {
       width: width,
       key: key,
       left: [],
-      middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+      middle: mine,
       right: [.more, .arrows] + (hardware ? [] : [.keyboard])
     )
   }
@@ -221,10 +223,12 @@ struct KeyRowFitTests {
     #expect(row.page(swapped: true) == left + shortcuts)
   }
 
+  private func withFavorites(_ favorites: [KeyRowKey], width: CGFloat, key: CGFloat) -> KeyRowFit.Layout {
+    KeyRowFit.layout(width: width, key: key, left: [], middle: mine, right: tools, shortcuts: favorites + [.allKeys])
+  }
+
   @Test("at the largest keys a middle that scrolls shows whole keys only, its cells sharing the row's width")
   func wholeKeysAtTheLargest() {
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     for width: CGFloat in [320, 377, 402, 440] {
       let row = KeyRowFit.layout(width: width, key: KeyRowLayout.keyMost, left: [], middle: mine, right: tools)
       #expect(row.scrolls)
@@ -244,20 +248,11 @@ struct KeyRowFitTests {
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
       .spotlight, .macCommand(.screenshot),
     ]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     let sizes: [(width: CGFloat, key: CGFloat)] = [
       (320, key), (377, key), (402, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
     ]
     for size in sizes {
-      let row = KeyRowFit.layout(
-        width: size.width,
-        key: size.key,
-        left: [],
-        middle: mine,
-        right: tools,
-        shortcuts: favorites + [.allKeys]
-      )
+      let row = withFavorites(favorites, width: size.width, key: size.key)
       #expect(row.scrolls)
       #expect(row.pinnedShortcuts == [.allKeys])
       #expect(row.scrollingShortcuts == favorites)
@@ -267,35 +262,14 @@ struct KeyRowFitTests {
       #expect(row.page(swapped: false) == mine)
       #expect(row.whole <= mine.count)
     }
-    let phone = KeyRowFit.layout(
-      width: 386,
-      key: key,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
+    let phone = withFavorites(favorites, width: 386, key: key)
     #expect(phone.shortcutsRoom.whole == 6)
     #expect(phone.pinnedShortcuts == [.allKeys])
-    let wide = KeyRowFit.layout(
-      width: 428,
-      key: key,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
+    let wide = withFavorites(favorites, width: 428, key: key)
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == favorites + [.allKeys])
-    let largest = KeyRowFit.layout(
-      width: 386,
-      key: KeyRowLayout.keyMost,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
+    let largest = withFavorites(favorites, width: 386, key: KeyRowLayout.keyMost)
     #expect(largest.shortcutsRoom.whole == 3)
     #expect(largest.pinnedShortcuts == [.allKeys])
   }
@@ -308,19 +282,11 @@ struct KeyRowFitTests {
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
       .spotlight, .macCommand(.screenshot), .macCommand(.save), .macCommand(.newTab),
     ]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
     let sizes: [(width: CGFloat, key: CGFloat)] = [
       (320, key), (377, key), (386, key), (402, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
     ]
     for size in sizes {
-      let row = KeyRowFit.layout(
-        width: size.width,
-        key: size.key,
-        left: [],
-        middle: mine,
-        right: [.more, .arrows, .keyboard],
-        shortcuts: favorites + [.allKeys]
-      )
+      let row = withFavorites(favorites, width: size.width, key: size.key)
       let room = row.shortcutsRoom
       let inside = (CGFloat(row.whole) + row.cut) * row.cell
       let pitch = room.cell
@@ -338,12 +304,10 @@ struct KeyRowFitTests {
   @Test("where every shortcut key shows whole, as on an iPad's row or with few favorites, nothing is pinned")
   func nothingPinned() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .spotlight, .allKeys]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
     let wide = KeyRowFit.layout(width: 820, key: key, left: [], middle: mine, right: right, shortcuts: shortcuts)
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == shortcuts)
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     let phone = KeyRowFit.layout(width: 370, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
     #expect(phone.scrolls)
     #expect(phone.pinnedShortcuts.isEmpty)

@@ -56,7 +56,6 @@ struct KeyRowFixedKey: View {
         }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

@@ -47,10 +47,7 @@ extension FetchQueueTests {
   func asksAfterFetch() throws {
     var (queue, session, _) = Self.phone()
     _ = queue.offer(try Self.screenshot(1), from: session, writes: true, at: .zero)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("the picture file wasn't fetched")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "the picture file wasn't fetched")
     _ = queue.began(wanted, from: 0)
     queue.letGo(at: .seconds(1), since: 3)
     let later = queue.offer(try Self.several(2), from: session, writes: true, at: .seconds(1))

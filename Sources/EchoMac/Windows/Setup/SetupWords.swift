@@ -7,8 +7,12 @@ enum SetupWords {
   static let subtitle = String(localized: "See and use your other Macs from this one.", comment: "Setup: subtitle")
   static let thisMac = String(localized: "This Mac", comment: "Setup: group")
   static let shareDetail = String(
-    localized: "Your other Macs can see and use it, after you approve them.",
+    localized: "Your other devices can see and use it, after you approve them.",
     comment: "Setup: what sharing does"
+  )
+  static let thisMacFootnote = String(
+    localized: "Your devices can reach this Mac while it's locked, but not while it's asleep.",
+    comment: "Setup: under This Mac; asleep is the Mac's own sleep, not only its display's"
   )
   static let finding = String(localized: "Finding your Macs", comment: "Setup: group")
   static let tailscale = String(localized: "Tailscale", comment: "Setup: a way of finding Macs")
@@ -31,11 +35,30 @@ enum SetupWords {
     localized: "Your screen goes straight from Mac to Mac.",
     comment: "Setup: under Finding your Macs"
   )
-  static let newMacs = String(localized: "New Macs", comment: "Setup: group")
-  static let approve = String(localized: "You approve each Mac once", comment: "Setup: how new Macs get in")
+  static let newMacs = String(localized: "New devices", comment: "Setup: group of what happens as a device pairs")
+  static let approve = String(
+    localized: "You approve each device once",
+    comment: "Setup: how a new Mac, iPhone or iPad gets in"
+  )
   static let approveDetail = String(
-    localized: "The first time a Mac connects, this Mac asks you. After that it is remembered.",
-    comment: "Setup: under You approve each Mac once"
+    localized: "The first time a Mac, iPhone or iPad connects, this Mac asks you. After that it is remembered.",
+    comment: "Setup: under You approve each device once"
+  )
+  static let newMacsCan = String(localized: "New devices can", comment: "Setup: what a new device may do")
+  static let newMacsCanDetail = String(
+    localized: "You can still choose for each one as you approve it.",
+    comment: "Setup: under New devices can"
+  )
+  static let unlock = String(
+    localized: "Unlocking is up to you",
+    comment: "Setup: whether a device may unlock this Mac"
+  )
+  static let unlockDetail = String(
+    localized: """
+      As you approve a device that controls this Mac, you can let it type this Mac's password at the lock screen. \
+      Echo never keeps the password, and copy and paste, files and sound wait until this Mac is unlocked.
+      """,
+    comment: "Setup: under Unlocking is up to you"
   )
   static let ready = String(localized: "Ready. Echo is in the menu bar.", comment: "Setup: all done")
   static let later = String(localized: "Later", comment: "Setup: closes it for now")

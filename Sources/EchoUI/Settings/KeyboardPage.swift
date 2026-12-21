@@ -25,9 +25,7 @@ struct KeyboardPage: View {
 #if DEBUG
   #Preview("⌘Esc") {
     KeyboardPage(state: PreviewStates.settingsKeyboard) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("Recording after a refusal, and another shortcut, dark") {
@@ -35,9 +33,7 @@ struct KeyboardPage: View {
       KeyboardPage(state: PreviewStates.settingsRecording) { _ in }
       KeyboardPage(state: PreviewStates.settingsOwnShortcut) { _ in }
     }
-    .padding(SettingsLayout.columnInset)
-    .frame(width: SettingsLayout.column)
-    .background(Colors.settingsPane)
+    .sampleColumn()
     .preferredColorScheme(.dark)
   }
 #endif

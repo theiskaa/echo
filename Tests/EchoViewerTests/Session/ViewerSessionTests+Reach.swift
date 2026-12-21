@@ -46,8 +46,7 @@ extension ViewerSessionTests {
   @Test("a Mac paired under one address is known under another, by the key its handshake proved")
   func knownByKey() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let reports = Mutex<[ViewerState]>([])
     let session = try makeSession(
       store: store,
@@ -69,8 +68,7 @@ extension ViewerSessionTests {
 
   @Test("a paired Mac opened at an address gone dead is also dialled where it is kept, after a head start")
   func keptAddressDialled() async throws {
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let clock = ManualClock()
     let dialled = Recorder<String>()
     let session = try makeSession(
@@ -83,8 +81,7 @@ extension ViewerSessionTests {
       report: { _ in }
     )
     async let connect = session.connect(to: "100.64.0.2", called: "work", expecting: hostKey) { _ in true }
-    await clock.until(asleep: LinkDialer.headStart)
-    clock.advance(by: LinkDialer.headStart)
+    await passHeadStart(on: clock)
     _ = await connect
     #expect(dialled.all == ["100.64.0.2", "work.local"])
   }
@@ -92,8 +89,7 @@ extension ViewerSessionTests {
   @Test("a Mac reached where it is kept after the address asked failed stays remembered where it was reached")
   func rememberedWhereReached() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let clock = ManualClock()
     let session = try makeSession(
       clock: clock,
@@ -107,8 +103,7 @@ extension ViewerSessionTests {
       report: { _ in }
     )
     async let connect = session.connect(to: "100.64.0.2", called: "work", expecting: hostKey) { _ in true }
-    await clock.until(asleep: LinkDialer.headStart)
-    clock.advance(by: LinkDialer.headStart)
+    await passHeadStart(on: clock)
     try await host.welcome(as: "work")
     _ = try await host.control.receive()
     close()
@@ -119,8 +114,7 @@ extension ViewerSessionTests {
   @Test("a Mac opened at its route stays remembered at the address it was paired at")
   func rememberedWhereItWas() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     try await store.keepRoutes([try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))], for: hostKey)
     let session = try makeSession(store: store, dial: { _, _, _, _, _ in viewer }, report: { _ in })
     async let connect = session.connect(to: "100.101.102.103", called: "work", expecting: hostKey) { _ in true }
@@ -133,8 +127,7 @@ extension ViewerSessionTests {
 
   @Test("a Mac paired at this address is dialled for its key even when none is given, as on a reconnect after pairing")
   func pinnedAfterPairing() async throws {
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let asked = Mutex<KeyHash?>(nil)
     let session = try makeSession(
       store: store,
@@ -150,26 +143,15 @@ extension ViewerSessionTests {
 
   @Test("a paired Mac with a route is dialled at both")
   func dialledAtRoute() async throws {
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     try await store.keepRoutes([route], for: hostKey)
     let clock = ManualClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
-    let session = try makeSession(
-      clock: clock,
-      store: store,
-      dial: { address, name, _, key, _ throws(LinkError) in
-        dialled.record(address)
-        pinned.record(key)
-        throw .unreachable(name)
-      },
-      report: { _ in }
-    )
+    let session = try makeSession(clock: clock, store: store, dial: unreachable(dialled, pinned: pinned)) { _ in }
     async let connected = session.connect(to: "work.local", called: "work", expecting: hostKey) { _ in true }
-    await clock.until(asleep: LinkDialer.headStart)
-    clock.advance(by: LinkDialer.headStart)
+    await passHeadStart(on: clock)
     _ = await connected
     #expect(dialled.all == ["work.local", "100.101.102.103"])
     #expect(pinned.all == [hostKey, hostKey])
@@ -182,19 +164,10 @@ extension ViewerSessionTests {
     let clock = ManualClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
-    let session = try makeSession(
-      clock: clock,
-      dial: { address, name, _, key, _ throws(LinkError) in
-        dialled.record(address)
-        pinned.record(key)
-        throw .unreachable(name)
-      },
-      report: { _ in }
-    )
+    let session = try makeSession(clock: clock, dial: unreachable(dialled, pinned: pinned)) { _ in }
     let address = try #require(invite.address)
     async let connected = session.connect(to: address, called: "Studio", expecting: nil, invite: invite) { _ in true }
-    await clock.until(asleep: LinkDialer.headStart)
-    clock.advance(by: LinkDialer.headStart)
+    await passHeadStart(on: clock)
     _ = await connected
     #expect(dialled.all == ["studio.local", "100.101.102.103"])
     #expect(pinned.all == [hostKey, hostKey])
@@ -225,8 +198,7 @@ extension ViewerSessionTests {
       compared.record(code)
       return true
     }
-    await clock.until(asleep: LinkDialer.headStart)
-    clock.advance(by: LinkDialer.headStart)
+    await passHeadStart(on: clock)
     try await allowScan(on: host)
     close()
     _ = await connected
@@ -290,14 +262,7 @@ extension ViewerSessionTests {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     let forged = Invite.sample(for: KeyHash.sample("someone else"), route: route)
     let dialled = Recorder<String>()
-    let session = try makeSession(
-      store: store,
-      dial: { address, name, _, _, _ throws(LinkError) in
-        dialled.record(address)
-        throw .unreachable(name)
-      },
-      report: { _ in }
-    )
+    let session = try makeSession(store: store, dial: unreachable(dialled)) { _ in }
     let end = await session.connect(to: "studio.local", called: "Studio", expecting: nil, invite: forged) { _ in true }
     guard case .ended(.otherMacPaired("Studio"), inFor: nil) = end else {
       Issue.record("not ended as a code for another Mac: \(end)")
@@ -315,14 +280,7 @@ extension ViewerSessionTests {
     try await store.remember(PairedMac(name: "Studio", address: "office.local", key: hostKey, mayConnectHere: false))
     try await store.remember(other)
     let dialled = Recorder<String>()
-    let session = try makeSession(
-      store: store,
-      dial: { address, name, _, _, _ throws(LinkError) in
-        dialled.record(address)
-        throw .unreachable(name)
-      },
-      report: { _ in }
-    )
+    let session = try makeSession(store: store, dial: unreachable(dialled)) { _ in }
     let invite = Invite.sample(for: hostKey, host: "studio.local")
     let end = await session.connect(to: "office.local", called: "Studio", expecting: hostKey, invite: invite) { _ in
       true
@@ -338,13 +296,7 @@ extension ViewerSessionTests {
   @Test("an invite for another key than the one the visit expects is refused, never dialled and never paired by code")
   func scannedForAnotherKey() async throws {
     let dialled = Recorder<String>()
-    let session = try makeSession(
-      dial: { address, name, _, _, _ throws(LinkError) in
-        dialled.record(address)
-        throw .unreachable(name)
-      },
-      report: { _ in }
-    )
+    let session = try makeSession(dial: unreachable(dialled)) { _ in }
     let invite = Invite.sample(for: KeyHash.sample("another Mac"))
     let end = await session.connect(to: "studio.local", called: "Studio", expecting: hostKey, invite: invite) { _ in
       true
@@ -354,6 +306,19 @@ extension ViewerSessionTests {
       return
     }
     #expect(dialled.all.isEmpty)
+  }
+
+  private func unreachable(_ dialled: Recorder<String>, pinned: Recorder<KeyHash?>? = nil) -> ViewerSession.Dial {
+    { address, name, _, key, _ throws(LinkError) in
+      dialled.record(address)
+      pinned?.record(key)
+      throw .unreachable(name)
+    }
+  }
+
+  private func passHeadStart(on clock: ManualClock) async {
+    await clock.until(asleep: LinkDialer.headStart)
+    clock.advance(by: LinkDialer.headStart)
   }
 
   // The Mac's side of a scan, by hand: the hello heard, the proof taken, and the device allowed.
@@ -370,8 +335,7 @@ extension ViewerSessionTests {
 
   @Test("a Mac never paired is dialled where it was asked")
   func neverPairedDialledOnce() async throws {
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     try await store.keepRoutes([route], for: hostKey)
     let dialled = Recorder<String>()

@@ -12,20 +12,11 @@ extension HostServiceTests {
   func stopTells() async throws {
     let (service, store, _, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    await service.endSession()
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
+    let told = try await visiting(service, waitingFor: states) { viewer in
+      await service.endSession()
+      let told = try await Self.toldEnded(viewer)
+      return told
     }
-    close()
-    await served
     #expect(told)
   }
 
@@ -33,13 +24,9 @@ extension HostServiceTests {
   func updateWaitsForSession() async throws {
     let (service, store, clock, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
+    }
     clock.advance(by: ComeBack.within - .seconds(1))
     #expect(await service.closeIfIdle() == .retry(after: .seconds(1)))
     clock.advance(by: .seconds(1))
@@ -57,13 +44,9 @@ extension HostServiceTests {
   func updateWaitsOutStop() async throws {
     let (service, store, clock, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    await service.stopSession()
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      await service.stopSession()
+    }
     clock.advance(by: .seconds(125))
     #expect(await service.closeIfIdle() == .retry(after: .seconds(25)))
     clock.advance(by: .seconds(5))
@@ -91,21 +74,12 @@ extension HostServiceTests {
   func helloAfterClosing() async throws {
     let (service, store, _, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    #expect(await service.closeIfIdle() == .closed)
-    #expect(try await Self.enter(viewer) == "work")
-    var told = false
-    do {
-      while !told {
-        if case .notice(let notice) = try await viewer.control.receive() {
-          told = notice == .ended
-        }
-      }
-    } catch {}
-    #expect(!told)
-    close()
-    await served
+    try await serving(service) { (viewer: Link) async throws in
+      #expect(await service.closeIfIdle() == .closed)
+      #expect(try await Self.enter(viewer) == "work")
+      let told = (try? await Self.toldEnded(viewer)) ?? false
+      #expect(!told)
+    }
     await service.stop()
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
@@ -134,17 +108,15 @@ extension HostServiceTests {
   @Test("a no the person gave keeps sharing open for an update until its Mac has read it, or the wait for that ends")
   func declineDelivered() async throws {
     let (service, _, clock, states) = try make()
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    let code = try await waitForRequest(states)
-    await service.decide(false, id: code, control: false, remember: false)
-    _ = await entered
-    // The Mac read the no but hasn't let go: sharing waits for it to.
-    await clock.until(asleep: HostSession.goodbye)
-    #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
-    close()
-    await served
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      let code = try await waitForRequest(states)
+      await service.decide(false, id: code, control: false, remember: false)
+      _ = await entered
+      // The Mac read the no but hasn't let go: sharing waits for it to.
+      await clock.until(asleep: HostSession.goodbye)
+      #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
+    }
     #expect(await service.closeIfIdle() == .closed)
   }
 
@@ -157,13 +129,7 @@ extension HostServiceTests {
     _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     async let stopped: Void = service.stop()
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
-    }
+    _ = try await Self.toldEnded(viewer)
     close()
     await stopped
     await served
@@ -174,13 +140,9 @@ extension HostServiceTests {
   func forgetEnds() async throws {
     let (service, store, _, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    try await service.stopAllowing(viewerKey)
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      try await service.stopAllowing(viewerKey)
+    }
     #expect(states.last?.viewer == nil)
   }
 
@@ -199,13 +161,7 @@ extension HostServiceTests {
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedAgain: Void = service.serve(again.host)
     _ = try await Self.enter(again.viewer)
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await again.viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
-    }
+    let told = try await Self.toldEnded(again.viewer)
     again.close()
     await servedAgain
     #expect(told)
@@ -213,13 +169,7 @@ extension HostServiceTests {
     let late = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedLate: Void = service.serve(late.host)
     _ = try await Self.enter(late.viewer)
-    var toldLate = false
-    while !toldLate {
-      guard case .notice(let notice) = try await late.viewer.control.receive() else {
-        continue
-      }
-      toldLate = notice == .ended
-    }
+    let toldLate = try await Self.toldEnded(late.viewer)
     late.close()
     await servedLate
     #expect(toldLate)
@@ -238,24 +188,15 @@ extension HostServiceTests {
     let hands = FakeHands()
     let (service, store, _, states) = try make(hands: hands)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    await service.endSession()
-    #expect(states.last?.viewer == nil)
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
+    let before = try await visiting(service, waitingFor: states) { viewer in
+      await service.endSession()
+      #expect(states.last?.viewer == nil)
+      _ = try await Self.toldEnded(viewer)
+      let before = hands.posted.withLock { $0.count }
+      let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+      try? await viewer.input.send(key.stamped(HostTime.now()))
+      return before
     }
-    let before = hands.posted.withLock { $0.count }
-    let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
-    try? await viewer.input.send(key.stamped(HostTime.now()))
-    close()
-    await served
     #expect(hands.posted.withLock { $0.count } == before)
   }
 
@@ -264,16 +205,12 @@ extension HostServiceTests {
     let hands = FakeHands(holdsFinish: true)
     let (service, store, _, states) = try make(hands: hands)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    await service.stopSession()
-    await eventually { hands.finishing.withLock { $0 } == 1 }
-    #expect(hands.cuts.withLock { $0.finishingAtFirst } == 0)
-    hands.letFinish()
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      await service.stopSession()
+      await eventually { hands.finishing.withLock { $0 } == 1 }
+      #expect(hands.cuts.withLock { $0.finishingAtFirst } == 0)
+      hands.letFinish()
+    }
   }
 
   @Test("a Mac let in while sharing is being turned off is told it ended, and never starts a session")
@@ -281,18 +218,9 @@ extension HostServiceTests {
     let (service, store, _, states) = try make()
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     await service.stop()
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
+    try await visiting(service) { viewer in
+      _ = try await Self.toldEnded(viewer)
     }
-    close()
-    await served
     #expect(states.all.allSatisfy { $0.viewer == nil })
   }
 }

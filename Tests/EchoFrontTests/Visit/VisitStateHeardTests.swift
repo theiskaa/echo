@@ -66,7 +66,30 @@ struct VisitStateHeardTests {
     #expect(state.opened?.invite == nil)
     let another = state.heard(.connected(.sample(named: "Other", key: .sample("other"))))
     #expect(state.opened?.key == key)
-    #expect([comparing, letIn, another].map { $0?.learned } == [false, true, false])
+    #expect([comparing, letIn, another].map { $0?.gotIn } == [false, true, false])
+  }
+
+  @Test("each session that gets in says so once, a reconnect's too, so the Mac counts as answering")
+  func gotIn() {
+    var state = VisitState.open(to: .sample())
+    let first = state.heard(.connected(.sample()))
+    let again = state.heard(.connected(.sample()))
+    state.retry(from: .sample())
+    let reconnecting = state.heard(.connecting)
+    let back = state.heard(.connected(.sample()))
+    #expect([first, again, reconnecting, back].map { $0?.gotIn ?? false } == [true, false, false, true])
+  }
+
+  @Test("the Mac a session got into stays the one reached after that session drops, until the visit is left")
+  func gotIntoOutlastsTheSession() {
+    var state = VisitState.open(to: .sample())
+    #expect(state.gotInto == nil)
+    _ = state.heard(.connected(.sample()))
+    state.retry(from: .sample())
+    #expect(state.gotInto == state.opened?.key)
+    #expect(state.gotInto != nil)
+    _ = state.leave()
+    #expect(state.gotInto == nil)
   }
 
   @Test("a code scanned is kept past an ending only for a Mac nobody answered for, while it can still be tried")

@@ -66,19 +66,39 @@ extension ViewerPresenter {
     state.shownDisplay = shown
   }
 
-  // Why the session's picture doesn't come, if something stops it. Only a locked Mac, or one without Screen Recording,
-  // waits on someone there; any other stop can be tried again from here.
+  // Why the session's picture doesn't come, if something stops it. Only a locked Mac, a closed one, or one without
+  // Screen Recording waits on someone there; any other stop can be tried again from here. A closed lid says so over
+  // the lock and the stop it brings: a password typed then unlocks the Mac only until it sleeps again, seconds later.
   private static func noPicture(_ watching: Watching, _ facts: ChromeFacts) -> Said? {
     let name = facts.name
-    if watching.locked {
+    if watching.lidClosed, watching.locked || watching.pictureProblem != nil || !watching.pictureShown {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: orange(ViewerFigure.lidClosed),
+        title: ViewerWords.lidClosed(name),
+        body: ViewerWords.lidClosedBody(name),
+        waiting: ViewerWords.waitingFor(name)
+      )
+      return Said(status: ViewerWords.lidClosedState, dot: .waiting, message: message)
+    }
+    if watching.unlockable {
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: orange(ViewerFigure.locked),
         title: ViewerWords.locked(name),
-        body: ViewerWords.lockedBody(name),
-        waiting: ViewerWords.waitingToUnlock(name)
+        body: ViewerWords.typePassword(name),
+        unlock: UnlockEntry(
+          placeholder: facts.unlockTry == .sending ? ViewerWords.unlocking(name) : ViewerWords.password,
+          button: ViewerWords.unlock,
+          footnote: ViewerWords.sentOnce(name),
+          note: unlockNote(facts.unlockTry),
+          isSending: facts.unlockTry == .sending || watching.silent
+        )
       )
       return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
+    }
+    if watching.locked {
+      return Said(status: ViewerWords.lockedState, dot: .waiting, message: lockedMessage(watching, facts))
     }
     if watching.pictureProblem == .screenRecordingOff {
       let message = ViewerMessage(
@@ -115,6 +135,33 @@ extension ViewerPresenter {
     return nil
   }
 
+  // A locked Mac this device can't unlock: why, as far as it is known, and where to change it while that is the
+  // person's leave there. While reconnecting it isn't known yet, so nothing is blamed on the Mac's choice.
+  private static func lockedMessage(_ watching: Watching, _ facts: ChromeFacts) -> ViewerMessage {
+    let name = facts.name
+    var message = ViewerMessage(
+      device: facts.otherFigure,
+      badge: orange(ViewerFigure.locked),
+      title: ViewerWords.locked(name),
+      body: ViewerWords.unlockItThere(name),
+      waiting: ViewerWords.waitingToUnlock(name)
+    )
+    guard !facts.unlockUnknown else {
+      return message
+    }
+    switch watching.control {
+    case .allowed:
+      message.body = ViewerWords.notAllowedToUnlock(name, here: facts.here)
+      message.help = ViewerWords.allowOn(name, here: facts.here)
+      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice.inSentence)
+    case .needsAccessibility:
+      message.body = ViewerWords.unlockNeedsAccessibility(name, here: facts.here)
+    case .watchOnly:
+      message.body = ViewerWords.watchOnlyLocked(name, here: facts.here)
+    }
+    return message
+  }
+
   // The picture shows: its stats, who controls it and why not, and what the device saves.
   private static func live(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
     state.hasPicture = true
@@ -140,6 +187,15 @@ extension ViewerPresenter {
       state.savingCard = savingCard(saving, name: facts.name, here: facts.here)
       // Why the picture is slower gives way to a note already there.
       state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: facts.name, here: facts.here) }
+    }
+  }
+
+  // Under the password field: why the last try left the Mac locked, or couldn't go.
+  private static func unlockNote(_ unlockTry: UnlockTry) -> String? {
+    switch unlockTry {
+    case .stillLocked: ViewerWords.stillLocked
+    case .cantSend: ViewerWords.cantType
+    case .ready, .sending: nil
     }
   }
 }

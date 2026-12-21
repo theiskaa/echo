@@ -103,6 +103,13 @@ struct PairCodeSheet: View {
       .foregroundStyle(.secondary)
       .lineSpacing(Typography.captionLeading)
       .fixedSize(horizontal: false, vertical: true)
+    FormGroup(footnote: request.choicesNote, look: .card) {
+      SwitchRow(row: request.hear) { send(.hearScan($0)) }
+      if let unlock = request.unlock {
+        SwitchRow(row: unlock) { send(.unlockScan($0)) }
+      }
+    }
+    .padding(.vertical, Spacing.xs)
     Text(request.countdown)
       .font(Typography.caption)
       .foregroundStyle(request.urgent ? AnyShapeStyle(Colors.waiting) : AnyShapeStyle(.tertiary))

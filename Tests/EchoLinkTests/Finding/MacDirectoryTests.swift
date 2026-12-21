@@ -31,6 +31,42 @@ struct MacDirectoryTests {
     return mac
   }
 
+  @Test("a paired Mac a visit got into answers as sharing at its row, though the look before had no answer from it")
+  func reached() {
+    var directory = Self.directory(paired: [Self.opened("Studio", at: "studio.local")], answers: ["studio.local": nil])
+    #expect(directory.listed.first?.sharing == false)
+    directory.reached(Self.other)
+    #expect(directory.listed.first?.sharing == false)
+    directory.reached(Self.key)
+    #expect(directory.listed.first?.sharing == true)
+    #expect(directory.listed.first?.id == "studio.local")
+  }
+
+  @Test("a look begun before a visit got in can't say the Mac it reached doesn't answer; the next look's silence can")
+  func reachedOutlastsTheLook() {
+    var directory = Self.directory(paired: [Self.opened("Studio", at: "studio.local")])
+    directory.reached(Self.key)
+    directory.answered("studio.local", with: nil)
+    #expect(directory.listed.first?.sharing == true)
+    directory.lookBegins()
+    directory.answered("studio.local", with: nil)
+    #expect(directory.listed.first?.sharing == false)
+  }
+
+  @Test(
+    "a visit getting in leaves another Mac's answer at its row's address said, as it may have come by another route"
+  )
+  func reachedKeepsAnotherKey() {
+    var directory = Self.directory(paired: [Self.opened("Studio", at: "studio.local")])
+    directory.answeredWithOtherKey("studio.local")
+    directory.reached(Self.key)
+    #expect(directory.answeredWithOtherKey(at: "studio.local"))
+    var elsewhere = Self.directory(paired: [Self.opened("Studio", at: "studio.local")])
+    elsewhere.answered("studio.local", with: Self.other)
+    elsewhere.reached(Self.key)
+    #expect(elsewhere.key(at: "studio.local") == Self.other)
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func toAsk() {
     let found = [

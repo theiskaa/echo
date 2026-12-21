@@ -1,17 +1,11 @@
 import EchoLink
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 
 extension DisplayInfo {
   /// A laptop's own display.
-  static let builtIn = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  static let builtIn = DisplayInfo.retina(id: 1, name: "Built-in Retina Display", width: 1512, height: 982)
 }
 
 extension Watching {

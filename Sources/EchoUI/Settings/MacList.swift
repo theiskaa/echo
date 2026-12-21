@@ -39,21 +39,24 @@ extension MacList where Foot == EmptyView {
 }
 
 extension MacList where Row == RememberedMacRow, Foot == EmptyView {
-  /// A list whose rows have Forget where a Mac can be forgotten, and Sound where it may be let hear this Mac.
+  /// A list whose rows have Forget where a Mac can be forgotten, Sound where it may be let hear this Mac, and Unlock
+  /// where it may be let unlock this Mac.
   ///
   /// - Parameters:
   ///   - list: The list.
   ///   - forget: "Forget".
   ///   - hear: Receives a Mac's row and whether it may hear this Mac, as Sound is switched.
+  ///   - unlock: Receives a Mac's row and whether it may unlock this Mac, as Unlock is switched.
   ///   - ask: Receives the Mac Forget was clicked for, which asks before it is forgotten.
   init(
     list: MacListState,
     forget: String,
     hear: @escaping (String, Bool) -> Void = { _, _ in },
+    unlock: @escaping (String, Bool) -> Void = { _, _ in },
     ask: @escaping (RememberedMac) -> Void
   ) {
     self.init(list: list) { mac in
-      RememberedMacRow(mac: mac, forget: forget, ask: ask, hear: hear)
+      RememberedMacRow(mac: mac, forget: forget, ask: ask, hear: hear, unlock: unlock)
     }
   }
 }

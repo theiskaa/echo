@@ -45,10 +45,8 @@ struct PictureStreamTests {
 
   @Test("a new stream takes the place of the running one, and a late picture of the old one never goes out")
   func replaced() async throws {
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport, hiding: hidden)
+    var frames = attached
     #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     let started = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     #expect(started.generation == 2)
@@ -66,10 +64,8 @@ struct PictureStreamTests {
     "the same display at another size changes the running stream in place, as a new generation that starts with a key frame, and a picture still at the old size is dropped"
   )
   func resized() async throws {
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport, hiding: hidden)
+    var frames = attached
     #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     let started = try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
     #expect(started == StreamStarted(generation: 2, display: 1, width: 32, height: 24))
@@ -309,10 +305,7 @@ struct PictureStreamTests {
     _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     #expect(await streams.stopped() == 1)
     await streams.stop(1, because: .captureFailed)
-    let stops = streams.asked.count { event in
-      if case .stopped = event { true } else { false }
-    }
-    try #require(stops == 1)
+    try #require(streams.stops.count == 1)
     let next = await streams.frame(of: picture, from: 2, on: &frames)
     #expect(next?.isKey == true)
     #expect(next?.generation == 2)
@@ -452,10 +445,8 @@ struct PictureStreamTests {
 
   @Test("an encode still out as the picture is kept brings the next session nothing, as it couldn't decode it")
   func keptWithAnEncodeOut() async throws {
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport, hiding: hidden)
+    var frames = attached
     #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     streams.hold(.encode)
     await streams.capture(from: 1)

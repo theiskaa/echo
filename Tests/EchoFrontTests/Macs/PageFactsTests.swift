@@ -11,24 +11,8 @@ struct PageFactsTests {
     let air = PairedMac(name: "MacBook Air", address: nil, key: .sample("Air"), mayConnectHere: true)
     let directory = MacDirectory(paired: [studio, air])
     let listed = [
-      ListedMac(
-        id: "studio.local",
-        name: "Studio",
-        address: "studio.local",
-        online: true,
-        sharing: true,
-        otherKey: false,
-        pairedKey: studio.key
-      ),
-      ListedMac(
-        id: "air.local",
-        name: "MacBook Air",
-        address: "air.local",
-        online: true,
-        sharing: true,
-        otherKey: false,
-        pairedKey: air.key
-      ),
+      ListedMac.sharing("Studio", at: "studio.local", key: studio.key),
+      ListedMac.sharing("MacBook Air", at: "air.local", key: air.key),
       ListedMac(id: "mini.local", name: "Mini", address: "mini.local", online: true, sharing: true, otherKey: false),
     ]
     let facts = PageFacts(here: .mac, directory: directory, listed: listed, lastOpened: [:])

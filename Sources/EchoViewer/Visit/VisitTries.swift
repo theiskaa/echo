@@ -91,7 +91,7 @@ struct VisitTries {
 
   // Whether a session that answered this long, showing this, was a working one.
   private static func settled(_ lasted: Duration, showing wasIn: Watching?) -> Bool {
-    let shown = wasIn.map { $0.pictureShown || $0.locked || $0.pictureProblem != nil } ?? false
+    let shown = wasIn.map { $0.pictureShown || $0.locked || $0.pictureProblem != nil || $0.lidClosed } ?? false
     return lasted >= (shown ? settled : settledUnseen)
   }
 }

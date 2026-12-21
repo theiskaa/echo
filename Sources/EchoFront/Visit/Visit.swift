@@ -18,6 +18,9 @@ package final class Visit {
   private static let letGoGoes = Duration.milliseconds(100)
   /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.
   package nonisolated static let passingNote = Duration.seconds(6)
+  /// How long a password typed at the other Mac's lock screen is given to unlock it before the box says it is still
+  /// locked. Not measured: macOS takes about a second to check a password and longer to show the desktop after.
+  package nonisolated static let unlockWaits = Duration.seconds(8)
   /// How long connecting waits before it shows, so a quick connect never flashes it.
   nonisolated static let connectingDelay = Duration.milliseconds(300)
 
@@ -86,6 +89,8 @@ package final class Visit {
   @ObservationIgnored var connectingLasts: Task<Void, Never>?
   @ObservationIgnored var notePasses: Task<Void, Never>?
   @ObservationIgnored var waitLasts: Task<Void, Never>?
+  /// The wait for the other Mac to unlock after its password was typed here.
+  @ObservationIgnored var unlockWait: Task<Void, Never>?
   @ObservationIgnored let question = CodeQuestion()
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
@@ -269,6 +274,8 @@ package final class Visit {
     connectingLasts?.cancel()
     notePasses?.cancel()
     waitLasts?.cancel()
+    unlockWait?.cancel()
+    state.unlockTry = .ready
     bringEnds()
     files?.end()
     files = nil
@@ -298,6 +305,8 @@ package final class Visit {
   func end(_ ending: ViewerEnding) {
     files?.close()
     bringEnds()
+    unlockWait?.cancel()
+    state.unlockTry = .ready
     endPicture()
     state.end(ending)
     visiting = state.visiting

@@ -26,14 +26,7 @@ struct MobilePresenterTests {
     .mac(choiceID: studio.choiceID)
   }
 
-  let display = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
+  let display = DisplayInfo.retina16
 
   private func state(
     _ macs: [ListedMac],
@@ -111,6 +104,13 @@ struct MobilePresenterTests {
     return shown
   }
 
+  let addPage = { (stage: MobileStageState) in
+    if case .add(let page) = stage {
+      return Optional(page)
+    }
+    return nil
+  }
+
   // Studio, paired.
   private var pairedStudio: (mac: ListedMac, known: PairedMac) {
     var mac = studio
@@ -145,29 +145,16 @@ struct MobilePresenterTests {
       case .connected, .reconnecting: (true, false)
       case .ended: (false, true)
       }
-    let chrome = ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(
-          own: "Studio",
-          id: studio.choiceID,
-          thisDevice: MobileWords.iPad,
-          looks: MacLooks(),
-          here: .iPad
-        ),
-        phase: phase,
-        mode: mode,
-        scale: scale,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: reconnectingShown,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: keys,
-        keysCapped: keys,
-        saving: saving
-      )
+    let chrome = ViewerChromeState.studioChrome(
+      phase,
+      id: studio.choiceID,
+      device: MobileWords.iPad,
+      mode: mode,
+      scale: scale,
+      reconnecting: reconnectingShown,
+      keys: keys,
+      capped: keys,
+      saving: saving
     )
     return VisitShown(
       address: "studio",
@@ -205,7 +192,7 @@ struct MobilePresenterTests {
     paired.pairedKey = studioKey
     var found = studio
     (found.id, found.name, found.address) = ("Desk.local", "Desk", "Desk.local")
-    let known = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let known = pairedStudio.known
     let menu = state([paired, found], paired: [known]).home.menu
     #expect(menu.rename == "Rename…")
     #expect(menu.details == "Details")
@@ -403,10 +390,7 @@ struct MobilePresenterTests {
     let up = ScanFacts(camera: .allowed, isUp: true, showsCamera: true)
     let chosen = Chosen.mac(choiceID: "Studio.local")
     let sheet = try #require(state([studio], chosen: chosen, scan: up).scan)
-    guard case .add(let page) = state([studio], chosen: .add, scan: up).stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    let page = try #require(addPage(state([studio], chosen: .add, scan: up).stage))
     #expect(sheet.page == page)
     #expect(sheet.camera)
     #expect(state([studio], scan: ScanFacts(camera: .denied, isUp: true)).scan?.camera == false)
@@ -420,14 +404,11 @@ struct MobilePresenterTests {
   }
 
   @Test("a Mac found on this network is listed with Pair")
-  func foundMacPairs() {
+  func foundMacPairs() throws {
     var shown = state([studio])
     #expect(shown.home.nearby.map(\.id) == ["Studio.local"])
     shown = state([studio], chosen: .add)
-    guard case .add(let page) = shown.stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    let page = try #require(addPage(shown.stage))
     let found = page.groups.flatMap(\.macs)
     #expect(found.map(\.id) == ["Studio.local"])
     #expect(page.groups.first?.macs.first?.canOpen == true)
@@ -435,32 +416,24 @@ struct MobilePresenterTests {
   }
 
   @Test("a refused Local Network says so with Open Settings")
-  func localNetworkRefused() {
-    guard case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
-      case .add(let open) = state([], chosen: .add).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
+  func localNetworkRefused() throws {
+    let refused = try #require(addPage(state([], chosen: .add, localNetworkOff: true).stage))
+    let open = try #require(addPage(state([], chosen: .add).stage))
     #expect(refused.localNetwork == MobileWords.localNetworkOff)
     #expect(refused.openSettings == MobileWords.openSettings)
     #expect(open.localNetwork == nil)
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")
-  func noSectionWhenNothingFound() {
+  func noSectionWhenNothingFound() throws {
     var known = studio
     known.pairedKey = studioKey
-    let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
-    guard case .add(let found) = state([studio], chosen: .add).stage,
-      case .add(let looking) = state([], chosen: .add, looking: true).stage,
-      case .add(let none) = state([], chosen: .add).stage,
-      case .add(let refused) = state([], chosen: .add, localNetworkOff: true).stage,
-      case .add(let onlyPaired) = state([known], paired: paired, chosen: .add).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    let paired = [pairedStudio.known]
+    let found = try #require(addPage(state([studio], chosen: .add).stage))
+    let looking = try #require(addPage(state([], chosen: .add, looking: true).stage))
+    let none = try #require(addPage(state([], chosen: .add).stage))
+    let refused = try #require(addPage(state([], chosen: .add, localNetworkOff: true).stage))
+    let onlyPaired = try #require(addPage(state([known], paired: paired, chosen: .add).stage))
     #expect(found.groups == [AddMacGroupState(title: "On this network", macs: found.groups.first?.macs ?? [])])
     let macs = found.groups.flatMap(\.macs)
     #expect(macs.map(\.id) == ["Studio.local"])
@@ -470,7 +443,7 @@ struct MobilePresenterTests {
   }
 
   @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")
-  func groupedByWhere() {
+  func groupedByWhere() throws {
     let office = ListedMac(
       id: "100.64.0.2",
       name: "Office",
@@ -481,27 +454,19 @@ struct MobilePresenterTests {
     )
     let both = PageFacts(here: .iPhone, routes: [studio.id: .network, office.id: .tailnet])
     let tailnetOnly = PageFacts(here: .iPhone, routes: [office.id: .tailnet])
-    guard case .add(let found) = state([studio, office], chosen: .add, facts: both).stage,
-      case .add(let away) = state([office], chosen: .add, facts: tailnetOnly).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    let found = try #require(addPage(state([studio, office], chosen: .add, facts: both).stage))
+    let away = try #require(addPage(state([office], chosen: .add, facts: tailnetOnly).stage))
     #expect(found.groups.map(\.title) == ["On this network", "On Tailscale"])
     #expect(found.groups.map { $0.macs.map(\.id) } == [["Studio.local"], ["100.64.0.2"]])
     #expect(away.groups.map(\.title) == ["On Tailscale"])
   }
 
   @Test("until the first pairing one line says how this device shows on the Mac, with Change")
-  func seenAsUntilPaired() {
-    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    guard case .add(let add) = state([studio], chosen: .add).stage,
-      case .add(let named) = state([studio], chosen: .add, name: "Maya's iPad").stage,
-      case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
+  func seenAsUntilPaired() throws {
+    let paired = pairedStudio.known
+    let add = try #require(addPage(state([studio], chosen: .add).stage))
+    let named = try #require(addPage(state([studio], chosen: .add, name: "Maya's iPad").stage))
+    let addPaired = try #require(addPage(state([studio], paired: [paired], chosen: .add).stage))
     #expect(add.seenAs == SeenAsState(sentence: "Your Mac will see this iPad as iPad.", name: "iPad", change: "Change"))
     let typed = "Maya's iPad".inSentence
     #expect(named.seenAs?.sentence == "Your Mac will see this iPad as \(typed).")
@@ -511,7 +476,7 @@ struct MobilePresenterTests {
 
   @Test("the name field shows on a Mac's page until the first pairing")
   func nameFieldUntilPaired() {
-    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let paired = pairedStudio.known
     let chosen = Chosen.mac(choiceID: "Studio.local")
     guard let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
       let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad"))
@@ -559,12 +524,9 @@ struct MobilePresenterTests {
   }
 
   @Test("the page says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
-  func scanFirst() {
+  func scanFirst() throws {
     for camera in [CameraAccess.notAsked, .allowed] {
-      guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: camera)).stage else {
-        Issue.record("the add page didn't show")
-        return
-      }
+      let page = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: camera)).stage))
       let scan = AddMacScanState(
         line:
           "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
@@ -577,11 +539,8 @@ struct MobilePresenterTests {
   }
 
   @Test("with no scanner the page opens with the Macs nearby, and the field's example is a Tailscale name")
-  func noScan() {
-    guard case .add(let page) = state([studio], chosen: .add).stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+  func noScan() throws {
+    let page = try #require(addPage(state([studio], chosen: .add).stage))
     #expect(page.scan == nil)
     #expect(!page.groups.isEmpty)
     #expect(page.tailscale == "Or type its Tailscale name")
@@ -590,13 +549,11 @@ struct MobilePresenterTests {
   }
 
   @Test("with the camera refused the page says so in place of the button, with Open Settings only where it helps")
-  func cameraOff() {
-    guard case .add(let denied) = state([], chosen: .add, scan: ScanFacts(camera: .denied)).stage,
-      case .add(let restricted) = state([], chosen: .add, scan: ScanFacts(camera: .restricted), here: .iPhone).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
+  func cameraOff() throws {
+    let denied = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: .denied)).stage))
+    let restricted = try #require(
+      addPage(state([], chosen: .add, scan: ScanFacts(camera: .restricted), here: .iPhone).stage)
+    )
     #expect(denied.scan?.note == MobileWords.cameraDenied)
     #expect(denied.scan?.openSettings == MobileWords.openSettings)
     #expect(restricted.scan?.note == "The camera is off on this iPhone.")
@@ -604,17 +561,14 @@ struct MobilePresenterTests {
   }
 
   @Test("a camera that is allowed and still can't scan says why, with no button")
-  func cameraUnavailable() {
-    guard case .add(let page) = state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+  func cameraUnavailable() throws {
+    let page = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage))
     #expect(page.scan?.note == "The camera can't scan right now.")
     #expect(page.scan?.openSettings == nil)
   }
 
   @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac the page shows")
-  func lineWithoutCamera() {
+  func lineWithoutCamera() throws {
     let found = ListedMac(
       id: "100.64.0.2",
       name: "desk",
@@ -626,12 +580,10 @@ struct MobilePresenterTests {
     let facts = PageFacts(here: .iPhone, routes: [found.id: .tailnet])
     for camera in [CameraAccess.denied, .restricted, .unavailable] {
       let scan = ScanFacts(camera: camera)
-      guard case .add(let none) = state([], chosen: .add, localNetworkOff: true, scan: scan).stage,
-        case .add(let listed) = state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage
-      else {
-        Issue.record("the add page didn't show")
-        return
-      }
+      let none = try #require(addPage(state([], chosen: .add, localNetworkOff: true, scan: scan).stage))
+      let listed = try #require(
+        addPage(state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage)
+      )
       #expect(none.scan?.line == "Type your Mac's Tailscale name below.", "\(camera)")
       #expect(listed.scan?.line == "Pair a Mac listed below, or type its Tailscale name.", "\(camera)")
       #expect(listed.groups.isEmpty == false)
@@ -642,7 +594,7 @@ struct MobilePresenterTests {
   func awayEndsWithScanning() throws {
     var away = studio
     (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
-    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let paired = pairedStudio.known
     let scans = ScanFacts(camera: .allowed)
     let shown = page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))
     let note = try #require(shown?.away)
@@ -684,7 +636,7 @@ struct MobilePresenterTests {
   func noRouteAway() throws {
     var away = studio
     (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
-    var paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    var paired = pairedStudio.known
     let chosen = Chosen.mac(choiceID: away.choiceID)
     let shown = try #require(page(state([away], paired: [paired], chosen: chosen)))
     let words = MobileWords.noRouteAway("Studio", scans: false)
@@ -699,7 +651,7 @@ struct MobilePresenterTests {
   func reachedMacHasNoAwayNote() throws {
     var known = studio
     known.pairedKey = studioKey
-    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let paired = pairedStudio.known
     let chosen = Chosen.mac(choiceID: known.choiceID)
     let shown = try #require(page(state([known], paired: [paired], chosen: chosen)))
     #expect(shown.away == nil)

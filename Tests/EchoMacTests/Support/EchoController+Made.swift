@@ -33,12 +33,44 @@ extension EchoController {
   static func keyed(
     _ store: PairedMacsStore,
     preferences: Preferences,
+    identity: Identity = .sample("home"),
     keyMoved: Bool = false,
     serving: Serving = .live,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> EchoController {
-    let thisMac = ThisMac(name: "home", identity: Identity.sample("home"), store: store, keyMoved: keyMoved)
+    let thisMac = ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)
     return make(thisMac: .success(thisMac), preferences: preferences, serving: serving, pause: pause)
+  }
+
+  static func sharing(
+    _ held: HeldServing,
+    choices: PreferenceStore = .inMemory(),
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
+  ) -> EchoController {
+    let preferences = Preferences(choices)
+    preferences.shareThisMac = true
+    return keyed(
+      PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make()),
+      preferences: preferences,
+      serving: held.serving,
+      pause: pause
+    )
+  }
+
+  static func withSharing(
+    holdsStops: Bool = false,
+    choices: PreferenceStore = .inMemory(),
+    _ test: @MainActor (EchoController, HeldServing, HeldPauses) async -> Void
+  ) async {
+    let held = HeldServing(holdsStops: holdsStops)
+    let pauses = HeldPauses()
+    defer {
+      held.endAll()
+      pauses.cancelAll()
+    }
+    let echo = sharing(held, choices: choices) { try await pauses.pause($0) }
+    await held.ran(1)
+    await test(echo, held, pauses)
   }
 
   private static func make(

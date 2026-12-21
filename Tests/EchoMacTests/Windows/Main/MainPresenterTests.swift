@@ -116,42 +116,15 @@ struct MainPresenterTests {
     )
   }
 
-  private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
-    ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "Office", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
-        phase: phase,
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: ControlShortcut.standard.shown,
-        keysCapped: ControlShortcut.standard.capped
-      )
-    )
-  }
-
   private func picture() -> Watching {
     var watching = Watching(name: "Office")
-    watching.display = DisplayInfo(
-      id: 1,
-      name: "D",
-      pixelWidth: 3024,
-      pixelHeight: 1964,
-      pointWidth: 1512,
-      pointHeight: 982
-    )
+    watching.display = DisplayInfo.retina(id: 1, name: "D", width: 1512, height: 982)
     watching.pictureShown = true
     return watching
   }
 
   private func shown(_ phase: VisitPhase? = nil, onStage: Bool, connectingShown: Bool = true) -> VisitShown {
-    var chrome = chrome(phase ?? .connected(picture()))
+    var chrome = VisitShown.officeChrome(phase ?? .connected(picture()))
     if !connectingShown, case .connecting = phase {
       chrome.message = nil
     }
@@ -524,7 +497,7 @@ struct MainPresenterTests {
     let moved = listed("Office", at: "office.local", key: key)
     let reconnecting = marked([moved], phase: .reconnecting(picture()), choiceID: moved.choiceID)
     #expect(reconnecting.selected == .mac("office.local"))
-    #expect(reconnecting.rows.map(\.detail) == [chrome(.reconnecting(picture())).status])
+    #expect(reconnecting.rows.map(\.detail) == [VisitShown.officeChrome(.reconnecting(picture())).status])
     #expect(reconnecting.rows.map(\.dot) == [.caution])
     #expect(reconnecting.rows.map(\.open) == [MacWords.switchTo])
     let gone = marked([listed("Studio")], choiceID: moved.choiceID)

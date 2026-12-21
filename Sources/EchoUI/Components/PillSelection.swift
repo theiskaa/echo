@@ -28,8 +28,7 @@ extension PillSelection where Outline == Capsule {
     LightAndDark {
       PillSelection()
         .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
-        .padding(Spacing.l)
-        .background(Colors.groundRecessed)
+        .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

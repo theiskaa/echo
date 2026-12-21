@@ -47,6 +47,7 @@ package enum ViewerPresenter {
       paused.mode = .watching
       paused.passingNote = nil
       paused.stillWaiting = false
+      paused.unlockUnknown = true
       picture(&state, watching, paused)
       pause(&state, facts)
     case .ended(let ending):
@@ -75,7 +76,7 @@ package enum ViewerPresenter {
 
   /// The phase to show: a new session that hasn't drawn yet shows the picture its reconnect paused, under
   /// Reconnecting, rather than a blank stage between the two; but not when the new session says why its picture won't
-  /// come, a lock there among it, which only its own phase can show.
+  /// come, a lock or a closed lid there among it, which only its own phase can show.
   ///
   /// - Parameters:
   ///   - phase: Where the visit has got to.
@@ -83,7 +84,7 @@ package enum ViewerPresenter {
   /// - Returns: The phase the window shows.
   package static func shown(_ phase: VisitPhase, paused: Watching?) -> VisitPhase {
     guard case .connected(let watching) = phase, let paused, !watching.pictureShown, watching.pictureProblem == nil,
-      !watching.cantDecode, !watching.locked
+      !watching.cantDecode, !watching.locked, !watching.lidClosed
     else {
       return phase
     }

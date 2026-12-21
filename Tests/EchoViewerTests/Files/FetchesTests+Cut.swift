@@ -45,9 +45,7 @@ extension FetchesTests {
 
   @Test("a fetch the link cut waits for the connection, and goes on from where it stopped on the next session")
   func resumedNext() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let (fake, reports, fetches) = Self.receiving()
     // The first session: the shared Mac sends part of the file, then the link drops.
     let (walk, offer) = try await cut(fetches, reports)
     guard case .paused(let taken, _) = reports.last??.stage else {
@@ -130,9 +128,7 @@ extension FetchesTests {
 
   @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")
   func cancelledWaiting() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let (fake, reports, fetches) = Self.receiving()
     _ = try await cut(fetches, reports)
     fetches.cancel()
     #expect(Self.ended(reports) == .failed(.cancelled))
@@ -146,9 +142,7 @@ extension FetchesTests {
 
   @Test("a fetch waiting for the connection as the visit ends is dropped, and what came of it is thrown away")
   func closedWaiting() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let (fake, reports, fetches) = Self.receiving()
     _ = try await cut(fetches, reports)
     fetches.close()
     #expect(Self.ended(reports) == .dropped)
@@ -157,9 +151,7 @@ extension FetchesTests {
 
   @Test("nothing is waited for with no fetch under way, nor for one kept while no session serves")
   func settledAtOnce() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let (_, reports, fetches) = Self.receiving()
     await fetches.settled()
     _ = try await cut(fetches, reports)
     await fetches.settled()

@@ -14,4 +14,5 @@ enum ViewerFigure {
   static let matched = "checkmark"
   static let differ = "xmark"
   static let locked = "lock.fill"
+  static let lidClosed = "moon.fill"
 }

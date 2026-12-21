@@ -17,39 +17,24 @@
       forget: macForget
     )
 
-    static var notAskedPage: MacPageState {
-      var page = sharingPage
+    static let notAskedPage = variant(sharingPage) { page in
       page.badge = nil
       page.line = "Looking…"
       page.note = "Not opened from this Mac yet"
       (page.facts, page.forget) = (nil, nil)
-      return page
     }
 
-    static var neverPairedPage: MacPageState {
-      var page = sharingPage
+    static let neverPairedPage = variant(sharingPage) { page in
       page.line = "On this network"
       page.note = "Opening it asks MacBook Air to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
-      return page
     }
 
     /// When MacBook Air was last opened and where it is reached; and a Mac reached at a long name, shortened in its
     /// middle.
     static let macPageFacts = [
-      MacPageFactsState(
-        lastOpened: "Last opened",
-        opened: "Today at 20:47",
-        address: "Address",
-        reachedAt: "macbook-air.example.ts.net"
-      ),
-      MacPageFactsState(
-        lastOpened: "Last opened",
-        opened: "Today at 20:47",
-        address: "Address",
-        reachedAt: "macbook-air-in-the-back-room-upstairs.local"
-      ),
-    ]
+      "macbook-air.example.ts.net", "macbook-air-in-the-back-room-upstairs.local",
+    ].map { MacPageFactsState(lastOpened: "Last opened", opened: "Today at 20:47", address: "Address", reachedAt: $0) }
 
     /// Forget… for MacBook Air, asking with Settings' words.
     static let macForget = forgetting("MacBook Air", id: "macbook-air", at: "macbook-air.example.ts.net")
@@ -92,11 +77,9 @@
       forget: forgetting("Old MacBook Air", id: "air", at: "old-macbook-air.local")
     )
 
-    static var cantReachPage: MacPageState {
-      var page = sharingPage
+    static let cantReachPage = variant(sharingPage) { page in
       page.badge = ViewerBadge(symbol: "minus", tone: .ended)
       page.line = "Can't reach"
-      return page
     }
 
     static let notSharingPage = MacPageState(
@@ -112,28 +95,21 @@
       edit: "Edit Name and Icon…"
     )
 
-    static let notPairedPage = MacPageState(
-      id: "work",
-      symbol: "laptopcomputer",
-      badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
-      name: "Work MacBook",
-      line: "Not the Mac you paired",
-      open: "Check…",
-      canOpen: true,
-      isDimmed: false,
-      note: nil,
-      edit: "Edit Name and Icon…"
-    )
+    static let notPairedPage = variant(notSharingPage) {
+      $0.badge = ViewerBadge(symbol: "exclamationmark", tone: .waiting)
+      $0.line = "Not the Mac you paired"
+      $0.open = "Check…"
+      $0.canOpen = true
+      $0.note = nil
+    }
 
     /// MacBook Air's page while its name and icon are being changed from it.
-    static var editingPage: MacPageState {
-      var page = sharingPage
+    static let editingPage = variant(sharingPage) { page in
       page.name = editorNamed.name
       page.symbol = editorNamed.icon.symbol
       page.editor = editorNamed
       page.editor?.place = .onPage
       page.editor?.target = .mac("macbook-air")
-      return page
     }
 
     static let macPages = [
@@ -175,37 +151,29 @@
       pulse: 0
     )
 
-    static var headerConnecting: HeaderState {
-      var header = headerHome
+    static let headerConnecting = variant(headerHome) { header in
       header.status = "Connecting…"
       header.dot = .waiting
-      return header
     }
 
-    static var headerChecking: HeaderState {
-      var header = headerConnecting
+    static let headerChecking = variant(headerConnecting) { header in
       header.status = "Waiting for approval"
       header.leave = "Cancel"
-      return header
     }
 
     /// Studio on the stage, controlled.
-    static var headerOnStage: HeaderState {
-      var header = headerHome
+    static let headerOnStage = variant(headerHome) { header in
       header.name = "Studio"
       header.status = "Controlling"
       header.dot = .acting
       header.controls = controlling
       header.leave = "Disconnect"
-      return header
     }
 
-    static var headerOffline: HeaderState {
-      var header = headerHome
+    static let headerOffline = variant(headerHome) { header in
       header.name = "Old MacBook Air"
       header.status = "Offline"
       header.dot = nil
-      return header
     }
   }
 #endif

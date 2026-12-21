@@ -33,7 +33,6 @@ struct GlyphButtonStyle: ButtonStyle {
       .padding(Spacing.s)
       .background(Colors.cardOnStage)
     }
-    .padding(Spacing.l)
-    .background(Colors.groundRecessed)
+    .sampleOver(Colors.groundRecessed)
   }
 #endif

@@ -3,14 +3,14 @@ import EchoWire
 
 /// Two fingers moving on the picture, from landing to lift: Notification Center's swipe when they land in its band at
 /// the right edge, which makes them no pinch; else a scroll of the Mac or a pinch of the picture, whichever their own
-/// samples show first, read together from the same places: the travel of their middle against the spread between
-/// them, each from where the two landed. Nothing of them goes until the count of fingers has settled at two
-/// (``FingerCount``); what they moved meanwhile isn't sent in one burst as the scroll begins, but a share with the
-/// first step and the rest caught up over the next few, so the Mac's page starts smoothly and still ends where the
-/// fingers did. Their speed at the lift, which a coast starts from, is read from their own last samples
-/// (``LiftSpeed``). A third finger ends what is under way there, a scroll with no coast and none of its held travel,
-/// and nothing more of these two goes. Every lift ends what is under way and leaves the next two to decide afresh.
-/// Pure.
+/// samples show first, read together from the same places: the travel of their middle against the spread between them,
+/// the travel from where the two landed and the spread from where they settled. Nothing of them goes until the count of
+/// fingers has settled at two (``FingerCount``); what they moved meanwhile isn't sent in one burst as the scroll
+/// begins, but a share with the first step and the rest caught up over the next few, so the Mac's page starts smoothly
+/// and still ends where the fingers did. Their speed at the lift, which a coast starts from, is read from their own
+/// last samples (``LiftSpeed``). A third finger ends what is under way there, a scroll with no coast and none of its
+/// held travel, and nothing more of these two goes. Every lift ends what is under way and leaves the next two to decide
+/// afresh. Pure.
 nonisolated struct TwoFingerPan {
   /// What the two fingers make now.
   enum State: Equatable {
@@ -76,6 +76,10 @@ nonisolated struct TwoFingerPan {
   private var fromRightEdge = false
   // Where the two landed: their middle and the distance between them; nil before their first sample.
   private var landing: (middle: CGPoint, spread: CGFloat)?
+  // When their first sample came, from which they settle.
+  private var pairedAt = Duration.zero
+  // The distance between them as they settled, which a pinch is told from.
+  private var settledSpread: CGFloat = 0
   // The distance between them at their latest sample, and whether they lean to a pinch before either is told.
   private var latest: CGFloat = 0
   private var leaning = false
@@ -103,16 +107,27 @@ nonisolated struct TwoFingerPan {
     latest = spread
     guard let landing else {
       self.landing = (middle, spread)
+      pairedAt = time
+      settledSpread = spread
       return
     }
-    guard pinches == nil, landing.spread > 0 else {
+    // A fingertip just landed still flattens on the glass, shifting where it reads: one iPhone trial told a scroll a
+    // pinch 21 ms after landing, its two fingers 71 points apart. Until the pair settles, as the count of fingers does
+    // (``FingerCount/settle``), their spread tells no pinch, and counts from where it settled; their travel tells a
+    // scroll at once, and the picture's zoom leans from their landing, so neither waits.
+    let settling = time - pairedAt <= FingerCount.settle
+    if settling {
+      settledSpread = spread
+    }
+    guard pinches == nil, landing.spread > 0, settledSpread > 0 else {
       return
     }
     let moved = scrolls ? hypot(middle.x - landing.middle.x, middle.y - landing.middle.y) / Self.travel : .zero
     let spreads = abs(spread / landing.spread - 1) / Self.spread
     leaning = leaning || spreads >= Self.lean && spreads > moved
-    if max(moved, spreads) >= 1 {
-      pinches = spreads > moved
+    let tells = settling ? .zero : abs(spread / settledSpread - 1) / Self.spread
+    if max(moved, tells) >= 1 {
+      pinches = tells > moved
     }
   }
 

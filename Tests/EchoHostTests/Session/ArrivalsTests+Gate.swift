@@ -10,13 +10,10 @@ import Testing
 // Files from the viewer against the gate's phases: what a session handed over, or still waiting on the one before,
 // takes, refuses or leaves held.
 extension ArrivalsTests {
-  // Sends `files` as `purpose` to arrivals behind `gate`, which a session's door hands the stream to once its offer is
-  // read; `during` runs once while they arrive. A drop goes to the point the fake hands show.
-  func arrived(
-    _ files: [String],
+  // A session's door hands the report to arrivals behind `gate` once it reads the offer.
+  // `during` runs once as the report arrives. A drop goes to the point the fake hands show.
+  func sendReport(
     as purpose: FilePurpose,
-    hands: FakeHands,
-    landing: FakeLanding,
     gate: InputGate,
     keeper: HeldTransfers<HeldDrop> = HeldTransfers(pause: ManualClock.never, discard: { $0.discard() }),
     during: @escaping @Sendable () -> Void = {}
@@ -35,7 +32,7 @@ extension ArrivalsTests {
     let streams = host.fileStreams()
     async let taken: Void = arrivals.take(arriving)
     let source = Self.tree().source
-    let walk = FileWalk(files.map { URL(filePath: $0) }, source: source)
+    let walk = FileWalk([URL(filePath: Self.report)], source: source)
     let dropped = purpose == .dropped
     let offer = try #require(
       FileOffer(
@@ -127,11 +124,9 @@ extension ArrivalsTests {
 
   @Test("a drop offered afresh while the session before still lets go is taken, and posted once it has let go")
   func dropWhileWaiting() async throws {
-    let hands = FakeHands()
     hands.takesDrops.withLock { $0 = true }
-    let landing = FakeLanding()
     let gate = InputGate(true, waiting: true)
-    async let arriving = arrived(["/d/report.pdf"], as: .dropped, hands: hands, landing: landing, gate: gate)
+    async let arriving = sendReport(as: .dropped, gate: gate)
     // Let go only once the drop waits to be placed: one placed without waiting finds the session before holding on.
     await eventually { gate.release.isWaitedOn }
     #expect(hands.drops.withLock { $0.isEmpty })
@@ -146,15 +141,7 @@ extension ArrivalsTests {
     let (keeper, offer) = try await holding()
     let gate = InputGate(true)
     gate.close()
-    let hands = FakeHands()
-    let end = try await arrived(
-      ["/d/report.pdf"],
-      as: .dropped,
-      hands: hands,
-      landing: FakeLanding(),
-      gate: gate,
-      keeper: keeper
-    )
+    let end = try await sendReport(as: .dropped, gate: gate, keeper: keeper)
     #expect(end == .refused(.notAllowed))
     #expect(await keeper.take(keys.viewer, offer: offer).taken != nil)
   }

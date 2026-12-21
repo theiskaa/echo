@@ -494,7 +494,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 }
 
 #if DEBUG
-  #Preview("Every state") {
+  @MainActor private func mobileWindows() -> some View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
@@ -515,25 +515,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .frame(height: PreviewStates.iPadSize.height)
   }
 
+  #Preview("Every state") {
+    mobileWindows()
+  }
+
   #Preview("Every state, dark") {
-    ScrollView {
-      VStack(spacing: Spacing.l) {
-        ForEach(PreviewStates.mobileMains, id: \.name) { sample in
-          MobileMainView(state: sample.state) { _ in
-          } picture: {
-            PreviewStates.mobileStandIn(for: sample.state.picture)
-          } recorder: {
-            EmptyView()
-          } camera: {
-            ScanStandIn()
-          } live: {
-            PreviewStates.wallpaper
-          }
-          .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
-        }
-      }
-    }
-    .frame(height: PreviewStates.iPadSize.height)
-    .preferredColorScheme(.dark)
+    mobileWindows()
+      .preferredColorScheme(.dark)
   }
 #endif

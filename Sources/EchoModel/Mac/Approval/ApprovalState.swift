@@ -10,13 +10,15 @@ public struct ApprovalState: Equatable, Sendable {
   /// The code both Macs show, in two groups: "471 905".
   public var code: String
   /// "Let it control this Mac".
-  public var control: String
-  /// Whether "Let it control this Mac" is on.
-  public var controls: Bool
-  /// "Remember this Mac".
-  public var remember: String
-  /// Whether "Remember this Mac" is on.
-  public var remembers: Bool
+  public var control: SwitchRowState
+  /// "Remember Studio", or this iPhone or iPad.
+  public var remember: SwitchRowState
+  /// "Let it hear this Mac", which can be turned on only while it will be remembered.
+  public var hear: SwitchRowState
+  /// "Let it unlock this Mac", which can be turned on only while it will be remembered and may control this Mac.
+  public var unlock: SwitchRowState
+  /// Why a choice can't be turned on, under them, while one can't; nil while every one can.
+  public var choicesNote: String?
   /// "Don't Allow".
   public var deny: String
   /// "Allow".
@@ -35,10 +37,11 @@ public struct ApprovalState: Equatable, Sendable {
     message: String,
     codeLabel: String,
     code: String,
-    control: String,
-    controls: Bool,
-    remember: String,
-    remembers: Bool,
+    control: SwitchRowState,
+    remember: SwitchRowState,
+    hear: SwitchRowState,
+    unlock: SwitchRowState,
+    choicesNote: String? = nil,
     deny: String,
     allow: String,
     countdown: String,
@@ -50,9 +53,10 @@ public struct ApprovalState: Equatable, Sendable {
     self.codeLabel = codeLabel
     self.code = code
     self.control = control
-    self.controls = controls
     self.remember = remember
-    self.remembers = remembers
+    self.hear = hear
+    self.unlock = unlock
+    self.choicesNote = choicesNote
     self.deny = deny
     self.allow = allow
     self.countdown = countdown

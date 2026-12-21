@@ -15,7 +15,7 @@ extension PicturePaneTypingTests {
     #expect(await pane.started(StreamStarted(generation: 1, display: display.id, width: 1280, height: 720)))
     pane.zoomsToType = true
     pane.apply(controlling)
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     pane.input.typed()
     guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
       Issue.record("no zoom to type on its way")
@@ -42,7 +42,7 @@ extension PicturePaneTypingTests {
       Issue.record("no spring to 100%")
       return
     }
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     pane.input.typed()
     #expect(scales.isEmpty)
     guard case .settling(_, _, _, .hand) = pane.zooms.phase else {
@@ -62,7 +62,7 @@ extension PicturePaneTypingTests {
     defer { pane.end() }
     pane.zoomsToType = true
     pane.apply(controlling)
-    pane.heard(try field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight)))
+    pane.heard(try Focus.field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight)))
     pane.input.typed()
     #expect(pane.zooms.zoom != .zoomed(1))
     pane.show(scale: .actual)

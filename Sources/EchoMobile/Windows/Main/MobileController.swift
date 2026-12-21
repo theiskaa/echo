@@ -160,11 +160,13 @@ final class MobileController {
       uncover: { owner?.uncover() },
       onChange: { [store = thisDevice.store] in
         let owner = owner
+        // Taken now: a visit that ends during the read is gone from the stage after it.
+        let visit = owner?.visit
         // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
         // choice follows the visit to its Mac's row.
         Task {
           let paired = await store.macs
-          owner?.read(paired: paired)
+          owner?.read(paired: paired, visit: visit)
           owner?.chooseVisited()
         }
       },
@@ -989,7 +991,8 @@ final class MobileController {
       } catch {
         settings.couldNotForget(error.description)
       }
-      read(paired: await device.store.macs)
+      let visit = visit
+      read(paired: await device.store.macs, visit: visit)
     }
   }
 
@@ -1036,8 +1039,9 @@ final class MobileController {
     }
     // Unstructured: one short read of the paired list before the look, which runs on its own.
     Task {
+      let visit = visit
       let paired = await device.store.macs
-      read(paired: paired)
+      read(paired: paired, visit: visit)
       if !pairedRead {
         letGoUnpaired(paired)
         pairedRead = true
@@ -1081,10 +1085,14 @@ final class MobileController {
     search.lookAgain(as: device.identity)
   }
 
-  // Takes in a read of the paired list: the directory and the names chosen, then the tailnets' lists kept.
-  private func read(paired: [PairedMac]) {
+  // Takes in a read of the paired list: the directory and the names chosen, the Mac the visit got into, the one from
+  // before the read, which may have ended during it, else one begun since, then the tailnets' lists kept.
+  private func read(paired: [PairedMac], visit before: Visit?) {
     if let looks = search.read(paired: paired, looks: preferences.macLooks) {
       preferences.macLooks = looks
+    }
+    if let visit = before ?? visit {
+      search.reached(by: visit)
     }
     keepTailnets(of: paired)
   }

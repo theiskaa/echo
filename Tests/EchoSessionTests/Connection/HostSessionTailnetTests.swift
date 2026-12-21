@@ -31,17 +31,7 @@ struct HostSessionTailnetTests {
   ) async throws -> [ControlMessage] {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: .still,
-      posting: .still,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in },
-      routes: routes,
-      tailnetMacs: macs
-    )
+    async let session: Void? = try? HostSession.run(host, ended: ended, routes: routes, tailnetMacs: macs)
     try await viewer.control.send(.tailnetWanted(TailnetWanted()))
     await eventually { ready() }
     end.yield(.goodbye)

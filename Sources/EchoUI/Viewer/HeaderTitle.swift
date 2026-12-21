@@ -51,14 +51,12 @@ struct HeaderTitle: View {
         .padding(Spacing.s)
         .background(Colors.cardOnStage)
     }
-    .padding(Spacing.l)
-    .background(Colors.card)
+    .sampleOver(Colors.card)
   }
 
   #Preview("Offline, dark") {
     HeaderTitle(header: PreviewStates.headerOffline)
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
       .preferredColorScheme(.dark)
   }
 #endif

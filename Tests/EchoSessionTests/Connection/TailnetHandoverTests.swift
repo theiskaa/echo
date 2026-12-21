@@ -16,33 +16,7 @@ struct TailnetHandoverTests {
   private let hostKey = KeyHash.sample("work")
 
   private func session(tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)?) -> ViewerSession {
-    ViewerSession(
-      identity: Identity.sample("iPhone"),
-      name: "iPhone",
-      device: .iPhone,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      tailnetMacs: tailnetMacs,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
-  }
-
-  // The viewer's side of a visit to a Mac it knows: let in, then its session.
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(
-      link,
-      calling: "work",
-      as: "iPhone",
-      device: .iPhone,
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in
-      true
-    }
-    try await session.run(link, name: "work")
+    ViewerSession.sample(seal: seal, name: "iPhone", device: .iPhone, tailnetMacs: tailnetMacs)
   }
 
   // The shared Mac's side for a viewer it knows: let in, then its session, with these routes and Macs, until `ended`.
@@ -54,45 +28,14 @@ struct TailnetHandoverTests {
   ) async throws(LinkError) {
     let known = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
     _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
-    try await HostSession.run(
-      link,
-      capturing: .still,
-      posting: .still,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in },
-      routes: { routes },
-      tailnetMacs: { macs }
-    )
+    try await HostSession.run(link, ended: ended, routes: { routes }, tailnetMacs: { macs })
   }
 
-  private static let display = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 64,
-    pixelHeight: 64,
-    pointWidth: 32,
-    pointHeight: 32
-  )
+  private static let display = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
 
   private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
     return try #require(TailnetMac(name: name, route: route))
-  }
-
-  // What the viewer sends on the control lane until it answers a clock probe: its reader takes what comes in order, and
-  // asks for the tailnet's Macs as it reads a welcome, so by its reply everything before was read and any ask sent.
-  private func heard(on host: Link) async throws -> [ControlMessage] {
-    try await host.control.send(.clockProbe(ClockProbe(id: 9, sent: 1)))
-    var heard: [ControlMessage] = []
-    while true {
-      let message = try await host.control.receive()
-      if case .clockReply(let reply) = message, reply.id == 9 {
-        return heard
-      }
-      heard.append(message)
-    }
   }
 
   @Test(
@@ -109,7 +52,7 @@ struct TailnetHandoverTests {
     let own = try mac("work", 1)
     let studio = try mac("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
     await eventually { kept.last != nil }
     #expect(kept.all == [[studio]])
@@ -128,12 +71,12 @@ struct TailnetHandoverTests {
       hostReads: OlderBuild.controlKinds
     )
     let session = session { _, _ in }
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     // Read as that build reads: an ask would be refused here, and the test would end on it.
-    _ = try await heard(on: host)
+    _ = try await host.saidUntilAnswered()
     close()
     _ = await watching
   }
@@ -147,7 +90,7 @@ struct TailnetHandoverTests {
       hostInputReads: OlderBuild.inputKinds
     )
     let session = session { _, _ in }
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
@@ -162,7 +105,7 @@ struct TailnetHandoverTests {
         break
       }
     }
-    _ = try await heard(on: host)
+    _ = try await host.saidUntilAnswered()
     close()
     _ = await watching
   }
@@ -201,7 +144,7 @@ struct TailnetHandoverTests {
     let session = session(tailnetMacs: nil)
     async let watching: Void? = try? session.run(viewer, name: "work")
     try await host.welcomeAgain(as: "work")
-    let heard = try await heard(on: host)
+    let heard = try await host.saidUntilAnswered()
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
     close()
     _ = await watching
@@ -232,7 +175,7 @@ struct TailnetHandoverTests {
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
     try await host.welcomeAgain(as: "work")
-    let heard = try await heard(on: host)
+    let heard = try await host.saidUntilAnswered()
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
     #expect(kept.all == [first])
     close()
@@ -252,7 +195,7 @@ struct TailnetHandoverTests {
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))
     try await host.control.send(.routes(Routes(firstOf: [own.route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))
-    _ = try await heard(on: host)
+    _ = try await host.saidUntilAnswered()
     #expect(kept.all == [[studio]])
     close()
     _ = await watching

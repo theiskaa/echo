@@ -7,10 +7,14 @@ struct MessageWords: View {
   let message: ViewerMessage
   /// Whether VoiceOver hears the title as a heading, as on iOS, where the message is a page of its own.
   var heading = false
+  /// Where the lines stand: in the middle, or at the leading edge where the words stand beside a field.
+  var alignment = HorizontalAlignment.center
+  /// Whether what stands under the words is drawn here, or beside them, by whoever placed them.
+  var tail = true
   let send: (ViewerEvent) -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(alignment: alignment, spacing: 0) {
       Text(message.title)
         .font(Typography.stateTitle)
         .contentTransition(.opacity)
@@ -21,7 +25,9 @@ struct MessageWords: View {
         .foregroundStyle(.secondary)
         .contentTransition(.opacity)
         .padding(.top, ViewerLayout.bodyGap)
-      MessageTail(message: message, send: send)
+      if tail {
+        MessageTail(message: message, send: send)
+      }
     }
   }
 }
@@ -36,8 +42,7 @@ struct MessageWords: View {
         }
       }
       .multilineTextAlignment(.center)
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

@@ -128,6 +128,7 @@ extension ViewerSession {
   }
 
   private nonisolated func sendInput(on link: Link) async throws(LinkError) {
+    defer { outbox.close() }
     while let message = await outbox.next() {
       if let sent = message.sent {
         let now = HostTime.now()

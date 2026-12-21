@@ -18,9 +18,7 @@ struct LessonAgainGroup: View {
   #Preview("Light and dark") {
     LightAndDark {
       LessonAgainGroup(state: PreviewStates.lessonAgain, look: .sheet) {}
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Colors.page)
+        .sampleColumn(on: Colors.page)
     }
   }
 #endif

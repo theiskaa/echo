@@ -9,20 +9,16 @@ import Testing
 
 /// Input that lands at a place says which of the Mac's places it was aimed at, so a Mac whose input has gone on to
 /// another display since drops it rather than land it there; a release goes whatever shows, so nothing stays down.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
 @MainActor
 struct VisitAimedInputTests {
   private let clock = ManualClock()
-  private let studioKey = KeyHash.sample("Studio")
-  private let first = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let second = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+  private let first = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
+  private let second = DisplayInfo.retina(id: 2, name: "", width: 32, height: 32)
 
-  @Test(
-    "a press, a move and a scroll carry the place of the picture they were aimed at; a key carries none",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a press, a move and a scroll carry the place of the picture they were aimed at; a key carries none")
   func aimedAtThePlaceShown() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let (visit, input) = try await controlling(at: mac, on: link)
     let sent: [InputMessage] = [
@@ -39,12 +35,9 @@ struct VisitAimedInputTests {
     withExtendedLifetime(visit) {}
   }
 
-  @Test(
-    "between a new start of the display shown and its first picture, only what lets go goes, never what lands",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("between a new start of the display shown and its first picture, only what lets go goes, never what lands")
   func releasesWhileNoneLands() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let (visit, input) = try await controlling(at: mac, on: link)
     try await mac.control.send(
@@ -71,10 +64,8 @@ struct VisitAimedInputTests {
   // A visit to Studio controlling its second display, whose start answers the viewport asked, at place 6, and whose
   // first picture has drawn.
   private func controlling(at mac: Link, on link: Link) async throws -> (Visit, VisitInput) {
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     try await mac.control.send(.displays(Displays(firstOf: [first, second])))
     visit.send(.showDisplay(2))

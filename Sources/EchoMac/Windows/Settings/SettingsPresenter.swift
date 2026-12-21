@@ -34,7 +34,13 @@ enum SettingsPresenter {
       sectionTitle: session.section.title,
       pages: pages,
       windowButtons: session.windowButtons,
-      pairCode: Self.pairCode(facts.pairCode, sharing: facts.sharing, request: facts.request, left: facts.left),
+      pairCode: Self.pairCode(
+        facts.pairCode,
+        sharing: facts.sharing,
+        request: facts.request,
+        choice: facts.choice,
+        left: facts.left
+      ),
       showsPairCode: facts.pairCode?.isShown == true
     )
   }
@@ -163,12 +169,20 @@ enum SettingsPresenter {
           forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetDetail,
           forgetEvent: .forget(mac.rowID),
-          sound: RememberedMac.Sound(
+          sound: RememberedMac.Switch(
             title: SettingsWords.sound,
             label: SettingsWords.letHear(shown),
             isOn: mac.mayHear == true,
             row: mac.rowID
-          )
+          ),
+          unlock: mac.mayControl
+            ? RememberedMac.Switch(
+              title: SettingsWords.unlock,
+              label: SettingsWords.letUnlock(shown),
+              isOn: mac.mayUnlock,
+              row: mac.rowID
+            )
+            : nil
         )
       }
     let opened = macs.compactMap { mac in

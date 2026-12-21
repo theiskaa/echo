@@ -340,6 +340,9 @@ extension Visit {
     if let ask = heard.ask {
       show(ask)
     }
+    if heard.askPictureAgain {
+      retryPicture()
+    }
     if state.knowsShownDisplay {
       files?.transfers.displayKnown()
     }
@@ -364,7 +367,7 @@ extension Visit {
       showNote(ViewerWords.soundRefused(name))
     }
     redraw()
-    if heard.learned {
+    if heard.gotIn {
       front.changed()
     }
   }

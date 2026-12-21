@@ -333,8 +333,7 @@ struct PictureCard<Picture: View>: View {
         .frame(width: 320, height: 240)
       }
     }
-    .padding(Spacing.l)
-    .background(Colors.page)
+    .sampleOver(Colors.page)
   }
 
   #Preview("The files card at the picture's foot: sending, Bring, copied, failed; light and dark") {
@@ -348,8 +347,7 @@ struct PictureCard<Picture: View>: View {
         }
       }
     }
-    .padding(Spacing.l)
-    .background(Colors.page)
+    .sampleOver(Colors.page)
   }
 
   #Preview("Beside the rail, the files card in the bottom left corner") {
@@ -357,8 +355,7 @@ struct PictureCard<Picture: View>: View {
       PreviewStates.mobileStandIn(for: PreviewStates.mobileFilesCards[1].state)
     }
     .frame(width: 640, height: 360)
-    .padding(Spacing.l)
-    .background(Colors.page)
+    .sampleOver(Colors.page)
   }
 
   #Preview("Paused, dark") {
@@ -366,8 +363,7 @@ struct PictureCard<Picture: View>: View {
       PreviewStates.mobileStandIn(for: PreviewStates.mobilePaused)
     }
     .frame(width: 640, height: 480)
-    .padding(Spacing.l)
-    .background(Colors.page)
+    .sampleOver(Colors.page)
     .preferredColorScheme(.dark)
   }
 #endif

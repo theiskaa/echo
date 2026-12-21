@@ -1,8 +1,9 @@
 /// A Mac in Settings' lists: one that may open this one, one this Mac opens, or another found.
 public struct RememberedMac: Equatable, Sendable, Identifiable {
-  /// The switch that lets a Mac allowed to open this one hear it too.
-  public struct Sound: Equatable, Sendable {
-    /// "Sound".
+  /// A switch on a Mac allowed to open this one: Sound, which lets it hear this Mac, or Unlock, which lets it unlock
+  /// this Mac from its lock screen.
+  public struct Switch: Equatable, Sendable {
+    /// "Sound" or "Unlock".
     public var title: String
     /// What VoiceOver calls it: "Let Studio hear this Mac".
     public var label: String
@@ -35,7 +36,9 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
   /// What Forget sends, or nil for a Mac that can't be forgotten.
   public var forgetEvent: SettingsEvent?
   /// Whether it may hear this Mac, for a Mac allowed to open it; nil for none.
-  public var sound: Sound?
+  public var sound: Switch?
+  /// Whether it may unlock this Mac from its lock screen, for a Mac allowed to open and control it; nil for none.
+  public var unlock: Switch?
 
   /// Creates the row.
   public init(
@@ -46,7 +49,8 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
     forgetQuestion: String = "",
     forgetDetail: String = "",
     forgetEvent: SettingsEvent? = nil,
-    sound: Sound? = nil
+    sound: Switch? = nil,
+    unlock: Switch? = nil
   ) {
     self.id = id
     self.name = name
@@ -56,5 +60,6 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
     self.forgetDetail = forgetDetail
     self.forgetEvent = forgetEvent
     self.sound = sound
+    self.unlock = unlock
   }
 }

@@ -31,18 +31,10 @@
       note: nil,
       controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
       statsLines: [
-        StatsLine(label: "Delay", value: "18ms · 31ms"),
-        StatsLine(label: "Frames", value: "60 fps"),
-        StatsLine(label: "Picture", value: "2880 × 1800"),
-        StatsLine(label: "Data", value: "6.2 MB/s"),
-        StatsLine(label: "Round trip", value: "4ms"),
-        StatsLine(label: "Encode", value: "6ms"),
-        StatsLine(label: "Network", value: "5ms"),
-        StatsLine(label: "Decode", value: "2ms"),
-        StatsLine(label: "Draw", value: "8ms"),
-        StatsLine(label: "Quality", value: "Sharp · 22"),
-        StatsLine(label: "Late", value: "0 in 5 s"),
-      ]
+        ("Delay", "18ms · 31ms"), ("Frames", "60 fps"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
+        ("Round trip", "4ms"), ("Encode", "6ms"), ("Network", "5ms"), ("Decode", "2ms"), ("Draw", "8ms"),
+        ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
+      ].map { StatsLine(label: $0, value: $1) }
     )
 
     /// The stats a Mac shows while controlling Studio in Low Power Mode, their last lines saying why it saves and how
@@ -53,24 +45,60 @@
       ]
     }
 
-    static let ended = ViewerMessage(
+    static let unlockReady = UnlockEntry(
+      placeholder: "Password",
+      button: "Unlock",
+      footnote: "Echo types it on Studio once and never saves it."
+    )
+    static let unlockSending = variant(unlockReady) {
+      $0.placeholder = "Unlocking Studio…"
+      $0.isSending = true
+    }
+    static let unlockStill = variant(unlockReady) { $0.note = "Still locked. Check the password and try again." }
+
+    static let lockedUnlock = ViewerMessage(
       device: "macstudio",
-      badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
-      title: "Studio ended the session",
-      body: "It was stopped on Studio. You can open it again while it's shared.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Open Again", event: .again, isDefault: true),
-      escape: .close
+      badge: ViewerBadge(symbol: "lock.fill", tone: .waiting),
+      title: "Studio is locked",
+      body: "Type Studio's password to unlock it.",
+      unlock: unlockReady
     )
 
-    static let cantReach = ViewerMessage(
-      device: "macstudio",
-      badge: ViewerBadge(symbol: "wifi.slash", tone: .ended),
+    static let lockedUnlockSending = variant(lockedUnlock) { $0.unlock = unlockSending }
+
+    static let lockedUnlockStill = variant(lockedUnlock) { $0.unlock = unlockStill }
+
+    private static func retryMessage(
+      symbol: String,
+      title: String,
+      body: String,
+      button: String = "Try Again",
+      helpPath: String? = nil
+    ) -> ViewerMessage {
+      ViewerMessage(
+        device: "macstudio",
+        badge: ViewerBadge(symbol: symbol, tone: .ended),
+        title: title,
+        body: body,
+        secondary: ViewerAction(title: "Close", event: .close),
+        action: ViewerAction(title: button, event: .again, isDefault: true),
+        help: helpPath == nil ? nil : "On Studio:",
+        helpPath: helpPath,
+        escape: .close
+      )
+    }
+
+    static let ended = retryMessage(
+      symbol: "stop.fill",
+      title: "Studio ended the session",
+      body: "It was stopped on Studio. You can open it again while it's shared.",
+      button: "Open Again"
+    )
+
+    static let cantReach = retryMessage(
+      symbol: "wifi.slash",
       title: "Can't reach Studio",
-      body: "Make sure Studio is awake, with Echo open and Share this Mac on.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Try Again", event: .again, isDefault: true),
-      escape: .close
+      body: "Make sure Studio is awake, with Echo open and Share this Mac on."
     )
 
     /// A Mac by `name` that didn't answer, drawn as `device`, with Close and Try Again.
@@ -82,36 +110,24 @@
       return message
     }
 
-    static let lost = ViewerMessage(
-      device: "macstudio",
-      badge: ViewerBadge(symbol: "wifi.slash", tone: .ended),
+    static let lost = retryMessage(
+      symbol: "wifi.slash",
       title: "Lost the connection to Studio",
-      body: "Echo tried for 2 minutes. Make sure Studio is awake and online.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Try Again", event: .again, isDefault: true),
-      escape: .close
+      body: "Echo tried for 2 minutes. Make sure Studio is awake and online."
     )
 
-    static let notAllowed = ViewerMessage(
-      device: "macstudio",
-      badge: ViewerBadge(symbol: "hand.raised.fill", tone: .ended),
+    static let notAllowed = retryMessage(
+      symbol: "hand.raised.fill",
       title: "Studio didn't allow this Mac",
       body: "Nobody allowed it there in time. Ask again when someone is at Studio.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Ask Again", event: .again, isDefault: true),
-      escape: .close
+      button: "Ask Again"
     )
 
-    static let lostPairing = ViewerMessage(
-      device: "macstudio",
-      badge: ViewerBadge(symbol: "link.badge.plus", tone: .ended),
+    static let lostPairing = retryMessage(
+      symbol: "link.badge.plus",
       title: "Studio needs to pair again",
       body: "This Mac lost its pairing. On Studio, forget \("MacBook Pro".inSentence), then try again.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Try Again", event: .again, isDefault: true),
-      help: "On Studio:",
-      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › Forget",
-      escape: .close
+      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › Forget"
     )
 
     static let otherKey = ViewerMessage(
@@ -136,14 +152,10 @@
       escape: .close
     )
 
-    static let older = ViewerMessage(
-      device: "macstudio",
-      badge: ViewerBadge(symbol: "arrow.down", tone: .ended),
+    static let older = retryMessage(
+      symbol: "arrow.down",
       title: "Studio needs a newer Echo",
-      body: "Studio has an older Echo than this Mac. Update it there, then try again.",
-      secondary: ViewerAction(title: "Close", event: .close),
-      action: ViewerAction(title: "Try Again", event: .again, isDefault: true),
-      escape: .close
+      body: "Studio has an older Echo than this Mac. Update it there, then try again."
     )
 
     static let screenRecordingOff = ViewerMessage(
@@ -223,6 +235,8 @@
       badge: ViewerBadge(symbol: "lock.fill", tone: .waiting),
       title: "Studio is locked",
       body: "Echo can't unlock Studio from here. Once someone unlocks it at Studio, the picture comes back by itself.",
+      help: "On Studio:",
+      helpPath: "Echo Settings › Macs › MacBook Air › Unlock",
       waiting: "Waiting for Studio to unlock…"
     )
 
@@ -234,8 +248,7 @@
 
     /// A picture paused a moment ago, as the link went silent while controlling: dimmed, with Reconnecting in the
     /// header only, Watch · Control still at Control, as control comes back with the picture.
-    static var paused: ViewerChromeState {
-      var state = controlling
+    static let paused = variant(controlling) { state in
       state.status = "Reconnecting"
       state.dot = .waiting
       state.mode = .watching
@@ -243,15 +256,12 @@
       state.showsStats = false
       state.statsLines = []
       state.dimmed = true
-      return state
     }
 
     /// A picture paused by a reconnect that has lasted, so the line under the chip says what to check.
-    static var stillReconnecting: ViewerChromeState {
-      var state = paused
+    static let stillReconnecting = variant(paused) { state in
       state.reconnecting = "Reconnecting…"
       state.reconnectingDetail = "Still trying for up to 2 minutes. Make sure Studio is awake and online."
-      return state
     }
   }
 #endif

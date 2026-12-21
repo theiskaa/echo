@@ -56,8 +56,8 @@ struct MainMenuPaletteTests {
     #expect(twin.isHidden)
     #expect(twin.allowsKeyEquivalentWhenHidden)
     #expect(twin.keyEquivalentModifierMask == [.control, .command])
-    #expect(menu.performKeyEquivalent(with: try Self.k([.control, .command])))
-    #expect(menu.performKeyEquivalent(with: try Self.k(.command)))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command])))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.paletteKey(.command)))
     #expect(asked.palettes == 2)
     keys.goToMac = true
     await eventually { item.keyEquivalentModifierMask == [.control, .command] }
@@ -89,20 +89,4 @@ struct MainMenuPaletteTests {
   }
 
   // K pressed with `modifiers`.
-  private static func k(_ modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
-    try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: modifiers,
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: modifiers.contains(.control) ? "\u{0B}" : "k",
-        charactersIgnoringModifiers: "k",
-        isARepeat: false,
-        keyCode: KeyCode.k
-      )
-    )
-  }
 }

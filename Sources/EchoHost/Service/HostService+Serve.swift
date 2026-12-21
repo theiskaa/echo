@@ -40,6 +40,8 @@ extension HostService {
     let ended: AsyncStream<Closing>
     // Whether it may hear this Mac.
     let soundGrant: SoundGrant
+    // Whether it may unlock this Mac from its lock screen.
+    let unlockGrant: UnlockGrant
     // The session this one took the place of.
     let previous: Current?
     let lettingGo: LettingGo
@@ -215,11 +217,13 @@ extension HostService {
     // haven't; one let in once never may.
     let number = guest.number
     let soundGrant = SoundGrant(
-      leave: (still ?? guest.known)?.mayHear,
+      leave: still?.mayHear,
       paired: guest.paired,
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
+    // Only a paired viewer that may control this Mac may unlock it, as the person here allowed, while no off is saving.
+    let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still), possible: guest.paired && control)
     var posting = posting
     let releasing = posting.release
     posting.release = {
@@ -232,6 +236,7 @@ extension HostService {
       showingPointer: showingPointer,
       end: end,
       soundGrant: soundGrant,
+      unlockGrant: unlockGrant,
       done: done
     )
     // Said at once, so no one hears of the viewer before what it may do.
@@ -255,6 +260,7 @@ extension HostService {
       posting: posting,
       ended: ended,
       soundGrant: soundGrant,
+      unlockGrant: unlockGrant,
       previous: previous,
       lettingGo: lettingGo,
       finished: finished
@@ -317,7 +323,8 @@ extension HostService {
       tailnetMacs: tailnet == nil
         ? nil
         : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) },
-      soundGrant: seat.soundGrant
+      soundGrant: seat.soundGrant,
+      unlockGrant: seat.unlockGrant
     )
   }
 }

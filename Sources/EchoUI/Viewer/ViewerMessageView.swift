@@ -31,59 +31,54 @@ struct ViewerMessageView: View {
 }
 
 #if DEBUG
-  #Preview("Ended") {
-    ViewerMessageView(message: PreviewStates.ended, ground: Colors.card) { _ in }
+  @MainActor private func sampleMessage(_ message: ViewerMessage) -> some View {
+    ViewerMessageView(message: message, ground: Colors.card) { _ in }
       .frame(width: 520, height: 325)
   }
 
+  #Preview("Ended") {
+    sampleMessage(PreviewStates.ended)
+  }
+
   #Preview("Ended, dark") {
-    ViewerMessageView(message: PreviewStates.ended, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.ended)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Not the paired Mac") {
-    ViewerMessageView(message: PreviewStates.otherKey, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.otherKey)
   }
 
   #Preview("Pairing lost") {
-    ViewerMessageView(message: PreviewStates.lostPairing, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.lostPairing)
   }
 
   #Preview("Compare the code") {
-    ViewerMessageView(message: PreviewStates.compare, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.compare)
   }
 
   #Preview("Waiting for Allow") {
-    ViewerMessageView(message: PreviewStates.matched, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.matched)
   }
 
   #Preview("Screen Recording off there") {
-    ViewerMessageView(message: PreviewStates.screenRecordingOff, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.screenRecordingOff)
   }
 
   #Preview("Echo reopening there") {
-    ViewerMessageView(message: PreviewStates.reopening, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.reopening)
   }
 
   #Preview("Codes didn't match, dark") {
-    ViewerMessageView(message: PreviewStates.codesDiffer, ground: Colors.card) { _ in }
-      .frame(width: 520, height: 325)
+    sampleMessage(PreviewStates.codesDiffer)
       .preferredColorScheme(.dark)
   }
 
-  #Preview("Every state") {
+  @MainActor private func allMessages() -> some View {
     ScrollView {
       VStack(spacing: 0) {
         ForEach(PreviewStates.everyState, id: \.title) { message in
-          ViewerMessageView(message: message, ground: Colors.card) { _ in }
-            .frame(width: 520, height: 325)
+          sampleMessage(message)
           Divider()
         }
       }
@@ -91,17 +86,12 @@ struct ViewerMessageView: View {
     .frame(height: 650)
   }
 
+  #Preview("Every state") {
+    allMessages()
+  }
+
   #Preview("Every state, dark") {
-    ScrollView {
-      VStack(spacing: 0) {
-        ForEach(PreviewStates.everyState, id: \.title) { message in
-          ViewerMessageView(message: message, ground: Colors.card) { _ in }
-            .frame(width: 520, height: 325)
-          Divider()
-        }
-      }
-    }
-    .frame(height: 650)
-    .preferredColorScheme(.dark)
+    allMessages()
+      .preferredColorScheme(.dark)
   }
 #endif

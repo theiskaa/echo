@@ -76,6 +76,11 @@ struct Posting: Sendable {
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
   /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
   var lockNotice: @Sendable () -> LockNotice = { .none }
+  /// Whether this viewer's password, its one message a locked Mac takes, reaches this account's own lock screen, from
+  /// the input queued after this: only while the person here let it unlock this Mac and it may control it.
+  var unlocks: @Sendable (Bool) -> Void = { _ in }
+  /// Whether this Mac's lid is closed with nothing keeping it awake (``LidState``): now, then on every change.
+  var lids = AsyncStream<Bool> { $0.finish() }
   /// Drops everything still waiting to be posted, keys, clicks, text and drops alike, at once, as the session ends,
   /// before it waits for anything.
   var cut: @Sendable () -> Void = {}

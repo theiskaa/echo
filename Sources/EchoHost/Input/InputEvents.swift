@@ -77,6 +77,75 @@ enum InputEvents {
       }
   }
 
+  /// A character typed at this account's lock screen as a keyboard types it: as the key that types it on this Mac's
+  /// layout, ⇧ pressed around it when only ⇧ reaches it, its press carrying its character too, so the password field
+  /// reads the same whether it reads the key or the character. A character no key types goes as the character alone.
+  /// No other modifier goes with it, and no release carries the character: one that comes up on a Mac unlocked
+  /// meanwhile must say nothing of the password. A stroke not made whole is none, so no key goes down that can't come
+  /// up.
+  ///
+  /// - Parameters:
+  ///   - character: The character.
+  ///   - table: This Mac's keyboard layout.
+  ///   - source: The event source.
+  /// - Returns: Its presses, then its releases, in order; none is posted, and both are empty if any couldn't be made.
+  static func atLockScreen(
+    _ character: Character,
+    table: LayoutTable,
+    source: CGEventSource
+  ) -> (presses: [CGEvent], releases: [CGEvent]) {
+    let units = Array(String(character).utf16)
+    // Each key's event, only its press of the character's own key carrying the character; nil if any can't be made.
+    let made = { (keys: [Key?]) -> [CGEvent]? in
+      var events: [CGEvent] = []
+      for key in keys.compactMap({ $0 }) {
+        guard let event = Self.key(key, repeating: false, source: source) else {
+          return nil
+        }
+        let carries = key.down && key.code != UInt16(kVK_Shift)
+        // Unsafe: the units outlive the call, which copies them, and their count is the length given.
+        unsafe event.keyboardSetUnicodeString(stringLength: carries ? units.count : 0, unicodeString: units)
+        events.append(event)
+      }
+      return events
+    }
+    // A character no key types goes on key 0 carrying it, as typed text does.
+    let found = table.layout.key(for: character, command: false)
+    let code = found?.code ?? 0
+    let held: Modifiers = found?.shift == true ? .shift : []
+    let around = found?.shift == true ? UInt16(kVK_Shift) : nil
+    let presses = made([
+      around.flatMap { Key(code: $0, down: true, modifiers: .shift) },
+      Key(code: code, down: true, modifiers: held),
+    ])
+    let releases = made([
+      Key(code: code, down: false, modifiers: held),
+      around.flatMap { Key(code: $0, down: false, modifiers: []) },
+    ])
+    guard let presses, let releases else {
+      return ([], [])
+    }
+    return (presses, releases)
+  }
+
+  /// A key alone, as one stroke: its press, then its release.
+  ///
+  /// - Parameters:
+  ///   - code: The key's code.
+  ///   - source: The event source.
+  /// - Returns: Its press and its release, or neither where either can't be made, so a press never goes without its
+  ///   release; none is posted.
+  static func stroke(_ code: Int, source: CGEventSource) -> (presses: [CGEvent], releases: [CGEvent]) {
+    let make = { (down: Bool) in
+      Key(code: UInt16(code), down: down, modifiers: [])
+        .flatMap { key($0, repeating: false, source: source) }
+    }
+    guard let press = make(true), let release = make(false) else {
+      return ([], [])
+    }
+    return ([press], [release])
+  }
+
   /// Text cut into pieces of at most ``textPiece`` UTF-16 units, only between characters: a character longer than
   /// that goes whole, on its own.
   static func pieces(of text: String) -> [Substring] {

@@ -96,6 +96,30 @@ public enum ViewerLayout {
   static let codeShrinks = Platform.pick(mac: false, mobile: true)
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
+  /// The password field at a locked Mac, a capsule as the Mac's own lock screen draws it, with the arrow that sends it
+  /// inside: narrow in the Mac's window, as the lock screen's is, and as wide as the message on iOS, where a thumb
+  /// reaches for it.
+  static let unlockWidth: CGFloat = Platform.pick(mac: 264, mobile: messageWidth)
+  /// The field's height: a control's in the Mac's window, a finger's on iOS.
+  static let unlockHeight: CGFloat = Platform.pick(mac: 34, mobile: 52)
+  /// From the field's leading edge to what is typed, and from the arrow to its trailing edge.
+  static let unlockLead: CGFloat = Platform.pick(mac: 14, mobile: 20)
+  static let unlockTrail: CGFloat = Platform.pick(mac: 4, mobile: 7)
+  /// The round arrow inside the field, and its symbol.
+  static let unlockArrow: CGFloat = Platform.pick(mac: 26, mobile: 38)
+  static let unlockArrowGlyph = Font.system(size: Platform.pick(mac: 12, mobile: 16), weight: .bold)
+  /// The field's edge once a try left the Mac locked, in red: thicker than a hairline, so the red reads.
+  static let unlockMissEdge: CGFloat = 1.5
+  /// From the words over it to the field.
+  static let unlockTop = Platform.pick(mac: Spacing.l, mobile: Spacing.xxl)
+  /// From the field to the note under it that it is still locked, and to the footnote.
+  static let unlockNoteGap = Platform.pick(mac: Spacing.s, mobile: Spacing.m)
+  /// On a phone held sideways, where the keyboard leaves a strip, the Mac and its words stand beside the field: this
+  /// wide each, this far apart, or as far as a fold between them reaches, so nothing stands on the hinge.
+  static let unlockBesideColumn: CGFloat = 340
+  static let unlockBesideLeast = Spacing.xxl * 2
+  /// How far the box shakes each way when a try leaves the Mac locked, as a password box shakes at a wrong password.
+  static let unlockShake: CGFloat = 10
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
   static let icon: CGFloat = Platform.pick(mac: 14, mobile: 17)
@@ -125,4 +149,39 @@ public enum ViewerLayout {
   static let soundLargestText = DynamicTypeSize.xxxLarge
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
+
+  /// Whether a locked Mac's words stand beside its password field rather than over it: on a phone held sideways,
+  /// where the keyboard leaves only a strip, or where a fold divides the room down its middle.
+  ///
+  /// - Parameters:
+  ///   - compactHeight: Whether the room is short, as a phone's held sideways is.
+  ///   - divisions: The places the display reserves where it divides, with their margins.
+  /// - Returns: Whether they stand beside it.
+  static func unlockBeside(compactHeight: Bool, divisions: [CGRect]) -> Bool {
+    compactHeight || divisions.contains { $0.height > $0.width }
+  }
+
+  /// How far apart the words and the field stand beside each other: as wide as a fold down the middle, so nothing
+  /// stands on the hinge, and never less than ``unlockBesideLeast``.
+  ///
+  /// - Parameter divisions: The places the display reserves where it divides, with their margins.
+  /// - Returns: The gap.
+  static func unlockBesideGap(clear divisions: [CGRect]) -> CGFloat {
+    let folds = divisions.filter { $0.height > $0.width }
+    let widest = folds.map(\.width)
+    return max(unlockBesideLeast, widest.max() ?? .zero)
+  }
+
+  /// The height a visit's note stands in: the room's, or only what is above a fold across it, so nothing stands on the
+  /// hinge of a device open upright.
+  ///
+  /// - Parameters:
+  ///   - height: The room's height.
+  ///   - divisions: The places the display reserves where it divides, with their margins, in the room's space.
+  /// - Returns: The height to stand in.
+  static func noteRoom(_ height: CGFloat, clear divisions: [CGRect]) -> CGFloat {
+    let across = divisions.filter { $0.width > $0.height && $0.minY > .zero && $0.minY < height }
+    let tops = across.map(\.minY)
+    return tops.min() ?? height
+  }
 }

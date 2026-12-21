@@ -54,8 +54,7 @@ struct GlyphButtonBody: View {
       }
       .buttonStyle(GlyphButtonStyle(ringed: true))
       .help(PreviewStates.sidebarHome.toggle.help(shown: true))
-      .padding(Spacing.l)
-      .background(Colors.groundRecessed)
+      .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

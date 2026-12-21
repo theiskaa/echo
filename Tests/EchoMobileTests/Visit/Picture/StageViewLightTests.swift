@@ -69,15 +69,12 @@
       try UIWindow.test { window in
         let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPhone, clock: ManualClock())
         pane.room(PictureRoom(whole: room))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.stand(at: picture)
-        let fingers = try #require(stage.fingerWatch)
-        try body(stage, fingers)
+        try window.withStage(pane, size: room) { stage in
+          stage.update()
+          stage.stand(at: picture)
+          let fingers = try #require(stage.fingerWatch)
+          try body(stage, fingers)
+        }
       }
     }
 

@@ -1,5 +1,16 @@
 #if DEBUG
   extension PreviewStates {
+    static func phoneLayout(_ row: KeyRowState) -> KeyRowFit.Layout {
+      KeyRowFit.layout(
+        width: phoneWidth,
+        key: KeyRowLayout.key,
+        left: row.left,
+        middle: row.middle,
+        right: row.right,
+        shortcuts: row.shortcuts
+      )
+    }
+
     /// The keys row as iOS shows it while the person controls the Mac: nothing latched, the person's keys in the
     /// middle.
     static var keyRow: KeyRowState {
@@ -19,16 +30,12 @@
 
     /// The shortcut keys swapped in and the list of every key open from All Keys at their end.
     static var keyRowAllKeys: KeyRowState {
-      var row = keyRowSwapped
-      row.allKeys = allKeys
-      return row
+      variant(keyRowSwapped) { $0.allKeys = allKeys }
     }
 
     /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
     static var keyRowPinned: KeyRowState {
-      var row = keyRow(latches: [.control: .once], swapped: false)
-      row.middleStart = .option
-      return row
+      variant(keyRow(latches: [.control: .once], swapped: false)) { $0.middleStart = .option }
     }
 
     /// The person's own arrangement, with a shortcut of theirs in the middle and the arrows hidden.
@@ -54,9 +61,7 @@
 
     /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
     static var keyRowHardware: KeyRowState {
-      var row = keyRow
-      row.right = [.more] + actions + [.arrows]
-      return row
+      variant(keyRow) { $0.right = [.more] + actions + [.arrows] }
     }
 
     /// The row with Echo's keyboard up: the Keyboard key beside the arrows puts it away.
@@ -121,9 +126,7 @@
 
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
     static var keyRowPaused: KeyRowState {
-      var row = keyRow
-      row.isEnabled = false
-      return row
+      variant(keyRow) { $0.isEnabled = false }
     }
 
     /// A key of the row as it comes, by its key.

@@ -16,24 +16,21 @@ extension HostServiceTests {
     try await store.remember(
       PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true, mayControl: true)
     )
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.controlBlocked == true }
-    #expect(states.last?.pictureBlocked == false)
-    screen.stop(with: .screenRecordingOff)
-    await eventually { states.last?.pictureBlocked == true }
-    hands.allowed.withLock { $0 = true }
-    // The clock probes and the next look at Accessibility, a second on.
-    await eventually { clock.sleeping >= 2 }
-    clock.advance(by: .seconds(1))
-    await eventually { states.last?.controlBlocked == false }
-    #expect(states.last?.pictureBlocked == true)
-    await service.endSession()
-    #expect(states.last?.pictureBlocked == false)
-    #expect(states.last?.controlBlocked == false)
-    close()
-    await served
+    try await visiting(service) { _ in
+      await eventually { states.last?.controlBlocked == true }
+      #expect(states.last?.pictureBlocked == false)
+      screen.stop(with: .screenRecordingOff)
+      await eventually { states.last?.pictureBlocked == true }
+      hands.allowed.withLock { $0 = true }
+      // The clock probes and the next look at Accessibility, a second on.
+      await eventually { clock.sleeping >= 2 }
+      clock.advance(by: .seconds(1))
+      await eventually { states.last?.controlBlocked == false }
+      #expect(states.last?.pictureBlocked == true)
+      await service.endSession()
+      #expect(states.last?.pictureBlocked == false)
+      #expect(states.last?.controlBlocked == false)
+    }
   }
 
   @Test("a notice a session sends while it says goodbye, once ended here, marks nothing blocked")
@@ -43,26 +40,23 @@ extension HostServiceTests {
     try await store.remember(
       PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true, mayControl: true)
     )
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    // The probes wait on the clock, and the next look at Accessibility a second on.
-    await eventually { clock.sleeping >= 2 }
-    clock.advance(by: .milliseconds(600))
-    hands.allowed.withLock { $0 = false }
-    await service.endSession()
-    // Ended, the session says goodbye and gives the viewer half a second, while Accessibility is looked at again.
-    await eventually { clock.sleeping >= 3 }
-    clock.advance(by: .milliseconds(400))
-    var heard = false
-    while !heard {
-      guard case .notice(let notice) = try await viewer.control.receive() else {
-        continue
+    try await visiting(service) { viewer in
+      // The probes wait on the clock, and the next look at Accessibility a second on.
+      await eventually { clock.sleeping >= 2 }
+      clock.advance(by: .milliseconds(600))
+      hands.allowed.withLock { $0 = false }
+      await service.endSession()
+      // Ended, the session says goodbye and gives the viewer half a second, while Accessibility is looked at again.
+      await eventually { clock.sleeping >= 3 }
+      clock.advance(by: .milliseconds(400))
+      var heard = false
+      while !heard {
+        guard case .notice(let notice) = try await viewer.control.receive() else {
+          continue
+        }
+        heard = notice == .accessibilityOff
       }
-      heard = notice == .accessibilityOff
     }
-    close()
-    await served
     #expect(states.all.allSatisfy { $0.viewer != nil || !$0.controlBlocked })
   }
 
@@ -119,19 +113,16 @@ extension HostServiceTests {
     await eventually { asked.withLock { $0 } == 1 }
     first.close()
     await firstServed
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    answer.finish()
-    var told: Routes?
-    while told == nil {
-      if case .routes(let routes) = try await viewer.control.receive() {
-        told = routes
+    try await visiting(service) { viewer in
+      answer.finish()
+      var told: Routes?
+      while told == nil {
+        if case .routes(let routes) = try await viewer.control.receive() {
+          told = routes
+        }
       }
+      #expect(told?.list == [route])
+      #expect(asked.withLock { $0 } == 2)
     }
-    #expect(told?.list == [route])
-    #expect(asked.withLock { $0 } == 2)
-    close()
-    await served
   }
 }

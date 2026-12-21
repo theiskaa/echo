@@ -51,17 +51,14 @@
       try UIWindow.test { window in
         let pane = StageSample.pane(pointing: .touch, shape: nil, device: .iPad, watching: true, clock: ManualClock())
         pane.room(PictureRoom(whole: room))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.stand(at: before)
-        stage.layoutIfNeeded()
-        let laid = stage.canvas.bounds.size
-        try #require(laid == stage.layout?.size)
-        try body(stage, laid)
+        try window.withStage(pane, size: room) { stage in
+          stage.update()
+          stage.stand(at: before)
+          stage.layoutIfNeeded()
+          let laid = stage.canvas.bounds.size
+          try #require(laid == stage.layout?.size)
+          try body(stage, laid)
+        }
       }
     }
   }

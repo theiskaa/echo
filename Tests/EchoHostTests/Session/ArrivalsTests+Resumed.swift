@@ -23,22 +23,12 @@ extension ArrivalsTests {
     hands.takesDrops.withLock { $0 = true }
     async let session: Void? = try? HostSession.run(
       host,
-      capturing: FakeScreen().capturing,
       posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       landing: landing.landing,
       drops: drops,
       after: after
     )
-    try await viewer.control.send(.clockProbe(ClockProbe(id: 1, sent: 42)))
-    while true {
-      if case .clockReply = try await viewer.control.receive() {
-        break
-      }
-    }
+    try await ready(viewer)
     let value = try await body(viewer, close)
     close()
     _ = await session

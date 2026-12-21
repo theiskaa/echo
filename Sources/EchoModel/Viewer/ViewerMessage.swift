@@ -27,6 +27,8 @@ public struct ViewerMessage: Equatable, Sendable {
   public var waiting: String?
   /// What Esc sends, or nil when Esc does nothing.
   public var escape: ViewerEvent?
+  /// Where the other Mac's password is typed, while it is locked and lets this device unlock it; nil for none.
+  public var unlock: UnlockEntry?
 
   /// Creates the message.
   public init(
@@ -42,7 +44,8 @@ public struct ViewerMessage: Equatable, Sendable {
     help: String? = nil,
     helpPath: String? = nil,
     waiting: String? = nil,
-    escape: ViewerEvent? = nil
+    escape: ViewerEvent? = nil,
+    unlock: UnlockEntry? = nil
   ) {
     self.isBusy = isBusy
     self.device = device
@@ -57,5 +60,6 @@ public struct ViewerMessage: Equatable, Sendable {
     self.helpPath = helpPath
     self.waiting = waiting
     self.escape = escape
+    self.unlock = unlock
   }
 }

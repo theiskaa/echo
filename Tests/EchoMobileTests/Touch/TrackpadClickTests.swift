@@ -14,8 +14,7 @@ struct TrackpadClickTests {
 
   @Test("a tap then a finger moving soon after clicks once and only moves the pointer, never dragging what it clicked")
   func tapThenMoveOnlyMoves() throws {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     tap(input, landing: .zero, lifting: .milliseconds(80))
     let lands = Duration.milliseconds(200)
     slide(input, landing: lands, steps: 6, by: CGPoint(x: 12, y: 0), every: .milliseconds(16))
@@ -29,8 +28,7 @@ struct TrackpadClickTests {
 
   @Test("two taps then a finger moving still leave no button down, the second tap a double click")
   func doubleTapThenMoveOnlyMoves() throws {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     tap(input, landing: .zero, lifting: .milliseconds(80))
     tap(input, landing: .milliseconds(160), lifting: .milliseconds(240))
     slide(input, landing: .milliseconds(320), steps: 1, by: CGPoint(x: 40, y: 0), every: .milliseconds(100))
@@ -43,8 +41,7 @@ struct TrackpadClickTests {
 
   @Test("a six-point nudge at 500 points a second moves the pointer and never taps")
   func nudgeMoves() {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     slide(input, landing: .zero, steps: 3, by: CGPoint(x: 2, y: 0), every: .milliseconds(4))
     let clicks = sent.all.filter { if case .click = $0 { true } else { false } }
     let moves = sent.all.filter { if case .pointer = $0 { true } else { false } }
@@ -54,8 +51,7 @@ struct TrackpadClickTests {
 
   @Test("a second finger landing before the stroke is decided takes the preview back, and nothing goes")
   func lateSecondFingerWithdraws() {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     let before = input.pointerPoint(in: picture)
     land(input, at: .zero)
     let shown = input.padMoved([sample(CGPoint(x: 3, y: 0), at: .milliseconds(8))], in: travel)
@@ -68,8 +64,7 @@ struct TrackpadClickTests {
 
   @Test("a second tap after a move to another target is a fresh single click, however near and soon")
   func reaimClicksOnce() {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     tap(input, landing: .zero, lifting: .milliseconds(60))
     slide(input, landing: .milliseconds(100), steps: 2, by: CGPoint(x: 4, y: 0), every: .milliseconds(30))
     tap(input, landing: .milliseconds(220), lifting: .milliseconds(280))
@@ -80,13 +75,11 @@ struct TrackpadClickTests {
   @Test("a held button and a free pointer travel the same for the same samples, slow or fast", arguments: [4, 12])
   func heldTravelsAsFree(stride: CGFloat) {
     let step = CGPoint(x: stride, y: 0)
-    let (free, _) = StageInput.controlling()
-    free.touchMode = .trackpad
+    let (free, _) = StageInput.controlling(trackpad: true)
     let freeFrom = free.pointerPoint(in: picture)
     slide(free, landing: .zero, steps: 8, by: step, every: .milliseconds(8))
     let freeTravel = free.pointerPoint(in: picture).x - freeFrom.x
-    let (held, sent) = StageInput.controlling()
-    held.touchMode = .trackpad
+    let (held, sent) = StageInput.controlling(trackpad: true)
     land(held, at: .zero)
     let pressed = OneFinger.holdTime
     _ = held.padWoke(at: pressed, in: travel)
@@ -105,8 +98,7 @@ struct TrackpadClickTests {
   @Test("the same stroke sampled at 60 and at 120 Hz travels the same, within 2 percent")
   func sampleRateTravelsTheSame() {
     func travelled(every gap: Duration, steps: Int) -> CGFloat {
-      let (input, _) = StageInput.controlling()
-      input.touchMode = .trackpad
+      let (input, _) = StageInput.controlling(trackpad: true)
       let from = input.pointerPoint(in: picture)
       let seconds = CGFloat(gap / .seconds(1))
       slide(input, landing: .zero, steps: steps, by: CGPoint(x: 500 * seconds, y: 0), every: gap)

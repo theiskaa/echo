@@ -5,6 +5,8 @@ struct LockNotice: Sendable, Equatable {
   let locked: Bool
   /// Its place among the notices told, from 1; 0 before any.
   let number: UInt64
+  /// Whether it is this account's own lock screen in front, which its password unlocks, rather than another account.
+  var atLockScreen = false
 
   /// Nothing told yet.
   static let none = LockNotice(locked: false, number: 0)

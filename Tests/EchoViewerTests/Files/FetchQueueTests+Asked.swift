@@ -16,10 +16,7 @@ extension FetchQueueTests {
     queue.letGo(at: .zero, since: 3, asked: true)
     let big = try Self.files(1, bytes: BringRule.most + 1)
     #expect(queue.offer(big, from: session, writes: true, at: .seconds(1)).choice == .bring)
-    guard case .fetch(let wanted) = queue.next() else {
-      Issue.record("nothing to fetch")
-      return
-    }
+    let wanted = try Self.nextFetch(&queue, "nothing to fetch")
     #expect(wanted.asked && wanted.since == 3 && wanted.id == 1)
   }
 

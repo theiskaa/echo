@@ -1,3 +1,4 @@
+import EchoTestClock
 import Synchronization
 
 /// A clock on which a sleep takes no time: it returns at once, with the clock moved on to the sleep's end unless it was
@@ -7,21 +8,7 @@ import Synchronization
 /// A class, as everything holding the clock reads one time, and not an actor, as a clock's `now` is read without a
 /// wait.
 final class SkippingClock: Clock, Sendable {
-  struct Instant: InstantProtocol {
-    let offset: Duration
-
-    func advanced(by duration: Duration) -> Instant {
-      Instant(offset: offset + duration)
-    }
-
-    func duration(to other: Instant) -> Duration {
-      other.offset - offset
-    }
-
-    static func < (left: Instant, right: Instant) -> Bool {
-      left.offset < right.offset
-    }
-  }
+  typealias Instant = ManualClock.Instant
 
   private let offset = Mutex(Duration.zero)
 

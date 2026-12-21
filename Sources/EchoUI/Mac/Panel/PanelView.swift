@@ -206,90 +206,79 @@ public struct PanelView: View {
 }
 
 #if DEBUG
-  #Preview("Someone is using this Mac") {
-    PanelView(state: PreviewStates.panelInUse, opening: 0) { _ in }
+  @MainActor private func samplePanel(_ state: PanelState) -> some View {
+    PanelView(state: state, opening: 0) { _ in }
       .padding()
   }
 
+  #Preview("Someone is using this Mac") {
+    samplePanel(PreviewStates.panelInUse)
+  }
+
   #Preview("Someone is using this Mac, dark") {
-    PanelView(state: PreviewStates.panelInUse, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelInUse)
       .preferredColorScheme(.dark)
   }
 
   #Preview("A shared Mac, with the row that pairs an iPhone or iPad") {
-    PanelView(state: PreviewStates.panelPairs, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairs)
   }
 
   #Preview("Opening a Mac") {
-    PanelView(state: PreviewStates.panelOpening, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelOpening)
   }
 
   #Preview("No other Macs yet") {
-    PanelView(state: PreviewStates.panelEmpty, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelEmpty)
   }
 
   #Preview("No other Macs yet, dark") {
-    PanelView(state: PreviewStates.panelEmpty, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelEmpty)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Looking for your Macs") {
-    PanelView(state: PreviewStates.panelLooking, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelLooking)
   }
 
   #Preview("Looking for your Macs, dark") {
-    PanelView(state: PreviewStates.panelLooking, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Sharing couldn't start") {
-    PanelView(state: PreviewStates.panelCantListen, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelCantListen)
   }
 
   #Preview("Sharing couldn't start, dark") {
-    PanelView(state: PreviewStates.panelCantListen, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelCantListen)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Pair your Macs again") {
-    PanelView(state: PreviewStates.panelPairAgain, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairAgain)
   }
 
   #Preview("Pair your Macs again, dark") {
-    PanelView(state: PreviewStates.panelPairAgain, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairAgain)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Echo couldn't reopen") {
-    PanelView(state: PreviewStates.panelReopenFailed, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelReopenFailed)
   }
 
   #Preview("Echo couldn't reopen, dark") {
-    PanelView(state: PreviewStates.panelReopenFailed, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelReopenFailed)
       .preferredColorScheme(.dark)
   }
 
   #Preview("A Mac open here") {
-    PanelView(state: PreviewStates.panelVisiting, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelVisiting)
   }
 
   #Preview("A Mac open here, dark") {
-    PanelView(state: PreviewStates.panelVisiting, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelVisiting)
       .preferredColorScheme(.dark)
   }
 #endif

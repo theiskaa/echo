@@ -15,72 +15,40 @@
       problemLine: nil
     )
 
-    static var thisMacNotShared: ThisMacState {
-      var row = thisMacShared
+    static let thisMacNotShared = variant(thisMacShared) { row in
       row.line = "Not shared"
       row.isSharing = false
-      return row
     }
 
     /// Office controlling this Mac.
-    static var thisMacUsed: ThisMacState {
-      var row = thisMacShared
+    static let thisMacUsed = variant(thisMacShared) { row in
       row.person = PanelPerson(
         name: "Office",
         symbol: "laptopcomputer",
         detail: "Controlling · since 20:47",
         stop: "Stop"
       )
-      return row
     }
 
     /// Shared, with Screen Recording off.
-    static var thisMacNeedsRecording: ThisMacState {
-      var row = thisMacShared
+    static let thisMacNeedsRecording = variant(thisMacShared) { row in
       row.line = "Needs Screen Recording"
       row.needsFix = true
-      return row
     }
 
     /// Shared, with Accessibility off, and a Mac watching it.
-    static var thisMacCantControl: ThisMacState {
-      var row = thisMacShared
+    static let thisMacCantControl = variant(thisMacShared) { row in
       row.line = "Can't be controlled yet"
       row.needsFix = true
       row.person = panelWatchingOnly.person
-      return row
     }
 
-    static var thisMacCantStart: ThisMacState {
-      var row = thisMacNotShared
-      row.callout = panelCantListen.callout
-      return row
-    }
+    static let thisMacCantStart = variant(thisMacNotShared) { $0.callout = panelCantListen.callout }
 
     /// The other Macs, Office chosen, with an offline one.
     static let sidebarMacs = [
-      PanelMac(
-        id: "Office",
-        name: "Office",
-        detail: "Sharing",
-        symbol: "laptopcomputer",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
-      PanelMac(
-        id: "studio",
-        name: "Studio",
-        detail: "Sharing",
-        symbol: "macstudio",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
+      panelMac("Office", "Office", symbol: "laptopcomputer"),
+      studioRow,
       macs[3],
     ]
 
@@ -106,28 +74,20 @@
     )
 
     /// Office renamed in place in its row.
-    static var sidebarRenaming: SidebarState {
-      var state = sidebarHome
+    static let sidebarRenaming = variant(sidebarHome) { state in
       state.editor = editorNamed
       state.editor?.place = .inPlace
       state.editor?.target = .mac("Office")
-      return state
     }
 
     /// This Mac's name and icon being changed in the editor on its row.
-    static var sidebarEditingThisMac: SidebarState {
-      var state = sidebarHome
-      state.editor = editorOwnName
-      return state
-    }
+    static let sidebarEditingThisMac = variant(sidebarHome) { $0.editor = editorOwnName }
 
     /// Studio open here and controlled.
-    static var sidebarVisiting: SidebarState {
-      var state = sidebarHome
+    static let sidebarVisiting = variant(sidebarHome) { state in
       state.selected = .mac("studio")
       state.macs[1].detail = "Controlling"
       state.macs[1].dot = .open
-      return state
     }
 
     /// The Mac's sidebar with Studio open here and controlled.
@@ -136,50 +96,28 @@
       Sidebar(state: sidebarVisiting) { _ in }
     }
 
-    static var sidebarLooking: SidebarState {
-      var state = sidebarHome
+    static let sidebarLooking = variant(sidebarHome) { state in
       state.thisMac = thisMacNotShared
       state.macs = []
       state.selected = nil
       state.isLooking = true
-      return state
     }
 
-    static var sidebarNoMacs: SidebarState {
-      var state = sidebarLooking
+    static let sidebarNoMacs = variant(sidebarLooking) { state in
       state.isLooking = false
       state.selected = .add
-      return state
     }
 
-    static var sidebarInUse: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacUsed
-      return state
-    }
+    static let sidebarInUse = variant(sidebarHome) { $0.thisMac = thisMacUsed }
 
-    static var sidebarNeedsRecording: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacNeedsRecording
-      return state
-    }
+    static let sidebarNeedsRecording = variant(sidebarHome) { $0.thisMac = thisMacNeedsRecording }
 
-    static var sidebarCantControl: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacCantControl
-      return state
-    }
+    static let sidebarCantControl = variant(sidebarHome) { $0.thisMac = thisMacCantControl }
 
-    static var sidebarCantStart: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacCantStart
-      return state
-    }
+    static let sidebarCantStart = variant(sidebarHome) { $0.thisMac = thisMacCantStart }
 
-    static var sidebarNoKey: SidebarState {
-      var state = sidebarNoMacs
+    static let sidebarNoKey = variant(sidebarNoMacs) { state in
       state.thisMac.problemLine = "This Mac's key couldn't be read. Restart it, then open Echo."
-      return state
     }
 
     static let sidebars = [

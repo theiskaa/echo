@@ -43,7 +43,6 @@ struct KeyRowEditorPreview: View {
       }
     }
     .frame(width: PreviewStates.phoneWidth)
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

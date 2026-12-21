@@ -10,18 +10,9 @@ import Testing
 extension ArrivalsTests {
   @Test("files sent to be kept are saved in Downloads, in Echo, and nothing is dropped or pasted")
   func keptSaved() async throws {
-    let hands = FakeHands()
     hands.takesDrops.withLock { $0 = true }
-    let landing = FakeLanding()
     let heard = Recorder<String>()
-    let end = try await drop(
-      ["/d/report.pdf"],
-      from: Self.tree().source,
-      as: .kept,
-      hands: hands,
-      landing: landing,
-      arrived: { name, count in heard.record("\(name) \(count)") }
-    )
+    let end = try await drop(as: .kept, arrived: { name, count in heard.record("\(name) \(count)") })
     #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
     #expect(landing.sentSaved.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
     #expect(hands.drops.withLock { $0.isEmpty } && hands.pasted.withLock { $0.isEmpty })
@@ -31,11 +22,9 @@ extension ArrivalsTests {
 
   @Test("files sent to be kept that can't be saved there are shown in Finder where they wait, and never placed")
   func keptShown() async throws {
-    let hands = FakeHands()
     hands.takesDrops.withLock { $0 = true }
-    let landing = FakeLanding()
     landing.sentStays.withLock { $0 = ["report.pdf"] }
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, as: .kept, hands: hands, landing: landing)
+    let end = try await drop(as: .kept)
     #expect(end == .landed(FileLanding(outcome: .shown, name: "report.pdf")))
     #expect(landing.revealed.withLock { $0 } == [[URL(filePath: "/kept/report.pdf")]])
     #expect(hands.drops.withLock { $0.isEmpty } && hands.pasted.withLock { $0.isEmpty })
@@ -43,9 +32,8 @@ extension ArrivalsTests {
 
   @Test("files sent to be kept that are saved where it can't be told for sure are said saved, and nothing is shown")
   func keptSavedUnplaced() async throws {
-    let landing = FakeLanding()
     landing.sentUnplaced.withLock { $0 = ["report.pdf"] }
-    let end = try await drop(["/d/report.pdf"], from: Self.tree().source, as: .kept, landing: landing)
+    let end = try await drop(as: .kept)
     #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
     #expect(landing.revealed.withLock { $0.isEmpty })
   }

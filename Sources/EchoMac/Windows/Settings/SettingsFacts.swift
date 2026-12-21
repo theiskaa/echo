@@ -45,6 +45,8 @@ struct SettingsFacts {
   var pairCode: PairCodeSession?
   /// The Mac asking to use this one now, if any, which that sheet asks about once it scanned the code.
   var request: PairingRequest?
+  /// The choices that request is answered with, as the prompt and that sheet set them.
+  var choice = PromptChoice()
   /// The time left to answer that request.
   var left = Duration.zero
 }

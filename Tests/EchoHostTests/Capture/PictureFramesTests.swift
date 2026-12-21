@@ -11,20 +11,20 @@ struct PictureFramesTests {
   private let viewport = Viewport(display: 1, width: 64, height: 48)
   private let streams = FakeStreams()
 
+  private func capture(from stream: Int, at time: UInt64) async {
+    streams.now.withLock { $0 = time }
+    await streams.capture(from: stream)
+  }
+
   @Test("a capture that waits while an encode is out is replaced by a newer one, so only the newest goes")
   func newestWins() async throws {
-    let picture = streams.picture()
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport)
+    var frames = attached
     streams.hold(.encode)
-    streams.now.withLock { $0 = 10 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 10)
     let encode = await streams.waiting(.encode)
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
-    streams.now.withLock { $0 = 30 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
+    await capture(from: 1, at: 30)
     streams.letThrough(.encode)
     encode?.open()
     #expect(await streams.next(of: picture, on: &frames)?.capturedAt == 10)
@@ -37,23 +37,18 @@ struct PictureFramesTests {
     "an encode still out as a new stream takes the running one's place goes nowhere, and neither does a capture that waited behind it"
   )
   func staleGoesNowhere() async throws {
-    let picture = streams.picture()
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport)
+    var frames = attached
     streams.hold(.encode)
-    streams.now.withLock { $0 = 10 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 10)
     let encode = await streams.waiting(.encode)
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
     streams.letThrough(.encode)
     let started = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
     encode?.open()
     await streams.answered()
     await streams.drained(2)
-    streams.now.withLock { $0 = 30 }
-    await streams.capture(from: 2)
+    await capture(from: 2, at: 30)
     let frame = await streams.next(of: picture, on: &frames)
     #expect(frame?.capturedAt == 30)
     #expect(frame?.generation == started.generation)
@@ -62,16 +57,12 @@ struct PictureFramesTests {
 
   @Test("a capture that can't be converted is tried again a moment later, and no older picture goes in its place")
   func convertedAgain() async throws {
-    let picture = streams.picture()
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
-    streams.now.withLock { $0 = 10 }
-    await streams.capture(from: 1)
+    let (picture, attached) = try await streams.started(for: viewport)
+    var frames = attached
+    await capture(from: 1, at: 10)
     #expect(await streams.next(of: picture, on: &frames)?.capturedAt == 10)
     streams.converts.withLock { $0 = false }
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
     let retry = await streams.sleeping(.nanoseconds(Int64(FrameLine.retryAfter)))
     #expect(streams.encodes == 1)
     streams.converts.withLock { $0 = true }
@@ -82,15 +73,12 @@ struct PictureFramesTests {
 
   @Test("a picture the encoder dropped goes again, and after three drops in a row a new encoder gives a key frame")
   func encoderMadeAgain() async throws {
-    let picture = streams.picture()
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: viewport)
+    let (picture, attached) = try await streams.started(for: viewport)
+    var frames = attached
     await streams.capture(from: 1)
     #expect(await streams.next(of: picture, on: &frames)?.isKey == true)
     streams.failedEncodes.withLock { $0 = FrameLine.failuresBeforeRemake }
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
     let frame = await streams.next(of: picture, on: &frames)
     #expect(frame?.isKey == true)
     #expect(frame?.capturedAt == 20)
@@ -126,13 +114,10 @@ struct PictureFramesTests {
     streams.failedEncodes.withLock { $0 = FrameLine.failuresBeforeRemake }
     await streams.capture(from: 2)
     #expect(await notices.next() == .pictureFailed)
-    await eventually { streams.asked.count { if case .stopped = $0 { true } else { false } } == 2 }
-    let stops = streams.asked.compactMap { event in
-      if case .stopped(let stream) = event { stream } else { nil }
-    }
-    #expect(stops == [1, 2])
+    await eventually { streams.stops.count == 2 }
+    #expect(streams.stops == [1, 2])
     await picture.finish()
-    #expect(streams.asked.count { if case .stopped = $0 { true } else { false } } == 2)
+    #expect(streams.stops.count == 2)
   }
 
   @Test("new encoders that encode nothing are made only so often before the picture stops and the viewer is told")
@@ -155,13 +140,10 @@ struct PictureFramesTests {
     let ends = picture.attach()
     var frames = ends.frames.makeAsyncIterator()
     _ = try await picture.start(for: viewport)
-    streams.now.withLock { $0 = 10 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 10)
     await streams.drained(1)
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
-    streams.now.withLock { $0 = 30 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
+    await capture(from: 1, at: 30)
     await streams.drained(1)
     #expect(streams.encodes == 1)
     #expect(ends.frames.count == 1)
@@ -177,11 +159,9 @@ struct PictureFramesTests {
     let ends = picture.attach()
     var frames = ends.frames.makeAsyncIterator()
     let started = try await picture.start(for: viewport)
-    streams.now.withLock { $0 = 10 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 10)
     #expect(await streams.next(of: picture, on: &frames)?.isKey == true)
-    streams.now.withLock { $0 = 20 }
-    await streams.capture(from: 1)
+    await capture(from: 1, at: 20)
     await streams.drained(1)
     #expect(ends.frames.count == 1)
     picture.hear(.keyFrame(started.generation))

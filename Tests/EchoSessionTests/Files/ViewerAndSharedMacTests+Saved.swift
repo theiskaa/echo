@@ -21,12 +21,7 @@ extension ViewerAndSharedMacTests {
     let saved = root.appending(path: "Documents/Studio", directoryHint: .isDirectory)
     let arriving = root.appending(path: "Arriving", directoryHint: .isDirectory)
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
-    let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let capturing = Capturing.still(
-      frames: frames,
-      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } }
-    )
+    let frames = Frames()
     let copiedThere = FileTree([
       "/d": .folder,
       "/d/report.pdf": .file(Data("%PDF".utf8), runs: false),
@@ -44,46 +39,18 @@ extension ViewerAndSharedMacTests {
       return .placed
     }
     let fetches = Fetches(bringing: bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    let session = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      offered: { fetches.offer($0, from: $1, writes: true) },
-      fetches: fetches,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    let session = ViewerSession.sample(seal: seal, fetches: fetches)
     let posting = Posting.still(copying: { copies.withLock { $0.popLast() } })
     async let shared: Void? = try? HostSession.run(
       host,
-      capturing: capturing,
+      capturing: frames.capturing,
       posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       files: copiedThere.source,
       paceWait: { _ in }
     )
     async let watching: Void? = try? session.run(viewer, name: "work")
-    frames.put(
-      EncodedFrame(
-        id: 1,
-        generation: 1,
-        qp: 30,
-        isKey: true,
-        isSharpening: false,
-        parameterSets: [],
-        units: Data([0, 0, 0, 1, 2]),
-        capturedAt: 1,
-        encodedAt: 2
-      )
-    )
-    await eventually { acknowledged.withLock { $0 } >= 1 }
+    frames.send(1)
+    await eventually { frames.acknowledged() >= 1 }
     fetches.letGo(since: 0, asked: true)
     session.send(.letGo(LetGo()))
     await reports.until {

@@ -46,7 +46,7 @@ public struct SettingsView: View {
 }
 
 #if DEBUG
-  #Preview("Every section") {
+  @MainActor private func settingsSections() -> some View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.settingsSections, id: \.name) { sample in
@@ -58,17 +58,13 @@ public struct SettingsView: View {
     .frame(height: SettingsLayout.size.height)
   }
 
+  #Preview("Every section") {
+    settingsSections()
+  }
+
   #Preview("Every section, dark") {
-    ScrollView {
-      VStack(spacing: Spacing.l) {
-        ForEach(PreviewStates.settingsSections, id: \.name) { sample in
-          SettingsView(state: sample.state) { _ in }
-            .frame(width: SettingsLayout.size.width, height: SettingsLayout.size.height)
-        }
-      }
-    }
-    .frame(height: SettingsLayout.size.height)
-    .preferredColorScheme(.dark)
+    settingsSections()
+      .preferredColorScheme(.dark)
   }
 
   #Preview("The sidebar folded away") {

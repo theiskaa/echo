@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestSupport
 import EchoWire
 import Testing
 
@@ -7,14 +8,7 @@ import Testing
 @MainActor
 struct WindowShapeTests {
   private let shape = WindowShape(ratio: 0.5, chrome: CGSize(width: 36, height: 64))
-  private let display = DisplayInfo(
-    id: 1,
-    name: "D",
-    pixelWidth: 2000,
-    pixelHeight: 1000,
-    pointWidth: 1000,
-    pointHeight: 500
-  )
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 1000, height: 500)
   // The window's own room round the picture: 36 across, 80 down.
   private var points: WindowShape {
     WindowShape(display: display) ?? shape

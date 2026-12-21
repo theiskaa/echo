@@ -140,36 +140,15 @@
         SampleDevice.current.trackpad
         ? PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.touchMode)
         : PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
-      let pointing = sends ? other : nil
-      guard !SampleDevice.current.menuBar else {
-        return WindowItemsState(
-          keys: keys,
-          customize: customizeKeys,
-          pointing: pointing,
-          palette: "Actions",
-          back: "Back"
-        )
-      }
-      let studio = MacItemsState(
-        name: "Studio",
-        symbol: MacIcon.macStudio.symbol,
-        switchApps: "Switch Apps",
-        spotlight: "Spotlight",
-        commands: [
-          .init(command: .find, title: "Find"), .init(command: .closeWindow, title: "Close Tab or Window"),
-          .init(command: .hideApp, title: "Hide App"), .init(command: .quitApp, title: "Quit App"),
-        ],
-        sends: sends,
-        reason: sends ? nil : "Take control to use these"
-      )
+      let ownMenu = !SampleDevice.current.menuBar
       return WindowItemsState(
         keys: keys,
         customize: customizeKeys,
-        keyboard: keyboard,
-        keyboardUp: keyboardUp,
-        pointing: pointing,
-        mac: studio,
-        ownMenu: true,
+        keyboard: ownMenu ? keyboard : nil,
+        keyboardUp: ownMenu && keyboardUp,
+        pointing: sends ? other : nil,
+        mac: ownMenu ? macItems(sends: sends) : nil,
+        ownMenu: ownMenu,
         palette: "Actions",
         back: "Back"
       )
@@ -183,7 +162,6 @@
     /// Studio's picture as control begins, under the control note.
     static var mobileControlling: MobileMainState {
       var chrome = mobileControlled
-      chrome.status = "Controlling"
       chrome.sound = SoundButtonState(look: .playing, label: "Mute Studio", value: "Playing")
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
     }
@@ -191,9 +169,7 @@
     /// Studio's picture controlled in Trackpad mode while the drag lock holds a drag with no finger on the pad, which
     /// says so at its top.
     static var mobileTrackpadLocked: MobileMainState {
-      var chrome = mobileControlled
-      chrome.status = "Controlling"
-      var picture = MobilePictureState(shape: displayShape, chrome: chrome)
+      var picture = MobilePictureState(shape: displayShape, chrome: mobileControlled)
       picture.trackpadRoom = true
       picture.padNote = "Dragging · Tap to drop"
       return mobileShowing(picture)
@@ -202,9 +178,7 @@
     /// Studio's picture the first time it is controlled in Trackpad mode: a step of the trackpad's lesson on the pad,
     /// or over the picture where no pad has room for it.
     static func mobileTrackpadLesson(_ step: Int) -> MobileMainState {
-      var chrome = mobileControlled
-      chrome.status = "Controlling"
-      var picture = MobilePictureState(shape: displayShape, chrome: chrome)
+      var picture = MobilePictureState(shape: displayShape, chrome: mobileControlled)
       picture.lesson = trackpadLessons[step]
       var state = mobileShowing(picture)
       state.picture?.trackpadRoom = true
@@ -213,17 +187,13 @@
 
     /// Studio's picture while controlling, after ⌘Tab went to this device.
     static var mobileSwitchLine: MobileMainState {
-      var chrome = mobileControlled
-      chrome.status = "Controlling"
-      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, hint: mobileSwitchHint))
+      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, hint: mobileSwitchHint))
     }
 
     /// Studio's picture while controlling, above the keys row at the foot of its room, as Show Keys asked, the card
     /// risen `lift` points, as it rises clear of a keyboard.
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
-      var chrome = mobileControlled
-      chrome.status = "Controlling"
-      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, lift: lift))
       state.keys = row
       state.windowItems?.keys = hideKeys
       return state
@@ -261,11 +231,7 @@
 
     /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
     static var mobileKeysPaused: MobileMainState {
-      var chrome = stillReconnecting
-      chrome.controlReturns = true
-      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
-      state.keys = keyRowPaused
-      return state
+      variant(mobileShowing(mobilePaused)) { $0.keys = keyRowPaused }
     }
 
     /// Studio's picture at 100%, where it has its whole room and scrolls in it.

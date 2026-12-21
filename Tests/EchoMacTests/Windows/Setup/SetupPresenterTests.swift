@@ -7,16 +7,7 @@ import Testing
 
 @MainActor
 struct SetupPresenterTests {
-  private let preferences = PreferenceValues(
-    newMacsControl: true,
-    showStats: false,
-    saveEnergy: true,
-    systemShortcuts: true,
-    zoomsToType: false,
-    checksForUpdates: true,
-    controlShortcut: .standard,
-    asked: []
-  )
+  private let preferences = PreferenceValues.standard
 
   private let macOS = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
 
@@ -103,6 +94,23 @@ struct SetupPresenterTests {
       FoundMac(name: "studio", address: "studio", online: false),
     ]
     #expect(state(tailnet: tailnet).tailscale.detail == SetupWords.found(["work"]))
+  }
+
+  @Test("Setup's choice for new devices is the one the prompt starts with")
+  func newDevices() {
+    var watching = preferences
+    watching.newMacsControl = false
+    let facts = SetupFacts(
+      sharing: true,
+      onTailnet: [],
+      onNetwork: [],
+      tailscaleInstalled: true,
+      preferences: watching,
+      permissions: [:],
+      macOS: macOS
+    )
+    #expect(state().newMacs.control)
+    #expect(!SetupPresenter.state(facts).newMacs.control)
   }
 
   @Test("sharing that couldn't start is a warning row with Try Again, and the switch keeps what sharing means")

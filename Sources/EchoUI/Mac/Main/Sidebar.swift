@@ -71,7 +71,7 @@ struct Sidebar: View {
 }
 
 #if DEBUG
-  #Preview("Every state") {
+  @MainActor private func sidebars() -> some View {
     ScrollView(.horizontal) {
       HStack(alignment: .top, spacing: 0) {
         ForEach(PreviewStates.sidebars, id: \.name) { sample in
@@ -83,16 +83,12 @@ struct Sidebar: View {
     }
   }
 
+  #Preview("Every state") {
+    sidebars()
+  }
+
   #Preview("Every state, dark") {
-    ScrollView(.horizontal) {
-      HStack(alignment: .top, spacing: 0) {
-        ForEach(PreviewStates.sidebars, id: \.name) { sample in
-          Sidebar(state: sample.state) { _ in }
-            .frame(height: PreviewStates.mainSize.height)
-            .background(Colors.groundRecessed)
-        }
-      }
-    }
-    .preferredColorScheme(.dark)
+    sidebars()
+      .preferredColorScheme(.dark)
   }
 #endif

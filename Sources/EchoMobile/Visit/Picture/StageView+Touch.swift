@@ -41,8 +41,7 @@
       watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
       watch.paired = { [weak self] middle, spread, time in
-        let scrolls = GestureOrder.twoFingersScroll(self?.pane?.input.touchMode ?? .touch)
-        self?.fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+        self?.fingersPaired(middle: middle, spread: spread, at: time)
       }
       watch.lifted = { [weak self, weak watch] time in
         self?.fingers.gestures.lifted(at: time)
@@ -54,6 +53,18 @@
       watch.placed = { [weak self] in self?.light($0) }
       gestures.watch(watch, on: self)
       fingerWatch = watch
+    }
+
+    // Two fingers alone are down: their samples decide whether they scroll or pinch, which a debug build measures.
+    private func fingersPaired(middle: CGPoint, spread: CGFloat, at time: Duration) {
+      let input = pane?.input
+      let scrolls = GestureOrder.twoFingersScroll(input?.touchMode ?? .touch)
+      let undecided = fingers.gestures.twoPinch == nil
+      fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+      input?.measure { $0.paired(apart: spread) }
+      if undecided, let pinches = fingers.gestures.twoPinch {
+        input?.decided(pinches ? .pinch : .scroll, at: time)
+      }
     }
 
     /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
@@ -347,7 +358,7 @@
       let controlling = pane?.input.controlling == true
       let givesBack = fingers.gestures.givesBackPinch(controlling: controlling)
       let ends = [.ended, .cancelled, .failed].contains(pinch.state)
-      if fingers.gestures.pinches(controlling: controlling) || ends && !givesBack {
+      if fingers.gestures.pinchFollows(controlling: controlling, ends: ends) {
         zoom(pinch, about: pinch.location(in: self), since: fingers.gestures.pinchSince)
       } else if givesBack {
         giveBackZoom()

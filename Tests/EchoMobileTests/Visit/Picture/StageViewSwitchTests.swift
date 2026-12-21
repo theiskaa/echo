@@ -15,22 +15,8 @@
     // An upright phone's picture room.
     private let room = CGSize(width: 402, height: 700)
     // The sample's display, and another of its size.
-    private let studio = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
-    )
-    private let twin = DisplayInfo(
-      id: 2,
-      name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
-    )
+    private let studio = DisplayInfo.retina15
+    private let twin = DisplayInfo.screen(2, width: 1440, height: 900)
 
     @Test("a switch to a display of the same size at the same zoom opens at the middle kept for the display")
     func switchOpensAtKeptMiddle() throws {
@@ -76,18 +62,15 @@
       try UIWindow.test { window in
         let pane = StageSample.pane(pointing: .touch, shape: nil, device: .iPhone, clock: ManualClock())
         pane.room(PictureRoom(whole: room))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        pane.show(display: studio)
-        stage.update()
-        stage.layoutIfNeeded()
-        pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.25, y: 0.3))
-        stage.update()
-        stage.layoutIfNeeded()
-        try body(stage, pane)
+        try window.withStage(pane, size: room) { stage in
+          pane.show(display: studio)
+          stage.update()
+          stage.layoutIfNeeded()
+          pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.25, y: 0.3))
+          stage.update()
+          stage.layoutIfNeeded()
+          try body(stage, pane)
+        }
       }
     }
   }

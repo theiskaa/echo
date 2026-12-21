@@ -30,24 +30,10 @@
       var name: String
       var whole: CGSize
       var rail: StageStand.Side?
-      var display = DisplayInfo(
-        id: 1,
-        name: "",
-        pixelWidth: 2880,
-        pixelHeight: 1800,
-        pointWidth: 1440,
-        pointHeight: 900
-      )
+      var display = DisplayInfo.retina15
     }
 
-    private static let wide = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3840,
-      pixelHeight: 2160,
-      pointWidth: 1920,
-      pointHeight: 1080
-    )
+    private static let wide = DisplayInfo.screen(1, width: 1920, height: 1080)
     private static let rooms = [
       Room(name: "iPhone upright", whole: CGSize(width: 402, height: 874)),
       Room(name: "iPhone sideways", whole: CGSize(width: 760, height: 390), rail: .leading),
@@ -64,6 +50,20 @@
     private let places = Picture(middle: .place, corner: .place, lit: false)
     private let isPad = Picture(middle: .pointer(Click.primary), corner: .pointer(Click.secondary), lit: true)
 
+    private var wanted: [String: Picture] {
+      [
+        "iPhone upright": moves,
+        "iPhone sideways": isPad,
+        "iPad upright": places,
+        "iPad sideways": isPad,
+        "13-inch iPad sideways, a 16:9 Mac": moves,
+        "folded Duo upright": moves,
+        "folded Duo sideways": isPad,
+        "open Duo upright": places,
+        "open Duo sideways": isPad,
+      ]
+    }
+
     @Test("in Touch mode a finger on the picture slides and taps where it lands in every room, the pad its own")
     func touch() throws {
       let scrolls = Picture(middle: .scroll, corner: .scroll, lit: false)
@@ -76,17 +76,6 @@
 
     @Test("in Trackpad mode a finger on the picture places, moves the pointer or is on the pad, as its room says")
     func trackpad() throws {
-      let wanted: [String: Picture] = [
-        "iPhone upright": moves,
-        "iPhone sideways": isPad,
-        "iPad upright": places,
-        "iPad sideways": isPad,
-        "13-inch iPad sideways, a 16:9 Mac": moves,
-        "folded Duo upright": moves,
-        "folded Duo sideways": isPad,
-        "open Duo upright": places,
-        "open Duo sideways": isPad,
-      ]
       for room in Self.rooms {
         let picture = try picture(in: room, .trackpad)
         #expect(picture == wanted[room.name], "\(room.name)")
@@ -95,17 +84,6 @@
 
     @Test("with Automatically a finger on the picture slides in Touch or points in Trackpad as its room says")
     func automatically() throws {
-      let wanted: [String: Picture] = [
-        "iPhone upright": moves,
-        "iPhone sideways": isPad,
-        "iPad upright": places,
-        "iPad sideways": isPad,
-        "13-inch iPad sideways, a 16:9 Mac": moves,
-        "folded Duo upright": moves,
-        "folded Duo sideways": isPad,
-        "open Duo upright": places,
-        "open Duo sideways": isPad,
-      ]
       for room in Self.rooms {
         let picture = try picture(in: room, nil)
         #expect(picture == wanted[room.name], "\(room.name)")
@@ -153,16 +131,13 @@
         let trackpad = pane.input.touchMode == .trackpad
         pane.room(PictureRoom(whole: room.whole, rail: room.rail, deck: trackpad))
         pane.draw(.studio(.controlling))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room.whole)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
-        stage.stand(at: pane.stands(at: .fit)?.frame)
-        try #require(mode == nil || pane.input.touchMode == mode)
-        try body(stage)
+        try window.withStage(pane, size: room.whole) { stage in
+          stage.update()
+          stage.layoutIfNeeded()
+          stage.stand(at: pane.stands(at: .fit)?.frame)
+          try #require(mode == nil || pane.input.touchMode == mode)
+          try body(stage)
+        }
       }
     }
   }

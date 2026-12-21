@@ -10,15 +10,18 @@ final class SetupController: NSObject, NSWindowDelegate {
   private let hosting: FittingHostingView<SetupView>
   private let handler: SettingsHandler
   private let finished: () -> Void
+  private let pairCode: () -> Void
   private var following: Following?
 
   /// Creates Setup, unseen.
   ///
   /// - Parameters:
   ///   - handler: What Setup's rows do.
+  ///   - pairCode: Shows the code an iPhone or iPad scans to pair, over Settings.
   ///   - finished: Runs once the person closes Setup with Done.
-  init(handler: SettingsHandler, finished: @escaping () -> Void) {
+  init(handler: SettingsHandler, pairCode: @escaping () -> Void, finished: @escaping () -> Void) {
     self.handler = handler
+    self.pairCode = pairCode
     self.finished = finished
     hosting = FittingHostingView(
       rootView: SetupView(state: Self.state(handler), most: Self.room(on: NSScreen.main), send: { _ in }) { _ in }
@@ -69,7 +72,7 @@ final class SetupController: NSObject, NSWindowDelegate {
     hosting.rootView = SetupView(
       state: state,
       most: Self.room(on: window.screen ?? NSScreen.main),
-      send: { [handler] in handler.handle($0, from: .setup) },
+      send: { [weak self] in self?.handle($0) },
       choose: { [weak self] in self?.choose($0) }
     )
   }
@@ -110,6 +113,15 @@ final class SetupController: NSObject, NSWindowDelegate {
     handler.permissions.end()
     following?.stop()
     following = nil
+  }
+
+  // Show Code opens the sheet that pairs an iPhone or iPad, which Settings holds; the rest are Settings' rows.
+  private func handle(_ event: SettingsEvent) {
+    guard event != .showPairCode else {
+      pairCode()
+      return
+    }
+    handler.handle(event, from: .setup)
   }
 
   private func choose(_ choice: SetupChoice) {

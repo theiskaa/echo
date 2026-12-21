@@ -46,6 +46,7 @@ package enum ViewerWords {
   static let waitingState = String(localized: "Waiting for approval", comment: "Viewer state")
   static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
+  static let lidClosedState = String(localized: "Lid closed", comment: "Viewer state: the other Mac's lid is closed")
   static let watchingOnlyState = String(localized: "Watching only", comment: "Viewer state")
   static let noPictureState = String(localized: "No picture", comment: "Viewer state")
   static let stoppedState = String(localized: "Ended", comment: "Viewer state: the other Mac ended the visit")
@@ -350,7 +351,10 @@ package enum ViewerWords {
   static func waitingFor(_ name: String) -> String {
     String(
       localized: "Waiting for \(name)…",
-      comment: "Viewer: the wait while Screen Recording is off there, and the chip while the other Mac doesn't answer"
+      comment: """
+        Viewer: the wait while Screen Recording is off there or its lid is closed, and the chip while the other Mac \
+        doesn't answer
+        """
     )
   }
 
@@ -481,14 +485,105 @@ package enum ViewerWords {
     String(localized: "\(name) is locked", comment: "Viewer: the other Mac is locked")
   }
 
-  static func lockedBody(_ name: String) -> String {
+  static func notAllowedToUnlock(_ name: String, here: Here) -> String {
     String(
       localized: """
-        Echo can't unlock \(name) from here. Once someone unlocks it at \(name), the picture comes back by itself.
+        \(name) doesn't allow \(here.named) to unlock it. Unlock it at \(name), and the picture comes back by itself.
         """,
-      comment: "Viewer: under the other Mac is locked"
+      comment: "Viewer: under the other Mac is locked, where it hasn't turned on Unlock for this device"
     )
   }
+
+  static func watchOnlyLocked(_ name: String, here: Here) -> String {
+    String(
+      localized: """
+        \(name) lets \(here.named) only watch, so it can't unlock it. Unlock it at \(name), and the picture comes \
+        back by itself.
+        """,
+      comment: "Viewer: under the other Mac is locked, where this device may only watch it, which can't unlock"
+    )
+  }
+
+  static func unlockNeedsAccessibility(_ name: String, here: Here) -> String {
+    String(
+      localized: """
+        \(here.namedFirst) can unlock \(name) only once Accessibility is on for Echo there. Unlock it at \
+        \(name), and the picture comes back by itself.
+        """,
+      comment: "Viewer: under the other Mac is locked, where Echo there lacks Accessibility, which typing needs"
+    )
+  }
+
+  static func unlockItThere(_ name: String) -> String {
+    String(
+      localized: "Unlock it at \(name), and the picture comes back by itself.",
+      comment: "Viewer: under the other Mac is locked, while reconnecting, before it says if this device may unlock"
+    )
+  }
+
+  static func allowOn(_ name: String, here: Here) -> String {
+    String(
+      localized: "To allow \(here.named), on \(name):",
+      comment: "Viewer: help line's lead, before the path to the other Mac's switch that lets this device unlock it"
+    )
+  }
+
+  static func lidClosed(_ name: String) -> String {
+    String(localized: "\(name)'s lid is closed", comment: "Viewer: the other Mac's lid is closed, so it sleeps")
+  }
+
+  static func lidClosedBody(_ name: String) -> String {
+    String(
+      localized: """
+        Open it to see \(name) again. A Mac with its lid closed goes to sleep unless a display and power are \
+        plugged in.
+        """,
+      comment: "Viewer: under the other Mac's lid is closed"
+    )
+  }
+
+  static func typePassword(_ name: String) -> String {
+    String(
+      localized: "Type \(name)'s password to unlock it.",
+      comment: "Viewer: under the other Mac is locked, where this device may unlock it"
+    )
+  }
+
+  static let password = String(
+    localized: "Password",
+    comment: "Viewer: the empty box where the other Mac's password is typed"
+  )
+
+  static func sentOnce(_ name: String) -> String {
+    String(
+      localized: "Echo types it on \(name) once and never saves it.",
+      comment: "Viewer: under the box for the other Mac's password, that the password isn't kept"
+    )
+  }
+
+  static let unlock = String(localized: "Unlock", comment: "Viewer: sends the password typed to the locked Mac")
+  static func unlocking(_ name: String) -> String {
+    String(
+      localized: "Unlocking \(name)…",
+      comment: "Viewer: in the emptied password field, while the password went and the other Mac checks it"
+    )
+  }
+
+  static func unlockPath(_ thisDevice: String) -> String {
+    String(
+      localized: "Echo Settings › Macs › \(thisDevice) › Unlock",
+      comment: "Viewer: help line's path to the switch on the other Mac that lets this device unlock it"
+    )
+  }
+  static let stillLocked = String(
+    localized: "Still locked. Check the password and try again.",
+    comment: "Viewer: the password typed didn't unlock the other Mac"
+  )
+
+  static let cantType = String(
+    localized: "Echo can't type that password. It's too long, or has a character Echo can't type.",
+    comment: "Viewer: the password typed can't be sent to the other Mac's lock screen"
+  )
 
   static func waitingToUnlock(_ name: String) -> String {
     String(localized: "Waiting for \(name) to unlock…", comment: "Viewer: the wait while the other Mac is locked")

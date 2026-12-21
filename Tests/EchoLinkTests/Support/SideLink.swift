@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 
@@ -91,7 +92,7 @@ struct SideLink {
 
   /// Runs `seconds`, sending side bytes throughout when `sending`, and measures from `from` seconds on.
   func run(sending: Bool, seconds: UInt64 = 30, from: UInt64 = 0) -> Run {
-    var random = SplitMix(state: seed)
+    var random = SeededRandom(seed: seed)
     var pace = SidePace()
     var holdUntil: UInt64 = 0
     var least = self.least
@@ -191,7 +192,7 @@ struct SideLink {
   }
 
   // A crossing's own jitter: a sum of `stages` exponentials, or none for a lucky one.
-  private func wait(_ random: inout SplitMix) -> UInt64 {
+  private func wait(_ random: inout SeededRandom) -> UInt64 {
     var wait = 0.0
     for _ in 0..<stages {
       wait -= log(1 - random.unit()) * jitter / Double(stages)
@@ -201,22 +202,10 @@ struct SideLink {
     }
     return UInt64(wait * Double(Self.millisecond))
   }
+}
 
-  /// A seeded generator, so a modelled link is the same on every run.
-  private struct SplitMix {
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-      state &+= 0x9E37_79B9_7F4A_7C15
-      var mixed = state
-      mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-      mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-      return mixed ^ (mixed >> 31)
-    }
-
-    // Uniform in [0, 1).
-    mutating func unit() -> Double {
-      Double(next() >> 11) / Double(1 << 53)
-    }
+extension SeededRandom {
+  fileprivate mutating func unit() -> Double {
+    Double(next() >> 11) / Double(1 << 53)
   }
 }

@@ -13,14 +13,7 @@
   @MainActor
   struct StageViewScrollTests {
     private let room = CGSize(width: 1000, height: 700)
-    private let studio = DisplayInfo(
-      id: 2,
-      name: "",
-      pixelWidth: 1920,
-      pixelHeight: 1200,
-      pointWidth: 1920,
-      pointHeight: 1200
-    )
+    private let studio = DisplayInfo.screen(2, width: 1920, height: 1200, scale: 1)
 
     @Test("a trackpad's scroll through the stage keeps UIKit's speed to its lift, so the lift coasts")
     func liftKeepsSpeed() throws {
@@ -108,22 +101,7 @@
 
     // Runs `body` with Studio controlled on a stage in a window of the test's own, with what it sends kept.
     private func controlled(_ body: (StageView, Recorder<InputMessage>) throws -> Void) throws {
-      try UIWindow.test { window in
-        let sent = Recorder<InputMessage>()
-        let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
-        pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
-        pane.input.keyChanged(true, for: pane)
-        pane.input.activeChanged(true)
-        pane.room(PictureRoom(whole: room))
-        pane.show(display: studio)
-        pane.draw(.studio(.controlling))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
+      try ControlledStage.recording(PictureRoom(whole: room), display: studio) { stage, pane, sent in
         try #require(pane.input.controlling)
         try body(stage, sent)
       }

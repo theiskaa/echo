@@ -9,9 +9,7 @@
 
     /// Office's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
     static var mobileSettingsMacEditing: MobileMainState {
-      var state = mobileRenaming
-      state.settings = mobileSettingsEditing
-      return state
+      variant(mobileRenaming) { $0.settings = mobileSettingsEditing }
     }
 
     static var mobileSettings: MobileSettingsState {
@@ -262,14 +260,7 @@
     /// Office's page with the editor of its name and icon open, a name typed and Mac mini picked.
     static var mobileSettingsEditing: MobileSettingsState {
       var settings = mobileSettings(at: [.section(.macs), .mac("Office")])
-      settings.macs.editor = editor(
-        .mac("Office"),
-        place: .onPage,
-        name: "Desk",
-        own: "Office",
-        icon: .macMini,
-        note: "Only this \(SampleDevice.current.name) uses this name."
-      )
+      settings.macs.editor = officeEditor(at: .onPage)
       settings.macs.list.macs[0].name = "Desk"
       settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
       settings.closesOnEscape = false

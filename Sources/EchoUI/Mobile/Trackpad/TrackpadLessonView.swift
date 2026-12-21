@@ -171,7 +171,6 @@ struct TrackpadLessonView: View {
 
   #Preview("In the card over the picture") {
     TrackpadLessonView(lesson: PreviewStates.trackpadLessons[2], look: .card) {}
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
   }
 #endif

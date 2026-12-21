@@ -5,65 +5,43 @@
     static var palette: PaletteState {
       paletteState(
         recent: [.sendFiles, .actualSize],
-        files: [
-          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc"),
-          PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo"),
-          PaletteRow(action: .bringCopied, title: "Bring What Studio Copied", symbol: "square.and.arrow.down"),
-        ],
-        control: PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "eye", keys: "⌘/"),
+        files: sendRows() + [bringCopied],
+        control: giveBackControl,
         chosen: .sendFiles
       )
     }
 
     /// The command palette opened with ⌃⌘K, "sen" typed: Send Files… lit for Return.
-    static var paletteSearching: PaletteState {
-      var state = palette
+    static let paletteSearching = variant(paletteTyping) { state in
       state.query = "sen"
-      state.typing = true
-      // Typed on the on-screen keyboard, so no hardware keyboard's hints.
       state.hints = []
-      state.sections = [
-        PaletteSection(
-          title: nil,
-          rows: [
-            PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", matched: 0..<3),
-            PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo", matched: 0..<3),
-          ]
-        )
-      ]
-      return state
+      state.sections = [PaletteSection(title: nil, rows: sendRows(matched: 0..<3))]
     }
 
     /// The command palette with "xyz" typed, which nothing matches.
-    static var paletteNoMatch: PaletteState {
-      var state = palette
+    static let paletteNoMatch = variant(paletteTyping) { state in
       state.query = "xyz"
-      state.typing = true
       state.hints = []
       state.sections = []
       state.chosen = nil
       state.empty = "No actions match “xyz”"
-      return state
     }
 
     /// The window while the person controls Studio, the command palette open over it, as each palette sample.
     static var mobilePalettes: [PreviewSample<MobileMainState>] {
-      [
-        PreviewSample(name: "palette", state: mobileWithPalette(mobileControlling, palette)),
-        PreviewSample(name: "palette-searching", state: mobileWithPalette(mobileControlling, paletteSearching)),
-        PreviewSample(name: "palette-typing", state: mobileWithPalette(mobileControlling, paletteTyping)),
-        PreviewSample(name: "palette-no-match", state: mobileWithPalette(mobileControlling, paletteNoMatch)),
-        PreviewSample(name: "palette-watching", state: mobileWithPalette(mobileWatching, paletteWatching)),
-        PreviewSample(
-          name: "palette-watching-typing",
-          state: mobileWithPalette(mobileWatching, paletteWatchingTyping)
-        ),
-        PreviewSample(
-          name: "palette-reconnecting",
-          state: mobileWithPalette(mobileShowing(mobilePaused), paletteReconnecting)
-        ),
-        PreviewSample(name: "palette-home", state: mobileWithPalette(mobileHome, paletteHome)),
+      let samples = [
+        ("palette", mobileControlling, palette),
+        ("palette-searching", mobileControlling, paletteSearching),
+        ("palette-typing", mobileControlling, paletteTyping),
+        ("palette-no-match", mobileControlling, paletteNoMatch),
+        ("palette-watching", mobileWatching, paletteWatching),
+        ("palette-watching-typing", mobileWatching, paletteWatchingTyping),
+        ("palette-reconnecting", mobileShowing(mobilePaused), paletteReconnecting),
+        ("palette-home", mobileHome, paletteHome),
       ]
+      return samples.map { name, window, palette in
+        PreviewSample(name: name, state: variant(window) { $0.palette = palette })
+      }
     }
 
     /// The command palette opened with ⌘K from the list of Macs, no Mac open: Settings… run lately, first and lit, the
@@ -81,15 +59,7 @@
           ),
           PaletteSection(
             title: "Files",
-            rows: [
-              PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: "Open a Mac to send files"),
-              PaletteRow(
-                action: .sendPhotos,
-                title: "Send Photos…",
-                symbol: "photo",
-                reason: "Open a Mac to send photos"
-              ),
-            ],
+            rows: sendRows(reason: "Open a Mac"),
             reason: "Open a Mac to send files or photos"
           ),
           PaletteSection(
@@ -113,75 +83,52 @@
     }
 
     /// The command palette opened with ⌘K, nothing typed yet: its field has the keys, the first row selected.
-    static var paletteTyping: PaletteState {
-      var state = palette
-      state.typing = true
-      return state
+    static let paletteTyping = variant(palette) { $0.typing = true }
+
+    private static func sendRows(reason: String? = nil, matched: Range<Int>? = nil) -> [PaletteRow] {
+      let files = reason.map { "\($0) to send files" }
+      let photos = reason.map { "\($0) to send photos" }
+      return [
+        PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: files, matched: matched),
+        PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo", reason: photos, matched: matched),
+      ]
     }
 
-    private static func mobileWithPalette(_ window: MobileMainState, _ palette: PaletteState) -> MobileMainState {
-      var state = window
-      state.palette = palette
-      return state
-    }
+    private static let bringCopied = PaletteRow(
+      action: .bringCopied,
+      title: "Bring What Studio Copied",
+      symbol: "square.and.arrow.down"
+    )
 
-    /// The command palette while the person watches Studio: what needs control greyed under why.
-    static var paletteWatching: PaletteState {
-      paletteState(
-        files: [
-          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: "Take control to send files"),
-          PaletteRow(
-            action: .sendPhotos,
-            title: "Send Photos…",
-            symbol: "photo",
-            reason: "Take control to send photos"
-          ),
-          PaletteRow(
-            action: .bringCopied,
-            title: "Bring What Studio Copied",
-            symbol: "square.and.arrow.down",
-            reason: "Take control to bring what was copied"
-          ),
-        ],
-        filesReason: "Take control to send or bring files",
-        control: PaletteRow(action: .toggleControl, title: "Take Control", symbol: "cursorarrow", keys: "⌘/"),
-        keys: true,
-        chosen: .toggleControl
-      )
-    }
+    static let paletteWatching = paletteState(
+      files: sendRows(reason: "Take control") + [
+        variant(bringCopied) { $0.reason = "Take control to bring what was copied" }
+      ],
+      filesReason: "Take control to send or bring files",
+      control: PaletteRow(action: .toggleControl, title: "Take Control", symbol: "cursorarrow", keys: "⌘/"),
+      keys: true,
+      chosen: .toggleControl
+    )
 
-    /// The command palette opened with ⌘K while the person watches Studio: Take Control lit, under the greyed rows.
-    static var paletteWatchingTyping: PaletteState {
-      var state = paletteWatching
-      state.typing = true
-      return state
-    }
+    static let paletteWatchingTyping = variant(paletteWatching) { $0.typing = true }
 
-    /// The command palette while the link to Studio is tried again.
     static var paletteReconnecting: PaletteState {
       let reason = "Back when Studio reconnects"
+      let files = sendRows() + [bringCopied]
       return paletteState(
-        files: [
-          PaletteRow(action: .sendFiles, title: "Send Files…", symbol: "doc", reason: reason),
-          PaletteRow(action: .sendPhotos, title: "Send Photos…", symbol: "photo", reason: reason),
-          PaletteRow(
-            action: .bringCopied,
-            title: "Bring What Studio Copied",
-            symbol: "square.and.arrow.down",
-            reason: reason
-          ),
-        ],
+        files: files.map { row in variant(row) { $0.reason = reason } },
         filesReason: reason,
-        control: PaletteRow(
-          action: .toggleControl,
-          title: "Give Back Control",
-          symbol: "eye",
-          keys: "⌘/",
-          reason: reason
-        ),
+        control: variant(giveBackControl) { $0.reason = reason },
         chosen: .toggleKeys
       )
     }
+
+    private static let giveBackControl = PaletteRow(
+      action: .toggleControl,
+      title: "Give Back Control",
+      symbol: "eye",
+      keys: "⌘/"
+    )
 
     private static func paletteState(
       recent: [PaletteAction] = [],

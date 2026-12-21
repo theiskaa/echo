@@ -11,7 +11,7 @@ extension ViewerSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
     async let run: Void? = try? session.run(viewer, name: "work")
-    let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
+    let display = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
     let viewport = Viewport(display: 1, width: 1180, height: 820, ask: 1)
     session.resize(viewport)

@@ -18,6 +18,8 @@ public struct MacDirectory: Equatable, Sendable {
   private var answers: [String: KeyHash?] = [:]
   // The addresses asked that answered, as a paired Mac's route, with another key than the one expected there.
   private var otherKeys: Set<String> = []
+  // The addresses a visit got in at since the last look began, which no silence from that look can take back.
+  private var reachedNow: Set<String> = []
 
   /// Creates a directory.
   ///
@@ -37,6 +39,10 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - address: The address asked.
   ///   - key: The key it answered with when it is sharing; nil when it isn't.
   public mutating func answered(_ address: String, with key: KeyHash?) {
+    // A look begun before the visit got in may have asked while the Mac dozed: its silence says nothing now.
+    guard key != nil || !reachedNow.contains(address) else {
+      return
+    }
     answers[address] = .some(key)
     otherKeys.remove(address)
   }
@@ -50,6 +56,24 @@ public struct MacDirectory: Equatable, Sendable {
     otherKeys.insert(address)
   }
 
+  /// Notes that the paired Mac with `key` answered as sharing where its row shows it, as a visit got in there: what a
+  /// look before heard, such as no answer while it dozed, says no more, nor does silence from the look under way. Its
+  /// row stays where it was. Another Mac answering at that address still says so: the visit may have got in by
+  /// another route.
+  ///
+  /// - Parameter key: The paired Mac's key.
+  public mutating func reached(_ key: KeyHash) {
+    guard let shown = listed.first(where: { $0.pairedKey == key })?.address, !otherKeys.contains(shown) else {
+      return
+    }
+    let answer = self.key(at: shown)
+    guard answer == nil || answer == key else {
+      return
+    }
+    answered(shown, with: key)
+    reachedNow.insert(shown)
+  }
+
   /// Forgets what addresses not asked in the last look answered, so a Mac beyond those asked doesn't keep an old
   /// answer.
   ///
@@ -57,6 +81,11 @@ public struct MacDirectory: Equatable, Sendable {
   public mutating func forgetAnswers(besides asked: Set<String>) {
     answers = answers.filter { asked.contains($0.key) }
     otherKeys.formIntersection(asked)
+  }
+
+  /// Notes that a look begins: everything it hears comes after any visit got in, so its silence counts.
+  public mutating func lookBegins() {
+    reachedNow.removeAll()
   }
 
   /// Whether the Mac at `address` answered as sharing.

@@ -11,9 +11,7 @@
 
     /// The watching bar on a phone while the link is tried again: Take Control faded out in place, Actions live.
     static var watchingBarReconnecting: WatchingBarState {
-      var bar = watchingBarActions
-      bar.reconnecting = true
-      return bar
+      variant(watchingBarActions) { $0.reconnecting = true }
     }
 
     /// The tip when a key of the row dimmed as the person watches is tapped.

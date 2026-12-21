@@ -10,6 +10,12 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PairCodeControllerTests {
+  private func showingCode() async throws -> (PairCodeBench, PairCodeSession?) {
+    let bench = try PairCodeBench()
+    await bench.show()
+    return (bench, await bench.code())
+  }
+
   @Test("no code is asked for or drawn before the picture this Mac shares has left the sheet's window out")
   func nothingBeforeLeftOut() async throws {
     let bench = try PairCodeBench()
@@ -102,9 +108,7 @@ struct PairCodeControllerTests {
 
   @Test("a sheet that is no longer the one left out draws no new code")
   func anotherSheet() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     await bench.pauses.asked(for: PairCodeRule.every)
     bench.attached = PairCodeBench.sheet + 1
     bench.pauses.end(PairCodeRule.every)
@@ -136,9 +140,7 @@ struct PairCodeControllerTests {
 
   @Test("a code showing as this Mac fills goes at once, and the sheet says why")
   func fullTakesCodeDown() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.isFull = true
     let failed = await bench.drawn { $0?.trouble != nil }
     #expect(failed?.trouble == .full)
@@ -147,9 +149,7 @@ struct PairCodeControllerTests {
 
   @Test("closing ends every invite and the code at once, and the window is back in the picture once the sheet ended")
   func close() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     #expect(bench.endings == 1)
     #expect(bench.controller.session?.isShown == false)
@@ -163,9 +163,7 @@ struct PairCodeControllerTests {
 
   @Test("a sheet whose end macOS never told is back in the picture two seconds after it closed")
   func endNeverTold() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     await bench.pauses.asked(for: PairCodeController.goneWithin)
     #expect(bench.hidden.numbers == [UInt32(PairCodeBench.sheet)])
@@ -176,9 +174,7 @@ struct PairCodeControllerTests {
 
   @Test("asked for while the last sheet still goes away, the sheet comes up only once that one has gone")
   func askedWhileGoing() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     bench.controller.show()
     #expect(bench.controller.session?.isShown == false)
@@ -194,9 +190,7 @@ struct PairCodeControllerTests {
 
   @Test("the person leaving this Mac closes the sheet and ends every invite")
   func away() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.isAway = true
     let closed = await bench.drawn { $0?.isShown == false }
     #expect(closed?.code == nil)
@@ -205,9 +199,7 @@ struct PairCodeControllerTests {
 
   @Test("sharing switched off takes the code away, and a new one shows once it is on again")
   func sharingOff() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.isOn = false
     await bench.drawn { $0?.code == nil }
     #expect(bench.pauses.holding(PairCodeRule.every) == 0)
@@ -218,9 +210,7 @@ struct PairCodeControllerTests {
 
   @Test("echo closing for an update takes the code away, and an update that failed shows a new one as echo opens")
   func closedForUpdate() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.isClosed = true
     await bench.drawn { $0?.code == nil }
     #expect(bench.pauses.holding(PairCodeRule.every) == 0)
@@ -241,9 +231,7 @@ struct PairCodeControllerTests {
 
   @Test("a device that scanned takes the code away while it waits, is said aloud, and its countdown draws each second")
   func scanned() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     let asking = await bench.drawn { $0?.asking != nil }
     #expect(asking?.code == nil)
@@ -260,9 +248,7 @@ struct PairCodeControllerTests {
 
   @Test("each second a device waits only the countdown is drawn again, until the device goes or the sheet closes")
   func countdownOnly() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     await bench.drawn { $0?.asking != nil }
     let changes = bench.changes
@@ -286,9 +272,7 @@ struct PairCodeControllerTests {
 
   @Test("Settings closing takes the sheet with it, and one asked for meanwhile doesn't come back")
   func windowClosed() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     bench.controller.show()
     bench.controller.windowClosed()

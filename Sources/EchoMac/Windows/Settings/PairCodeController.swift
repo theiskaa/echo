@@ -82,6 +82,31 @@ final class PairCodeController {
     press.allow(request, from: origin)
   }
 
+  /// Let it hear this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
+  /// Allow, as Unlock is.
+  ///
+  /// - Parameter on: Whether it may hear this Mac.
+  func letHear(_ on: Bool) {
+    guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
+      return
+    }
+    press.choiceChanged(by: origin)
+    sharing.letHear(on)
+  }
+
+  /// Let it unlock this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
+  /// Allow, so one changed other than by the person's own click or key has macOS confirm the owner before Allow lets
+  /// the device in.
+  ///
+  /// - Parameter on: Whether it may unlock this Mac.
+  func letUnlock(_ on: Bool) {
+    guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
+      return
+    }
+    press.choiceChanged(by: origin)
+    sharing.letUnlock(on)
+  }
+
   /// Don't Allow, on the sheet, for the device that scanned a code and waits.
   func deny() {
     if let request = sharing.asking() {

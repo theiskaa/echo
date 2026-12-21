@@ -36,7 +36,8 @@ struct SettingsContentNamesTests {
     ]
   )
 
-  // Macs' page: Office and Studio allowed, both with Sound, Office opened from here, and Work MacBook found.
+  // Macs' page: Office and Studio allowed, both with Sound, Studio with Unlock, Office opened from here, and Work
+  // MacBook found.
   private let macsPage = MacsPageState(
     allowed: MacListState(
       title: "Allowed to open this Mac",
@@ -46,14 +47,15 @@ struct SettingsContentNamesTests {
           name: "Office",
           detail: "",
           symbol: "laptopcomputer",
-          sound: RememberedMac.Sound(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
+          sound: RememberedMac.Switch(title: "Sound", label: "Let Office hear this Mac", isOn: true, row: "Office")
         ),
         RememberedMac(
           id: "allowed studio",
           name: "Studio",
           detail: "",
           symbol: "macstudio",
-          sound: RememberedMac.Sound(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio")
+          sound: RememberedMac.Switch(title: "Sound", label: "Let Studio hear this Mac", isOn: false, row: "studio"),
+          unlock: RememberedMac.Switch(title: "Unlock", label: "Let Studio unlock this Mac", isOn: false, row: "studio")
         ),
       ],
       empty: "",
@@ -85,13 +87,13 @@ struct SettingsContentNamesTests {
     )
   }
 
-  @Test("Macs' names are each list's title followed by its Macs, then Sound once where a Mac has it")
+  @Test("Macs' names are each list's title followed by its Macs, then Sound and Unlock once each where a Mac has it")
   func macs() {
     let names = SettingsContent.macs(macsPage).names
     #expect(
       names == [
         "Allowed to open this Mac", "Office", "Studio", "Opened from this Mac", "Office", "Other Macs",
-        "Work MacBook", "Sound",
+        "Work MacBook", "Sound", "Unlock",
       ]
     )
     var noMacs = macsPage

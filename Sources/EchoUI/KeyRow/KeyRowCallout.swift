@@ -33,7 +33,6 @@ struct KeyRowCallout: View {
         KeyRowCallout(cap: PreviewStates.keyRowCap(key))
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

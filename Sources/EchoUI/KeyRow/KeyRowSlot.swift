@@ -55,7 +55,6 @@ struct KeyRowSlot<Strip: View>: View {
       KeyRowSlot<EmptyView>(keys: PreviewStates.keyRow, watching: nil, strip: nil, send: { _ in }) {}
     }
     .frame(width: 377)
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

@@ -55,16 +55,12 @@ public struct ApprovalView: View {
     .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
     .padding(.top, ApprovalLayout.codeGap)
     .padding(.bottom, Spacing.m)
-    VStack(alignment: .leading, spacing: Spacing.s) {
-      Toggle(state.control, isOn: Binding(get: { state.controls }, set: { send(.letControl($0)) }))
-      Toggle(state.remember, isOn: Binding(get: { state.remembers }, set: { send(.remember($0)) }))
+    FormGroup(footnote: state.choicesNote, look: .card) {
+      SwitchRow(row: state.control) { send(.letControl($0)) }
+      SwitchRow(row: state.remember) { send(.remember($0)) }
+      SwitchRow(row: state.hear) { send(.letHear($0)) }
+      SwitchRow(row: state.unlock) { send(.letUnlock($0)) }
     }
-    #if os(macOS)
-      .toggleStyle(.checkbox)
-    #endif
-    .font(Typography.small)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(Spacing.xs)
     HStack(spacing: Spacing.s) {
       Button(state.deny) { send(.deny) }
         .buttonStyle(.capsule(.plain, .large, fills: true))
@@ -99,6 +95,15 @@ public struct ApprovalView: View {
 
   #Preview("A Mac asking") {
     ApprovalView(state: PreviewStates.approval) { _ in }
+      .padding()
+  }
+
+  #Preview("Only to watch, so no Unlock") {
+    ApprovalView(state: PreviewStates.approvalOnlyWatch) { _ in }
+      .padding()
+  }
+  #Preview("Not remembered, so no Sound or Unlock") {
+    ApprovalView(state: PreviewStates.approvalOnce) { _ in }
       .padding()
   }
 

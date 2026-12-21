@@ -60,12 +60,13 @@
       thisMacTitle: "This Mac",
       share: SwitchRowState(
         title: "Share this Mac",
-        detail: "Your other Macs can see and use it, after you approve them.",
+        detail: "Your other devices can see and use it, after you approve them.",
         isOn: true
       ),
       shareProblem: nil,
       shareSymbol: "rectangle.on.rectangle",
       permissions: [screenRecording, accessibility],
+      thisMacFootnote: "Your devices can reach this Mac while it's locked, but not while it's asleep.",
       findingTitle: "Finding your Macs",
       tailscale: FinderRowState(
         symbol: "point.3.connected.trianglepath.dotted",
@@ -82,23 +83,41 @@
         action: nil
       ),
       findingFootnote: "Your screen goes straight from Mac to Mac.",
-      newMacsTitle: "New Macs",
-      approveTitle: "You approve each Mac once",
+      newMacsTitle: "New devices",
+      approveTitle: "You approve each device once",
       approveSymbol: "checkmark.shield",
-      approveDetail: "The first time a Mac connects, this Mac asks you. After that it is remembered.",
+      approveDetail: "The first time a Mac, iPhone or iPad connects, this Mac asks you. After that it is remembered.",
+      newMacs: NewMacsRowState(
+        title: "New devices can",
+        detail: "You can still choose for each one as you approve it.",
+        symbol: "hand.point.up.left",
+        watchAndControl: "Watch and control",
+        onlyWatch: "Only watch",
+        control: true
+      ),
+      unlockTitle: "Unlocking is up to you",
+      unlockSymbol: "lock.open",
+      unlockDetail: """
+        As you approve a device that controls this Mac, you can let it type this Mac's password at the lock screen. \
+        Echo never keeps the password, and copy and paste, files and sound wait until this Mac is unlocked.
+        """,
+      pairCode: PairCodeRowState(
+        symbol: "qrcode",
+        title: "Pair iPhone or iPad",
+        detail: "Scan a code with Echo on your iPhone or iPad.",
+        show: "Show Code"
+      ),
       status: "Left to do: allow Accessibility.",
       later: "Later",
       done: "Done"
     )
 
     /// Setup with everything done.
-    static let setupReady: SetupState = {
-      var ready = setup
+    static let setupReady = variant(setup) { ready in
       ready.permissions = [screenRecording, accessibilityOn]
       ready.status = "Ready. Echo is in the menu bar."
       ready.later = nil
-      return ready
-    }()
+    }
 
     static let nothingNearby = FinderRowState(
       symbol: "wifi",
@@ -109,8 +128,7 @@
     )
 
     /// Setup on a Mac without Tailscale, with nothing found nearby.
-    static let setupNoTailscale: SetupState = {
-      var state = setup
+    static let setupNoTailscale = variant(setup) { state in
       state.tailscale = FinderRowState(
         symbol: "point.3.connected.trianglepath.dotted",
         title: "Tailscale",
@@ -119,12 +137,10 @@
         action: RowAction(title: "Get Tailscale", event: .getTailscale)
       )
       state.network = nothingNearby
-      return state
-    }()
+    }
 
     /// Setup with Tailscale and no other Mac online yet.
-    static let setupNoneOnline: SetupState = {
-      var state = setupReady
+    static let setupNoneOnline = variant(setupReady) { state in
       state.tailscale = FinderRowState(
         symbol: "point.3.connected.trianglepath.dotted",
         title: "Tailscale",
@@ -133,8 +149,7 @@
         action: RowAction(title: "Open Tailscale", event: .openTailscale)
       )
       state.network = nothingNearby
-      return state
-    }()
+    }
 
     static let cantListen = WarningRowState(
       text: "Sharing couldn't start. Another copy of Echo may be open.",
@@ -147,13 +162,11 @@
     )
 
     /// Setup when sharing couldn't start and both permissions were turned down.
-    static let setupCantListen: SetupState = {
-      var state = setup
+    static let setupCantListen = variant(setup) { state in
       state.share.isOn = false
       state.shareProblem = cantListen
       state.permissions = [screenRecordingTurnedDown, accessibilityTurnedDown]
       state.status = "Left to do: allow Screen & System Audio Recording and Accessibility."
-      return state
-    }()
+    }
   }
 #endif

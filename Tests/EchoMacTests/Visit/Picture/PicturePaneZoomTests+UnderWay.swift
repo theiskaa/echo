@@ -78,8 +78,6 @@ extension PicturePaneZoomTests {
 
   @Test("Fit chosen at 100% where Fit is larger than 100% comes back to Fit")
   func fitFromActualUnderFit() async throws {
-    // A display of 800 by 450 of this Mac's points, so Fit is a little above 100%.
-    let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
     let pane = pane(reduceMotion: false, showing: small)
     defer { pane.end() }
     let asked = try #require(told.last)

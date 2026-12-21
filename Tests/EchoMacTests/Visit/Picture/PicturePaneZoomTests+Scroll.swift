@@ -70,38 +70,22 @@ extension PicturePaneZoomTests {
 
   @Test("⌘ and a scroll while controlling go to the other Mac as a scroll with ⌘ held, and zoom nothing here")
   func commandScrollGoesThere() throws {
-    let window = KeyWindow()
-    let pane = pane(in: window)
-    defer { pane.end() }
-    pane.apply(PreviewStates.controlling)
-    try #require(pane.picture.isTakingInput)
-    let from = sent.all.count
-    let commandDown = try #require(
-      NSEvent.keyEvent(
-        with: .flagsChanged,
-        location: .zero,
-        modifierFlags: Self.command,
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: "",
-        charactersIgnoringModifiers: "",
-        isARepeat: false,
-        keyCode: KeyCode.leftCommand
-      )
-    )
-    pane.picture.flagsChanged(with: commandDown)
-    let steps = try Self.quarterUp(lines: false) + Self.quarterUp(lines: true)
-    for step in steps {
-      pane.picture.scrollWheel(with: step)
+    try withControl { pane, _ in
+      let from = sent.all.count
+      let commandDown = try NSEvent.stroke(KeyCode.leftCommand, "", with: .flagsChanged, flags: Self.command)
+      pane.picture.flagsChanged(with: commandDown)
+      let steps = try Self.quarterUp(lines: false) + Self.quarterUp(lines: true)
+      for step in steps {
+        pane.picture.scrollWheel(with: step)
+      }
+      let there = Array(sent.all.dropFirst(from))
+      let held = try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))
+      let after = there.dropFirst()
+      #expect(there.first == .key(held))
+      #expect(after.filter { if case .scroll = $0 { true } else { false } }.count == steps.count)
+      #expect(!after.contains { if case .key = $0 { true } else { false } })
+      #expect(pane.laysOutFit)
+      #expect(pane.zooms.laidOut == nil)
     }
-    let there = Array(sent.all.dropFirst(from))
-    let held = try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))
-    let after = there.dropFirst()
-    #expect(there.first == .key(held))
-    #expect(after.filter { if case .scroll = $0 { true } else { false } }.count == steps.count)
-    #expect(!after.contains { if case .key = $0 { true } else { false } })
-    #expect(pane.laysOutFit)
-    #expect(pane.zooms.laidOut == nil)
   }
 }

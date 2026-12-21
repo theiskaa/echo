@@ -28,15 +28,6 @@ struct FileRepliesTests {
     }
   }
 
-  // No quiet limit passes and no time goes by: no test here is about either.
-  static let pace = FileSending.Pace(
-    piece: { FileData.longest },
-    sent: { _ in 0 },
-    wait: { _ in },
-    now: { .zero },
-    quiet: ManualClock.never
-  )
-  static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
   static let small = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
   static let large = FileTree(["/d": .folder, "/d/a": .file(.noise(4 * FileCredit.window), runs: false)])
   static let landed = FileMessage.landed(FileLanding(outcome: .saved, name: "a"))
@@ -127,16 +118,7 @@ struct FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([reply], leading: 1, held: held, sent: sent, bytes: Recorder())
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = await walk.send(.offer(offer), on: stream, from: Self.small.source)
     #expect(end == expected)
     let failed = expected == .failed(.badEntry)
     #expect(sent.all == [.offer(offer)] + (failed ? [.failed(.badEntry)] : []))
@@ -154,16 +136,7 @@ struct FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([reply], leading: 1, held: held, sent: sent, bytes: Recorder())
-    let end = await FileSending.resume(
-      walk,
-      as: FileResume(offer: offer),
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = await walk.send(.resume(FileResume(offer: offer)), on: stream, from: Self.small.source)
     #expect(end == expected)
     #expect(sent.all == (expected == .failed(.badEntry) ? [.failed(.badEntry)] : []))
   }
@@ -180,16 +153,7 @@ struct FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, hold) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([.message(.accept), reply], leading: 1, held: held, sent: sent, bytes: Recorder())
-    async let end = FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: {},
-      progress: { _ in }
-    )
+    async let end = walk.send(.offer(offer), on: stream, from: Self.small.source, lingering: {})
     await eventually { sent.last == .done }
     hold.yield()
     #expect(await end == expected)
@@ -209,16 +173,7 @@ struct FileRepliesTests {
       bytes: Recorder(),
       failing: .done
     )
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: {},
-      progress: { _ in }
-    )
+    let end = await walk.send(.offer(offer), on: stream, from: Self.small.source, lingering: {})
     #expect(end == .unanswered)
     #expect(sent.last == .done)
   }
@@ -236,16 +191,7 @@ struct FileRepliesTests {
     let bytes = Recorder<Int>()
     let (held, hold) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([.message(.accept), reply], leading: 1, held: held, sent: sent, bytes: bytes)
-    async let end = FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.large.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: {},
-      progress: { _ in }
-    )
+    async let end = walk.send(.offer(offer), on: stream, from: Self.large.source, lingering: {})
     await eventually { bytes.all.reduce(0, +) > FileCredit.window - FileData.longest }
     hold.yield()
     #expect(await end == expected)
@@ -276,16 +222,7 @@ struct FileRepliesTests {
       finish: {},
       end: {}
     )
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = await walk.send(.offer(offer), on: stream, from: Self.small.source)
     #expect(end == .failed(.couldntWrite))
   }
 }

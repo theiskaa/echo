@@ -18,12 +18,16 @@ extension VisitState {
     var firstPicture: FirstPicture?
     /// The Mac's ``ListedMac/choiceID``, as its first picture took the card.
     var cameOnStage: String?
-    /// Whether the visit learned which paired Mac it is, so the paired Macs are read again.
-    var learned = false
+    /// Whether a session just got in, or the visit learned which paired Mac it is, so the paired Macs are read again
+    /// and the Mac counts as answering.
+    var gotIn = false
     /// Whether to say the person at the Mac is asked about sound, as they just began to be.
     var soundAsked = false
     /// Whether to say the person at the Mac didn't allow sound, as they just answered no.
     var soundRefused = false
+    /// Whether to ask for the picture again, as the Try Again under a stopped one does, as the Mac's lid just opened or
+    /// it unlocked.
+    var askPictureAgain = false
   }
 
   /// A session reported where it has got to.
@@ -48,9 +52,12 @@ extension VisitState {
       phase = .waiting(nil, matched: true)
     case .connected(let watching):
       let soundBefore = watched?.sound
+      heard.askPictureAgain = pictureMayBeBack(from: watched, to: watching)
       heard.soundAsked = watching.sound == .asking && soundBefore != .asking
       heard.soundRefused = watching.sound == .denied && soundBefore == .asking
-      heard.learned = letIn(watching)
+      let wasIn = if case .connected = phase { true } else { false }
+      heard.gotIn = letIn(watching) || !wasIn
+      gotInto = opened?.key ?? gotInto
       heard.firstPicture = pass(watching)
       let wasOnStage = onStage
       let (ask, notes) = connected(watching)
@@ -60,6 +67,32 @@ extension VisitState {
       heard.cameOnStage = onStage && !wasOnStage ? opened?.choiceID : nil
     }
     return heard
+  }
+
+  // A Mac whose lid closed turned its display off, which stopped its picture, and nothing there starts it again: the
+  // window asks once the lid opens, and again as the Mac unlocks, as its display may not have been on yet at the first;
+  // one that comes while the picture is asked for already is owed until a picture draws, and asked if that one stops.
+  private mutating func pictureMayBeBack(from before: Watching?, to watching: Watching) -> Bool {
+    let opened = before?.lidClosed == true && !watching.lidClosed
+    let unlocked = before?.locked == true && !watching.locked
+    if watching.retrying, pictureAskedOver == nil {
+      pictureAskedOver = .some(before?.drawnGeneration ?? watching.drawnGeneration)
+    }
+    if let over = pictureAskedOver, watching.drawnGeneration != over {
+      pictureAskedOver = nil
+      pictureOwed = false
+    }
+    if opened || unlocked, pictureAskedOver != nil {
+      pictureOwed = true
+    }
+    guard watching.pictureProblem == .pictureFailed else {
+      return false
+    }
+    defer {
+      pictureOwed = false
+      pictureAskedOver = nil
+    }
+    return opened || unlocked || pictureOwed
   }
 
   // The marks the Mac's session shows it reached are passed. Returns the count once the picture drew, which ends it.
@@ -155,6 +188,8 @@ extension VisitState {
     requested = nil
     displaySwitch = nil
     freshSession = true
+    pictureOwed = false
+    pictureAskedOver = nil
   }
 
   /// The session's Mac's last start: none while the picture is still the session before's.
@@ -202,10 +237,18 @@ extension VisitState {
   mutating func retry(from wasIn: Watching) {
     // A reconnect that got in and dropped before drawing keeps the picture paused before it, not its own empty one:
     // `paused` is set exactly while nothing has drawn since the drop.
-    let picture = paused?.picture ?? wasIn
+    // What a later session said of the lock and the lid stands over it, so an old desktop never shows over either.
+    var picture = paused?.picture ?? wasIn
+    picture.locked = picture.locked || wasIn.locked
+    picture.lidClosed = picture.lidClosed || wasIn.lidClosed
+    // Leave to unlock was the session's that ended: the next one says again whether it stands.
+    picture.mayUnlock = false
     paused = (picture, paused?.mode ?? mode)
     phase = .reconnecting(picture)
     mode = .watching
+    unlockTry = .ready
+    pictureOwed = false
+    pictureAskedOver = nil
   }
 
   /// A session reported it is in, with what it shows. Control the person had comes back once its picture draws, unless
@@ -242,6 +285,11 @@ extension VisitState {
     let clipboardNote = watching.clipboardNotAllowed && before?.clipboardNotAllowed != true
     let filesNote = watching.filesUnreadable && before?.filesUnreadable != true
     phase = .connected(watching)
+    // A try belongs to the lock screen it was made at: once that goes, leave to unlock it does, or the lid closes, it
+    // is over.
+    if !watching.unlockable || watching.lidClosed {
+      unlockTry = .ready
+    }
     if watching.pictureShown {
       onStage = true
     }

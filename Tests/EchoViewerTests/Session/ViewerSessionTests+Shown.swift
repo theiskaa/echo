@@ -11,7 +11,6 @@ extension ViewerSessionTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func refusedPictureNotShown() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
     let session = try makeSession { reports.record($0) }
     let draws = Told<Bool>()
@@ -27,17 +26,16 @@ extension ViewerSessionTests {
       return took
     }
     await session.show(with: sink)
-    async let run: Void? = try? session.run(viewer, name: "work")
-    try await host.startPicture()
-    try await host.video.send(.picture())
-    await draws.until { !draws.all.isEmpty }
-    await settle()
-    #expect(!reports.all.contains(where: Self.shown))
-    takes.record(true)
-    await session.redraw()
-    await reports.until { reports.all.contains(where: Self.shown) }
-    close()
-    _ = await run
+    try await withSession(session) { host in
+      try await host.startPicture()
+      try await host.video.send(.picture())
+      await draws.until { !draws.all.isEmpty }
+      await settle()
+      #expect(!reports.all.contains(where: Self.shown))
+      takes.record(true)
+      await session.redraw()
+      await reports.until { reports.all.contains(where: Self.shown) }
+    }
   }
 
   // Whether a report says the picture is shown.

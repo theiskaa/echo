@@ -123,6 +123,9 @@
         PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
         PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
         PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock", state: mobileMidVisit(lockedUnlock, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock-sending", state: mobileMidVisit(lockedUnlockSending, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock-still", state: mobileMidVisit(lockedUnlockStill, "Locked", dot: .waiting)),
         PreviewSample(
           name: "recording-off",
           state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)

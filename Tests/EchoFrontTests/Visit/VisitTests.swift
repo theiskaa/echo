@@ -19,37 +19,20 @@ struct VisitTests {
   private let clock = ManualClock()
   private let homeKey = KeyHash.sample("Home")
   private let studioKey = KeyHash.sample("Studio")
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "Built-in Display",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
-  private let studioDisplay = DisplayInfo(
-    id: 2,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
-
-  private var studio: PairedMac {
-    PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-  }
+  private let studio = RecordedFront.studio
+  private let builtIn = DisplayInfo.retina(id: 1, name: "Built-in Display", width: 1728, height: 1117)
+  private let studioDisplay = DisplayInfo.retina(id: 2, name: "Studio Display", width: 2560, height: 1440)
 
   @Test("a visit that gets in tells its picture each display, scale, cover, drag and reconnect in turn, and lets it go")
   func orderWhenIn() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (third, macLast, closeThird) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeSecond()
-      closeThird()
-    }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(first), .success(second), .success(third)])
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let ((second, macAgain), (third, macLast), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(first), .success(second), .success(third)]
+    )
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
     visit.show(scale: .actual)
@@ -88,23 +71,23 @@ struct VisitTests {
     let opening: [RecordedFront.Call] = [.present, .renderer, .begin, .cover(false), .draw(connecting)]
     let shown =
       opening + [
-        .newSession, .display(builtIn.id), .draw(shows(builtIn)),
+        .changed, .newSession, .display(builtIn.id), .draw(shows(builtIn)),
         .scale(.actual), .draw(shows(builtIn, at: .actual)), .display(studioDisplay.id), .scale(.actual),
         .scale(.fit), .draw(shows(builtIn)),
         .display(studioDisplay.id), .draw(shows(studioDisplay)),
         .cover(true), .cover(false), .draw(shows(studioDisplay, stats: true)),
         .dragOut,
-        .draw(reconnecting), .newSession, .display(studioDisplay.id),
+        .draw(reconnecting), .changed, .newSession, .display(studioDisplay.id),
         .endDrag, .end, .changed,
       ]
-    #expect(front.calls == shown + opening + [.endDrag, .end, .changed])
+    #expect(front.calls == shown + opening + [.changed, .endDrag, .end, .changed])
   }
 
   @Test("another display asks the surface for 100% again only while the front end's own zoom isn't between the stops")
   func displayKeepsZoomBetween() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
     visit.zoomed(ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true))
@@ -119,7 +102,7 @@ struct VisitTests {
 
   @Test("a visit that can't get in ends its picture, and begins it again as it is opened again or paired again")
   func orderWhenEnded() async throws {
-    let front = try await recordedFront(
+    let front = try await RecordedFront.home(
       dials: [.failure(.unreachable("Studio")), .failure(.otherKey("Studio")), .failure(.unreachable("Studio"))]
     )
     let visit = Visit(front: front.front, clock: clock)
@@ -142,9 +125,9 @@ struct VisitTests {
 
   @Test("a visit whose codes differ ends its picture at once")
   func orderWhenCodesDiffer() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(dials: [.success(link)])
+    let front = try await RecordedFront.home(dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
@@ -162,17 +145,17 @@ struct VisitTests {
 
   @Test("a visit's data adds up its sessions across a reconnect and a pause, with what one giving way still carries")
   func carried() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (third, macLast, closeThird) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeSecond()
-      closeThird()
-    }
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let ((second, macAgain), (third, macLast), close) = RecordedFront.studioPairs()
+    defer { close() }
     first.tally.sent(10_000)
     second.tally.sent(20_000)
     third.tally.received(40_000)
-    let (_, visit) = try await studioOpen(mac, dials: [.success(first), .success(second), .success(third)])
+    let (_, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(first), .success(second), .success(third)]
+    )
     #expect(visit.carried == first.tally.carried)
     closeFirst()
     try await macAgain.letIn()
@@ -192,17 +175,12 @@ struct VisitTests {
 
   @Test("a visit's data goes on as a standby takes over from a silent link")
   func carriedOverStandby() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (standby, macAgain, closeStandby) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeStandby()
-    }
+    let ((first, mac), (standby, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
     first.tally.sent(10_000)
     standby.tally.sent(20_000)
-    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(standby)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(first), .success(standby)])
+    let visit = front.openStudio(on: clock)
     // Let in, then silent: no clock probe is answered, so a second on, the session dials a standby, which takes over.
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
@@ -215,15 +193,11 @@ struct VisitTests {
 
   @Test("a visit's data starts from nothing as the Mac is opened again after Disconnect")
   func carriedAfterDisconnect() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
     first.tally.sent(10_000)
     second.tally.sent(20_000)
-    let (_, visit) = try await studioOpen(mac, dials: [.success(first), .success(second)])
+    let (_, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(first), .success(second)])
     #expect(visit.carried == first.tally.carried)
     visit.disconnect()
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
@@ -234,10 +208,14 @@ struct VisitTests {
 
   @Test("a visit's data starts from nothing as it is paired again")
   func carriedAfterPairAgain() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
     first.tally.sent(10_000)
     let otherKey = Result<Link, LinkError>.failure(.otherKey("Studio"))
-    let (_, visit) = try await studioOpen(mac, dials: [.success(first), otherKey, otherKey])
+    let (_, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(first), otherKey, otherKey]
+    )
     closeFirst()
     await eventually { visit.visiting == nil }
     #expect(visit.carried == first.tally.carried)
@@ -247,7 +225,7 @@ struct VisitTests {
 
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")
   func openAgain() async throws {
-    let front = try await recordedFront(dials: [.failure(.unreachable("work")), .failure(.unreachable("work"))])
+    let front = try await RecordedFront.home(dials: [.failure(.unreachable("work")), .failure(.unreachable("work"))])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { visit.visiting == nil }
@@ -259,7 +237,7 @@ struct VisitTests {
 
   @Test("a visit paired again sends on files and input of its own, not the closed ones it ended with")
   func pairAgain() async throws {
-    let front = try await recordedFront(dials: [.failure(.otherKey("work")), .failure(.otherKey("work"))])
+    let front = try await RecordedFront.home(dials: [.failure(.otherKey("work")), .failure(.otherKey("work"))])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { visit.visiting == nil }
@@ -274,7 +252,7 @@ struct VisitTests {
     "a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen"
   )
   func followsChoices() async throws {
-    let front = try await recordedFront(dials: [.failure(.unreachable("Studio"))])
+    let front = try await RecordedFront.home(dials: [.failure(.unreachable("Studio"))])
     front.facts.showsStats = true
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
@@ -293,9 +271,9 @@ struct VisitTests {
 
   @Test("the menu named for the visited Mac is heard to change as a Mac opens")
   func macMenuNameObserved() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     let visit = Visit(front: front.front, clock: clock)
     #expect(visit.macMenuName == nil)
     let changed = Recorder<Bool>()
@@ -313,9 +291,9 @@ struct VisitTests {
 
   @Test("the Mac's items say to go back to the picture while it is covered, and to let go while a key is held")
   func macItemsCoveredOrHolding() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
     try await mac.letIn()
@@ -330,9 +308,9 @@ struct VisitTests {
 
   @Test("checking the Mac's items and the way out builds no chrome and no files, as the window shows them already")
   func macItemsBuildNothing() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
     let read = front.factsRead
     let paused = visit.macAvailability(reaches: true, holding: false)
     let title = visit.leaveTitle
@@ -351,9 +329,9 @@ struct VisitTests {
 
   @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")
   func scanned() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(dials: [.success(link)])
+    let front = try await RecordedFront.home(dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
     #expect(visit.shown?.scanned == true)
@@ -370,7 +348,7 @@ struct VisitTests {
   @Test("a Mac known only by its code is dialled again with it for a minute from the read, then only scanned again")
   func codeLasts() async throws {
     let failures = [Result<Link, LinkError>](repeating: .failure(.unreachable("Studio")), count: 2)
-    let front = try await recordedFront(dials: failures)
+    let front = try await RecordedFront.home(dials: failures)
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
     await eventually { visit.shown?.ended == true }
@@ -383,7 +361,7 @@ struct VisitTests {
   @Test("a code for another Mac than the one paired there ends with Close alone, and nothing from it dials or forgets")
   func codeForAnotherMac() async throws {
     let dialled = Recorder<String>()
-    let (identity, store) = try await home(paired: [studio])
+    let (identity, store) = try await RecordedFront.identityAndStore(paired: [studio])
     let front = RecordedFront(identity: identity, store: store) { address, name, _, _, _ throws(LinkError) in
       dialled.record(address)
       throw .unreachable(name)
@@ -407,7 +385,7 @@ struct VisitTests {
   func pairAgainComparesCode() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: KeyHash.sample("another Mac"))
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.failure(.otherKey("Studio")), .success(link)])
+    let front = try await RecordedFront.home(paired: [studio], dials: [.failure(.otherKey("Studio")), .success(link)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, invite: .sample(for: studioKey))
     await eventually { visit.shown?.chrome.message?.secondary?.event == .pairAgain }
@@ -422,13 +400,13 @@ struct VisitTests {
 
   @Test("once the Mac lets this device in the code is let go, so a reconnect carries none")
   func reconnectCarriesNoCode() async throws {
-    let (first, firstMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, secondMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, firstMac, closeFirst) = RecordedFront.studioPair()
+    let (second, secondMac, closeSecond) = RecordedFront.studioPair()
     defer {
       closeFirst()
       closeSecond()
     }
-    let front = try await recordedFront(dials: [.success(first), .success(second)])
+    let front = try await RecordedFront.home(dials: [.success(first), .success(second)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
     try #require(await firstMac.saysHello())
@@ -453,7 +431,7 @@ struct VisitTests {
     let quiets = Recorder<Int>()
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey, quiet: { quiets.record(1) })
     defer { close() }
-    let front = try await recordedFront(dials: [.success(link)])
+    let front = try await RecordedFront.home(dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
@@ -469,13 +447,9 @@ struct VisitTests {
 
   @Test("a visit left behind is answered no")
   func leftBehindAnsweredNo() async throws {
-    let (first, _, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, mac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let front = try await recordedFront { address, _, _, _, _ in address == "Studio.local" ? first : second }
+    let ((first, _), (second, mac), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let front = try await RecordedFront.home { address, _, _, _, _ in address == "Studio.local" ? first : second }
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     visit.connect(to: "Work.local", called: "Work", expecting: nil)
@@ -491,9 +465,9 @@ struct VisitTests {
 
   @Test("a visit opened by an address is the paired Mac's whose key let it in, and the paired Macs are read again")
   func addressBecomesPairedMac() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
     try await mac.letIn()
@@ -506,12 +480,12 @@ struct VisitTests {
 
   @Test("only an address no paired Mac is known at is asked to be checked when nobody answers")
   func knownMacNeverMistyped() async throws {
-    let strangers = try await recordedFront(dials: [])
+    let strangers = try await RecordedFront.home(dials: [])
     let stranger = Visit(front: strangers.front, clock: clock)
     stranger.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
     await eventually { stranger.shown?.ended == true }
     #expect(stranger.shown?.chrome.message?.body == ViewerWords.typedCantReach)
-    let knowns = try await recordedFront(dials: [])
+    let knowns = try await RecordedFront.home(dials: [])
     let known = Visit(front: knowns.front, clock: clock)
     known.connect(to: "100.64.0.7", called: "Studio", expecting: studioKey, typed: true)
     await eventually { known.shown?.ended == true }
@@ -520,8 +494,8 @@ struct VisitTests {
 
   @Test("a reconnect expects the key that let this device in")
   func reconnectExpectsLearnedKey() async throws {
-    let (first, firstMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, secondMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, firstMac, closeFirst) = RecordedFront.studioPair()
+    let (second, secondMac, closeSecond) = RecordedFront.studioPair()
     defer {
       closeFirst()
       closeSecond()
@@ -530,7 +504,7 @@ struct VisitTests {
     var studio = studio
     studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]
     let asked = Recorder<KeyHash?>()
-    let front = try await recordedFront(paired: [studio]) { _, _, _, key, _ in
+    let front = try await RecordedFront.home(paired: [studio]) { _, _, _, key, _ in
       asked.record(key)
       return asked.all.count == 1 ? first : second
     }
@@ -545,19 +519,18 @@ struct VisitTests {
 
   @Test("a paused visit holds no loop and keeps its picture paused")
   func pausedHoldsNoLoop() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let dials = Recorder<Int>()
     let closed = Recorder<Int>()
-    let front = try await recordedFront(paired: [studio]) { name, _, _, _, _ throws(LinkError) in
+    let front = try await RecordedFront.home(paired: [studio]) { name, _, _, _, _ throws(LinkError) in
       dials.record(1)
       guard dials.all.count == 1 else {
         throw .unreachable(name)
       }
       return link
     }
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     try await mac.letIn { closed.record(1) }
     await eventually { visit.shown?.letIn == true }
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
@@ -578,13 +551,9 @@ struct VisitTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func firstPicture() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(first), .success(second)])
     let visit = Visit(front: front.front, clock: clock)
     let asked = FirstPicture(asked: .milliseconds(30))
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, counting: asked)
@@ -604,13 +573,13 @@ struct VisitTests {
 
   @Test("a resumed visit comes back reconnecting, not connecting, and dials the Mac again")
   func resumedReconnects() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(first), .success(second)])
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(first), .success(second)]
+    )
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
     await pause(visit)
@@ -619,21 +588,17 @@ struct VisitTests {
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
     try await macAgain.letIn()
     try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
-    await eventually { front.calls.count == paused + 4 }
-    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .newSession, .display(builtIn.id)])
+    await eventually { front.calls.count == paused + 5 }
+    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .changed, .newSession, .display(builtIn.id)])
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
   }
 
   @Test("a resumed visit whose first dial fails tries again as after a drop")
   func resumedRetries() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
     let dials: [Result<Link, LinkError>] = [.success(first), .failure(.unreachable("Studio")), .success(second)]
-    let (front, visit) = try await studioOpen(mac, dials: dials)
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: dials)
     await pause(visit)
     visit.resume()
     // The dial after the one that failed reaches the Mac, and the visit goes on there.
@@ -647,13 +612,13 @@ struct VisitTests {
 
   @Test("a visit paused and resumed in the same turn carries on, dialling the Mac again")
   func resumedAtOnce() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(first), .success(second)])
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(first), .success(second)]
+    )
     visit.pause()
     visit.resume()
     try await macAgain.letIn()
@@ -664,12 +629,11 @@ struct VisitTests {
 
   @Test("what the paused session still says as its link winds down never reaches the visit")
   func pausedSessionUnheard() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     // Let in without a task answering, so only the test reads what the session says.
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
     let drained = visit.pause()
@@ -699,9 +663,14 @@ struct VisitTests {
 
   @Test("the Mac's pointer shape reaches a picture that draws its own pointer, an action refused there between")
   func told() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(link)], drawsPointer: true)
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(link)],
+      drawsPointer: true
+    )
     try await mac.control.send(.pointerShape(.iBeam))
     for _ in 0..<2 {
       try await mac.control.send(.actionOff(ActionOff(.notificationCenter)))
@@ -714,9 +683,9 @@ struct VisitTests {
 
   @Test("held keys repeat at macOS's own pace as a visit opens, then at each pace the Mac says, in turn")
   func keyRepeatPace() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
     let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
     try await mac.control.send(.keyRepeatPace(quick))
     await eventually { front.paces == [.standard, quick] }
@@ -727,15 +696,15 @@ struct VisitTests {
 
   @Test("a picture that stands its layer over each generation is told each new one once, in turn")
   func generationsPlaced() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
-    front.placesGenerations = true
-    front.drawsPointer = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letIn()
-    await eventually { visit.shown?.letIn == true }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(link)],
+      drawsPointer: true,
+      placesGenerations: true
+    )
     let corner = Region(x: 0, y: 0, width: 9, height: 9)
     let whole = StreamStarted(generation: 1, display: 1, width: 1206, height: 784)
     let part = StreamStarted(generation: 2, display: 1, width: 1206, height: 784, region: corner)
@@ -751,15 +720,15 @@ struct VisitTests {
 
   @Test("a start of the same picture for a newer viewport, as for the same size told again, isn't placed again")
   func samePictureNotPlacedAgain() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
-    front.placesGenerations = true
-    front.drawsPointer = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letIn()
-    await eventually { visit.shown?.letIn == true }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(link)],
+      drawsPointer: true,
+      placesGenerations: true
+    )
     for answers: UInt32 in [1, 2] {
       try await mac.control.send(
         .streamStarted(StreamStarted(generation: 1, display: 1, width: 1206, height: 784, answers: answers))
@@ -775,14 +744,14 @@ struct VisitTests {
 
   @Test("choosing another display holds the pictures of the one placed until the Mac starts one that is placed")
   func displayChoiceHoldsPictures() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
-    front.placesGenerations = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letIn()
-    await eventually { visit.shown?.letIn == true }
+    let (front, visit) = try await RecordedFront.studioOpen(
+      mac,
+      clock: clock,
+      dials: [.success(link)],
+      placesGenerations: true
+    )
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     let first = StreamStarted(generation: 1, display: 1, width: 1206, height: 784)
     try await mac.control.send(.streamStarted(first))
@@ -804,7 +773,7 @@ struct VisitTests {
 
   @Test("a Mac opened while warm is capped from its first session")
   func cappedFromFirstSession() async throws {
-    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, studioMac, closeFirst) = RecordedFront.studioPair()
     let workKey = KeyHash.sample("Work")
     let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
     defer {
@@ -812,9 +781,8 @@ struct VisitTests {
       closeSecond()
     }
     let work = PairedMac(name: "Work", address: "Work.local", key: workKey, mayConnectHere: false)
-    let front = try await recordedFront(paired: [studio, work], dials: [.success(first), .success(second)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.home(paired: [studio, work], dials: [.success(first), .success(second)])
+    let visit = front.openStudio(on: clock)
     try await studioMac.welcome()
     await eventually { visit.shown?.letIn == true }
     visit.cap(.thirty)
@@ -826,13 +794,13 @@ struct VisitTests {
 
   @Test("a visit hands its cap to the session after a reconnect")
   func cappedAfterReconnect() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let (second, macAgain, closeSecond) = RecordedFront.studioPair()
     defer {
       closeFirst()
       closeSecond()
     }
-    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(first), .success(second)])
     let visit = Visit(front: front.front, clock: clock)
     visit.cap(.fifteen)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
@@ -845,12 +813,11 @@ struct VisitTests {
 
   @Test("a visit that wants focus says so to the session after a reconnect, before its first viewport")
   func focusAfterReconnect() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let (second, macAgain, closeSecond) = RecordedFront.studioPair()
     defer { closeSecond() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     visit.wantFocus(true)
     #expect(try await focusWantedHeard(on: mac) == true)
@@ -861,10 +828,10 @@ struct VisitTests {
 
   @Test("a visit hands its quiet time to the session after a reconnect, which lets the screen sleep by it")
   func quietAfterReconnect() async throws {
-    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let (second, macAgain, closeSecond) = RecordedFront.studioPair()
     defer { closeSecond() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(first), .success(second)])
     front.awake = .screen(quietAfter: .seconds(300))
     let visit = Visit(front: front.front, clock: clock)
     visit.sleepScreen(after: .seconds(2))
@@ -926,49 +893,6 @@ struct VisitTests {
         break
       }
     }
-  }
-
-  // A visit to Studio, a paired Mac, which `mac` let in on the first of `dials`.
-  private func studioOpen(
-    _ mac: Link,
-    dials: [Result<Link, LinkError>],
-    drawsPointer: Bool = false
-  ) async throws -> (RecordedFront, Visit) {
-    let front = try await recordedFront(paired: [studio], dials: dials)
-    front.drawsPointer = drawsPointer
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letIn()
-    await eventually { visit.shown?.letIn == true }
-    return (front, visit)
-  }
-
-  // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
-  private func recordedFront(
-    paired: [PairedMac] = [],
-    dials: [Result<Link, LinkError>]
-  ) async throws -> RecordedFront {
-    let (identity, store) = try await home(paired: paired)
-    return RecordedFront(identity: identity, store: store, dials: dials)
-  }
-
-  // A front end for this Mac, paired with `paired`, whose dials go as `dial` says.
-  private func recordedFront(
-    paired: [PairedMac] = [],
-    dial: @escaping ViewerSession.Dial
-  ) async throws -> RecordedFront {
-    let (identity, store) = try await home(paired: paired)
-    return RecordedFront(identity: identity, store: store, dial: dial)
-  }
-
-  // This Mac's certificate, and its paired Macs.
-  private func home(paired: [PairedMac]) async throws -> (Identity, PairedMacsStore) {
-    let identity = Identity.sample("Home")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    for mac in paired {
-      try await store.remember(mac)
-    }
-    return (identity, store)
   }
 
   // The chrome while the picture is on its way, with several displays to choose from.

@@ -248,6 +248,7 @@
       case .scroll: "a scroll"
       case .key: "a key"
       case .text: "typed text"
+      case .unlock: "a password"
       case .clipboard: "a copy"
       case .paste: "a paste"
       case .systemAction(let request): "the system action \(request.action)"
